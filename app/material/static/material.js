@@ -3657,9 +3657,10 @@
         <div class="field-row mat-stammzeile">${lesefeld("ad-sn", `Seriennummer${a.serial_generated ? " (vom System)" : ""}`, a.serial_no)}${lesefeld("ad-herst", "Herstellung (Monat)", datumAnzeige(a.manufactured_on, "monat"))}</div>
         <div class="field-row">${lesefeld("ad-kauf", "Kauf (Monat)", datumAnzeige(a.purchased_on, "monat"))}${lesefeld("ad-erst", "Erstgebrauch (Monat)", datumAnzeige(a.first_use_on, "monat"))}</div>
         <div class="field-row">${textil ? lesefeld("ad-ende", "Lebensende", datumAnzeige(a.retire_by, "tag")) : ""}${lesefeld("ad-int", "Prüfintervall am Artikel (Monate)", a.interval_months || "")}</div></div>
-      <div class="help">${fest ? "Seit der ersten Prüfung fest – Teil des Prüfnachweises." : "Diese Stammdaten ändert der Materialwart."}</div>
+      <div class="help">${fest ? "Seit der ersten Prüfung fest – Teil des Prüfnachweises."
+        : antragMoeglich(a) ? "Diese Stammdaten ändert der Materialwart – stimmt etwas nicht, beantrage die Änderung." : "Diese Stammdaten ändert der Materialwart."}</div>
       ${(a.bestandteile || []).length ? `<div class="mat-fest-teile"><p class="mat-bt-label">Seriennummern der Bestandteile</p>${bestandteilZeilen(a.bestandteile, true, "keine Nummer eingetragen")}</div>` : ""}
-      ${fest ? `${offen.map(antragOffenHtml).join("")}
+      ${fest || nurDirekt ? `${offen.map(antragOffenHtml).join("")}
         ${antragMoeglich(a) ? '<div class="btn-row mat-antrag-knopf"><button class="btn secondary small" type="button" id="ad-antrag">Änderung beantragen</button></div>' : ""}` : ""}` : "";
     const sn = `<label for="ad-sn">Seriennummer des Herstellers</label><input type="text" id="ad-sn" ${TASTATUR_NUMMER} value="${a.serial_generated ? "" : esc(a.serial_no)}" placeholder="${a.serial_generated ? esc(a.serial_no) + " (vom System)" : ""}" maxlength="80">`;
     const herst = `<label for="ad-herst">Herstellung (Monat${textil ? ", Pflicht" : ""})</label>${datumFeld("ad-herst", a.manufactured_on, "monat")}`;
@@ -3784,13 +3785,15 @@
 
   /* --- Änderungsanträge (Entscheidungen vom 21.10.2026; seit dem 24.10.2026 an allen Stammdaten) --------------------
      Seit der ersten Prüfung stehen die Stammdaten fest. Materialwart und Prüfer beantragen eine Änderung mit
-     Begründung – alle Felder, die sich ändern sollen, in EINEM Antrag; die Materialwarte des Ordners bestätigen oder
+     Begründung – vor der ersten Prüfung nur der Prüfer, der Materialwart ändert dort direkt (Wunsch vom 29.11.2026) –,
+     alle Felder, die sich ändern sollen, in EINEM Antrag; die Materialwarte des Ordners bestätigen oder
      lehnen ab (Bestand → Änderungsanträge), den eigenen Antrag eingeschlossen. Ein offener Antrag je Artikel;
      festgeschriebene Protokolle behalten die alten Werte, Journal und Lebenslauf zeigen die Änderung. Den eigenen
      offenen Antrag zieht der Antragsteller selbst zurück. Die Werte kommen als Text vom Server (alt_text, neu_text). */
   const ANTRAG_STATUS = { offen: "offen", bestaetigt: "bestätigt", abgelehnt: "abgelehnt", zurueckgezogen: "zurückgezogen" };
   const antragAenderungen = (x, mitPasst) => `<ul class="mat-antrag-aenderungen">${(x.aenderungen || []).map((y) => `<li>${esc(y.feld_text)}: ${esc(y.alt_text)} → <strong>${esc(y.neu_text)}</strong>${mitPasst && !y.passt ? ' <span class="mat-warn">(am Artikel inzwischen anders)</span>' : ""}</li>`).join("")}</ul>`;
-  // Kein offener Antrag, nach der ersten Prüfung, nicht ausgesondert, Materialwart oder Prüfer (darf_antrag vom Server).
+  // Kein offener Antrag, nicht ausgesondert, Materialwart oder Prüfer – nach der ersten Prüfung, davor nur der Prüfer
+  // (darf_antrag vom Server, antrag.nur_per_antrag).
   const antragMoeglich = (a) => Boolean(a.darf_antrag);
   // Laufende Rückrufe, aus denen der Artikel nach der Änderung fiele oder in die er käme (x.rueckruf, nur bei offenen
   // Anträgen – neue Seriennummer oder anderes Produkt) – auf der Karte und in der Rückfrage „Bestätigen“; das Journal
@@ -3834,7 +3837,7 @@
     // Ein laufender Rückruf mit Seriennummernliste trifft den Artikel über seine Nummer – mit einer neuen nicht mehr.
     const rueckrufe = (a.rueckrufe || []).filter((r) => !r.alle);
     dialog(`<h2>Änderung beantragen – ${esc(a.inventory_no)}</h2>
-      <p class="help">Seit der ersten Prüfung stehen die Stammdaten fest. Ändere, was nicht stimmt – ein Materialwart des Ordners bestätigt oder lehnt ab, du bekommst Bescheid. Festgeschriebene Protokolle behalten die alten Angaben.</p>
+      <p class="help">${a.stammdaten_fest ? "Seit der ersten Prüfung stehen die Stammdaten fest. " : "Der Artikel ist noch nicht geprüft – seine Stammdaten ändert der Materialwart. "}Ändere, was nicht stimmt – ein Materialwart des Ordners bestätigt oder lehnt ab, du bekommst Bescheid.${a.stammdaten_fest ? " Festgeschriebene Protokolle behalten die alten Angaben." : ""}</p>
       ${mitProdukt ? `<div class="mat-ad-produkt"><label for="aa-q">Produkt</label>
         <div id="aa-produkt" class="mat-gewaehlt">${produktGewaehltHtml(a.produkt)} <button class="lnk" type="button" id="aa-anders">anderes Produkt</button></div>
         <div class="mat-produktwahl" id="aa-wahl" hidden><input type="search" id="aa-q" placeholder="Hersteller, Modell, Bemerkung, Artikelnummer …" autocomplete="off" ${TASTATUR_SUCHE}>

@@ -14676,3 +14676,26 @@ zurück in die Prüfdurchgangsübersicht, falls diese aus dieser heraus gestarte
 schon darin, ausgenommen, anderer offener Durchgang, Entwurf zählt, Journal, Abschluss erst mit den Aufgenommenen,
 geschlossen; Oberfläche statisch; Chromium, echte App: Hinweis, Dialog, „2 aufnehmen“, „Prüfen“ → Festschreiben →
 Übersicht mit Meldung, ohne Herkunft bleibt die Prüfung stehen).
+
+## Änderungsantrag auch vor der ersten Prüfung durch Prüfer (Wunsch, 29.11.2026)
+
+Nutzer: „Änderungsantrag soll auch vor der ersten Prüfung durch Prüfer beantragt werden können“. Bisher gab es Anträge
+erst nach der ersten Prüfung. Davor änderte der Materialwart die Stammdaten direkt. Der Prüfer sah sie im Dialog
+„Bearbeiten“ nur zum Lesen und konnte nichts tun.
+
+- **Wer:** Vor der ersten Prüfung beantragt, wer den Artikel prüft, aber nicht verwaltet (`antrag.nur_per_antrag`: seit
+  der ersten Prüfung jeder mit Verwalten oder Prüfen, davor nur ohne Verwalten). Der Materialwart ändert dort weiter
+  direkt; versucht er es per Antrag, sagt der Server wie bisher „… änderst du direkt im Dialog „Bearbeiten““ (409).
+- **Wie:** dieselben Felder und Regeln (`_wuensche`, `_plan`), dieselben Entscheider (Materialwarte des Ordners), ein
+  offener Antrag je Artikel. „Änderung beantragen“ steht rechts an „Stammdaten“ und im Dialog „Bearbeiten“, dort mit
+  dem Satz „Diese Stammdaten ändert der Materialwart – stimmt etwas nicht, beantrage die Änderung.“ Der Antragsdialog
+  beginnt mit „Der Artikel ist noch nicht geprüft – seine Stammdaten ändert der Materialwart.“ (ohne den Satz zu
+  festgeschriebenen Protokollen), die Mail an die Materialwarte nennt „(der Artikel ist noch nicht geprüft)“.
+- **Bestätigen:** Die Trigger der Sperre greifen erst ab der ersten Prüfung; `mat_item_antrag_angewendet` markiert die
+  Zeilen auch davor, das Bestätigen läuft unverändert. Hat der Materialwart inzwischen direkt geändert, trägt der
+  Artikel die alten Werte nicht mehr – der Antrag lässt sich dann nur noch ablehnen (wie nach der ersten Prüfung).
+  Kein Schemaschritt.
+
+**Tests:** neu `test_material_antrag_vor_pruefung.py` (Schnittstelle: Prüfer ja, Materialwart 409, Führungskraft 403;
+Mail; Bestätigen mit angewendeten Zeilen und Journal; Produkt; direkt geändert → nur ablehnen; nach der ersten Prüfung
+auch der Materialwart; Oberfläche statisch; Chromium: Prüfer stellt den Antrag an einem ungeprüften Artikel).
