@@ -109,6 +109,7 @@ AKTION = {
     "reservierung_freigegeben": "Reservierung aufgehoben", "geprueft": "geprüft", "freigeprueft": "freigeprüft",
     "gesperrt": "gesperrt", "ausgesondert": "ausgesondert", "anhang": "Anhang", "anhang_entfernt": "Anhang entfernt",
     "eroeffnet": "Durchgang eröffnet", "ausgenommen": "ausgenommen", "einbezogen": "wieder einbezogen",
+    "aufgenommen": "in den Durchgang aufgenommen",
     "geschlossen": "Durchgang abgeschlossen", "faelligkeit": "Fälligkeit vorgezogen", "umbenannt": "umbenannt",
     "eingepflegt": "eingepflegt", "abgelehnt": "abgelehnt", "variante": "als Variante angelegt",
     "festgeschrieben": "festgeschrieben", "berichtigt": "berichtigt", "berichtigung_begonnen": "Berichtigung begonnen",

@@ -426,7 +426,7 @@
                    begonnen: "Prüfung begonnen", abgeschlossen: "Prüfung abgeschlossen", verworfen: "Prüfung verworfen",
                    reservierung_freigegeben: "Reservierung aufgehoben", geprueft: "geprüft", freigeprueft: "freigeprüft",
                    gesperrt: "gesperrt", ausgesondert: "ausgesondert", anhang: "Anhang", anhang_entfernt: "Anhang entfernt",
-                   eroeffnet: "Durchgang eröffnet", ausgenommen: "ausgenommen", einbezogen: "wieder einbezogen",
+                   eroeffnet: "Durchgang eröffnet", ausgenommen: "ausgenommen", einbezogen: "wieder einbezogen", aufgenommen: "in den Durchgang aufgenommen",
                    geschlossen: "Durchgang abgeschlossen", faelligkeit: "Fälligkeit vorgezogen", umbenannt: "umbenannt",
                    eingepflegt: "eingepflegt", abgelehnt: "abgelehnt", variante: "als Variante angelegt",
                    festgeschrieben: "festgeschrieben", berichtigt: "berichtigt", berichtigung_begonnen: "Berichtigung begonnen",
@@ -6606,12 +6606,31 @@
       : `<p class="notice">Textil: Lebensende ${esc(fmtTag(ld.ende))} – noch ${plural(ld.rest_tage, "Tag", "Tage")}.</p>`;
   }
 
+  /* Aus dem Prüfdurchgang begonnen (Wunsch vom 29.11.2026): „Prüfen“ und „Weiter prüfen“ in der Durchgangsliste hängen
+     ?durchgang=<id> an, „Prüfung beginnen“ reicht es an die Prüfung weiter. Nach dem Festschreiben (und nach dem
+     Verwerfen) geht es dann zurück in die Durchgangsübersicht – nur, wenn die Prüfung in genau diesem Durchgang zählt und
+     das Konto ihn sieht; sonst bleibt alles wie ohne. Die Meldung („Festgeschrieben – Protokoll …“) nimmt sessionStorage
+     mit hinüber, die Durchgangsseite zeigt sie einmal. */
+  const NACH_DURCHGANG = "stroemis-mat-nach-durchgang";
+  const ausDurchgang = () => Number(new URLSearchParams(location.search).get("durchgang")) || null;
+  const durchgangQuery = (rid) => (rid ? `?durchgang=${rid}` : "");
+  function zumDurchgang(rid, meldung) {
+    try { sessionStorage.setItem(NACH_DURCHGANG, JSON.stringify({ id: rid, meldung })); } catch (e) { /* dann ohne Meldung */ }
+    location.href = S.ziel(`/materialablage/durchgang/${rid}`);
+  }
+  function durchgangMeldung(rid) {
+    let m;
+    try { m = JSON.parse(sessionStorage.getItem(NACH_DURCHGANG) || "null"); sessionStorage.removeItem(NACH_DURCHGANG); } catch (e) { m = null; }
+    if (m && m.id === rid && m.meldung) toast(String(m.meldung));
+  }
+
   async function pruefungNeu() {
     const [antwort] = await Promise.all([api(`${API}/artikel/${DATEN.id}`), ordnerBaum().catch(() => null)]);
     const a = antwort.artikel;
     const darf = a.darf || {};
     leisteMarkieren(a.folder_id);
-    if (a.entwurf && a.entwurf.pruefer_id === DARF.uid && darf.pruefen) { location.replace(S.ziel(`/materialablage/pruefung/${a.entwurf.id}`)); return; }
+    const rid = DATEN.durchgang || null;
+    if (a.entwurf && a.entwurf.pruefer_id === DARF.uid && darf.pruefen) { location.replace(S.ziel(`/materialablage/pruefung/${a.entwurf.id}${durchgangQuery(rid)}`)); return; }
     const p = a.produkt;
     const pa = a.pruefarten || { arten: [], vorschlag: null };
     let hinweis = "";                     // HTML – nur der Hinweis zum Prüferwerden enthält einen Link
@@ -6637,15 +6656,15 @@
             ${pa.arten.map((x) => `<label class="mat-art-wahl"><input type="radio" name="art" value="${x}" ${x === pa.vorschlag ? "checked" : ""}> ${esc(PRUEFART[x] || x)}${x === "eingang" && pa.arten.length === 1 ? infoKnopf("Eingangsprüfung", "Die erste Prüfung eines Artikels ist die Eingangsprüfung. Erst sie gibt ihn frei; bis dahin steht er auf „neu“." + mehrDazu("eingangspruefung")) : ""}</label>`).join("")}
           </fieldset>
           <p class="help" id="pa-folge">Mit dem Beginn reservierst du den Artikel: Andere sehen „in Prüfung bei dir“, bis du abschließt oder verwirfst. Jede Eingabe wird sofort gespeichert – du kannst jederzeit unterbrechen.</p>
-          <div class="btn-row mat-knoepfe"><button class="btn" data-act="beginnen" aria-describedby="pa-folge">Prüfung beginnen</button><a class="btn secondary" href="/materialablage/artikel/${a.id}">Abbrechen</a></div>`}
+          <div class="btn-row mat-knoepfe"><button class="btn" data-act="beginnen" aria-describedby="pa-folge">Prüfung beginnen</button><a class="btn secondary" href="${rid ? `/materialablage/durchgang/${rid}` : `/materialablage/artikel/${a.id}`}">Abbrechen</a></div>`}
       </div>`;
     aktionen = {
       beginnen: async (b) => {
         b.disabled = true;
         const wahl = $('input[name="art"]:checked');
         const body = { art: wahl ? wahl.value : null };
-        if (DATEN.durchgang) body.durchgang_id = DATEN.durchgang;
-        try { const r = await api(`${API}/artikel/${a.id}/pruefungen`, { method: "POST", body }); location.href = S.ziel(`/materialablage/pruefung/${r.pruefung.id}`); }
+        if (rid) body.durchgang_id = rid;
+        try { const r = await api(`${API}/artikel/${a.id}/pruefungen`, { method: "POST", body }); location.href = S.ziel(`/materialablage/pruefung/${r.pruefung.id}${durchgangQuery(rid)}`); }
         catch (e) { S.fehlschlag(b, e); }
       },
     };
@@ -6698,6 +6717,8 @@
 
   async function pruefungAnsicht() {
     let pr = (await Promise.all([api(`${API}/pruefungen/${DATEN.id}`), ordnerBaum().catch(() => null)]))[0].pruefung;
+    // Aus dem Durchgang begonnen? Zurück nur in genau den, in dem die Prüfung zählt (siehe NACH_DURCHGANG).
+    const zurueckZu = () => { const rid = ausDurchgang(); return rid && pr.durchgang && pr.durchgang.id === rid && pr.durchgang.sichtbar ? rid : null; };
     let ergebnis = null;
     // Grund und „Nächste Prüfung“ fragt seit UI/UX vor dem Merge (B2) der Dialog „Prüfung festschreiben“ – die Leiste
     // wuchs mit ihnen am iPhone SE auf ein Drittel des Bildschirms. Bis zum Festschreiben stehen sie hier (faellig ISO)
@@ -7663,8 +7684,11 @@
             pr = (await api(`${API}/pruefungen/${pr.id}/festschreiben`, { method: "POST", body: daten })).pruefung;
             await aussonderungLaden();
             dlg.close();
-            toast((pr.protokoll ? `Festgeschrieben – Protokoll ${pr.protokoll.id}` : "Festgeschrieben")
-              + (aussonderung && aussonderung.protokoll ? `, Aussonderungsprotokoll ${aussonderung.protokoll.id}` : ""));
+            const meldung = (pr.protokoll ? `Festgeschrieben – Protokoll ${pr.protokoll.id}` : "Festgeschrieben")
+              + (aussonderung && aussonderung.protokoll ? `, Aussonderungsprotokoll ${aussonderung.protokoll.id}` : "");
+            const rid = zurueckZu();
+            if (rid) { vergessen(); zumDurchgang(rid, `${pr.artikel.inventory_no}: ${meldung}`); return; }
+            toast(meldung);
             window.scrollTo(0, 0);
             zeichnen();
           } catch (e) {
@@ -7903,7 +7927,12 @@
           : "Den Entwurf verwerfen? Befunde, Fotos und Anhänge dieser Prüfung gehen verloren, der Artikel ist wieder frei.";
         if (!(await confirm(frage, "Verwerfen"))) return;
         // Eine verworfene Berichtigung führt zurück zum Original, das weiter gilt.
-        try { await api(`${API}/pruefungen/${pr.id}`, { method: "DELETE" }); vergessen(); location.href = S.ziel(b ? `/materialablage/pruefung/${b.id}` : `/materialablage/artikel/${pr.item_id}`); }
+        const rid = b ? null : zurueckZu();
+        try {
+          await api(`${API}/pruefungen/${pr.id}`, { method: "DELETE" }); vergessen();
+          if (rid) { zumDurchgang(rid, `${pr.artikel.inventory_no}: Entwurf verworfen`); return; }
+          location.href = S.ziel(b ? `/materialablage/pruefung/${b.id}` : `/materialablage/artikel/${pr.item_id}`);
+        }
         catch (e) { toast(e.message, true); }
       },
       freigeben: () => reservierungFreigeben(pr.id, pr.pruefer, async () => { location.href = S.ziel(`/materialablage/artikel/${pr.item_id}`); }),
@@ -7968,7 +7997,7 @@
         zustand = '<span class="badge grey">nicht geprüft</span>';
       } else if (a.zustand === "in_pruefung") {
         zustand = `<span class="badge">in Prüfung</span>${a.entwurf ? ` <span class="small">bei ${person(a.entwurf.pruefer)} seit ${esc(fmtZeit(a.entwurf.seit))}</span>` : ""}`;
-        if (a.entwurf && a.entwurf.eigen && ad.pruefen) knopf = `<a class="btn secondary small" href="/materialablage/pruefung/${a.entwurf.id}">Weiter prüfen</a>`;
+        if (a.entwurf && a.entwurf.eigen && ad.pruefen) knopf = `<a class="btn secondary small" href="/materialablage/pruefung/${a.entwurf.id}?durchgang=${d.id}">Weiter prüfen</a>`;
         else if (a.entwurf && ad.verwalten && d.offen) knopf = `<button type="button" class="btn secondary small" data-act="freigeben" data-id="${a.entwurf.id}" data-wer="${esc(a.entwurf.pruefer)}">Reservierung aufheben</button>`;
       } else {
         zustand = '<span class="muted">offen</span>';
@@ -8056,8 +8085,80 @@
       } catch (e) { meldung("Der Artikel zum QR-Code lässt sich gerade nicht abrufen – keine Verbindung?"); return; }
       const a = id && d.artikel.find((x) => x.id === id);
       if (a) { sucheSetzen(a.inventory_no); return; }
-      meldung(id ? `Dieser Artikel steht nicht in diesem Prüfdurchgang. <a href="/materialablage/artikel/${id}">Artikel öffnen</a>`
+      // Liegt er im Ordner, steht aber nicht im Durchgang (später dazugekommen): gleich „Aufnehmen“ anbieten.
+      const k = id && d.aufnehmbar ? await kandidatenLaden().then((l) => l.find((x) => x.id === id)).catch(() => null) : null;
+      meldung(k ? `${esc(k.inventory_no)} liegt im Ordner, steht aber nicht in diesem Prüfdurchgang. <button type="button" class="btn secondary small" data-act="aufnehmen-eins" data-id="${k.id}" data-nr="${esc(k.inventory_no)}">In den Durchgang aufnehmen</button>`
+        : id ? `Dieser Artikel steht nicht in diesem Prüfdurchgang. <a href="/materialablage/artikel/${id}">Artikel öffnen</a>`
         : "Dieser QR-Code gehört zu keinem Artikel in deinem Bereich.");
+    }
+    /* Artikel aufnehmen (Wunsch vom 29.11.2026): Was im Ordner des Durchgangs oder darunter liegt, aber nicht in ihm steht
+       – später angelegt, importiert oder hineinverschoben –, kommt nachträglich auf die Liste. Der Server bietet nur an,
+       was er auch aufnimmt (durchgang.kandidaten); ausgenommene Zeilen holt weiter „Einbeziehen“ zurück. */
+    const kandidatenLaden = async () => (await api(`${API}/durchgaenge/${d.id}/kandidaten`)).artikel;
+    async function aufnehmenSenden(ids) {
+      const r = await api(`${API}/durchgaenge/${d.id}/aufnehmen`, { method: "POST", body: { item_ids: ids } });
+      toast(`${r.aufgenommen} Artikel in den Prüfdurchgang aufgenommen`);
+      await neu();
+    }
+    async function aufnehmenDialog(ausloeser) {
+      let liste;
+      try { liste = await kandidatenLaden(); } catch (e) { S.fehlschlag(ausloeser, e); return; }
+      if (!liste.length) { toast("Im Ordner liegt kein Artikel mehr, der nicht im Prüfdurchgang steht."); await neu(); return; }
+      const such = (a) => [a.inventory_no, a.serial_no, a.manufacturer, a.model, a.description].filter(Boolean).join(" ").toLowerCase();
+      const zeileHtml = (a) => `<label class="mat-zw-zeile" data-such="${esc(such(a))}"><input type="checkbox" class="da-wahl" value="${a.id}">
+        <span class="mat-zw-name"><strong class="mat-inv">${esc(a.inventory_no)}</strong> ${esc([a.manufacturer, a.model].filter(Boolean).join(" "))}${a.serial_no ? ` <span class="small muted mat-nowrap">SN ${esc(a.serial_no)}</span>` : ""}</span>
+        <span class="mat-zw-notiz">${esc(letztesGlied(a.pfad))} ${a.status ? statusMarke(a.status) : ""}${a.entwurf ? ` · in Prüfung bei ${esc(a.entwurf.pruefer)}` : ""}</span></label>`;
+      const NICHTS = "Noch kein Artikel gewählt.";
+      const mitSuche = liste.length > 6;
+      dialog(`<h2>Artikel aufnehmen</h2>
+        <p class="help">Diese Artikel liegen im Ordner „${esc(d.ordner)}“ oder darunter, stehen aber nicht in diesem Prüfdurchgang. Aufgenommen werden sie geprüft oder ausgenommen wie alle anderen.${liste.some((a) => a.entwurf) ? " Eine schon begonnene Prüfung zählt dann hier." : ""}</p>
+        ${mitSuche ? `<div class="mat-zw-suche"><input type="search" id="da-q" placeholder="Nummer oder Name" aria-label="In der Auswahl suchen" autocomplete="off" ${TASTATUR_SUCHE}>
+          <span class="small muted" id="da-zahl" aria-live="polite"></span></div>` : ""}
+        <label class="mat-zw-zeile mat-da-alle"><input type="checkbox" id="da-alle"> <span class="mat-zw-name">alle${mitSuche ? " angezeigten" : ""} auswählen</span></label>
+        <div id="da-liste">${liste.map(zeileHtml).join("")}</div>
+        <p class="leerzustand" id="da-leer" hidden>Kein Artikel passt.</p>
+        <div class="dlg-actions">${grundSatz("da-grund", NICHTS)}<button class="btn secondary" data-close type="button">Abbrechen</button><button class="btn" id="da-ok" type="button"${knopfAus("da-grund", NICHTS)}>Aufnehmen</button></div>`,
+      (dlg, body) => {
+        dlg.classList.add("mat-aufnehmen");
+        const haken = $$(".da-wahl", body);
+        const sichtbar = () => haken.filter((h) => !h.closest(".mat-zw-zeile").hidden);
+        const alle = $("#da-alle", body);
+        const ok = $("#da-ok", body);
+        const stand = () => {
+          const n = haken.filter((h) => h.checked).length;
+          const v = sichtbar();
+          alle.checked = v.length > 0 && v.every((h) => h.checked);
+          alle.indeterminate = !alle.checked && v.some((h) => h.checked);
+          ok.textContent = n ? `${n} aufnehmen` : "Aufnehmen";
+          knopfGrund(ok, n ? "" : NICHTS);
+        };
+        body.addEventListener("change", (e) => {
+          if (e.target === alle) sichtbar().forEach((h) => { h.checked = alle.checked; });
+          stand();
+        });
+        const q = $("#da-q", body);
+        if (q) {
+          const suchen = () => {
+            const w = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+            haken.forEach((h) => { const z = h.closest(".mat-zw-zeile"); z.hidden = !w.every((x) => z.dataset.such.includes(x)); });
+            const n = sichtbar().length;
+            $("#da-zahl", body).textContent = w.length ? `${n} von ${haken.length}` : `${haken.length} Artikel`;
+            $("#da-leer", body).hidden = n > 0;
+            stand();
+          };
+          q.addEventListener("input", suchen);
+          suchen();
+        }
+        stand();
+        fokus(q || alle);
+        ok.onclick = async () => {
+          const ids = haken.filter((h) => h.checked).map((h) => +h.value);
+          if (!ids.length) return;
+          ok.disabled = true;
+          try { await aufnehmenSenden(ids); dlg.close(); }
+          catch (e) { ok.disabled = false; S.fehlschlag(ok, e, body); }
+        };
+      });
     }
     function zeichnen() {
       leisteMarkieren(d.folder_id);
@@ -8090,6 +8191,8 @@
         <div class="mat-kachelrahmen"><div class="mat-kacheln mat-rundenzahlen">${zustaende().map(([k, t]) => `<div class="mat-kachel z-${k || "gesamt"}"><strong>${z[k || "gesamt"]}</strong><span>${k ? t : "Artikel"}</span></div>`).join("")}</div></div>
         <p>${fortschritt(z, true)}</p>
         ${d.offen ? `<p class="help">Jeder öffnet seinen Artikel mit „Prüfen“ und reserviert ihn damit – die anderen sehen „in Prüfung bei …“. Abschließen geht, sobald jeder Artikel geprüft oder mit Grund ausgenommen ist. Beim Abschließen entsteht das Sammelprotokoll mit allen Prüfern${d.set_ordner && d.set_ordner.anzahl ? ` – dazu für jedes Set mit geprüften Artikeln ein eigenes Set-Protokoll (hier bis zu ${d.set_ordner.anzahl}; Sets mit Geprüftem bisher: ${d.set_ordner.mit_pruefung})` : ""}.</p>` : ""}
+        ${d.offen && darf && d.aufnehmbar ? `<p class="notice mat-dg-aufnehmen"><span>${plural(d.aufnehmbar, "Artikel liegt", "Artikel liegen")} im Ordner, aber nicht in diesem Prüfdurchgang – etwa später angelegt, importiert oder hineinverschoben.</span>
+          <button type="button" class="btn secondary small" data-act="aufnehmen">Artikel aufnehmen</button></p>` : ""}
         <div class="mat-dg-suche" role="search" aria-label="Im Prüfdurchgang">
           <input type="search" id="dg-suche" value="${esc(suche)}" placeholder="Nummer oder Name" aria-label="Im Prüfdurchgang suchen: Nummer oder Name"
             aria-describedby="dg-treffer" autocomplete="off" ${TASTATUR_SUCHE}>
@@ -8124,6 +8227,12 @@
       sortieren: (b) => { sort = sortWeiter(sort, b.dataset.feld); listeZeichnen(); },
       summe: summeKopieren,
       freigeben: (b) => reservierungFreigeben(+b.dataset.id, b.dataset.wer, neu),
+      aufnehmen: (b) => aufnehmenDialog(b),
+      "aufnehmen-eins": async (b) => {
+        b.disabled = true;
+        try { await aufnehmenSenden([+b.dataset.id]); sucheSetzen(b.dataset.nr); }
+        catch (e) { S.fehlschlag(b, e); }
+      },
       // Stille Schreibvorgänge melden sich (FT4): der Toast mit role="status" wie überall.
       einbeziehen: async (b) => {
         try { await api(`${API}/durchgaenge/${d.id}/einbeziehen`, { method: "POST", body: { item_id: +b.dataset.id } }); toast(`${b.dataset.nr} wieder einbezogen`); await neu(); }
@@ -8177,6 +8286,7 @@
       },
     };
     await neu();
+    durchgangMeldung(DATEN.id);
   }
 
   /* --- Produktmeldungen ------------------------------------------------------------------------------
