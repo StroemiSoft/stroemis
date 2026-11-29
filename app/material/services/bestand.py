@@ -1118,8 +1118,9 @@ def artikel_json(i, voll=False):
         out["mangel_eigen_offen"] = eigen["created_at"] if eigen else None
         out["darf_loeschen"] = not out["pruefungen"] and not out["maengel"]
         # Änderungsanträge (seit dem 24.10.2026 an allen Stammdaten): offene am Artikel – Begründung und Namen nur für
-        # die, die beantragen dürfen (Materialwart, Prüfer); beantragen nur nach der ersten Prüfung, nicht ausgesondert
-        # und nur, solange kein Antrag offen ist (einer je Artikel). Im Verlauf ebenso: Wer nur liest, sieht bei den
+        # die, die beantragen dürfen (Materialwart, Prüfer); beantragen nach der ersten Prüfung – davor nur, wer nicht
+        # verwaltet (Prüfer, Wunsch vom 29.11.2026; antrag.nur_per_antrag) –, nicht ausgesondert und nur, solange kein
+        # Antrag offen ist (einer je Artikel). Im Verlauf ebenso: Wer nur liest, sieht bei den
         # Anträgen weder Begründung noch Namen (Prüfung vom 21.10.2026). darf_entscheiden: die Materialwarte des Ordners
         # (rechte „freigeben“) – die Artikelseite verweist sie auf die Liste „Änderungsanträge“.
         from . import antrag
@@ -1127,8 +1128,8 @@ def artikel_json(i, voll=False):
             antrag.journal_verbergen(out["journal"])
         out["antraege"] = antrag.fuer_artikel(i, inhalt)
         out["antrag_offen"] = bool(out["antraege"])
-        out["darf_antrag"] = (inhalt and out["stammdaten_fest"] and i["lock_state"] != "ausgesondert"
-                              and not out["antrag_offen"])
+        out["darf_antrag"] = bool(inhalt and antrag.nur_per_antrag(i) and i["lock_state"] != "ausgesondert"
+                                  and not out["antrag_offen"])
         out["darf_entscheiden"] = antrag.darf_entscheiden(i)
     return out
 

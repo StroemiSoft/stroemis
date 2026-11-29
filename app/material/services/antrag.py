@@ -14,7 +14,10 @@ darf (Prüfer); die Route prüft das (requires_folder), der Dienst in der Transa
 einmal. Ein Antrag nennt alle Felder, die sich ändern sollen, als EIN Sammelantrag: Kopfzeile in mat_item_change
 (group_id NULL – ihre Kennung ist die Antrag-Nr.), je weiteres Feld eine Zeile mit group_id = Kopf; alle mit
 derselben Begründung. Höchstens ein offener Antrag je Artikel (Trigger mat_item_change_gruppe). Ein ausgesonderter
-Artikel bekommt keinen Antrag mehr, ein ungeprüfter braucht keinen (dort geht es direkt).
+Artikel bekommt keinen Antrag mehr. An einem ungeprüften ändert der Materialwart direkt (Dialog „Bearbeiten“); wer ihn
+nur prüft, beantragt dort ebenso (Wunsch vom 29.11.2026: „Änderungsantrag soll auch vor der ersten Prüfung durch Prüfer
+beantragt werden können“) – nach denselben Regeln, entschieden von denselben Materialwarten. Die Trigger der Sperre
+greifen erst ab der ersten Prüfung; mat_item_antrag_angewendet markiert die Zeilen auch davor.
 
 Entscheiden dürfen die Materialwarte des Ordners: Konten mit Modulzugang und EIGENER gültiger Freigabe „verwalten“ an
 der Heimat des Artikels oder darüber, gleich aus welcher Gliederung (rechte „freigeben“). Die Material- und
@@ -393,10 +396,16 @@ def fuer_artikel(item, inhalt):
 
 # --- Prüfen ---------------------------------------------------------------------------------------------------------
 
+def nur_per_antrag(item, user=None):
+    """Ändert das Konto die freigabepflichtigen Stammdaten nur per Antrag? Seit der ersten Prüfung jeder; davor nur, wer
+    den Artikel nicht verwaltet (der Prüfer – der Materialwart ändert dort direkt, Wunsch vom 29.11.2026)."""
+    return bestand.stammdaten_fest(item["id"]) or not rechte.darf_artikel("verwalten", item, user)
+
+
 def _zustand(item):
     if item["lock_state"] == "ausgesondert":
         raise Abgelehnt(AUSGESONDERT, 409)
-    if not bestand.stammdaten_fest(item["id"]):
+    if not nur_per_antrag(item):
         raise Abgelehnt(NICHT_FEST, 409)
 
 
@@ -901,8 +910,10 @@ def _zustaendige_benachrichtigen(kid):
         return False
     cfg = current_app.config
     basis = (cfg.get("BASE_URL") or "").rstrip("/")
-    zeilen = [f"{k['created_by_name']} beantragt eine Änderung an den Stammdaten (seit der ersten Prüfung Teil des "
-              "Prüfnachweises):", ""] + _kopfzeilen(item) + [""] + _aenderungen_text(rows)
+    stand = ("seit der ersten Prüfung Teil des Prüfnachweises" if bestand.stammdaten_fest(item["id"])
+             else "der Artikel ist noch nicht geprüft")
+    zeilen = ([f"{k['created_by_name']} beantragt eine Änderung an den Stammdaten ({stand}):", ""]
+              + _kopfzeilen(item) + [""] + _aenderungen_text(rows))
     zeilen += ["", "Begründung:", k["reason"], "", f"Bestätigen oder ablehnen: {basis}{SEITE}", "", fuss]
     betreff = (f"{cfg.get('SITE_NAME') or 'strömis.de'} – Änderungsantrag: {item['inventory_no']} "
                f"({', '.join(feld_text(r) for r in rows)})")
