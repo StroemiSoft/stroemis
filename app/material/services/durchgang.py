@@ -4,7 +4,9 @@ Ein Materialwart oder Prüfer eröffnet den Durchgang für einen Ordner. Alle Ar
 Unterordnern kommen auf eine gemeinsame Liste (mat_round_item) – auch gesperrte, die aus diesem Zweig
 nach „Gesperrt“ gewandert sind (Herkunftsordner im Zweig), ausgesonderte nicht. Die Liste steht fest ab
 der Eröffnung, auch wenn ein Artikel währenddessen gesperrt und damit verschoben wird. Ein Entwurf, der
-vor der Eröffnung begonnen wurde, zählt mit. Je Artikel gilt:
+vor der Eröffnung begonnen wurde, zählt mit. Was später in den Zweig kommt (angelegt, importiert, hineinverschoben),
+nimmt ein Materialwart oder Prüfer mit „Artikel aufnehmen“ dazu (kandidaten, aufnehmen; Wunsch vom 29.11.2026) –
+nur aus dem Zweig, sonst nach denselben Regeln wie bei der Eröffnung. Je Artikel gilt:
 
   erledigt       eine im Durchgang abgeschlossene Prüfung (gleich mit welchem Ergebnis)
   ausgenommen    mit Grund herausgenommen („nicht auffindbar“, „in Reparatur beim Hersteller“ …)
@@ -40,7 +42,7 @@ from datetime import date
 from flask import current_app, g
 
 from ... import db
-from . import Abgelehnt, heute, text
+from . import Abgelehnt, heute, kennung, text
 from . import bestand, journal, protokoll, rechte
 from .search import _like, seiten, woerter
 
@@ -283,6 +285,9 @@ def durchgang_json(r, voll=False, pruefer_id=None):
         "SELECT inspector_name AS name, inspector_certificate AS urkunde, COUNT(*) AS anzahl FROM mat_inspection "
         "WHERE round_id = ? AND completed_at IS NOT NULL " + OHNE_BERICHTIGTE +
         "GROUP BY inspector_user_id, inspector_name, inspector_certificate ORDER BY inspector_name", (r["id"],))
+    # Wie viele Artikel im Zweig noch nicht im Durchgang stehen – „Artikel aufnehmen“ (Wunsch vom 29.11.2026).
+    darf_hier = out["darf"].get("verwalten") or out["darf"].get("pruefen")
+    out["aufnehmbar"] = aufnehmbar(r) if out["offen"] and darf_hier else 0
     out["loeschbar"] = out["offen"] and not db.query(
         "SELECT 1 FROM mat_inspection WHERE round_id = ? LIMIT 1", (r["id"],), one=True)
     if out["offen"]:
@@ -411,6 +416,99 @@ def einbeziehen(rid, iid):
                    "AND corrects_inspection_id IS NULL", (rid, iid))
         journal.eintragen("round", rid, "einbezogen", {"item_id": iid, "grund": ri["excluded_reason"]}, None)
 
+
+# Was im Zweig liegt, aber nicht im Durchgang steht: weder ausgesondert noch schon darin (auch nicht ausgenommen – das
+# holt „Einbeziehen“ zurück) noch in einem anderen offenen Durchgang zu prüfen (wie eroeffnen und einbeziehen: eine
+# ausgenommene oder erledigte Zeile dort zählt nicht).
+_NICHT_DARIN = ("i.lock_state <> 'ausgesondert' "
+                "AND NOT EXISTS (SELECT 1 FROM mat_round_item x WHERE x.round_id = ? AND x.item_id = i.id) "
+                "AND NOT EXISTS (SELECT 1 FROM mat_round r2 JOIN mat_round_item y ON y.round_id = r2.id "
+                "  WHERE r2.closed_on IS NULL AND y.item_id = i.id AND y.excluded_reason IS NULL "
+                "  AND NOT EXISTS (SELECT 1 FROM mat_inspection z WHERE z.round_id = r2.id AND z.item_id = y.item_id "
+                "  AND z.completed_at IS NOT NULL)) ")
+AUFNEHMEN_HOECHSTENS = 500
+
+
+def _kandidaten_bedingung(r):
+    bedingung, args = bestand.heimat_im_zweig(r["folder_id"])
+    return f"{bedingung} AND {_NICHT_DARIN}", (*args, r["id"])
+
+
+def aufnehmbar(r):
+    """Wie viele Artikel sich in den offenen Durchgang aufnehmen ließen (für den Hinweis über der Liste)."""
+    if r["closed_on"]:
+        return 0
+    bedingung, args = _kandidaten_bedingung(r)
+    return db.query(f"SELECT COUNT(*) AS n FROM mat_item i WHERE {bedingung}", args, one=True)["n"]
+
+
+def kandidaten(rid):
+    """Die Artikel, die „Artikel aufnehmen“ anbietet – Zeilen wie in der Durchgangsliste, dazu ein offener Entwurf
+    (er zählt nach dem Aufnehmen im Durchgang, wie bei der Eröffnung)."""
+    r = _runde_offen(rid)
+    bedingung, args = _kandidaten_bedingung(r)
+    zeilen = [x for x in db.query(f"{bestand.ARTIKEL_LISTE_SQL}WHERE {bedingung} ORDER BY i.inventory_no", args)
+              if rechte.darf_artikel("lesen", x)]
+    entwuerfe = {e["item_id"]: e for e in db.query(
+        "SELECT item_id, inspector_name, created_at FROM mat_inspection WHERE completed_at IS NULL "
+        "AND item_id IN (SELECT value FROM json_each(?))", (json.dumps([x["id"] for x in zeilen]),))}
+    zweig, pfade, out = bestand.unterbaum(r["folder_id"]), {}, []
+    for roh in zeilen:
+        a = bestand.artikel_kurz(roh)
+        a["pfad"] = ordnerspalte(zweig, roh, pfade)
+        e = entwuerfe.get(roh["id"])
+        a["entwurf"] = {"pruefer": e["inspector_name"], "seit": e["created_at"]} if e else None
+        out.append(a)
+    return out
+
+
+def _hindernis(r, item):
+    """Warum sich der Artikel nicht aufnehmen lässt – None, wenn es geht."""
+    ri = db.query("SELECT excluded_reason FROM mat_round_item WHERE round_id = ? AND item_id = ?", (r["id"], item["id"]),
+                  one=True)
+    if ri:
+        return (f"{item['inventory_no']} steht schon im Durchgang"
+                + (" – ausgenommen; mit „Einbeziehen“ kommt er zurück." if ri["excluded_reason"] else "."))
+    if item["lock_state"] == "ausgesondert":
+        return f"{item['inventory_no']} ist ausgesondert und wird nicht mehr geprüft."
+    if not _im_zweig(r, item):
+        return (f"{item['inventory_no']} liegt nicht im Bereich dieses Durchgangs – aufnehmen lässt sich nur, was im "
+                "Ordner des Durchgangs oder darunter liegt. Erst dorthin verschieben.")
+    anderer = db.query(
+        "SELECT r.title FROM mat_round r JOIN mat_round_item ri ON ri.round_id = r.id WHERE r.closed_on IS NULL "
+        "AND r.id <> ? AND ri.item_id = ? AND ri.excluded_reason IS NULL AND NOT EXISTS (SELECT 1 FROM mat_inspection x "
+        "WHERE x.round_id = r.id AND x.item_id = ri.item_id AND x.completed_at IS NOT NULL) LIMIT 1",
+        (r["id"], item["id"]), one=True)
+    if anderer:
+        return (f"{item['inventory_no']} steht schon im offenen Durchgang „{anderer['title']}“ – ein Artikel steht "
+                "höchstens in einem offenen Durchgang.")
+    return None
+
+
+def aufnehmen(rid, ids, akteur):
+    """Artikel aus dem Zweig nachträglich in den offenen Durchgang – alle oder keiner: Geht einer nicht (inzwischen
+    verschoben, ausgesondert, anderswo aufgenommen), bleibt alles, wie es war, und die Meldung nennt ihn. Ein offener
+    Entwurf dazu zählt ab jetzt hier (wie bei eroeffnen; eine Berichtigung nicht). Unbekannt oder nicht sichtbar: 404."""
+    if not isinstance(ids, list) or not 1 <= len(ids) <= AUFNEHMEN_HOECHSTENS:
+        raise Abgelehnt(f"Bitte 1 bis {AUFNEHMEN_HOECHSTENS} Artikel wählen.")
+    kennungen = list(dict.fromkeys(kennung(x, "Artikel") for x in ids))
+    with db.transaction(sofort=True):
+        r = _runde_offen(rid)
+        artikel = []
+        for iid in kennungen:
+            item = db.query("SELECT * FROM mat_item WHERE id = ?", (iid,), one=True)
+            if not item or not rechte.darf_artikel("lesen", item):
+                raise Abgelehnt(rechte.ARTIKEL_FEHLT, 404)
+            grund = _hindernis(r, item)
+            if grund:
+                raise Abgelehnt(grund, 409)
+            artikel.append(item)
+        for item in artikel:
+            db.execute("INSERT INTO mat_round_item (round_id, item_id) VALUES (?, ?)", (rid, item["id"]))
+            db.execute("UPDATE mat_inspection SET round_id = ? WHERE item_id = ? AND completed_at IS NULL AND round_id IS NULL "
+                       "AND corrects_inspection_id IS NULL", (rid, item["id"]))
+            journal.eintragen("round", rid, "aufgenommen", None, {"item_id": item["id"], "inventory_no": item["inventory_no"]})
+    return len(artikel)
 
 # Wie oft Abschließen bzw. Abbrechen neu rendert, wenn sich zwischen dem Rendern und dem Festschreiben etwas geändert hat.
 VERSUCHE = 3

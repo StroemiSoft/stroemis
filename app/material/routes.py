@@ -1380,6 +1380,22 @@ def durchgang_einbeziehen(rid):
     return jsonify(ok=True)
 
 
+@api.get("/durchgaenge/<int:rid>/kandidaten")
+@requires_folder(("verwalten", "pruefen"), "rid")
+def durchgang_kandidaten(rid):
+    """Was „Artikel aufnehmen“ anbietet: Artikel aus dem Zweig, die nicht im Durchgang stehen (durchgang.kandidaten)."""
+    return jsonify(artikel=durchgang.kandidaten(rid))
+
+
+@api.post("/durchgaenge/<int:rid>/aufnehmen")
+@requires_folder(("verwalten", "pruefen"), "rid")
+def durchgang_aufnehmen(rid):
+    """item_ids: Artikel nachträglich aufnehmen (Wunsch vom 29.11.2026) – alle oder keiner; nicht sichtbar 404, nicht
+    im Zweig, schon darin, ausgesondert oder in einem anderen offenen Durchgang 409 (durchgang.aufnehmen)."""
+    n = durchgang.aufnehmen(rid, json_body().get("item_ids"), _pruefer())
+    return jsonify(ok=True, aufgenommen=n)
+
+
 @api.post("/durchgaenge/<int:rid>/abschliessen")
 @requires_folder(("verwalten", "pruefen"), "rid")
 def durchgang_abschliessen(rid):

@@ -709,6 +709,10 @@ tr.mat-entwurf a:not(.btn) { color: var(--rot-auf-flaeche); }
 .mat-dg-suche input { flex: 1 1 220px; min-width: 0; margin: 0; }
 .mat-dg-suche .mat-dg-scan { flex: none; margin: 0; }
 .mat-dg-treffer { margin: 6px 0 10px; min-height: 1.4em; }
+/* Artikel aufnehmen (Wunsch vom 29.11.2026): Hinweis über der Suche, Knopf rechts daneben, am Telefon darunter. */
+.mat-dg-aufnehmen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.mat-dg-aufnehmen > span { flex: 1 1 18em; min-width: 0; }
+.mat-dg-aufnehmen > .btn { flex: none; margin: 0; }
 .mat-rundenzahlen .mat-kachel.z-offen { border-top-color: var(--grau); }
 .mat-rundenzahlen .mat-kachel.z-in_pruefung { border-top-color: var(--wasser); }
 .mat-rundenzahlen .mat-kachel.z-erledigt { border-top-color: var(--ok); }
@@ -2448,8 +2452,10 @@ dialog:where(.mat-zuweisen) .mat-zw-teil > legend { font-weight: 700; padding: 0
 .mat-zw-zeile.aus { cursor: default; }
 .mat-zw-zeile.aus .mat-zw-name { color: var(--grau); }
 .mat-zw-gruppenkopf { margin: 10px 0 0; }
+/* „alle auswählen“ im Dialog „Artikel aufnehmen“ – über der Liste, abgesetzt durch die kräftigere Linie. */
+.mat-zw-zeile.mat-da-alle { border-bottom: 2px solid var(--linie); font-weight: 600; }
 /* Folge bzw. Grund stehen in der Knopfzeile über den Knöpfen – so kleben sie am Telefon mit ihr unten. */
-dialog:where(.mat-zuweisen) .dlg-actions > :is(.mat-zw-folge, .mat-knopfgrund) { flex: 1 1 100%; margin: 0; text-align: left; }
+dialog:where(.mat-zuweisen, .mat-aufnehmen) .dlg-actions > :is(.mat-zw-folge, .mat-knopfgrund) { flex: 1 1 100%; margin: 0; text-align: left; }
 .mat-zw-suche { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
 .mat-zw-suche input { flex: 1 1 auto; min-width: 0; margin: 0; }
 .mat-zw-suche > span { white-space: nowrap; }

@@ -255,6 +255,7 @@ NUR_KATALOGPFLEGE = ("/api/material/katalog/", "/api/material/erinnerungen/")
 NUR_VERWALTER_LESEN = re.compile(r"^/api/material/(ordner/<int:fid>/freigaben|ordner/<int:fid>/nacharbeit|freigaben|nutzer"
                                  r"|globalsuche/protokoll|mailfehler"         # mailfehler: „Weitere anzeigen“ (P4-L1)
                                  r"|artikel/<int:iid>/kandidaten|ordner/<int:fid>/kandidaten"  # Auswahl (P4-L2b)
+                                 r"|durchgaenge/<int:rid>/kandidaten"  # „Artikel aufnehmen“ (29.11.2026): wer ausnehmen darf
                                  # Recherche per Claude API (21.11.2026): nur die Material-Verwaltung
                                  r"|meldungen/<int:mid>/recherche|meldungen/<int:mid>/recherche/dateien/<int:n>"
                                  # … und im Produktdialog (22.11.2026)

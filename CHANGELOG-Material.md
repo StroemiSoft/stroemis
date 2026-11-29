@@ -14644,3 +14644,35 @@ Seiten darunter, die über einen Abschnitt samt Unterseiten veröffentlicht sind
 **Tests:** erweitert `test_wiki_entwurf.py` (innerer Abschnitt im freigegebenen Abschnitt: Globus je Zeile mit Art,
 Tooltip, Vorlesetext, Filter und Deckkraft; Freigabe samt Unterseiten über „Teilen“); angepasst
 `test_wiki_seitenbaum.py` (Markup der Baumzeile).
+
+## Prüfdurchgang: Artikel nachträglich aufnehmen, nach dem Festschreiben zurück in die Übersicht (Wünsche, 29.11.2026)
+
+Nutzer: „Artikel in laufenden Prüfdurchgang aufnehmen können als Funktion“ und „Nach Abschicken eines Prüfformulares
+zurück in die Prüfdurchgangsübersicht, falls diese aus dieser heraus gestartet wurde“. Entschieden hat der Nutzer
+„Nur aus dem Ordner“, „Knopf im Durchgang“ und „Sofort zurück“.
+
+- **Artikel aufnehmen:** Die Liste eines Durchgangs steht ab der Eröffnung fest. Was danach in den Ordner kommt
+  (angelegt, importiert, hineinverschoben), nennt jetzt ein Hinweis über der Suche mit dem Knopf „Artikel aufnehmen“
+  (nur bei offenem Durchgang, mit Verwalten oder Prüfen am Ordner, und nur, wenn es etwas aufzunehmen gibt). Der Dialog
+  listet die Artikel mit Nummer, Produkt, Seriennummer, Ablage, Status und „in Prüfung bei …“; Häkchen, „alle
+  auswählen“, ab sieben Artikeln eine Suche. Der Knopf heißt „n aufnehmen“, ohne Wahl ist er gesperrt und sagt warum.
+- **Regeln** (`durchgang.kandidaten`, `durchgang.aufnehmen`): nur Artikel mit Heimat im Zweig des Durchgangs, nicht
+  ausgesondert, nicht schon darin (ausgenommene holt weiter „Einbeziehen“ zurück), in keinem anderen offenen Durchgang
+  zu prüfen – dieselben Regeln wie bei der Eröffnung. Alle oder keiner: Geht einer nicht (inzwischen verschoben,
+  ausgesondert, anderswo aufgenommen), bleibt alles, wie es war, und die Meldung nennt ihn (409; unbekannt oder nicht
+  sichtbar 404; höchstens 500 je Aufruf). Ein offener Entwurf zum Artikel zählt danach im Durchgang (eine Berichtigung
+  nicht). Journal des Durchgangs: „in den Durchgang aufgenommen“ je Artikel. Kein Schemaschritt.
+- **QR-Scan:** Steht ein gescannter Artikel nicht im Durchgang, liegt aber im Ordner, bietet die Trefferzeile „In den
+  Durchgang aufnehmen“ an; danach zeigt die Liste ihn.
+- **Zurück in den Durchgang:** „Prüfen“ und „Weiter prüfen“ der Durchgangsliste hängen `?durchgang=<id>` an, „Prüfung
+  beginnen“ reicht es an die Prüfung weiter. Nach dem Festschreiben geht es zurück in die Durchgangsübersicht (Filter
+  wie beim Öffnen, also meist „offen“), ein Hinweis nennt „M-…: Festgeschrieben – Protokoll P-…“ (über
+  `sessionStorage`, einmal). Ebenso nach dem Verwerfen des Entwurfs („Entwurf verworfen“); „Abbrechen“ vor dem Beginn
+  führt auch dorthin. Zurück nur in genau den Durchgang, in dem die Prüfung zählt und den das Konto sieht. Aus der
+  Artikelansicht, den fälligen Prüfungen oder einem Link ohne Herkunft begonnen bleibt alles wie bisher; eine
+  verworfene Berichtigung führt weiter zum Original.
+
+**Tests:** neu `test_material_durchgang_aufnehmen.py` (Schnittstelle: Kandidaten, Rechte, Eingaben, alle oder keiner,
+schon darin, ausgenommen, anderer offener Durchgang, Entwurf zählt, Journal, Abschluss erst mit den Aufgenommenen,
+geschlossen; Oberfläche statisch; Chromium, echte App: Hinweis, Dialog, „2 aufnehmen“, „Prüfen“ → Festschreiben →
+Übersicht mit Meldung, ohne Herkunft bleibt die Prüfung stehen).
