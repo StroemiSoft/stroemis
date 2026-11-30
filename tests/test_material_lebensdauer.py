@@ -283,6 +283,31 @@ def test_einsatzbereit_gesperrt():
     print("Sperre „einsatzbereit“ bestanden.")
 
 
+def test_von_hand_vorgezogen():
+    """Entscheidung F1 a: Ein von Hand vorgezogenes Lebensende bleibt neben der Rechnung bestehen – retire_by = min(Nutzung,
+    Herstellergrenze, von Hand); auch nach dem Festschreiben einer Prüfung, und Prüfung wie Artikel nennen „hand“."""
+    with tempfile.TemporaryDirectory() as tmp:
+        t = aufbau(tmp)
+        h = _heute()
+        g = neuer_artikel(t.w, t.ids["gurt"], t.lager, serial_no="LD-H1", manufactured_on=f"{h.year - 2}-01")
+        rechnung = item(t.app, g["id"])["retire_by"]
+        frueher = (h + timedelta(days=200)).isoformat()
+        assert frueher < rechnung
+        ok(t.w.put(f"/api/material/artikel/{g['id']}", json={"retire_by": frueher}))
+        x = item(t.app, g["id"])
+        assert (x["retire_by"], x["retire_by_manual"]) == (frueher, frueher), x
+        pr = entwurf(t.p, g["id"])
+        messwert(t.p, pr)
+        assert all(v["ende"] == frueher and v["grenze"] == "hand" for v in pr["nutzung"]["vorschau"].values()), pr["nutzung"]
+        ok(abschluss(t.p, pr["id"], ergebnis="einsatzbereit", nutzung="ohne"))
+        assert item(t.app, g["id"])["retire_by"] == frueher
+        p = zeilen(t.app, "SELECT retire_by_calc, retire_by_reason FROM mat_inspection WHERE id = ?", (pr["id"],))[0]
+        assert p == {"retire_by_calc": frueher, "retire_by_reason": "hand"}, p
+        ld = ok(t.w.get(f"/api/material/artikel/{g['id']}"))["artikel"]["lebensdauer"]
+        assert ld["ende"] == frueher and ld["grenze"] == "hand" and ld["vorgezogen"], ld
+    print("Von Hand vorgezogen bestanden.")
+
+
 def test_nachziehen():
     """Herstellung, Erstgebrauch, Produkt (direkt und per Antrag), Lebensdauer am Produkt (textil und „sonstiges“ leer ↔
     Wert), Startklasse, Verschieben von Artikeln und Ordnern, Wertetabelle und Neuberechnung – Journal nur bei geändertem
@@ -549,6 +574,7 @@ if __name__ == "__main__":
     test_rechnung()
     test_pruefformular()
     test_einsatzbereit_gesperrt()
+    test_von_hand_vorgezogen()
     test_nachziehen()
     test_listen()
     test_migration()

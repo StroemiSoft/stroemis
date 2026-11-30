@@ -2517,7 +2517,11 @@ table.list.mat-artikel tr.mat-zweig-mehr > td { padding: 10px 8px 14px; }
 .mat-ld-verlauf > summary { cursor: pointer; color: var(--rot-dunkel); font-size: var(--fs-klein); }
 .mat-ld-tabelle { overflow-x: auto; max-width: 100%; }
 .mat-ld-tabelle table { margin: 6px 0; font-size: var(--fs-klein); }
-.mat-ld-tabelle td, .mat-ld-tabelle th { white-space: nowrap; }
+/* Neben den Herstellerdokumenten ist die Wertespalte schmal: Zeitraum (an „–“) und Nutzung brechen um, damit Verbrauch
+   und Summe ohne seitliches Rollen im Bild stehen; Zahlen und Daten selbst brechen nie. */
+.mat-ld-tabelle th, .mat-ld-tabelle td.mat-be-zahl, .mat-ld-tabelle .mat-ld-tag { white-space: nowrap; }
+.mat-ld-tabelle .mat-ld-tag { display: inline-block; }
+.mat-ld-tabelle table.list th, .mat-ld-tabelle table.list td { padding-left: 4px; padding-right: 4px; }
 /* Artikellisten: Spalte „Lebensdauer“; in der engen Tabelle und als Karte steht der Wert klein unter dem Status. */
 .mat-ld-zusatz { display: none; }
 @container mat-seite (max-width: 820px) {
