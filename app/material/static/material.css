@@ -2511,8 +2511,6 @@ table.list.mat-artikel tr.mat-zweig-mehr > td { padding: 10px 8px 14px; }
 .mat-ld .mat-ld-balken { width: min(260px, 100%); height: 12px; margin: 0; }
 .mat-ld-gelb .mat-ld-balken > span { background: var(--gelb-dunkel); }
 .mat-ld-rot .mat-ld-balken > span { background: var(--rot); }
-.mat-ld-proz { font-weight: 600; }
-.mat-ld-rest { font-size: 1.1em; }
 .mat-ld-verlauf { margin-top: 4px; }
 .mat-ld-verlauf > summary { cursor: pointer; color: var(--rot-dunkel); font-size: var(--fs-klein); }
 .mat-ld-tabelle { overflow-x: auto; max-width: 100%; }

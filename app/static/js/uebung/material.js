@@ -410,7 +410,8 @@
     });
     return { pflicht: true, wahl: x.nutzung || null, hilfe: NUTZUNG_HILFE, prueftag: bis, klassen: kopie(NUTZUNG), fehlt: null,
              zeitraum: { von, bis, tage, ab: a.last_inspected_on ? "pruefung" : "herstellung" },
-             letzte: { code: null, label: null, pruefung: Boolean(a.last_inspected_on), startklasse: null }, vorschau };
+             letzte: { code: null, label: null, pruefung: Boolean(a.last_inspected_on),
+                       startklasse: { code: "3-5", label: "3–5x jährlich", ordner: null } }, vorschau };
   }
   function pruefungVoll(z, x) {
     const a = artikelVon(z, x.item_id);

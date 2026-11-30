@@ -1052,7 +1052,7 @@ def _mit_produkt(e, lauf, doppelt, varianten):
         if end_hinweis:
             e.hinweise.append(f"Lebensende: {end_hinweis}")
         # Die Rechnung wie beim Anlegen (Schritt 41): bis zum Erstgebrauch „ohne Benutzung“, danach die Startklasse des
-        # Zielordners (sonst „nicht bekannt“), begrenzt durch Herstellung + Lebensdauer.
+        # Zielordners (sonst die Vorgabe 3–5x), begrenzt durch Herstellung + Lebensdauer.
         rechnung = (lebensdauer.rechnung_fuer(None, p, werte_plan, e.ordner_id)
                     if herg_iso and not herg_fehler else None)
         if rechnung and end_iso < rechnung:

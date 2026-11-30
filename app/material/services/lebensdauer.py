@@ -22,7 +22,8 @@ Regeln, wie sie hier umgesetzt sind:
     Prüfung mit derselben Klasse in etwa 1 % der Fälle um einen Tag (eine zweite Erinnerung je due_on, Festlegung 2).
   - Zeit ohne Angabe (alle Prüfungen vor Schritt 41, die Fortschreibung eines Artikels ohne Prüfung oder mit einer
     letzten Prüfung ohne Angabe) rechnet mit der Startklasse der Heimat des Artikels – geerbt über die Ordnerkette wie das
-    Prüfintervall –, ohne Startklasse mit „nicht bekannt“ (Entscheidungen 2, F3 a, F4 a; Festlegung 3). Die Zeit von der
+    Prüfintervall –, ohne Startklasse in der ganzen Kette mit der Vorgabe 3–5x jährlich (VORGABE_STARTKLASSE, Wunsch des
+    Nutzers vom 30.11.2026; Entscheidungen 2, F3 a, F4 a; Festlegung 3). Die Zeit von der
     Herstellung bis zum Erstgebrauch zählt immer als „ohne Benutzung“, wenn der Erstgebrauch vor der ersten Prüfung liegt.
   - Es zählen abgeschlossene Prüfungen ohne Aussonderungen; eine Prüfung mit abgeschlossener Berichtigung fällt heraus,
     die Berichtigung tritt an ihre Stelle (Festlegung 4).
@@ -68,6 +69,12 @@ GRUND_TABELLE = "Wertetabelle"
 GRUND_NEU = "Neuberechnung"
 EINFUEHRUNG_AKTEUR = "Einführung Lebensdauer nach Nutzung (Schritt 41)"
 MERKER = "lebensdauer_nachgerechnet"
+# Stand des einmaligen Nachrechnens: 1 = mit „nicht bekannt“ ohne Startklasse (nur dev), 2 = mit der Vorgabe 3–5x –
+# ein Stand darunter rechnet beim nächsten Start einmal nach.
+MERKER_STAND = "2"
+# Startklasse, wenn kein Ordner der Kette eine eigene hat (Wunsch des Nutzers vom 30.11.2026: „Setze 3-5x als default ein
+# bei den Ordnern bei der Nutzung“). „nicht bekannt“ bleibt wählbar – im Prüfformular und als Startklasse am Ordner.
+VORGABE_STARTKLASSE = "3-5"
 NUR_PLATTFORM = "Die Wertetabelle ändert und die Lebensdauer berechnet nur die Plattform-Verwaltung neu."
 _HEIMAT = object()                      # stand(): Startklasse aus der Heimat des Artikels
 
@@ -200,8 +207,9 @@ def _pruefungen(iid, ausser=None):
 
 def startklasse(ordner_id, annahme=None):
     """Die Startklasse für die Heimat ordner_id: der nächste Ordner der Kette mit eigenem Wert (wie das Prüfintervall,
-    interval.organisationsseite) – {code, label, ordner_id, ordner} oder None („nicht bekannt“). annahme: (Ordner, Code
-    oder None) – so, als stünde am Ordner dieser Wert (Vorschau im Ordnerdialog)."""
+    interval.organisationsseite) – {code, label, ordner_id, ordner}; hat keiner einen, die Vorgabe (VORGABE_STARTKLASSE,
+    ordner None, vorgabe True). annahme: (Ordner, Code oder None) – so, als stünde am Ordner dieser Wert (Vorschau im
+    Ordnerdialog)."""
     gesehen = set()
     while ordner_id and ordner_id not in gesehen:
         gesehen.add(ordner_id)
@@ -212,7 +220,8 @@ def startklasse(ordner_id, annahme=None):
         if code:
             return {"code": code, "label": label(code), "ordner_id": o["id"], "ordner": o["name"]}
         ordner_id = o["parent_id"]
-    return None
+    return {"code": VORGABE_STARTKLASSE, "label": label(VORGABE_STARTKLASSE), "ordner_id": None, "ordner": None,
+            "vorgabe": True}
 
 
 def _produkt(item, produkt=None):
@@ -233,7 +242,7 @@ def stand(item, produkt=None, extra=None, ersetzt=None, start=_HEIMAT, heute=Non
         return None
     if start is _HEIMAT:
         from . import bestand
-        start = startklasse(bestand.heimat(item)) if item.get("id") or item.get("folder_id") else None
+        start = startklasse(bestand.heimat(item) if item.get("id") or item.get("folder_id") else None)
     w = dict(item, **(werte or {}))
     herst = erster_tag(w.get("manufactured_on"))
     if not herst:
@@ -311,7 +320,8 @@ def beim_start(conn):
     Lauf tut nichts. Läuft auf der Verbindung des Starts (db.init_db, auch nach dev-zuruecksetzen und dev-bestand-leeren)."""
     if not has_app_context():
         return
-    if conn.execute("SELECT 1 FROM mat_meta WHERE schluessel = ?", (MERKER,)).fetchone():
+    stand_merker = conn.execute("SELECT wert FROM mat_meta WHERE schluessel = ?", (MERKER,)).fetchone()
+    if stand_merker and str(stand_merker[0]) >= MERKER_STAND:
         return
     # Erst ab Schritt 41 selbst (ein Test, der einen älteren Stand mit nachgerüsteter Tabelle nachstellt, rechnet nicht).
     stand_schema = conn.execute("SELECT wert FROM mat_meta WHERE schluessel = 'schema_version'").fetchone()
@@ -323,11 +333,12 @@ def beim_start(conn):
     _vergessen()
     try:
         with db.transaction(sofort=True):
-            if db.query("SELECT 1 FROM mat_meta WHERE schluessel = ?", (MERKER,), one=True):
+            m = db.query("SELECT wert FROM mat_meta WHERE schluessel = ?", (MERKER,), one=True)
+            if m and str(m["wert"]) >= MERKER_STAND:
                 return
             n = alle_nachziehen(GRUND_EINFUEHRUNG, EINFUEHRUNG_AKTEUR)
-            db.execute("INSERT INTO mat_meta (schluessel, wert) VALUES (?, '1') ON CONFLICT(schluessel) DO UPDATE "
-                       "SET wert = excluded.wert", (MERKER,))
+            db.execute("INSERT INTO mat_meta (schluessel, wert) VALUES (?, ?) ON CONFLICT(schluessel) DO UPDATE "
+                       "SET wert = excluded.wert", (MERKER, MERKER_STAND))
         if n:
             log.warning("Lebensdauer nach Nutzung (Schritt 41): Lebensende von %d Artikeln neu gerechnet.", n)
     finally:
@@ -633,7 +644,7 @@ def _zaehlen(items, jahre=None, annahme=None):
         ende, _, r = _neu(i, p, jahre=jahre, start=start)
         if r.get("fehlt"):
             z["ohne_herstellung"] += 1
-        elif not r["startklasse"]:
+        elif not r["startklasse"] or r["startklasse"].get("vorgabe"):
             z["ohne_startklasse"] += 1
         if i["lock_state"] != "frei":
             continue
@@ -658,9 +669,8 @@ def startklasse_vorschau(fid, code):
     items = db.query(f"SELECT i.* FROM mat_item i WHERE {bedingung}", args)
     out = _zaehlen(items, annahme=(fid, code))
     o = db.query("SELECT parent_id FROM mat_folder WHERE id = ?", (fid,), one=True)
-    darueber = startklasse(o["parent_id"]) if o and o["parent_id"] else None
-    out["darueber"] = {"code": darueber["code"], "label": darueber["label"], "ordner": darueber["ordner"]} \
-        if darueber else None
+    darueber = startklasse(o["parent_id"] if o else None)
+    out["darueber"] = {"code": darueber["code"], "label": darueber["label"], "ordner": darueber["ordner"]}
     return out
 
 
