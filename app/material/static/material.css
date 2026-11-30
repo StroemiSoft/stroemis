@@ -2210,6 +2210,9 @@ table.list.mat-na-zeilen tr:has(.mat-na-wahl:checked) { background: var(--co-inf
 @container mat-seite (max-width: 600px) {
   #mat-inhalt table.list.mat-tabelle td.mat-be-zahl { display: inline-block; width: auto; margin-right: 14px; text-align: left; white-space: normal; }
   #mat-inhalt table.list.mat-tabelle td.mat-be-null { display: none; }
+  /* Eine Zahl, die in engen Breiten ohnehin klein unter dem Status steht (Lebensdauer, .mat-ld-zusatz), nicht noch einmal
+     als Zeile der Karte (Fund der Übungsprobe vom 30.11.2026). */
+  #mat-inhalt table.list.mat-tabelle td.mat-be-zahl.mat-schmal-weg { display: none; }
   #mat-inhalt table.list.mat-tabelle td.mat-be-zahl::before { content: attr(data-l) " "; }
   .mat-bericht-wahl { margin-top: 0; }
 }
