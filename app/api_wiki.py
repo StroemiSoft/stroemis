@@ -2026,6 +2026,18 @@ def public_index():
     return jsonify(pages=abschnitte(sichtbare_seiten(lesemodus=True), lesemodus=True, kinder_max=UEBERSICHT_KINDER))
 
 
+@public_bp.get("/tree")
+def public_tree():
+    """Der Seitenbaum des Lesemodus (Wunsch des Nutzers vom 30.11.2026: „Der Baum sollte für Personen ohne
+    Mitgliedsrechte trotzdem die Ansicht mit ausklappen etc. haben“): alle Seiten, die für alle Angemeldeten freigegeben
+    sind (sichtbare_seiten, dieselben Regeln wie is_public), in der Reihenfolge des Seitenbaums. parent_id nennt die
+    Elternseite nur, wenn auch sie freigegeben ist – sonst steht die Seite oben, und ihr interner Platz bleibt verborgen."""
+    rows = sichtbare_seiten(lesemodus=True)
+    ids = {r["id"] for r in rows}
+    return jsonify(pages=[{"id": r["id"], "title": r["title"], "slug": r["slug"], "icon": r["icon"],
+                           "parent_id": r["parent_id"] if r["parent_id"] in ids else None} for r in rows])
+
+
 # --- Abschnitte als Karten (Startseite über alle Module, 02.11.2026) --------------------------------------------------
 # Die Startseite (app/start.py) und die Übersicht des Lesemodus zeigen die obersten Abschnitte als Karten: Titel, Zahl der
 # Seiten, die ersten Unterseiten. Welche Seiten zählen, entscheiden dieselben Regeln wie Seitenbaum und Lesemodus.
