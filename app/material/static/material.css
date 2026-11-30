@@ -2525,10 +2525,13 @@ table.list.mat-artikel tr.mat-zweig-mehr > td { padding: 10px 8px 14px; }
 @container mat-seite (max-width: 820px) {
   table.list.mat-tabelle .mat-ld-zusatz { display: block; }
 }
-/* Prüfformular: Systemfeld „Nutzung seit der letzten Prüfung“ vor den Prüfpunkten. */
-.mat-nutzung { margin: 16px 0; padding: 12px 14px; border: 1px solid var(--linie); border-left: 4px solid var(--wasser);
-  background: var(--weiss); }
-.mat-nutzung > label { font-weight: 700; }
+/* Prüfformular: Systemfeld „Nutzung seit der letzten Prüfung“ im Abschnitt „Prüfpunkte“ vor den Punkten – Überschrift wie
+   eine Gruppe der Prüfpunkte (.mat-gruppe), die Angaben in einer Karte wie ein Prüfpunkt. */
+.mat-nutzung { margin: 0 0 14px; }
+.mat-nutzung-titel { display: flex; align-items: center; gap: 4px; margin: 8px 0 6px; }
+.mat-nutzung-titel > label { font: inherit; letter-spacing: inherit; color: inherit; margin: 0; }
+.mat-nutzung-feld { border: 1px solid var(--linie); border-left: 4px solid var(--linie); background: var(--weiss);
+  padding: 10px 12px; }
 .mat-nutzung select { max-width: 340px; }
 .mat-nutzung .mat-nutzung-zeitraum { margin: 2px 0 6px; }
 .mat-nutzung .mat-nutzung-vorschau { margin: 8px 0 0; font-weight: 600; }

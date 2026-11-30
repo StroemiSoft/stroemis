@@ -6767,12 +6767,8 @@
         <p class="help">Jeder Zeitraum verbraucht Tage ÷ (Jahre der Nutzungsklasse × 365,25). Ab dem Stand der letzten Prüfung schreibt strömis.de mit der zuletzt angegebenen Nutzung fort; maßgeblich ist das frühere Datum aus Nutzung und Herstellerangabe.${mehrDazu("lebensdauer")}</p></details>` : ""}
     </div>`;
   }
-  function lebensdauerHinweis(ld) {
-    if (!ld) return "";
-    return ld.erreicht ? `<p class="mat-banner s-lebensdauer">LEBENSENDE ERREICHT am ${esc(fmtTag(ld.ende))} – „einsatzbereit“ ist nicht mehr wählbar.</p>`
-      : `<p class="notice">Lebensende bisher ${esc(fmtTag(ld.ende))} – noch ${plural(ld.rest_tage, "Tag", "Tage")}.</p>`;
-  }
-  /* Systemfeld „Nutzung seit der letzten Prüfung“ (Schritt 41) im Prüfentwurf – vor den Prüfpunkten. n: pruefung_json.nutzung
+  /* Systemfeld „Nutzung seit der letzten Prüfung“ (Schritt 41) im Prüfentwurf – im Abschnitt „Prüfpunkte“ vor den Punkten,
+     mit einer Überschrift wie deren Gruppen (Wunsch vom 30.11.2026). n: pruefung_json.nutzung
      (lebensdauer.formular_json) mit Zeitraum, Klassen, letzter Angabe und der Vorschau je Klasse; die Vorschau zeichnet
      nutzungStand ohne Anfrage, gespeichert wird beim Wählen (PUT „nutzung“). */
   const NUTZUNG_AB = { pruefung: "", erstgebrauch: " (ab Erstgebrauch)", herstellung: " (ab Herstellung)" };
@@ -6782,15 +6778,16 @@
     const letzte = !n.letzte ? "" : n.letzte.code ? `Letzte Prüfung: ${esc(n.letzte.label)}`
       : n.letzte.startklasse ? `${n.letzte.pruefung ? "Letzte Prüfung ohne Angabe" : "Noch keine Prüfung mit Angabe"} – gerechnet mit ${n.letzte.startklasse.ordner ? `der Startklasse ${esc(n.letzte.startklasse.label)} (von „${esc(n.letzte.startklasse.ordner)}“)` : `der Vorgabe ${esc(n.letzte.startklasse.label)}`}`
         : `${n.letzte.pruefung ? "Letzte Prüfung ohne Angabe" : "Noch keine Prüfung mit Angabe"} – gerechnet mit „nicht bekannt“`;
-    return `<section class="section mat-nutzung" id="pr-nutzung-block">
-      <label for="pr-nutzung">Nutzung seit der letzten Prüfung (Pflicht)</label>
+    return `<div class="mat-nutzung" id="pr-nutzung-block">
+      <h3 class="mat-gruppe mat-nutzung-titel"><label for="pr-nutzung">Nutzung seit der letzten Prüfung (Pflicht)</label>${infoKnopf("Nutzung seit der letzten Prüfung", esc(n.hilfe) + mehrDazu("lebensdauer"))}</h3>
+      <div class="mat-nutzung-feld">
       ${z ? `<p class="small mat-nutzung-zeitraum" id="pr-nutzung-zeitraum">${esc(fmtTag(z.von))} bis ${esc(fmtTag(z.bis))} · ${plural(z.tage, "Tag", "Tage")}${NUTZUNG_AB[z.ab] || ""}</p>` : ""}
-      <select id="pr-nutzung" aria-describedby="${z ? "pr-nutzung-zeitraum " : ""}pr-nutzung-hilfe${letzte ? " pr-nutzung-letzte" : ""}" aria-required="true">
-        <option value=""${n.wahl ? "" : " selected"}>bitte wählen</option>
-        ${n.klassen.map((k) => `<option value="${esc(k.code)}"${k.code === n.wahl ? " selected" : ""}>${esc(k.label)}</option>`).join("")}</select>
-      <p class="help" id="pr-nutzung-hilfe">${esc(n.hilfe)}</p>
+      <select id="pr-nutzung"${z || letzte || n.vorbelegt ? ` aria-describedby="${[z && "pr-nutzung-zeitraum", letzte && "pr-nutzung-letzte", n.vorbelegt && "pr-nutzung-vorbelegt"].filter(Boolean).join(" ")}"` : ""} aria-required="true">
+        ${n.wahl ? "" : '<option value="" selected>bitte wählen</option>'}
+        ${n.klassen.map((k) => `<option value="${esc(k.code)}"${k.code === n.wahl ? " selected" : ""}>${esc(k.formular || k.label)}</option>`).join("")}</select>
       ${letzte ? `<p class="help" id="pr-nutzung-letzte">${letzte}</p>` : ""}
-      <div id="pr-nutzung-stand">${nutzungStand(n)}</div></section>`;
+      ${n.vorbelegt ? `<p class="help" id="pr-nutzung-vorbelegt">Vorausgewählt: ${n.vorbelegt.ordner ? `Startklasse von „${esc(n.vorbelegt.ordner)}“` : "Vorgabe ohne Startklasse"} – ändere sie, wenn der Artikel öfter oder seltener genutzt wurde.</p>` : ""}
+      <div id="pr-nutzung-stand">${nutzungStand(n)}</div></div></div>`;
   }
   // Vorschau zur gewählten Klasse (role=status) und die Hinweise darunter: Lebensende erreicht (Regel 3), vor der nächsten
   // Fälligkeit (Regel 4), Herstelldatum fehlt.
@@ -6836,7 +6833,6 @@
     else if (!darf.pruefen) hinweis = pruefHinweis(a);
     else if (a.entwurf) hinweis = esc(`In Prüfung bei ${a.entwurf.pruefer} seit ${fmtZeit(a.entwurf.seit)}.${darf.verwalten ? " Eine liegen gebliebene Reservierung hebst du in der Artikelansicht auf." : " Eine liegen gebliebene Reservierung hebt der Materialwart auf."}`);
     else if (!a.formular) hinweis = "Für dieses Produkt gilt kein Prüfformular – weder ihm zugewiesen noch als Standard seiner Kategorie. Die Material-Verwaltung legt es unter „Prüfformulare“ fest.";
-    const ld = a.lebensdauer && a.lebensdauer.festgeschrieben ? { ende: a.lebensdauer.ende, rest_tage: a.lebensdauer.rest_tage, erreicht: a.lebensdauer.rest_tage <= 0 } : null;
     seitenTitel(`Prüfung ${a.inventory_no}`);
     inhalt.innerHTML = `${a.demo ? `<p class="mat-demo-banner">${DEMO_ARTIKEL}</p>` : ""}
       ${artikelPfad(a)}
@@ -6846,7 +6842,6 @@
         ${a.lock_state !== "frei" && a.lock_state !== "ausgesondert" ? `<p class="mat-banner s-gesperrt">GESPERRT${a.lock_reason ? ` – ${esc(a.lock_reason)}` : ""}. Mit „einsatzbereit“ ist diese Prüfung die Freiprüfung.</p>` : ""}
         ${mangelHinweis((a.maengel || []).filter((m) => m.offen))}
         ${rueckrufHinweis((a.rueckrufe || []).filter((r) => r.zustand !== "erledigt").map((r) => r.title), a.id)}
-        ${lebensdauerHinweis(ld)}
         ${a.formular ? `<p>Formular: ${esc(a.formular.title || "ohne Titel")} · Version ${a.formular.version} <span class="muted">(${esc(a.formular.quelle)}, ${plural(a.formular.punkte, "Prüfpunkt", "Prüfpunkte")})</span></p>` : ""}
         ${a.durchgang ? `<p>Im Prüfdurchgang ${a.durchgang.sichtbar ? `<a href="/materialablage/durchgang/${a.durchgang.id}">${esc(a.durchgang.titel)}</a>` : `„${esc(a.durchgang.titel)}“`} – die Prüfung zählt dort.</p>` : ""}
         ${hinweis ? `<p class="notice">${hinweis}</p><p><a class="btn secondary" href="/materialablage/artikel/${a.id}">Zum Artikel</a></p>` : `
@@ -7455,7 +7450,7 @@
     }
 
     function punkteHtml() {
-      if (!pr.punkte.length) return "";
+      if (!pr.punkte.length) return pr.nutzung ? `<section class="section mat-punkte"><h2>Prüfpunkte</h2>${nutzungHtml(pr.nutzung)}</section>` : "";
       let html = "";
       // Untergruppen (Schritt 39): kleinere Zwischenüberschrift unter der Gruppe, ihre Punkte darunter eingezogen.
       const bloecke = punktBloecke();
@@ -7465,7 +7460,7 @@
         html += u >= 0 ? `<div class="mat-in-ug">${punktHtml(x)}</div>` : punktHtml(x);
       });
       return `<section class="section mat-punkte"><h2>Prüfpunkte</h2>
-        <p class="help">Vorbelegt mit dem Sollwert – ändere nur, was abweicht. Ein Mangel braucht ein Foto und eine Bemerkung.${pr.punkte.some(nurAntwort) ? " Optionale Punkte nehmen nur ihre Antwort auf." : ""}</p><div class="mat-pliste">${html}</div></section>`;
+        <p class="help">Vorbelegt mit dem Sollwert – ändere nur, was abweicht. Ein Mangel braucht ein Foto und eine Bemerkung.${pr.punkte.some(nurAntwort) ? " Optionale Punkte nehmen nur ihre Antwort auf." : ""}</p>${nutzungHtml(pr.nutzung)}<div class="mat-pliste">${html}</div></section>`;
     }
 
     function anhaengeListe() {
@@ -7644,8 +7639,6 @@
         ${pr.freipruefung ? `<p class="mat-banner s-gesperrt">GESPERRT – mit „einsatzbereit“ ist diese Prüfung die Freiprüfung.</p>` : ""}
         ${mangelHinweis(pr.maengel, Boolean(pr.berichtigt))}
         ${rueckrufHinweis(pr.artikel.rueckruf ? [pr.artikel.rueckruf] : [], pr.artikel.id, Boolean(pr.berichtigt))}
-        ${lebensdauerHinweis(pr.lebensdauer)}
-        ${nutzungHtml(pr.nutzung)}
         ${punkteHtml()}
         <section class="section"><h2>Zur Prüfung</h2>
           ${pr.berichtigt ? `<label for="pr-art">Art der Prüfung</label><select id="pr-art" disabled><option>${esc(PRUEFART[pr.art] || pr.art)}</option></select>
@@ -7802,6 +7795,10 @@
             const neu = (await merken(api(`${API}/pruefungen/${pr.id}`, { method: "PUT", body: { nutzung: el.value || null } }))).pruefung;
             pr.nutzung = neu.nutzung;
             pr.einsatzbereit_gesperrt = neu.einsatzbereit_gesperrt;
+            if (!pr.nutzung.vorbelegt) {
+              $("#pr-nutzung-vorbelegt", inhalt)?.remove();
+              el.setAttribute("aria-describedby", (el.getAttribute("aria-describedby") || "").replace(/\s*pr-nutzung-vorbelegt/, "").trim());
+            }
             $("#pr-nutzung-stand", inhalt).innerHTML = nutzungStand(pr.nutzung);
             abschlussAktualisieren();
             toast("Nutzung gespeichert");

@@ -233,13 +233,14 @@ NUTZUNG_TEST_JAHRE = 50
 
 
 def nutzung_setzen(c, pid, nutzung=NUTZUNG_TEST):
-    """Die Nutzung am Entwurf, wenn sein Formular sie verlangt und noch keine gewählt ist (still – ein fremder oder
-    festgeschriebener Entwurf antwortet ohnehin mit seinem Fehler beim Festschreiben)."""
+    """Die Nutzung am Entwurf, wenn sein Formular sie verlangt und noch keine gewählt ist – auch, wenn nur die Startklasse
+    des Ordners vorausgewählt ist (vorbelegt, seit 30.11.2026) – still: ein fremder oder festgeschriebener Entwurf
+    antwortet ohnehin mit seinem Fehler beim Festschreiben."""
     if nutzung is None:
         return
     r = c.get(f"/api/material/pruefungen/{pid}")
     n = r.get_json().get("pruefung", {}).get("nutzung") if r.status_code == 200 else None
-    if n and n.get("pflicht") and not n.get("wahl"):
+    if n and n.get("pflicht") and (not n.get("wahl") or n.get("vorbelegt")):
         c.put(f"/api/material/pruefungen/{pid}", json={"nutzung": nutzung})
 
 

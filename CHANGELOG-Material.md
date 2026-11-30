@@ -14738,6 +14738,17 @@ es keinen Schalter (F5 b): Die Rechnung gilt sofort nach Schritt 41.
   statt mit „nicht bekannt“ (`lebensdauer.VORGABE_STARTKLASSE`); der Ordnerdialog zeigt an Gliederungen „wie darüber
   (3–5x jährlich, Vorgabe)“. Der Merker `lebensdauer_nachgerechnet` hat jetzt den Stand 2 – dev (Stand 1) rechnet beim
   nächsten Start einmal nach, die Produktion rechnet beim ersten Start gleich mit der Vorgabe.
+- **Nutzung vorausgewählt** (Wunsch des Nutzers vom 30.11.2026: „Hier den Wert vom Ordner als standard Wert
+  vorauswählen“): Im Prüfformular steht die Startklasse des Ordners (geerbt, sonst die Vorgabe 3–5x) schon gewählt, mit
+  dem Satz „Vorausgewählt: Startklasse von „…“ – ändere sie, wenn …“; „bitte wählen“ gibt es dann nicht. Ohne eigene
+  Wahl schreibt das Festschreiben diese Klasse fest (`lebensdauer.vorbelegung`); „Nutzung fehlt“ bleibt nur, wenn die
+  Startklasse nicht wählbar ist (in der Wertetabelle abgeschaltet). Die Übung zeigt den Schritt als Hinweis.
+- **Prüfformular aufgeräumt** (Wünsche des Nutzers vom 30.11.2026): Das Banner „Lebensende bisher … – noch … Tage“
+  (bzw. „LEBENSENDE ERREICHT“) in „Prüfung beginnen“ und im Entwurf entfällt – den Stand zeigt das Feld „Nutzung“. Die
+  Auswahl heißt „1–2x / 3–5x / bis zu 10x seit der letzten Prüfung“ statt „… jährlich“ (`lebensdauer.FORMULAR_LABEL`;
+  Startklasse, Verlauf, Wertetabelle und Protokoll behalten die Bezeichnung der Tabelle). Die Erklärung steht im „i“
+  neben der Überschrift und zählt seit der letzten Prüfung (ohne „Auf ein Jahr gerechnet“ und das Beispiel, die zur
+  neuen Auswahl nicht mehr passten); gerechnet wird unverändert mit den Jahren der Wertetabelle.
 - **Startklasse je Ordner** im Ordnerdialog mit Vorschau (jetzt gegen danach), geerbt über die Ordnerkette.
 - **Seite „Lebensdauer nach Nutzung“** (`/materialablage/lebensdauer`, Link auf der Übersicht): Wertetabelle und
   Vorschau je Gliederung für die Material-Verwaltung; ändern und neu berechnen nur die Plattform-Verwaltung (F2 a).

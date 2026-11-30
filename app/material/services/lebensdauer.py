@@ -54,11 +54,17 @@ GRENZE_TEXT = {"nutzung": "die Nutzung", "hersteller": "die Herstellerangabe",
 NUTZUNG_FEHLT = "Bitte die Nutzung seit der letzten Prüfung wählen."
 KEIN_FELD = "Für dieses Produkt gibt es keine Lebensdauer nach Nutzung – die Prüfung nennt keine Nutzung."
 HERSTELLUNG_FEHLT = "Herstelldatum fehlt"
-# Hilfetext am Feld im Prüfformular: der erste Teil wörtlich aus dem Konzept, der letzte Satz setzt Entscheidung 4 um.
-HILFE = ("Auf ein Jahr gerechnet. Als Nutzung zählt jeder Übungs- oder Einsatztag, an dem der Artikel getragen oder "
-         "belastet wurde. Beispiel: 4 Nutzungen in 6 Monaten sind 8 im Jahr, also bis zu 10x jährlich. Mehr als 10 "
-         "Nutzungen im Jahr: „bis zu 10x jährlich“ wählen, es in der Bemerkung vermerken und die Herstellerangaben "
-         "beachten.")
+# Hilfetext am Feld im Prüfformular (im „i“ neben der Überschrift). Seit dem 30.11.2026 nennt die Auswahl die Nutzung
+# „seit der letzten Prüfung“ statt „jährlich“ (Wunsch des Nutzers) – der Text zählt deshalb seit der letzten Prüfung; der
+# letzte Satz setzt Entscheidung 4 um. Gerechnet wird weiter mit den Jahren der Wertetabelle.
+HILFE = ("Als Nutzung zählt jeder Übungs- oder Einsatztag seit der letzten Prüfung, an dem der Artikel getragen oder "
+         "belastet wurde. Mehr als 10 Nutzungen: „bis zu 10x seit der letzten Prüfung“ wählen, es in der Bemerkung "
+         "vermerken und die Herstellerangaben beachten.")
+# Wortlaut der Klassen in der Auswahl des Prüfformulars (Wunsch des Nutzers vom 30.11.2026: „entferne das „jährlich“ aus
+# dem Drop down, ersetze es durch seit der letzten Prüfung“). Überall sonst – Startklasse, Verlauf, Wertetabelle,
+# Protokoll – bleibt die Bezeichnung der Wertetabelle (label).
+FORMULAR_LABEL = {"1-2": "1–2x seit der letzten Prüfung", "3-5": "3–5x seit der letzten Prüfung",
+                  "bis10": "bis zu 10x seit der letzten Prüfung"}
 # Gründe im Journal „lebensende“.
 GRUND_EINFUEHRUNG = "Einführung"
 GRUND_STAMMDATEN = "Stammdaten"
@@ -467,10 +473,16 @@ def formular_json(p, item, produkt, vorschlag_naechste=None):
         return None
     tag = p["inspected_on"] if p["corrects_inspection_id"] else _heute().isoformat()
     ersetzt = p["corrects_inspection_id"]
-    out = {"pflicht": True, "wahl": p.get("usage_class"), "hilfe": HILFE, "prueftag": tag,
-           "klassen": [{"code": k["code"], "label": k["label"], "jahre": k["jahre"]} for k in klassen(nur_aktiv=True)],
+    out = {"pflicht": True, "wahl": p.get("usage_class"), "vorbelegt": None, "hilfe": HILFE, "prueftag": tag,
+           "klassen": [{"code": k["code"], "label": k["label"], "formular": FORMULAR_LABEL.get(k["code"], k["label"]),
+                        "jahre": k["jahre"]} for k in klassen(nur_aktiv=True)],
            "fehlt": None, "zeitraum": None, "letzte": None, "vorschau": {}}
     basis = stand(item, produkt, extra=(tag, UNBEKANNT), ersetzt=ersetzt)
+    # Ohne eigene Wahl steht die Startklasse des Ordners da (vorbelegt) – sie gilt beim Festschreiben, bis die
+    # Prüfer:in eine andere wählt.
+    if not out["wahl"]:
+        out["vorbelegt"] = vorbelegung(basis.get("startklasse"))
+        out["wahl"] = out["vorbelegt"]["code"] if out["vorbelegt"] else None
     if basis.get("fehlt"):
         out["fehlt"] = HERSTELLUNG_FEHLT
         return out
@@ -497,16 +509,29 @@ def formular_json(p, item, produkt, vorschlag_naechste=None):
     return out
 
 
+def vorbelegung(start):
+    """Die vorausgewählte Nutzung im Prüfformular (Wunsch des Nutzers vom 30.11.2026: „Hier den Wert vom Ordner als
+    standard Wert vorauswählen“): die Startklasse der Heimat – geerbt, sonst die Vorgabe –, solange sie wählbar ist.
+    start: startklasse(…) bzw. stand()["startklasse"]. Liefert {code, label, ordner} oder None."""
+    if not start or start["code"] not in {k["code"] for k in klassen(nur_aktiv=True)}:
+        return None
+    return {"code": start["code"], "label": start["label"], "ordner": start["ordner"]}
+
+
 def festschreiben(p, item, produkt, tag):
-    """Beim Festschreiben (pruefung.abschliessen): Pflicht der Angabe und der Rechenstand, der in die Prüfung geht –
+    """Beim Festschreiben (pruefung.abschliessen): die Angabe (gewählt oder – ohne Wahl – die vorausgewählte Startklasse
+    des Ordners; nur wenn keine wählbar ist, fehlt sie) und der Rechenstand, der in die Prüfung geht –
     {spalten: {usage_*…}, ende} oder None ohne Lebensdauer. ende: das neue wirksame Lebensende (für die Sperre von
     „einsatzbereit“). Ohne Herstelldatum wird nur die Angabe gespeichert."""
     if not hat_lebensdauer(produkt):
         return None
-    code = p.get("usage_class")
+    from . import bestand
+    start = startklasse(bestand.heimat(item))
+    v = vorbelegung(start)
+    code = p.get("usage_class") or (v and v["code"])        # ohne eigene Wahl die vorausgewählte Startklasse
     if not code:
         raise Abgelehnt(NUTZUNG_FEHLT)
-    r = stand(item, produkt, extra=(tag, code), ersetzt=p["corrects_inspection_id"])
+    r = stand(item, produkt, extra=(tag, code), ersetzt=p["corrects_inspection_id"], start=start)
     spalten = {"usage_class": code, "usage_from": None, "usage_days": None, "usage_years": None,
                "usage_consumed": None, "lifetime_consumed": None, "retire_by_calc": None, "retire_by_reason": None}
     if r.get("fehlt"):

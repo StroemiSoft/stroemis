@@ -738,7 +738,10 @@ Prüfung**; strömis.de rechnet daraus die verbleibende Lebensdauer laufend nach
   zwei Prüfungen fest; der Prozentwert läuft beim Anzeigen weiter. Status, Erinnerungen und Listen lesen weiter
   nur `retire_by`. Ins Journal kommt „Lebensende nachgezogen“ mit Grund, nur wenn sich das Datum ändert.
 - **Prüfformular:** Pflichtfeld „Nutzung seit der letzten Prüfung“ vor den Prüfpunkten – in jeder Prüfart außer der
-  Aussonderung, auch in der Eingangsprüfung und im Durchgang. Zeitraum, Hilfetext, letzte Angabe und eine Vorschau je
+  Aussonderung, auch in der Eingangsprüfung und im Durchgang. Vorausgewählt ist die Startklasse des Ordners (geerbt,
+  sonst die Vorgabe 3–5x; Wunsch des Nutzers vom 30.11.2026) – sie gilt beim Festschreiben, bis die Prüfer:in eine
+  andere wählt. Die Auswahl nennt die Klassen „… seit der letzten Prüfung“ (statt „jährlich“), die Erklärung steht im
+  „i“; das Banner „Lebensende bisher …“ im Prüfformular ist entfallen (alles drei Wünsche vom 30.11.2026). Zeitraum, Hilfetext, letzte Angabe und eine Vorschau je
   Klasse („Nach dieser Prüfung … verbraucht · voraussichtlich ablegereif am …“). Ohne Wahl kein Festschreiben; ist das
   Lebensende mit der gewählten Nutzung am Prüftag erreicht, ist „einsatzbereit“ gesperrt; liegt es vor der nächsten
   Fälligkeit, sagt ein Hinweis (auch im Festschreib-Dialog), dass sich die nächste Prüfung vorziehen lässt. Eine
