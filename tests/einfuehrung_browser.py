@@ -374,6 +374,14 @@ class Seite:
         self.b.rufen("Input.insertText", text=text)
         return None
 
+    def waehlen(self, sel, wert):
+        """Eine Auswahlliste auf einen Wert stellen und „change“ auslösen (wie eine Wahl mit Finger oder Maus)."""
+        if not self.js(f"(() => {{ const el = document.querySelector({json.dumps(sel)}); if (!el) return false; el.focus(); "
+                       f"el.value = {json.dumps(wert)}; el.dispatchEvent(new Event('change', {{ bubbles: true }})); "
+                       f"return el.value === {json.dumps(wert)}; }})()"):
+            return f"Auswahl „{sel}“ mit „{wert}“ nicht gefunden"
+        return None
+
     def taste(self, taste="Escape", code="Escape", tastencode=27):
         for art in ("keyDown", "keyUp"):
             self.b.rufen("Input.dispatchKeyEvent", type=art, key=taste, code=code, windowsVirtualKeyCode=tastencode)
@@ -556,6 +564,8 @@ class Seite:
             vorher = (z["ablauf"], z["schritt"])
             if "tippen" in probe:
                 fehler = self.tippen(*probe["tippen"])
+            elif "waehlen" in probe:
+                fehler = self.waehlen(*probe["waehlen"])
             elif "datei" in probe:
                 fehler = self.klick(".fuehrung-blase .fuehrung-bild", blase=True)
             elif "klick" in probe or "klick" in warten:

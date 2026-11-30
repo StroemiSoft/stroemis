@@ -169,11 +169,17 @@ def _toast(s, teil):
 
 
 def _festschreiben(s):
+    # Nutzung seit der letzten Prüfung (Schritt 41) – Pflicht bei Produkten mit Lebensdauer; vor dem Abschluss
+    # gewählt (die Auswahl steht oben, die Leiste klappt beim Hinunterrollen auf).
+    if s.js("!!document.querySelector('#pr-nutzung')"):
+        assert s.waehlen("#pr-nutzung", "ohne") is None
     s.js("document.querySelector('.mat-abschluss-ende').scrollIntoView({ block: 'end' })")
     s.ruhe(0.4)
     assert s.klick('.mat-ergebnis [data-e="einsatzbereit"]') is None
     assert s.klick("#pr-ok") is None
-    assert s.warte("!!document.querySelector('dialog[open] #fs-ok')", sek=10), "Festschreib-Dialog fehlt"
+    assert s.warte("!!document.querySelector('dialog[open] #fs-ok')", sek=10), (
+        "Festschreib-Dialog fehlt", s.js("document.querySelector('#pr-hinweis')?.textContent"),
+        s.js("[...document.querySelectorAll('#toast, [role=alert]')].map((e) => e.textContent).join(' | ')"))
     assert s.klick("dialog[open] #fs-ok") is None
 
 

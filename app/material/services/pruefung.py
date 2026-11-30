@@ -15,7 +15,12 @@ derselben Transaktion das Prüfprotokoll als PDF mit Unterschrift, Anmeldung, Ze
 (Trigger, models.py). Eine Korrektur ist eine Berichtigung: ein neuer Entwurf mit allen Befunden, Fotos und
 Anhängen, demselben Prüftag und Verweis auf das Original, das unverändert bleibt. Regeln beim Abschluss:
   - Jeder Pflichtpunkt hat einen Wert oder ist „nicht zutreffend“; jeder Mangel hat ein Foto und eine Bemerkung.
-  - Ein erreichtes Lebensende schließt „einsatzbereit“ aus (nur textil – bei Metall entscheidet allein der Befund).
+  - Nutzung seit der letzten Prüfung (Schritt 41, lebensdauer.py): Pflicht bei jedem Artikel, dessen Produkt eine
+    Lebensdauer hat (textil und „sonstiges“ mit Lebensdauer), in jeder Prüfart außer der Aussonderung – auch in der
+    Eingangsprüfung und im Durchgang; sie steht als Systemfeld im Kopf (kopf_setzen), nicht als Prüfpunkt. Das
+    Festschreiben speichert Angabe und Rechenstand an der Prüfung und rechnet das Lebensende neu (lebensdauer.nachziehen).
+  - Ein erreichtes Lebensende schließt „einsatzbereit“ aus – gemessen am NEUEN Lebensende mit der gewählten Nutzung
+    (liegt es am Prüftag oder davor); bei Metall entscheidet allein der Befund.
     Bei einem Mangel wählt der Prüfer das Ergebnis selbst – die Marke „kritisch“ an Prüfpunkten mit ihrer Sperre ist
     am 03.11.2026 entfallen (Entscheidung des Nutzers); die Spalte is_critical am Prüfpunkt fiel mit Schritt 37, die
     Befundzeilen festgeschriebener Prüfungen behalten ihre Kopie (gelesen wird sie nicht mehr).
@@ -58,7 +63,7 @@ from ..models import (ANHANGARTEN, AUSSONDERUNGSGRUENDE, BEFUNDE, ERGEBNISSE, PR
                       SPERRGRUENDE_ALT, WAEHLBARE_ERGEBNISSE)
 from . import OHNE_NAMEN, Abgelehnt, auswahl, datum, erster_tag, heute, laenge, laenge_text, text, wahr
 from . import anhang as anh
-from . import bestand, journal, katalog, protokoll, rechte
+from . import bestand, journal, katalog, lebensdauer, protokoll, rechte
 from . import status as st
 from . import unterschrift as us
 from .interval import plus_monate, wirksam
@@ -159,7 +164,8 @@ def arten_fuer(item):
 
 
 def _lebensdauer(item, produkt, tag):
-    if produkt["material_kind"] != "textil" or not item["retire_by"]:
+    """Das Lebensende vor dieser Prüfung (Hinweis im Formular) – nur mit Lebensdauer am Produkt."""
+    if not lebensdauer.hat_lebensdauer(produkt) or not item["retire_by"]:
         return None
     rest = (date.fromisoformat(item["retire_by"]) - date.fromisoformat(tag)).days
     return {"ende": item["retire_by"], "rest_tage": rest, "erreicht": rest <= 0}
@@ -286,13 +292,23 @@ def pruefung_json(p, pruefer_id=None):
     if out["entwurf"]:
         out["prueftag"] = tag            # der Tag, den Festschreiben jetzt setzen würde (deutsche Zeit)
     out["lebensdauer"] = _lebensdauer(item, produkt, tag)
+    if not out["entwurf"]:
+        out["nutzung"] = lebensdauer.formular_json(p, item, produkt)
     if out["entwurf"]:
         # Gesperrte liegen in „Gesperrt“; ihr Intervall kommt aus der Heimat, in die die Freiprüfung sie zurückbringt.
         iv = wirksam(produkt, bestand.heimat(item), item["interval_months"])
         out["intervall"] = iv
         out["vorschlag_naechste"] = plus_monate(date.fromisoformat(tag), iv["monate"]).isoformat() if iv["monate"] else None
+        # Nutzung seit der letzten Prüfung (Schritt 41): Feld, Zeitraum und Vorschau je Klasse. Gesperrt ist
+        # „einsatzbereit“, wenn das Lebensende mit der gewählten Nutzung am Prüftag erreicht ist – ohne Wahl, wenn es das
+        # mit jeder Klasse wäre (etwa ein von Hand vorgezogenes); die Oberfläche rechnet es bei jeder Wahl aus der Vorschau.
+        out["nutzung"] = lebensdauer.formular_json(p, item, produkt, out["vorschlag_naechste"])
         gruende = []
-        if out["lebensdauer"] and out["lebensdauer"]["erreicht"]:
+        vorschau = (out["nutzung"] or {}).get("vorschau") or {}
+        wahl = vorschau.get((out["nutzung"] or {}).get("wahl"))
+        if wahl and wahl["erreicht"] or (not wahl and vorschau and all(v["erreicht"] for v in vorschau.values())):
+            gruende.append(f"Lebensende erreicht am {_fmt((wahl or next(iter(vorschau.values())))['ende'])}")
+        elif not vorschau and out["lebensdauer"] and out["lebensdauer"]["erreicht"]:
             gruende.append(f"Lebensende erreicht am {_fmt(out['lebensdauer']['ende'])}")
         out["einsatzbereit_gesperrt"] = gruende
         out["freipruefung"] = item["lock_state"] in ("gesperrt", "verloren")
@@ -856,9 +872,14 @@ def punkt_foto_entfernen(pid, rid, pruefer):
 
 
 def kopf_setzen(pid, d, pruefer):
-    """Prüfart, Bemerkung und Grund am Entwurf (Ergebnis und Fälligkeit setzt erst der Abschluss)."""
+    """Prüfart, Bemerkung, Grund und die Nutzung seit der letzten Prüfung (Schritt 41: ein aktiver Code oder leer) am
+    Entwurf (Ergebnis und Fälligkeit setzt erst der Abschluss)."""
     with db.transaction(sofort=True):
         p = _entwurf_des(pid, pruefer)
+        nutzung = p["usage_class"]
+        if "nutzung" in d:
+            item = bestand.artikel(p["item_id"])
+            nutzung = lebensdauer.wahl_pruefen(d.get("nutzung"), katalog.produkt(item["product_id"]))
         art = p["kind"]
         if "art" in d and p["corrects_inspection_id"]:
             if d.get("art") != art:
@@ -868,8 +889,8 @@ def kopf_setzen(pid, d, pruefer):
             art = auswahl(d.get("art"), arten, "Prüfart")
         bemerkung = text(d, "bemerkung", "Bemerkung", 4000, einzeilig=False) if "bemerkung" in d else p["remarks"]
         grund = text(d, "grund", "Grund", 300) if "grund" in d else p["reason"]
-        db.execute("UPDATE mat_inspection SET kind = ?, remarks = ?, reason = ?, updated_at = ? WHERE id = ?",
-                   (art, bemerkung, grund, db.now(), pid))
+        db.execute("UPDATE mat_inspection SET kind = ?, remarks = ?, reason = ?, usage_class = ?, updated_at = ? "
+                   "WHERE id = ?", (art, bemerkung, grund, nutzung, db.now(), pid))
 
 
 def anhang_hinzufuegen(pid, d, dateien, pruefer):
@@ -1003,14 +1024,16 @@ def abschliessen(pid, d, pruefer, pruefdatum=None):
         if ohne_notiz:
             raise Abgelehnt("Jeder Mangel braucht eine Bemerkung – sie fehlt bei: " + "; ".join(ohne_notiz[:5]))
         maengel = [r for r in punkte if r["finding"] == "mangel"]
-        lebensdauer = _lebensdauer(item, produkt, tag)
+        # Nutzung (Schritt 41): Pflicht, wo eine Lebensdauer gerechnet wird; das neue Lebensende entscheidet über
+        # „einsatzbereit“ (Regel 3 des Konzepts) – ohne Lebensdauer am Produkt keine Angabe und keine Sperre.
+        nutzung = lebensdauer.festschreiben(p, item, produkt, tag)
         grund = text(d, "grund", "Grund", 300) if "grund" in d else p["reason"]
         bemerkung = text(d, "bemerkung", "Bemerkung", 4000, einzeilig=False) if "bemerkung" in d else p["remarks"]
         naechste = None
         if ergebnis == "einsatzbereit":
             grund = ""                          # ein Grund gehört zu Sperre und Aussonderung, nicht zur Freigabe
-            if lebensdauer and lebensdauer["erreicht"]:
-                raise Abgelehnt(f"Das Lebensende ist erreicht ({_fmt(lebensdauer['ende'])}) – „einsatzbereit“ ist "
+            if nutzung and nutzung["ende"] and nutzung["ende"] <= tag:
+                raise Abgelehnt(f"Das Lebensende ist erreicht ({_fmt(nutzung['ende'])}) – „einsatzbereit“ ist "
                                 "nicht mehr wählbar.")
             iv = wirksam(produkt, bestand.heimat(item), item["interval_months"])
             if not iv["monate"]:
@@ -1033,15 +1056,24 @@ def abschliessen(pid, d, pruefer, pruefdatum=None):
         # (Trigger mat_result_aendern); das Protokoll liest „alt → neu“ aus ihr.
         _laenge_uebernehmen(p, item, punkte)
         _teilnummern_uebernehmen(p, item, punkte)
+        # Angabe und Rechenstand der Nutzung in derselben Anweisung, die completed_at setzt – danach schützt sie
+        # mat_inspection_nutzung_fest (Schritt 41).
+        n = nutzung["spalten"] if nutzung else {}
         db.execute("UPDATE mat_inspection SET result = ?, inspected_on = ?, next_due_on = ?, reason = ?, remarks = ?, "
-                   "inspector_name = ?, inspector_certificate = ?, documents_json = ?, completed_at = ?, updated_at = ? "
-                   "WHERE id = ?",
+                   "inspector_name = ?, inspector_certificate = ?, documents_json = ?, usage_class = ?, usage_from = ?, "
+                   "usage_days = ?, usage_years = ?, usage_consumed = ?, lifetime_consumed = ?, retire_by_calc = ?, "
+                   "retire_by_reason = ?, completed_at = ?, updated_at = ? WHERE id = ?",
                    (ergebnis, tag, naechste, grund, bemerkung, pruefer["name"], pruefer["urkunde"],
-                    json.dumps(dokumente, ensure_ascii=False), ts, ts, pid))
+                    json.dumps(dokumente, ensure_ascii=False), n.get("usage_class"), n.get("usage_from"),
+                    n.get("usage_days"), n.get("usage_years"), n.get("usage_consumed"), n.get("lifetime_consumed"),
+                    n.get("retire_by_calc"), n.get("retire_by_reason"), ts, ts, pid))
         journal.eintragen("inspection", pid, "abgeschlossen", None,
-                          {"result": ergebnis, "inspected_on": tag, "next_due_on": naechste, "kind": p["kind"],
-                           "maengel": len(maengel), "reason": grund})
+                          dict({"result": ergebnis, "inspected_on": tag, "next_due_on": naechste, "kind": p["kind"],
+                                "maengel": len(maengel), "reason": grund},
+                               **({"usage_class": n["usage_class"], "retire_by_calc": n["retire_by_calc"],
+                                   "lifetime_consumed": n["lifetime_consumed"]} if n else {})))
         _wirkung(item, p, ergebnis, tag, naechste, grund, pruefer, ts)
+        lebensdauer.nachziehen("i.id = ?", (item["id"],), grund=f"Prüfung vom {_fmt(tag)}")
         nr = protokoll.pruefung_festschreiben(pid, ts, pruefer["unterschrift"], pruefer.get("login"), heimat)
         if p["corrects_inspection_id"]:
             journal.eintragen("inspection", p["corrects_inspection_id"], "berichtigt", None,
@@ -1394,10 +1426,11 @@ def berichtigen(pid, d, pruefer):
             ts = db.now()
             neu = db.execute(
                 "INSERT INTO mat_inspection (item_id, round_id, inspector_user_id, inspector_name, inspector_certificate, "
-                "form_id, form_version, inspected_on, kind, reason, remarks, corrects_inspection_id, correction_reason, "
-                "created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "form_id, form_version, inspected_on, kind, reason, remarks, usage_class, corrects_inspection_id, "
+                "correction_reason, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (p["item_id"], runde, pruefer.get("id"), pruefer["name"], pruefer["urkunde"], p["form_id"],
-                 p["form_version"], p["inspected_on"], p["kind"], p["reason"], p["remarks"], pid, grund, ts, ts))
+                 p["form_version"], p["inspected_on"], p["kind"], p["reason"], p["remarks"], p["usage_class"], pid,
+                 grund, ts, ts))
             for r in befunde(pid):
                 foto = _foto_kopieren(r["photo"])
                 if foto:

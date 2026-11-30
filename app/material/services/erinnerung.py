@@ -7,7 +7,7 @@ Ein Tageslauf (tageslauf, gestartet vom Thread in tageslauf.py oder von „flask
   30_tage      Fälligkeit (next_due_on) in höchstens 30 Tagen
   7_tage       Fälligkeit in höchstens 7 Tagen
   faellig      Fälligkeit überschritten (in der Mail „überfällig“) – einmal je Fälligkeitsdatum, nicht jeden Tag
-  lebensdauer  Lebensende (retire_by, nur textiles Material) in höchstens 90 Tagen oder erreicht – einmal je Lebensende
+  lebensdauer  Lebensende (retire_by, nur mit Lebensdauer am Produkt) in höchstens 90 Tagen oder erreicht – einmal je Lebensende
   freigabe_ablauf  eine befristete Freigabe endet in höchstens 30 Tagen – einmal je Freigabe und Enddatum
 
 Die Stufen sind fest (Konzept), unabhängig von der Einstellung „bald fällig“. Gemeldet wird je Ziel nur die höchste

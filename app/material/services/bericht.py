@@ -447,8 +447,8 @@ def _monate(tag):
 
 def _ausblick(params, zaehlung, tag):
     """Fälligkeiten je Monat (zwölf Monate ab dem Stichtag) nur für Status in ueberblick.NACH_DATUM, zweite Reihe
-    Lebensende (textil) aus retire_by freier Artikel; davor die Zeile „jetzt“. Das Fenster beginnt mit dem Stichtag:
-    Überfällige stehen nur in „jetzt“, nicht noch einmal im laufenden Monat."""
+    Lebensende aus retire_by freier Artikel (seit Schritt 41 auch „sonstiges“ mit Lebensdauer); davor die Zeile „jetzt“.
+    Das Fenster beginnt mit dem Stichtag: Überfällige stehen nur in „jetzt“, nicht noch einmal im laufenden Monat."""
     monate = _monate(tag)
     p = dict(params, m_von=monate[0][1], m_bis=monate[-1][2])
     marken = ",".join(f"'{s}'" for s in ueberblick.NACH_DATUM)

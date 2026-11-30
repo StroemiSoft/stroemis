@@ -345,6 +345,22 @@ Feldnamen folgen dem Konzept vom 16.10.2026 (englisch, wie dort festgelegt). Abw
     Nur an Gliederungen der obersten Ebene; wer eine darunter verschiebt, setzt sie zurück (bestand.ordner_verschieben).
     Ordnerleiste, Bestand, Erinnerungen und alle übrigen Zählungen lesen sie nicht. Rein additiv (ADD COLUMN mit Vorgabe
     0, wie reminders_off in Schritt 11), kein Journal, am Altbestand ändert sich nichts; wiederholbar.
+  - Schritt 41 (Nutzungserfassung und Lebensdauerrechnung, Konzept des Nutzers vom 30.11.2026; Bauentwurf
+    planung/lebensdauer): mat_usage_class – die Wertetabelle der Nutzungsklassen (Merkblatt SR-07-20, Zeile Gurte, obere
+    Grenze: ohne Benutzung 10, 1–2x 8, 3–5x 7, bis zu 10x 6 Jahre, dazu „nicht bekannt“ mit 6); Codes und Bezeichnungen
+    fest (CHECK, Trigger), Jahre und „aktiv“ pflegt die Plattform-Verwaltung, „nicht bekannt“ bleibt aktiv. An
+    mat_inspection die Angabe der Prüfer:in (usage_class, NULL bei allen Prüfungen davor) und der Rechenstand beim
+    Festschreiben (Zeitraum, Tage, Jahre, Anteil, Summe, Ablegedatum und maßgebliche Grenze) – geschützt durch den eigenen
+    Trigger mat_inspection_nutzung_fest (die Spaltenlisten der Trigger aus Schritt 6/21 bleiben). An mat_item die
+    Zwischenstände für Anzeige und Listen (lifetime_consumed, lifetime_basis_on, lifetime_class, retire_by_reason), an
+    mat_folder die Startklasse (usage_start_class, NULL = von oben erben). retire_by bleibt das eine wirksame Lebensende:
+    min(Nutzung, Herstellergrenze, retire_by_manual) – es gilt für Artikel, deren Produkt eine Herstellerlebensdauer hat
+    (textil und „sonstiges“ mit lifetime_years; Metall nie). Rein additiv, wiederholbar (Tabelle und Spalten nur, wenn sie
+    fehlen; INSERT OR IGNORE der Startwerte; Trigger entfernt und neu). Die Rechnung gilt sofort (Entscheidung F5 b, kein
+    Schalter): Das einmalige Nachrechnen des Bestands läuft nicht in der Schematransaktion, sondern gleich danach
+    (services/lebensdauer.beim_start, Merker mat_meta.lebensdauer_nachgerechnet, Journal „lebensende“ mit Grund
+    „Einführung“ nur bei geändertem Datum; ein zweiter Lauf ändert nichts). Rückweg nur über die Sicherung vor dem Deploy:
+    Ein älterer Stand übergeht Tabelle und Spalten und rechnete beim Bearbeiten wieder nur mit der Herstellergrenze.
 """
 import json
 import logging
@@ -353,7 +369,7 @@ import sqlite3
 import unicodedata
 from datetime import datetime, timezone
 
-SCHEMA_VERSION = 40
+SCHEMA_VERSION = 41
 
 # --- Wertelisten -------------------------------------------------------------------------------
 # Was die Datenbank per CHECK erzwingt, steht hier ein zweites Mal – mit den Wörtern, die die
@@ -3614,6 +3630,72 @@ def _schritt_40(conn):
     spalten_nachruesten(conn, SPALTEN_40)
 
 
+# --- Schritt 41: Nutzungserfassung und Lebensdauerrechnung (Konzept vom 30.11.2026) -----------------------------------
+# Die Wertetabelle der Nutzungsklassen (Merkblatt SR-07-20, Zeile Gurte, obere Grenze der Spannen; Konzept „Grundlage“).
+# Die Codes stehen fest (CHECK), Jahre und „aktiv“ pflegt die Plattform-Verwaltung (services/lebensdauer.py). „nicht
+# bekannt“ bleibt immer aktiv – mit ihr rechnet jede Zeit ohne Angabe, für die keine Startklasse gilt.
+NUTZUNGSKLASSEN = (("ohne", "ohne Benutzung", 10, 1), ("1-2", "1–2x jährlich", 8, 2), ("3-5", "3–5x jährlich", 7, 3),
+                   ("bis10", "bis zu 10x jährlich", 6, 4), ("unbekannt", "nicht bekannt", 6, 5))
+NUTZUNG_UNVERAENDERLICH = "'Die Nutzungsklassen stehen fest – ändern lassen sich nur Jahre und „aktiv“.'"
+SCHRITT_41_TABELLE = [
+    """CREATE TABLE IF NOT EXISTS mat_usage_class (
+      code           TEXT PRIMARY KEY CHECK (code IN ('ohne', '1-2', '3-5', 'bis10', 'unbekannt')),
+      label          TEXT NOT NULL,
+      lifetime_years INTEGER NOT NULL CHECK (lifetime_years BETWEEN 1 AND 50),
+      position       INTEGER NOT NULL,
+      active         INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+      updated_at     TEXT NOT NULL,
+      CHECK (code <> 'unbekannt' OR active = 1)
+    )""",
+]
+# Angabe der Prüfer:in und Rechenstand beim Festschreiben (an der Prüfung, danach unveränderlich wie sie), die
+# Zwischenstände für Anzeige und Listen (am Artikel, ohne Nachweiswert) und die Startklasse je Ordner (NULL = von oben
+# erben). retire_by_reason an der Prüfung kennt auch „hand“ (das von Hand vorgezogene Lebensende war maßgeblich) – am
+# Artikel nennt sie nur die Grenze der Rechnung, „hand“ folgt dort aus retire_by_manual.
+SPALTEN_41 = (
+    ("mat_inspection", "usage_class", "TEXT REFERENCES mat_usage_class(code)"),
+    ("mat_inspection", "usage_from", "TEXT"),
+    ("mat_inspection", "usage_days", "INTEGER"),
+    ("mat_inspection", "usage_years", "INTEGER"),
+    ("mat_inspection", "usage_consumed", "REAL"),
+    ("mat_inspection", "lifetime_consumed", "REAL"),
+    ("mat_inspection", "retire_by_calc", "TEXT"),
+    ("mat_inspection", "retire_by_reason", "TEXT CHECK (retire_by_reason IN ('nutzung', 'hersteller', 'hand'))"),
+    ("mat_item", "lifetime_consumed", "REAL"),
+    ("mat_item", "lifetime_basis_on", "TEXT"),
+    ("mat_item", "lifetime_class", "TEXT"),
+    ("mat_item", "retire_by_reason", "TEXT CHECK (retire_by_reason IN ('nutzung', 'hersteller'))"),
+    ("mat_folder", "usage_start_class", "TEXT REFERENCES mat_usage_class(code)"),
+)
+_NUTZUNG_SPALTEN_41 = ", ".join(s for t, s, _ in SPALTEN_41 if t == "mat_inspection")
+TRIGGER_41 = [
+    # Die neuen Spalten einer abgeschlossenen Prüfung – eigener Trigger wie mat_result_untergruppe (Schritt 39); die
+    # Spaltenlisten von mat_inspection_festgeschrieben und mat_inspection_abgeschlossen bleiben, wie sie ausgeliefert wurden.
+    _trigger("mat_inspection_nutzung_fest", f"BEFORE UPDATE OF {_NUTZUNG_SPALTEN_41} ON mat_inspection",
+             "OLD.completed_at IS NOT NULL", _ABGESCHLOSSEN),
+    # Codes und Bezeichnungen der Wertetabelle bleiben (Prüfungen nennen sie), Zeilen gehen nicht weg.
+    _trigger("mat_usage_class_fest", "BEFORE UPDATE OF code, label ON mat_usage_class",
+             "NEW.code IS NOT OLD.code OR NEW.label IS NOT OLD.label", NUTZUNG_UNVERAENDERLICH),
+    _trigger("mat_usage_class_bleibt", "BEFORE DELETE ON mat_usage_class", "1", NUTZUNG_UNVERAENDERLICH),
+]
+
+
+def _schritt_41(conn):
+    """Wertetabelle mit Startwerten (nur fehlende Zeilen), die Spalten aus SPALTEN_41 (nur, wenn sie fehlen) und
+    TRIGGER_41 (entfernt und neu). Rein additiv, wiederholbar; kein Journal, keine Rechnung – das einmalige Nachrechnen des
+    Bestands macht services/lebensdauer.beim_start gleich danach (Merker in mat_meta). Siehe Kopf."""
+    for sql in SCHRITT_41_TABELLE:
+        conn.execute(sql)
+    ts = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    for code, label, jahre, position in NUTZUNGSKLASSEN:
+        conn.execute("INSERT OR IGNORE INTO mat_usage_class (code, label, lifetime_years, position, active, updated_at) "
+                     "VALUES (?,?,?,?,1,?)", (code, label, jahre, position, ts))
+    spalten_nachruesten(conn, SPALTEN_41)
+    for sql in TRIGGER_41:
+        conn.execute(f"DROP TRIGGER IF EXISTS {_trigger_name(sql)}")
+        conn.execute(sql)
+
+
 # Je Version die Schritte, die von der Vorversion dorthin führen: eine Liste von SQL-Befehlen (für sich
 # wiederholbar, IF NOT EXISTS) oder eine Funktion. Alle Schritte eines Starts laufen in EINER
 # Transaktion – bricht einer ab, bleibt die Datenbank, wie sie war, und der nächste Start versucht es neu.
@@ -3623,7 +3705,8 @@ SCHRITTE = {1: SCHRITT_1, 2: _schritt_2, 3: _schritt_3, 4: SCHRITT_4, 5: _schrit
             20: _schritt_20, 21: _schritt_21, 22: _schritt_22, 23: _schritt_23, 24: _schritt_24,
             25: _schritt_25, 26: _schritt_26, 27: _schritt_27, 28: _schritt_28, 29: SCHRITT_29, 30: SCHRITT_30,
             31: SCHRITT_31, 32: _schritt_32, 33: _schritt_33, 34: _schritt_34, 35: _schritt_35,
-            36: _schritt_36, 37: _schritt_37, 38: _schritt_38, 39: _schritt_39, 40: _schritt_40}
+            36: _schritt_36, 37: _schritt_37, 38: _schritt_38, 39: _schritt_39, 40: _schritt_40,
+            41: _schritt_41}
 
 
 def _meta(conn, schluessel, vorgabe=None):

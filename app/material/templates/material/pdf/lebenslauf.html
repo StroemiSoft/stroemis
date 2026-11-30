@@ -137,6 +137,7 @@ table.ereignisse .aenderung .feld { color: var(--grau); }
         <td colspan="6">
           {%- if x.grund %}<div class="zeile"><span class="lbl">Grund</span><span class="text">{{ x.grund }}</span></div>{% endif %}
           {%- if x.bemerkung %}<div class="zeile"><span class="lbl">Bemerkung</span><span class="text">{{ x.bemerkung }}</span></div>{% endif %}
+          {%- if x.nutzung %}<div class="zeile"><span class="lbl">Nutzung seit der letzten Prüfung</span>{{ x.nutzung }}</div>{% endif %}
           {%- if x.durchgang %}<div class="zeile"><span class="lbl">Prüfdurchgang</span>{{ x.durchgang }}</div>{% endif %}
           {%- if x.basis %}<div class="zeile"><span class="lbl">Aus Prüfung</span><span class="mono">{{ x.basis }}</span></div>{% endif %}
           {%- if x.berichtigung_von %}<div class="zeile"><span class="lbl">Berichtigung von</span><span class="mono">{{ x.berichtigung_von.protokoll_id }}</span> vom {{ x.berichtigung_von.datum }}
