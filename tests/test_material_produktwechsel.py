@@ -228,7 +228,7 @@ def test_oberflaeche_statisch():
     assert d.count('class="btn"') == 1 and "btn danger" not in d and "btn ghost" not in d
     assert re.search(r'const PRODUKT_ENTWURF = "([^"]*)";', js).group(1) == bestand.PRODUKT_ENTWURF
     folgen = _funktion(js, "produktFolgen")
-    assert "p.laenge_moeglich" in folgen and 'p.material_kind === "textil"' in folgen
+    assert "p.laenge_moeglich" in folgen and "hatLebensdauer(p)" in folgen        # seit Schritt 41 auch „sonstiges“
     # Journal: Aktion und Feld wie im PDF; die Kennung fällt neben dem Namen weg.
     assert 'produkt_geaendert: "Produkt geändert"' in js and beschriftung.AKTION["produkt_geaendert"] == "Produkt geändert"
     assert 'produkt: "Produkt",' in js and beschriftung.FELD["produkt"] == "Produkt"

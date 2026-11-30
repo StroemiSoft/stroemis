@@ -234,8 +234,13 @@ def test_zuruecksetzen():
         (ordner,) = sicherungen(app)
         sicherung = os.path.join(tmp, ordner)
         nachher = stand(app)
-        # Alle mat_-Tabellen leer bis auf mat_meta; Schema und mat_meta wie bei einer neuen Installation.
-        assert {t: z for t, z in nachher["modul"].items() if z and t != "mat_meta"} == {}, nachher["modul"]
+        # Alle mat_-Tabellen leer bis auf mat_meta und die Wertetabelle der Nutzungsklassen (Schritt 41, Startwerte); Schema,
+        # mat_meta und Wertetabelle wie bei einer neuen Installation.
+        assert {t: z for t, z in nachher["modul"].items() if z and t not in ("mat_meta", "mat_usage_class")} == {}, \
+            nachher["modul"]
+        assert [z[:5] for z in nachher["modul"]["mat_usage_class"]] == [
+            ("ohne", "ohne Benutzung", 10, 1, 1), ("1-2", "1–2x jährlich", 8, 2, 1), ("3-5", "3–5x jährlich", 7, 3, 1),
+            ("bis10", "bis zu 10x jährlich", 6, 4, 1), ("unbekannt", "nicht bekannt", 6, 5, 1)], nachher["modul"]["mat_usage_class"]
         with tempfile.TemporaryDirectory() as frisch:
             neu = make_app(frisch)
             assert schema_modul(db_pfad) == schema_modul(neu.config["DB_PATH"])

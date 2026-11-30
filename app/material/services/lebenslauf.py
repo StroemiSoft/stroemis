@@ -29,7 +29,7 @@ from datetime import date
 
 from ... import db
 from ..models import ERGEBNISSE, MATERIALARTEN
-from . import bestand, heute, journal, katalog, protokoll, qr, stempel, teilnummern
+from . import bestand, heute, journal, katalog, lebensdauer, protokoll, qr, stempel, teilnummern
 from . import status as st
 from .beschriftung import SPERRZUSTAND, journal_zeilen
 from .interval import wirksam
@@ -63,13 +63,22 @@ def _intervall_text(iv):
 
 
 def _lebensdauer_text(item, produkt, tag):
-    if produkt["material_kind"] == "textil" and item["retire_by"]:
+    # Seit Schritt 41: textil und „sonstiges“ mit Lebensdauer, gerechnet aus der Nutzung (lebensdauer.py) – Verbrauch,
+    # voraussichtliches Ablegedatum und maßgebliche Grenze.
+    if lebensdauer.hat_lebensdauer(produkt) and item["retire_by"]:
         rest = (date.fromisoformat(item["retire_by"]) - tag).days
         if rest <= 0:
             return f"erreicht am {datum_text(item['retire_by'])}"
+        ld = lebensdauer.artikel_json(item, produkt) if item["lock_state"] != "ausgesondert" else None
+        if ld and ld.get("verbraucht") is not None:
+            return (f"{lebensdauer._prozent_text(ld['verbraucht'])} verbraucht, ablegereif voraussichtlich "
+                    f"{datum_text(item['retire_by'])} (noch {_tage(rest)}; maßgeblich: "
+                    f"{lebensdauer.GRENZE_KURZ[ld['grenze']]})")
         vorgezogen = bool(item["retire_by_manual"]) and item["retire_by"] == item["retire_by_manual"]
         herkunft = "von Hand vorgezogen" if vorgezogen else f"{produkt['lifetime_years']} Jahre ab Herstellung"
         return f"{datum_text(item['retire_by'])} (noch {_tage(rest)}; {herkunft})"
+    if lebensdauer.hat_lebensdauer(produkt) and not item["manufactured_on"]:
+        return f"{lebensdauer.HERSTELLUNG_FEHLT} – Herstellerangabe {produkt['lifetime_years']} Jahre"
     if produkt["lifetime_years"]:
         quelle = f" ({produkt['lifetime_source']})" if produkt["lifetime_source"] else ""
         art = MATERIALARTEN.get(produkt["material_kind"], produkt["material_kind"])
@@ -125,8 +134,9 @@ def _pruefungen(iid):
     (gleicher Prüftag, höhere Kennung)."""
     rows = db.query("SELECT id, round_id, protocol_id, inspector_name, inspector_certificate, inspected_on, kind, result, "
                     "reason, remarks, next_due_on, corrects_inspection_id, basis_inspection_id, correction_reason, "
-                    "locked_at, pdf_path, file_sha256 FROM mat_inspection WHERE item_id = ? AND completed_at IS NOT NULL "
-                    "ORDER BY inspected_on, id", (iid,))
+                    "locked_at, pdf_path, file_sha256, usage_class FROM mat_inspection WHERE item_id = ? "
+                    "AND completed_at IS NOT NULL ORDER BY inspected_on, id", (iid,))
+    klassen = {k["code"]: k["label"] for k in lebensdauer.klassen()}
     maengel = {r["inspection_id"]: r["n"] for r in db.query(
         "SELECT inspection_id, COUNT(*) AS n FROM mat_inspection_result WHERE finding = 'mangel' AND inspection_id IN "
         "(SELECT id FROM mat_inspection WHERE item_id = ?) GROUP BY inspection_id", (iid,))}
@@ -149,6 +159,7 @@ def _pruefungen(iid):
             "maengel": None if aus else maengel.get(r["id"], 0),
             "naechste": datum_text(r["next_due_on"]) or ("entfällt" if r["result"] in ("instandsetzen", "aussondern_empfohlen", "aussondern") else "–"),
             "grund": r["reason"] or "", "bemerkung": r["remarks"] or "", "durchgang": runden.get(r["round_id"], ""),
+            "nutzung": klassen.get(r["usage_class"], "") if r["usage_class"] else "",
             "protokoll_id": r["protocol_id"] if protokoll_da else "", "datei_sha256": r["file_sha256"] if protokoll_da else "",
             "ohne_protokoll": OHNE_PROTOKOLL if not protokoll_da else "",
             "berichtigung_von": ({"protokoll_id": original["protocol_id"] or "(ohne Protokoll)",

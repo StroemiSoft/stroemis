@@ -183,7 +183,8 @@ table.liste td.artversion { hyphens: manual; overflow-wrap: break-word; }
         <div class="maengel">{% if maengel == 1 %}1 Mangel{% elif maengel %}{{ maengel }} Mängel{% else %}keine Mängel{% endif %}</div>
       </td>
       <td>
-        {{ felder([("Nächste Prüfung", pruefung.naechste), ("Lebensdauer", pruefung.lebensdauer)], spalten=1) }}
+        {{ felder([("Nächste Prüfung", pruefung.naechste), ("Nutzung seit der letzten Prüfung", pruefung.nutzung),
+                   ("Lebensdauer", pruefung.lebensdauer)], spalten=1) }}
       </td>
     </tr></table>
     {%- if pruefung.folge %}

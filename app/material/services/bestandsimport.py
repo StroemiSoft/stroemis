@@ -46,8 +46,8 @@ from ... import db
 from ..models import IMPORT_STATUS
 from . import ZONE, Abgelehnt, akteur, heute, kennung, laenge, zeitstempel
 from . import bestand, export, globalprotokoll, globalsuche, journal, katalog, meldung, nummern, rechte, rueckruf
-from . import tabelle
-from .interval import lebensende, plus_monate, spaetestens, wirksam
+from . import lebensdauer, tabelle
+from .interval import plus_monate, spaetestens, wirksam
 
 MAX_BYTES = tabelle.MAX_BYTES
 MAX_DATENZEILEN = 2000                 # = pruefungen_import.MAX_DATENZEILEN
@@ -964,7 +964,8 @@ def _modell_schluessel(p):
 
 def _mit_produkt(e, lauf, doppelt, varianten):
     p, w, T = e.produkt, e.werte, lauf.stichtag
-    textil = p["material_kind"] == "textil"
+    # Mit Lebensdauer am Produkt (textil, „sonstiges“ mit Lebensdauer – Schritt 41, F6 a): Herstellung Pflicht, Lebensende.
+    textil = lebensdauer.hat_lebensdauer(p)
     # 4. Doppelt in der Datei – welche Zeile stimmt, wird nicht geraten.
     if e.serie:
         andere = doppelt.get((p["id"], e.serie.casefold()), [])
@@ -1006,7 +1007,7 @@ def _mit_produkt(e, lauf, doppelt, varianten):
     herg_iso, herg_fehler, _, herg_text = d["hergestellt"]
     if textil:
         if not herg_text:
-            e.grund("pflicht", "Bei textilem Material ist das Herstelldatum Pflicht – an ihm hängt die Lebensdauer.")
+            e.grund("pflicht", bestand.HERSTELLUNG_PFLICHT)
         elif herg_fehler:
             zusatz = " – bitte vom Etikett ergänzen (MM/JJJJ)" if herg_fehler == "nur Jahr" else ""
             e.grund("datum", f"Herstelldatum „{herg_text}“: {herg_fehler}{zusatz}")
@@ -1042,7 +1043,7 @@ def _mit_produkt(e, lauf, doppelt, varianten):
     end_iso, end_fehler, end_hinweis, end_text = d["lebensende"]
     retire = None
     if end_text and not textil:
-        e.hinweise.append("Ein Lebensende gibt es nur bei textilem Material – nicht übernommen (steht in der "
+        e.hinweise.append("Ein Lebensende gibt es nur bei Produkten mit Lebensdauer – nicht übernommen (steht in der "
                           "Bemerkung).")
         laut_liste.append(f"Lebensende laut Liste: {end_text}")
     elif end_fehler:
@@ -1050,13 +1051,17 @@ def _mit_produkt(e, lauf, doppelt, varianten):
     elif end_iso:
         if end_hinweis:
             e.hinweise.append(f"Lebensende: {end_hinweis}")
-        rechnung = lebensende(herg_iso, p["lifetime_years"]) if herg_iso and not herg_fehler else None
+        # Die Rechnung wie beim Anlegen (Schritt 41): bis zum Erstgebrauch „ohne Benutzung“, danach die Startklasse des
+        # Zielordners (sonst die Vorgabe 3–5x), begrenzt durch Herstellung + Lebensdauer.
+        rechnung = (lebensdauer.rechnung_fuer(None, p, werte_plan, e.ordner_id)
+                    if herg_iso and not herg_fehler else None)
         if rechnung and end_iso < rechnung:
             retire = end_iso
-            e.hinweise.append(f"Lebensende laut Liste ({_tag(end_iso)}) früher als Herstellung + Lebensdauer – "
-                              "übernommen (vorgezogen)")
+            e.hinweise.append(f"Lebensende laut Liste ({_tag(end_iso)}) früher als die Rechnung aus Nutzung, Herstellung "
+                              "und Lebensdauer – übernommen (vorgezogen)")
         elif rechnung and end_iso > rechnung:
-            e.hinweise.append(f"Lebensende laut Liste später als Herstellung + Lebensdauer – es gilt {_tag(rechnung)}")
+            e.hinweise.append(f"Lebensende laut Liste später als die Rechnung aus Nutzung, Herstellung und Lebensdauer – "
+                              f"es gilt {_tag(rechnung)}")
     # Länge (Schritt 20): nur, wenn die Kategorie des Produkts eine vorsieht – sonst Hinweis, der Wert steht in der
     # Bemerkung („… laut Liste“). Ein unlesbarer Wert blockiert nicht, er wird genauso vermerkt.
     laenge_m = None
@@ -1076,7 +1081,7 @@ def _mit_produkt(e, lauf, doppelt, varianten):
                 e.hinweise.append("Für die Kategorie des Produkts ist keine Länge vorgesehen (Häkchen „Artikel haben eine "
                                   "Länge“ an der Kategorie) – nicht übernommen (steht in der Bemerkung)")
                 laut_liste.append(f"Länge laut Liste: {w['laenge']}")
-    # 8. Fälligkeit und Plan – nur mit Ordner, Intervall und (bei textilem Material) Herstelldatum.
+    # 8. Fälligkeit und Plan – nur mit Ordner, Intervall und (bei Produkten mit Lebensdauer) Herstelldatum.
     if e.ordner_id is None or (textil and (not herg_iso or herg_fehler)):
         return
     eigenes = None

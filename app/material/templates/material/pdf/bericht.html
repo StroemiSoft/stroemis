@@ -311,7 +311,7 @@ h2 { break-after: avoid; }
   <p class="hinweis vor-tabelle">Jetzt: {{ ausblick.jetzt.ueberfaellig }} überfällig, {{ ausblick.jetzt.neu }} neu (Eingangsprüfung ausstehend), {{ ausblick.jetzt.gesperrt }} gesperrt.</p>
   <table class="liste{{ kurz(ausblick.monate | length * 6.5) }}">
     <colgroup><col class="c-art"><col class="c-zahl"><col class="c-zahl"><col></colgroup>
-    <thead><tr><th>Monat</th><th class="zahl">fällig</th><th class="zahl">Lebensende (textil)</th><th></th></tr></thead>
+    <thead><tr><th>Monat</th><th class="zahl">fällig</th><th class="zahl">Lebensende</th><th></th></tr></thead>
     <tbody>
     {%- for m in ausblick.monate %}
       <tr><td>{{ m.text }}</td><td class="zahl">{{ m.faellig }}</td><td class="zahl">{{ m.lebensende }}</td><td></td></tr>

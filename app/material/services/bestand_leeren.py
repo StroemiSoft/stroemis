@@ -76,11 +76,13 @@ BESTAND = ("mat_set_protokoll_zeile", "mat_inspection_result", "mat_inspection_a
 VOLLTEXT_BESTAND = ("mat_item_fts",)
 # Was bleibt: Katalog, Formulare, Rückrufe und Meldungen (ganz) – Journal und mat_meta nur zum Teil (unten).
 BLEIBT = ("mat_category", "mat_product", "mat_product_component", "mat_product_document", "mat_formular", "mat_form",
-          "mat_checklist_item", "mat_formular_zuweisung", "mat_recall", "mat_product_request", "mat_product_fts")
+          "mat_checklist_item", "mat_formular_zuweisung", "mat_recall", "mat_product_request", "mat_product_fts",
+          "mat_usage_class")
 TEILWEISE = ("mat_audit", "mat_meta")
 # Journal (mat_audit.entity): diese Einträge gehören zum Bestand, die übrigen zum Katalog bzw. zu Konten.
 JOURNAL_BESTAND = ("item", "folder", "inspection", "round")
-JOURNAL_BLEIBT = ("product", "category", "document", "form", "formular", "request", "recherche", "ki_lauf", "user")
+JOURNAL_BLEIBT = ("product", "category", "document", "form", "formular", "request", "recherche", "ki_lauf", "user",
+                  "usage_class")
 # Merker des Beispielbestands in mat_meta (der große seit 25.10.2026, der kleine davor).
 MERKER = ("beispielbestand_gross", "beispielbestand")
 # Die DEMO-Konten aus scripts/material_beispielbestand.py (_konten_roh) – genau diese Adressen, nicht jede @example.invalid.

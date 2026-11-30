@@ -6,7 +6,7 @@
   "bestand": "Bestand", "antraege": "Änderungsanträge", "ordner": "Ordner", "artikel": "Artikel", "artikel_neu": "Artikel anlegen",
   "pruefung_neu": "Prüfung", "pruefung": "Prüfung", "durchgang": "Prüfdurchgang", "durchgaenge": "Abgeschlossene Prüfdurchgänge",
   "katalog": "Katalog", "produkt": "Produkt", "formular": "Prüfformular", "formulare": "Prüfformulare", "meldungen": "Produktmeldungen", "suche": "Suche",
-  "bestandsimport": "Bestandsliste importieren", "bericht": "Jahresbericht", "meine_psa": "Meine PSA", "fremd": "Artikel aus einem anderen Bereich"}.get(ansicht) %}{% if teil %}{{ teil }} – {% endif %}{% endwith %}{{ modul.name.material }}{% endif %} – strömis.de{% endblock %}
+  "bestandsimport": "Bestandsliste importieren", "bericht": "Jahresbericht", "lebensdauer": "Lebensdauer nach Nutzung", "meine_psa": "Meine PSA", "fremd": "Artikel aus einem anderen Bereich"}.get(ansicht) %}{% if teil %}{{ teil }} – {% endif %}{% endwith %}{{ modul.name.material }}{% endif %} – strömis.de{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('material.static', filename='material.css') }}">
 <link rel="stylesheet" href="{{ url_for('material.static', filename='freigaben.css') }}">

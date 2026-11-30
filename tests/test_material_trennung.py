@@ -288,7 +288,10 @@ def bis_schritt(version, nachruesten=True):
     sie; seit Schritt 35 die Spalte mat_product.formular_von (models.SPALTEN_35); seit Schritt 38 die (leeren) Tabellen
     des Formular-Pools (models.FORMULAR_38) – jede Produkt- und Artikelansicht fragt nach Zuweisungen; seit Schritt 39 die
     Spalten untergruppe (models.SPALTEN_39) – die Dienste schreiben sie mit jedem Prüfpunkt und jeder Befundzeile; seit
-    Schritt 40 mat_folder.overview_off (models.SPALTEN_40) – jeder neue Ordner und die Übersicht. nachruesten=False lässt den Stand ganz, wie er war (für Tests, die genau das prüfen); nachruesten="schritt_25" rüstet
+    Schritt 40 mat_folder.overview_off (models.SPALTEN_40) – jeder neue Ordner und die Übersicht; seit Schritt 41 die
+    Wertetabelle der Nutzungsklassen mit Startwerten und die Spalten der Lebensdauer (models.SCHRITT_41_TABELLE,
+    NUTZUNGSKLASSEN, SPALTEN_41, ohne Trigger) – jeder Ordner, jeder Artikel und jede Prüfung rechnet damit; das einmalige
+    Nachrechnen (lebensdauer.beim_start) wartet bis zu Schritt 41 selbst. nachruesten=False lässt den Stand ganz, wie er war (für Tests, die genau das prüfen); nachruesten="schritt_25" rüstet
     nur Tabelle und Spalten aus Schritt 25 nach (für Tests, die einen älteren Stand ohne die übrigen Nachrüstungen prüfen,
     aber Artikel anlegen)."""
     def lauf(f, *a):
@@ -298,7 +301,7 @@ def bis_schritt(version, nachruesten=True):
         models.SCHEMA_VERSION = version
         # Die Startschritte der Module stehen in db.SCHEMA_MODULE (init_db ruft sie der Reihe nach mit der Verbindung):
         # hinten angehängt, läuft das Nachrüsten nach der Modulmigration jedes Starts in f.
-        mit = nachruesten and version < 40
+        mit = nachruesten and version < 41
         schritt = schritt_25_nachruesten if nachruesten == "schritt_25" else spalten_20_nachruesten
         if mit:
             from app.material import schema_anmelden
@@ -336,6 +339,13 @@ def trigger_39():
     return {models._trigger_name(x) for x in models.TRIGGER_39}
 
 
+def trigger_41():
+    """Die Trigger, die Schritt 41 anlegt (mat_inspection_nutzung_fest, mat_usage_class_fest, mat_usage_class_bleibt) – für
+    Tests, die Trigger eines älteren Stands mit dem Endstand vergleichen."""
+    from app.material import models
+    return {models._trigger_name(x) for x in models.TRIGGER_41}
+
+
 def spalten_vor_37(conn):
     """Die Set-Spalten, die Schritt 37 entfernt, leer wieder anlegen (ohne Commit) – für Tests, die Schritt 26 auf dem
     Endstand noch einmal laufen lassen (er liest sie); models._schritt_37 räumt sie danach wieder ab, wie in der Kette."""
@@ -358,6 +368,7 @@ def schritt_25_nachruesten(conn):
     formular_pool_nachruesten(conn)
     models.spalten_nachruesten(conn, models.SPALTEN_39)
     models.spalten_nachruesten(conn, models.SPALTEN_40)
+    nutzung_41_nachruesten(conn)
     conn.commit()
 
 
@@ -390,7 +401,21 @@ def spalten_20_nachruesten(conn):
         models.spalten_nachruesten(conn, models.SPALTEN_39)
     if version < 40:
         models.spalten_nachruesten(conn, models.SPALTEN_40)
+    if version < 41:
+        nutzung_41_nachruesten(conn)
     conn.commit()
+
+
+def nutzung_41_nachruesten(conn):
+    """Wertetabelle der Nutzungsklassen mit Startwerten und die Spalten aus Schritt 41 (ohne Trigger) – siehe bis_schritt.
+    Schritt 41 findet sie später vor (INSERT OR IGNORE, Spalten nur, wenn sie fehlen) und legt nur die Trigger an."""
+    from app.material import models
+    for befehl in models.SCHRITT_41_TABELLE:
+        conn.execute(befehl)
+    for code, label, jahre, position in models.NUTZUNGSKLASSEN:
+        conn.execute("INSERT OR IGNORE INTO mat_usage_class (code, label, lifetime_years, position, active, updated_at) "
+                     "VALUES (?,?,?,?,1,'2026-11-30T00:00:00+00:00')", (code, label, jahre, position))
+    models.spalten_nachruesten(conn, models.SPALTEN_41)
 
 
 _FORM_38_SPALTEN = ("id", "formular_id", "version", "title", "valid_from", "active", "demo", "created_by", "created_at",

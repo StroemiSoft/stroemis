@@ -33,7 +33,7 @@ from pypdf import PdfReader
 
 from ... import db
 from ..models import ANHANGARTEN, DOKUMENTARTEN, ERGEBNISSE, MATERIALARTEN
-from . import ZONE, Abgelehnt, bestand, journal, katalog, laenge_text, qr, stempel
+from . import ZONE, Abgelehnt, bestand, journal, katalog, laenge_text, lebensdauer, qr, stempel
 VORSATZ = {"pruefprotokoll": "P", "aussonderungsprotokoll": "A", "sammelprotokoll": "S", "setprotokoll": "T"}
 TITEL = {"pruefprotokoll": "Prüfprotokoll", "aussonderungsprotokoll": "Aussonderungsprotokoll",
          "sammelprotokoll": "Sammelprotokoll", "setprotokoll": "Set-Protokoll"}
@@ -369,7 +369,9 @@ def _artikel(item, produkt, ordner_id):
             "seriennummer": item["serial_no"], "seriennummer_vergeben": bool(item["serial_generated"]),
             "inventarnummer": item["inventory_no"], "hergestellt": datum_text(item["manufactured_on"]),
             "gekauft": datum_text(item["purchased_on"]), "erstgebrauch": datum_text(item["first_use_on"]),
-            "lebensende": datum_text(item["retire_by"]) if produkt["material_kind"] == "textil" else "",
+            # Lebensende bei allen Artikeln mit Lebensdauer am Produkt (seit Schritt 41 auch „sonstiges“) – andere tragen
+            # keins (lebensdauer.nachziehen).
+            "lebensende": datum_text(item["retire_by"]),
             "laenge": laenge_text(item.get("length_m")),
             "gliederung": gliederung["name"] if gliederung else "", "ordner": _pfad_text(ordner_id),
             "bild": _bild(produkt["image"], max_kante=700), "qr_svg": pdf.qr_svg(url), "qr_url": qr.anzeige(url)}
@@ -484,7 +486,9 @@ def _formular_text(p, item):
 
 
 def _lebensdauer_text(item, produkt, tag):
-    if produkt["material_kind"] != "textil" or not item["retire_by"]:
+    """Die Zeile „Lebensdauer“ einer Prüfung ohne Angabe zur Nutzung (vor Schritt 41) – mit Angabe kommt sie aus den
+    gespeicherten Spalten der Prüfung (lebensdauer.protokoll_text)."""
+    if not item["retire_by"]:
         return ""
     rest = (date.fromisoformat(item["retire_by"]) - date.fromisoformat(tag)).days
     if rest <= 0:
@@ -559,7 +563,11 @@ def _pruefprotokoll(p, pid, ts, png, login, ordner_id):
                          "instandsetzen": "entfällt – Artikel gesperrt; vor dem nächsten Einsatz Freiprüfung nötig",
                          "aussondern_empfohlen": "entfällt – Artikel gesperrt, Aussonderung empfohlen",
                          "aussondern": "entfällt – Artikel ausgesondert"}.get(p["result"], ""),
-                     "lebensdauer": _lebensdauer_text(item, produkt, p["inspected_on"]),
+                     # Nutzung seit der letzten Prüfung und der Rechenstand beim Festschreiben (Schritt 41) – ohne
+                     # Angabe der bisherige Text.
+                     "nutzung": lebensdauer.protokoll_text(p)[0] or "",
+                     "lebensdauer": (lebensdauer.protokoll_text(p)[1] if p.get("usage_class") else None)
+                     or _lebensdauer_text(item, produkt, p["inspected_on"]),
                      "bemerkung": p["remarks"] or "", "folge": _folge(p, item), "berichtigt": berichtigt},
         "gruppen": gruppen, "maengel": maengel, "fotos": fotos, "dokumente": _dokumente(p), "anhaenge": anhaenge,
         "anhaenge_angefuegt": len(pfade), "unterschrift": _unterschrift(p, png, login, ts),

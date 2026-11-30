@@ -30,7 +30,7 @@ from test_material import (H, abschluss, gliederung, katalog_grund, make_app, ne
                            pruef_formulare, punkte_von, starten, umgebung, mails_abfangen, mails_zurueck)
 from test_material_erinnerung import umwelt  # noqa: E402
 from test_material_trennung import (bis_schritt, endversion, objekte_weg_37, spalten_vor_37, trigger_38,  # noqa: E402
-                                    trigger_39)
+                                    trigger_39, trigger_41)
 
 # Eine KOPIE einer Datenbank auf Stand 7 für den Pfad 7 → 15 – nur, wenn angegeben; die Quelle bleibt unberührt.
 KOPIE_STAND_7 = os.environ.get("MATERIAL_KOPIE_STAND_7") or ""
@@ -1501,7 +1501,7 @@ def test_migration_17():
         # Zähler), ohne die aus 35/36; 39: Untergruppe der Befundzeilen.
         neu_26, weg_26 = trigger_26()
         erwartet = ((set(t16) | TRIGGER_17 | TRIGGER_19 | trigger_21() | TRIGGER_23 | trigger_25() | neu_26 | trigger_27()
-                     | trigger_30() | trigger_31() | trigger_32() | trigger_35() | trigger_36() | trigger_38()[0] | trigger_39()) - weg_26
+                     | trigger_30() | trigger_31() | trigger_32() | trigger_35() | trigger_36() | trigger_38()[0] | trigger_39() | trigger_41()) - weg_26
                     - objekte_weg_37() - trigger_38()[1])
         assert v17 == endversion() and set(t17) == erwartet, set(t17) ^ erwartet
         assert t17["mat_item_stammdaten_fest"] != t16["mat_item_stammdaten_fest"]
@@ -1511,10 +1511,10 @@ def test_migration_17():
         assert [{k: r[k] for k in alt[0]} for r in zeilen(t.app, "SELECT * FROM mat_item_change ORDER BY id")] == alt \
             and len(alt) == 3
         assert zeilen(t.app, "SELECT seq FROM sqlite_sequence WHERE name = 'mat_item_change'") == seq
-        # Schritt 19 legt mat_mail_fehler (leer) an, Schritt 38 den Zähler katalog_stand in mat_meta – sonst keine Zeile
-        # anders.
+        # Schritt 19 legt mat_mail_fehler (leer) an, Schritt 38 den Zähler katalog_stand in mat_meta, Schritt 41 den Merker
+        # lebensdauer_nachgerechnet – sonst keine Zeile anders.
         n = _zahlen(pfad)
-        assert n == dict(vorher, mat_mail_fehler=0, mat_meta=vorher["mat_meta"] + 1), {x: (vorher.get(x), n.get(x)) for x in set(n) | set(vorher)
+        assert n == dict(vorher, mat_mail_fehler=0, mat_meta=vorher["mat_meta"] + 2), {x: (vorher.get(x), n.get(x)) for x in set(n) | set(vorher)
                                                       if vorher.get(x) != n.get(x)}
         indizes = {r["name"] for r in zeilen(t.app, "SELECT name FROM sqlite_master WHERE type = 'index' "
                                                     "AND tbl_name = 'mat_item_change' AND sql IS NOT NULL")}

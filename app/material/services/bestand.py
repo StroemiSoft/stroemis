@@ -16,8 +16,9 @@ Regeln aus dem Konzept, wie sie hier umgesetzt sind:
     (models.TRIGGER_23_ARTIKEL) fangen, was an ihm vorbeiginge. Jede Änderung geht über einen Antrag, den die
     Materialwarte des Ordners entscheiden (antrag.py). Direkt bleiben Bemerkung, Länge und das Vorziehen der nächsten
     Prüfung – durch Materialwart UND Prüfer (DIREKT, E2); ein Prüfer ändert hier nichts anderes.
-  - retire_by (Lebensende) gibt es nur bei textilem Material: Herstelldatum + Lebensdauer. Es lässt
-    sich vorziehen, nicht verschieben. Ebenso die nächste Fälligkeit: Ein neuer Artikel bekommt einen
+  - retire_by (Lebensende) gibt es bei jedem Artikel, dessen Produkt eine Herstellerlebensdauer hat (textil und
+    „sonstiges“ mit Lebensdauer, seit Schritt 41; Metall nie): die Rechnung aus Nutzung und Herstellergrenze
+    (lebensdauer.py), dort ist die Herstellung Pflicht. Es lässt sich vorziehen, nicht verschieben. Ebenso die nächste Fälligkeit: Ein neuer Artikel bekommt einen
     Vorschlag aus dem Intervall (interval.py); höher als „heute + ein Intervall“ geht es ohne Prüfung
     nicht, und danach wird sie nur noch vorgezogen – später setzt sie allein eine Prüfung.
   - Seit Phase 2 sieht jedes Konto nur, was seine Freigaben zeigen (rechte.sicht): Baum, Listen und Zählungen
@@ -26,16 +27,15 @@ Regeln aus dem Konzept, wie sie hier umgesetzt sind:
 """
 import hashlib
 import json
-from datetime import date
 
 from ... import db
 from ...images import delete_photo_files
 from ..models import ORDNERARTEN, SYSTEMORDNER
 from . import (Abgelehnt, akteur, auswahl, datum, erster_tag, ganzzahl, heute, kennung, laenge, laenge_text,
                monat_oder_datum, text, wahr)
-from . import faelligkeit, journal, katalog, nummern, qr, rechte, stueckliste
+from . import faelligkeit, journal, katalog, lebensdauer, nummern, qr, rechte, stueckliste
 from . import status as st
-from .interval import faelligkeit_vorschlag, herstellerseite, lebensende, spaetestens, wirksam
+from .interval import faelligkeit_vorschlag, herstellerseite, spaetestens, wirksam
 
 SYSTEMORDNER_FEST = "„Gesperrt“ und „Ausgesondert“ gehören dem System: Sie lassen sich weder umbenennen, verschieben noch löschen."
 NUR_SYSTEM = ("In „Gesperrt“ und „Ausgesondert“ kommen Artikel nur durch eine Sperre oder Aussonderung – "
@@ -69,6 +69,10 @@ NUR_DIREKT = ("Als Prüfer änderst du hier Bemerkung, Länge und die nächste P
 PRODUKT_ENTWURF = "Das Produkt lässt sich erst ändern, wenn die Prüfung festgeschrieben oder verworfen ist."
 PRODUKT_DEMO = ("Zwischen einem DEMO-Produkt und einem echten Produkt wechselt ein Artikel außerhalb der DEMO-Gliederungen "
                 "nicht – er würde sonst zu Demodaten oder zu echtem Bestand. Lege ihn mit dem richtigen Produkt neu an.")
+# Lebensdauer nach Nutzung (Schritt 41, Entscheidungen 3 und F6 a).
+HERSTELLUNG_PFLICHT = ("Bei Produkten mit Lebensdauer (Herstellerangabe) ist das Herstelldatum Pflicht – an ihm hängt die "
+                       "Lebensdauer.")
+NUR_MIT_LEBENSDAUER = "Ein Lebensende gibt es nur bei Produkten mit Lebensdauer (Herstellerangabe)."
 DEMO_GRENZE = ("Zwischen den Demodaten (DEMO-Gliederungen) und echtem Bestand lässt sich nichts verschieben – ob ein "
                "Artikel DEMO ist, hängt an seinem Ordner, und Lebenslauf, CSV und Verzeichnis passten sonst nicht mehr "
                "zu seinen Protokollen.")
@@ -194,7 +198,9 @@ def unterbaum(fid):
 # reminders_off (Phase 2 · L2): „Erinnerungsmails aus“ für diesen Ordner und alle darunter (services/erinnerung.py).
 # overview_off (Schritt 40): „Nicht in „Fälligkeiten je Ordner“ zeigen“ – nur an Gliederungen der obersten Ebene
 # (_uebersicht_pruefen), die Übersicht lässt den ganzen Zweig weg (ueberblick.ordner_uebersicht).
-ORDNER_FELDER = ("name", "description", "kind", "interval_months", "reminders_off", "overview_off")
+# usage_start_class (Schritt 41): die Startklasse – Nutzung für Zeit ohne Angabe, geerbt wie das Prüfintervall
+# (lebensdauer.startklasse); leer heißt „wie darüber“.
+ORDNER_FELDER = ("name", "description", "kind", "interval_months", "reminders_off", "overview_off", "usage_start_class")
 
 
 def ordner_werte(d, alt=None):
@@ -205,7 +211,9 @@ def ordner_werte(d, alt=None):
             "kind": auswahl(e.get("kind") or "sonstiges", ORDNERARTEN, "Ordnertyp"),
             "interval_months": ganzzahl(e.get("interval_months"), "Prüfintervall (Monate)", 1, 120),
             "reminders_off": int(wahr(e, "reminders_off", "Erinnerungsmails aus")),
-            "overview_off": int(wahr(e, "overview_off", UEBERSICHT_AUS))}
+            "overview_off": int(wahr(e, "overview_off", UEBERSICHT_AUS)),
+            "usage_start_class": (auswahl(e["usage_start_class"], {k["code"]: k["label"] for k in lebensdauer.klassen()},
+                                          "Startklasse") if e.get("usage_start_class") else None)}
 
 
 def _uebersicht_pruefen(w, parent_id):
@@ -236,9 +244,9 @@ def ordner_anlegen(d, demo=False):
     ts = db.now()
     with db.transaction(sofort=True):
         fid = db.execute("INSERT INTO mat_folder (parent_id, name, description, kind, interval_months, reminders_off, "
-                         "overview_off, demo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                         "overview_off, usage_start_class, demo, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                          (parent_id, w["name"], w["description"], w["kind"], w["interval_months"], w["reminders_off"],
-                          w["overview_off"], int(bool(demo)), ts, ts))
+                          w["overview_off"], w["usage_start_class"], int(bool(demo)), ts, ts))
         journal.eintragen("folder", fid, "angelegt", None, dict(w, parent_id=parent_id))
         if w["kind"] == "gliederung":
             _systemordner_anlegen(fid, demo)
@@ -263,9 +271,9 @@ def ordner_aendern(fid, d):
                             "Lege einen neuen Ordner an und verschiebe den Inhalt.", 409)
         _uebersicht_pruefen(w, alt["parent_id"])
         db.execute("UPDATE mat_folder SET name = ?, description = ?, kind = ?, interval_months = ?, reminders_off = ?, "
-                   "overview_off = ?, updated_at = ? WHERE id = ?",
+                   "overview_off = ?, usage_start_class = ?, updated_at = ? WHERE id = ?",
                    (w["name"], w["description"], w["kind"], w["interval_months"], w["reminders_off"], w["overview_off"],
-                    db.now(), fid))
+                    w["usage_start_class"], db.now(), fid))
         umgewandelt = w["kind"] == "gliederung" and alt["kind"] != "gliederung"
         if umgewandelt:
             _systemordner_anlegen(fid, alt["demo"])
@@ -274,6 +282,9 @@ def ordner_aendern(fid, d):
             _systemordner_nachziehen(fid, GRUND_UMWANDLUNG)
         if w["interval_months"] != alt["interval_months"]:
             faelligkeit.kappen(*faelligkeit.im_unterbaum(fid))
+        # Eine andere Startklasse rechnet die Lebensdauer im Zweig neu (Heimat im Zweig – auch gesperrte).
+        if w["usage_start_class"] != alt["usage_start_class"]:
+            lebensdauer.nachziehen(*heimat_im_zweig(fid), grund=lebensdauer.GRUND_STARTKLASSE)
     if umgewandelt:
         rechte.sicht_verwerfen()                    # neue Systemordner, neue Gliederungsgrenze
 
@@ -314,6 +325,8 @@ def ordner_verschieben(fid, ziel_id):
         durchgang.nach_verschieben([r["id"] for r in db.query(f"SELECT i.id FROM mat_item i WHERE {bedingung}", args)],
                                    heute())
         faelligkeit.kappen(*heimat_im_zweig(fid))
+        # Unter einem anderen Oberordner kann eine andere Startklasse gelten (lebensdauer.startklasse).
+        lebensdauer.nachziehen(*heimat_im_zweig(fid), grund=lebensdauer.GRUND_VERSCHOBEN)
     # Freigaben am Ordner wandern mit, geerbte von oben gelten am neuen Ort nicht mehr – die Sicht neu rechnen.
     rechte.sicht_verwerfen()
 
@@ -436,6 +449,7 @@ def ordner_json(o, direkt=None, gesamt=None):
     out["demo"] = bool(o["demo"])
     out["reminders_off"] = bool(o.get("reminders_off"))         # der eigene Wert; geerbt: ordner_inhalt → erinnerungen
     out["overview_off"] = bool(o.get("overview_off"))
+    out["usage_start_class"] = o.get("usage_start_class")       # der eigene Wert; geerbt: ordner_inhalt → startklasse
     out["foto"] = katalog.bild_url(o["photo"])
     out["vorschau"] = katalog.bild_url(o["photo"], "thumb")
     out["original"] = katalog.bild_url(o["photo"], "orig")      # „Original“ in der Großansicht (wie beim Produktbild)
@@ -575,8 +589,13 @@ def artikel_werte(d, alt=None):
         # hinaus – ein Artikel stünde ohne Prüfung jahrelang als einsatzbereit da.
         if w[feld] and _vor(h.isoformat(), w[feld]):
             raise Abgelehnt(f"{name} liegt in der Zukunft.")
-    if p["material_kind"] == "textil" and not w["manufactured_on"]:
-        raise Abgelehnt("Bei textilem Material ist das Herstelldatum Pflicht – an ihm hängt die Lebensdauer.")
+    # Herstellung Pflicht, wo eine Lebensdauer gerechnet wird (textil; „sonstiges“ mit Lebensdauer seit Schritt 41, F6 a) –
+    # beim Anlegen, beim Produktwechsel und wenn das Feld selbst geändert wird: Ein „sonstiges“-Artikel aus der Zeit davor
+    # ohne Herstelldatum bleibt bearbeitbar (Bemerkung, Länge, Fälligkeit) und zeigt „Herstelldatum fehlt“.
+    if lebensdauer.hat_lebensdauer(p) and not w["manufactured_on"] and (
+            not alt or p["material_kind"] == "textil" or w["product_id"] != alt.get("product_id")
+            or alt.get("manufactured_on")):
+        raise Abgelehnt(HERSTELLUNG_PFLICHT)
     if w["serial_no"] and nummern.sieht_generiert_aus(w["serial_no"]) and (
             not alt or w["serial_no"].casefold() != alt["serial_no"].casefold()):
         raise Abgelehnt("Seriennummern der Form „STR-…“ vergibt nur das System – bitte die Herstellernummer "
@@ -593,9 +612,7 @@ def artikel_werte(d, alt=None):
 
 def _lebensende_wirksam(rechnung, manuell):
     """Wirksames Lebensende: die Rechnung, außer ein vorgezogenes Datum liegt früher."""
-    if rechnung and manuell:
-        return min(rechnung, manuell)
-    return rechnung or manuell
+    return lebensdauer.wirksam(rechnung, manuell)
 
 
 def systemnummer_wahl(item, eingabe):
@@ -651,7 +668,8 @@ def vorschlag(d):
     return {"intervall": iv,
             "next_due_on": min(vorschlag_due, grenze) if vorschlag_due and grenze else vorschlag_due,
             "spaetestens": grenze,
-            "retire_by": lebensende(herst, p["lifetime_years"]) if p["material_kind"] == "textil" else None,
+            "retire_by": (lebensdauer.rechnung_fuer(None, p, {"manufactured_on": herst, "first_use_on": erst}, fid)
+                          if lebensdauer.hat_lebensdauer(p) else None),
             "material_kind": p["material_kind"], "lifetime_years": p["lifetime_years"],
             "lifetime_source": p["lifetime_source"],
             # Bestandteil-Liste (Schritt 25): je Position und Stück ein freiwilliges Feld „Seriennummer“ im Dialog.
@@ -670,14 +688,16 @@ def artikel_plan(d):
     if not iv["monate"]:
         raise Abgelehnt(katalog.KEIN_INTERVALL)
     manuell = None
-    if p["material_kind"] == "textil":
-        rechnung = lebensende(w["manufactured_on"], p["lifetime_years"])
+    if lebensdauer.hat_lebensdauer(p):
+        # Die Rechnung für einen Artikel ohne Prüfung: Herstellung bis Erstgebrauch „ohne Benutzung“, danach die
+        # Startklasse des Zielordners (sonst „nicht bekannt“), begrenzt durch die Herstellergrenze (F4 a).
+        rechnung = lebensdauer.rechnung_fuer(None, p, w, fid)
         if w["retire_by"] and w["retire_by"] > rechnung:
             raise Abgelehnt(f"Das Lebensende lässt sich nur vorziehen (spätestens {rechnung}).")
         manuell = w["retire_by"] if w["retire_by"] and w["retire_by"] < rechnung else None
         w["retire_by"] = _lebensende_wirksam(rechnung, manuell)
     elif w["retire_by"]:
-        raise Abgelehnt("Ein Lebensende gibt es nur bei textilem Material.")
+        raise Abgelehnt(NUR_MIT_LEBENSDAUER)
     grenze = spaetestens(iv["monate"])
     if not w["next_due_on"]:
         w["next_due_on"] = min(faelligkeit_vorschlag(iv["monate"], w["first_use_on"], w["purchased_on"]), grenze)
@@ -717,6 +737,7 @@ def artikel_schreiben(plan, journal_zusatz=None, teilnr=None):
         journal.eintragen("item", iid, "angelegt", None,
                           dict(w, folder_id=fid, serial_no=serie, serial_generated=generiert, inventory_no=inventar,
                                retire_by_manual=manuell, ordner=_pfad_text(fid), **zusatz))
+        lebensdauer.nachziehen("i.id = ?", (iid,), grund=lebensdauer.GRUND_STAMMDATEN)   # die Zwischenstände
     return iid
 
 
@@ -781,23 +802,23 @@ def artikel_aendern(iid, d):
         w["serial_no"], generiert = alt["serial_no"], alt["serial_generated"]
     else:
         generiert = alt["serial_generated"] if w["serial_no"].casefold() == alt["serial_no"].casefold() else 0
-    # Lebensende: nur textil. Es ist die Rechnung aus Herstelldatum und Lebensdauer – oder ein von Hand
-    # vorgezogenes Datum, solange das früher liegt. Ein neues Datum muss vor dem bisherigen liegen
-    # (nur vorziehen, auch ein schon vorgezogenes nicht wieder nach hinten); ein leeres Feld lässt es,
-    # wie es ist. Das vorgezogene Datum bleibt gespeichert, auch wenn eine Korrektur der Lebensdauer es
-    # zeitweise überholt.
+    # Lebensende: nur mit Lebensdauer am Produkt (lebensdauer.hat_lebensdauer). Es ist die Rechnung aus Nutzung,
+    # Herstellung und Lebensdauer – oder ein von Hand vorgezogenes Datum, solange das früher liegt. Ein neues Datum muss
+    # vor dem bisherigen liegen (nur vorziehen, auch ein schon vorgezogenes nicht wieder nach hinten); ein leeres Feld
+    # lässt es, wie es ist. Das vorgezogene Datum bleibt gespeichert, auch wenn eine Korrektur der Lebensdauer es
+    # zeitweise überholt. Ohne Herstelldatum (ein „sonstiges“-Artikel von vor Schritt 41) gibt es keine Rechnung.
     manuell = alt["retire_by_manual"]
-    if p["material_kind"] == "textil":
-        rechnung = lebensende(w["manufactured_on"], p["lifetime_years"])
+    if lebensdauer.hat_lebensdauer(p):
+        rechnung = lebensdauer.rechnung_fuer(alt, p, w)
         if "retire_by" in d and d.get("retire_by") not in (None, "") and w["retire_by"] != alt["retire_by"]:
-            if w["retire_by"] > rechnung or (alt["retire_by"] and w["retire_by"] > alt["retire_by"]):
-                raise Abgelehnt(f"Das Lebensende lässt sich nur vorziehen (spätestens "
-                                f"{min(rechnung, alt['retire_by'] or rechnung)}).")
+            grenze_ende = min(x for x in (rechnung, alt["retire_by"]) if x) if (rechnung or alt["retire_by"]) else None
+            if grenze_ende and w["retire_by"] > grenze_ende:
+                raise Abgelehnt(f"Das Lebensende lässt sich nur vorziehen (spätestens {grenze_ende}).")
             manuell = w["retire_by"]
         w["retire_by"] = _lebensende_wirksam(rechnung, manuell)
     else:
         if "retire_by" in d and d.get("retire_by") not in (None, ""):
-            raise Abgelehnt("Ein Lebensende gibt es nur bei textilem Material.")
+            raise Abgelehnt(NUR_MIT_LEBENSDAUER)
         w["retire_by"], manuell = None, None
     # Fälligkeit: nur vorziehen – und nie über „heute + wirksames Intervall“ hinaus, wie beim Anlegen. Das Intervall
     # kommt aus der Heimat (ein gesperrter liegt nur vorübergehend in „Gesperrt“).
@@ -845,8 +866,10 @@ def artikel_aendern(iid, d):
             journal.aenderung("item", iid, alt, neu)
         if teilnr:
             teilnummern.schreiben(dict(alt, product_id=w["product_id"]), teilnummern.aenderungen(iid, teilnr))
-        # Ein anderes Produkt oder ein kürzeres Intervall am Artikel zieht die Fälligkeit nach.
+        # Ein anderes Produkt oder ein kürzeres Intervall am Artikel zieht die Fälligkeit nach, Herstellung, Erstgebrauch
+        # und Produkt die Lebensdauer.
         faelligkeit.kappen("i.id = ?", (iid,))
+        lebensdauer.nachziehen("i.id = ?", (iid,), grund=lebensdauer.GRUND_STAMMDATEN)
 
 
 def produkt_aenderbar(i):
@@ -931,6 +954,7 @@ def artikel_verschieben(ids, ziel_id):
         from . import durchgang
         durchgang.nach_verschieben(ids, heute())
         faelligkeit.kappen(f"i.id IN ({','.join('?' * len(ids))})", ids)
+        lebensdauer.nachziehen(f"i.id IN ({','.join('?' * len(ids))})", ids, grund=lebensdauer.GRUND_VERSCHOBEN)
     return len(zeilen)
 
 
@@ -955,7 +979,7 @@ def artikel_loeschen(iid):
 # Produkts – der Zusatz hinter dem Modell (grau hinter dem Namen, katalog.BESCHREIBUNG_MAX). Die Kategorie des Produkts
 # als Unterabfrage (kein weiterer JOIN – die Abfrage steht auch in Durchgang, Protokoll und Prüfung; Wunsch vom 25.10.2026).
 ARTIKEL_LISTE_SQL = ("SELECT i.*, p.manufacturer, p.model, p.article_no, p.material_kind, p.image AS product_image, "
-                     "p.description AS product_description, "
+                     "p.description AS product_description, p.lifetime_years AS product_lifetime_years, "
                      "p.category_id AS product_category_id, "
                      "(SELECT c.name FROM mat_category c WHERE c.id = p.category_id) AS kategorie_name, "
                      f"{demo_sql('i', 'p')} AS artikel_demo, e.id AS entwurf_id, e.inspector_name AS entwurf_pruefer, "
@@ -1016,6 +1040,8 @@ def artikel_kurz(i, stichtag=None):
             "rueckruf": rueckruf.offene_artikel().get(i["id"]),
             "mangel": i["id"] in mangel.offene_artikel(),
             "aussonderung_empfohlen": _empfohlen(i),
+            # Lebensdauer nach Nutzung (Schritt 41): Verbrauch heute in ganzen Prozent, ohne Lebensdauer None.
+            "lebensdauer_proz": lebensdauer.prozent(i),
             "darf": darf, "zugeordnet_name": _zugeordnet_name(i) if darf["grund"] else None}
 
 
@@ -1070,17 +1096,9 @@ def artikel_json(i, voll=False):
     out["qr_adresse"] = qr.adresse(i["qr_token"])
     out["darf"] = darf
     out["zugeordnet"] = zugeordnet_json(i) if darf["grund"] else None
-    if p["material_kind"] == "textil" and i["retire_by"]:
-        out["lebensdauer"] = {"ende": i["retire_by"], "festgeschrieben": True,
-                              "rest_tage": (date.fromisoformat(i["retire_by"]) - heute()).days,
-                              "jahre": p["lifetime_years"],
-                              "vorgezogen": bool(i["retire_by_manual"]) and i["retire_by"] == i["retire_by_manual"],
-                              # die Rechnung aus Herstellung und Lebensdauer – bis dahin geht ein Antrag nach hinten
-                              "berechnet": lebensende(i["manufactured_on"], p["lifetime_years"])}
-    elif p["lifetime_years"]:
-        out["lebensdauer"] = {"festgeschrieben": False, "jahre": p["lifetime_years"], "quelle": p["lifetime_source"]}
-    else:
-        out["lebensdauer"] = None
+    # Lebensdauer nach Nutzung (Schritt 41): Verbrauch, Resttage, Ablegedatum mit Grenze, Verlauf; „berechnet“ ist die
+    # Rechnung – bis dahin geht ein Antrag nach hinten. None ohne Lebensdauer am Produkt.
+    out["lebensdauer"] = lebensdauer.artikel_json(i, p)
     if voll:
         out["journal"] = journal.fuer_artikel(i) if darf["grund"] else None
         out["dokumente"] = katalog.gueltige_dokumente(p["id"], heute().isoformat())   # samt denen der Kategorien
@@ -1185,6 +1203,8 @@ def artikel_sortierung():
                     "ELSE i.next_due_on END"),
         "status": (f"CASE {status} WHEN 'ueberfaellig' THEN 0 WHEN 'lebensdauer' THEN 1 WHEN 'neu' THEN 2 "
                    f"WHEN 'gesperrt' THEN 3 WHEN 'bald_faellig' THEN 4 WHEN 'einsatzbereit' THEN 5 ELSE 6 END"),
+        # Verbrauch heute wie lebensdauer.prozent (Schritt 41); ohne Lebensdauer am Ende.
+        "lebensdauer": lebensdauer.sortier_sql(st.parameter()["st_heute"]),
     }
 
 
@@ -1257,6 +1277,9 @@ def _zweig_bedingung(ids, status_filter, zugeordnet, kategorie, ausgesondert_mit
         params["kat"] = kategorie
     if status_filter == EMPFOHLEN:
         bedingung += f" AND {empfohlen_sql('i')}"
+    elif status_filter == lebensdauer.LEBENSENDE_12:
+        bedingung += f" AND {lebensdauer.lebensende_12_sql('i')}"
+        params.update(lebensdauer.lebensende_12_parameter())
     elif status_filter:
         if status_filter not in st.STATUS:
             raise Abgelehnt("Unbekannter Status.")
@@ -1344,11 +1367,17 @@ def ordner_inhalt(fid, status_filter=None, gruppe_max=GRUPPE_MAX, sort=None, ric
     out["zahlen"] = zahlen
     out["empfohlen"] = db.query(f"SELECT COUNT(*) AS n FROM mat_item i WHERE {sicht}{nach_kat} AND {empfohlen_sql('i')}",
                                 dict(kat=kategorie), one=True)["n"]
+    # Filter „Lebensende in 12 Monaten“ (Schritt 41, F9 a) – gezählt wie „Aussonderung empfohlen“.
+    out["lebensende_12"] = db.query(f"SELECT COUNT(*) AS n FROM mat_item i WHERE {sicht}{nach_kat} AND "
+                                    f"{lebensdauer.lebensende_12_sql('i')}",
+                                    dict(lebensdauer.lebensende_12_parameter(), kat=kategorie), one=True)["n"]
     nach_status = (f" AND {empfohlen_sql('i')}" if status_filter == EMPFOHLEN
+                   else f" AND {lebensdauer.lebensende_12_sql('i')}" if status_filter == lebensdauer.LEBENSENDE_12
                    else f" AND {st.status_sql('i')} = :sf" if status_filter
                    else "" if ausgesondert_mit else " AND i.lock_state <> 'ausgesondert'")
     kats = db.query(f"SELECT p.category_id AS id, COUNT(*) AS n FROM mat_item i JOIN mat_product p ON p.id = i.product_id "
-                    f"WHERE {sicht}{nach_status} GROUP BY p.category_id", dict(st.parameter(), sf=status_filter))
+                    f"WHERE {sicht}{nach_status} GROUP BY p.category_id",
+                    dict(st.parameter(), sf=status_filter, **lebensdauer.lebensende_12_parameter()))
     out["kategorien"] = sorted(({"id": k["id"], "n": k["n"], "name": pf[-1]["name"] if pf else "",
                                  "pfad": " / ".join(x["name"] for x in pf)}
                                 for k in kats for pf in (katalog.kategorie_pfad(k["id"]),)),
@@ -1358,6 +1387,10 @@ def ordner_inhalt(fid, status_filter=None, gruppe_max=GRUPPE_MAX, sort=None, ric
                                     ohne=() if darf["verwalten"] else rechte.FREIGABE_AKTIONEN)
                       if darf["grund"] else None)
     out["intervall"] = {"monate": o["interval_months"]}
+    # Startklasse (Schritt 41): der eigene Wert und, was ohne ihn gälte (von oben geerbt) – für den Ordnerdialog.
+    darueber = lebensdauer.startklasse(o["parent_id"])          # an einer Gliederung: die Vorgabe (3–5x)
+    out["startklasse"] = {"eigen": o.get("usage_start_class"),
+                          "darueber": {"code": darueber["code"], "label": darueber["label"], "ordner": darueber["ordner"]}}
     from .erinnerung import ordner_stand
     out["erinnerungen"] = ordner_stand(fid)
     # Offene Zeilen der Nacharbeit aus Bestandsimporten mit genau diesem Zielordner – nur für Verwalter (sonst null).

@@ -223,6 +223,26 @@ def katalog_grund(adm):
     return {"psa": psa, "gurte": gurte, "karabiner": karabiner, "gurt": gurt, "hms": hms}
 
 
+# Lebensdauer nach Nutzung (Schritt 41): Die Tests aus der Zeit davor rechnen mit „ohne Benutzung“ – als Startklasse
+# jeder Gliederung aus gliederung() und als Nutzung jeder Prüfung über abschluss()/festschreiben() (nutzung=… überschreibt,
+# nutzung=None setzt keine) –, und gliederung() stellt „ohne Benutzung“ in der Wertetabelle auf NUTZUNG_TEST_JAHRE: Die
+# Nutzung reicht dann über jede Herstellerangabe hinaus, und das Lebensende ist wie vorher genau Herstellung +
+# Lebensdauer (Grenze „hersteller“). Die Rechnung mit den Startwerten prüft test_material_lebensdauer.py.
+NUTZUNG_TEST = "ohne"
+NUTZUNG_TEST_JAHRE = 50
+
+
+def nutzung_setzen(c, pid, nutzung=NUTZUNG_TEST):
+    """Die Nutzung am Entwurf, wenn sein Formular sie verlangt und noch keine gewählt ist (still – ein fremder oder
+    festgeschriebener Entwurf antwortet ohnehin mit seinem Fehler beim Festschreiben)."""
+    if nutzung is None:
+        return
+    r = c.get(f"/api/material/pruefungen/{pid}")
+    n = r.get_json().get("pruefung", {}).get("nutzung") if r.status_code == 200 else None
+    if n and n.get("pflicht") and not n.get("wahl"):
+        c.put(f"/api/material/pruefungen/{pid}", json={"nutzung": nutzung})
+
+
 def gliederung(c, name="OG Musterstadt", standard=True):
     """Eine Gliederung auf oberster Ebene mit ihren Systemordnern – angelegt von der Verwaltung, denn nur sie darf das
     seit Phase 2. c: irgendein Client der App (er bestimmt nur die App). standard: die Testkonten bekommen dort ihre
@@ -238,6 +258,10 @@ def gliederung(c, name="OG Musterstadt", standard=True):
         from app import db
         system = {o["system_kind"]: o["id"] for o in db.query(
             "SELECT id, system_kind FROM mat_folder WHERE parent_id = ? AND system_kind IS NOT NULL", (gid,))}
+        # Startklasse NUTZUNG_TEST und ihre Jahre (oben) direkt, ohne Journal – die Gliederung ist eben angelegt, es gibt
+        # nichts nachzurechnen.
+        db.execute("UPDATE mat_folder SET usage_start_class = ? WHERE id = ?", (NUTZUNG_TEST, gid))
+        db.execute("UPDATE mat_usage_class SET lifetime_years = ? WHERE code = ?", (NUTZUNG_TEST_JAHRE, NUTZUNG_TEST))
     return gid, system
 
 
@@ -1147,6 +1171,7 @@ def starten(c, iid, **d):
 
 
 def abschluss(c, pid, **d):
+    nutzung_setzen(c, pid, d.pop("nutzung", NUTZUNG_TEST))
     return c.post(f"/api/material/pruefungen/{pid}/festschreiben", json=d)
 
 
@@ -2432,6 +2457,7 @@ def protokoll_zeile(app, pid=None, rid=None):
 
 
 def festschreiben(c, pid, **d):
+    nutzung_setzen(c, pid, d.pop("nutzung", NUTZUNG_TEST))
     return c.post(f"/api/material/pruefungen/{pid}/festschreiben", json=d)
 
 

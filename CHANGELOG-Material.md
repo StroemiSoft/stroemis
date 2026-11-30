@@ -5,7 +5,7 @@ Gliederungen, Prüfnachweise je Ausrüstungsteil, unveränderliche PDF-Prüfprot
 umgesetzt, Phase 2 (mehrere Gliederungen und externe Prüfer in einer Instanz) in drei, Phase 3 und 4 in Lieferungen
 und Wünschen des Nutzers; jede war für sich deploybar. Seit dem 26.10.2026 heißt das Modul „Materialablage“ (im Code,
 in Tabellen und unter `/api/material` weiter `material`). Ältere Abschnitte sagen noch „Modul Material“ – sie bleiben als
-Geschichte stehen. Schemaversion nach der Nachbesserung vor dem Merge: 30; mit der Prüfsumme für den Lebenslauf: 31; mit der Liste nach dem Merge (Teil A): 32; mit der Stufe Redakteur: 33; mit den Riegenkarten-Ausbildern nur mit Konto: 34; mit „Prüfformular eines anderen Produkts übernehmen“: 35; mit der Nachbesserung danach: 36; mit dem Aufräumen: 37; mit dem Formular-Pool je Kategorie: 38; mit den Untergruppen in Prüfformularen: 39; mit „Gliederung aus „Fälligkeiten je Ordner“ ausblenden“: 40.
+Geschichte stehen. Schemaversion nach der Nachbesserung vor dem Merge: 30; mit der Prüfsumme für den Lebenslauf: 31; mit der Liste nach dem Merge (Teil A): 32; mit der Stufe Redakteur: 33; mit den Riegenkarten-Ausbildern nur mit Konto: 34; mit „Prüfformular eines anderen Produkts übernehmen“: 35; mit der Nachbesserung danach: 36; mit dem Aufräumen: 37; mit dem Formular-Pool je Kategorie: 38; mit den Untergruppen in Prüfformularen: 39; mit „Gliederung aus „Fälligkeiten je Ordner“ ausblenden“: 40; mit der Lebensdauer nach Nutzung: 41.
 
 | Lieferung | Inhalt | Stand |
 | --- | --- | --- |
@@ -115,6 +115,7 @@ Geschichte stehen. Schemaversion nach der Nachbesserung vor dem Merge: 30; mit d
 | Kopfleiste der Entwicklung | Auf dev.strömis.de „Entwicklungsserver“ statt „Strömungsrettung“, darunter „dev.strömis.de“; Maskottchen mit Leitkegel als Hut (Kopfleiste, Anmeldung, öffentliche Strömipedia, Hinweisseite ohne Netz); Produktion unverändert | gebaut 11.11.2026 (kein Schemaschritt), Zweig dev-kopf |
 | Recherche per Claude API an Produktmeldungen | Material-Verwaltung lässt zu einer offenen Meldung recherchieren (Claude API, gemeinsamer Baustein `app/ki.py`, Tabelle `ki_laeufe` im Kernschema): Vorschlag je Ausführung mit Fundstellen nach den Katalogregeln, Downloads nur von Herstellerdomains, Dokumentprüfung je PDF, Übernahme mehrerer Ausführungen auf einmal; nur mit `ANTHROPIC_API_KEY`. Schnittstelle (KERN) und Oberfläche (Knopf und Statuszeile an der Meldung, Startdialog, „Vorschlag ansehen“, Übernahme); Nachbesserung nach Sicherheits-, Ablauf- und Browserprüfung | gebaut 21.11.2026 (kein Schemaschritt der Materialablage, Schema bleibt 40) |
 | Recherche im Produktdialog | Dritter Reiter „Recherche“ in „Produkt anlegen“ und „Produkt aus Meldung anlegen“ (Material-Verwaltung mit Schlüssel): recherchiert mit den Angaben aus dem Formular bzw. dem Lauf der Meldung, „In die Felder übernehmen“, Dateien aus der Recherche beim Anlegen; Läufe ohne Meldung (Bezug `mat_katalog`, je Konto der jüngste), Verwerfen, Anhängen für beide Herkünfte | gebaut 22.11.2026, nach den Prüfungen nachgebessert (kein Schemaschritt, Schema bleibt 40), Zweig ki-recherche-reiter, nur dev |
+| Lebensdauer nach Nutzung (Schritt 41) | Pflichtfeld „Nutzung seit der letzten Prüfung“ in jeder Prüfung mit Lebensdauer, Rechnung des Lebensendes aus Nutzung und Herstellergrenze, Feld „Lebensdauer“ mit Balken und Verlauf, Spalte und Filter „Lebensende in 12 Monaten“, Startklasse je Ordner, Seite „Lebensdauer nach Nutzung“ (Wertetabelle), „sonstiges“ mit Lebensdauer wie textil | gebaut 30.11.2026 (Schema 41), auf dem Zweig `lebensdauer-nutzung`, wartet auf den Test des Nutzers |
 
 ## Abgleich mit dem Bestand (vor Lieferung 1)
 
@@ -270,6 +271,8 @@ mit eindeutigen Nummern). Die 15 Befunde – keiner „hoch“ – sind behoben 
 - **Lebensende nur bei textil** (Vorgabe aus dem Auftrag): Helme und Schwimmwesten („sonstiges“) mit einer
   Lebensdauer laut Hersteller bekommen damit kein festgeschriebenes Lebensende und nie den Status
   „Lebensdauer erreicht“ – die Angabe steht nur als Hinweis am Artikel. Bitte fachlich bestätigen oder ändern.
+  **Aufgehoben am 30.11.2026** (Schritt 41, Entscheidung 3 zur Lebensdauer nach Nutzung): Seitdem bekommt jeder Artikel,
+  dessen Produkt eine Lebensdauer hat – textil und „sonstiges“ mit Lebensdauer –, ein Lebensende; Metall nie.
 - **Erste Fälligkeit** eines neu erfassten Artikels: Beginn der Nutzung (Erstgebrauch, sonst Kauf, sonst heute)
   plus Intervall. Altbestand ohne Prüfnachweis wird damit sofort überfällig; wer den Stand einer Papierkarte
   übernimmt, trägt die Fälligkeit von Hand ein (höchstens heute plus ein Intervall).
@@ -14699,3 +14702,57 @@ erst nach der ersten Prüfung. Davor änderte der Materialwart die Stammdaten di
 **Tests:** neu `test_material_antrag_vor_pruefung.py` (Schnittstelle: Prüfer ja, Materialwart 409, Führungskraft 403;
 Mail; Bestätigen mit angewendeten Zeilen und Journal; Produkt; direkt geändert → nur ablehnen; nach der ersten Prüfung
 auch der Materialwart; Oberfläche statisch; Chromium: Prüfer stellt den Antrag an einem ungeprüften Artikel).
+
+## Nutzungserfassung und Lebensdauerrechnung (Schritt 41, Wunsch, 30.11.2026)
+
+Nutzer: „Implementiere diese Funktion zunächst auf Dev und lasse sie mich testen bevor ich sie merge“ – das Konzept
+„Nutzungserfassung und Lebensdauerrechnung“ (Abschrift `planung/lebensdauer/konzept.md`), Bauentwurf mit den
+Entscheidungen des Nutzers in `planung/lebensdauer/entwurf_lebensdauer.md` (Abschnitt 6). Abweichend vom Entwurf gibt
+es keinen Schalter (F5 b): Die Rechnung gilt sofort nach Schritt 41.
+
+- **Rechnung** (`services/lebensdauer.py`): reine Funktion nach der Referenz des Konzepts mit den vier Festlegungen des
+  Entwurfs (Reihenfolge nach Prüftag und Festschreiben, Fortschreibung mit Zuschlag gegen Ein-Tages-Sprünge, Zeit ohne
+  Angabe mit der Startklasse bzw. „nicht bekannt“, Berichtigung ersetzt ihr Original). `retire_by` = min(Nutzung,
+  Herstellergrenze, von Hand vorgezogen) – der Trigger `mat_item_stammdaten_fest` bleibt, wie er ist. Ein Schreibweg
+  `nachziehen` beim Festschreiben, bei Herstellung, Erstgebrauch und Produkt (direkt und per Antrag), Lebensdauer am
+  Produkt (auch Katalogimport, auch „sonstiges“ leer ↔ Wert; ersetzt `katalog.lebensende_nachziehen`), Startklasse,
+  Verschieben von Artikeln und Ordnern, Wertetabelle und „Lebensdauer neu berechnen“; Journal „lebensende“ mit Grund
+  nur bei geändertem Datum.
+- **Schritt 41** (rein additiv, wiederholbar): `mat_usage_class` mit Startwerten (10/8/7/6, „nicht bekannt“ 6; Codes und
+  Bezeichnungen fest), an `mat_inspection` Angabe und Rechenstand (geschützt durch den eigenen Trigger
+  `mat_inspection_nutzung_fest`), an `mat_item` die Zwischenstände, an `mat_folder` die Startklasse. Gleich danach rechnet
+  der erste Start den Bestand einmal nach (`lebensdauer.beim_start`, Merker `lebensdauer_nachgerechnet`, Journal
+  „Einführung“; ein zweiter Lauf tut nichts).
+- **Prüfformular:** Pflichtfeld „Nutzung seit der letzten Prüfung“ (Systemfeld, kein Prüfpunkt) in allen Prüfarten
+  außer der Aussonderung, auch Eingangsprüfung und Durchgang; Zeitraum, Hilfetext (mit dem Satz zu mehr als 10
+  Nutzungen), letzte Angabe bzw. Startklasse, Vorschau je Klasse, Sperre „einsatzbereit“ am neuen Lebensende, Hinweis vor
+  der nächsten Fälligkeit (auch im Festschreib-Dialog), „Nutzung fehlt“ in der Abschlussleiste, Leseansicht, PDF-Protokoll
+  (Zeile „Nutzung seit der letzten Prüfung“, Lebensdauer mit maßgeblicher Grenze), Lebenslauf (Nutzung je Prüfung).
+- **Anzeige:** Feld „Lebensdauer“ der Artikelseite nach der Skizze des Konzepts (Balken grün/gelb/rot, Resttage,
+  Ablegedatum mit Grenze, Herstellergrenze, Stand der letzten Prüfung, „Verlauf der Berechnung anzeigen“); Spalte
+  „Lebensdauer“ in allen Artikellisten (sortierbar, eng unter dem Status); Filter „Lebensende in 12 Monaten“ (F9 a).
+  Nachtrag nach dem Test auf dev (Wunsch des Nutzers, 30.11.2026): Die Zeile „noch etwa … Tage“ ist entfallen, der
+  Prozenttext steht in der Schrift des übrigen Felds (nicht mehr fett); erreicht steht weiter „Lebensdauer erreicht am …“.
+- **Vorgabe der Startklasse 3–5x jährlich** (Wunsch des Nutzers vom 30.11.2026: „Setze 3-5x als default ein bei den
+  Ordnern bei der Nutzung“): Hat kein Ordner der Kette eine Startklasse, rechnet die Zeit ohne Angabe mit 3–5x jährlich
+  statt mit „nicht bekannt“ (`lebensdauer.VORGABE_STARTKLASSE`); der Ordnerdialog zeigt an Gliederungen „wie darüber
+  (3–5x jährlich, Vorgabe)“. Der Merker `lebensdauer_nachgerechnet` hat jetzt den Stand 2 – dev (Stand 1) rechnet beim
+  nächsten Start einmal nach, die Produktion rechnet beim ersten Start gleich mit der Vorgabe.
+- **Startklasse je Ordner** im Ordnerdialog mit Vorschau (jetzt gegen danach), geerbt über die Ordnerkette.
+- **Seite „Lebensdauer nach Nutzung“** (`/materialablage/lebensdauer`, Link auf der Übersicht): Wertetabelle und
+  Vorschau je Gliederung für die Material-Verwaltung; ändern und neu berechnen nur die Plattform-Verwaltung (F2 a).
+- **Geltungsbereich textil und „sonstiges“ mit Lebensdauer** an allen Stellen (Anlegen, Bearbeiten, Antrag,
+  Bestandsimport, Protokoll, Lebenslauf, CSV, Steckbrief, Jahresbericht „Lebensende“, Produktansicht); Herstelldatum
+  Pflicht bei „sonstiges“ mit Lebensdauer (F6 a). Damit ist der Vermerk „Lebensende nur bei textil“ aus Lieferung 1
+  aufgehoben.
+- **Beispielbestand und Übung:** Das Skript setzt Startklassen (Zentrallager, Reserve, Fahrzeuge, Einsatzgruppen) und je
+  Prüfung eine Klasse nach einem Profil je Bereich; ist das Lebensende mit ihr erreicht, empfiehlt die Prüfung die
+  Aussonderung. Die Übung „Prüfung durchführen“ hat den Schritt „Nutzung wählen“.
+
+**Tests:** neu `test_material_lebensdauer.py` (Rechenbeispiel als Testfall 1, untere Grenze als 2, Sonderfälle,
+Zufallsprobe ohne Ein-Tages-Sprung; Pflichtfeld, Vorschau gleich Ergebnis, Sperre, Metall/„sonstiges“, Durchgang,
+Berichtigung, Trigger, PDF; Nachziehen in allen Fällen samt Rechten; Listen und Filter; Migration frisch und 40 → 41 mit
+Altbestand, zweiter Lauf; statisch; Chromium 1280 und 360 px). Angepasst: die gemeinsamen Hilfen in `test_material.py`
+(Startklasse und Nutzung „ohne Benutzung“, deren Jahre über jeder Herstellerangabe – so bleibt das Lebensende der
+älteren Tests Herstellung + Lebensdauer), `bis_schritt` rüstet Schritt 41 nach, Trigger-Vergleiche kennen Schritt 41,
+die Übung (`einfuehrung_browser`: Probe „waehlen“).
