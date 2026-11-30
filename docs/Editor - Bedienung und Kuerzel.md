@@ -185,7 +185,8 @@ Im Editor ist ein Callout eine farbige Kiste wie beim Lesen: das Symbol links, d
 daneben, und geschrieben wird darin ganz normal – Überschriften, Listen und Bilder eingeschlossen.
 Ein Klick in die Kiste öffnet ihr Menü: die Arten, ein Knopf für die Emoji-Auswahl und daneben
 ein Farbtopf für eine eigene Pastellfarbe – sie färbt Fläche und Streifen links. Einen Dialog zum Bearbeiten
-gibt es nicht mehr, und einen Stift auch nicht.
+gibt es nicht mehr, und einen Stift auch nicht. In einer einklappbaren Box sieht die Kiste genauso
+aus; zwei Callouts direkt untereinander stehen so weit auseinander wie zwei Absätze.
 
 Die gewählte Farbe steht in der Kopfzeile des Blocks:
 
@@ -270,7 +271,10 @@ Rechte Spalte
 - Reepschnur 6 mm
 :::
 
-Im Editor steht die Box aufgeklappt da – nur so lässt sich ihr Inhalt bearbeiten. Titel und
+Im Editor beginnt die Box zugeklappt wie im Artikel – so springt beim Wechsel zwischen Lesen und
+Schreiben kein Text. Ein Klick auf den Pfeil vor dem Titel klappt sie auf und wieder zu. Landet
+der Schreibstrich in einer zugeklappten Box – mit den Pfeiltasten, über die Suche oder beim
+Rückgängigmachen –, klappt sie von selbst auf. Titel und
 Inhalt sind gewöhnlicher Text: hineinklicken und schreiben, kein Dialog. Ein Klick in die Box
 öffnet ihr Menü mit Auflösen (der Inhalt bleibt) und Löschen. Der Titel lässt sich formatieren –
 fett, kursiv, Code, Link – und erscheint im Artikel genau so. Wird eine Überschrift zum Titel,

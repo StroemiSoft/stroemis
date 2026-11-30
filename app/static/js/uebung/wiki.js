@@ -582,7 +582,7 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
         warten: { wert: [EDITOR, /\S/] }, probe: { tippen: [EDITOR, "Übung: "] } },
       { ziel: "#ed-save", text: "Leg die Seite an. Danach speichert der Editor von selbst.", warten: { anfrage: "POST /api/wiki/pages" },
         probe: { klick: "#ed-save" } },
-      { ziel: neueSeite, text: "Die neue Seite steht jetzt im Seitenbaum unter „Übung: Start“." },
+      { ziel: neueSeite, text: "Die neue Seite steht jetzt im Seitenbaum unter „Übung: Start“. Die Marke „Entwurf“ zeigt: Sie ist noch nicht für alle Angemeldeten freigegeben." },
     ] },
     { titel: "Bearbeiten erlauben", start: "/stroemipedia/uebung-zweite-seite", schritte: [
       { ziel: aufSeiteZiel("Übung: Zweite Seite", SEITENTITEL),
@@ -613,7 +613,9 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
 
   const verwaltung = [
     { titel: "Für alle Angemeldeten freigeben", start: "/stroemipedia/uebung-seite-lesen", schritte: [
-      { ziel: aufSeiteZiel("Übung: Seite lesen", SEITENTITEL), text: "Als Wiki-Verwaltung gibst du Seiten für alle Angemeldeten frei." },
+      // Seit dem 26.11.2026 trägt eine nicht veröffentlichte Seite die Marke „Entwurf“ (wiki.js, istEntwurf).
+      { ziel: aufSeiteZiel("Übung: Seite lesen", "#wiki-content .entwurfbadge"),
+        text: "Die Marke „Entwurf“ zeigt: Diese Seite ist noch nicht veröffentlicht. Als Wiki-Verwaltung gibst du Seiten für alle Angemeldeten frei." },
       ...teilenSchritte("Übung: Seite lesen"),
       { ziel: "label:has(> #sh-public)",
         text: "Freigegebene Seiten lesen auch Konten ohne Stufe in der Strömipedia. Hak „Diese Seite für alle Angemeldeten freigeben“ an.",
@@ -621,7 +623,7 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
       { ziel: "#sh-save", text: "Speichere die Freigabe.", warten: { anfrage: "PUT /api/wiki/pages/910000002/share" },
         probe: { klick: "#sh-save" } },
       { ziel: aufSeiteZiel("Übung: Seite lesen", "#wiki-content .pubbadge"),
-        text: "Die Marke zeigt: Diese Seite lesen jetzt alle Angemeldeten." },
+        text: "Statt „Entwurf“ steht jetzt diese Marke: Die Seite lesen alle Angemeldeten." },
     ] },
     { titel: "Papierkorb", start: "/stroemipedia/uebung-start", schritte: [
       baumAuf("Tippe auf „☰“ für den Seitenbaum."),

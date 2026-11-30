@@ -14767,3 +14767,41 @@ Altbestand, zweiter Lauf; statisch; Chromium 1280 und 360 px). Angepasst: die ge
 (Startklasse und Nutzung „ohne Benutzung“, deren Jahre über jeder Herstellerangabe – so bleibt das Lebensende der
 älteren Tests Herstellung + Lebensdauer), `bis_schritt` rüstet Schritt 41 nach, Trigger-Vergleiche kennen Schritt 41,
 die Übung (`einfuehrung_browser`: Probe „waehlen“).
+
+## Nachzug der Einführungen an 5283882 (Wunsch des Nutzers, 30.11.2026)
+
+Auftrag `planung/nachzug-3011/auftrag.md`, Teil B („Alle 4 + Übungen“). Jede Übung im Browser bis „Geschafft“
+durchgespielt, je bei 1280×900 (Maus) und 360×740 (Touch), die Materialablage mit einem Teil der echten Katalogserie
+(„Schlingen“, Teile 01 und 53) und Platzhalter-Formularen. Kein Schemaschritt, Schnittstelle unverändert.
+
+- **Materialablage, Lebensdauer nach Nutzung** (`app/static/js/uebung/material.js`): Die Übung rechnet wie
+  `lebensdauer.rechnen` – Gurt und Seil tragen einen Herstellmonat (Übung), ihre früheren Übungsprüfungen „1–2x
+  jährlich“, Zeit ohne Angabe zählt mit der Vorgabe 3–5x (die Übungsordner haben keine Startklasse), gerechnet mit den
+  Startwerten der Wertetabelle. Damit zeigt die Artikelseite das Feld „Lebensdauer“ mit Balken, Ablegedatum und Verlauf
+  wie echt (vorher nur „Herstellerangabe … Jahre“), die Listen die Prozente (vorher „–“), das Prüfformular Zeitraum, letzte
+  Angabe, Vorauswahl und Vorschau je Klasse aus derselben Rechnung, und das Festschreiben setzt das Lebensende. Nur
+  Produkte mit Lebensdauer rechnen (`hat_lebensdauer`: nicht Metall, mit Herstellerangabe) – die Platzhalter ohne
+  Katalog nicht, dort fehlt das Feld „Nutzung“ wie echt. Ein neuer Artikel mit Lebensdauer braucht die Herstellung
+  (`bestand.HERSTELLUNG_PFLICHT`).
+- **Materialablage, Schritte**: „Artikel finden“ hat den Schritt „Lebensdauer“ (nur mit einem Produkt mit Lebensdauer);
+  „Zurechtfinden“ nennt in der Artikelliste die verbrauchte Lebensdauer; „Prüfung durchführen“ sagt beim Feld „Nutzung“,
+  dass die Vorgabe 3–5x vorausgewählt ist (die Übungsordner haben keine Startklasse); „Artikel anlegen“ fragt die
+  Herstellung ab, wenn das gewählte Produkt eine Lebensdauer hat (der Karabiner des Katalogs hat keine); „Prüfdurchgang“
+  nennt „Artikel aufnehmen“ für später hinzugekommene Artikel. Unverändert passend: „Fälligkeiten je Ordner“
+  (zugeklappt, die Übung hat eine Gliederung), Änderungsantrag (kommt in keiner Übung vor), Recherche (in der Übung nie).
+- **Strömipedia, Entwurf** (`app/static/js/uebung/wiki.js`): Die Übungsseiten sind nicht veröffentlicht und tragen die
+  Marke „Entwurf“. „Für alle Angemeldeten freigeben“ beginnt an dieser Marke und endet mit „Statt „Entwurf“ steht jetzt
+  diese Marke …“; „Seite anlegen“ nennt die Marke an der neuen Seite.
+- **Riegenkarten** (`app/static/js/uebung/pruefungen.js`): Der letzte Schritt von „Lehrgangsergebnis“ sagt, dass der
+  Name jetzt grün steht (seit dem 13.11.2026 statt einer Marke). „in Arbeit“ und der Bewertungsdialog ohne „Speichern“
+  waren schon am 14.11. nachgezogen; „je Leistung“ kommt in keiner Übung vor.
+- **Ankerplätze**: unverändert.
+- **Hilfeseite des Editors** (`docs/Editor - Bedienung und Kuerzel.md`): „Einklappbare Boxen“ sagte noch, der Editor
+  zeige die Box aufgeklappt – sie beginnt zugeklappt wie im Artikel, der Pfeil vor dem Titel klappt auf und zu, ein
+  Schreibstrich in der zugeklappten Box klappt sie auf (`editor-layout.js`). „Callouts“: in einer Klappbox dieselbe
+  Kiste, zwei Callouts untereinander mit Absatzabstand. Leerzeilen und „Umwandeln in … → Callout“ passten schon.
+
+**Tests**: `tests/test_einfuehrung_material.py` neu `test_lebensdauer` (mit dem Testkatalog: Feld, Prozente, Verlauf und
+Lebensende gegen `lebensdauer.rechnen`, Vorauswahl und Vorschau im Prüfformular, Festschreiben; ein Karabiner als
+„sonstiges“ mit Lebensdauer: der Ablauf „Artikel anlegen“ mit dem Schritt „Herstellung“; Datenbank unverändert, keine
+Anfrage am Server); `test_systemnummer` prüft dazu, dass die Platzhalter ohne Katalog keine Lebensdauer haben.

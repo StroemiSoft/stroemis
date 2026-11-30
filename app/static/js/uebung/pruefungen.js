@@ -584,7 +584,8 @@
         { ziel: "#c-ok", text: "Mit dem Ergebnis ist die Person eingefroren. Bestätige mit „Vermerken“.",
           warten: { anfrage: /^PUT \/api\/pruefungen\/teilnehmer\/\d+\/ergebnis$/ }, probe: { klick: "#c-ok" } },
         { ziel: vermerkt,
-          text: "Bewertungen, Häkchen und Kommentar dieser Person lassen sich jetzt nicht mehr ändern. Ein zweiter Tipp auf „bestanden“ hebt das Ergebnis wieder auf." },
+          // Seit dem 13.11.2026 färbt das Ergebnis den Namen (grün bestanden, rot nicht bestanden) statt einer Marke.
+          text: "Ihr Name steht jetzt grün, überall im Lehrgang. Bewertungen, Häkchen und Kommentar dieser Person lassen sich nicht mehr ändern. Ein zweiter Tipp auf „bestanden“ hebt das Ergebnis wieder auf." },
       ] },
     ] },
     redakteur: { ablaeufe: [
