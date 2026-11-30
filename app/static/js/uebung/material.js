@@ -59,6 +59,8 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   };
   const jetzt = () => new Date().toISOString().replace(/\.\d+Z$/, "+00:00");
+  // ISO-Tag plus n Tage (UTC, ohne Sommerzeit-Sprünge).
+  const plusTage = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
   const deTag = (iso) => iso.slice(0, 10).split("-").reverse().join(".");
   const nullen = () => ({ ausgesondert: 0, bald_faellig: 0, einsatzbereit: 0, gesperrt: 0, lebensdauer: 0, neu: 0, ueberfaellig: 0 });
   const kopie = (x) => JSON.parse(JSON.stringify(x));
@@ -328,7 +330,7 @@
                 product_id: a.product_id, manufacturer: p.manufacturer, model: p.model, description: p.description,
                 article_no: p.article_no, material_kind: p.material_kind, kategorie: { id: p.category_id, name: p.category_name },
                 vorschau: p.vorschau, lock_state: a.lock_state, last_inspected_on: a.last_inspected_on, next_due_on: a.next_due_on,
-                retire_by: null, length_m: null, laenge_text: "", status: st, status_text: STATUS[st],
+                retire_by: null, length_m: null, laenge_text: "", status: st, status_text: STATUS[st], lebensdauer_proz: null,
                 mangel: a.maengel.some((m) => m.offen), aussonderung_empfohlen: false, rueckruf: null, zugeordnet_name: null,
                 entwurf: e ? { id: e.id, pruefer: e.pruefer, pruefer_id: e.pruefer_id } : null, demo: false, darf: ordnerDarf() };
     if (mitPfad) k.pfad = pfadText(z, a.folder_id);
@@ -377,6 +379,39 @@
       journal: [], qr_adresse: "Übung – hier stünde die Adresse vom Etikett", stand: "uebung",
     });
   }
+  /* Systemfeld „Nutzung seit der letzten Prüfung“ (Schritt 41) wie lebensdauer.formular_json – in der Übung an jeder
+     Prüfung eines Produkts, das nicht Metall ist (die Übungsartikel haben kein Herstelldatum; gerechnet wird nur der
+     Zeitraum seit der letzten Prüfung bzw. seit einem Jahr, mit den Startwerten der Wertetabelle). */
+  const NUTZUNG = [{ code: "ohne", label: "ohne Benutzung", jahre: 10 }, { code: "1-2", label: "1–2x jährlich", jahre: 8 },
+                   { code: "3-5", label: "3–5x jährlich", jahre: 7 }, { code: "bis10", label: "bis zu 10x jährlich", jahre: 6 },
+                   { code: "unbekannt", label: "nicht bekannt", jahre: 6 }];
+  const NUTZUNG_HILFE = "Auf ein Jahr gerechnet. Als Nutzung zählt jeder Übungs- oder Einsatztag, an dem der Artikel getragen oder belastet wurde. Beispiel: 4 Nutzungen in 6 Monaten sind 8 im Jahr, also bis zu 10x jährlich. Mehr als 10 Nutzungen im Jahr: „bis zu 10x jährlich“ wählen, es in der Bemerkung vermerken und die Herstellerangaben beachten.";
+  function nutzungJson(a, p, x, naechste) {
+    if (p.material_kind === "metall_hardware") return null;
+    const bis = x.datum;
+    const von = a.last_inspected_on && a.last_inspected_on < bis ? a.last_inspected_on : plusMonate(bis, -12);
+    const tage = Math.round((Date.parse(bis) - Date.parse(von)) / 86400000);
+    const rechnung = (k) => {
+      const anteil = tage / (k.jahre * 365.25);
+      return { anteil, verbraucht: anteil, ende: plusTage(bis, Math.floor(Math.max(0, 1 - anteil) * k.jahre * 365.25 + 1e-6)) };
+    };
+    if (!x.entwurf) {
+      const k = NUTZUNG.find((n) => n.code === x.nutzung);
+      if (!k) return null;
+      const r = rechnung(k);
+      return { klasse: k.code, label: k.label, von, bis, tage, jahre: k.jahre, anteil: r.anteil, verbraucht: r.verbraucht,
+               ende: r.ende, grenze: "nutzung", grenze_text: "die Nutzung" };
+    }
+    const vorschau = {};
+    NUTZUNG.forEach((k) => {
+      const r = rechnung(k);
+      vorschau[k.code] = { verbraucht: r.verbraucht, ende: r.ende, grenze: "nutzung", erreicht: r.ende <= bis,
+                           vor_faelligkeit: Boolean(naechste && r.ende < naechste) };
+    });
+    return { pflicht: true, wahl: x.nutzung || null, hilfe: NUTZUNG_HILFE, prueftag: bis, klassen: kopie(NUTZUNG), fehlt: null,
+             zeitraum: { von, bis, tage, ab: a.last_inspected_on ? "pruefung" : "herstellung" },
+             letzte: { code: null, label: null, pruefung: Boolean(a.last_inspected_on), startklasse: null }, vorschau };
+  }
   function pruefungVoll(z, x) {
     const a = artikelVon(z, x.item_id);
     const p = produktVon(z, a.product_id);
@@ -390,6 +425,7 @@
       grund_berichtigung: "", intervall: intervall(p), laenge: { moeglich: false, text: "", wert: null }, lebensdauer: null,
       maengel: kopie(a.maengel.filter((m) => m.offen)), prueftag: x.datum,
       vorschlag_naechste: p.intervall.monate ? plusMonate(x.datum, p.intervall.monate) : null,
+      nutzung: nutzungJson(a, p, x, p.intervall.monate ? plusMonate(x.datum, p.intervall.monate) : null),
       unterschrift: x.entwurf ? null : UNTERSCHRIFT, berichtigbar: { ok: false, grund: "In der Übung wird nichts berichtigt." },
     });
   }
@@ -652,6 +688,7 @@
       if (!x) return fehlt("Diese Prüfung");
       if (body && typeof body.bemerkung === "string") x.bemerkung = body.bemerkung;
       if (body && typeof body.art === "string") x.art = body.art;
+      if (body && "nutzung" in body) x.nutzung = NUTZUNG.some((k) => k.code === body.nutzung) ? body.nutzung : null;
       return { pruefung: pruefungVoll(z, x) };
     }],
     ["PUT", /^\/api\/material\/pruefungen\/(\d+)\/punkte\/(\d+)$/, (m, body, z) => {
@@ -670,6 +707,8 @@
       const x = pruefungVon(z, nr(m));
       if (!x) return fehlt("Diese Prüfung");
       const a = artikelVon(z, x.item_id);
+      // Wie pruefung.abschliessen (Schritt 41): ohne Nutzung kein Festschreiben.
+      if (nutzungJson(a, produktVon(z, a.product_id), x) && !x.nutzung) return { status: 400, error: "Bitte die Nutzung seit der letzten Prüfung wählen." };
       const wann = jetzt();
       const d = body || {};
       Object.assign(x, { entwurf: false, ergebnis: d.ergebnis, bemerkung: d.bemerkung || "", grund: d.grund || "",
@@ -879,6 +918,10 @@
       { ziel: "[data-act=beginnen]", text: "Wähle oben die Art der Prüfung und beginne.", warten: { anfrage: `POST ${API}/artikel/${ID.seil}/pruefungen` },
         probe: { klick: "[data-act=beginnen]" } },
       punkteSchritt,
+      // Systemfeld der Prüfung (Schritt 41) – nur, wenn das Formular es zeigt (nicht bei Metall).
+      { ziel: "#pr-nutzung", wenn: () => Boolean(document.querySelector("#pr-nutzung")),
+        text: "Wähle, wie oft der Artikel seit der letzten Prüfung genutzt wurde – daraus rechnet strömis.de die Lebensdauer weiter.",
+        warten: { wert: ["#pr-nutzung", /\S/] }, probe: { waehlen: ["#pr-nutzung", "1-2"] } },
       { ziel: "#pr-bem", text: "Hast du beim Prüfen selbst etwas behoben, schreib es in die Bemerkung." },
       // Ziele in der Abschlussleiste sind Knöpfe: Bekommen sie den Fokus, steht die Leiste ganz da (sonst eingeklappt).
       { ziel: "[data-act=ergebnis][data-e=einsatzbereit]", text: "Wähle das Ergebnis – hier „einsatzbereit“.", warten: { klick: "[data-act=ergebnis]" },

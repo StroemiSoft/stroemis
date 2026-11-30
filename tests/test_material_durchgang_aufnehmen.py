@@ -171,6 +171,9 @@ def _toast(s, teil):
 def _festschreiben(s):
     s.js("document.querySelector('.mat-abschluss-ende').scrollIntoView({ block: 'end' })")
     s.ruhe(0.4)
+    # Nutzung seit der letzten Prüfung (Schritt 41) – Pflicht bei Produkten mit Lebensdauer.
+    if s.js("!!document.querySelector('#pr-nutzung')"):
+        assert s.waehlen("#pr-nutzung", "ohne") is None
     assert s.klick('.mat-ergebnis [data-e="einsatzbereit"]') is None
     assert s.klick("#pr-ok") is None
     assert s.warte("!!document.querySelector('dialog[open] #fs-ok')", sek=10), "Festschreib-Dialog fehlt"

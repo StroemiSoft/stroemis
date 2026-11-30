@@ -307,6 +307,8 @@
   const ANHANGART = { externes_pruefformular: "externes Prüfformular", pruefbericht: "Prüfbericht", foto: "Foto", sonstiges: "Sonstiges" };
   const AUSSONDERUNGSGRUND = { lebensdauer: "Lebensdauer erreicht", verlust: "Verlust", irreparabel: "irreparabel" };
   const MATERIALART = { textil: "textil", metall_hardware: "Metall", sonstiges: "sonstiges" };
+  // Lebensdauer nach Nutzung (Schritt 41, lebensdauer.hat_lebensdauer): textil und „sonstiges“ mit Lebensdauer, Metall nie.
+  const hatLebensdauer = (p) => Boolean(p && p.material_kind !== "metall_hardware" && p.lifetime_years);
   // „Set“: ein Ordner, in dem ein Satz Material zusammen liegt (seit Schritt 26 wieder so benannt) – wie models.ORDNERARTEN.
   const ORDNERART = { gliederung: "Gliederung", standort: "Standort", fahrzeug: "Fahrzeug", set: "Set",
                       persoenlich: "persönlich", sonstiges: "sonstiges" };
@@ -382,6 +384,9 @@
     length_m: "Länge (m)", items_have_length: "Artikel haben eine Länge",
     // Änderungsanträge an alle Stammdaten (Schritt 23): das von Hand vorgezogene Lebensende
     retire_by_manual: "Lebensende (von Hand vorgezogen)",
+    // Lebensdauer nach Nutzung (Schritt 41, wie beschriftung.py): Angabe an der Prüfung, Startklasse, Wertetabelle
+    usage_class: "Nutzung", usage_start_class: "Startklasse", retire_by_calc: "Ablegedatum (Rechnung)",
+    lifetime_consumed: "Lebensdauer verbraucht", code: "Nutzungsklasse", artikel: "Artikel",
     // Altbestand vor Schritt 26 (Rückbau der Set-Funktion): Felder der früheren Sets, nur zum Lesen alter Einträge.
     // Sets (Schritt 21)
     is_set: "Set", bestandteile: "Bestandteile", teile: "Teile", set: "Set Nr.", set_inventar: "Set",
@@ -464,13 +469,22 @@
                    standard_gesetzt: "Standard-Prüfformular gesetzt", standard_geloest: "Standard-Prüfformular gelöst",
                    // Recherche per Claude API an einer Produktmeldung (21.11.2026)
                    recherche_gestartet: "Recherche gestartet", recherche_beendet: "Recherche beendet",
-                   recherche_uebernommen: "Recherche übernommen", recherche_nachgeladen: "Recherche nachgeladen" };
+                   recherche_uebernommen: "Recherche übernommen", recherche_nachgeladen: "Recherche nachgeladen",
+                   // Lebensdauer nach Nutzung (Schritt 41): „Lebensdauer neu berechnen“ an der Wertetabelle
+                   neu_berechnet: "Lebensdauer neu berechnet" };
   const RECHT = { lesen: "lesen", pruefen: "prüfen", verwalten: "verwalten" };
   const ENTITAET = { item: "Artikel", product: "Produkt", document: "Dokument", form: "Formular", folder: "Ordner",
                      category: "Kategorie", user: "Konto", inspection: "Prüfung", round: "Durchgang", request: "Produktmeldung",
                      formular: "Prüfformular", recherche: "Recherche (Claude API)",
                      // Läufe ohne Meldung (Reiter „Recherche“ im Produktdialog, 22.11.2026) – Kennung des Laufs
-                     ki_lauf: "Recherche (Claude API)" };
+                     ki_lauf: "Recherche (Claude API)",
+                     // Wertetabelle der Nutzungsklassen (Schritt 41) – Kennung = Position, 0 = die ganze Tabelle
+                     usage_class: "Nutzungsklasse" };
+  // Nutzungsklassen (Schritt 41): Codes und Bezeichnungen stehen fest (models.NUTZUNGSKLASSEN, beschriftung.NUTZUNG).
+  const NUTZUNG = { ohne: "ohne Benutzung", "1-2": "1–2x jährlich", "3-5": "3–5x jährlich", bis10: "bis zu 10x jährlich",
+                    unbekannt: "nicht bekannt" };
+  // Ein Anteil (0…1) als Prozent mit einer Nachkommastelle: „64,6 %“.
+  const prozentText = (x) => `${(100 * (x || 0)).toFixed(1).replace(".", ",")} %`;
 
   /* Warum hier nicht geprüft werden kann – als HTML. obj: der Ordner, Artikel oder die Prüfung (mit „darf“); ohne obj
      gilt die Frage für das ganze Konto (Seite „Prüfungen“). Prüfen braucht seit Phase 2 dreierlei: das Häkchen
@@ -603,7 +617,11 @@
     e.stopImmediatePropagation();
     // Gerätetest FT10: dazu ein Sprung zum fehlenden Schritt, wo der Knopf ihn nennt (data-sprung, ein Selektor im selben
     // Dialog bzw. in derselben Abschlussleiste) – etwa zum ersten nicht abgehakten gemeldeten Mangel.
-    const schritt = k.dataset.sprung && (k.closest("dialog, .mat-abschluss") || document).querySelector(k.dataset.sprung);
+    // Liegt der Schritt außerhalb der Abschlussleiste (die Nutzung oben im Prüfformular, Schritt 41), sucht er in der
+    // Seite – nie aus einem Dialog hinaus.
+    const bereich = k.closest("dialog, .mat-abschluss");
+    const schritt = k.dataset.sprung && ((bereich || document).querySelector(k.dataset.sprung)
+      || (bereich && !k.closest("dialog") ? document.querySelector(k.dataset.sprung) : null));
     if (schritt) { schritt.scrollIntoView({ block: "nearest" }); schritt.focus({ preventScroll: true }); }
     const el = document.getElementById((k.getAttribute("aria-describedby") || "").split(/\s+/)[0] || "");
     if (!el || !el.textContent.trim()) return;
@@ -1083,7 +1101,7 @@
     ordner: "Ordner", artikel: "Artikel", artikel_neu: "Artikel anlegen", pruefung_neu: "Prüfung", pruefung: "Prüfung",
     durchgang: "Prüfdurchgang", durchgaenge: "Abgeschlossene Prüfdurchgänge", katalog: "Katalog", produkt: "Produkt",
     formular: "Prüfformular", meldungen: "Produktmeldungen", suche: "Suche", bestandsimport: "Bestandsliste importieren",
-    bericht: "Jahresbericht", meine_psa: "Meine PSA" };
+    bericht: "Jahresbericht", meine_psa: "Meine PSA", lebensdauer: "Lebensdauer nach Nutzung" };
   const keinServer = (e) => !e || !e.status || e.status >= 500;
   function fehlerKasten(e) {
     let k = $("#mat-fehlerzustand", inhalt);
@@ -1143,6 +1161,8 @@
     if (Array.isArray(v)) return v.length ? `<ul class="mat-wertliste">${v.map((x) => `<li>${esc(listenWert(x))}</li>`).join("")}</ul>` : "–";
     if (typeof v === "boolean" || ((feld === "serial_generated" || feld === "active" || feld === "mat_pruefer" || feld === "mat_katalog" || feld === "reminders_off" || feld === "overview_off" || feld === "aus_nacharbeit" || feld === "items_have_length") && (v === 0 || v === 1))) return v ? "ja" : "nein";
     if (feld === "length_m" && typeof v === "number") return esc(laengeText(v));
+    if (feld === "usage_class" || feld === "usage_start_class" || feld === "code") return esc(NUTZUNG[v] || v);
+    if (feld === "lifetime_consumed" && typeof v === "number") return esc(prozentText(v));
     if (feld === "material_kind" || feld === "default_material_kind") return esc(MATERIALART[v] || v);
     if (feld === "kind" || feld === "art") return esc(PRUEFART_KURZ[v] || ORDNERART[v] || ANHANGART[v] || v);
     if (feld === "result" || feld === "ergebnis") return esc(ERGEBNIS[v] || v);
@@ -1153,7 +1173,7 @@
     // Stufe in der Materialablage mit Zahl – Einträge vor Schritt 10 meinten die Stufen aus Phase 1 (wie beschriftung.py).
     // 2 und 3 heißen beide Verwaltung: vor Schritt 33 (Stufe Redakteur) stand sie als 2 im Journal (beschriftung.py).
     if (feld === "recht_material" && Number.isInteger(v)) return esc(`${["kein Zugriff", "Mitglied", "Verwaltung", "Verwaltung"][v] || "?"} (${v})`);
-    if (/_on$|^valid_from$|^retire_by(_manual)?$|^datum$|^begonnen$|^bis$/.test(feld)) return esc(fmtTag(v));
+    if (/_on$|^valid_from$|^retire_by(_manual|_calc)?$|^datum$|^begonnen$|^bis$/.test(feld)) return esc(fmtTag(v));
     if (typeof v === "object") return esc(JSON.stringify(v));
     return esc(v);
   }
@@ -1411,6 +1431,7 @@
       ${bestandTeil}
       ${psaKasten(d.meine_psa)}
       ${erinnerungZeile(d.erinnerungen)}
+      ${DARF.katalog ? '<p class="help mat-ld-link"><a href="/materialablage/lebensdauer">Lebensdauer nach Nutzung</a> – Wertetabelle der Nutzungsklassen und Vorschau je Gliederung</p>' : ""}
       ${mailKasten(d.mailfehler)}`;
     aktionen = { probelauf: () => probelaufDialog(), "mail-erledigt": mailErledigt, "mail-alle": mailAlleErledigt,
                  "mail-mehr": () => mailMehrLaden() };
@@ -1823,7 +1844,7 @@
     </div>`;
   }
   const ARTIKEL_SORT = [["Inventar-Nr.", "inventar"], ["Hersteller", "hersteller"], ["Produkt", "produkt"], ["Seriennummer", "serie"],
-                        ["Nächste Prüfung", "faellig"], ["Status", "status"]];
+                        ["Nächste Prüfung", "faellig"], ["Lebensdauer", "lebensdauer"], ["Status", "status"]];
   // Mit Spalte „Kategorie“ (nur die Artikelliste des Ordners, Wunsch vom 25.10.2026, F3) steht sie vorn.
   const ARTIKEL_SORT_KAT = [["Kategorie", "kategorie"]].concat(ARTIKEL_SORT);
   const sortWeiter = (sort, feld) => (sort.feld === feld ? { feld, richtung: sort.richtung === "auf" ? "ab" : "auf" } : { feld, richtung: "auf" });
@@ -1849,10 +1870,13 @@
     return `${kartenKopf(kat ? ARTIKEL_SORT_KAT : ARTIKEL_SORT, s, opts.auswahl)}<table class="list mat-tabelle mat-karten mat-artikel${kat ? " mat-mit-kategorie" : ""}">
       <thead><tr>${opts.auswahl ? '<th class="mat-wahlspalte"><label class="mat-wahl-feld"><input type="checkbox" id="mat-alle" class="mat-alle" aria-label="alle auswählen"></label></th>' : ""}
         ${kat ? sortKopf("Kategorie", "kategorie", s, { klasse: "mat-schmal-weg mat-kategorie" }) : ""}${sortKopf("Inventar-Nr.", "inventar", s, { nach: kopfZusatz("Seriennummer", "serie", s, "schmal") })}${sortKopf("Hersteller", "hersteller", s, { klasse: "mat-schmal-weg", vor: kat ? kopfZusatz("Kategorie", "kategorie", s, "kat") : "" })}${sortKopf("Produkt", "produkt", s, { vor: `${kat ? kopfZusatz("Kategorie", "kategorie", s, "schmal") : ""}${kopfZusatz("Hersteller", "hersteller", s, "schmal")}`, nach: opts.person ? kopfZusatz("Person", "", null, "eng") : "" })}${sortKopf("Serien\u00adnummer", "serie", s, { klasse: "mat-schmal-weg" })}
-        ${opts.person ? '<th class="mat-eng-weg">Person</th>' : ""}${opts.pfad ? "<th>Ablage</th>" : ""}${sortKopf("Nächste Prüfung", "faellig", s, { klasse: "mat-schmal-weg" })}${sortKopf("Status", "status", s, { nach: kopfZusatz("Nächste Prüfung", "faellig", s, "schmal") })}${opts.pruefen ? "<th></th>" : ""}</tr></thead>
+        ${opts.person ? '<th class="mat-eng-weg">Person</th>' : ""}${opts.pfad ? "<th>Ablage</th>" : ""}${sortKopf("Nächste Prüfung", "faellig", s, { klasse: "mat-schmal-weg" })}${sortKopf("Lebens\u00addauer", "lebensdauer", s, { klasse: "mat-schmal-weg mat-ld-spalte" })}${sortKopf("Status", "status", s, { nach: kopfZusatz("Nächste Prüfung", "faellig", s, "schmal") + kopfZusatz("Lebensdauer", "lebensdauer", s, "ld") })}${opts.pruefen ? "<th></th>" : ""}</tr></thead>
       ${opts.gruppen ? gruppenKoerper(liste, opts) : `<tbody>${artikelZeilen(liste, opts)}</tbody>`}</table>
       ${gesperrte ? '<p class="help mat-wahl-hinweis">Graue Kästchen: Gesperrte und ausgesonderte Artikel bleiben in ihrem Systemordner und lassen sich nicht verschieben.</p>' : ""}`;
   }
+  // Spalte „Lebensdauer“ (Schritt 41): Verbrauch heute in ganzen Prozent (lebensdauer.prozent), ohne Lebensdauer „–“.
+  const ldProz = (a) => (a.lebensdauer_proz === null || a.lebensdauer_proz === undefined ? '<span class="muted">–</span>'
+    : `<span class="mat-ld-wert${a.status === "lebensdauer" ? " mat-warn" : ""}">${a.lebensdauer_proz} %</span>`);
   // Die Zeilen der Artikelliste – auch für Zeilen, die „weitere anzeigen“ später anhängt (Ordnerseite).
   function artikelZeilen(liste, opts) {
     // Weiche Trennstellen in den längsten Wörtern der Liste: Zwischen 821 und 900 px Inhaltsbreite (Fold aufgeklappt,
@@ -1870,11 +1894,12 @@
         ${opts.person ? `<td data-l="Person" class="mat-eng-weg mat-k-halb">${a.zugeordnet_name ? person(a.zugeordnet_name) : ""}</td>` : ""}
         ${opts.pfad ? `<td data-l="Ablage">${esc(a.pfad || "")}</td>` : ""}
         <td data-l="Nächste Prüfung" class="mat-schmal-weg">${naechste(a) && a.status !== "neu" ? esc(naechste(a)) : `<span class="muted">${esc(naechste(a) || "–")}</span>`}</td>
-        <td data-l="Status" class="mat-k-marke">${statusMarke(a.status)}${empfohlenMarke(a.aussonderung_empfohlen)}${a.rueckruf ? ` <span class="mat-rr-marke" title="Rückruf: ${esc(a.rueckruf)}">Rückruf</span>` : ""}${mangelMarke(a.mangel)}${a.entwurf ? `<div class="small muted">in Prüfung bei ${esc(a.entwurf.pruefer || "?")}</div>` : ""}${naechste(a) ? `<div class="mat-schmal-zusatz small${a.status === "neu" ? " muted" : ""}">${a.status === "neu" ? "" : "fällig "}${esc(naechste(a))}</div>` : ""}</td>
+        <td data-l="Lebensdauer" class="mat-schmal-weg mat-ld-spalte mat-be-zahl">${ldProz(a)}</td>
+        <td data-l="Status" class="mat-k-marke">${statusMarke(a.status)}${empfohlenMarke(a.aussonderung_empfohlen)}${a.rueckruf ? ` <span class="mat-rr-marke" title="Rückruf: ${esc(a.rueckruf)}">Rückruf</span>` : ""}${mangelMarke(a.mangel)}${a.entwurf ? `<div class="small muted">in Prüfung bei ${esc(a.entwurf.pruefer || "?")}</div>` : ""}${naechste(a) ? `<div class="mat-schmal-zusatz small${a.status === "neu" ? " muted" : ""}">${a.status === "neu" ? "" : "fällig "}${esc(naechste(a))}</div>` : ""}${a.lebensdauer_proz !== null && a.lebensdauer_proz !== undefined ? `<div class="mat-ld-zusatz small">Lebensdauer ${a.lebensdauer_proz} %</div>` : ""}</td>
         ${opts.pruefen ? `<td class="tabelle-aktionen">${pruefKnopf(a)}</td>` : ""}</tr>`).join("");
   }
   // So viele Spalten hat die Artikelliste mit diesen opts (Überschriften und „weitere anzeigen“ über die ganze Breite).
-  const artikelSpalten = (opts) => 6 + [opts.auswahl, opts.kategorie, opts.person, opts.pfad, opts.pruefen].filter(Boolean).length;
+  const artikelSpalten = (opts) => 7 + [opts.auswahl, opts.kategorie, opts.person, opts.pfad, opts.pruefen].filter(Boolean).length;
   /* Ordnerseite (Wunsch vom 05.11.2026): je Gruppe ein eigener <tbody> – zuerst die Artikel direkt im Ordner (ohne
      Überschrift), dann je Unterordner eine Überschriftzeile mit dem Pfad relativ zum Ordner („Lager › Regal 3“) als Link,
      der Zahl und – bei Mehrfachauswahl – einem Häkchen für die geladenen Artikel der Gruppe. Hat eine Gruppe mehr
@@ -2397,6 +2422,13 @@
      „Freigaben“ heraus verlässt („Schließen“, Esc, „Dort öffnen“), während im Reiter „Ordner“ noch Ungespeichertes
      steht, wird vorher gefragt. optionen: reiter („freigaben“ öffnet dort), vorlage (an MatFreigaben.inhalt, auch
      „verlaengern“), nachFreigaben (nach dem Schließen, wenn sich an den Freigaben etwas geändert hat). */
+  // Die Vorschau der Startklasse als Satz (lebensdauer.startklasse_vorschau): jetzt gegen „mit dieser Startklasse“.
+  function startklasseSatz(v) {
+    if (!v.mit_lebensdauer) return "In diesem Ordner liegt kein Artikel mit Lebensdauer – die Startklasse wirkt erst auf neue Artikel.";
+    const teile = [`Mit dieser Startklasse stehen ${v.erreicht_danach} von ${plural(v.mit_lebensdauer, "Artikel", "Artikeln")} mit Lebensdauer sofort auf „Lebensdauer erreicht“ (jetzt ${v.erreicht_jetzt}), bei ${v.in_90_tagen_danach} weiteren endet sie in den nächsten 90 Tagen (jetzt ${v.in_90_tagen_jetzt}).`];
+    if (v.ohne_herstellung) teile.push(`${plural(v.ohne_herstellung, "Artikel", "Artikel")} ohne Herstelldatum ${v.ohne_herstellung === 1 ? "wird" : "werden"} nicht gerechnet.`);
+    return teile.join(" ");
+  }
   function ordnerDialog(o, parentId, optionen) {
     const opt = optionen || {};
     const neu = !o.id;
@@ -2423,6 +2455,13 @@
     const uebersichtFeld = mitUebersicht ? `<label class="inline"><input type="checkbox" id="od-uebersicht" ${o.overview_off ? "checked" : ""}> Nicht in „Fälligkeiten je Ordner“ zeigen</label>
       <div class="help">Die Zahlen dieser Gliederung fehlen dann in der Tabelle der Übersicht, darunter steht nur ihr Name.
         Ordnerleiste und Bestand bleiben gleich.</div>` : "";
+    // Startklasse (Schritt 41): Nutzung für die Zeit, für die eine Prüfung keine nennt – vor allem vor der Einführung;
+    // Unterordner erben sie. Darunter die Vorschau „jetzt“ gegen „mit dieser Startklasse“ (nur der Zweig, Live-Region).
+    const darueber = o.startklasse && o.startklasse.darueber;
+    const startFeld = mitErinnerung ? `<label for="od-start">Startklasse (Nutzung ohne Angabe)${infoKnopf("Startklasse", "Gilt für die Zeit, für die eine Prüfung keine Nutzung nennt – vor allem vor der Einführung der Lebensdauer nach Nutzung, und für neue Artikel bis zu ihrer Eingangsprüfung. Unterordner erben sie. Ohne Startklasse rechnet strömis.de mit „nicht bekannt“ (wie bis zu 10x jährlich)." + mehrDazu("startklasse"))}</label>
+      <select id="od-start" aria-describedby="od-start-vorschau"><option value="">wie darüber (${darueber ? `${esc(darueber.label)}, von „${esc(darueber.ordner)}“` : "nicht bekannt"})</option>
+        ${Object.entries(NUTZUNG).map(([k, t]) => `<option value="${esc(k)}"${o.usage_start_class === k ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>
+      <p class="help mat-startklasse-vorschau" id="od-start-vorschau" role="status" aria-live="polite"></p>` : "";
     const formular = `<label for="od-name">Name</label><input type="text" id="od-name" value="${esc(o.name || "")}" maxlength="120">
       <div class="field-row">
         <div><label for="od-kind">Art${infoKnopf("Art", ORDNERART_INFO + mehrDazu("ordnerarten"))}</label><select id="od-kind" ${oben || o.kind === "gliederung" ? "disabled" : ""}>
@@ -2430,6 +2469,7 @@
           ${o.kind === "gliederung" && !neu ? '<div class="help">Eine Gliederung bleibt eine Gliederung.</div>' : ""}</div>
         <div><label for="od-int">Prüfintervall (Monate)${infoKnopf("Prüfintervall", "Nur zum Verschärfen: Gilt die Herstellervorgabe kürzer, gilt sie." + mehrDazu("pruefintervall"))}</label><input type="number" id="od-int" min="1" max="120" value="${o.interval_months || ""}" placeholder="vom Produkt"></div>
       </div>
+      ${startFeld}
       ${erinnerungFeld}
       ${uebersichtFeld}
       <label for="od-desc">Beschreibung</label><textarea id="od-desc" rows="3" maxlength="2000">${esc(o.description || "")}</textarea>
@@ -2451,6 +2491,19 @@
       <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button><button class="btn" id="od-ok" type="button">${neu ? "Anlegen" : "Speichern"}</button></div>`,
     (dlg, body) => {
       const fotoWahl = fotoFeldVerdrahten(dlg, body, "od-foto");
+      const start = $("#od-start", body);
+      if (start) {
+        // Vorschau je Wahl; eine spätere Antwort überholt keine neuere (Zähler).
+        let nr = 0;
+        start.addEventListener("change", async () => {
+          const meine = ++nr, ziel = $("#od-start-vorschau", body);
+          ziel.textContent = "Wird gerechnet …";
+          try {
+            const v = await api(`${API}/ordner/${o.id}/startklasse-vorschau?klasse=${encodeURIComponent(start.value)}`);
+            if (meine === nr) ziel.textContent = startklasseSatz(v);
+          } catch (e) { if (meine === nr) ziel.textContent = e.message; }
+        });
+      }
       if (mitFreigaben) reiterVerdrahten(dlg, body, o, fotoWahl, opt);
       else fokus($("#od-name", body));
       // Erst die Angaben, dann das Foto. Scheitert nur das Foto, kennt der Dialog den Ordner schon: Ein zweiter Klick
@@ -2465,6 +2518,7 @@
         if (!neu && o.kind === "gliederung") daten.kind = "gliederung";
         if (mitErinnerung) daten.reminders_off = $("#od-erinnerung", body).checked;
         if (mitUebersicht) daten.overview_off = $("#od-uebersicht", body).checked;
+        if (mitErinnerung) daten.usage_start_class = $("#od-start", body).value || null;
         const foto = fotoWahl.datei;
         try {
           const r = oid ? await api(`${API}/ordner/${oid}`, { method: "PUT", body: daten })
@@ -2602,7 +2656,7 @@
     const adresse = new URLSearchParams(location.search);
     // ?status=… (Link der Übersicht „Aussonderung empfohlen“, A4): der Statusfilter gleich gesetzt.
     const vorgabeStatus = adresse.get("status");
-    if (vorgabeStatus && (vorgabeStatus === EMPFOHLEN || Object.prototype.hasOwnProperty.call(STATUS, vorgabeStatus))) filter = vorgabeStatus;
+    if (vorgabeStatus && (vorgabeStatus === EMPFOHLEN || vorgabeStatus === LEBENSENDE_12 || Object.prototype.hasOwnProperty.call(STATUS, vorgabeStatus))) filter = vorgabeStatus;
     let vorlage = adresse.get("freigaben");
     if (vorlage !== null) {
       adresse.delete("freigaben");
@@ -2668,12 +2722,14 @@
       const katText = (k) => (doppelt.has(k.name.toLowerCase()) ? k.pfad : k.name);
       const wahlKnopf = (act, attr, wert, an, text, n, title) => `<li><button type="button" class="mat-filterwahl${an ? " active" : ""}" data-act="${act}" ${attr}="${esc(wert)}" aria-pressed="${an}"${title ? ` title="${esc(title)}"` : ""}><span>${text}</span><span class="mat-side-anzahl">${n}</span></button></li>`;
       // Die Zahlen zählen im ganzen Zweig, „alle“ wie die Liste ohne Statusfilter (ohne die ausgesonderten).
-      const statusZahl = (st) => (st === EMPFOHLEN ? d.empfohlen || 0 : st ? (d.zahlen && d.zahlen[st]) || 0 : alleZahl);
+      const statusZahl = (st) => (st === EMPFOHLEN ? d.empfohlen || 0 : st === LEBENSENDE_12 ? d.lebensende_12 || 0
+        : st ? (d.zahlen && d.zahlen[st]) || 0 : alleZahl);
       // „Aussonderung empfohlen“ (A4) nur, wo es so einen Artikel gibt (oder der Filter gesetzt ist) – meist in „Gesperrt“;
       // „ausgesondert“ ebenso (holt den Ordner „Ausgesondert“ in die Liste), im Ordner „Ausgesondert“ selbst nicht.
       const statusListe = ["", "ueberfaellig", "neu", "bald_faellig", "gesperrt", "lebensdauer", "einsatzbereit"]
         .concat(!ausgesondertHier && (d.zahlen.ausgesondert || filter === "ausgesondert") ? ["ausgesondert"] : [])
-        .concat(d.empfohlen || filter === EMPFOHLEN ? [EMPFOHLEN] : []);
+        .concat(d.empfohlen || filter === EMPFOHLEN ? [EMPFOHLEN] : [])
+        .concat(d.lebensende_12 || filter === LEBENSENDE_12 ? [LEBENSENDE_12] : []);
       const filterMenue = `<div class="mat-filtergruppe" role="group" aria-labelledby="mat-fg-status"><h3 id="mat-fg-status">Status</h3>
           <ul class="mat-filterliste">${statusListe.map((st) => wahlKnopf("filter", "data-f", st, st === filter, st ? esc(statusName(st)) : "alle", statusZahl(st))).join("")}</ul></div>
         ${kats.length ? `<div class="mat-filtergruppe" role="group" aria-labelledby="mat-fg-kat"><h3 id="mat-fg-kat">Kategorie</h3>
@@ -3026,6 +3082,83 @@
   const BERICHT_KAPPUNG = 500;
   // Datenschutz bleibt sichtbar („Ohne Haken nennt keine Ausgabe einen Prüfer.“), die Einzelheiten stehen im „i“.
   const PRUEFER_NENNEN_INFO = "Mit Haken nennen die Seite, das PDF und die CSV die Prüfer mit Urkundennummer und wer ausgesondert hat.";
+  /* Seite „Lebensdauer nach Nutzung“ (Schritt 41): Wertetabelle der Nutzungsklassen und Vorschau je Gliederung – für die
+     Material-Verwaltung lesend; ändern und „Lebensdauer neu berechnen“ nur die Plattform-Verwaltung (d.darf_aendern,
+     Entscheidung F2 a; der Server prüft es selbst). Festgeschriebene Prüfungen behalten ihre Werte von damals. */
+  async function lebensdauerSeite() {
+    let d = await api(`${API}/lebensdauer`);
+    seitenTitel("Lebensdauer nach Nutzung");
+    const jeJahr = (j) => `${(100 / j).toFixed(1).replace(".", ",")} %`;
+    const vorschauKoepfe = '<thead><tr><th>Gliederung</th><th class="mat-be-zahl">mit Lebensdauer</th><th class="mat-be-zahl">davon sonstiges</th><th class="mat-be-zahl">erreicht</th><th class="mat-be-zahl">in 90 Tagen</th><th class="mat-be-zahl">ohne Herstelldatum</th><th class="mat-be-zahl">ohne Startklasse</th></tr></thead>';
+    const jetzt = (danach, vorher) => (danach !== vorher ? ` <span class="muted small">(jetzt ${vorher})</span>` : "");
+    const vorschauZeile = (z, name, klasse) => `<tr${klasse ? ` class="${klasse}"` : ""}><td data-l="Gliederung" class="mat-k-titel">${name}</td>
+      <td data-l="mit Lebensdauer" class="mat-be-zahl">${z.mit_lebensdauer}</td><td data-l="davon sonstiges" class="mat-be-zahl">${z.sonstiges}</td>
+      <td data-l="erreicht" class="mat-be-zahl">${z.erreicht_danach}${jetzt(z.erreicht_danach, z.erreicht_jetzt)}</td>
+      <td data-l="in 90 Tagen" class="mat-be-zahl">${z.in_90_tagen_danach}${jetzt(z.in_90_tagen_danach, z.in_90_tagen_jetzt)}</td>
+      <td data-l="ohne Herstelldatum" class="mat-be-zahl">${z.ohne_herstellung}</td><td data-l="ohne Startklasse" class="mat-be-zahl">${z.ohne_startklasse}</td></tr>`;
+    const vorschauTabelle = (v) => (v.gliederungen.length ? `<table class="list mat-tabelle mat-karten mat-ld-vorschau">${vorschauKoepfe}<tbody>
+      ${v.gliederungen.map((x) => vorschauZeile(x, `${esc(x.name)}${demoMarke(x.demo)}`)).join("")}
+      ${v.gliederungen.length > 1 ? vorschauZeile(v.gesamt, "gesamt", "mat-ld-gesamt") : ""}</tbody></table>` : leer("Noch keine Gliederung angelegt."));
+    function zeichnen() {
+      inhalt.innerHTML = `<div class="mat-ld-seite"><div class="page-head"><h1>Lebensdauer nach Nutzung${anleitungKopf("lebensdauer", "Wie die Lebensdauer aus der Nutzung seit jeder Prüfung gerechnet wird, erklärt die Anleitung in der Strömipedia.")}</h1>
+          ${d.darf_aendern ? '<div class="btn-row"><button class="btn" type="button" data-act="neu-berechnen">Lebensdauer neu berechnen</button></div>' : ""}</div>
+        <p class="help">Jede Prüfung nennt die Nutzung seit der letzten Prüfung. Jeder Zeitraum verbraucht Tage ÷ (Jahre der Klasse × 365,25); der Rest wird mit der zuletzt angegebenen Nutzung fortgeschrieben. Maßgeblich ist das frühere Datum aus Nutzung und Herstellerangabe – ein von Hand vorgezogenes Lebensende geht vor. Zeit ohne Angabe rechnet mit der Startklasse des Ordners, ohne Startklasse mit „nicht bekannt“.</p>
+        <section class="section"><div class="abschnittskopf"><h2>Wertetabelle</h2>${d.darf_aendern ? '<button class="btn secondary small" type="button" data-act="tabelle">Wertetabelle ändern</button>' : ""}</div>
+          <table class="list mat-tabelle mat-karten mat-ld-klassen"><thead><tr><th>Nutzung seit der letzten Prüfung</th><th class="mat-be-zahl">Lebensdauer</th><th class="mat-be-zahl">Verbrauch je Jahr</th><th>im Prüfformular</th></tr></thead><tbody>
+            ${d.klassen.map((k) => `<tr><td data-l="Nutzung" class="mat-k-titel">${esc(k.label)}</td><td data-l="Lebensdauer" class="mat-be-zahl">${plural(k.jahre, "Jahr", "Jahre")}</td><td data-l="Verbrauch je Jahr" class="mat-be-zahl">${jeJahr(k.jahre)}</td><td data-l="im Prüfformular">${k.aktiv ? "wählbar" : '<span class="muted">nicht wählbar</span>'}</td></tr>`).join("")}</tbody></table>
+          <p class="help">Werte aus dem Merkblatt SR-07-20 (Zeile Gurte, obere Grenze jeder Spanne) für alle Produkte mit Lebensdauer. ${d.darf_aendern ? "Speichern rechnet die Lebensdauer aller Artikel gleich neu; festgeschriebene Prüfungen behalten ihre Werte." : "Ändern darf nur die Plattform-Verwaltung."}</p></section>
+        <section class="section"><h2>Vorschau je Gliederung</h2>
+          <p class="help">Artikel, die nicht ausgesondert sind. „erreicht“ und „in 90 Tagen“ zählen freie Artikel wie Status und Erinnerungsmails.</p>
+          ${vorschauTabelle(d.vorschau)}</section></div>`;
+    }
+    zeichnen();
+    aktionen = {
+      "neu-berechnen": async (b) => {
+        const g = d.vorschau.gesamt;
+        if (!(await confirm(`Lebensdauer aller Artikel neu berechnen? Nach der heutigen Wertetabelle stehen dann ${plural(g.erreicht_danach, "Artikel", "Artikel")} auf „Lebensdauer erreicht“, bei ${g.in_90_tagen_danach} endet sie in den nächsten 90 Tagen – Erinnerungsmails folgen am nächsten Morgen.`, "Neu berechnen", "", { endgueltig: false }))) return;
+        b.disabled = true;
+        try {
+          d = await api(`${API}/lebensdauer/berechnen`, { method: "POST", body: {} });
+          zeichnen();
+          toast(`Lebensdauer neu berechnet – ${plural(d.ergebnis.artikel, "Lebensende geändert", "Lebensenden geändert")}`);
+        } catch (e) { toast(e.message, true); b.disabled = false; }
+      },
+      tabelle: () => tabelleDialog(),
+    };
+    function tabelleDialog() {
+      dialog(`<h2>Wertetabelle ändern</h2>
+        <table class="list mat-tabelle mat-ld-klassen"><thead><tr><th>Nutzung</th><th>Jahre</th><th>wählbar</th></tr></thead><tbody>
+          ${d.klassen.map((k) => `<tr><td>${esc(k.label)}</td><td><input type="number" min="1" max="50" id="ld-j-${esc(k.code)}" value="${k.jahre}" aria-label="Jahre ${esc(k.label)}"></td>
+            <td><label class="inline"><input type="checkbox" id="ld-a-${esc(k.code)}"${k.aktiv ? " checked" : ""}${k.code === "unbekannt" ? " disabled" : ""}> wählbar</label></td></tr>`).join("")}</tbody></table>
+        <p class="help">„nicht bekannt“ bleibt wählbar – mit ihr rechnet jede Zeit ohne Angabe. Eine nicht wählbare Klasse fehlt im Prüfformular; ältere Prüfungen behalten sie.</p>
+        <p class="help" id="ld-vorschau" role="status" aria-live="polite"></p>
+        <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button><button class="btn" id="ld-ok" type="button">Speichern und neu berechnen</button></div>`,
+      (dlg, body) => {
+        const werte = () => ({ klassen: d.klassen.map((k) => ({ code: k.code, jahre: $(`#ld-j-${k.code}`, body).value,
+                                                               aktiv: $(`#ld-a-${k.code}`, body).checked })) });
+        let nr = 0;
+        const vorschau = async () => {
+          const meine = ++nr, ziel = $("#ld-vorschau", body);
+          try {
+            const v = (await api(`${API}/lebensdauer/vorschau`, { method: "POST", body: werte() })).vorschau.gesamt;
+            if (meine === nr) ziel.textContent = `Danach stehen ${plural(v.erreicht_danach, "Artikel", "Artikel")} auf „Lebensdauer erreicht“ (jetzt ${v.erreicht_jetzt}), bei ${v.in_90_tagen_danach} endet sie in den nächsten 90 Tagen (jetzt ${v.in_90_tagen_jetzt}).`;
+          } catch (e) { if (meine === nr) ziel.textContent = e.message; }
+        };
+        $$("input", body).forEach((el) => el.addEventListener("change", vorschau));
+        $("#ld-ok", body).onclick = async (ev) => {
+          const knopf = ev.currentTarget;
+          knopf.disabled = true;
+          try {
+            d = await api(`${API}/lebensdauer/klassen`, { method: "PUT", body: werte() });
+            dlg.close();
+            zeichnen();
+            toast(d.ergebnis.geaendert ? `Wertetabelle gespeichert – ${plural(d.ergebnis.artikel, "Lebensende geändert", "Lebensenden geändert")}` : "Nichts geändert");
+          } catch (e) { toast(e.message, true); knopf.disabled = false; }
+        };
+      });
+    }
+  }
+
   async function bericht() {
     const fid = Number(DATEN.id);
     const adresse = new URLSearchParams(location.search);
@@ -3109,8 +3242,8 @@
             ${td("betroffen", String(r.betroffen), "mat-be-zahl")}${td("offen", String(r.offen), "mat-be-zahl")}</tr>`))}` : leer("Kein Rückruf betrifft Artikel im Zweig.")}</section>`;
       const ausblick = `<section class="section" id="be-ausblick"><h2>Ausblick – zwölf Monate ab ${esc(k.stichtag)}</h2>
         <p class="help">Jetzt: ${ab.jetzt.ueberfaellig} überfällig, ${ab.jetzt.neu} neu (Eingangsprüfung ausstehend), ${ab.jetzt.gesperrt} gesperrt.</p>
-        ${liste([["Monat"], ["fällig", "mat-be-zahl"], ["Lebensende (textil)", "mat-be-zahl"]],
-          ab.monate.map((m) => `<tr>${td("Monat", esc(m.text), "mat-k-titel")}${td("fällig", String(m.faellig), `mat-be-zahl${m.faellig ? "" : " mat-be-null"}`)}${td("Lebensende (textil)", String(m.lebensende), `mat-be-zahl${m.lebensende ? "" : " mat-be-null"}`)}</tr>`), "mat-bericht-monate")}</section>`;
+        ${liste([["Monat"], ["fällig", "mat-be-zahl"], ["Lebensende", "mat-be-zahl"]],
+          ab.monate.map((m) => `<tr>${td("Monat", esc(m.text), "mat-k-titel")}${td("fällig", String(m.faellig), `mat-be-zahl${m.faellig ? "" : " mat-be-null"}`)}${td("Lebensende", String(m.lebensende), `mat-be-zahl${m.lebensende ? "" : " mat-be-null"}`)}</tr>`), "mat-bericht-monate")}</section>`;
       const fuss = `<ul class="small muted mat-bericht-fuss">${b.fuss.map((satz) => `<li>${esc(satz)}</li>`).join("")}</ul>`;
       const sprung = `<nav class="mat-bericht-sprung" aria-label="Blöcke des Berichts"><ul>${BLOECKE.filter(([id]) => id !== "be-pruefer" || b.pruefer)
         .map(([id, text]) => `<li><a href="#${id}">${esc(text)}</a></li>`).join("")}</ul></nav>`;
@@ -3204,14 +3337,7 @@
     const eigenerEntwurf = a.entwurf && a.entwurf.pruefer_id === DARF.uid;
     const fremderEntwurf = a.entwurf && !eigenerEntwurf;
     const iv = a.intervall || {};
-    const ld = a.lebensdauer;
-    let ldText = '<span class="muted">keine festgeschriebene Lebensdauer</span>';
-    if (ld && ld.festgeschrieben) {
-      ldText = ld.rest_tage > 0 ? `${esc(fmtTag(ld.ende))} <span class="muted">(noch ${plural(ld.rest_tage, "Tag", "Tage")}; ${ld.vorgezogen ? "von Hand vorgezogen" : `${ld.jahre} Jahre ab Herstellung`})</span>`
-        : `<strong class="mat-warn">erreicht am ${esc(fmtTag(ld.ende))}</strong>`;
-    } else if (ld) {
-      ldText = `Herstellerangabe ${ld.jahre} Jahre${ld.quelle ? ` (${esc(ld.quelle)})` : ""} <span class="muted">– bei „${esc(MATERIALART[p.material_kind])}“ kein festgeschriebenes Lebensende</span>`;
-    }
+    const ldText = lebensdauerFeld(a.lebensdauer, a);
     const ivText = iv.monate ? `${iv.monate} Monate <span class="muted">(${esc(iv.quelle || "")}${iv.organisation && iv.organisation[0] && iv.hersteller && iv.hersteller[0] && iv.organisation[0] > iv.hersteller[0] ? ` – ${esc(iv.organisation[1])} wollte ${iv.organisation[0]}, die Herstellervorgabe ist kürzer` : ""})</span>` : '<span class="mat-warn">kein Intervall</span>';
     const bc = pfadHtml(a.pfad.map(pfadGlied));
     const zeile = (t, w) => `<dt>${esc(t)}</dt><dd>${w}</dd>`;
@@ -3310,7 +3436,7 @@
           ${zeile("Herstellung", a.manufactured_on ? esc(fmtTag(a.manufactured_on)) : '<span class="muted">–</span>')}
           ${zeile("Kauf", a.purchased_on ? esc(fmtTag(a.purchased_on)) : '<span class="muted">–</span>')}
           ${zeile("Erstgebrauch", a.first_use_on ? esc(fmtTag(a.first_use_on)) : '<span class="muted">–</span>')}
-          ${zeile("Lebensende", ldText)}
+          ${zeile("Lebensdauer", ldText)}
           ${a.laenge_moeglich || a.length_m ? zeile("Länge", a.length_m ? esc(laengeText(a.length_m)) : '<span class="muted">–</span>') : ""}
           ${zeile("Nächste Prüfung", aus ? '<span class="muted">–</span>' : gesperrt ? '<span class="muted">setzt die Freiprüfung</span>' : a.status === "neu" ? '<strong>Eingangsprüfung ausstehend</strong>' : a.next_due_on ? `<strong>${esc(fmtTag(a.next_due_on))}</strong>` : '<span class="mat-warn">keine</span>')}
           ${zeile("Zuletzt geprüft", a.last_inspected_on ? esc(fmtTag(a.last_inspected_on)) : '<span class="muted">noch nie</span>')}
@@ -3565,8 +3691,8 @@
   function produktFolgen(a, p) {
     const alt = a.produkt;
     const out = [];
-    if (p.material_kind === "textil") out.push(`Das Lebensende rechnet neu aus Herstellung und Lebensdauer des neuen Produkts${p.lifetime_years ? ` (${p.lifetime_years} Jahre)` : ""}; die Herstellung ist Pflicht.`);
-    else if (alt.material_kind === "textil") out.push("Das Lebensende fällt weg – es gibt es nur bei textilem Material.");
+    if (hatLebensdauer(p)) out.push(`Das Lebensende rechnet neu aus Nutzung, Herstellung und Lebensdauer des neuen Produkts (${p.lifetime_years} Jahre); die Herstellung ist Pflicht.`);
+    else if (hatLebensdauer(alt)) out.push("Das Lebensende fällt weg – es gibt es nur bei Produkten mit Lebensdauer (Herstellerangabe).");
     if (a.length_m && !p.laenge_moeglich) out.push(`Die Länge (${laengeText(a.length_m)}) fällt weg – die Kategorie des neuen Produkts sieht keine vor.`);
     out.push("Wird das Prüfintervall kürzer, rückt die nächste Prüfung vor. Laufende Rückrufe gelten nach dem neuen Produkt.");
     return out;
@@ -3644,7 +3770,7 @@
   }
 
   function artikelDialog(a) {
-    const textil = a.produkt.material_kind === "textil";
+    const textil = hatLebensdauer(a.produkt);
     const fest = !!a.stammdaten_fest;
     const nurDirekt = !(a.darf || {}).verwalten;
     const gesperrt = fest || nurDirekt;        // die freigabepflichtigen Felder nur lesen
@@ -3724,7 +3850,7 @@
         const tn = $("#ad-tn", body);
         if (tn) tn.hidden = Boolean(neuesProdukt);
         const herstLabel = $('label[for="ad-herst"]', body);
-        if (herstLabel) herstLabel.textContent = `Herstellung (Monat${(neuesProdukt || a.produkt).material_kind === "textil" ? ", Pflicht" : ""})`;
+        if (herstLabel) herstLabel.textContent = `Herstellung (Monat${hatLebensdauer(neuesProdukt || a.produkt) ? ", Pflicht" : ""})`;
       }
       function suchen() {
         $("#ad-wahl", body).hidden = false;
@@ -3828,11 +3954,11 @@
   // Der Antragsdialog: alle freigabepflichtigen Felder mit den heutigen Werten; geschickt wird nur, was sich ändert.
   // Produkt mit „anderes Produkt“ und seinen Folgen. Begründung Pflicht.
   function antragDialog(a) {
-    const textil = a.produkt.material_kind === "textil";
+    const textil = hatLebensdauer(a.produkt);
     // Lebensende (Wunsch vom 25.10.2026): vorziehen oder ein vorgezogenes wieder nach hinten – höchstens bis zur
-    // Rechnung aus Herstellung und Lebensdauer (genau die Rechnung: nicht mehr von Hand gesetzt).
+    // Rechnung aus Nutzung, Herstellung und Lebensdauer (Schritt 41; genau die Rechnung: nicht mehr von Hand gesetzt).
     const berechnet = a.lebensdauer && a.lebensdauer.berechnet;
-    const endeHilfe = berechnet ? `Vorziehen oder wieder nach hinten – höchstens bis ${esc(fmtTag(berechnet))} (Herstellung + ${a.lebensdauer.jahre} Jahre).` : "";
+    const endeHilfe = berechnet ? `Vorziehen oder wieder nach hinten – höchstens bis ${esc(fmtTag(berechnet))} (Rechnung aus Nutzung und Herstellerangabe).` : "";
     const mitProdukt = !!a.produkt_beantragbar;
     // Ein laufender Rückruf mit Seriennummernliste trifft den Artikel über seine Nummer – mit einer neuen nicht mehr.
     const rueckrufe = (a.rueckrufe || []).filter((r) => !r.alle);
@@ -3990,12 +4116,12 @@
           el.hidden = !(v.bestandteile || []).length;
         }
         $("#an-due-hilfe").textContent = v.intervall.monate ? `Prüfintervall ${v.intervall.monate} Monate (${v.intervall.quelle}).` : "Kein Prüfintervall – am Produkt oder in der Kategorie eintragen.";
-        const textil = v.material_kind === "textil";
+        const textil = hatLebensdauer(v);
         $("#an-ende-feld").hidden = !textil;
         if (textil) {
           const ende = $("#an-ende");
           if (!ende.dataset.selbst) ende.value = datumAnzeige(v.retire_by, "tag");
-          $("#an-ende-hilfe").textContent = v.retire_by ? `${v.lifetime_years} Jahre ab Herstellung; nur vorziehen.` : "Herstellung angeben – bei textilem Material Pflicht.";
+          $("#an-ende-hilfe").textContent = v.retire_by ? `Rechnung aus Nutzung (Startklasse des Ordners, bis zur Eingangsprüfung) und ${v.lifetime_years} Jahren ab Herstellung; nur vorziehen.` : "Herstellung angeben – bei Produkten mit Lebensdauer Pflicht.";
         }
       } catch (e) { /* Eingaben unvollständig – der Vorschlag kommt, sobald sie es nicht mehr sind */ }
     }
@@ -4890,7 +5016,7 @@
       ld.disabled = mk.value === "metall_hardware";
       if (ld.disabled) ld.value = "";
       $("#pd-ld-hilfe", body).textContent = textil ? "Pflicht bei textil – Herstellerangabe" + (k.default_lifetime_years ? ` (Vorschlag der Kategorie: ${k.default_lifetime_years})` : "")
-        : mk.value === "sonstiges" ? "nur mit Herstellerangabe (Fundstelle)" : "Metall hat keine festgeschriebene Lebensdauer";
+        : mk.value === "sonstiges" ? "nur mit Herstellerangabe (Fundstelle) – daraus folgt das Lebensende der Artikel" : "Metall hat keine festgeschriebene Lebensdauer";
     };
     if (katSel) {
       katSel.addEventListener("change", () => {
@@ -5345,7 +5471,7 @@
           ${zeile("Materialart", esc(MATERIALART[p.material_kind] || p.material_kind))}
           ${zeile("Norm", p.norm ? esc(p.norm) : '<span class="muted">–</span>')}
           ${zeile("Prüfintervall", p.intervall.monate ? `${p.intervall.monate} Monate <span class="muted">(${esc(p.intervall.quelle)})</span>` : '<span class="mat-warn">keins</span>')}
-          ${zeile("Lebensdauer", p.lifetime_years ? `${p.lifetime_years} Jahre${p.lifetime_source ? ` <span class="muted">(${esc(p.lifetime_source)})</span>` : ""}${p.material_kind === "textil" ? "" : ' <span class="muted">– nicht festgeschrieben</span>'}` : '<span class="muted">keine</span>')}
+          ${zeile("Lebensdauer", p.lifetime_years ? `${p.lifetime_years} Jahre${p.lifetime_source ? ` <span class="muted">(${esc(p.lifetime_source)})</span>` : ""}${hatLebensdauer(p) ? "" : ' <span class="muted">– nicht festgeschrieben</span>'}` : '<span class="muted">keine</span>')}
           ${zeile("Bestand", `${plural(p.bestand, "Artikel", "Artikel")}${p.artikel_gesamt > p.bestand ? ` <span class="muted">(+${p.artikel_gesamt - p.bestand} ausgesondert)</span>` : ""}${DARF.alles ? "" : ' <span class="muted">in deinem Bereich</span>'}`)}
           ${zusatz && zusatz.voll ? zeile("Bemerkung", `<span class="mat-text">${esc(p.description)}</span>
             <div class="help">Länger als ${BESCHREIBUNG_MAX} Zeichen, in der Überschrift gekürzt – gedacht ist ein kurzer Zusatz hinter dem Namen.${k ? " Bitte unter „Bearbeiten“ kürzen." : ""}</div>`) : ""}
@@ -6603,11 +6729,81 @@
   function artikelPfad(a) {
     return `<div class="mat-pfad">${pfadHtml([...(a.pfad || []).map(pfadGlied), `<a href="/materialablage/artikel/${a.id}">${esc(a.inventory_no)}</a>`])}</div>`;
   }
+  /* Das Feld „Lebensdauer“ der Artikelansicht (Schritt 41, Skizze im Konzept): Balken in der Farbe des Stands (grün: das
+     Ablegedatum liegt nach der nächsten Fälligkeit, gelb: davor, rot: Lebensdauer erreicht – nie allein durch die Farbe,
+     der Text sagt dasselbe), Verbrauch, Resttage, Ablegedatum mit der maßgeblichen Grenze, Herstellergrenze und nächste
+     Prüfung, Stand der letzten Prüfung und „Verlauf der Berechnung anzeigen“ (Tabelle wie im Rechenbeispiel). ld:
+     artikel_json.lebensdauer (lebensdauer.artikel_json). */
+  const ZAHL = new Intl.NumberFormat("de-DE");
+  function lebensdauerFeld(ld, a) {
+    if (!ld) return '<span class="muted">keine festgeschriebene Lebensdauer</span>';
+    const herst = `Herstellerangabe ${ld.jahre} Jahre${ld.quelle ? ` <span class="muted">(${esc(ld.quelle)})</span>` : ""}`;
+    if (ld.verbraucht === undefined && !ld.fehlt && !ld.ausgesondert) return herst;      // ohne Rechnung (Übung)
+    if (ld.ausgesondert) return ld.ende ? `voraussichtlich ablegereif am ${esc(fmtTag(ld.ende))} <span class="muted">(Stand bei der Aussonderung)</span>` : herst;
+    if (ld.fehlt) {
+      return `<strong class="mat-warn">${esc(ld.fehlt)}</strong> <span class="muted">– ohne Herstelldatum rechnet strömis.de keine Lebensdauer.</span><div class="small">${herst}${ld.ende ? ` · von Hand gesetztes Lebensende ${esc(fmtTag(ld.ende))}` : ""}</div>`;
+    }
+    const farbe = ld.farbe || "gruen";
+    const proz = Math.max(0, Math.min(100, 100 * (ld.verbraucht || 0)));
+    const erreicht = farbe === "rot";
+    const rest = erreicht ? `<strong class="mat-warn">Lebensdauer erreicht am ${esc(fmtTag(ld.ende))}</strong>`
+      : `<strong class="mat-ld-rest">noch etwa ${esc(ZAHL.format(ld.rest_tage))} ${ld.rest_tage === 1 ? "Tag" : "Tage"}</strong>`;
+    const grenze = { nutzung: "maßgeblich ist die Nutzung", hersteller: "maßgeblich ist die Herstellerangabe",
+                     hand: "maßgeblich ist das von Hand vorgezogene Lebensende" }[ld.grenze] || "";
+    const gelb = farbe === "gelb" ? ' · <strong>erreicht die nächste Prüfung nicht mehr</strong>' : "";
+    const naechste = a.lock_state === "frei" && a.next_due_on && a.last_inspected_on ? ` · nächste Prüfung fällig ${esc(fmtTag(a.next_due_on))}` : "";
+    const quelle = { angabe: "", startklasse: ` (Startklasse${ld.startklasse ? ` von „${esc(ld.startklasse.ordner)}“` : ""})`,
+                     unbekannt: " (ohne Angabe)" }[ld.klasse_quelle] || "";
+    const stand = ld.stand_pruefung ? `Stand letzte Prüfung ${esc(fmtTag(ld.stand_pruefung))}` : "noch keine Prüfung";
+    const verlauf = (ld.verlauf || []).map((z) => `<tr><td data-l="Zeitraum">${esc(fmtTag(z.von))}–${esc(fmtTag(z.bis))}</td><td data-l="Tage" class="mat-be-zahl">${esc(ZAHL.format(z.tage))}</td><td data-l="Nutzung">${esc(z.label)}${{ erstgebrauch: ' <span class="muted">(bis Erstgebrauch, automatisch)</span>', startklasse: ' <span class="muted">(ohne Angabe – Startklasse)</span>', unbekannt: ' <span class="muted">(ohne Angabe)</span>' }[z.quelle] || ""}</td><td data-l="Jahre" class="mat-be-zahl">${z.jahre}</td><td data-l="Verbrauch" class="mat-be-zahl">${esc(prozentText(z.anteil))}</td><td data-l="Summe" class="mat-be-zahl">${esc(prozentText(z.summe))}</td></tr>`).join("");
+    return `<div class="mat-ld mat-ld-${farbe}">
+      <div class="mat-ld-kopf"><span class="mat-fortschritt mat-ld-balken" aria-hidden="true"><span style="width:${proz.toFixed(1)}%"></span></span>
+        <span class="mat-ld-proz">${esc(prozentText(ld.verbraucht))} verbraucht</span></div>
+      <div>${rest}</div>
+      ${ld.ende ? `<div>voraussichtlich ablegereif am ${esc(fmtTag(ld.ende))} · ${grenze}${gelb}</div>` : ""}
+      <div class="small muted">Herstellergrenze ${esc(fmtTag(ld.herstellergrenze))} (${ld.jahre} Jahre ab Herstellung)${naechste}</div>
+      <div class="small muted">${stand} · Nutzung ${esc(ld.klasse.label)}${quelle} · fortgeschrieben bei gleicher Nutzung</div>
+      ${verlauf ? `<details class="mat-ld-verlauf"><summary>Verlauf der Berechnung anzeigen</summary>
+        <div class="mat-ld-tabelle"><table class="list mat-tabelle"><thead><tr><th>Zeitraum</th><th class="mat-be-zahl">Tage</th><th>Nutzung</th><th class="mat-be-zahl">Jahre</th><th class="mat-be-zahl">Verbrauch</th><th class="mat-be-zahl">Summe</th></tr></thead><tbody>${verlauf}</tbody></table></div>
+        <p class="help">Jeder Zeitraum verbraucht Tage ÷ (Jahre der Nutzungsklasse × 365,25). Ab dem Stand der letzten Prüfung schreibt strömis.de mit der zuletzt angegebenen Nutzung fort; maßgeblich ist das frühere Datum aus Nutzung und Herstellerangabe.${mehrDazu("lebensdauer")}</p></details>` : ""}
+    </div>`;
+  }
   function lebensdauerHinweis(ld) {
     if (!ld) return "";
     return ld.erreicht ? `<p class="mat-banner s-lebensdauer">LEBENSENDE ERREICHT am ${esc(fmtTag(ld.ende))} – „einsatzbereit“ ist nicht mehr wählbar.</p>`
-      : `<p class="notice">Textil: Lebensende ${esc(fmtTag(ld.ende))} – noch ${plural(ld.rest_tage, "Tag", "Tage")}.</p>`;
+      : `<p class="notice">Lebensende bisher ${esc(fmtTag(ld.ende))} – noch ${plural(ld.rest_tage, "Tag", "Tage")}.</p>`;
   }
+  /* Systemfeld „Nutzung seit der letzten Prüfung“ (Schritt 41) im Prüfentwurf – vor den Prüfpunkten. n: pruefung_json.nutzung
+     (lebensdauer.formular_json) mit Zeitraum, Klassen, letzter Angabe und der Vorschau je Klasse; die Vorschau zeichnet
+     nutzungStand ohne Anfrage, gespeichert wird beim Wählen (PUT „nutzung“). */
+  const NUTZUNG_AB = { pruefung: "", erstgebrauch: " (ab Erstgebrauch)", herstellung: " (ab Herstellung)" };
+  function nutzungHtml(n) {
+    if (!n) return "";
+    const z = n.zeitraum;
+    const letzte = !n.letzte ? "" : n.letzte.code ? `Letzte Prüfung: ${esc(n.letzte.label)}`
+      : n.letzte.startklasse ? `${n.letzte.pruefung ? "Letzte Prüfung ohne Angabe" : "Noch keine Prüfung mit Angabe"} – gerechnet mit der Startklasse ${esc(n.letzte.startklasse.label)} (von „${esc(n.letzte.startklasse.ordner)}“)`
+        : `${n.letzte.pruefung ? "Letzte Prüfung ohne Angabe" : "Noch keine Prüfung mit Angabe"} – gerechnet mit „nicht bekannt“`;
+    return `<section class="section mat-nutzung" id="pr-nutzung-block">
+      <label for="pr-nutzung">Nutzung seit der letzten Prüfung (Pflicht)</label>
+      ${z ? `<p class="small mat-nutzung-zeitraum" id="pr-nutzung-zeitraum">${esc(fmtTag(z.von))} bis ${esc(fmtTag(z.bis))} · ${plural(z.tage, "Tag", "Tage")}${NUTZUNG_AB[z.ab] || ""}</p>` : ""}
+      <select id="pr-nutzung" aria-describedby="${z ? "pr-nutzung-zeitraum " : ""}pr-nutzung-hilfe${letzte ? " pr-nutzung-letzte" : ""}" aria-required="true">
+        <option value=""${n.wahl ? "" : " selected"}>bitte wählen</option>
+        ${n.klassen.map((k) => `<option value="${esc(k.code)}"${k.code === n.wahl ? " selected" : ""}>${esc(k.label)}</option>`).join("")}</select>
+      <p class="help" id="pr-nutzung-hilfe">${esc(n.hilfe)}</p>
+      ${letzte ? `<p class="help" id="pr-nutzung-letzte">${letzte}</p>` : ""}
+      <div id="pr-nutzung-stand">${nutzungStand(n)}</div></section>`;
+  }
+  // Vorschau zur gewählten Klasse (role=status) und die Hinweise darunter: Lebensende erreicht (Regel 3), vor der nächsten
+  // Fälligkeit (Regel 4), Herstelldatum fehlt.
+  function nutzungStand(n) {
+    if (n.fehlt) return `<p class="notice">${esc(n.fehlt)} – die Angabe wird gespeichert; gerechnet wird erst mit Herstelldatum (Antrag an den Materialwart).</p>`;
+    const v = n.wahl && n.vorschau[n.wahl];
+    const satz = v ? `Nach dieser Prüfung ${esc(prozentText(v.verbraucht))} verbraucht · voraussichtlich ablegereif am ${esc(fmtTag(v.ende))}` : "";
+    return `<p class="mat-nutzung-vorschau" id="pr-nutzung-vorschau" role="status" aria-live="polite">${satz}</p>
+      ${v && v.erreicht ? `<p class="notice warn">Mit dieser Nutzung ist das Lebensende am ${esc(fmtTag(v.ende))} erreicht – „einsatzbereit“ ist nicht mehr wählbar.</p>`
+        : v && v.vor_faelligkeit ? `<p class="notice">${nutzungVorFaellig(v)}</p>` : ""}`;
+  }
+  const nutzungVorFaellig = (v) => `Das Ablegedatum (${esc(fmtTag(v.ende))}) liegt vor der nächsten Fälligkeit – du kannst die nächste Prüfung beim Festschreiben vorziehen.`;
 
   /* Aus dem Prüfdurchgang begonnen (Wunsch vom 29.11.2026): „Prüfen“ und „Weiter prüfen“ in der Durchgangsliste hängen
      ?durchgang=<id> an, „Prüfung beginnen“ reicht es an die Prüfung weiter. Nach dem Festschreiben (und nach dem
@@ -7309,8 +7505,15 @@
       const ohneNotiz = pr.punkte.filter((x) => istMangel(x) && !(x.notiz || "").trim());
       // Bei einem Mangel wählt der Prüfer das Ergebnis selbst – die Sperre durch „kritische“ Punkte ist am 03.11.2026
       // entfallen; „einsatzbereit“ schließt hier nur noch ein erreichtes Lebensende aus (wie auf dem Server).
-      const ldErreicht = pr.lebensdauer && pr.lebensdauer.erreicht;
-      return { offen, ohneFoto, ohneNotiz, einsatzSperre: !!ldErreicht, maengel: pr.punkte.filter(istMangel) };
+      // Seit Schritt 41 entscheidet das NEUE Lebensende mit der gewählten Nutzung (Vorschau je Klasse); ohne Wahl nur,
+      // wenn es mit jeder Klasse erreicht wäre (etwa ein von Hand vorgezogenes – wie pruefung_json).
+      const n = pr.nutzung;
+      const vs = n && n.vorschau ? Object.values(n.vorschau) : [];
+      const v = n && n.wahl && n.vorschau ? n.vorschau[n.wahl] : null;
+      const ldErreicht = n && !n.fehlt ? (v ? v.erreicht : vs.length > 0 && vs.every((x) => x.erreicht))
+        : pr.lebensdauer && pr.lebensdauer.erreicht;
+      const nutzungFehlt = Boolean(n && !n.wahl);
+      return { offen, ohneFoto, ohneNotiz, einsatzSperre: !!ldErreicht, nutzungFehlt, maengel: pr.punkte.filter(istMangel) };
     }
 
     // Mit weichem Trennstrich: Am schmalen Telefon (bis 360 px) brechen „einsatzbereit“ und „instandsetzen“ in zwei
@@ -7340,27 +7543,38 @@
         b.setAttribute("aria-checked", String(b.dataset.e === ergebnis));
         if (b.dataset.e === "einsatzbereit") {
           b.disabled = !!h.einsatzSperre;
-          b.title = h.einsatzSperre ? pr.einsatzbereit_gesperrt.join("; ") : "";
+          b.title = h.einsatzSperre ? "Lebensende erreicht – nicht einsatzbereit" : "";
         }
       });
       radioStopp($(".mat-ergebnis", box));
       // Ohne Ergebnis bleibt „Festschreiben“ fokussierbar; der Grund steht in der Hinweiszeile darüber (B1). Was ein
       // Ergebnis bewirkt (sperrt, Grund Pflicht, Freiprüfung, Unterschrift), sagt der Dialog „Prüfung festschreiben“ –
       // die Zeile hier nennt nur, was noch fehlt (B2: die Leiste bleibt am Telefon niedrig).
-      knopfGrund($("#pr-ok", box), ergebnis ? "" : "Wähle ein Ergebnis.");
+      knopfGrund($("#pr-ok", box), h.nutzungFehlt ? "Wähle die Nutzung seit der letzten Prüfung." : ergebnis ? "" : "Wähle ein Ergebnis.");
+      // Ein Tipp auf das ausgegraute „Festschreiben“ führt zum fehlenden Schritt: erst zur Nutzung, dann zum Ergebnis.
+      $("#pr-ok", box).dataset.sprung = h.nutzungFehlt ? "#pr-nutzung" : ".mat-ergebnis button:not(:disabled)";
       const teile = [];
+      if (h.nutzungFehlt) teile.push("Nutzung fehlt");
       if (!ergebnis) teile.push("Wähle ein Ergebnis.");
       if (h.offen.length) teile.push(`${plural(h.offen.length, "Pflichtpunkt", "Pflichtpunkte")} ohne Befund`);
       if (h.ohneFoto.length) teile.push(`${plural(h.ohneFoto.length, "Mangel", "Mängel")} ohne Foto`);
       if (h.ohneNotiz.length) teile.push(`${plural(h.ohneNotiz.length, "Mangel", "Mängel")} ohne Bemerkung`);
-      if (pr.lebensdauer && pr.lebensdauer.erreicht) teile.push("Lebensende erreicht – nicht einsatzbereit");
+      if (h.einsatzSperre) teile.push("Lebensende erreicht – nicht einsatzbereit");
       $("#pr-hinweis", box).textContent = teile.join(" · ");
-      $("#pr-hinweis", box).classList.toggle("warn", !!(h.offen.length || h.ohneFoto.length || h.ohneNotiz.length));
+      $("#pr-hinweis", box).classList.toggle("warn", !!(h.offen.length || h.ohneFoto.length || h.ohneNotiz.length || h.nutzungFehlt));
       // Fehlt nichts mehr, nennt die eingeklappte Leiste das gewählte Ergebnis (sonst stünde dort nur „Zum Abschluss“).
       $("#pr-stand-kurz", box).textContent = ergebnis ? `Ergebnis: ${ERGEBNIS[ergebnis]}` : "";
       leisteMessen();
     }
 
+    // „1–2x jährlich · 05.05.2025–12.05.2026 (372 Tage) · danach 57,7 % verbraucht · voraussichtlich ablegereif am …“
+    // – der Rechenstand beim Festschreiben (gespeicherte Spalten der Prüfung).
+    function nutzungLesen(n) {
+      const grenze = { nutzung: "Nutzung", hersteller: "Herstellerangabe", hand: "von Hand vorgezogen" }[n.grenze];
+      return [esc(n.label), n.von ? `${esc(fmtTag(n.von))}–${esc(fmtTag(n.bis))} (${plural(n.tage, "Tag", "Tage")})` : "",
+        n.verbraucht !== null && n.verbraucht !== undefined ? `danach ${esc(prozentText(n.verbraucht))} verbraucht` : "",
+        n.ende ? `voraussichtlich ablegereif am ${esc(fmtTag(n.ende))}${grenze ? ` (maßgeblich: ${grenze})` : ""}` : ""].filter(Boolean).join(" · ");
+    }
     function leseHtml() {
       const zeilen = pr.punkte.map((x) => `<tr class="${x.befund === "mangel" ? "mat-mangelzeile" : ""}">
           <td data-l="Prüfpunkt" class="mat-k-ohne">${x.gruppe || x.untergruppe ? `<span class="muted small">${esc([x.gruppe, x.untergruppe].filter(Boolean).join(" › "))}</span><br>` : ""}<span class="mat-mehrzeilig">${esc(x.text)}</span></td>
@@ -7376,6 +7590,7 @@
         : `<div class="mat-spalten"><section class="section"><h2>Ergebnis</h2><p class="mat-ergebnis-zeile">${ergebnisMarke(pr.ergebnis)}</p><dl class="mat-daten">
           <dt>Prüftag</dt><dd>${esc(fmtTag(pr.datum))}</dd>
           ${pr.naechste ? `<dt>Nächste Prüfung</dt><dd><strong>${esc(fmtTag(pr.naechste))}</strong></dd>` : ""}
+          ${pr.nutzung ? `<dt>Nutzung</dt><dd>${nutzungLesen(pr.nutzung)}</dd>` : ""}
           ${pr.grund ? `<dt>Grund</dt><dd>${esc(pr.grund)}</dd>` : ""}
           ${pr.bemerkung ? `<dt>Bemerkung</dt><dd class="mat-text">${esc(pr.bemerkung)}</dd>` : ""}
           <dt>${pr.art === "aussonderung" ? "Ausgeführt von" : "Prüfer"}</dt><dd>${person(pr.pruefer || "–")}${pr.urkunde ? ` · <span class="mat-ganz">Urkundennummer ${esc(pr.urkunde)}</span>` : ""}</dd>
@@ -7431,6 +7646,7 @@
         ${mangelHinweis(pr.maengel, Boolean(pr.berichtigt))}
         ${rueckrufHinweis(pr.artikel.rueckruf ? [pr.artikel.rueckruf] : [], pr.artikel.id, Boolean(pr.berichtigt))}
         ${lebensdauerHinweis(pr.lebensdauer)}
+        ${nutzungHtml(pr.nutzung)}
         ${punkteHtml()}
         <section class="section"><h2>Zur Prüfung</h2>
           ${pr.berichtigt ? `<label for="pr-art">Art der Prüfung</label><select id="pr-art" disabled><option>${esc(PRUEFART[pr.art] || pr.art)}</option></select>
@@ -7575,6 +7791,30 @@
           catch (err) { toast(err.message, true); if (karte) karte.classList.remove("laedt"); }
           return;
         }
+        if (el.id === "pr-nutzung") {
+          // Vorschau sofort aus pr.nutzung (alle Klassen sind schon da), dann speichern; scheitert es, zurück.
+          const vorher = pr.nutzung.wahl;
+          pr.nutzung.wahl = el.value || null;
+          $("#pr-nutzung-stand", inhalt).innerHTML = nutzungStand(pr.nutzung);
+          if (el.value) S.feldOk(el);
+          abschlussAktualisieren();
+          try {
+            // merken: „Festschreiben“ wartet, bis die Wahl gespeichert ist (wie bei den Prüfpunkten).
+            const neu = (await merken(api(`${API}/pruefungen/${pr.id}`, { method: "PUT", body: { nutzung: el.value || null } }))).pruefung;
+            pr.nutzung = neu.nutzung;
+            pr.einsatzbereit_gesperrt = neu.einsatzbereit_gesperrt;
+            $("#pr-nutzung-stand", inhalt).innerHTML = nutzungStand(pr.nutzung);
+            abschlussAktualisieren();
+            toast("Nutzung gespeichert");
+          } catch (err) {
+            pr.nutzung.wahl = vorher;
+            el.value = vorher || "";
+            $("#pr-nutzung-stand", inhalt).innerHTML = nutzungStand(pr.nutzung);
+            abschlussAktualisieren();
+            toast(err.message, true);
+          }
+          return;
+        }
         if (el.id === "pr-art") {
           try {
             pr = (await api(`${API}/pruefungen/${pr.id}`, { method: "PUT", body: { art: el.value } })).pruefung;
@@ -7599,6 +7839,7 @@
     /* Vor dem Festschreiben: alles auf einen Blick, mit der Unterschrift, die ins Protokoll kommt. Der Knopf im
        Dialog schreibt fest; scheitert es, bleibt der Dialog offen und der Toast sagt warum. Fehlt die Unterschrift
        inzwischen (im Profil entfernt), fragt der Pad gleich danach – vor dem Dialog oder nach dem 403. */
+    const nutzungVorschau = () => (pr.nutzung && pr.nutzung.wahl && pr.nutzung.vorschau ? pr.nutzung.vorschau[pr.nutzung.wahl] : null);
     async function festschreibDialog(daten) {
       let bild = null;
       try { bild = await eigenesBild(); } catch (e) { /* dann ohne Bild */ }
@@ -7628,6 +7869,7 @@
           <dt>Prüfer</dt><dd>${person(pr.pruefer || "–")}${pr.urkunde ? ` · <span class="mat-ganz">Urkundennummer ${esc(pr.urkunde)}</span>` : ""}</dd>
           <dt>Unterschrift</dt><dd id="fs-us">${usZeile(bild)}</dd>
         </dl>
+        ${daten.ergebnis === "einsatzbereit" && nutzungVorschau() && nutzungVorschau().vor_faelligkeit ? `<p class="notice">${nutzungVorFaellig(nutzungVorschau())}</p>` : ""}
         ${daten.ergebnis === "einsatzbereit" ? `<label for="fs-due">Nächste Prüfung</label>${datumFeld("fs-due", abschlussEntwurf.faellig || pr.vorschlag_naechste || "", "tag")}
           <p class="help" id="fs-due-hilfe">Frühestens ${esc(fmtTag(isoHeute(1)))}${pr.vorschlag_naechste ? `, spätestens ${esc(fmtTag(pr.vorschlag_naechste))}` : ""} – vorziehen geht, verschieben nicht.</p>`
           : `<label for="fs-grund">Grund${grundPflicht ? " (Pflicht – ohne Mangel)" : " (freiwillig – die Mängel stehen im Protokoll)"}</label>
@@ -7865,6 +8107,11 @@
         abschlussAktualisieren(); abschlussMerken();
       },
       festschreiben: async (b) => {
+        if (offeneHinweise().nutzungFehlt) {
+          const sel = $("#pr-nutzung", inhalt);
+          if (sel) { sel.scrollIntoView({ block: "center" }); sel.focus({ preventScroll: true }); S.feldFehler(sel, "Bitte die Nutzung seit der letzten Prüfung wählen."); }
+          return;
+        }
         if (!ergebnis) return;
         // Was der Server sicher ablehnt, gleich hier sagen – bevor nach der Unterschrift gefragt wird. Vorher alles
         // Getippte schicken und abwarten; was nicht ankam (kein Netz), hält das Festschreiben auf.
@@ -10376,7 +10623,10 @@
   // Ein Prüfer hat die Aussonderung des gesperrten Artikels empfohlen (Schritt 28) – aussondern kann der Materialwart.
   // Als Statusfilter im Bestand (A4) heißt sie EMPFOHLEN (bestand.EMPFOHLEN).
   const EMPFOHLEN = "aussonderung_empfohlen";
-  const statusName = (st) => (st === EMPFOHLEN ? "Aussonderung empfohlen" : STATUS[st] || st);
+  // Filter „Lebensende in 12 Monaten“ (Schritt 41, F9 a – bereits erreichte eingeschlossen; lebensdauer.LEBENSENDE_12).
+  const LEBENSENDE_12 = "lebensende_12";
+  const statusName = (st) => (st === EMPFOHLEN ? "Aussonderung empfohlen" : st === LEBENSENDE_12 ? "Lebensende in 12 Monaten"
+    : STATUS[st] || st);
   const empfohlenMarke = (x) => (x ? ' <span class="mat-empfohlen-marke">Aussonderung empfohlen</span>' : "");
   const tagZeit = (iso) => fmtZeit(iso).replace(",", "");         // „20.10.2026 13:05“ in der Zeit des Browsers
   // Fotos einer Meldung: Vorschau, groß die Webfassung – ein Original gibt es nicht (F4), „Original“ zeigt dieselbe.
@@ -10678,7 +10928,7 @@
 
   const ANSICHTEN = { dashboard, pruefungen, bestand, ordner, artikel, artikel_neu: artikelNeu, katalog, produkt, formular, formulare, suche,
                       meldungen, pruefung_neu: pruefungNeu, pruefung: pruefungAnsicht, durchgang: durchgangAnsicht, durchgaenge: durchgaengeArchiv, fremd,
-                      meine_psa: meinePsa, bestandsimport, bericht, antraege: antraegeSeite };
+                      meine_psa: meinePsa, bestandsimport, bericht, antraege: antraegeSeite, lebensdauer: lebensdauerSeite };
   leisteLaden();
   zeigen(ANSICHTEN[ANSICHT] || dashboard);
 })();
