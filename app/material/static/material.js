@@ -6739,7 +6739,6 @@
   function lebensdauerFeld(ld, a) {
     if (!ld) return '<span class="muted">keine festgeschriebene Lebensdauer</span>';
     const herst = `Herstellerangabe ${ld.jahre} Jahre${ld.quelle ? ` <span class="muted">(${esc(ld.quelle)})</span>` : ""}`;
-    if (ld.verbraucht === undefined && !ld.fehlt && !ld.ausgesondert) return herst;      // ohne Rechnung (Übung)
     if (ld.ausgesondert) return ld.ende ? `voraussichtlich ablegereif am ${esc(fmtTag(ld.ende))} <span class="muted">(Stand bei der Aussonderung)</span>` : herst;
     if (ld.fehlt) {
       return `<strong class="mat-warn">${esc(ld.fehlt)}</strong> <span class="muted">– ohne Herstelldatum rechnet strömis.de keine Lebensdauer.</span><div class="small">${herst}${ld.ende ? ` · von Hand gesetztes Lebensende ${esc(fmtTag(ld.ende))}` : ""}</div>`;

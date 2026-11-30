@@ -148,9 +148,9 @@
   }
   // Die Seriennummer vom System: „STR-“ mit der Zahl der Inventarnummer (nummern.seriennummer_fuer).
   const systemnummer = (a) => `STR-${String(a.inventory_no).replace(/^\D+/, "")}`;
-  function artikel(id, nummer, produktId, folder, sn, zuletzt, faellig) {
+  function artikel(id, nummer, produktId, folder, sn, zuletzt, faellig, herstellung) {
     return { id, inventory_no: nummer, product_id: produktId, folder_id: folder, origin_folder_id: null, serial_no: sn,
-             serial_generated: false, manufactured_on: null, purchased_on: null, first_use_on: null, retire_by: null,
+             serial_generated: false, manufactured_on: herstellung || null, purchased_on: null, first_use_on: null, retire_by: null,
              lock_state: "frei", lock_reason: "", last_inspected_on: zuletzt, next_due_on: faellig, length_m: null,
              notes: "Übung – kein echter Artikel.", maengel: [], mangel_eigen_offen: null,
              created_at: "2026-01-01T00:00:00+00:00", updated_at: "2026-01-01T00:00:00+00:00" };
@@ -218,7 +218,7 @@
   function altePruefung(z, id, artikelId, datum) {
     const f = geltend(z, produktVon(z, artikelVon(z, artikelId).product_id)).f;
     return { id, item_id: artikelId, art: "periodisch", entwurf: false, ergebnis: "einsatzbereit", datum, naechste: null,
-             bemerkung: "", grund: "", pruefer: "Übungsperson B", pruefer_id: ID.personB, urkunde: "ÜBUNG",
+             bemerkung: "", grund: "", nutzung: "1-2", pruefer: "Übungsperson B", pruefer_id: ID.personB, urkunde: "ÜBUNG",
              begonnen_am: `${datum}T08:00:00+00:00`, abgeschlossen_am: `${datum}T08:30:00+00:00`, round_id: null,
              form_id: f.id, punkte: f.punkte.map(punktStand).map((x) => (offen(x) ? uebungswert(x) : x)),
              protokoll: protokoll(id, `${datum}T08:30:00+00:00`, "uebung-b@example.invalid") };
@@ -232,8 +232,9 @@
                ordner(ID.ausgesondert, "Ausgesondert", "sonstiges", ID.gliederung, 100001, "ausgesondert")],
       produkte: [produkt(ID.pGurt, "gurt", "Übungsgurt", BILD.gurt), produkt(ID.pHelm, "helm", "Übungshelm", BILD.helm),
                  produkt(ID.pSeil, "seil", "Übungsseil", BILD.seil)],
-      artikel: [artikel(ID.gurt, "Ü-0001", ID.pGurt, ID.fahrzeug, "Ü-SN-0001", tag(-60), tag(300)),
-                artikel(ID.seil, "Ü-0002", ID.pSeil, ID.fahrzeug, "Ü-SN-0002", tag(-370), tag(-5)),
+      // Gurt und Seil mit Herstellmonat (Übung) – mit ihm rechnet die Lebensdauer nach Nutzung (lebensdauerRechnung).
+      artikel: [artikel(ID.gurt, "Ü-0001", ID.pGurt, ID.fahrzeug, "Ü-SN-0001", tag(-60), tag(300), plusMonate(tag(0), -24).slice(0, 7)),
+                artikel(ID.seil, "Ü-0002", ID.pSeil, ID.fahrzeug, "Ü-SN-0002", tag(-370), tag(-5), plusMonate(tag(0), -36).slice(0, 7)),
                 artikel(ID.helm, "Ü-0003", ID.pHelm, ID.lager, "Ü-SN-0003", null, null)],
       formulare: formulare(),
       pruefungen: [],
@@ -250,6 +251,7 @@
       Object.assign(d, { datei: d.datei ? adresse : null, url: d.datei ? null : adresse });
     }));
     z.pruefungen = [altePruefung(z, ID.altGurt, ID.gurt, tag(-60)), altePruefung(z, ID.altSeil, ID.seil, tag(-370))];
+    z.artikel.forEach((a) => lebensendeNachziehen(z, a));
     return z;
   }
 
@@ -295,6 +297,7 @@
   function status(a) {
     if (a.lock_state === "ausgesondert") return "ausgesondert";
     if (a.lock_state !== "frei") return "gesperrt";
+    if (a.retire_by && a.retire_by <= tag(0)) return "lebensdauer";
     if (!a.last_inspected_on) return "neu";
     if (a.next_due_on && a.next_due_on < tag(0)) return "ueberfaellig";
     if (a.next_due_on && a.next_due_on <= tag(SCHWELLE)) return "bald_faellig";
@@ -330,7 +333,7 @@
                 product_id: a.product_id, manufacturer: p.manufacturer, model: p.model, description: p.description,
                 article_no: p.article_no, material_kind: p.material_kind, kategorie: { id: p.category_id, name: p.category_name },
                 vorschau: p.vorschau, lock_state: a.lock_state, last_inspected_on: a.last_inspected_on, next_due_on: a.next_due_on,
-                retire_by: null, length_m: null, laenge_text: "", status: st, status_text: STATUS[st], lebensdauer_proz: null,
+                retire_by: a.retire_by, length_m: null, laenge_text: "", status: st, status_text: STATUS[st], lebensdauer_proz: lebensdauerProz(z, a),
                 mangel: a.maengel.some((m) => m.offen), aussonderung_empfohlen: false, rueckruf: null, zugeordnet_name: null,
                 entwurf: e ? { id: e.id, pruefer: e.pruefer, pruefer_id: e.pruefer_id } : null, demo: false, darf: ordnerDarf() };
     if (mitPfad) k.pfad = pfadText(z, a.folder_id);
@@ -351,7 +354,6 @@
   // Das wirksame Intervall eines Übungsartikels: die Herstellerseite aus dem Produkt (Katalog) – Übungsordner tragen keins.
   const intervall = (p) => ({ monate: p.intervall.monate, quelle: p.intervall.monate ? p.intervall.quelle : "",
                               hersteller: [p.intervall.monate, p.intervall.monate ? p.intervall.quelle : null], organisation: [null, null] });
-  const lebensdauer = (p) => (p.lifetime_years ? { festgeschrieben: false, jahre: p.lifetime_years, quelle: p.lifetime_source } : null);
   // Herstellerdokumente wie katalog.dokumente (gelten alle).
   const dokumente = (p) => p.dokumente.map((d) => Object.assign({}, d, { product_id: p.id, category_id: null, mime: "", sha256: "",
     replaces_id: null, withdrawn_on: null, abgeloest_durch: null, uploaded_by_name: "", uploaded_at: `${d.valid_from}T00:00:00+00:00`, gilt: true }));
@@ -361,13 +363,13 @@
     const e = offenerEntwurf(z, a);
     const gl = ordnerVon(z, ID.gliederung);
     return Object.assign(artikelKurz(z, a), {
-      origin_folder_id: a.origin_folder_id, manufactured_on: null, purchased_on: null, first_use_on: null, notes: a.notes,
+      origin_folder_id: a.origin_folder_id, manufactured_on: a.manufactured_on, purchased_on: null, first_use_on: null, notes: a.notes,
       // Wie bestand.artikel_json (08.11.2026): die STR-Nummer, die „Durch Systemnummer ersetzen“ vergäbe – null, wenn die
       // Seriennummer schon vom System ist.
       systemnummer: a.serial_generated ? null : systemnummer(a),
       lock_reason: a.lock_reason, pfad: pfad(z, a.folder_id), gliederung: { id: gl.id, kind: gl.kind, name: gl.name, system_kind: null },
       produkt: Object.assign({}, p), produkt_aenderbar: false, produkt_beantragbar: false,
-      intervall: intervall(p), interval_months: null, lebensdauer: lebensdauer(p), laenge_moeglich: false, formular: formularKurz(z, p),
+      intervall: intervall(p), interval_months: null, lebensdauer: lebensdauerJson(z, a, p), laenge_moeglich: false, formular: formularKurz(z, p),
       dokumente: dokumente(p), rueckrufe: [], antraege: [], antrag_offen: false, darf_antrag: false, darf_entscheiden: false, darf_loeschen: false,
       stammdaten_fest: true, bestandteile: [], bestandteile_direkt: false,
       aussondern: { ok: false, grund: "In der Übung wird nichts ausgesondert." }, aussonderung_empfohlen: null, zugeordnet: null,
@@ -379,43 +381,117 @@
       journal: [], qr_adresse: "Übung – hier stünde die Adresse vom Etikett", stand: "uebung",
     });
   }
-  /* Systemfeld „Nutzung seit der letzten Prüfung“ (Schritt 41) wie lebensdauer.formular_json – in der Übung an jeder
-     Prüfung eines Produkts, das nicht Metall ist (die Übungsartikel haben kein Herstelldatum; gerechnet wird nur der
-     Zeitraum seit der letzten Prüfung bzw. seit einem Jahr, mit den Startwerten der Wertetabelle). */
+  /* Lebensdauer nach Nutzung (Schritt 41) wie lebensdauer.py – nur für Produkte mit Lebensdauer laut Hersteller, die
+     nicht Metall sind (hat_lebensdauer; die Platzhalter haben keine). Gerechnet wird mit den Startwerten der Wertetabelle
+     (NUTZUNG) und für Zeit ohne Angabe mit der Vorgabe 3–5x jährlich: Die Übungsordner haben keine Startklasse. */
   const NUTZUNG = [{ code: "ohne", label: "ohne Benutzung", jahre: 10 },
                    { code: "1-2", label: "1–2x jährlich", formular: "1–2x seit der letzten Prüfung", jahre: 8 },
                    { code: "3-5", label: "3–5x jährlich", formular: "3–5x seit der letzten Prüfung", jahre: 7 },
                    { code: "bis10", label: "bis zu 10x jährlich", formular: "bis zu 10x seit der letzten Prüfung", jahre: 6 },
                    { code: "unbekannt", label: "nicht bekannt", jahre: 6 }];
   const NUTZUNG_HILFE = "Als Nutzung zählt jeder Übungs- oder Einsatztag seit der letzten Prüfung, an dem der Artikel getragen oder belastet wurde. Mehr als 10 Nutzungen: „bis zu 10x seit der letzten Prüfung“ wählen, es in der Bemerkung vermerken und die Herstellerangaben beachten.";
-  function nutzungJson(a, p, x, naechste) {
-    if (p.material_kind === "metall_hardware") return null;
-    const bis = x.datum;
-    const von = a.last_inspected_on && a.last_inspected_on < bis ? a.last_inspected_on : plusMonate(bis, -12);
-    const tage = Math.round((Date.parse(bis) - Date.parse(von)) / 86400000);
-    const rechnung = (k) => {
-      const anteil = tage / (k.jahre * 365.25);
-      return { anteil, verbraucht: anteil, ende: plusTage(bis, Math.floor(Math.max(0, 1 - anteil) * k.jahre * 365.25 + 1e-6)) };
-    };
-    if (!x.entwurf) {
-      const k = NUTZUNG.find((n) => n.code === x.nutzung);
-      if (!k) return null;
-      const r = rechnung(k);
-      return { klasse: k.code, label: k.label, von, bis, tage, jahre: k.jahre, anteil: r.anteil, verbraucht: r.verbraucht,
-               ende: r.ende, grenze: "nutzung", grenze_text: "die Nutzung" };
+  const VORGABE = { code: "3-5", label: "3–5x jährlich", ordner_id: null, ordner: null, vorgabe: true };
+  const JAHR = 365.25;
+  const GRENZE_TEXT = { nutzung: "die Nutzung", hersteller: "die Herstellerangabe" };
+  const klasse = (code) => NUTZUNG.find((k) => k.code === code) || NUTZUNG.find((k) => k.code === "unbekannt");
+  const hatLebensdauer = (p) => Boolean(p) && p.material_kind !== "metall_hardware" && Boolean(p.lifetime_years);
+  const tageZwischen = (von, bis) => Math.round((Date.parse(`${bis}T00:00:00Z`) - Date.parse(`${von}T00:00:00Z`)) / 86400000);
+  const ersterTag = (d) => (d && d.length === 7 ? `${d}-01` : d || null);
+  /* Die Rechnung für einen Artikel wie lebensdauer.stand/rechnen: null ohne Lebensdauer, { fehlt } ohne Herstellung.
+     Gezählt werden seine festgeschriebenen Prüfungen in der Reihenfolge des Festschreibens – mit bis nur die bis zu
+     dieser Prüfung (das Protokoll einer abgeschlossenen Prüfung) –, dazu extra: eine gedachte Prüfung { datum, code }
+     (die Vorschau im Prüfformular). */
+  function lebensdauerRechnung(z, a, p, opt) {
+    if (!hatLebensdauer(p)) return null;
+    const herst = ersterTag(a.manufactured_on);
+    if (!herst) return { fehlt: "herstellung", startklasse: VORGABE };
+    const o = opt || {};
+    const liste = [];
+    for (const x of z.pruefungen.filter((y) => y.item_id === a.id && !y.entwurf)) {
+      liste.push({ datum: x.datum, code: x.nutzung || null, id: x.id });
+      if (o.bis === x.id) break;
     }
-    const vorschau = {};
-    NUTZUNG.forEach((k) => {
-      const r = rechnung(k);
-      vorschau[k.code] = { verbraucht: r.verbraucht, ende: r.ende, grenze: "nutzung", erreicht: r.ende <= bis,
-                           vor_faelligkeit: Boolean(naechste && r.ende < naechste) };
+    if (o.extra) liste.push({ datum: o.extra.datum, code: o.extra.code, id: null });
+    const heute = tag(0);
+    const verlauf = [];
+    let summe = 0;
+    let ab = herst;
+    let k = VORGABE.code;
+    let quelle = "startklasse";
+    liste.forEach((x) => {
+      k = x.code || VORGABE.code;
+      quelle = x.code ? "angabe" : "startklasse";
+      const bis = x.datum > ab ? x.datum : ab;
+      const tage = Math.max(0, tageZwischen(ab, bis));
+      const anteil = tage / (klasse(k).jahre * JAHR);
+      summe += anteil;
+      verlauf.push({ von: ab, bis, tage, klasse: k, label: klasse(k).label, jahre: klasse(k).jahre, anteil, summe, quelle, pruefung: x.id });
+      ab = bis;
     });
-    // Ohne eigene Wahl vorausgewählt: die Vorgabe 3–5x (die Übungsordner haben keine Startklasse) – wie formular_json.
-    return { pflicht: true, wahl: x.nutzung || "3-5", vorbelegt: x.nutzung ? null : { code: "3-5", label: "3–5x jährlich", ordner: null },
-             hilfe: NUTZUNG_HILFE, prueftag: bis, klassen: kopie(NUTZUNG), fehlt: null,
-             zeitraum: { von, bis, tage, ab: a.last_inspected_on ? "pruefung" : "herstellung" },
-             letzte: { code: null, label: null, pruefung: Boolean(a.last_inspected_on),
-                       startklasse: { code: "3-5", label: "3–5x jährlich", ordner: null } }, vorschau };
+    const nachNutzung = plusTage(ab, Math.floor(Math.max(0, 1 - summe) * (klasse(k).jahre * JAHR) + 1e-6));
+    const nachHersteller = plusMonate(herst, 12 * p.lifetime_years);
+    const rechnung = nachNutzung < nachHersteller ? nachNutzung : nachHersteller;
+    const verbraucht = Math.max(summe + Math.max(0, tageZwischen(ab, heute)) / (klasse(k).jahre * JAHR),
+                                Math.max(0, tageZwischen(herst, heute)) / (p.lifetime_years * JAHR));
+    return { verbraucht_heute: Math.min(verbraucht, 1), verbraucht_stand: summe, basis_on: ab, klasse: k, klasse_quelle: quelle,
+             nach_nutzung: nachNutzung, nach_hersteller: nachHersteller, rechnung,
+             grenze: nachNutzung <= nachHersteller ? "nutzung" : "hersteller", verlauf, startklasse: VORGABE };
+  }
+  // Das Lebensende am Artikel (retire_by) setzt wie auf dem Server erst das Schreiben: Anlegen, Festschreiben.
+  function lebensendeNachziehen(z, a) {
+    const r = lebensdauerRechnung(z, a, produktVon(z, a.product_id));
+    a.retire_by = r && !r.fehlt ? r.rechnung : null;
+  }
+  // Spalte „Lebensdauer“ der Listen (lebensdauer.prozent): Verbrauch heute in ganzen Prozent, ohne Rechnung null.
+  function lebensdauerProz(z, a) {
+    const r = a.lock_state === "ausgesondert" ? null : lebensdauerRechnung(z, a, produktVon(z, a.product_id));
+    return r && !r.fehlt ? Math.round(100 * r.verbraucht_heute) : null;
+  }
+  // Das Feld „Lebensdauer“ der Artikelseite (lebensdauer.artikel_json).
+  function lebensdauerJson(z, a, p) {
+    const r = lebensdauerRechnung(z, a, p);
+    if (!r) return null;
+    const ende = a.retire_by;
+    const farbe = !ende ? null : ende <= tag(0) ? "rot" : a.next_due_on && ende < a.next_due_on ? "gelb" : "gruen";
+    const out = { ende, festgeschrieben: Boolean(ende), jahre: p.lifetime_years, quelle: p.lifetime_source,
+                  rest_tage: ende ? Math.max(0, tageZwischen(tag(0), ende)) : null, vorgezogen: false, naechste: a.next_due_on, farbe };
+    if (r.fehlt) return Object.assign(out, { fehlt: "Herstelldatum fehlt", berechnet: null });
+    const letzte = r.verlauf.filter((v) => v.pruefung).pop();
+    return Object.assign(out, { verbraucht: r.verbraucht_heute, berechnet: r.rechnung, nach_nutzung: r.nach_nutzung,
+      herstellergrenze: r.nach_hersteller, grenze: r.grenze, grenze_text: GRENZE_TEXT[r.grenze], klasse: { code: r.klasse, label: klasse(r.klasse).label },
+      klasse_quelle: r.klasse_quelle, basis_on: r.basis_on, stand_pruefung: letzte ? letzte.bis : null, startklasse: r.startklasse,
+      verlauf: r.verlauf });
+  }
+  /* Systemfeld „Nutzung seit der letzten Prüfung“ wie lebensdauer.formular_json: im Entwurf Klassen, Wahl (vorausgewählt
+     die Startklasse – in der Übung die Vorgabe), Zeitraum, letzte Angabe und Vorschau je Klasse; an einer abgeschlossenen
+     Prüfung ihr Rechenstand. */
+  function nutzungJson(z, a, p, x, naechste) {
+    if (!hatLebensdauer(p)) return null;
+    if (!x.entwurf) {
+      if (!x.nutzung) return null;
+      const r = lebensdauerRechnung(z, a, p, { bis: x.id });
+      const v = r && !r.fehlt ? r.verlauf.find((y) => y.pruefung === x.id) : null;
+      return { klasse: x.nutzung, label: klasse(x.nutzung).label, von: v ? v.von : null, bis: x.datum, tage: v ? v.tage : null,
+               jahre: klasse(x.nutzung).jahre, anteil: v ? v.anteil : null, verbraucht: v ? r.verbraucht_stand : null,
+               ende: v ? r.rechnung : null, grenze: v ? r.grenze : null, grenze_text: v ? GRENZE_TEXT[r.grenze] : "" };
+    }
+    const bis = x.datum;
+    const out = { pflicht: true, wahl: x.nutzung || VORGABE.code, vorbelegt: x.nutzung ? null : { code: VORGABE.code, label: VORGABE.label, ordner: null },
+                  hilfe: NUTZUNG_HILFE, prueftag: bis, klassen: kopie(NUTZUNG), fehlt: null, zeitraum: null, letzte: null, vorschau: {} };
+    const basis = lebensdauerRechnung(z, a, p, { extra: { datum: bis, code: "unbekannt" } });
+    if (basis.fehlt) return Object.assign(out, { fehlt: "Herstelldatum fehlt" });
+    const zeile = basis.verlauf[basis.verlauf.length - 1];
+    const vorher = basis.verlauf.filter((v) => v.pruefung);
+    out.zeitraum = { von: zeile.von, bis: zeile.bis, tage: zeile.tage, ab: vorher.length ? "pruefung" : "herstellung" };
+    out.letzte = vorher.length && vorher[vorher.length - 1].quelle === "angabe"
+      ? { code: vorher[vorher.length - 1].klasse, label: vorher[vorher.length - 1].label, startklasse: null }
+      : { code: null, label: null, pruefung: Boolean(vorher.length), startklasse: { code: VORGABE.code, label: VORGABE.label, ordner: null } };
+    NUTZUNG.forEach((k) => {
+      const r = lebensdauerRechnung(z, a, p, { extra: { datum: bis, code: k.code } });
+      out.vorschau[k.code] = { verbraucht: r.verbraucht_stand, ende: r.rechnung, grenze: r.grenze, erreicht: r.rechnung <= bis,
+                               vor_faelligkeit: Boolean(naechste && r.rechnung < naechste) };
+    });
+    return out;
   }
   function pruefungVoll(z, x) {
     const a = artikelVon(z, x.item_id);
@@ -430,7 +506,7 @@
       grund_berichtigung: "", intervall: intervall(p), laenge: { moeglich: false, text: "", wert: null }, lebensdauer: null,
       maengel: kopie(a.maengel.filter((m) => m.offen)), prueftag: x.datum,
       vorschlag_naechste: p.intervall.monate ? plusMonate(x.datum, p.intervall.monate) : null,
-      nutzung: nutzungJson(a, p, x, p.intervall.monate ? plusMonate(x.datum, p.intervall.monate) : null),
+      nutzung: nutzungJson(z, a, p, x, p.intervall.monate ? plusMonate(x.datum, p.intervall.monate) : null),
       unterschrift: x.entwurf ? null : UNTERSCHRIFT, berichtigbar: { ok: false, grund: "In der Übung wird nichts berichtigt." },
     });
   }
@@ -713,12 +789,13 @@
       if (!x) return fehlt("Diese Prüfung");
       const a = artikelVon(z, x.item_id);
       // Wie pruefung.abschliessen (Schritt 41): ohne eigene Wahl gilt die vorausgewählte Nutzung (Vorgabe 3–5x).
-      if (nutzungJson(a, produktVon(z, a.product_id), x) && !x.nutzung) x.nutzung = "3-5";
+      if (hatLebensdauer(produktVon(z, a.product_id)) && !x.nutzung) x.nutzung = VORGABE.code;
       const wann = jetzt();
       const d = body || {};
       Object.assign(x, { entwurf: false, ergebnis: d.ergebnis, bemerkung: d.bemerkung || "", grund: d.grund || "",
                          naechste: d.next_due_on || null, abgeschlossen_am: wann, protokoll: protokoll(x.id, wann, "") });
       a.last_inspected_on = tag(0);
+      lebensendeNachziehen(z, a);
       if (d.ergebnis === "einsatzbereit") {
         a.next_due_on = d.next_due_on || null;
         if (a.lock_state !== "frei") Object.assign(a, { lock_state: "frei", lock_reason: "", folder_id: a.origin_folder_id || a.folder_id, origin_folder_id: null });
@@ -748,9 +825,13 @@
       const a = artikel(ID.neuerArtikel, `Ü-${nummer}`, p.id, ordnerVon(z, Number(d.folder_id)) ? Number(d.folder_id) : ID.fahrzeug, sn, null, null);
       // Ohne Herstellernummer vergibt das System eine (wie bestand.anlegen).
       if (!sn) Object.assign(a, { serial_no: systemnummer(a), serial_generated: true });
+      // Mit Lebensdauer am Produkt ist die Herstellung Pflicht (bestand.HERSTELLUNG_PFLICHT); das Lebensende rechnet ab ihr.
+      if (hatLebensdauer(p) && !d.manufactured_on) return { status: 400, error: "Bei Produkten mit Lebensdauer (Herstellerangabe) ist das Herstelldatum Pflicht – an ihm hängt die Lebensdauer." };
+      a.manufactured_on = d.manufactured_on || null;
       a.notes = String(d.notes || "");
       z.naechsteNummer += 1;
       z.artikel = z.artikel.filter((x) => x.id !== a.id).concat(a);
+      lebensendeNachziehen(z, a);
       return { artikel: artikelVoll(z, a), hinweise: [] };
     }],
     // Prüfdurchgang anlegen und ansehen
@@ -835,6 +916,8 @@
   const kurz = (t) => { const z = String(t || "").split("\n")[0].trim(); return z.length > 60 ? `${z.slice(0, 59).trimEnd()}…` : z; };
   // „Artikel anlegen“: Die Treffer der Produktsuche stehen in der Reihenfolge des Bestands (produktListe) – data-i des Helms.
   const helmTreffer = produktListe(VORLAGE, { searchParams: new URLSearchParams({ q: suchwort(P.helm) }) }).produkte.findIndex((p) => p.id === ID.pHelm);
+  // Herstellmonat für den neuen Artikel, wenn sein Produkt eine Lebensdauer hat: der Vormonat, wie im Feld (MM/JJJJ).
+  const HERSTELLMONAT = (() => { const d = plusMonate(tag(0), -1); return `${d.slice(5, 7)}/${d.slice(0, 4)}`; })();
   const wortMuster = (w) => new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
   const produktLink = `#kat-liste a[href^="/materialablage/katalog/produkt/${ID.pGurt}"]`;
   // Seite „Prüfformulare“: seit dem 05.11.2026 ein eigener Reiter neben „Katalog“ (vorher ein Knopf im Katalogkopf); die
@@ -877,7 +960,7 @@
         warten: { klick: "#mat-side-auf" } },
       { ziel: imBaum, text: "Links stehen die Ordner deines Bereichs: Lager, Fahrzeuge, Gruppen. Öffne „Übung – Fahrzeug 1“.",
         warten: { klick: imBaum } },
-      { ziel: artikelLink(ID.gurt), text: `Hier stehen alle Artikel des Ordners mit Status und nächster Prüfung. Öffne „${N.gurt}“ (Ü-0001).`,
+      { ziel: artikelLink(ID.gurt), text: `Hier stehen alle Artikel des Ordners mit Status, nächster Prüfung und verbrauchter Lebensdauer. Öffne „${N.gurt}“ (Ü-0001).`,
         warten: { klick: artikelLink(ID.gurt) } },
       { ziel: ".mat-artikeltitel", text: `Das ist Ü-0001, ein Artikel des Produkts „${N.gurt}“${ausKatalog("gurt") ? " aus dem Katalog – der Artikel selbst ist eine Übung" : ""}. Wie du einen Artikel über seine Nummer findest, zeigt der nächste Ablauf.` },
     ] },
@@ -905,6 +988,10 @@
       // sonst trügen er und der nächste dieselbe Nummer; Befund der Prüfung vom 10.11.2026.)
       { ziel: artikelLink(ID.gurt), wenn: () => ansicht() !== "artikel", text: "Öffne den Treffer.", warten: { klick: artikelLink(ID.gurt) } },
       { ziel: ".mat-artikeltitel", text: "Die Artikelansicht: Status, Stammdaten, Prüfungen und Verlauf. Ein roter Banner hieße: nicht verwenden." },
+      // Lebensdauer nach Nutzung (Schritt 41) – nur, wenn das Produkt eine hat (die Platzhalter nicht; fest beim Laden, damit
+      // die Zählung beim Betreten des Ablaufs stimmt).
+      { ziel: "#mat-inhalt .mat-ld", wenn: () => hatLebensdauer(P.gurt),
+        text: "Unter „Lebensdauer“ steht, wie viel davon verbraucht ist und wann der Artikel voraussichtlich abgelegt werden muss. strömis.de rechnet das aus der Nutzung, die bei jeder Prüfung angegeben wird." },
       { ziel: "#mat-qr", text: "Über den QR-Code auf dem Etikett kommst du direkt hierher – ganz ohne Suche." },
     ] },
     { titel: "Mangel melden", start: `/materialablage/artikel/${ID.gurt}`, schritte: [
@@ -923,9 +1010,10 @@
       { ziel: "[data-act=beginnen]", text: "Wähle oben die Art der Prüfung und beginne.", warten: { anfrage: `POST ${API}/artikel/${ID.seil}/pruefungen` },
         probe: { klick: "[data-act=beginnen]" } },
       punkteSchritt,
-      // Systemfeld der Prüfung (Schritt 41): Das Übungsseil ist nie Metall, das Feld steht also immer da (nutzungJson).
-      { ziel: "#pr-nutzung",
-        text: "Die Nutzung seit der letzten Prüfung ist mit der Startklasse des Ordners vorausgewählt – ändere sie, wenn der Artikel öfter oder seltener genutzt wurde. Daraus rechnet strömis.de die Lebensdauer weiter." },
+      // Systemfeld der Prüfung (Schritt 41): nur bei einem Produkt mit Lebensdauer (nutzungJson) – fest beim Laden, damit die
+      // Zählung beim Betreten des Ablaufs stimmt. Die Übungsordner haben keine Startklasse: vorausgewählt ist die Vorgabe.
+      { ziel: "#pr-nutzung", wenn: () => hatLebensdauer(P.seil),
+        text: "Die Nutzung seit der letzten Prüfung ist vorausgewählt – mit der Startklasse des Ordners, hier mit der Vorgabe 3–5x. Ändere sie, wenn der Artikel öfter oder seltener genutzt wurde. Daraus rechnet strömis.de die Lebensdauer weiter." },
       { ziel: "#pr-bem", text: "Hast du beim Prüfen selbst etwas behoben, schreib es in die Bemerkung." },
       // Ziele in der Abschlussleiste sind Knöpfe: Bekommen sie den Fokus, steht die Leiste ganz da (sonst eingeklappt).
       { ziel: "[data-act=ergebnis][data-e=einsatzbereit]", text: "Wähle das Ergebnis – hier „einsatzbereit“.", warten: { klick: "[data-act=ergebnis]" },
@@ -943,6 +1031,9 @@
         probe: { tippen: ["#an-q", suchwort(P.helm)] } },
       { ziel: "#an-treffer", text: `Wähle „${N.helm}“.`, warten: { klick: "#an-treffer .mat-treffer-wahl" },
         probe: { klick: `#an-treffer .mat-treffer-wahl[data-i="${Math.max(0, helmTreffer)}"]` } },
+      // Mit Lebensdauer am Produkt ist die Herstellung Pflicht (der Karabiner aus dem Katalog hat keine).
+      { ziel: "#an-herst", wenn: () => hatLebensdauer(P.helm), text: `Bei Produkten mit Lebensdauer ist die Herstellung Pflicht – ab ihr rechnet strömis.de die Lebensdauer. Trag den Monat vom Etikett ein, hier „${HERSTELLMONAT}“.`,
+        warten: { wert: ["#an-herst", /^\d{1,2}\/\d{4}$/] }, probe: { tippen: ["#an-herst", HERSTELLMONAT] } },
       { ziel: "#an-sn", text: "Trag die Seriennummer des Herstellers ein, hier „Ü-SN-1“. Hat ein Artikel keine, lässt du das Feld leer – dann vergibt das System eine Nummer (STR-…).", warten: { wert: ["#an-sn", /\S/] }, probe: { tippen: ["#an-sn", "Ü-SN-1"] } },
       { ziel: "[data-act=anlegen]", text: "Leg den Artikel an. Neue Artikel stehen auf „neu“, bis die Eingangsprüfung gemacht ist.",
         warten: { anfrage: `POST ${API}/artikel` }, probe: { klick: "[data-act=anlegen]" } },
@@ -964,7 +1055,7 @@
       { ziel: "[data-act=runde]", text: "Wähle „Prüfdurchgang anlegen“.", warten: { klick: "[data-act=runde]" } },
       { ziel: "#rd-titel", text: "Gib dem Durchgang einen Titel und wähle den Ordner – alle Artikel darin kommen auf eine Liste." },
       { ziel: "#rd-ok", text: "Leg den Prüfdurchgang an.", warten: { anfrage: `POST ${API}/durchgaenge` }, probe: { klick: "#rd-ok" } },
-      { ziel: "#dg-liste", text: "Mehrere Prüfer arbeiten diese Liste ab; abgeschlossen wird ganz oben über der Liste mit „Durchgang abschließen“." },
+      { ziel: "#dg-liste", text: "Mehrere Prüfer arbeiten diese Liste ab; abgeschlossen wird ganz oben über der Liste mit „Durchgang abschließen“. Kommen später Artikel in den Ordner, nimmst du sie mit „Artikel aufnehmen“ dazu." },
     ] },
   ] };
 

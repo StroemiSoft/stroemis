@@ -72,8 +72,8 @@ THEMEN = {
     "durchgaenge_laufend": ("Prüfdurchgang", ""),
     # Lebensdauer nach Nutzung (Schritt 41): bis der wiki-autor einen eigenen Abschnitt schreibt, die Artikelseite bzw. der
     # Bestand (danach Titel und Anker hier nachziehen).
-    "lebensdauer": ("Artikelseite und Lebenslauf", ""),
-    "startklasse": ("Bestand", "ordner-anlegen-bearbeiten-und-loeschen"),
+    "lebensdauer": ("Lebensdauer nach Nutzung", ""),
+    "startklasse": ("Lebensdauer nach Nutzung", "startklasse-je-ordner"),
     "zu_pruefen": ("Fälligkeiten und Erinnerungen", "status"),
     "offene_pruefungen": ("Prüfung", "speichern-und-reservierung"),
     "ordnerarten": ("Bestand", "ordnerarten"),
