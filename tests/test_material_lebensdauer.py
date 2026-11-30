@@ -167,19 +167,27 @@ def test_pruefformular():
         ld = ok(t.w.get(f"/api/material/artikel/{g['id']}"))["artikel"]["lebensdauer"]
         assert ld["klasse"]["code"] == "ohne" and ld["klasse_quelle"] == "startklasse" and ld["farbe"] in ("gruen", "gelb"), ld
         assert item(t.app, g["id"])["lifetime_basis_on"] == f"{herst}-01"
-        # Das Feld steht in der Eingangsprüfung (F7 a): Pflicht, ohne Vorbelegung, Klassen, Zeitraum ab Herstellung.
+        # Das Feld steht in der Eingangsprüfung (F7 a): Pflicht, vorausgewählt mit der Startklasse des Ordners (Wunsch vom
+        # 30.11.2026; hier „ohne“ von der Gliederung), Klassen, Zeitraum ab Herstellung.
         pr = entwurf(t.p, g["id"])
         n = pr["nutzung"]
-        assert pr["art"] == "eingang" and n["pflicht"] and n["wahl"] is None and n["fehlt"] is None, n
+        assert pr["art"] == "eingang" and n["pflicht"] and n["wahl"] == "ohne" and n["fehlt"] is None, n
+        assert n["vorbelegt"]["code"] == "ohne" and n["vorbelegt"]["ordner"], n["vorbelegt"]
+        assert zeilen(t.app, "SELECT usage_class FROM mat_inspection WHERE id = ?", (pr["id"],))[0]["usage_class"] is None
         assert [k["code"] for k in n["klassen"]] == ["ohne", "1-2", "3-5", "bis10", "unbekannt"]
         assert n["zeitraum"]["von"] == f"{herst}-01" and n["zeitraum"]["bis"] == h.isoformat() and n["zeitraum"]["ab"] == "herstellung"
         assert n["letzte"]["startklasse"]["code"] == "ohne" and set(n["vorschau"]) == set(JAHRE)
         messwert(t.p, pr)
-        # Ohne Auswahl lässt sich nicht festschreiben (Regel 1) – auch nicht „instandsetzen“.
+        # Ohne Auswahl und ohne wählbare Startklasse lässt sich nicht festschreiben (Regel 1) – auch nicht „instandsetzen“:
+        # „ohne Benutzung“ in der Wertetabelle abgeschaltet, dann ist nichts vorausgewählt.
+        ok(t.adm.put("/api/material/lebensdauer/klassen", json={"klassen": [{"code": "ohne", "jahre": 10, "aktiv": False}]}))
+        n = ok(t.p.get(f"/api/material/pruefungen/{pr['id']}"))["pruefung"]["nutzung"]
+        assert n["wahl"] is None and n["vorbelegt"] is None, n
         r = abschluss(t.p, pr["id"], ergebnis="einsatzbereit", nutzung=None)
         assert r.status_code == 400 and r.json["error"] == "Bitte die Nutzung seit der letzten Prüfung wählen.", r.get_json()
         r = abschluss(t.p, pr["id"], ergebnis="instandsetzen", grund="Platzhalter", nutzung=None)
         assert r.status_code == 400
+        ok(t.adm.put("/api/material/lebensdauer/klassen", json={"klassen": [{"code": "ohne", "jahre": 10, "aktiv": True}]}))
         # Nur aktive Codes; nur der eigene Entwurf.
         assert t.p.put(f"/api/material/pruefungen/{pr['id']}", json={"nutzung": "viel"}).status_code == 400
         assert t.w.put(f"/api/material/pruefungen/{pr['id']}", json={"nutzung": "1-2"}).status_code == 403
@@ -240,6 +248,13 @@ def test_pruefformular():
         assert r.status_code == 400 and "Herstelldatum Pflicht" in r.json["error"], r.get_json()
         he = neuer_artikel(t.w, t.ids["helm"], t.lager, serial_no="LD-H1", manufactured_on=herst)
         assert item(t.app, he["id"])["retire_by"] and entwurf(t.p, he["id"])["nutzung"]["pflicht"]
+        # Ohne eigene Wahl schreibt das Festschreiben die vorausgewählte Startklasse fest (Wunsch vom 30.11.2026).
+        pv = entwurf(t.p, he["id"])
+        assert pv["nutzung"]["wahl"] == "ohne" and pv["nutzung"]["vorbelegt"]
+        ende_v = pv["nutzung"]["vorschau"]["ohne"]["ende"]
+        ok(abschluss(t.p, pv["id"], ergebnis="einsatzbereit", nutzung=None))
+        x = zeilen(t.app, "SELECT usage_class, retire_by_calc FROM mat_inspection WHERE id = ?", (pv["id"],))[0]
+        assert x == {"usage_class": "ohne", "retire_by_calc": ende_v}, x
         # Im Prüfdurchgang ist das Feld da.
         rid = ok(t.w.post("/api/material/durchgaenge", json={"folder_id": t.lager, "titel": "Platzhalter-Durchgang"}),
                  201)["durchgang"]["id"]
@@ -332,6 +347,7 @@ def test_vorgabe_startklasse():
         # Prüfformular: ohne Angabe gerechnet mit der Vorgabe.
         pr = entwurf(t.p, g["id"])
         assert pr["nutzung"]["letzte"]["startklasse"] == vorgabe, pr["nutzung"]["letzte"]
+        assert pr["nutzung"]["vorbelegt"] == vorgabe and pr["nutzung"]["wahl"] == "3-5", pr["nutzung"]
         # Eine eigene Startklasse geht der Vorgabe vor, „nicht bekannt“ bleibt als Startklasse wählbar.
         ok(t.w.put(f"/api/material/ordner/{t.lager}", json={"name": "Lager", "kind": "standort", "usage_start_class": "unbekannt"}))
         assert item(t.app, g["id"])["retire_by"] == (herst + timedelta(days=int(6 * 365.25))).isoformat()
@@ -404,7 +420,7 @@ def test_nachziehen():
         vs = ok(t.adm.post("/api/material/lebensdauer/vorschau", json={"klassen": [{"code": "3-5", "jahre": 5}]}))["vorschau"]
         assert vs["gesamt"]["mit_lebensdauer"] >= 1
         d = ok(t.adm.put("/api/material/lebensdauer/klassen", json={"klassen": [{"code": "3-5", "jahre": 5}]}))
-        assert d["ergebnis"]["geaendert"] == 1 and d["ergebnis"]["artikel"] >= 1
+        assert d["ergebnis"]["geaendert"] == 1 and d["ergebnis"]["artikel"] >= 1, d
         assert item(t.app, g["id"])["retire_by"] < nach["retire_by"]
         # Die Prüfung behält ihren Stand von damals.
         assert zeilen(t.app, "SELECT usage_years FROM mat_inspection WHERE id = ?", (pr["id"],))[0]["usage_years"] == 7
@@ -599,7 +615,13 @@ def test_browser():
                 ok(p.put(f"/api/material/pruefungen/{pr['id']}", json={"nutzung": None}))      # je Breite von vorn
                 s.oeffnen(f"/materialablage/pruefung/{pr['id']}", warten=1.0)
                 assert s.warte("!!document.querySelector('#pr-nutzung')", sek=15), "Nutzungsfeld fehlt"
-                assert s.js("document.querySelector('#pr-hinweis').textContent").startswith("Nutzung fehlt")
+                # Vorausgewählt mit der Startklasse des Ordners (Wunsch vom 30.11.2026): kein „bitte wählen“, kein „Nutzung
+                # fehlt“, die Vorschau steht schon da.
+                assert s.js("document.querySelector('#pr-nutzung').value") != ""
+                assert not s.js("[...document.querySelectorAll('#pr-nutzung option')].some((o) => o.value === '')")
+                assert s.js("document.querySelector('#pr-nutzung-vorbelegt').textContent").startswith("Vorausgewählt: ")
+                assert not s.js("document.querySelector('#pr-hinweis').textContent").startswith("Nutzung fehlt")
+                assert s.warte("document.querySelector('#pr-nutzung-vorschau').textContent.includes('ablegereif')", sek=10)
                 assert s.waehlen("#pr-nutzung", "1-2") is None
                 assert s.warte("document.querySelector('#pr-nutzung-vorschau').textContent.includes('ablegereif')", sek=10)
                 assert s.js("document.documentElement.scrollWidth <= innerWidth + 1"), "waagerechter Bildlauf (Prüfung)"

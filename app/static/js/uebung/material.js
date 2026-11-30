@@ -382,10 +382,12 @@
   /* Systemfeld „Nutzung seit der letzten Prüfung“ (Schritt 41) wie lebensdauer.formular_json – in der Übung an jeder
      Prüfung eines Produkts, das nicht Metall ist (die Übungsartikel haben kein Herstelldatum; gerechnet wird nur der
      Zeitraum seit der letzten Prüfung bzw. seit einem Jahr, mit den Startwerten der Wertetabelle). */
-  const NUTZUNG = [{ code: "ohne", label: "ohne Benutzung", jahre: 10 }, { code: "1-2", label: "1–2x jährlich", jahre: 8 },
-                   { code: "3-5", label: "3–5x jährlich", jahre: 7 }, { code: "bis10", label: "bis zu 10x jährlich", jahre: 6 },
+  const NUTZUNG = [{ code: "ohne", label: "ohne Benutzung", jahre: 10 },
+                   { code: "1-2", label: "1–2x jährlich", formular: "1–2x seit der letzten Prüfung", jahre: 8 },
+                   { code: "3-5", label: "3–5x jährlich", formular: "3–5x seit der letzten Prüfung", jahre: 7 },
+                   { code: "bis10", label: "bis zu 10x jährlich", formular: "bis zu 10x seit der letzten Prüfung", jahre: 6 },
                    { code: "unbekannt", label: "nicht bekannt", jahre: 6 }];
-  const NUTZUNG_HILFE = "Auf ein Jahr gerechnet. Als Nutzung zählt jeder Übungs- oder Einsatztag, an dem der Artikel getragen oder belastet wurde. Beispiel: 4 Nutzungen in 6 Monaten sind 8 im Jahr, also bis zu 10x jährlich. Mehr als 10 Nutzungen im Jahr: „bis zu 10x jährlich“ wählen, es in der Bemerkung vermerken und die Herstellerangaben beachten.";
+  const NUTZUNG_HILFE = "Als Nutzung zählt jeder Übungs- oder Einsatztag seit der letzten Prüfung, an dem der Artikel getragen oder belastet wurde. Mehr als 10 Nutzungen: „bis zu 10x seit der letzten Prüfung“ wählen, es in der Bemerkung vermerken und die Herstellerangaben beachten.";
   function nutzungJson(a, p, x, naechste) {
     if (p.material_kind === "metall_hardware") return null;
     const bis = x.datum;
@@ -408,7 +410,9 @@
       vorschau[k.code] = { verbraucht: r.verbraucht, ende: r.ende, grenze: "nutzung", erreicht: r.ende <= bis,
                            vor_faelligkeit: Boolean(naechste && r.ende < naechste) };
     });
-    return { pflicht: true, wahl: x.nutzung || null, hilfe: NUTZUNG_HILFE, prueftag: bis, klassen: kopie(NUTZUNG), fehlt: null,
+    // Ohne eigene Wahl vorausgewählt: die Vorgabe 3–5x (die Übungsordner haben keine Startklasse) – wie formular_json.
+    return { pflicht: true, wahl: x.nutzung || "3-5", vorbelegt: x.nutzung ? null : { code: "3-5", label: "3–5x jährlich", ordner: null },
+             hilfe: NUTZUNG_HILFE, prueftag: bis, klassen: kopie(NUTZUNG), fehlt: null,
              zeitraum: { von, bis, tage, ab: a.last_inspected_on ? "pruefung" : "herstellung" },
              letzte: { code: null, label: null, pruefung: Boolean(a.last_inspected_on),
                        startklasse: { code: "3-5", label: "3–5x jährlich", ordner: null } }, vorschau };
@@ -708,8 +712,8 @@
       const x = pruefungVon(z, nr(m));
       if (!x) return fehlt("Diese Prüfung");
       const a = artikelVon(z, x.item_id);
-      // Wie pruefung.abschliessen (Schritt 41): ohne Nutzung kein Festschreiben.
-      if (nutzungJson(a, produktVon(z, a.product_id), x) && !x.nutzung) return { status: 400, error: "Bitte die Nutzung seit der letzten Prüfung wählen." };
+      // Wie pruefung.abschliessen (Schritt 41): ohne eigene Wahl gilt die vorausgewählte Nutzung (Vorgabe 3–5x).
+      if (nutzungJson(a, produktVon(z, a.product_id), x) && !x.nutzung) x.nutzung = "3-5";
       const wann = jetzt();
       const d = body || {};
       Object.assign(x, { entwurf: false, ergebnis: d.ergebnis, bemerkung: d.bemerkung || "", grund: d.grund || "",
@@ -921,8 +925,7 @@
       punkteSchritt,
       // Systemfeld der Prüfung (Schritt 41): Das Übungsseil ist nie Metall, das Feld steht also immer da (nutzungJson).
       { ziel: "#pr-nutzung",
-        text: "Wähle, wie oft der Artikel seit der letzten Prüfung genutzt wurde – daraus rechnet strömis.de die Lebensdauer weiter.",
-        warten: { wert: ["#pr-nutzung", /\S/] }, probe: { waehlen: ["#pr-nutzung", "1-2"] } },
+        text: "Die Nutzung seit der letzten Prüfung ist mit der Startklasse des Ordners vorausgewählt – ändere sie, wenn der Artikel öfter oder seltener genutzt wurde. Daraus rechnet strömis.de die Lebensdauer weiter." },
       { ziel: "#pr-bem", text: "Hast du beim Prüfen selbst etwas behoben, schreib es in die Bemerkung." },
       // Ziele in der Abschlussleiste sind Knöpfe: Bekommen sie den Fokus, steht die Leiste ganz da (sonst eingeklappt).
       { ziel: "[data-act=ergebnis][data-e=einsatzbereit]", text: "Wähle das Ergebnis – hier „einsatzbereit“.", warten: { klick: "[data-act=ergebnis]" },
