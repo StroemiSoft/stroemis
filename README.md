@@ -1447,7 +1447,13 @@ Intervalle oder Lebensdauern – die Materialablage nimmt Produkte und Prüfform
   Lager und Fahrzeug 1 (und den Systemordnern), drei Übungsartikel (Ü-0001 Gurt,
   Ü-0002 Seil, Ü-0003 Helm), Übungsperson A/B; Kennungen 900000001–900000999. Ein im Teil „Materialwart“ angelegter
   Artikel ohne Herstellernummer bekommt wie echt eine Systemnummer „STR-…“ (Zahl der Übungsinventarnummer), die Artikel
-  tragen `systemnummer` wie `GET …/artikel/<id>` (seit 10.11.2026). Jeder Seitenwechsel in `material.js`,
+  tragen `systemnummer` wie `GET …/artikel/<id>` (seit 10.11.2026). **Lebensdauer nach Nutzung** (seit 30.11.2026): Gurt
+  und Seil tragen einen Herstellmonat (Übung), ihre früheren Übungsprüfungen „1–2x jährlich“; hat das Produkt eine
+  Lebensdauer (aus dem Katalog – die Platzhalter nicht), rechnet die Übung wie `lebensdauer.rechnen` mit den Startwerten
+  der Wertetabelle und der Vorgabe 3–5x als Startklasse (die Übungsordner haben keine): Feld „Lebensdauer“ der
+  Artikelseite (eigener Schritt im Ablauf „Artikel finden“), Prozente der Listen, vorausgewählte Nutzung im Prüfformular,
+  Lebensende beim Festschreiben; ein neuer Artikel mit Lebensdauer braucht die Herstellung (dann ein Schritt dafür in
+  „Artikel anlegen“). Jeder Seitenwechsel in `material.js`,
   `suche.js`, `global.js`, `freigaben.js` geht über `S.ziel`. Tests `tests/test_einfuehrung_material.py`,
   `tests/test_einfuehrung_katalog.py`.
   **Produkte aus dem Katalog** (seit 04.11.2026, Wunsch „Produkte und Prüfbögen, die im Katalog sind – ohne Echtdaten der

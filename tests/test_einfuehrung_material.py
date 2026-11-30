@@ -12,6 +12,7 @@ python tests/test_einfuehrung_material.py  oder  pytest tests/test_einfuehrung_m
    Datenbank unverändert (Prüfsumme ohne die Merker der Einführung). Ohne Chromium „übersprungen“ mit rc 0.
 3. Dasselbe mit einem Testkatalog (Wunsch vom 04.11.2026, Platzhalter aus tests/test_einfuehrung_katalog.py): Produkte
    und Formulare aus dem Katalog, ihre Bilder laden als einzige Medien, dazu der Grundteil bei 844×390 (Touch).
+4. Systemnummer und Lebensdauer nach Nutzung in der Schicht der Übung – die Lebensdauer gegen lebensdauer.rechnen.
 Alle Inhalte sind Platzhalter."""
 import hashlib
 import json
@@ -216,13 +217,15 @@ def test_systemnummer():
               const alt = (await fetch('/api/material/artikel/900000011').then((x) => x.json())).artikel;
               const ohne = (await post('')).artikel;
               const mit = (await post('Ü-SN-9')).artikel;
-              return { alt: [alt.serial_no, alt.serial_generated, alt.systemnummer],
+              return { ld: [alt.lebensdauer, alt.lebensdauer_proz], alt: [alt.serial_no, alt.serial_generated, alt.systemnummer],
                        ohne: [ohne.inventory_no, ohne.serial_no, ohne.serial_generated, ohne.systemnummer],
                        mit: [mit.serial_no, mit.serial_generated, mit.systemnummer] };
             })()""")
             assert r["alt"] == ["Ü-SN-0001", False, "STR-0001"], r
             assert r["ohne"] == ["Ü-0004", "STR-0004", True, None], r
             assert r["mit"] == ["Ü-SN-9", False, "STR-0005"], r
+            # Ohne Katalog haben die Platzhalter keine Lebensdauer: kein Feld, keine Prozente (lebensdauer.hat_lebensdauer).
+            assert r["ld"] == [None, None], r
             assert pruefsumme(u) == vorher
             s.sammeln()
             assert not s.netz_befunde() and not s.fehler, (s.netz_befunde(), s.fehler)
@@ -231,8 +234,98 @@ def test_systemnummer():
     print("Systemnummer bestanden.")
 
 
+# Startwerte der Wertetabelle (README „Lebensdauer nach Nutzung“), mit denen auch die Übung rechnet.
+JAHRE = {"ohne": 10, "1-2": 8, "3-5": 7, "bis10": 6, "unbekannt": 6}
+LEBENSDAUER_JS = """(async () => {
+  const hol = (pfad, art, body) => fetch(pfad, { method: art || 'GET', headers: { 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined }).then(async (x) => ({ status: x.status, json: await x.json() }));
+  const gurt = (await hol('/api/material/artikel/900000011')).json.artikel;
+  const liste = (await hol('/api/material/ordner/900000002')).json.ordner.artikel;
+  const entwurf = (await hol('/api/material/artikel/900000012/pruefungen', 'POST', { art: 'periodisch' })).json.pruefung;
+  const fest = (await hol(`/api/material/pruefungen/${entwurf.id}/festschreiben`, 'POST', { ergebnis: 'einsatzbereit' })).json.pruefung;
+  const seil = (await hol('/api/material/artikel/900000012')).json.artikel;
+  return { gurt, proz: liste.find((a) => a.id === 900000011).lebensdauer_proz, nutzung: entwurf.nutzung, fest: fest.nutzung, seil };
+})()"""
+
+
+def _gegen_server(a, angaben):
+    """Die Rechnung des Servers (lebensdauer.rechnen) für einen Übungsartikel: Herstellung, festgeschriebene Prüfungen als
+    (Tag, Klasse), Herstellerlebensdauer 10 Jahre (tests/test_einfuehrung_katalog.py), Vorgabe 3–5x als Startklasse."""
+    from datetime import date
+    from app.material.services import erster_tag, lebensdauer
+    r = lebensdauer.rechnen(erster_tag(a["manufactured_on"]), None, [(date.fromisoformat(t), k) for t, k in angaben], 10,
+                            "3-5", jahre=JAHRE)
+    ld = a["lebensdauer"]
+    assert ld["berechnet"] == r["rechnung"] == a["retire_by"] and ld["herstellergrenze"] == r["nach_hersteller"], (ld, r)
+    assert abs(ld["verbraucht"] - r["verbraucht_heute"]) < 1e-9 and ld["grenze"] == r["grenze"], (ld, r)
+    assert [(z["von"], z["bis"], z["tage"], z["klasse"]) for z in ld["verlauf"]] == \
+        [(z["von"], z["bis"], z["tage"], z["klasse"]) for z in r["verlauf"]], (ld["verlauf"], r["verlauf"])
+    return r
+
+
+def test_lebensdauer():
+    """Lebensdauer nach Nutzung (Nachzug 30.11.2026, Schritt 41): Mit dem Testkatalog haben Gurt und Seil (textil, 10 Jahre)
+    eine Lebensdauer. Die Übung rechnet sie wie lebensdauer.rechnen – Herstellmonat der Übungsartikel, ihre früheren
+    Prüfungen mit „1–2x jährlich“, die Vorgabe 3–5x als Startklasse –, zeigt das Feld „Lebensdauer“ (artikel_json) und die
+    Prozente der Listen, belegt im Prüfformular die Vorgabe vor (formular_json) und schreibt sie beim Festschreiben fest.
+    Hat der neue Artikel eine Lebensdauer (Karabiner hier als „sonstiges“ mit 10 Jahren), ist die Herstellung Pflicht:
+    Der Ablauf „Artikel anlegen“ fragt sie ab. Alles in der Schicht der Übung – keine Anfrage erreicht den Server."""
+    if uebersprungen():
+        print("übersprungen – kein Chromium")
+        return
+    from test_einfuehrung_katalog import katalog_platzhalter
+    with Umgebung() as u:
+        katalog_platzhalter(u.app)
+        with u.app.test_request_context():
+            from app import einfuehrung
+            u.medien_frei = einfuehrung.katalog_bilder()
+        s = Seite(u, "pruefer", 1280, 900, False)
+        u.seiten.append(s)
+        try:
+            s.oeffnen(u.adresse("material", "pruefer"))
+            assert s.warte("window.S && S.einfuehrung && S.einfuehrung.zustand() && S.einfuehrung.zustand().bereit", 15)
+            vorher = pruefsumme(u)
+            r = s.js(LEBENSDAUER_JS)
+            assert pruefsumme(u) == vorher
+            s.sammeln()
+            assert not s.netz_befunde() and not s.fehler, (s.netz_befunde(), s.fehler)
+        finally:
+            s.schliessen()
+        with u.app.app_context():
+            g = r["gurt"]
+            alt = g["pruefungen"][0]["datum"]
+            rg = _gegen_server(g, [(alt, "1-2")])
+            assert g["lebensdauer"]["klasse"]["code"] == "1-2" and g["lebensdauer"]["klasse_quelle"] == "angabe", g["lebensdauer"]
+            assert g["lebensdauer"]["stand_pruefung"] == alt and r["proz"] == round(100 * rg["verbraucht_heute"]), r["proz"]
+            n = r["nutzung"]
+            assert n["wahl"] == "3-5" and n["vorbelegt"]["code"] == "3-5" and n["letzte"]["code"] == "1-2", n
+            assert n["zeitraum"]["ab"] == "pruefung" and set(n["vorschau"]) == set(JAHRE), n
+            se = r["seil"]
+            heute = se["last_inspected_on"]
+            rs = _gegen_server(se, [(se["pruefungen"][1]["datum"], "1-2"), (heute, "3-5")])
+            assert n["vorschau"]["3-5"]["ende"] == rs["rechnung"], (n["vorschau"], rs)
+            assert r["fest"]["klasse"] == "3-5" and r["fest"]["ende"] == rs["rechnung"], r["fest"]
+        # Der neue Artikel mit Lebensdauer: Herstellung Pflicht (bestand.HERSTELLUNG_PFLICHT) und ein Schritt dafür.
+        with u.app.app_context():
+            from app import db
+            db.execute("UPDATE mat_product SET material_kind = 'sonstiges', lifetime_years = 10, lifetime_source = 'Platzhalter' "
+                       "WHERE model = 'Karabiner'")
+        with u.app.test_request_context():
+            from app import einfuehrung
+            einfuehrung.katalog_vergessen()
+            assert einfuehrung.katalog_material()["produkte"]["helm"]["modell"] == "Karabiner"
+            u.medien_frei = einfuehrung.katalog_bilder()
+        texte = []
+        befunde, dauer = durchlauf(u, "materialwart", 1280, 900, False,
+                                   lambda seite, _z: texte.append(seite.js("(document.querySelector('.fuehrung-blase') || {}).innerText || ''")))
+        assert not befunde, befunde
+        assert any("Herstellung Pflicht" in t for t in texte), texte
+    print("Lebensdauer bestanden.")
+
+
 if __name__ == "__main__":
     test_statisch()
     test_durchlauf()
     test_durchlauf_katalog()
     test_systemnummer()
+    test_lebensdauer()
