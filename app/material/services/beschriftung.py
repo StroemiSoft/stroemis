@@ -13,7 +13,7 @@ den Melder bei seiner eigenen Meldung (journal_zeilen, maengel). Für alle ander
 der Melder kann die zugeordnete Person sein (Phase 3 · L1). Fotos stehen nie im PDF."""
 import json
 
-from ..models import ANHANGARTEN, ERGEBNISSE, MATERIALARTEN, ORDNERARTEN, PRUEFARTEN
+from ..models import ANHANGARTEN, ERGEBNISSE, MATERIALARTEN, NUTZUNGSKLASSEN, ORDNERARTEN, PRUEFARTEN
 from . import laenge_text
 from .protokoll import datum_text, zeit_text
 
@@ -100,6 +100,9 @@ FELD = {
     "effort": "Aufwand", "ki_lauf": "Recherche Nr.", "belegt": "vorbelegte Felder", "produkte": "Produkte",
     # Recherche im Produktdialog (22.11.2026, „Recherche übernommen“ nach „Anlegen“)
     "ausfuehrung": "Ausführung", "felder": "übernommene Felder",
+    # Lebensdauer nach Nutzung (Schritt 41): Angabe an der Prüfung, Startklasse am Ordner, Wertetabelle
+    "usage_class": "Nutzung", "usage_start_class": "Startklasse", "retire_by_calc": "Ablegedatum (Rechnung)",
+    "lifetime_consumed": "Lebensdauer verbraucht", "code": "Nutzungsklasse", "artikel": "Artikel",
 }
 AKTION = {
     "angelegt": "angelegt", "geaendert": "geändert", "geloescht": "gelöscht", "verschoben": "verschoben",
@@ -154,12 +157,16 @@ AKTION = {
     # Recherche per Claude API an einer Produktmeldung (21.11.2026)
     "recherche_gestartet": "Recherche gestartet", "recherche_beendet": "Recherche beendet",
     "recherche_uebernommen": "Recherche übernommen", "recherche_nachgeladen": "Recherche nachgeladen",
+    # Lebensdauer nach Nutzung (Schritt 41): „Lebensdauer neu berechnen“ an der Wertetabelle
+    "neu_berechnet": "Lebensdauer neu berechnet",
 }
 ENTITAET = {"item": "Artikel", "product": "Produkt", "document": "Dokument", "form": "Formular", "folder": "Ordner",
             "category": "Kategorie", "user": "Konto", "inspection": "Prüfung", "round": "Durchgang",
             "request": "Produktmeldung", "formular": "Prüfformular", "recherche": "Recherche (Claude API)",
             # Läufe ohne Meldung (Reiter „Recherche“ im Produktdialog, 22.11.2026) – Kennung des Laufs
-            "ki_lauf": "Recherche (Claude API)"}
+            "ki_lauf": "Recherche (Claude API)",
+            # Wertetabelle der Nutzungsklassen (Schritt 41) – Kennung = Position, 0 = die ganze Tabelle
+            "usage_class": "Nutzungsklasse"}
 # Wie PRUEFART_KURZ in material.js: im Journal kurz („periodisch“ statt „periodische Prüfung“).
 PRUEFART_KURZ = PRUEFARTEN
 SPERRZUSTAND = {"frei": "frei", "gesperrt": "gesperrt", "verloren": "verloren (gesperrt)", "ausgesondert": "ausgesondert"}
@@ -183,6 +190,10 @@ SET_WERTE = {"lock_cause": {"eigen": "eigener Grund", "set": "mit dem Set"},
 # Journal bleibt, wie es ist; nur die Beschriftung kennt beide Zahlen (ebenso material.js).
 STUFE_MATERIAL = {0: "kein Zugriff", 1: "Mitglied", 2: "Verwaltung", 3: "Verwaltung"}
 _VERWEISE = ("pruefung", "aussonderung", "basis", "empfehlung", "berichtigung", "berichtigt")
+# Nutzungsklassen (Schritt 41): Codes und Bezeichnungen stehen fest (Trigger mat_usage_class_fest) – wie NUTZUNG in
+# material.js.
+NUTZUNG = {code: label for code, label, _, _ in NUTZUNGSKLASSEN}
+_NUTZUNG_FELDER = ("usage_class", "usage_start_class", "code")
 
 
 def feld_name(feld, eintrag):
@@ -196,7 +207,8 @@ def feld_name(feld, eintrag):
 
 
 def _ist_datumsfeld(feld):
-    return feld.endswith("_on") or feld in ("valid_from", "retire_by", "retire_by_manual", "datum", "begonnen", "bis")
+    return feld.endswith("_on") or feld in ("valid_from", "retire_by", "retire_by_manual", "retire_by_calc", "datum",
+                                            "begonnen", "bis")
 
 
 def _listen_wert(x):
@@ -249,6 +261,10 @@ def wert_text(v, feld, verweise=None):
         return RECHT.get(v, str(v))
     if feld == "length_m" and isinstance(v, (int, float)) and not isinstance(v, bool):
         return laenge_text(v)
+    if feld in _NUTZUNG_FELDER:
+        return NUTZUNG.get(v, str(v))
+    if feld == "lifetime_consumed" and isinstance(v, (int, float)) and not isinstance(v, bool):
+        return f"{100 * v:.1f}".replace(".", ",") + " %"
     if _ist_datumsfeld(feld) and isinstance(v, str):
         return datum_text(v)
     if isinstance(v, dict):

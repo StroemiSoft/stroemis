@@ -7,7 +7,8 @@ gegeneinander (tests/test_material.py).
 Rangfolge (das Schwerste gewinnt):
   ausgesondert        lock_state = ausgesondert
   gesperrt            lock_state = gesperrt oder verloren
-  lebensdauer         retire_by liegt heute oder davor (nur textiles Material hat ein retire_by)
+  lebensdauer         retire_by liegt heute oder davor (nur Artikel mit Lebensdauer am Produkt haben ein retire_by –
+                      textil und „sonstiges“ mit Lebensdauer, gerechnet aus der Nutzung, lebensdauer.py)
   neu                 noch keine abgeschlossene Prüfung (last_inspected_on fehlt): Die Eingangsprüfung
                       steht aus – vorher ist nichts einsatzbereit, auch nicht mit Fälligkeit in der Zukunft
   ueberfaellig        next_due_on liegt vor heute – oder fehlt

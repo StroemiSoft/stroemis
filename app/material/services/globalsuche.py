@@ -129,8 +129,8 @@ def steckbrief(i, kategorien=None):
            "materialart": MATERIALARTEN.get(i["material_kind"], i["material_kind"]),
            "kategorie": kategorien[i["category_id"]], "vorschau": katalog.bild_url(i["image"], "thumb"),
            "hergestellt": i["manufactured_on"] or None,
-           # Das Lebensende folgt aus Herstelldatum und Katalog – nur bei textilem Material.
-           "lebensende": (i["retire_by"] or None) if i["material_kind"] == "textil" else None,
+           # Das Lebensende folgt aus Nutzung, Herstelldatum und Katalog – nur mit Lebensdauer am Produkt (Schritt 41).
+           "lebensende": i["retire_by"] or None,
            "gliederung": gliederung, "ordner": ordner, "sperre": SPERRE.get(i["lock_state"]),
            "demo": bool(i["demo"])}
     return out

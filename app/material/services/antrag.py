@@ -29,11 +29,11 @@ Journal zeigen offene Anträge wie bisher jedem, der den Artikel liest (ohne Beg
 
 Geprüft wird beim Antrag UND beim Bestätigen (der Stand kann sich geändert haben) – der GESAMTE neue Stand nach den
 Regeln des Anlegens (bestand.artikel_werte): Herstellung nicht in der Zukunft, nicht nach Kauf und Erstgebrauch, bei
-textil Pflicht, nie leer; Seriennummer nicht leer, keine STR-Nummer (außer der eigenen Systemnummer des Artikels,
+Produkten mit Lebensdauer Pflicht (textil, „sonstiges“ mit Lebensdauer seit Schritt 41), nie leer; Seriennummer nicht leer, keine STR-Nummer (außer der eigenen Systemnummer des Artikels,
 „systemnummer“: nummern.systemnummer – sie hängt an seiner Inventarnummer, steht schon im Antrag und wird erst mit der
 Bestätigung seine Seriennummer, serial_generated 1), je Produkt frei; Intervall nicht über der
-Herstellervorgabe; Lebensende nur textil und höchstens bis zur Rechnung aus Herstellung und Lebensdauer (Wunsch vom
-25.10.2026: auch wieder nach hinten); Produkt nicht mit offenem Prüfentwurf, nicht über die DEMO-Grenze. Beim Bestätigen muss der Artikel jeden alten Wert noch tragen,
+Herstellervorgabe; Lebensende nur mit Lebensdauer am Produkt und höchstens bis zur Rechnung (seit Schritt 41: aus
+Nutzung, Herstellung und Lebensdauer – lebensdauer.rechnung_fuer; Wunsch vom 25.10.2026: auch wieder nach hinten); Produkt nicht mit offenem Prüfentwurf, nicht über die DEMO-Grenze. Beim Bestätigen muss der Artikel jeden alten Wert noch tragen,
 sonst 409 – der Antrag lässt sich dann nur noch ablehnen. Bestätigt oder abgelehnt wird der ganze Sammelantrag, in einer
 Transaktion; der Trigger lässt genau die beantragten Änderungen zu und markiert jede Zeile als angewendet (applied_at).
 Folgen eines Produktwechsels: Lebensende nach dem neuen Produkt, die Länge fällt weg, wenn seine Kategorie keine
@@ -66,8 +66,8 @@ from ... import db
 from ...auth import _im_hintergrund
 from ..models import ANTRAGSFELDER, ANTRAGSSTATUS
 from . import Abgelehnt, akteur, datum, ganzzahl, kennung, monat_oder_datum, text, wahr
-from . import bestand, erinnerung, faelligkeit, journal, katalog, mailprotokoll, nummern, rechte, rueckruf
-from .interval import lebensende, wirksam
+from . import bestand, erinnerung, faelligkeit, journal, katalog, lebensdauer, mailprotokoll, nummern, rechte, rueckruf
+from .interval import wirksam
 
 BEGRUENDUNG_MAX = 1000
 MAX_EMPFAENGER = 10
@@ -95,7 +95,7 @@ LEBENSENDE_GESETZT = ("Das Lebensende {datum} ist am Artikel schon von Hand gese
 NICHT_ANGEWENDET = ("Der Antrag ließ sich nicht vollständig anwenden – bitte ablehnen; der Antragsteller kann neu "
                     "beantragen.")
 SERIE_BLEIBT = "Die Seriennummer lässt sich nicht entfernen – bitte die neue Nummer angeben."
-NUR_TEXTIL = "Ein Lebensende gibt es nur bei textilem Material."
+NUR_TEXTIL = "Ein Lebensende gibt es nur bei Produkten mit Lebensdauer (Herstellerangabe)."
 ENTFERNEN_ALT = ("Ein Herstelldatum lässt sich nicht mehr entfernen (Entscheidung vom 21.10.2026) – diesen älteren Antrag "
                  "kannst du nur noch ablehnen.")
 BEANTRAGEN_NICHT = "Beantragen dürfen Materialwarte und Prüfer dieses Artikels."
@@ -501,16 +501,17 @@ def _plan(item, wuensche):
         setzen["serial_generated"] = 1            # die Systemnummer ersetzt die Herstellernummer
     elif "serial_no" in wuensche and item["serial_generated"]:
         setzen["serial_generated"] = 0            # eine echte Herstellernummer ersetzt die vergebene
-    # Lebensende (nur textil): Rechnung aus Herstellung und Lebensdauer; ein von Hand gesetztes gilt, solange es früher
-    # liegt. Beantragt wird ein Datum bis höchstens zur Rechnung – vorziehen oder ein vorgezogenes wieder nach hinten
-    # (Wunsch vom 25.10.2026). Genau die Rechnung heißt: nicht mehr von Hand gesetzt (retire_by_manual leer, es folgt
-    # wieder Herstellung und Katalog). Textiles Material hat immer Herstellung und Lebensdauer (Pflicht, CHECK).
-    textil = p["material_kind"] == "textil"
+    # Lebensende (nur mit Lebensdauer am Produkt, lebensdauer.hat_lebensdauer): die Rechnung aus Nutzung, Herstellung und
+    # Lebensdauer (Schritt 41); ein von Hand gesetztes gilt, solange es früher liegt. Beantragt wird ein Datum bis
+    # höchstens zur Rechnung – vorziehen oder ein vorgezogenes wieder nach hinten (Wunsch vom 25.10.2026). Genau die
+    # Rechnung heißt: nicht mehr von Hand gesetzt (retire_by_manual leer, es folgt wieder der Rechnung). Ohne Herstelldatum
+    # (ein „sonstiges“-Artikel von vor Schritt 41) gibt es keine Rechnung – dann nur ein von Hand gesetztes Datum.
+    textil = lebensdauer.hat_lebensdauer(p)
     manuell = item["retire_by_manual"]
     if "retire_by" in wuensche:
         if not textil:
             raise Abgelehnt(NUR_TEXTIL)
-        rechnung = lebensende(w["manufactured_on"], p["lifetime_years"])
+        rechnung = lebensdauer.rechnung_fuer(item, p, w)
         wunsch = wuensche["retire_by"]
         if rechnung and wunsch > rechnung:
             raise Abgelehnt(f"Das Lebensende lässt sich höchstens bis zur Rechnung aus Herstellung und Lebensdauer "
@@ -523,14 +524,14 @@ def _plan(item, wuensche):
             # Sicherheit, Befund 3) oder eine andere Änderung das Lebensende schon dahin bringt.
             raise Abgelehnt(LEBENSENDE_GESETZT.format(datum=wert_text("retire_by", manuell)) if manuell
                             else LEBENSENDE_SCHON)
-    if textil and {"retire_by", "product_id", "manufactured_on"} & set(wuensche):
-        ende = bestand._lebensende_wirksam(lebensende(w["manufactured_on"], p["lifetime_years"]), manuell)
+    if textil and {"retire_by", "product_id", "manufactured_on", "first_use_on"} & set(wuensche):
+        ende = bestand._lebensende_wirksam(lebensdauer.rechnung_fuer(item, p, w), manuell)
         if ende != item["retire_by"]:
             setzen["retire_by"] = ende
         if manuell != item["retire_by_manual"]:
             setzen["retire_by_manual"] = manuell
     elif not textil and "product_id" in wuensche:
-        # Zu einem nicht textilen Produkt: kein Lebensende mehr (wie bestand.artikel_aendern).
+        # Zu einem Produkt ohne Lebensdauer: kein Lebensende mehr (wie bestand.artikel_aendern).
         for spalte in ("retire_by", "retire_by_manual"):
             if item[spalte] is not None:
                 setzen[spalte] = None
@@ -704,6 +705,8 @@ def bestaetigen(aid, d):
         journal.eintragen("item", item["id"], "antrag_bestaetigt", vorher, nachher)
         # Ein kürzeres Intervall oder ein anderes Produkt zieht die Fälligkeit nach (eigener Eintrag, wie beim Bearbeiten).
         faelligkeit.kappen("i.id = ?", (item["id"],), zusatz={"antrag": kid})
+        # Die Zwischenstände der Lebensdauer (retire_by setzt der Antrag schon selbst, der Trigger verlangt es so).
+        lebensdauer.nachziehen("i.id = ?", (item["id"],), grund=f"Antrag Nr. {kid}")
     _antragsteller_benachrichtigen(kid)
     return kid
 

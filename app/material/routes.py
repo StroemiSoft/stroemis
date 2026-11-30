@@ -1431,3 +1431,4 @@ from . import routes_antrag  # noqa: E402,F401
 from . import routes_mailfehler  # noqa: E402,F401
 from . import routes_bericht  # noqa: E402,F401
 from . import routes_recherche  # noqa: E402,F401
+from . import routes_lebensdauer  # noqa: E402,F401

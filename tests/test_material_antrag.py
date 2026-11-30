@@ -30,7 +30,7 @@ from test_material import (H, abschluss, gliederung, katalog_grund, make_app, ne
                            pruef_formulare, punkte_von, starten, umgebung, mails_abfangen, mails_zurueck)
 from test_material_erinnerung import umwelt  # noqa: E402
 from test_material_trennung import (bis_schritt, endversion, objekte_weg_37, spalten_vor_37, trigger_38,  # noqa: E402
-                                    trigger_39)
+                                    trigger_39, trigger_41)
 
 # Eine KOPIE einer Datenbank auf Stand 7 für den Pfad 7 → 15 – nur, wenn angegeben; die Quelle bleibt unberührt.
 KOPIE_STAND_7 = os.environ.get("MATERIAL_KOPIE_STAND_7") or ""
@@ -1501,7 +1501,7 @@ def test_migration_17():
         # Zähler), ohne die aus 35/36; 39: Untergruppe der Befundzeilen.
         neu_26, weg_26 = trigger_26()
         erwartet = ((set(t16) | TRIGGER_17 | TRIGGER_19 | trigger_21() | TRIGGER_23 | trigger_25() | neu_26 | trigger_27()
-                     | trigger_30() | trigger_31() | trigger_32() | trigger_35() | trigger_36() | trigger_38()[0] | trigger_39()) - weg_26
+                     | trigger_30() | trigger_31() | trigger_32() | trigger_35() | trigger_36() | trigger_38()[0] | trigger_39() | trigger_41()) - weg_26
                     - objekte_weg_37() - trigger_38()[1])
         assert v17 == endversion() and set(t17) == erwartet, set(t17) ^ erwartet
         assert t17["mat_item_stammdaten_fest"] != t16["mat_item_stammdaten_fest"]

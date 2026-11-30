@@ -196,6 +196,14 @@ ZIELE = {
     "sonstiges": dict(regal_hardware=2, reserve=2, gw1=1, gw2=1, mtw1=1, mtw2=1),
 }
 ZIELE_KLEIN = {"lager": 3, "mtw": 2}
+# Lebensdauer nach Nutzung (Schritt 41): Startklassen je Ordner (Nutzung für Zeit ohne Angabe – im Beispielbestand nur bis zur
+# Eingangsprüfung, denn jede Prüfung nennt eine) und die Nutzung je Prüfung nach einem Profil je Bereich: in etwa 70 % die
+# Klasse des Bereichs, in 20 % eine Nachbarklasse, in 10 % „nicht bekannt“. Erfundene Bestandsangaben (DEMO), keine Fachdaten.
+# Die Nachbarstadt hat keine Startklasse (dort gilt „nicht bekannt“), die persönliche Ausrüstung ebenso.
+STARTKLASSEN = {GROSS: {"lager": "1-2", "reserve": "ohne", "fahrzeuge": "3-5", "gruppen": "bis10"}, KLEIN: {}}
+NUTZUNG_PROFIL = {"lager": "1-2", "gw1": "3-5", "gw2": "3-5", "mtw1": "3-5", "mtw2": "3-5", "boot": "3-5",
+                  "gruppen": "bis10", "persoenlich": "3-5", "mtw": "3-5"}
+NUTZUNG_REIHE = ("ohne", "1-2", "3-5", "bis10")
 # So viel passt in einen Rucksack oder eine Tasche – ist sie voll, kommt der Artikel in einen anderen passenden Ordner.
 FASSUNG = {"sr1": 18, "sr2": 18, "sr3": 18, "fzt": 10, "rt": 12}
 # Persönliche Ausrüstung je Einsatzkraft (nur Typen, die der Katalog hat) – sie ist von Anfang an da (kein Nachkauf ohne
@@ -664,7 +672,7 @@ class Beispielbestand:
         Bestandteil-Liste und mit Prüfintervall – je mit Typ, Intervall, Lebensdauer (nur textil), Länge und aktivem Formular.
         Liefert (verwendbar, ausgelassen mit Grund)."""
         from app import db
-        from app.material.services import katalog
+        from app.material.services import katalog, lebensdauer
         from app.material.services.interval import herstellerseite
         raus = katalog.demo_kategorien()
         gut, ausgelassen = [], []
@@ -684,9 +692,12 @@ class Beispielbestand:
                 continue
             typ = typ_fuer([k["name"] for k in katalog.kategorie_pfad(p["category_id"])])
             f = katalog.formular_fuer_produkt(p["id"])
+            # „textil“ heißt hier: mit Lebensdauer am Produkt (seit Schritt 41 auch „sonstiges“ mit Lebensdauer) – dort ist
+            # die Herstellung Pflicht.
+            mit = lebensdauer.hat_lebensdauer(p)
             gut.append({"id": p["id"], "name": name, "monate": monate, "typ": typ,
-                        "lebensdauer": p["lifetime_years"] if p["material_kind"] == "textil" else None,
-                        "textil": p["material_kind"] == "textil", "laenge": katalog.laenge_wirksam(p["category_id"]),
+                        "lebensdauer": p["lifetime_years"] if mit else None,
+                        "textil": mit, "laenge": katalog.laenge_wirksam(p["category_id"]),
                         "formular": bool(f)})
         return gut, ausgelassen
 
@@ -772,7 +783,8 @@ class Beispielbestand:
                                                "(scripts/material_beispielbestand.py)."}, demo=True)
             for schluessel, oname, art, oben in ORDNER[kurz]:
                 gl["ordner"][schluessel] = bestand.ordner_anlegen(
-                    {"name": oname, "kind": art, "parent_id": gl["ordner"][oben] if oben else gl["id"]}, demo=True)
+                    {"name": oname, "kind": art, "parent_id": gl["ordner"][oben] if oben else gl["id"],
+                     "usage_start_class": STARTKLASSEN[kurz].get(schluessel)}, demo=True)
         self.gl[kurz] = gl
 
     def _personen_zahl(self):
@@ -1116,7 +1128,8 @@ class Beispielbestand:
         ende = self._tag(von, self.h - timedelta(days=5))
         herstellung = plus_jahre(ende.replace(day=1), -jahre)
         kauf = min(plus_monate(herstellung, self.rnd.randint(1, 8)), a["erfasst"])
-        a.update(manufactured_on=herstellung.strftime("%Y-%m"), purchased_on=kauf.isoformat(), first_use_on=None)
+        a.update(manufactured_on=herstellung.strftime("%Y-%m"), purchased_on=kauf.isoformat(), first_use_on=None,
+                 lebensende=True)
 
     def _tag(self, von, bis):
         if bis <= von:
@@ -1264,16 +1277,23 @@ class Beispielbestand:
         from app.material.services import pruefung
         pruefer = pruefer or self._pruefer_fuer(a)
 
+        aus = {"ergebnis": ergebnis, "mangel": mangel}
+
         def tun(fotos):
             pid, _ = pruefung.starten(a["iid"], pruefer, art, durchgang_id)
-            self.befunde(pid, pruefer, mangel, fotos)
+            self.befunde(pid, pruefer, aus["mangel"], fotos)
             if not abschliessen:
                 return pid
+            # Nutzung seit der letzten Prüfung (Schritt 41, Pflicht bei Produkten mit Lebensdauer): Ist das Lebensende mit
+            # ihr am Prüftag erreicht, wird aus „einsatzbereit“ die Empfehlung, auszusondern (wie in der Oberfläche).
+            if self._nutzung(a, pid, pruefer) and aus["ergebnis"] == "einsatzbereit":
+                aus.update(ergebnis="aussondern", mangel="lebensdauer")
+            erg, mg = aus["ergebnis"], aus["mangel"]
             # Seit Schritt 28 sondern Prüfer nicht aus: Die Prüfung empfiehlt es, der Materialwart folgt (unten).
-            d = {"ergebnis": "aussondern_empfohlen" if ergebnis == "aussondern" else ergebnis, "bemerkung": HINWEIS}
-            if ergebnis == "aussondern" and mangel in (None, "lebensdauer"):
+            d = {"ergebnis": "aussondern_empfohlen" if erg == "aussondern" else erg, "bemerkung": HINWEIS}
+            if erg == "aussondern" and mg in (None, "lebensdauer"):
                 d["grund"] = f"Lebensdauer erreicht ({HINWEIS})"
-            elif ergebnis != "einsatzbereit":
+            elif erg != "einsatzbereit":
                 d["grund"] = HINWEIS
             pruefung.abschliessen(pid, d, pruefer)
             return pid
@@ -1281,6 +1301,7 @@ class Beispielbestand:
         pid = self._versuch(f"Prüfung {a['produkt']['name']} ({art or 'Vorschlag'})", tun)
         if not pid or not abschliessen:
             return pid
+        ergebnis, mangel = aus["ergebnis"], aus["mangel"]
         self.zahl["pruefungen"] += 1
         tag = self.uhr.tag()
         if ergebnis == "instandsetzen":
@@ -1297,6 +1318,33 @@ class Beispielbestand:
             self._ereignis(plus_monate(tag, a["produkt"]["monate"]) - timedelta(days=self.rnd.randint(3, 20)), 2,
                            "pruefen", (a, None))
         return pid
+
+    def _nutzung(self, a, pid, pruefer):
+        """Die Nutzung am Entwurf nach dem Profil des Bereichs (NUTZUNG_PROFIL; die Reserve „ohne Benutzung“, Artikel mit
+        geplantem Lebensende in der Geschichte ebenso – dann trifft es die Herstellergrenze wie geplant). Liefert, ob das
+        Lebensende mit ihr am Prüftag erreicht ist. Ohne Lebensdauer am Produkt: nichts (False)."""
+        from app.material.services import bestand, katalog, lebensdauer, pruefung
+        item = bestand.artikel(a["iid"])
+        produkt = katalog.produkt(item["product_id"])
+        if not lebensdauer.hat_lebensdauer(produkt):
+            return False
+        basis = "ohne" if a.get("lebensende") or a.get("ordner_jetzt", a["ordner"]) == "reserve" else \
+            NUTZUNG_PROFIL.get(a["bereich"], "1-2")
+        x = self.rnd.random()
+        if a.get("lebensende") or x < 0.7:
+            klasse = basis
+        elif x < 0.9:
+            k = NUTZUNG_REIHE.index(basis)
+            klasse = NUTZUNG_REIHE[min(len(NUTZUNG_REIHE) - 1, k + 1) if k == 0 or self.rnd.random() < 0.5 else k - 1]
+        else:
+            klasse = "unbekannt"
+        pruefung.kopf_setzen(pid, {"nutzung": klasse}, pruefer)
+        tag = self.uhr.tag().isoformat()
+        r = lebensdauer.stand(item, produkt, extra=(tag, klasse))
+        if r.get("fehlt"):
+            return False
+        ende = lebensdauer.wirksam(r["rechnung"], item["retire_by_manual"])
+        return bool(ende and ende <= tag)
 
     def befunde(self, pid, pruefer, mangel, fotos):
         """Die Prüfpunkte aus dem Katalog: Ja/Nein und Zahlen mit Sollwert stehen schon auf ihrem Soll. Ein Pflichtpunkt,

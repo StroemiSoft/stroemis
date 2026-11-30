@@ -189,7 +189,7 @@ def artikel_csv(fid):
             baum.get(r["origin_folder_id"], ohne)["pfad"] if r["origin_folder_id"] else "",
             datum_text(r["last_inspected_on"]), datum_text(r["next_due_on"]), intervall,
             datum_text(r["manufactured_on"]), datum_text(r["purchased_on"]), datum_text(r["first_use_on"]),
-            datum_text(r["retire_by"]) if r["material_kind"] == "textil" else "",
+            datum_text(r["retire_by"]),               # nur Artikel mit Lebensdauer am Produkt tragen eins (Schritt 41)
             laenge_text(r["length_m"], einheit=False), r["notes"], r["entwurf_pruefer"],
             ((r["zugeordnet_name"] or "").strip() or "(ohne Namen)") if r["assigned_user_id"] else "",
             "ja" if r["artikel_demo"] else "nein"])

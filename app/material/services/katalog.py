@@ -34,7 +34,7 @@ from ...images import ALLOWED_EXT, delete_photo_files, store_upload
 from ..models import DEMO_KATEGORIEN, DOKUMENTARTEN, EDITOREN, MATERIALARTEN, geltend_je_produkt
 from . import Abgelehnt, akteur, auswahl, datum, ganzzahl, heute, kennung, text, wahr
 from . import faelligkeit, journal
-from .interval import herstellerseite, lebensende
+from .interval import herstellerseite
 
 FORMULAR_BENUTZT = ("Diese Formularversion wurde schon für Prüfungen benutzt und bleibt deshalb unverändert. "
                     "Lege eine neue Version an.")
@@ -630,24 +630,15 @@ def produkt_aendern(pid, d, importiert=False):
         journal.aenderung("product", pid, alt, w)
         if (w["interval_months"], w["category_id"]) != (alt["interval_months"], alt["category_id"]):
             faelligkeit.kappen("i.product_id = ?", (pid,))
-        # Ein festgeschriebenes Lebensende (retire_by) gibt es nur bei textilem Material.
-        if w["lifetime_years"] != alt["lifetime_years"] and w["material_kind"] == "textil":
-            lebensende_nachziehen(pid, alt["lifetime_years"], w["lifetime_years"])
+        # Ändert sich die Lebensdauer (etwa eine korrigierte Herstellerangabe, auch beim Katalogimport; bei „sonstiges“
+        # auch leer ↔ Wert), ziehen die Artikel mit (lebensdauer.nachziehen): Ein am Artikel vorgezogenes Datum
+        # (retire_by_manual) gilt weiter, solange es früher liegt – vorgezogen bleibt vorgezogen, auch nach einer
+        # Korrektur hin und zurück; ohne Lebensdauer ist retire_by leer, retire_by_manual bleibt gespeichert. Ausgesonderte
+        # Artikel bleiben, wie sie sind. Jede Änderung steht im Journal des Artikels („lebensende“).
+        if w["lifetime_years"] != alt["lifetime_years"]:
+            from . import lebensdauer
+            lebensdauer.nachziehen("i.product_id = ?", (pid,), grund=lebensdauer.GRUND_PRODUKT)
     return pid
-
-
-def lebensende_nachziehen(pid, alt_jahre, neu_jahre):
-    """Ändert sich die Lebensdauer eines textilen Produkts (etwa eine korrigierte Herstellerangabe),
-    ziehen die Artikel mit. Ein am Artikel vorgezogenes Datum (retire_by_manual) gilt weiter, solange es
-    früher liegt – vorgezogen bleibt vorgezogen, auch nach einer Korrektur hin und zurück. Ausgesonderte
-    Artikel bleiben, wie sie sind. Jede Änderung steht im Journal des Artikels."""
-    for i in db.query("SELECT id, manufactured_on, retire_by, retire_by_manual FROM mat_item "
-                      "WHERE product_id = ? AND lock_state <> 'ausgesondert'", (pid,)):
-        rechnung = lebensende(i["manufactured_on"], neu_jahre)
-        neu = min(rechnung, i["retire_by_manual"]) if rechnung and i["retire_by_manual"] else rechnung
-        if neu != i["retire_by"]:
-            db.execute("UPDATE mat_item SET retire_by = ?, updated_at = ? WHERE id = ?", (neu, db.now(), i["id"]))
-            journal.eintragen("item", i["id"], "lebensende", {"retire_by": i["retire_by"]}, {"retire_by": neu})
 
 
 def produkt_loeschen(pid):

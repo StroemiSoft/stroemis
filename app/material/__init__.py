@@ -30,7 +30,7 @@ Aufbau:
                  Bestandteil-Liste eines Produkts) und seit Schritt 25 teilnummern (Seriennummern der Bestandteile);
                  seit 23.10.2026 zuruecksetzen (das Modul auf dev sichern und frisch anlegen), seit 24.10.2026
                  importauftrag (Katalogimport im Hintergrund), seit 08.11.2026 bestand_leeren (nur den Bestand auf
-                 dev sichern und leeren)
+                 dev sichern und leeren), seit Schritt 41 lebensdauer (Nutzungserfassung und Lebensdauerrechnung)
   templates/, static/   Seite und Oberfläche (material.js, material.css)
 """
 from .. import db
@@ -74,16 +74,22 @@ def _dokumente_zusammenfuehren(conn):
     beim_start(conn)
 
 
+def _lebensdauer_nachrechnen(conn):
+    from .services.lebensdauer import beim_start
+    beim_start(conn)
+
+
 # Was beim Start nach dem Kernschema läuft, in dieser Reihenfolge (schema_anmelden) – auch nach „flask material
 # dev-zuruecksetzen“ (services/zuruecksetzen.py), damit das frisch angelegte Modul so dasteht wie nach einem Start, und
 # nach „dev-bestand-leeren“ (services/bestand_leeren.py).
-START_SCHRITTE = (models.migrieren, _dokumente_zusammenfuehren, _suchprotokoll_aufraeumen, _erinnerungslog_aufraeumen,
-                  _mailfehler_aufraeumen, _nacharbeit_aufraeumen, _verwaiste_protokolle, _bilder_reparieren)
+START_SCHRITTE = (models.migrieren, _lebensdauer_nachrechnen, _dokumente_zusammenfuehren, _suchprotokoll_aufraeumen,
+                  _erinnerungslog_aufraeumen, _mailfehler_aufraeumen, _nacharbeit_aufraeumen, _verwaiste_protokolle,
+                  _bilder_reparieren)
 
 
 def schema_anmelden():
-    """Die Migration dieses Moduls beim Start mitlaufen lassen (db.init_db ruft sie auf) – gleich danach den Altbestand
-    der Herstellerdokumente einmal je Inhalt zusammenführen (Schritt 18, Kennzeichen in mat_meta), dann das Protokoll der
+    """Die Migration dieses Moduls beim Start mitlaufen lassen (db.init_db ruft sie auf) – gleich danach einmal die
+    Lebensdauer des Bestands nach Schritt 41 nachrechnen (Merker in mat_meta), den Altbestand der Herstellerdokumente einmal je Inhalt zusammenführen (Schritt 18, Kennzeichen in mat_meta), dann das Protokoll der
     globalen Suche, das Erinnerungslog, das Mailfehler-Protokoll und die offene Nacharbeit aus Bestandsimporten auf ihre
     Frist kürzen (auch wenn der Tageslauf steht), die Protokolldateien mit der Datenbank abgleichen und durchsichtige
     Bilder einmalig reparieren."""
