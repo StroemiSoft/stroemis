@@ -86,8 +86,10 @@ def test_klappknopf_markup():
     assert 'b.setAttribute("aria-label", `${seite.title} ${zu ? "aufklappen" : "zuklappen"}`);' in baum
     pub = lies("app/static/js/public.js")
     assert "const KLAPPZEICHEN = '<svg viewBox=\"0 0 16 16\" aria-hidden=\"true\" focusable=\"false\">" in pub
-    assert '<span class="tg">${kids(r.id).length ? KLAPPZEICHEN : ""}</span>' in pub
-    assert pub.count('<span class="baum-titel">') == 2
+    # Seit dem 30.11.2026 klappt auch der Baum des Lesemodus – Knopf, Zustand und Namen wie im internen Baum.
+    assert '<button class="tg" type="button" ${tg}>${sub ? KLAPPZEICHEN : ""}</button>' in pub
+    assert 'b.setAttribute("aria-expanded", String(!jetztZu));' in pub
+    assert pub.count('<span class="baum-titel">') == 1
 
 
 def test_css_regeln():

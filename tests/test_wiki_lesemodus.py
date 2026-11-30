@@ -164,6 +164,18 @@ def test_lesen():
         # Unter einer internen Elternseite: der Baum nennt nur die Seite selbst.
         baum = leser.get(f"/api/public/pages/{oeff['unter_intern']['slug']}").json["tree"]
         assert [t["title"] for t in baum] == ["Platzhalter Unter Intern"] and baum[0]["parent_id"] is None
+        # Der ganze Seitenbaum des Lesemodus (Wunsch vom 30.11.2026): alle freigegebenen Seiten, die Elternseite nur, wenn
+        # auch sie freigegeben ist – die Seite unter der internen steht oben, deren Kennung bleibt verborgen.
+        a, b = leser.get("/api/public/tree"), anon.get("/api/public/tree")
+        assert a.status_code == 200 and b.status_code == 401
+        seiten = {x["title"]: x for x in a.json["pages"]}
+        assert set(seiten) == {x["title"] for x in oeff.values()}, sorted(seiten)
+        assert seiten["Platzhalter Kind"]["parent_id"] == oeff["abschnitt"]["id"]
+        assert seiten["Platzhalter Enkel"]["parent_id"] == oeff["kind"]["id"]
+        assert seiten["Platzhalter Unter Intern"]["parent_id"] is None and seiten["Platzhalter Abschnitt"]["parent_id"] is None
+        assert all(set(x) == {"id", "title", "slug", "icon", "parent_id"} for x in a.json["pages"])
+        ohne_merkmal(a, w["merkmale"], "/api/public/tree")
+        assert str(nicht["intern"]["id"]) not in {str(x["parent_id"]) for x in a.json["pages"]}
 
         # Nicht freigegeben, beschränkt, beschränkt trotz Freigabe, im Papierkorb, unbekannt: gleich lautend 404.
         texte = set()
@@ -185,6 +197,45 @@ def test_lesen():
             r = leser.get(pfad)
             assert r.status_code == 403 and r.json["error"] == KEIN_ZUGANG, pfad
     print("Lesen bestanden.")
+
+
+def test_baum_im_browser():
+    """Wunsch des Nutzers vom 30.11.2026: Der Seitenbaum des Lesemodus klappt auf und zu wie der interne – alle
+    freigegebenen Seiten, oben offen, darunter zu, der Weg zur offenen Seite offen (Chromium; ohne übersprungen)."""
+    from einfuehrung_browser import Umgebung, uebersprungen
+    if uebersprungen():
+        print("übersprungen – kein Chromium")
+        return
+    with Umgebung() as u:
+        def seite(titel, parent=None):
+            r = u.adm.post("/api/wiki/pages", json={"title": titel, "content": titel, "parent_id": parent})
+            assert r.status_code == 201, r.json
+            return r.json["page"]
+        ab = seite("Platzhalter Abschnitt")
+        assert u.adm.put(f"/api/wiki/pages/{ab['id']}/share", json={"is_public": True, "public_children": True}).status_code == 200
+        kind = seite("Platzhalter Kind", ab["id"])
+        enkel = seite("Platzhalter Enkel", kind["id"])
+        s = u.seite("pruefer", 1280, 900)                   # Material-Prüfer ohne Stufe im Wiki: Lesemodus
+        try:
+            s.oeffnen("/stroemipedia", warten=1.0)
+            assert s.warte("!!document.querySelector('#tree button.tg[aria-expanded]')", sek=15), "Klappzeichen fehlt"
+            sichtbar = "[...document.querySelectorAll('#tree a')].filter((a) => a.offsetParent).map((a) => a.textContent.trim())"
+            # Oben offen, darunter zu: der Abschnitt mit seinem Kind, der Enkel noch verborgen.
+            assert s.js(sichtbar) == ["Platzhalter Abschnitt", "Platzhalter Kind"], s.js(sichtbar)
+            knopf = f"#tree li[data-id=\"{kind['id']}\"] > .row > button.tg"
+            assert s.js(f"document.querySelector('{knopf}').getAttribute('aria-expanded')") == "false"
+            assert s.klick(knopf) is None
+            assert s.js(sichtbar) == ["Platzhalter Abschnitt", "Platzhalter Kind", "Platzhalter Enkel"], s.js(sichtbar)
+            assert s.js(f"document.querySelector('{knopf}').getAttribute('aria-label')") == "Platzhalter Kind zuklappen"
+            # Der Weg zur offenen Seite ist offen, die Seite markiert – auch direkt aufgerufen.
+            s.oeffnen(f"/stroemipedia/{enkel['slug']}", warten=1.0)
+            assert s.warte("!!document.querySelector('#tree a.active')", sek=15)
+            assert s.js("document.querySelector('#tree a.active').textContent.trim()") == "Platzhalter Enkel"
+            fehler = [f for f in s.b.fehler() if "favicon" not in f]
+            assert not fehler, fehler
+        finally:
+            s.schliessen()
+    print("Baum im Browser bestanden.")
 
 
 def test_suche_und_baum():
@@ -380,6 +431,7 @@ def test_keine_post():
 if __name__ == "__main__":
     test_lesen()
     test_suche_und_baum()
+    test_baum_im_browser()
     test_rundum()
     test_unveraendert()
     test_keine_post()

@@ -68,17 +68,47 @@
     show(slugAusPfad());
   });
 
-  /* Klappzeichen wie im Seitenbaum der internen Strömipedia (wiki.js): ein gezeichneter Winkel, hier immer aufgeklappt
-     (nach unten gedreht, app.css) – der öffentliche Baum klappt nicht. */
+  /* Seitenbaum des Lesers (Wunsch des Nutzers vom 30.11.2026: „Der Baum sollte für Personen ohne Mitgliedsrechte
+     trotzdem die Ansicht mit ausklappen etc. haben“) – vorher zeigte die Übersicht nur die Einstiegsseiten und jede Seite
+     nur ihren eigenen Abschnitt, immer ganz offen. Jetzt stehen alle freigegebenen Seiten da (/api/public/tree), wie im
+     Seitenbaum der internen Strömipedia (wiki.js branch/renderTree): Klappzeichen als Knopf (gezeichneter Winkel, beim
+     Aufklappen nach unten gedreht, app.css), die oberste Ebene offen, darunter zu, der Weg zur offenen Seite immer offen;
+     was man auf- oder zuklappt, bleibt beim Blättern so (zu: id zugeklappt, -id aufgeklappt – wie state.collapsed). */
   const KLAPPZEICHEN = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 3.5L10.5 8 6 12.5"/></svg>';
+  let alleSeiten = null;
+  const zu = new Set();
+  async function baumSeiten() {
+    if (!alleSeiten) {
+      try { alleSeiten = (await get("/api/public/tree")).pages; } catch (e) { return []; }
+    }
+    return alleSeiten;
+  }
   function tree(rows, current) {
-    const kids = (pid) => rows.filter((r) => (r.parent_id || null) === pid);
-    const branch = (pid) => {
-      const k = kids(pid);
-      return k.length ? `<ul>${k.map((r) => `<li class="${kids(r.id).length ? "" : "leaf"}"><div class="row"><span class="tg">${kids(r.id).length ? KLAPPZEICHEN : ""}</span><a href="${prefix}${esc(r.slug)}" class="${r.slug === current ? "active" : ""}"><span class="baum-titel">${esc(r.title)}</span></a></div>${branch(r.id)}</li>`).join("")}</ul>` : "";
+    const kinder = new Map(), byId = new Map(rows.map((r) => [r.id, r]));
+    rows.forEach((r) => { const pid = r.parent_id || null; if (!kinder.has(pid)) kinder.set(pid, []); kinder.get(pid).push(r); });
+    // Der Weg zur offenen Seite (ihre Vorfahren) bleibt offen.
+    const weg = new Set();
+    let c = rows.find((r) => r.slug === current);
+    for (let p = c && c.parent_id ? byId.get(c.parent_id) : null; p && !weg.has(p.id); p = p.parent_id ? byId.get(p.parent_id) : null) weg.add(p.id);
+    const branch = (pid, tiefe) => {
+      const k = kinder.get(pid) || [];
+      return k.length ? `<ul>${k.map((r) => {
+        const sub = branch(r.id, tiefe + 1);
+        const geschlossen = sub && !weg.has(r.id) && (zu.has(r.id) || (tiefe >= 1 && !zu.has(-r.id)));
+        const tg = sub ? `aria-label="${esc(r.title)} ${geschlossen ? "aufklappen" : "zuklappen"}" aria-expanded="${!geschlossen}"`
+          : 'aria-hidden="true" tabindex="-1"';
+        return `<li class="${sub ? "" : "leaf"}${geschlossen ? " collapsed" : ""}" data-id="${r.id}"><div class="row"><button class="tg" type="button" ${tg}>${sub ? KLAPPZEICHEN : ""}</button><a href="${prefix}${esc(r.slug)}" title="${esc(r.title)}" class="${r.slug === current ? "active" : ""}">${r.icon ? `<span class="tree-icon" aria-hidden="true">${esc(r.icon)}</span>` : ""}<span class="baum-titel">${esc(r.title)}</span></a></div>${sub}</li>`;
+      }).join("")}</ul>` : "";
     };
-    // Die Wurzel des freigegebenen Abschnitts hat parent_id null
-    treeEl.innerHTML = branch(null);
+    treeEl.innerHTML = branch(null, 0);
+    treeEl.querySelectorAll("button.tg[aria-expanded]").forEach((b) => b.addEventListener("click", () => {
+      const li = b.closest("li"), id = +li.dataset.id;
+      const jetztZu = li.classList.toggle("collapsed");
+      if (jetztZu) { zu.add(id); zu.delete(-id); } else { zu.delete(id); zu.add(-id); }
+      const seite = byId.get(id);
+      b.setAttribute("aria-expanded", String(!jetztZu));
+      if (seite) b.setAttribute("aria-label", `${seite.title} ${jetztZu ? "aufklappen" : "zuklappen"}`);
+    }));
     wire(treeEl);
   }
 
@@ -100,18 +130,18 @@
       if (stopSpy) { stopSpy(); stopSpy = null; }
       document.title = "Seite nicht gefunden – Strömipedia – strömis.de";
       treeEl.querySelectorAll("a.active").forEach((a) => a.classList.remove("active"));
-      // Direkt aufgerufen stand der Baum sonst leer da: dann die Einstiegsseiten wie auf der Übersicht. Nach dem
-      // Laden noch einmal nachsehen – ist inzwischen eine andere Seite offen, hat sie ihren eigenen Baum gezeichnet.
+      // Direkt aufgerufen stand der Baum sonst leer da: dann der ganze Baum ohne offene Seite. Nach dem Laden noch
+      // einmal nachsehen – ist inzwischen eine andere Seite offen, hat sie den Baum schon gezeichnet.
       if (lesemodus && !treeEl.children.length) {
-        const pages = await einstiegsseiten();
-        if (!treeEl.children.length) indexBaum(pages);
+        const rows = await baumSeiten();
+        if (!treeEl.children.length) tree(rows, null);
       }
       return;
     }
     const p = d.page;
     if (p.slug !== slug) history.replaceState({ slug: p.slug }, "", prefix + p.slug);
     document.title = `${p.title} – Strömipedia – strömis.de`;
-    tree(d.tree, p.slug);
+    tree(await baumSeiten(), p.slug);
     const html = MD.render(p.content);
     // Derselbe Aufbau wie im angemeldeten Wiki: klebende Pfadzeile, Titel, Autorzeile –
     // vorher stand der Titel in der klebenden Leiste und darunter zwei dicke Linien.
@@ -140,15 +170,10 @@
     try { return (await get("/api/public/index")).pages; } catch (e) { return []; }
   }
 
-  function indexBaum(pages) {
-    treeEl.innerHTML = pages.length ? `<ul>${pages.map((p) => `<li class="leaf"><div class="row"><span class="tg"></span><a href="${prefix}${esc(p.slug)}"><span class="baum-titel">${esc(p.title)}</span></a></div></li>`).join("")}</ul>` : "";
-    wire(treeEl);
-  }
-
   async function home() {
     document.title = "Strömipedia – strömis.de";
-    const pages = await einstiegsseiten();
-    indexBaum(pages);
+    const [pages, rows] = await Promise.all([einstiegsseiten(), baumSeiten()]);
+    tree(rows, null);
     tocEl.innerHTML = "";
     // Im Lesemodus steht der Hinweis auf die Freischaltung schon über dem Text (wiki_lesemodus.html), und angemeldet
     // ist das Konto bereits – deshalb dort ohne „anmelden“ und mit eigenem Text, wenn nichts freigegeben ist.
