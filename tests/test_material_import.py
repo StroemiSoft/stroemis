@@ -555,7 +555,7 @@ def test_daten_und_blockieren():
         assert z[4]["status"] == "uebernehmbar" and any("Kaufdatum „Frühjahr 2018“" in h for h in z[4]["hinweise"])
         assert z[5]["status"] == "uebernehmbar" and z[5]["faellig"] == T.isoformat()
         assert codes(z[6]) == ["intervall"] and codes(z[7]) == ["datum"]
-        assert z[8]["status"] == "uebernehmbar" and any("nur bei textilem Material" in h for h in z[8]["hinweise"])
+        assert z[8]["status"] == "uebernehmbar" and any("nur bei Produkten mit Lebensdauer" in h for h in z[8]["hinweise"])
         assert z[9]["status"] == "uebernehmbar" and any("Zukunft" in h for h in z[9]["hinweise"])
         assert z[10]["status"] == "uebernehmbar" and not any("Herstelldatum" in h for h in z[10]["hinweise"])
         r = ok(uebernehmen(t.w, t.lager, csv_bytes([kopf, ["Testwerk", "HMS Beta", "DB-0002", "Baujahr 2019", "Frühjahr 2018",
@@ -1084,7 +1084,7 @@ def test_pflichtangaben_und_regeln():
         assert z[4]["status"] == "uebernehmbar" and any("nicht kürzer" in h for h in z[4]["hinweise"])
         assert z[5]["status"] == z[6]["status"] == z[7]["status"] == z[8]["status"] == "uebernehmbar"
         assert any("vorgezogen" in h for h in z[6]["hinweise"]) and any("später" in h for h in z[7]["hinweise"])
-        assert any("nur bei textilem Material" in h for h in z[8]["hinweise"])
+        assert any("nur bei Produkten mit Lebensdauer" in h for h in z[8]["hinweise"])
         assert codes(z[9]) == ["regel"] and z[9]["gruende"][0]["text"] == "Kaufdatum liegt vor dem Herstelldatum."
         assert any("4000 Zeichen gekürzt" in h for h in z[10]["hinweise"])
         r = ok(uebernehmen(t.w, t.lager, csv_bytes([kopf,

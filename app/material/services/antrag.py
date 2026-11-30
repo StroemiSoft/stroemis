@@ -514,7 +514,7 @@ def _plan(item, wuensche):
         rechnung = lebensdauer.rechnung_fuer(item, p, w)
         wunsch = wuensche["retire_by"]
         if rechnung and wunsch > rechnung:
-            raise Abgelehnt(f"Das Lebensende lässt sich höchstens bis zur Rechnung aus Herstellung und Lebensdauer "
+            raise Abgelehnt(f"Das Lebensende lässt sich höchstens bis zur Rechnung aus Nutzung, Herstellung und Lebensdauer "
                             f"setzen ({wert_text('retire_by', rechnung)}).")
         manuell = None if wunsch == rechnung else wunsch
         if manuell == item["retire_by_manual"]:

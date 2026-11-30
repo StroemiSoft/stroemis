@@ -249,7 +249,7 @@ def test_felder():
             r = beantragen(t.w, t.g1, **d)
             assert r.status_code == 400 and text in r.json["error"], (d, r.get_json())
         r = beantragen(t.w, t.k1, retire_by="2030-01-01")
-        assert r.status_code == 400 and "nur bei textilem Material" in r.json["error"], r.get_json()
+        assert r.status_code == 400 and "nur bei Produkten mit Lebensdauer" in r.json["error"], r.get_json()
         kid = beantragen(t.w, t.g1, retire_by="2031-05-01").json["antrag"]["id"]
         assert bestaetigen(t.w, kid).status_code == 200
         g = item(t.app, t.g1)
@@ -540,7 +540,8 @@ def test_migration_23():
             and len(alt) == 3
         assert all(x["group_id"] is None for x in alt)
         assert zeilen(t.app, "SELECT seq FROM sqlite_sequence WHERE name = 'mat_item_change'")[0]["seq"] == 40
-        assert _zahlen(pfad) == dict(vorher, mat_meta=vorher["mat_meta"] + 1)      # Schritt 38: katalog_stand
+        # Schritt 38: katalog_stand, Schritt 41: der Merker lebensdauer_nachgerechnet
+        assert _zahlen(pfad) == dict(vorher, mat_meta=vorher["mat_meta"] + 2)
         indizes = {r["name"] for r in zeilen(t.app, "SELECT name FROM sqlite_master WHERE type = 'index' "
                                                     "AND tbl_name = 'mat_item_change' AND sql IS NOT NULL")}
         assert "idx_mat_item_change_gruppe" in indizes and "ux_mat_item_change_offen" in indizes, indizes

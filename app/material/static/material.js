@@ -724,7 +724,7 @@
                 artikel_neu: "bestand", katalog: "katalog", produkt: "katalog", formular: DARF.katalog ? "formulare" : "katalog",
                 formulare: "formulare", meldungen: "katalog", suche: "",
                 pruefung: "pruefungen", pruefung_neu: "pruefungen", durchgang: "pruefungen", durchgaenge: "pruefungen",
-                bestandsimport: "bestand", bericht: "bestand", antraege: "bestand" };
+                bestandsimport: "bestand", bericht: "bestand", antraege: "bestand", lebensdauer: "dashboard" };
   $$(".mat-nav a").forEach((a) => a.classList.toggle("aktiv", a.dataset.nav === NAV[ANSICHT]));
   if (ANSICHT === "suche" && DATEN.q) $(".mat-suche input").value = DATEN.q;
   // Ohne Freigabe im Bestand (Mitglied ohne Freigabe, Prüfer ohne Prüffreigabe) fallen nur „Prüfungen“ und „Bestand“ weg. Die
@@ -3096,9 +3096,10 @@
       <td data-l="erreicht" class="mat-be-zahl">${z.erreicht_danach}${jetzt(z.erreicht_danach, z.erreicht_jetzt)}</td>
       <td data-l="in 90 Tagen" class="mat-be-zahl">${z.in_90_tagen_danach}${jetzt(z.in_90_tagen_danach, z.in_90_tagen_jetzt)}</td>
       <td data-l="ohne Herstelldatum" class="mat-be-zahl">${z.ohne_herstellung}</td><td data-l="ohne Startklasse" class="mat-be-zahl">${z.ohne_startklasse}</td></tr>`;
-    const vorschauTabelle = (v) => (v.gliederungen.length ? `<table class="list mat-tabelle mat-karten mat-ld-vorschau">${vorschauKoepfe}<tbody>
+    // In einem eigenen Rahmen: Ist die Tabelle breiter als der Inhalt (Tablet hochkant), rollt nur sie seitwärts.
+    const vorschauTabelle = (v) => (v.gliederungen.length ? `<div class="mat-ld-tabelle"><table class="list mat-tabelle mat-karten mat-ld-vorschau">${vorschauKoepfe}<tbody>
       ${v.gliederungen.map((x) => vorschauZeile(x, `${esc(x.name)}${demoMarke(x.demo)}`)).join("")}
-      ${v.gliederungen.length > 1 ? vorschauZeile(v.gesamt, "gesamt", "mat-ld-gesamt") : ""}</tbody></table>` : leer("Noch keine Gliederung angelegt."));
+      ${v.gliederungen.length > 1 ? vorschauZeile(v.gesamt, "gesamt", "mat-ld-gesamt") : ""}</tbody></table></div>` : leer("Noch keine Gliederung angelegt."));
     function zeichnen() {
       inhalt.innerHTML = `<div class="mat-ld-seite"><div class="page-head"><h1>Lebensdauer nach Nutzung${anleitungKopf("lebensdauer", "Wie die Lebensdauer aus der Nutzung seit jeder Prüfung gerechnet wird, erklärt die Anleitung in der Strömipedia.")}</h1>
           ${d.darf_aendern ? '<div class="btn-row"><button class="btn" type="button" data-act="neu-berechnen">Lebensdauer neu berechnen</button></div>' : ""}</div>

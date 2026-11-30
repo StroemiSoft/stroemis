@@ -512,6 +512,10 @@ def ablauf(u, ids, gid, breite, hoehe, touch):
         assert trenner(s) == [["H3", False], ["H4", False], ["H4", False], ["H3", True], ["H3", True]], trenner(s)
         assert s.js("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         # Festschreiben danach über die Oberfläche (Unterschrift im Profil hinterlegt).
+        # Nutzung seit der letzten Prüfung (Schritt 41) – Pflicht bei Produkten mit Lebensdauer; vor dem Abschluss
+        # gewählt (die Auswahl steht oben, die Leiste klappt beim Hinunterrollen auf).
+        if s.js("!!document.querySelector('#pr-nutzung')"):
+            assert s.waehlen("#pr-nutzung", "ohne") is None
         s.js("document.querySelector('.mat-abschluss-ende').scrollIntoView({ block: 'end' })")
         s.b.warten(0.4)
         assert klick(s, '.mat-ergebnis [data-e="einsatzbereit"]') is None

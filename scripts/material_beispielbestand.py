@@ -1255,12 +1255,12 @@ class Beispielbestand:
         self.pruefen(a, art, *self._ergebnis(i, mangel))
 
     def _ergebnis(self, i, mangel="zufall"):
-        """(Ergebnis, Mangel) einer Prüfung am Tag der Uhr: Lebensdauer erreicht → aussondern („lebensdauer“); sonst nach
-        mangel („mangel“, „schwer“, None) bzw. dem Zufall einer gewöhnlichen Prüfung. „aussondern“ heißt hier: Der
-        Prüfer empfiehlt es („aussondern empfohlen“, sperrt), der Materialwart sondert danach aus (pruefen, Schritt 28)."""
-        tag = self.uhr.tag().isoformat()
-        if i["retire_by"] and i["retire_by"] <= tag:
-            return "aussondern", "lebensdauer"
+        """(Ergebnis, Mangel) einer Prüfung am Tag der Uhr nach mangel („mangel“, „schwer“, None) bzw. dem Zufall einer
+        gewöhnlichen Prüfung; ein erreichtes Lebensende macht pruefen daraus „aussondern“ („lebensdauer“). „aussondern“
+        heißt hier: Der Prüfer empfiehlt es („aussondern empfohlen“, sperrt), der Materialwart sondert danach aus (pruefen,
+        Schritt 28)."""
+        # Ein erreichtes Lebensende entscheidet seit Schritt 41 die Nutzung, die die Prüfung nennt (pruefen, _nutzung) – das
+        # gespeicherte retire_by ist der Stand vor der Prüfung. Ohne Lebensdauer am Produkt gibt es keins.
         if mangel == "zufall":
             x = self.rnd.random()
             mangel = "schwer" if x < AUSSONDERN else ("mangel" if x < AUSSONDERN + MANGEL else None)
@@ -1281,13 +1281,15 @@ class Beispielbestand:
 
         def tun(fotos):
             pid, _ = pruefung.starten(a["iid"], pruefer, art, durchgang_id)
-            self.befunde(pid, pruefer, aus["mangel"], fotos)
             if not abschliessen:
+                self.befunde(pid, pruefer, aus["mangel"], fotos)
                 return pid
             # Nutzung seit der letzten Prüfung (Schritt 41, Pflicht bei Produkten mit Lebensdauer): Ist das Lebensende mit
-            # ihr am Prüftag erreicht, wird aus „einsatzbereit“ die Empfehlung, auszusondern (wie in der Oberfläche).
-            if self._nutzung(a, pid, pruefer) and aus["ergebnis"] == "einsatzbereit":
+            # ihr am Prüftag erreicht, empfiehlt die Prüfung die Aussonderung (wie die Oberfläche „einsatzbereit“ sperrt) –
+            # der Punkt zur Lebensdauer steht dann auf „nicht in Ordnung“.
+            if self._nutzung(a, pid, pruefer):
                 aus.update(ergebnis="aussondern", mangel="lebensdauer")
+            self.befunde(pid, pruefer, aus["mangel"], fotos)
             erg, mg = aus["ergebnis"], aus["mangel"]
             # Seit Schritt 28 sondern Prüfer nicht aus: Die Prüfung empfiehlt es, der Materialwart folgt (unten).
             d = {"ergebnis": "aussondern_empfohlen" if erg == "aussondern" else erg, "bemerkung": HINWEIS}

@@ -121,7 +121,9 @@ def test_ft10_sprung_zum_fehlenden_schritt():
     js = lies(MAT)
     css = lies(CSS)
     abfang = abschnitt(js, "document.addEventListener(\"click\", (e) => {\n    const k = e.target.closest && e.target.closest('.btn[aria-disabled=\"true\"]');", "}, true);")
-    assert 'const schritt = k.dataset.sprung && (k.closest("dialog, .mat-abschluss") || document).querySelector(k.dataset.sprung);' in abfang
+    # Seit Schritt 41 auch zu einem Schritt außerhalb der Leiste (die Nutzung oben im Prüfformular), nie aus einem Dialog.
+    assert 'const schritt = k.dataset.sprung && ((bereich || document).querySelector(k.dataset.sprung)' in abfang
+    assert '|| (bereich && !k.closest("dialog") ? document.querySelector(k.dataset.sprung) : null));' in abfang
     assert 'schritt.focus({ preventScroll: true });' in abfang and 'classList.add("betont")' in abfang
     # Leiste: zum Ergebnis; Dialog: zum ersten nicht abgehakten gemeldeten Mangel.
     assert 'data-sprung=".mat-ergebnis button:not(:disabled)">Festschreiben</button>' in js

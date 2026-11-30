@@ -497,6 +497,8 @@ def test_migration_37_38():
         punkte_vorher = conn.execute("SELECT * FROM mat_checklist_item ORDER BY id").fetchall()
         # Die Spalten von Stand 37 – Schritt 39 (Untergruppe) kommt beim Start gleich mit dazu.
         punkt_spalten = ", ".join(r[1] for r in conn.execute("PRAGMA table_info(mat_checklist_item)"))
+        # Die Spalten von Stand 37 – Schritt 41 (Nutzung) hängt beim Start eigene leere Spalten an.
+        pruefung_spalten = ", ".join(r[1] for r in conn.execute("PRAGMA table_info(mat_inspection)"))
         pruefung_vorher = conn.execute("SELECT * FROM mat_inspection ORDER BY id").fetchall()
         conn.close()
         with startprotokoll() as log:
@@ -526,8 +528,8 @@ def test_migration_37_38():
                                                "(SELECT value FROM json_each(?)) ORDER BY id",
                                                (json.dumps([r[0] for r in formen_vorher]),))
                 ] == [tuple(r) for r in punkte_vorher]
-        assert [tuple(r) for r in conn.execute("SELECT * FROM mat_inspection ORDER BY id")] == [tuple(r) for r in
-                                                                                                 pruefung_vorher]
+        assert [tuple(r) for r in conn.execute(f"SELECT {pruefung_spalten} FROM mat_inspection ORDER BY id")] == [
+            tuple(r) for r in pruefung_vorher]
         # Formulare und Zuweisungen.
         heimat = {r["id"]: r for r in conn.execute("SELECT * FROM mat_formular")}
         pf = {r[0]: nachher[r[0]]["formular_id"] for r in formen_vorher}

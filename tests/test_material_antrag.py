@@ -1511,10 +1511,10 @@ def test_migration_17():
         assert [{k: r[k] for k in alt[0]} for r in zeilen(t.app, "SELECT * FROM mat_item_change ORDER BY id")] == alt \
             and len(alt) == 3
         assert zeilen(t.app, "SELECT seq FROM sqlite_sequence WHERE name = 'mat_item_change'") == seq
-        # Schritt 19 legt mat_mail_fehler (leer) an, Schritt 38 den Zähler katalog_stand in mat_meta – sonst keine Zeile
-        # anders.
+        # Schritt 19 legt mat_mail_fehler (leer) an, Schritt 38 den Zähler katalog_stand in mat_meta, Schritt 41 den Merker
+        # lebensdauer_nachgerechnet – sonst keine Zeile anders.
         n = _zahlen(pfad)
-        assert n == dict(vorher, mat_mail_fehler=0, mat_meta=vorher["mat_meta"] + 1), {x: (vorher.get(x), n.get(x)) for x in set(n) | set(vorher)
+        assert n == dict(vorher, mat_mail_fehler=0, mat_meta=vorher["mat_meta"] + 2), {x: (vorher.get(x), n.get(x)) for x in set(n) | set(vorher)
                                                       if vorher.get(x) != n.get(x)}
         indizes = {r["name"] for r in zeilen(t.app, "SELECT name FROM sqlite_master WHERE type = 'index' "
                                                     "AND tbl_name = 'mat_item_change' AND sql IS NOT NULL")}

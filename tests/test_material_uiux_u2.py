@@ -62,7 +62,8 @@ def test_b1_ausgegraute_hauptknoepfe():
         assert "disabled>" not in zeile and ("knopfAus(" in zeile or 'aria-disabled="true"' in zeile), zeile
     assert 'data-act="schliessen"${knopfAus("dg-abschluss", abschlussGrund)}>Durchgang abschließen' in js
     assert '${grundSatz("dg-abschluss", abschlussGrund)}' in js and '`Noch ${rest}.`' in js   # Gerätetest M3: zählt wie die Filter
-    assert 'knopfGrund($("#pr-ok", box), ergebnis ? "" : "Wähle ein Ergebnis.");' in js
+    # Seit Schritt 41 fehlt zuerst die Nutzung seit der letzten Prüfung, dann das Ergebnis.
+    assert 'knopfGrund($("#pr-ok", box), h.nutzungFehlt ? "Wähle die Nutzung seit der letzten Prüfung." : ergebnis ? "" : "Wähle ein Ergebnis.");' in js
     assert 'if (!ergebnis) teile.push("Wähle ein Ergebnis.");' in js
     us = lies("app/material/static/unterschrift.js")
     assert 'data-us="ok" aria-disabled="true"' in us and "Unterschreibe zuerst im Feld." in us and 'data-us="ok" disabled' not in us
