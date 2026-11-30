@@ -918,8 +918,8 @@
       { ziel: "[data-act=beginnen]", text: "Wähle oben die Art der Prüfung und beginne.", warten: { anfrage: `POST ${API}/artikel/${ID.seil}/pruefungen` },
         probe: { klick: "[data-act=beginnen]" } },
       punkteSchritt,
-      // Systemfeld der Prüfung (Schritt 41) – nur, wenn das Formular es zeigt (nicht bei Metall).
-      { ziel: "#pr-nutzung", wenn: () => Boolean(document.querySelector("#pr-nutzung")),
+      // Systemfeld der Prüfung (Schritt 41): Das Übungsseil ist nie Metall, das Feld steht also immer da (nutzungJson).
+      { ziel: "#pr-nutzung",
         text: "Wähle, wie oft der Artikel seit der letzten Prüfung genutzt wurde – daraus rechnet strömis.de die Lebensdauer weiter.",
         warten: { wert: ["#pr-nutzung", /\S/] }, probe: { waehlen: ["#pr-nutzung", "1-2"] } },
       { ziel: "#pr-bem", text: "Hast du beim Prüfen selbst etwas behoben, schreib es in die Bemerkung." },
