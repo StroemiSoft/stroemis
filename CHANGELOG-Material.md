@@ -14731,6 +14731,13 @@ es keinen Schalter (F5 b): Die Rechnung gilt sofort nach Schritt 41.
 - **Anzeige:** Feld „Lebensdauer“ der Artikelseite nach der Skizze des Konzepts (Balken grün/gelb/rot, Resttage,
   Ablegedatum mit Grenze, Herstellergrenze, Stand der letzten Prüfung, „Verlauf der Berechnung anzeigen“); Spalte
   „Lebensdauer“ in allen Artikellisten (sortierbar, eng unter dem Status); Filter „Lebensende in 12 Monaten“ (F9 a).
+  Nachtrag nach dem Test auf dev (Wunsch des Nutzers, 30.11.2026): Die Zeile „noch etwa … Tage“ ist entfallen, der
+  Prozenttext steht in der Schrift des übrigen Felds (nicht mehr fett); erreicht steht weiter „Lebensdauer erreicht am …“.
+- **Vorgabe der Startklasse 3–5x jährlich** (Wunsch des Nutzers vom 30.11.2026: „Setze 3-5x als default ein bei den
+  Ordnern bei der Nutzung“): Hat kein Ordner der Kette eine Startklasse, rechnet die Zeit ohne Angabe mit 3–5x jährlich
+  statt mit „nicht bekannt“ (`lebensdauer.VORGABE_STARTKLASSE`); der Ordnerdialog zeigt an Gliederungen „wie darüber
+  (3–5x jährlich, Vorgabe)“. Der Merker `lebensdauer_nachgerechnet` hat jetzt den Stand 2 – dev (Stand 1) rechnet beim
+  nächsten Start einmal nach, die Produktion rechnet beim ersten Start gleich mit der Vorgabe.
 - **Startklasse je Ordner** im Ordnerdialog mit Vorschau (jetzt gegen danach), geerbt über die Ordnerkette.
 - **Seite „Lebensdauer nach Nutzung“** (`/materialablage/lebensdauer`, Link auf der Übersicht): Wertetabelle und
   Vorschau je Gliederung für die Material-Verwaltung; ändern und neu berechnen nur die Plattform-Verwaltung (F2 a).

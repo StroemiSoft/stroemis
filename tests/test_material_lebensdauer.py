@@ -308,6 +308,36 @@ def test_von_hand_vorgezogen():
     print("Von Hand vorgezogen bestanden.")
 
 
+def test_vorgabe_startklasse():
+    """Wunsch des Nutzers vom 30.11.2026 („Setze 3-5x als default ein bei den Ordnern bei der Nutzung“): Hat kein Ordner
+    der Kette eine Startklasse, rechnet die Zeit ohne Angabe mit 3–5x jährlich (7 Jahre), nicht mit „nicht bekannt“."""
+    vorgabe = {"code": "3-5", "label": "3–5x jährlich", "ordner": None}
+    with tempfile.TemporaryDirectory() as tmp:
+        t = aufbau(tmp)
+        h = _heute()
+        with t.app.app_context():
+            from app import db
+            db.execute("UPDATE mat_folder SET usage_start_class = NULL WHERE id = ?", (t.gid,))   # gliederung() setzt „ohne“
+        herst = date(h.year - 2, 1, 1)
+        g = neuer_artikel(t.w, t.ids["gurt"], t.lager, serial_no="LD-V1", manufactured_on=herst.strftime("%Y-%m"))
+        assert item(t.app, g["id"])["retire_by"] == (herst + timedelta(days=int(7 * 365.25))).isoformat()
+        assert item(t.app, g["id"])["lifetime_class"] == "3-5"
+        ld = ok(t.w.get(f"/api/material/artikel/{g['id']}"))["artikel"]["lebensdauer"]
+        assert ld["klasse"]["code"] == "3-5" and ld["startklasse"]["vorgabe"] and ld["startklasse"]["ordner"] is None, ld
+        # Ordnerdialog und Vorschau: „wie darüber“ ist an der Gliederung die Vorgabe; der Artikel zählt als ohne Startklasse.
+        v = ok(t.w.get(f"/api/material/ordner/{t.gid}/startklasse-vorschau?klasse="))
+        assert v["darueber"] == vorgabe and v["ohne_startklasse"] == 1, v
+        v = ok(t.w.get(f"/api/material/ordner/{t.lager}/startklasse-vorschau?klasse="))
+        assert v["darueber"] == vorgabe, v
+        # Prüfformular: ohne Angabe gerechnet mit der Vorgabe.
+        pr = entwurf(t.p, g["id"])
+        assert pr["nutzung"]["letzte"]["startklasse"] == vorgabe, pr["nutzung"]["letzte"]
+        # Eine eigene Startklasse geht der Vorgabe vor, „nicht bekannt“ bleibt als Startklasse wählbar.
+        ok(t.w.put(f"/api/material/ordner/{t.lager}", json={"name": "Lager", "kind": "standort", "usage_start_class": "unbekannt"}))
+        assert item(t.app, g["id"])["retire_by"] == (herst + timedelta(days=int(6 * 365.25))).isoformat()
+    print("Vorgabe der Startklasse bestanden.")
+
+
 def test_nachziehen():
     """Herstellung, Erstgebrauch, Produkt (direkt und per Antrag), Lebensdauer am Produkt (textil und „sonstiges“ leer ↔
     Wert), Startklasse, Verschieben von Artikeln und Ordnern, Wertetabelle und Neuberechnung – Journal nur bei geändertem
@@ -448,9 +478,9 @@ def test_migration():
             from app.material.services import bestand_leeren
             assert bestand_leeren.einordnen(db.get_db()) == []
     with tempfile.TemporaryDirectory() as tmp:
-        # Stand 40 mit Altbestand: ein alter Gurt (Herstellergrenze in der Zukunft, mit „nicht bekannt“ erreicht), eine
-        # Prüfung ohne Angabe, ein Karabiner.
-        alt = _heute().replace(day=1) - timedelta(days=int(7 * 365.25))
+        # Stand 40 mit Altbestand: ein alter Gurt (Herstellergrenze in der Zukunft, mit der Vorgabe 3–5x – 7 Jahre –
+        # erreicht; die „Alte OG“ hat keine Startklasse), eine Prüfung ohne Angabe, ein Karabiner.
+        alt = _heute().replace(day=1) - timedelta(days=int(8 * 365.25))
 
         def altbestand():
             app, k = umgebung(tmp)
@@ -486,7 +516,7 @@ def test_migration():
         app = make_app(tmp)                                  # 40 → 41, danach das einmalige Nachrechnen
         neu = item(app, g)
         assert neu["retire_by"] < vorher and neu["retire_by"] <= _heute().isoformat(), (vorher, neu)
-        assert neu["lifetime_class"] == "unbekannt" and neu["retire_by_reason"] == "nutzung"
+        assert neu["lifetime_class"] == "3-5" and neu["retire_by_reason"] == "nutzung"
         j = lebensende_journal(app, g)
         assert len(j) == 1 and '"grund": "Einführung"' in j[0]["after_json"], j
         assert zeilen(app, "SELECT user_name FROM mat_audit WHERE action = 'lebensende'")[0]["user_name"].startswith("Einführung")
@@ -496,6 +526,20 @@ def test_migration():
         make_app(tmp)
         assert item(make_app(tmp), g) == neu
         assert len(lebensende_journal(app, g)) == 1
+        assert zeilen(app, "SELECT wert FROM mat_meta WHERE schluessel = 'lebensdauer_nachgerechnet'")[0]["wert"] == "2"
+        # Ein Bestand, der noch mit Stand 1 nachgerechnet wurde (dev vor der Vorgabe 3–5x), rechnet beim nächsten Start
+        # einmal nach – danach Stand 2, ein weiterer Start tut nichts.
+        con = sqlite3.connect(pfad)
+        con.execute("UPDATE mat_meta SET wert = '1' WHERE schluessel = 'lebensdauer_nachgerechnet'")
+        con.execute("UPDATE mat_item SET retire_by = ? WHERE id = ?", (vorher, g))
+        con.commit()
+        con.close()
+        app = make_app(tmp)
+        assert item(app, g)["retire_by"] == neu["retire_by"]
+        assert len(lebensende_journal(app, g)) == 2
+        assert zeilen(app, "SELECT wert FROM mat_meta WHERE schluessel = 'lebensdauer_nachgerechnet'")[0]["wert"] == "2"
+        make_app(tmp)
+        assert len(lebensende_journal(app, g)) == 2
     print("Migration bestanden.")
 
 
@@ -550,7 +594,7 @@ def test_browser():
                 s.js("[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Nicht jetzt')?.click()")
                 assert s.warte("!!document.querySelector('.mat-ld .mat-ld-balken')", sek=15), "Lebensdauerfeld fehlt"
                 text = s.js("document.querySelector('.mat-ld').innerText")
-                assert "verbraucht" in text and "noch etwa" in text and "ablegereif" in text and "Verlauf der Berechnung" in text, text
+                assert "verbraucht" in text and "noch etwa" not in text and "ablegereif" in text and "Verlauf der Berechnung" in text, text
                 assert s.js("document.documentElement.scrollWidth <= innerWidth + 1"), "waagerechter Bildlauf (Artikel)"
                 ok(p.put(f"/api/material/pruefungen/{pr['id']}", json={"nutzung": None}))      # je Breite von vorn
                 s.oeffnen(f"/materialablage/pruefung/{pr['id']}", warten=1.0)
@@ -575,6 +619,7 @@ if __name__ == "__main__":
     test_pruefformular()
     test_einsatzbereit_gesperrt()
     test_von_hand_vorgezogen()
+    test_vorgabe_startklasse()
     test_nachziehen()
     test_listen()
     test_migration()

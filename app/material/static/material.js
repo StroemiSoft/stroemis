@@ -2458,8 +2458,8 @@
     // Startklasse (Schritt 41): Nutzung für die Zeit, für die eine Prüfung keine nennt – vor allem vor der Einführung;
     // Unterordner erben sie. Darunter die Vorschau „jetzt“ gegen „mit dieser Startklasse“ (nur der Zweig, Live-Region).
     const darueber = o.startklasse && o.startklasse.darueber;
-    const startFeld = mitErinnerung ? `<label for="od-start">Startklasse (Nutzung ohne Angabe)${infoKnopf("Startklasse", "Gilt für die Zeit, für die eine Prüfung keine Nutzung nennt – vor allem vor der Einführung der Lebensdauer nach Nutzung, und für neue Artikel bis zu ihrer Eingangsprüfung. Unterordner erben sie. Ohne Startklasse rechnet strömis.de mit „nicht bekannt“ (wie bis zu 10x jährlich)." + mehrDazu("startklasse"))}</label>
-      <select id="od-start" aria-describedby="od-start-vorschau"><option value="">wie darüber (${darueber ? `${esc(darueber.label)}, von „${esc(darueber.ordner)}“` : "nicht bekannt"})</option>
+    const startFeld = mitErinnerung ? `<label for="od-start">Startklasse (Nutzung ohne Angabe)${infoKnopf("Startklasse", "Gilt für die Zeit, für die eine Prüfung keine Nutzung nennt – vor allem vor der Einführung der Lebensdauer nach Nutzung, und für neue Artikel bis zu ihrer Eingangsprüfung. Unterordner erben sie. Hat kein Ordner darüber eine, gilt die Vorgabe 3–5x jährlich." + mehrDazu("startklasse"))}</label>
+      <select id="od-start" aria-describedby="od-start-vorschau"><option value="">wie darüber (${darueber ? `${esc(darueber.label)}${darueber.ordner ? `, von „${esc(darueber.ordner)}“` : ", Vorgabe"}` : "Vorgabe"})</option>
         ${Object.entries(NUTZUNG).map(([k, t]) => `<option value="${esc(k)}"${o.usage_start_class === k ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>
       <p class="help mat-startklasse-vorschau" id="od-start-vorschau" role="status" aria-live="polite"></p>` : "";
     const formular = `<label for="od-name">Name</label><input type="text" id="od-name" value="${esc(o.name || "")}" maxlength="120">
@@ -3103,7 +3103,7 @@
     function zeichnen() {
       inhalt.innerHTML = `<div class="mat-ld-seite"><div class="page-head"><h1>Lebensdauer nach Nutzung${anleitungKopf("lebensdauer", "Wie die Lebensdauer aus der Nutzung seit jeder Prüfung gerechnet wird, erklärt die Anleitung in der Strömipedia.")}</h1>
           ${d.darf_aendern ? '<div class="btn-row"><button class="btn" type="button" data-act="neu-berechnen">Lebensdauer neu berechnen</button></div>' : ""}</div>
-        <p class="help">Jede Prüfung nennt die Nutzung seit der letzten Prüfung. Jeder Zeitraum verbraucht Tage ÷ (Jahre der Klasse × 365,25); der Rest wird mit der zuletzt angegebenen Nutzung fortgeschrieben. Maßgeblich ist das frühere Datum aus Nutzung und Herstellerangabe – ein von Hand vorgezogenes Lebensende geht vor. Zeit ohne Angabe rechnet mit der Startklasse des Ordners, ohne Startklasse mit „nicht bekannt“.</p>
+        <p class="help">Jede Prüfung nennt die Nutzung seit der letzten Prüfung. Jeder Zeitraum verbraucht Tage ÷ (Jahre der Klasse × 365,25); der Rest wird mit der zuletzt angegebenen Nutzung fortgeschrieben. Maßgeblich ist das frühere Datum aus Nutzung und Herstellerangabe – ein von Hand vorgezogenes Lebensende geht vor. Zeit ohne Angabe rechnet mit der Startklasse des Ordners, ohne Startklasse mit der Vorgabe 3–5x jährlich.</p>
         <section class="section"><div class="abschnittskopf"><h2>Wertetabelle</h2>${d.darf_aendern ? '<button class="btn secondary small" type="button" data-act="tabelle">Wertetabelle ändern</button>' : ""}</div>
           <table class="list mat-tabelle mat-karten mat-ld-klassen"><thead><tr><th>Nutzung seit der letzten Prüfung</th><th class="mat-be-zahl">Lebensdauer</th><th class="mat-be-zahl">Verbrauch je Jahr</th><th>im Prüfformular</th></tr></thead><tbody>
             ${d.klassen.map((k) => `<tr><td data-l="Nutzung" class="mat-k-titel">${esc(k.label)}</td><td data-l="Lebensdauer" class="mat-be-zahl">${plural(k.jahre, "Jahr", "Jahre")}</td><td data-l="Verbrauch je Jahr" class="mat-be-zahl">${jeJahr(k.jahre)}</td><td data-l="im Prüfformular">${k.aktiv ? "wählbar" : '<span class="muted">nicht wählbar</span>'}</td></tr>`).join("")}</tbody></table>
@@ -6732,8 +6732,8 @@
   }
   /* Das Feld „Lebensdauer“ der Artikelansicht (Schritt 41, Skizze im Konzept): Balken in der Farbe des Stands (grün: das
      Ablegedatum liegt nach der nächsten Fälligkeit, gelb: davor, rot: Lebensdauer erreicht – nie allein durch die Farbe,
-     der Text sagt dasselbe), Verbrauch, Resttage, Ablegedatum mit der maßgeblichen Grenze, Herstellergrenze und nächste
-     Prüfung, Stand der letzten Prüfung und „Verlauf der Berechnung anzeigen“ (Tabelle wie im Rechenbeispiel). ld:
+     der Text sagt dasselbe), Verbrauch (in der Schrift des übrigen Felds; ohne Zeile „noch etwa … Tage“ – Wunsch vom
+     30.11.2026), Ablegedatum mit der maßgeblichen Grenze, Herstellergrenze und nächste Prüfung, Stand der letzten Prüfung und „Verlauf der Berechnung anzeigen“ (Tabelle wie im Rechenbeispiel). ld:
      artikel_json.lebensdauer (lebensdauer.artikel_json). */
   const ZAHL = new Intl.NumberFormat("de-DE");
   function lebensdauerFeld(ld, a) {
@@ -6747,20 +6747,18 @@
     const farbe = ld.farbe || "gruen";
     const proz = Math.max(0, Math.min(100, 100 * (ld.verbraucht || 0)));
     const erreicht = farbe === "rot";
-    const rest = erreicht ? `<strong class="mat-warn">Lebensdauer erreicht am ${esc(fmtTag(ld.ende))}</strong>`
-      : `<strong class="mat-ld-rest">noch etwa ${esc(ZAHL.format(ld.rest_tage))} ${ld.rest_tage === 1 ? "Tag" : "Tage"}</strong>`;
     const grenze = { nutzung: "maßgeblich ist die Nutzung", hersteller: "maßgeblich ist die Herstellerangabe",
                      hand: "maßgeblich ist das von Hand vorgezogene Lebensende" }[ld.grenze] || "";
     const gelb = farbe === "gelb" ? ' · <strong>erreicht die nächste Prüfung nicht mehr</strong>' : "";
     const naechste = a.lock_state === "frei" && a.next_due_on && a.last_inspected_on ? ` · nächste Prüfung fällig ${esc(fmtTag(a.next_due_on))}` : "";
-    const quelle = { angabe: "", startklasse: ` (Startklasse${ld.startklasse ? ` von „${esc(ld.startklasse.ordner)}“` : ""})`,
+    const quelle = { angabe: "", startklasse: ld.startklasse && ld.startklasse.ordner ? ` (Startklasse von „${esc(ld.startklasse.ordner)}“)` : " (Vorgabe ohne Startklasse)",
                      unbekannt: " (ohne Angabe)" }[ld.klasse_quelle] || "";
     const stand = ld.stand_pruefung ? `Stand letzte Prüfung ${esc(fmtTag(ld.stand_pruefung))}` : "noch keine Prüfung";
     const verlauf = (ld.verlauf || []).map((z) => `<tr><td data-l="Zeitraum"><span class="mat-ld-tag">${esc(fmtTag(z.von))}–</span><span class="mat-ld-tag">${esc(fmtTag(z.bis))}</span></td><td data-l="Tage" class="mat-be-zahl">${esc(ZAHL.format(z.tage))}</td><td data-l="Nutzung">${esc(z.label)}${{ erstgebrauch: ' <span class="muted">(bis Erstgebrauch, automatisch)</span>', startklasse: ' <span class="muted">(ohne Angabe – Startklasse)</span>', unbekannt: ' <span class="muted">(ohne Angabe)</span>' }[z.quelle] || ""}</td><td data-l="Jahre" class="mat-be-zahl">${z.jahre}</td><td data-l="Verbrauch" class="mat-be-zahl">${esc(prozentText(z.anteil))}</td><td data-l="Summe" class="mat-be-zahl">${esc(prozentText(z.summe))}</td></tr>`).join("");
     return `<div class="mat-ld mat-ld-${farbe}">
       <div class="mat-ld-kopf"><span class="mat-fortschritt mat-ld-balken" aria-hidden="true"><span style="width:${proz.toFixed(1)}%"></span></span>
-        <span class="mat-ld-proz">${esc(prozentText(ld.verbraucht))} verbraucht</span></div>
-      <div>${rest}</div>
+        <span>${esc(prozentText(ld.verbraucht))} verbraucht</span></div>
+      ${erreicht ? `<div><strong class="mat-warn">Lebensdauer erreicht am ${esc(fmtTag(ld.ende))}</strong></div>` : ""}
       ${ld.ende ? `<div>voraussichtlich ablegereif am ${esc(fmtTag(ld.ende))} · ${grenze}${gelb}</div>` : ""}
       <div class="small muted">Herstellergrenze ${esc(fmtTag(ld.herstellergrenze))} (${ld.jahre} Jahre ab Herstellung)${naechste}</div>
       <div class="small muted">${stand} · Nutzung ${esc(ld.klasse.label)}${quelle} · fortgeschrieben bei gleicher Nutzung</div>
@@ -6782,7 +6780,7 @@
     if (!n) return "";
     const z = n.zeitraum;
     const letzte = !n.letzte ? "" : n.letzte.code ? `Letzte Prüfung: ${esc(n.letzte.label)}`
-      : n.letzte.startklasse ? `${n.letzte.pruefung ? "Letzte Prüfung ohne Angabe" : "Noch keine Prüfung mit Angabe"} – gerechnet mit der Startklasse ${esc(n.letzte.startklasse.label)} (von „${esc(n.letzte.startklasse.ordner)}“)`
+      : n.letzte.startklasse ? `${n.letzte.pruefung ? "Letzte Prüfung ohne Angabe" : "Noch keine Prüfung mit Angabe"} – gerechnet mit ${n.letzte.startklasse.ordner ? `der Startklasse ${esc(n.letzte.startklasse.label)} (von „${esc(n.letzte.startklasse.ordner)}“)` : `der Vorgabe ${esc(n.letzte.startklasse.label)}`}`
         : `${n.letzte.pruefung ? "Letzte Prüfung ohne Angabe" : "Noch keine Prüfung mit Angabe"} – gerechnet mit „nicht bekannt“`;
     return `<section class="section mat-nutzung" id="pr-nutzung-block">
       <label for="pr-nutzung">Nutzung seit der letzten Prüfung (Pflicht)</label>

@@ -1388,10 +1388,9 @@ def ordner_inhalt(fid, status_filter=None, gruppe_max=GRUPPE_MAX, sort=None, ric
                       if darf["grund"] else None)
     out["intervall"] = {"monate": o["interval_months"]}
     # Startklasse (Schritt 41): der eigene Wert und, was ohne ihn gälte (von oben geerbt) – für den Ordnerdialog.
-    darueber = lebensdauer.startklasse(o["parent_id"]) if o["parent_id"] else None
+    darueber = lebensdauer.startklasse(o["parent_id"])          # an einer Gliederung: die Vorgabe (3–5x)
     out["startklasse"] = {"eigen": o.get("usage_start_class"),
-                          "darueber": ({"code": darueber["code"], "label": darueber["label"], "ordner": darueber["ordner"]}
-                                       if darueber else None)}
+                          "darueber": {"code": darueber["code"], "label": darueber["label"], "ordner": darueber["ordner"]}}
     from .erinnerung import ordner_stand
     out["erinnerungen"] = ordner_stand(fid)
     # Offene Zeilen der Nacharbeit aus Bestandsimporten mit genau diesem Zielordner – nur für Verwalter (sonst null).

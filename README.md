@@ -735,7 +735,7 @@ Prüfung**; strömis.de rechnet daraus die verbleibende Lebensdauer laufend nach
   zuletzt angegebenen Klasse fortgeschrieben. `retire_by` = das früheste aus Nutzung, Herstellergrenze (Herstellung +
   Lebensdauer) und einem von Hand vorgezogenen Lebensende. Es wird beim Schreiben gesetzt (Festschreiben einer Prüfung,
   Stammdaten direkt oder per Antrag, Lebensdauer am Produkt, Startklasse, Verschieben, Wertetabelle) und bleibt zwischen
-  zwei Prüfungen fest; Prozent und Resttage laufen beim Anzeigen weiter. Status, Erinnerungen und Listen lesen weiter
+  zwei Prüfungen fest; der Prozentwert läuft beim Anzeigen weiter. Status, Erinnerungen und Listen lesen weiter
   nur `retire_by`. Ins Journal kommt „Lebensende nachgezogen“ mit Grund, nur wenn sich das Datum ändert.
 - **Prüfformular:** Pflichtfeld „Nutzung seit der letzten Prüfung“ vor den Prüfpunkten – in jeder Prüfart außer der
   Aussonderung, auch in der Eingangsprüfung und im Durchgang. Zeitraum, Hilfetext, letzte Angabe und eine Vorschau je
@@ -745,12 +745,13 @@ Prüfung**; strömis.de rechnet daraus die verbleibende Lebensdauer laufend nach
   Berichtigung übernimmt die Angabe des Originals und ersetzt es in der Rechnung. Das Protokoll (PDF/A) druckt Nutzung,
   Zeitraum, Verbrauch und Ablegedatum mit der maßgeblichen Grenze.
 - **Anzeige:** Feld „Lebensdauer“ der Artikelseite mit Balken (grün: Ablegedatum nach der nächsten Fälligkeit, gelb:
-  davor, rot: erreicht), Verbrauch, Resttagen, Ablegedatum mit Grenze, Herstellergrenze, Stand der letzten Prüfung und
+  davor, rot: erreicht), Verbrauch, Ablegedatum mit Grenze, Herstellergrenze, Stand der letzten Prüfung und
   „Verlauf der Berechnung anzeigen“. Spalte „Lebensdauer“ (Prozent, sortierbar) in allen Artikellisten, in engen
   Breiten klein unter dem Status; Filter „Lebensende in 12 Monaten“ (bereits erreichte eingeschlossen) im Bestand.
 - **Startklasse je Ordner** (Ordner → Bearbeiten, wer den Ordner verwaltet): Nutzung für Zeit ohne Angabe – alle Prüfungen
   vor Schema 41 und neue Artikel bis zu ihrer Eingangsprüfung. Unterordner erben sie wie das Prüfintervall, maßgeblich
-  ist die Heimat des Artikels heute (Verschieben rechnet neu); ohne Startklasse gilt „nicht bekannt“. Beim Wählen zeigt
+  ist die Heimat des Artikels heute (Verschieben rechnet neu); hat kein Ordner der Kette eine, gilt die **Vorgabe 3–5x
+  jährlich** (Wunsch des Nutzers vom 30.11.2026; „nicht bekannt“ bleibt als Startklasse wählbar). Beim Wählen zeigt
   der Dialog, wie viele Artikel im Zweig damit auf „Lebensdauer erreicht“ stehen bzw. in 90 Tagen ablaufen (jetzt
   gegen danach).
 - **Einführung ohne Schalter (Entscheidung F5 b):** Mit dem Deploy gilt die Rechnung sofort. Gleich nach Schritt 41
