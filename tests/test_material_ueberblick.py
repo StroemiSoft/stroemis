@@ -241,6 +241,11 @@ AUSNAHMEN_LESEN = {
     # Formular-Pool (Schritt 38): Die Seite „Prüfformulare“, ihr Baum, der Dialog „Zuweisen“ und die Folgen eines
     # Verschiebens sind nur für die Material-Verwaltung (Entscheidung O6); Formularseiten liest jeder.
     "material.formulare_seite": 403,
+    # Lebensdauer nach Nutzung (Schritt 41): Seite und Wertetabelle nur für die Material-Verwaltung, die Vorschau der
+    # Startklasse nur, wer den Ordner verwaltet.
+    "material.lebensdauer_seite": 403,
+    "material_api.lebensdauer_lesen": 403,
+    "material_api.startklasse_vorschau": 403,
     "material_api.formular_pool": 403,
     "material_api.formular_pool_kandidaten": 403,
     "material_api.formular_pool_folgen": 403,

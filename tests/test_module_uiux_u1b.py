@@ -192,7 +192,8 @@ def test_d4_ein_menue():
 def test_d5_abschnittskopf():
     css, mat, rk = lies(APP_CSS), lies("app/material/static/material.js"), lies("app/static/js/pruefungen.js")
     assert ".abschnittskopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;" in css
-    assert mat.count('<div class="abschnittskopf">') == 7 and "mat-kastenkopf" not in mat
+    # 8 seit Schritt 41: „Wertetabelle“ mit „Wertetabelle ändern“ auf der Seite „Lebensdauer nach Nutzung“.
+    assert mat.count('<div class="abschnittskopf">') == 8 and "mat-kastenkopf" not in mat
     assert rk.count('<div class="abschnittskopf">') == 5 and "reiter-kopf" not in rk
     assert ".mat-kastenkopf {" not in lies(MAT_CSS) and ".reiter-kopf {" not in lies(RK_CSS)
     profil = lies("app/templates/profil.html")

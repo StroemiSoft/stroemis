@@ -3122,7 +3122,7 @@
           d = await api(`${API}/lebensdauer/berechnen`, { method: "POST", body: {} });
           zeichnen();
           toast(`Lebensdauer neu berechnet – ${plural(d.ergebnis.artikel, "Lebensende geändert", "Lebensenden geändert")}`);
-        } catch (e) { toast(e.message, true); b.disabled = false; }
+        } catch (e) { S.fehlschlag(b, e); }
       },
       tabelle: () => tabelleDialog(),
     };
@@ -3154,7 +3154,7 @@
             dlg.close();
             zeichnen();
             toast(d.ergebnis.geaendert ? `Wertetabelle gespeichert – ${plural(d.ergebnis.artikel, "Lebensende geändert", "Lebensenden geändert")}` : "Nichts geändert");
-          } catch (e) { toast(e.message, true); knopf.disabled = false; }
+          } catch (e) { S.fehlschlag(knopf, e, body); }
         };
       });
     }
