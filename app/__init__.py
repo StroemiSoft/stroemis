@@ -18,7 +18,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import safe_join
 
 from . import (anleitung, api_admin, api_albums, api_pruefungen, api_wiki, auth, db, einfuehrung, einstellungen, material,
-               medienpflege, module, pwa, start)
+               medienpflege, module, pwa, start, statisch)
 from .images import AVATAR_MAX_BYTES, EMBED_EXT, MEDIEN_ACCEPT, VIDEO_EXT, slide_variante
 
 
@@ -625,6 +625,9 @@ def create_app():
     app.register_blueprint(start.bp)
     app.register_blueprint(einfuehrung.bp)
     app.add_template_filter(mailto, "mailto")
+    # Statische Dateien mit Stempel (?v=…) darf der Browser ein Jahr behalten (app/statisch.py). Vor security_headers
+    # eingerichtet, damit dessen „no-store“ auf Übungsseiten stehen bleibt.
+    statisch.einrichten(app)
 
     # Bestandsvideos, die noch nicht jeder Browser abspielt, werden im Hintergrund gewandelt.
     medienpflege.starten(app)

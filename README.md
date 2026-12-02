@@ -221,12 +221,33 @@ Der Container spricht nur HTTP auf Port 8080. TLS und die Umlaut-Domain übernim
 
 ```
 strömis.de, xn--strmis-yxa.de, wiki.strömis.de, wiki.xn--strmis-yxa.de {
+    encode zstd gzip
     reverse_proxy 127.0.0.1:8080
     request_body {
         max_size 5GB
     }
 }
 ```
+
+**Komprimieren und Zwischenspeichern** (02.12.2026): Der Container liefert CSS, JavaScript und JSON unkomprimiert –
+das Packen übernimmt der Proxy (`encode zstd gzip` bei Caddy). Eine Seite der Materialablage lädt rund 1,6 MB CSS und
+JavaScript, gepackt sind es rund 450 kB. nginx (auch OpenResty bzw. Nginx Proxy Manager, dort beim Proxy-Host unter
+„Advanced“) packt von sich aus nur HTML; dafür:
+
+```
+gzip on;
+gzip_vary on;
+gzip_proxied any;
+gzip_min_length 1024;
+gzip_types text/css application/javascript text/javascript application/json application/manifest+json image/svg+xml;
+```
+
+Prüfen: `curl -sI -H "Accept-Encoding: gzip" https://xn--strmis-yxa.de/static/css/app.css | grep -i content-encoding`
+muss `gzip` (oder `zstd`) zeigen. Zwischenspeichern regelt die Anwendung selbst (`app/statisch.py`): Jede Adresse unter
+`/static/`, die eine Seite über `url_for` baut, trägt einen Stempel aus der Prüfsumme der Datei (`?v=…`); mit dem
+aktuellen Stempel darf der Browser die Datei ein Jahr behalten (`Cache-Control: public, max-age=31536000, immutable`)
+und fragt bei einem Seitenwechsel nicht mehr nach. Ändert ein Deploy eine Datei, ändert sich ihre Adresse. Ohne oder mit
+einem anderen Stempel bleibt es beim Nachfragen (`no-cache`). Der Proxy darf diese Kopfzeilen nicht überschreiben.
 
 Beide Hostnamen zeigen auf denselben Container: Anfragen mit dem Host `wiki.strömis.de` (`PUBLIC_HOST`) landen intern unter `/oeffentlich/…` – seit dem 01.11.2026 (kein Wiki ohne Anmeldung mehr) nur noch eine Weiterleitung zur Anmeldung auf `BASE_URL` mit Rücksprung in die Strömipedia (angemeldet gleich zur Seite); die Sitzung gilt nur auf der Hauptadresse. Alte Links auf die Subdomain bleiben so gültig; wer sie nicht mehr braucht, kann `wiki.*` aus dem Caddy-Block nehmen (dann laufen alte Links ins Leere). Dafür braucht die Subdomain einen DNS-Eintrag und ein Zertifikat (Caddy holt es automatisch).
 
@@ -1645,6 +1666,8 @@ python tests/test_module_uiux_u3.py     # UI/UX vor dem Merge, Teil U3: Hinweis 
                                         # Anmeldung, Leitstelle, 403-Weg, Strömipedia, Ankerplätze, Riegenkarten (statisch)
 python tests/test_dev_kopf.py           # Kopfleiste auf dev: „Entwicklungsserver“, „dev.strömis.de“, Maskottchen mit
                                         # Leitkegel (Anmeldung, Kopfleiste, Hinweisseite); Produktion unverändert
+python tests/test_statisch.py           # Statische Dateien mit Stempel ?v=… (auch /static/material/): ein Jahr im Browser nur mit
+                                        # dem aktuellen Stempel (auch 304), sonst no-cache; Stempel folgt dem Inhalt
 python tests/test_module_geraetetest_t5.py  # Gerätetest 01.11.2026, Teil 5: Ankerplätze Suche/Liste „in der Nähe“, Standort,
                                         # Bildnamen, Hochlade-Meldung; Leitstelle Suche/Filter/Karten, Spaltenköpfe, Prüffreigabe-Satz
 python tests/test_geraetetest_riegen.py # Gerätetest 01.11.2026, Riegenkarten: Aufklapper „Voraussetzungen“, klebende Reiter, Kopf, ohne Netz,
@@ -1786,6 +1809,7 @@ WeasyPrint (Protokolle der Materialablage) braucht außerhalb von Docker die Sys
 ```
 app/
   __init__.py      App-Factory, Seiten-Routen, Weiterleitung der alten Adressen, Medienauslieferung, CSRF-Schutz, Security-Header
+  statisch.py      Statische Dateien: Stempel ?v=<Prüfsumme> an url_for, ein Jahr im Browser mit aktuellem Stempel
   module.py        Sichtbare Modulnamen und Seitenadressen (NAME, PFAD), alte Adressen (ALT, UMLAUT) und ihr Ziel
   start.py         Startseite über alle Module: GET /api/start (Kacheln, Zuletzt besucht, Neu und geändert, Abschnitte),
                    POST /api/start/besuch, Merker in mat_meta (ziel_merken aus den Routen, konto_vergessen)

@@ -107,7 +107,8 @@ def test_manifest():
         # Seiten verweisen darauf, dazu das iOS-Symbol und die Angaben für den Startbildschirm.
         seite = c.get("/login").get_data(as_text=True)
         for teil in ('<link rel="manifest" href="/manifest.webmanifest">',
-                     '<link rel="apple-touch-icon" href="/static/img/pwa/apple-touch-icon.png">',
+                     # mit Stempel (app/statisch.py, 02.12.2026)
+                     '<link rel="apple-touch-icon" href="/static/img/pwa/apple-touch-icon.png?v=',
                      '<meta name="mobile-web-app-capable" content="yes">',
                      '<meta name="apple-mobile-web-app-capable" content="yes">',
                      '<meta name="apple-mobile-web-app-title" content="strömis.de">',
@@ -129,7 +130,7 @@ def test_manifest():
         for i in m["icons"]:
             assert c.get(i["src"]).status_code == 200, i["src"]
         seite = c.get("/login").get_data(as_text=True)
-        assert '<link rel="apple-touch-icon" href="/static/img/pwa/apple-touch-icon-dev.png">' in seite
+        assert '<link rel="apple-touch-icon" href="/static/img/pwa/apple-touch-icon-dev.png?v=' in seite
         assert '<meta name="apple-mobile-web-app-title" content="strömis.de dev">' in seite
     # Erzeugung dokumentiert und wiederholbar.
     skript = lies("scripts/pwa_symbole.py")
