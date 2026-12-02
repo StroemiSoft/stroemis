@@ -123,7 +123,7 @@ def aufbau(tmp):
                 Ausblick in drei Monaten
       ug_a      Untergliederung, neu
       demo_a    Lager, DEMO-Produkt, offener Entwurf
-      gurt_a    Lager, textil, Lebensende in diesem Dezember (Ausblick)
+      gurt_a    Lager, textil, Lebensende am Monatsersten in zwei Monaten (Ausblick)
       weg       Lager, gelöscht
     Dazu ein laufender Rückruf zum HMS-Produkt (alle Artikel), eine fremde Gliederung und ein externer Prüfer."""
     app, k = umgebung(tmp)
@@ -213,7 +213,10 @@ def aufbau(tmp):
     a["ug_a"] = neuer_artikel(w, ids["hms"], ug, serial_no="UG-1")
     a["demo_a"] = neuer_artikel(w, demo_pid, lager, serial_no="DEMO-1")
     assert starten(p1, a["demo_a"]["id"]).status_code == 201
-    a["gurt_a"] = neuer_artikel(w, ids["gurt"], lager, manufactured_on=f"{J - 10}-12")   # Lebensende 1.12. J
+    # Lebensende am Monatsersten in zwei Monaten – immer nach heute und im Ausblick. Fest der 1.12. des laufenden Jahres
+    # (bis 02.12.2026) machte den Test ab dem 1. Dezember rot: Der Gurt galt dann schon als „Lebensdauer erreicht“.
+    lebensende = (h.replace(day=1) + timedelta(days=62)).replace(day=1)
+    a["gurt_a"] = neuer_artikel(w, ids["gurt"], lager, manufactured_on=f"{lebensende.year - 10}-{lebensende.month:02d}")
     weg = neuer_artikel(w, ids["hms"], lager, serial_no="WEG-1")
     assert w.delete(f"/api/material/artikel/{weg['id']}", headers=H).status_code == 200
     r = adm.post(f"/api/material/produkte/{ids['hms']}/rueckrufe", json={"title": "Platzhalter Rückruf", "mail": False,
@@ -224,7 +227,7 @@ def aufbau(tmp):
     freigeben(adm, gid, ext_id, "pruefen")
     o = {"gid": gid, "system": system, "fz": fz, "fach": fach, "lager": lager, "ug": ug, "rid": rid, "pid_alt0": pid_alt0,
          "pid_alt": pid_alt, "ber": ber, "pid_aus": pid_aus, "gfremd": gfremd, "ext": ext, "J": J, "in_drei": in_drei,
-         "demo_pid": demo_pid}
+         "demo_pid": demo_pid, "lebensende": lebensende}
     return app, k, o, a
 
 
@@ -316,7 +319,7 @@ def test_zahlen():
         assert ab["jetzt"] == {"ueberfaellig": 0, "neu": 5, "gesperrt": 4} and len(ab["monate"]) == 12
         monate = {x["monat"]: x for x in ab["monate"]}
         assert monate[o["in_drei"].strftime("%Y-%m")]["faellig"] == 1 and sum(x["faellig"] for x in ab["monate"]) == 1
-        assert monate[f"{J}-12"]["lebensende"] == 1 and sum(x["lebensende"] for x in ab["monate"]) == 1
+        assert monate[o["lebensende"].strftime("%Y-%m")]["lebensende"] == 1 and sum(x["lebensende"] for x in ab["monate"]) == 1
         assert ab["monate"][0]["monat"] == _heute().strftime("%Y-%m")
         assert b["fuss"] == list(dienst.FUSS) and "kein Prüfnachweis" in b["fuss"][0]
         # Vorjahr: nur die Eingangsprüfung, zwei Zugänge, die Sperre von 22:30 UTC – der Bestand bleibt der von heute.
