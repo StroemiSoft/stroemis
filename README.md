@@ -270,10 +270,13 @@ funktioniert unverändert genauso wie bisher.
 
 ### Tests bei jedem Pull Request
 
-`.github/workflows/tests.yml` (seit dem 20.11.2026) lässt die ganze Testsuite bei jedem Pull Request, bei jedem
-Push nach `main` oder `dev` und von Hand über „Run workflow“ laufen: jede `tests/test_*.py` als eigenes Skript wie
-unter „Entwicklung ohne Docker“, je Kern eine gleichzeitig, höchstens 15 Minuten je Datei. Ein Lauf dauert rund
-zehn Minuten (gemessen 9½ Minuten auf vier Kernen). Dazu kommen Python 3.12 wie im Image, die Systempakete für
+`.github/workflows/tests.yml` (seit dem 20.11.2026) lässt die ganze Testsuite bei jedem Pull Request (auch gegen
+`dev`), bei jedem Push nach `main` und von Hand über „Run workflow“ laufen: jede `tests/test_*.py` als eigenes Skript wie
+unter „Entwicklung ohne Docker“, je Kern eine gleichzeitig, höchstens 15 Minuten je Datei. Ein Push nach `dev` löst seit
+dem 02.12.2026 keinen Lauf mehr aus – `dev` bekommt `main` per Vorspulen, derselbe Commit ist dort schon geprüft. Seit
+dem 02.12.2026 läuft die Suite in vier Teilen auf vier Runnern zugleich (Job „Teil 1“ … „Teil 4“, die Dateien reihum
+nach Namen verteilt): Auf einem Runner waren alle vier Kerne schon ausgelastet, ein Lauf dauerte zuletzt rund 18 Minuten,
+in Teilen sind es rund 7. Der Job „Tests“ sammelt die Teile ein – er ist die Pflichtprüfung. Dazu kommen Python 3.12 wie im Image, die Systempakete für
 WeasyPrint, ffmpeg und für die Tests allein pytest 9.1.1 und poppler-utils – `test_pruefungen_import` nimmt
 `pytest.raises` auch als Skript, und `pdf_seiten` liest Protokolle mit `pdftotext` (ohne fiele es auf pypdf zurück,
 das Leerzeichen vor Satzzeichen setzt); ins Image gehört beides nicht. Die Browser-Tests und die Prüfstände
@@ -281,7 +284,8 @@ das Leerzeichen vor Satzzeichen setzt); ins Image gehört beides nicht. Die Brow
 Google Chrome des Runners – fehlt es, scheitert der Lauf, statt sie still zu überspringen. Seit dem 21.11.2026 prüft
 veraPDF die PDFs der Materialablage auch dort als PDF/A (auf dem Entwicklungsrechner `st-vera`): Version und Bezug
 stehen in `tests/verapdf/pom.xml` (Maven Central), den Aufruf bekommen die Tests in `VERAPDF`
-(`test_material.pdfa_pruefer`). Weiter nur auf dem Entwicklungsrechner laufen die Migrationen aus der Kopie einer
+(`test_material.pdfa_pruefer`). Geholt wird es einmal je Lauf im Job „veraPDF holen“; die Teile bekommen es als
+Artefakt von GitHub (Maven Central drosselt Runner mit HTTP 429 – dann den Lauf mit „Re-run failed jobs“ neu starten). Weiter nur auf dem Entwicklungsrechner laufen die Migrationen aus der Kopie einer
 Datenbank auf Stand 7 (`MATERIAL_KOPIE_STAND_7`) und die Abgleiche mit den Wiki-Artikeln unter `/home/harness` – sie
 melden „übersprungen“ bzw. entfallen still. Rote Dateien stehen am Ende des Logs mit ihrem Protokoll zum Aufklappen. Die
 Actions sind wie beim Deploy auf feste Commits gepinnt.
