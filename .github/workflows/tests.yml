@@ -1,13 +1,15 @@
 name: Tests
 
 # Lässt die ganze Testsuite laufen – jede tests/test_*.py als eigenes Skript, so wie in README.md unter
-# „Entwicklung ohne Docker“ – bei jedem Pull Request, bei jedem Push auf main und dev und von Hand über
+# „Entwicklung ohne Docker“ – bei jedem Pull Request (auch gegen dev), bei jedem Push auf main und von Hand über
 # "Run workflow". Die Prüfung heißt „Tests“: Unter Settings → Rules als Pflicht für main eingetragen, wartet ein
 # Pull Request (auch mit Auto-Merge) auf sie, bevor er zusammengeführt wird – und damit vor dem Deploy.
+# Ein Push auf dev löst seit dem 02.12.2026 keinen Lauf mehr aus: dev bekommt main per Vorspulen (derselbe Commit, schon
+# auf main geprüft), eigene Änderungen nur für dev kommen als Pull Request gegen dev und laufen dort.
 on:
   pull_request:
   push:
-    branches: [main, dev]
+    branches: [main]
   workflow_dispatch:
 
 # Lesen reicht: Der Lauf schreibt nichts ins Repository und braucht keine Secrets.
@@ -20,13 +22,57 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  tests:
-    name: Tests
+  # PDF/A-Prüfung der Protokolle und Berichte wie auf dem Entwicklungsrechner (dort st-vera): veraPDF mit fester
+  # Version aus Maven Central (tests/verapdf/pom.xml), mit Java und Maven des Runners – einmal je Lauf, die Teile holen
+  # es danach als Artefakt von GitHub (Maven Central drosselt Runner mit HTTP 429; vier Downloads je Lauf wären viermal
+  # so anfällig). Das Plugin steht mit Gruppe und fester Version da: Das Kürzel „dependency:“ musste Maven erst über die
+  # Verzeichnisse von Maven Central auflösen, und daran scheiterte der Schritt ab und zu („No plugin found for prefix
+  # 'dependency'“). Gegen kurze Aussetzer beim Herunterladen höchstens drei Versuche.
+  verapdf:
+    name: veraPDF holen
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 10
     steps:
       # Auf feste Stände gepinnt wie in deploy.yml: Ein wanderndes Tag könnte sonst morgen anderen Code ausführen.
       # Zum Heben: neue Prüfsumme eintragen.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tests/verapdf
+      - name: veraPDF aus Maven Central
+        run: |
+          for versuch in 1 2 3; do
+            mvn -B -q -f tests/verapdf/pom.xml \
+              org.apache.maven.plugins:maven-dependency-plugin:3.11.0:copy-dependencies \
+              -DoutputDirectory="$RUNNER_TEMP/verapdf" -DincludeScope=runtime && break
+            [ "$versuch" = 3 ] && exit 1
+            echo "::warning title=veraPDF::Herunterladen im Versuch $versuch gescheitert, neuer Versuch in 20 s"
+            sleep 20
+          done
+          java -cp "$RUNNER_TEMP/verapdf/*" org.verapdf.apps.GreenfieldCliWrapper --version
+      # Die JAR-Dateien sind schon gepackt – ohne erneutes Packen geht das Hochladen schneller. Nur für diesen Lauf.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verapdf
+          path: ${{ runner.temp }}/verapdf
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  # Die Suite in Teilen auf mehreren Runnern zugleich (seit dem 02.12.2026): Ein Runner hat vier Kerne, und die waren mit
+  # einer Datei je Kern schon voll ausgelastet – 133 Dateien brauchten so rund 17 Minuten. Die Dateien gehen reihum an die
+  # Teile (Datei 1 an Teil 1, Datei 2 an Teil 2 …, in fester Reihenfolge nach Namen); ein weiterer Teil ist nur ein
+  # weiterer Eintrag unter matrix.teil. fail-fast aus: Jeder Teil meldet seine roten Dateien, auch wenn ein anderer scheitert.
+  teile:
+    name: Teil ${{ matrix.teil }}
+    needs: verapdf
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [1, 2, 3, 4]
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -55,40 +101,37 @@ jobs:
         run: |
           echo "CHROMIUM=$(command -v google-chrome)" >> "$GITHUB_ENV"
           google-chrome --version
-      # PDF/A-Prüfung der Protokolle und Berichte wie auf dem Entwicklungsrechner (dort st-vera): veraPDF mit fester
-      # Version aus Maven Central (tests/verapdf/pom.xml), mit Java und Maven des Runners. VERAPDF nennt den Tests den
-      # Aufruf (tests/test_material.py, pdfa_pruefer); startet veraPDF nicht, scheitert schon dieser Schritt.
-      # Das Plugin steht mit Gruppe und fester Version da: Das Kürzel „dependency:“ musste Maven erst über die
-      # Verzeichnisse von Maven Central auflösen, und daran scheiterte der Schritt ab und zu („No plugin found for
-      # prefix 'dependency'“). Gegen kurze Aussetzer beim Herunterladen höchstens drei Versuche.
+      # veraPDF aus dem Job „veraPDF holen“. VERAPDF nennt den Tests den Aufruf (tests/test_material.py, pdfa_pruefer);
+      # startet veraPDF nicht, scheitert schon dieser Schritt.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verapdf
+          path: ${{ runner.temp }}/verapdf
       - name: veraPDF für die PDF/A-Prüfung
         run: |
-          for versuch in 1 2 3; do
-            mvn -B -q -f tests/verapdf/pom.xml \
-              org.apache.maven.plugins:maven-dependency-plugin:3.11.0:copy-dependencies \
-              -DoutputDirectory="$RUNNER_TEMP/verapdf" -DincludeScope=runtime && break
-            [ "$versuch" = 3 ] && exit 1
-            echo "::warning title=veraPDF::Herunterladen im Versuch $versuch gescheitert, neuer Versuch in 20 s"
-            sleep 20
-          done
           echo "VERAPDF=java -cp $RUNNER_TEMP/verapdf/* org.verapdf.apps.GreenfieldCliWrapper" >> "$GITHUB_ENV"
           java -cp "$RUNNER_TEMP/verapdf/*" org.verapdf.apps.GreenfieldCliWrapper --version
 
-      # Je Kern eine Testdatei gleichzeitig, jede mit eigenem Protokoll und höchstens 15 Minuten. Was nur auf dem
-      # Entwicklungsrechner liegt, entfällt: die Kopie einer Datenbank auf Stand 7 (MATERIAL_KOPIE_STAND_7) und die
-      # Wiki-Artikel unter /home/harness. Am Ende stehen die Protokolle der roten Dateien aufklappbar im Log.
-      - name: Testsuite
+      # Die Dateien dieses Teils (reihum, siehe oben), je Kern eine gleichzeitig, jede mit eigenem Protokoll und höchstens
+      # 15 Minuten. Was nur auf dem Entwicklungsrechner liegt, entfällt: die Kopie einer Datenbank auf Stand 7
+      # (MATERIAL_KOPIE_STAND_7) und die Wiki-Artikel unter /home/harness. Am Ende stehen die Protokolle der roten
+      # Dateien aufklappbar im Log.
+      - name: Testsuite (Teil ${{ matrix.teil }})
+        env:
+          TEILE: ${{ strategy.job-total }}
+          INDEX: ${{ strategy.job-index }}
         run: |
           logs="$RUNNER_TEMP/testlogs"
           mkdir -p "$logs"
-          ls tests/test_*.py | LOGS="$logs" xargs -P "$(nproc)" -n 1 sh -c '
+          LC_ALL=C ls tests/test_*.py | awk -v n="$TEILE" -v k="$INDEX" '(NR - 1) % n == k' > "$RUNNER_TEMP/dateien"
+          LOGS="$logs" xargs -P "$(nproc)" -n 1 sh -c '
             n=$(basename "$1" .py); s=$(date +%s)
             if timeout 900 python "$1" > "$LOGS/$n.log" 2>&1; then
               echo "ok      $n ($(( $(date +%s) - s )) s)"
             else
               rc=$?; touch "$LOGS/$n.rot"
               echo "ROT     $n (Rückgabewert $rc, $(( $(date +%s) - s )) s)"
-            fi' _
+            fi' _ < "$RUNNER_TEMP/dateien"
           rot=0
           for f in "$logs"/*.rot; do
             [ -e "$f" ] || continue
@@ -98,5 +141,22 @@ jobs:
             echo "::endgroup::"
             echo "::error title=$n::$n ist rot (Protokoll oben aufklappen)"
           done
-          echo "$(ls tests/test_*.py | wc -l) Testdateien, davon $rot rot."
+          echo "Teil $((INDEX + 1)) von $TEILE: $(wc -l < "$RUNNER_TEMP/dateien") von $(ls tests/test_*.py | wc -l) Testdateien, davon $rot rot."
           [ "$rot" -eq 0 ]
+
+  # Die Pflichtprüfung „Tests“ (Settings → Rules) – grün nur, wenn veraPDF da war und jeder Teil grün ist. Ein
+  # abgebrochener Lauf (neuer Push, siehe concurrency) bleibt abgebrochen.
+  tests:
+    name: Tests
+    needs: [verapdf, teile]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Alle Teile grün?
+        env:
+          VERAPDF: ${{ needs.verapdf.result }}
+          TEILE: ${{ needs.teile.result }}
+        run: |
+          echo "veraPDF holen: $VERAPDF · Teile: $TEILE"
+          [ "$VERAPDF" = success ] && [ "$TEILE" = success ]
