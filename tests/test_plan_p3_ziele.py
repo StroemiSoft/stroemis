@@ -91,8 +91,8 @@ def test_statisch():
     # A4: Maus-Regeln stehen nur außerhalb von pointer: coarse, die Touch-Regeln unverändert.
     maus = maus_bloecke(app_css)
     assert ".tree .tg { width: calc(var(--baum-spalte) + 4px); margin: 0 -2px; position: relative; z-index: 1; }" in maus
-    assert ".tree .row-add, .tree .row-menu { width: 24px; height: 24px; margin: -2px -2px -2px 0; }" in maus
-    assert ".tree .row-add + .row-menu { margin-left: -2px; }" in maus
+    assert ".tree .row-add, .tree .row-menu { width: 24px; height: 24px; margin: -2px 0; }" in maus
+    assert ".tree .row-add + .row-menu { margin-left: -2px; }" in maus and ".tree .row:has(> .row-menu) { margin-right: -2px; }" in maus
     assert ".th-sort { display: inline-flex; align-items: center; justify-content: flex-end; width: 24px; height: 24px; }" in maus
     assert ".info-knopf { position: relative; width: 24px; height: 24px; margin: -3px -1px -1px 3px; }" in maus
     assert '.info-knopf::before { content: ""; position: absolute; inset: 0; }' in maus
@@ -176,6 +176,7 @@ FINGERABDRUCK = r"""(() => {
 })()"""
 ALT = """.tree .tg { width: var(--baum-spalte) !important; margin: 0 !important; position: static !important; }
 .tree .row-add, .tree .row-menu { width: 20px !important; height: 20px !important; margin: 0 0 0 2px !important; }
+.tree .row { margin-right: 0 !important; }
 .th-sort { display: inline-block !important; width: auto !important; height: auto !important; }
 .info-knopf { width: 22px !important; height: 22px !important; margin: -2px 0 0 4px !important; }
 .mat-sort { padding: 0 !important; margin: 0 !important; }
@@ -286,6 +287,9 @@ def maus(u, liste):
                 assert sorted(roh) == sorted([["THEAD", "col", "Spalte A"], ["TBODY", "col", "Kopf 1"], ["TBODY", "col", "Kopf 2"],
                                               ["TBODY", "row", "Zeile 1"], ["TBODY", "row", "Zeile 2"]]), roh
             assert s.js("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), (titel, "waagerecht")
+            # Kein Knopf ragt aus seiner Zeile im Baum, keine Leiste rollt seitwärts (Geräteprüfung, Befund U).
+            assert s.js("[...document.querySelectorAll('.tree .row')].every((r) => r.scrollWidth <= r.clientWidth + 1)"), titel
+            assert s.js("[...document.querySelectorAll('.wiki-side, .mat-side')].every((r) => r.scrollWidth <= r.clientWidth + 1)"), titel
             s.sammeln()
             assert not s.fehler, (titel, s.fehler)
         finally:

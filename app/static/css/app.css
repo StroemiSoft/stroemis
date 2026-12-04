@@ -1509,11 +1509,12 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
 }
 @media (hover: hover) and (pointer: fine) { .tree .row-add:hover, .tree .row-menu:hover { background: var(--linie); color: var(--anthrazit); } }
 /* „+“ und „⋯“ mit der Maus 24 × 24 px (Audit A4): Die Ränder nehmen die 4 px wieder heraus – beide stehen mit derselben
-   Mitte wie vorher, die Zeile wird nicht höher und der Titel nicht schmaler. */
+   Mitte wie vorher, die Zeile wird nicht höher und der Titel nicht schmaler. „⋯“ reicht dafür 2 px weiter nach rechts:
+   Die Zeile ragt um so viel in den Innenrand der Leiste, sonst stünde der Knopf über ihren Rand hinaus. */
 @media not (pointer: coarse) {
-  .tree .row-add, .tree .row-menu { width: 24px; height: 24px; margin: -2px -2px -2px 0; }
-  .tree .row-add { margin-right: 0; }
+  .tree .row-add, .tree .row-menu { width: 24px; height: 24px; margin: -2px 0; }
   .tree .row-add + .row-menu { margin-left: -2px; }
+  .tree .row:has(> .row-menu) { margin-right: -2px; }
 }
 /* Mit der Tastatur erscheinen „+“ und „⋯“ schon, wenn ein Knopf oder der Titel der Zeile den Fokus hat. */
 .tree .row:has(:focus-visible) :is(.row-add, .row-menu) { opacity: 1; }
