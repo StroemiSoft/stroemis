@@ -3070,57 +3070,64 @@ main.leitstelle, main.pruef { container: liste / inline-size; }
 /* Kopf: „Hallo, Name“ und das Suchfeld der Strömipedia. Darunter „Zu erledigen“ (Critique vom 04.12.2026, F2: die Zeilen
    aller Module, die Handeln verlangen, je mit dem Modul darunter – sonst ein ruhiger Satz), dann je Modul mit weiteren
    Zahlen eine Kachel im Muster der Kacheln der Übersicht der Materialablage (.mat-kachel: Rahmen, Kante oben, große Zahl –
-   jede Zeile ein Link auf die passende Ansicht; klein darunter die Beschreibung, F4), die übrigen Module kompakt als
-   schmale Kästen mit Name und Beschreibung, dann „Zuletzt besucht“ und „Neu und geändert“, zuletzt die Abschnitte der
-   Strömipedia als Karten (.wiki-karten). Die Spalten richten sich nach der Breite des Inhalts (Container „start“, wie
-   „liste“ der Leitstelle): Kacheln 1 – 2 – 4 (mit fünf Modulen 5) ab 560 bzw. 1100 px, „Zu erledigen“ in 2 bzw. 3 Spalten
-   ab 740 bzw. 1100 px, Listen nebeneinander ab 740 px (Fenster rund 800 px). Breite wie .page.breit. */
+   jede Zeile ein Link auf die passende Ansicht; klein darunter die Beschreibung, F4), die übrigen Module kompakt in derselben
+   Reihe (Name und Beschreibung), dann „Zuletzt besucht“ und „Neu und geändert“, zuletzt die Abschnitte der Strömipedia
+   als Karten (.wiki-karten). Die Spalten richten sich nach der Breite des Inhalts (Container „start“, wie „liste“ der
+   Leitstelle): Module 1 – 2 – je Modul eine Spalte ab 560 bzw. 1100 px, „Zu erledigen“ in Spalten ab 260 px, Listen
+   nebeneinander ab 740 px (Fenster rund 800 px). Breite wie .page.breit. */
 main.start { container: start / inline-size; }
 .start-kopf { align-items: center; }
 .start-kopf h1 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .start-suche { display: flex; gap: 6px; flex: 1 1 330px; max-width: 420px; margin-left: auto; }
 .start-suche input { flex: 1 1 auto; min-width: 0; }
 @container start (max-width: 559px) { .start-suche { flex-basis: 100%; max-width: none; margin-left: 0; } }
-/* Kacheln der Startseite: feste Spaltenbreite (--spalten), eine nicht volle Reihe steht MITTIG statt links mit leeren
-   Spalten daneben (Nutzer 02.11.2026: „zentriert, wenn nicht so viele angezeigt werden, dass die ganze Breite genutzt
-   wird“) – etwa zwei Module eines Materialwarts am Rechner oder die fünfte Kachel auf dem Tablet. Die Karten der
-   Strömipedia darunter folgen seit den Kleinigkeiten vom 02.11.2026 der gemeinsamen Regel für .wiki-karten (oben). */
-.start-kacheln { --spalten: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
-.start-kacheln { margin: 0 0 6px; }
-.start-kacheln > .start-kachel { flex: 0 0 calc((100% - (var(--spalten) - 1) * 12px) / var(--spalten)); }
-@container start (min-width: 560px) { .start-kacheln { --spalten: 2; } }
+/* Module der Startseite: eine Reihe über die volle Breite, bündig mit „Zu erledigen“ darüber (Nutzer 04.12.2026 nach
+   Phase 2: „Die oberste Kachel sieht nicht gut aus“ – „Zu erledigen“ ging über die volle Breite, die Kacheln darunter
+   standen schmaler und mittig, die kompakten Module in einer zweiten, wieder anders zentrierten Reihe). Jedes Modul
+   bekommt eine Spalte (ab 1100 px so viele, wie das Konto Module hat, höchstens 5; ab 560 px 2), so geht jede Reihe auf –
+   die Mitte-Regel vom 02.11.2026 („zentriert, wenn nicht die ganze Breite genutzt wird“) braucht es nicht mehr. Bleibt in
+   der zweispaltigen Breite eins übrig, nimmt es die ganze Reihe. Erst die Kacheln mit Zahlen, dann die Module ohne
+   weitere Zahlen (.start-kompakt, F4): gleich hoch in der Reihe, aber leise – ohne dunkle Kante und ohne Zahlen. */
+.start-kacheln { --spalten: 1; display: grid; grid-template-columns: repeat(var(--spalten), minmax(0, 1fr)); gap: 12px;
+  list-style: none; margin: 0 0 6px; padding: 0; }
+.start-kacheln > li { display: flex; min-width: 0; }
+.start-kacheln > li > * { flex: 1 1 auto; min-width: 0; }
+@container start (min-width: 560px) {
+  .start-kacheln:not([data-anzahl="1"]) { --spalten: 2; }
+  .start-kacheln > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 @container start (min-width: 1100px) {
-  .start-kacheln { --spalten: 4; }
+  .start-kacheln[data-anzahl="3"] { --spalten: 3; }
+  .start-kacheln[data-anzahl="4"] { --spalten: 4; }
   .start-kacheln[data-anzahl="5"] { --spalten: 5; }
+  .start-kacheln > li:last-child:nth-child(odd) { grid-column: auto; }
 }
 .start-kachel, .start-erledigen { min-width: 0; padding: 10px 14px 12px; border: 1px solid var(--linie);
   border-top: 4px solid var(--anthrazit); background: var(--weiss); }
 .start-kachel h2, .start-erledigen h2 { font-size: 1.05rem; margin: 0 0 4px; }
 .start-kachel .start-beschreibung { margin: -2px 0 4px; }
+/* Die Zahlen stehen am Fuß der Kachel – in einer Reihe auf einer Höhe, auch wenn eine Beschreibung umbricht. */
+.start-kachel { display: flex; flex-direction: column; }
+.start-kachel > .start-zeilen { margin-top: auto; }
 .start-beschreibung { display: block; color: var(--grau); font-size: var(--fs-klein); }
-/* „Zu erledigen“ über die ganze Breite, die Zeilen spaltenweise von oben nach unten – die Reihenfolge ist die
-   Dringlichkeit. Ist nichts zu tun, steht nur der ruhige Satz (.start-erledigt). */
+/* „Zu erledigen“ (F2): die Zeilen nach Dringlichkeit von links nach rechts, je Spalte mindestens 260 px. Ist nichts zu
+   tun, steht nur der ruhige Satz (.start-erledigt). */
 .start-erledigen { margin: 0 0 12px; }
-.start-erledigen .start-zeilen { column-gap: 28px; }
-.start-erledigen .start-zeilen > li { break-inside: avoid; }
-@container start (min-width: 740px) { .start-erledigen .start-zeilen { columns: 2; } }
-@container start (min-width: 1100px) { .start-erledigen .start-zeilen { columns: 3; } }
+.start-erledigen .start-zeilen { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); column-gap: 28px; }
 .start-zeile .start-modul { display: block; color: var(--grau); font-size: var(--fs-klein); }
 .start-erledigt { margin: 0 0 12px; }
-/* Module ohne weitere Zahlen: schmale Kästen in den Spalten der Kacheln, eine nicht volle Reihe mittig wie dort. */
-.start-module { --spalten: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; list-style: none;
-  margin: 0 0 6px; padding: 0; }
-.start-module > li { min-width: 0; flex: 0 0 calc((100% - (var(--spalten) - 1) * 12px) / var(--spalten)); }
-@container start (min-width: 560px) { .start-module { --spalten: 2; } }
-@container start (min-width: 1100px) { .start-module { --spalten: 4; } }
-.start-module a { display: block; height: 100%; padding: 8px 14px; border: 1px solid var(--linie); background: var(--weiss);
-  color: var(--anthrazit); text-decoration: none; }
-.start-modulname { display: block; font-weight: bold; }
-@media (hover: hover) and (pointer: fine) { .start-module a:hover .start-modulname { text-decoration: underline; } }
+.start-kompakt > a { display: block; padding: 10px 14px 12px; border: 1px solid var(--linie); border-top: 4px solid var(--linie);
+  background: var(--weiss); color: var(--anthrazit); text-decoration: none; }
+/* Name und Beschreibung auf derselben Höhe wie Kopf und Beschreibung der Kacheln daneben (Schrift wie h2). */
+.start-modulname { display: block; font-family: var(--font-marke); font-weight: 700; font-size: 1.05rem; line-height: 1.2;
+  letter-spacing: -.01em; margin: 0 0 4px; }
+.start-kompakt .start-beschreibung { margin-top: -2px; }
+@media (hover: hover) and (pointer: fine) { .start-kompakt > a:hover .start-modulname { text-decoration: underline; } }
 .start-kachel h2 a { color: var(--anthrazit); text-decoration: none; }
 .start-zeilen { list-style: none; margin: 0; padding: 0; }
 .start-zeile { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; color: var(--anthrazit); text-decoration: none; }
-.start-zeile strong { flex: none; min-width: 1.6em; font-family: var(--font-marke); font-size: 1.45rem; line-height: 1.15; }
+.start-zeile strong { flex: none; min-width: calc(var(--ziffern, 0) * 1ch); text-align: right; font-variant-numeric: tabular-nums;
+  font-family: var(--font-marke); font-size: 1.45rem; line-height: 1.15; }
 .start-zeile span { min-width: 0; font-size: var(--fs-mittel); overflow-wrap: break-word; }
 /* Zahlen, die drängen (überfällig, Mängel, nicht einsatzbereit), zusätzlich rot – das Wort daneben sagt es schon. */
 .start-zeile.dringend strong { color: var(--rot); }
@@ -3156,7 +3163,7 @@ main.start { container: start / inline-size; }
   .start-kachel h2 a { display: inline-flex; align-items: center; min-height: 44px; }
   .start-zeile { align-items: center; min-height: 44px; }
   .start-liste li > a { align-items: center; min-height: 44px; }
-  .start-module a { min-height: 44px; }
+  .start-kompakt > a { min-height: 44px; }
   .start-wiki .abschnittskopf > .start-alle { display: inline-flex; align-items: center; justify-content: center;
     min-width: 44px; min-height: 44px; }
 }

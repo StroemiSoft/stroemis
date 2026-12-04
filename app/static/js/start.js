@@ -51,19 +51,21 @@
       <ul class="start-zeilen">${zeilen.map(zeileHtml).join("")}</ul></section>`;
   }
 
+  /* Eine Kachel mit Zahlen. Hinter jeder Zahl steht das Wort im selben Abstand (vorher „1     laufender Lehrgang“); hat die
+     Kachel mehrere Zeilen, gibt --ziffern (die längste Zahl) der Zahlenspalte ihre Breite, die Zahlen stehen dann
+     rechtsbündig untereinander. */
   function kachelHtml(k) {
     const id = `start-k-${esc(k.modul)}`;
-    return `<section class="start-kachel" aria-labelledby="${id}"><h2 id="${id}"><a href="${esc(k.pfad)}">${esc(k.name)}</a></h2>
+    const ziffern = Math.max(1, ...k.zeilen.map((z) => String(Number(z.zahl)).length));
+    return `<li><section class="start-kachel" aria-labelledby="${id}"><h2 id="${id}"><a href="${esc(k.pfad)}">${esc(k.name)}</a></h2>
       <p class="start-beschreibung">${esc(k.beschreibung)}</p>
-      <ul class="start-zeilen">${k.zeilen.map(zeileHtml).join("")}</ul></section>`;
+      <ul class="start-zeilen"${k.zeilen.length > 1 ? ` style="--ziffern: ${ziffern}"` : ""}>${k.zeilen.map(zeileHtml).join("")}</ul></section></li>`;
   }
 
-  /* Module ohne weitere Zahlen: kompakt, der Name als Link und darunter, was das Modul ist. */
-  function moduleHtml(liste) {
-    if (!liste.length) return "";
-    return `<ul class="start-module" aria-label="Module">${liste.map((k) => `<li><a href="${esc(k.pfad)}">
-      <span class="start-modulname">${esc(k.name)}</span><span class="start-beschreibung">${esc(k.beschreibung)}</span></a></li>`).join("")}</ul>`;
-  }
+  /* Ein Modul ohne weitere Zahlen: kompakt, der Name als Link und darunter, was das Modul ist – in derselben Reihe wie die
+     Kacheln, nur leiser (ohne dunkle Kante, ohne Zahlen). */
+  const kompaktHtml = (k) => `<li class="start-kompakt"><a href="${esc(k.pfad)}">
+      <span class="start-modulname">${esc(k.name)}</span><span class="start-beschreibung">${esc(k.beschreibung)}</span></a></li>`;
 
   /* Zeitangabe der Listen: heute die Uhrzeit, gestern „gestern“, sonst Tag und Monat (Jahr nur, wenn es nicht dieses ist);
      die volle Angabe im title. */
@@ -110,10 +112,12 @@
       ziel.innerHTML = `<p class="notice" role="alert">Die Startseite ließ sich nicht laden: ${esc(e.message)} Lade die Seite neu, um es noch einmal zu versuchen.</p>`;
       return;
     }
-    const mitZahlen = d.kacheln.filter((k) => k.zeilen.length);
+    /* Alle Module in einer Reihe über die volle Breite, bündig mit „Zu erledigen“ (Nutzer 04.12.2026: die zentrierten
+       Kacheln und die zweite, wieder anders zentrierte Reihe der kompakten Module sahen nicht gut aus): erst die Kacheln
+       mit Zahlen, dann die kompakten. */
+    const mitZahlen = d.kacheln.filter((k) => k.zeilen.length), ohne = d.kacheln.filter((k) => !k.zeilen.length);
     ziel.innerHTML = `${erledigenHtml(d.zu_erledigen)}
-      ${mitZahlen.length ? `<div class="start-kacheln" data-anzahl="${mitZahlen.length}">${mitZahlen.map(kachelHtml).join("")}</div>` : ""}
-      ${moduleHtml(d.kacheln.filter((k) => !k.zeilen.length))}
+      ${d.kacheln.length ? `<ul class="start-kacheln" data-anzahl="${d.kacheln.length}" aria-label="Module">${mitZahlen.map(kachelHtml).join("")}${ohne.map(kompaktHtml).join("")}</ul>` : ""}
       <div class="start-listen">
         ${listeHtml("Zuletzt besucht", "start-zuletzt", d.zuletzt, ["Noch nichts besucht", "Was du öffnest, steht hier zum schnellen Wiederfinden."])}
         ${listeHtml("Neu und geändert", "start-neu", d.neu, ["Nichts Neues", "Hier steht, was zuletzt angelegt oder geändert wurde."])}
