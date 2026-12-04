@@ -14991,3 +14991,33 @@ u. a. `test_wiki_suchzeile`, `test_material_suchzeile`, `test_material_reiter_fo
 `test_material_beschreibung`, `test_material_geraetetest4`, `test_material_textbreite`, `test_einfuehrung_browser`,
 `test_module_uiux_verhalten`, `test_module_uiux_u1b`, `test_module_uiux_u3`, `test_module_nach_merge`,
 `test_module_geraetetest_t5`.
+
+## Feinschliff: Maßnahmenplan nach Critique und Audit, Schlussphase (Wunsch des Nutzers, 04.12.2026)
+
+Alle Module; kein Schema. Freigabe des Nutzers 04.12.2026 („Weiter“: Rückfragen der Phase 4 wie empfohlen).
+
+- **Duplizieren (Strömipedia):** Die Kopie heißt „X (Kopie)“, und jetzt auch ihre erste Zeile (`# X (Kopie)`, Auszeichnung
+  und schließende Rauten bleiben). Vorher stand dort weiter `# X` – die Kopie hatte zwei h1, und der Editor benannte sie
+  beim ersten Speichern still zurück. Bestehende Kopien bleiben, wie sie sind.
+- **Riegenkarten-Medien:** Bilder und Videos eines Versuchs heißen für Vorlesehilfen „Bild n von m“ bzw. „Video n von m“
+  (Kachel, Großansicht samt Überschrift, „Bild 2 von 3 löschen“ am ✕) statt des Dateinamens; der Dateiname steht weiter
+  sichtbar in den Angaben der Großansicht.
+- **Zeilenbreite auch in der Materialablage:** Hilfe- und Erklärtexte (`.help`, `p.small`, `p.muted`, Berichtsfuß,
+  Recherche-Zeile, Knopfgrund) nehmen `--zeilenbreite` statt 100ch – z. B. Meine PSA 124 → 65, Prüfdurchgang 123 → 71
+  Zeichen je Zeile bei 1280 px. Hinweiskästen bleiben breit, das Journal bleibt bei 90ch (Listenzeile mit Tabelle).
+- **Ordner und Prüfungen am Telefon:** „alle auswählen“ bzw. „Filter“ und „Sortieren nach“ stehen in einer Zeile (vorher
+  zwei, 92 → 44 px). Mit behoben: Auf „Prüfungen“ schrumpfte die Sortier-Auswahl nach einer Sortierung bei 360 px auf
+  24 px (Folge einer Regel aus Phase 4) – jetzt 161 px, die Richtung steht darunter.
+- **Führung:** Klebende Tabellenzellen gelten nicht mehr als Leiste (`einfuehrung.js` `leisteBei`) – ein Ziel in einer
+  Zeile mit klebender erster Spalte fand sonst keinen Platz für die Blase.
+- **Übungstext** „Prüfdurchgang“ (Materialwart) nennt das Menü, das dasteht: am Telefon „Mehr“, am Rechner
+  „Prüfdurchgänge“.
+- **Aus dem Durchgang** (Maus 1280, Finger 360, Tablet 768 über alle in den Phasen 1–4 geänderten Flächen): Zahlen unter
+  „Zu erledigen“ rechtsbündig untereinander wie in den Kacheln; „ausgenommen“ in den Zahlenkacheln des Prüfdurchgangs
+  trennt am Telefon; im Panel der Ankerplätze kein „·“ mehr allein am Zeilenende. Fokusring, Konsole, waagerechter
+  Bildlauf, Leer- und Fehlerzustände ohne Befund.
+- **README:** „Zu erledigen“ steht in Spalten ab 260 px, von links nach rechts gelesen (die alte Angabe „ab 740 px zwei,
+  ab 1100 px drei, von oben nach unten“ stimmte seit #28 nicht mehr).
+
+**Tests**: neu `tests/test_plan_p5_polish.py`; angepasst `tests/test_material_textbreite.py` (`REGEL_TEXT` mit
+`var(--zeilenbreite)`, keine 100ch-Regel mehr).

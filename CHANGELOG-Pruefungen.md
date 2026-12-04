@@ -894,3 +894,10 @@ Siehe CHANGELOG-Material.md, „Lesbarkeit und Telefon: Maßnahmenplan nach Crit
   `delete_avatar` räumt beide Fassungen weg, `/media/pruefung/avatar-gross/…` mit denselben Rechten wie das kleine Bild,
   `bild_gross` im Teilnehmer-JSON (fehlt bei Bildern von vorher – die Oberfläche nimmt dann das kleine). Kein Schema.
 - Test: `tests/test_pruefungen_tn_bild_gross.py`.
+
+## Nachtrag (04.12.2026): Medien eines Versuchs ohne Dateinamen (Feinschliff, Schlussphase)
+
+- Bilder und Videos eines Versuchs heißen für Vorlesehilfen „Bild n von m“ bzw. „Video n von m“ (Kachel, Großansicht und
+  ihre Überschrift, „Bild 2 von 3 löschen“ am ✕ statt überall „Medium löschen“); der Dateiname steht weiter in den Angaben
+  der Großansicht und in der Rückfrage beim Löschen.
+Siehe CHANGELOG-Material.md, „Feinschliff: Maßnahmenplan nach Critique und Audit, Schlussphase“.
