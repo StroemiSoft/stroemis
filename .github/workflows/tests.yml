@@ -27,7 +27,9 @@ jobs:
   # es danach als Artefakt von GitHub (Maven Central drosselt Runner mit HTTP 429; vier Downloads je Lauf wären viermal
   # so anfällig). Das Plugin steht mit Gruppe und fester Version da: Das Kürzel „dependency:“ musste Maven erst über die
   # Verzeichnisse von Maven Central auflösen, und daran scheiterte der Schritt ab und zu („No plugin found for prefix
-  # 'dependency'“). Gegen kurze Aussetzer beim Herunterladen höchstens drei Versuche.
+  # 'dependency'“). Gegen kurze Aussetzer beim Herunterladen höchstens drei Versuche. Seit dem 04.12.2026 liegen die JAR-Dateien
+  # zusätzlich im Zwischenspeicher von GitHub (Schlüssel: Prüfsumme der pom.xml) – Maven Central wird nur noch gefragt,
+  # wenn sich die Version ändert oder der Speicher abgelaufen ist (an dem Tag scheiterte der Schritt dreimal an HTTP 429).
   verapdf:
     name: veraPDF holen
     runs-on: ubuntu-24.04
@@ -39,7 +41,14 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: tests/verapdf
+      - name: veraPDF aus dem Zwischenspeicher
+        id: vorrat
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/verapdf
+          key: verapdf-${{ hashFiles('tests/verapdf/pom.xml') }}
       - name: veraPDF aus Maven Central
+        if: steps.vorrat.outputs.cache-hit != 'true'
         run: |
           for versuch in 1 2 3; do
             mvn -B -q -f tests/verapdf/pom.xml \
@@ -49,7 +58,8 @@ jobs:
             echo "::warning title=veraPDF::Herunterladen im Versuch $versuch gescheitert, neuer Versuch in 20 s"
             sleep 20
           done
-          java -cp "$RUNNER_TEMP/verapdf/*" org.verapdf.apps.GreenfieldCliWrapper --version
+      - name: veraPDF startet
+        run: java -cp "$RUNNER_TEMP/verapdf/*" org.verapdf.apps.GreenfieldCliWrapper --version
       # Die JAR-Dateien sind schon gepackt – ohne erneutes Packen geht das Hochladen schneller. Nur für diesen Lauf.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
