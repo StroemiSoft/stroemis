@@ -293,6 +293,9 @@ def loeschen(u, lid, breite, hoehe, touch):
         def menue_auf():
             assert s.klick(".leistung-karte details.menue > summary") is None
             assert da(s, "document.querySelector('.leistung-karte details.menue[open]')"), "Menü offen"
+            # Erst nach dem „toggle“ steht die Liste an ihrem Platz (menueAusrichten setzt right: auto) – ein Tipp davor
+            # traf am Telefon die alte Lage, also die Seite daneben, und schloss das Menü (beim ersten Lauf oft).
+            assert da(s, "document.querySelector('.leistung-karte details.menue[open] > .menue-liste').style.right === 'auto'"), "Menü ausgerichtet"
             masse = s.js("""(() => { const d = document.querySelector('.leistung-karte details.menue[open]');
               const a = d.querySelector('summary').getBoundingClientRect(), b = d.querySelector('[role=menuitem]').getBoundingClientRect();
               return [a.height, b.height, b.width]; })()""")

@@ -872,3 +872,12 @@ Siehe CHANGELOG-Material.md, „Design: Maßnahmenplan nach Critique und Audit, 
   `scope="col"` an allen Spaltenköpfen (A6), Leistungsbeschreibungen mit Tabellen ebenso. Die Kopfleiste hat
   „Abmelden“ im Profilmenü (F9).
 Siehe CHANGELOG-Material.md, „Robustheit: Maßnahmenplan nach Critique und Audit, Phase 3“.
+
+## Nachtrag (04.12.2026): Zeilenlänge und „Löschen“ im „Mehr“ (Audit, Phase 4)
+
+- Beschreibungen von Lehrgang, Katalog und Leistung, Hilfetexte und Leerzustände höchstens rund 70 Zeichen je Zeile
+  (`--zeilenbreite: 55ch`; Leistungsbeschreibung bei 1280 px 68 statt 189 Zeichen), auch im Bewertungsdialog und im
+  eingefrorenen Leistungsdialog; Hinweiskästen bleiben breit (F15).
+- „Löschen“ einer Prüfungsleistung (Lehrgang und Katalog) steht im „Mehr“ der Leistung, die Rückfrage bleibt (F16).
+- Neue Medien-Uploads verlieren ein Datum „19700101-000000“ vorn im Dateinamen (A10, gemeinsames `store_upload`).
+Siehe CHANGELOG-Material.md, „Lesbarkeit und Telefon: Maßnahmenplan nach Critique und Audit, Phase 4“.
