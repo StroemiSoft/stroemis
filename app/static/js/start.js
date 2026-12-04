@@ -44,11 +44,14 @@
   }
 
   /* „Zu erledigen“: eine Liste über alle Module in der Reihenfolge des Servers (dringendes zuerst). Nichts zu tun: ein
-     ruhiger Satz statt des Abschnitts. */
+     ruhiger Satz statt des Abschnitts. Die Zahlen stehen rechtsbündig untereinander wie in den Kacheln (--ziffern,
+     Feinschliff 04.12.2026 – vorher begann das Wort hinter „10“ weiter rechts als hinter „7“). */
+  const ziffernStil = (zeilen) => (zeilen.length > 1
+    ? ` style="--ziffern: ${Math.max(1, ...zeilen.map((z) => String(Number(z.zahl)).length))}"` : "");
   function erledigenHtml(zeilen) {
     if (!zeilen.length) return `<p class="start-ruhig start-erledigt">Gerade ist nichts zu erledigen.</p>`;
     return `<section class="start-erledigen" aria-labelledby="start-erledigen-titel"><h2 id="start-erledigen-titel">Zu erledigen</h2>
-      <ul class="start-zeilen">${zeilen.map(zeileHtml).join("")}</ul></section>`;
+      <ul class="start-zeilen"${ziffernStil(zeilen)}>${zeilen.map(zeileHtml).join("")}</ul></section>`;
   }
 
   /* Eine Kachel mit Zahlen. Hinter jeder Zahl steht das Wort im selben Abstand (vorher „1     laufender Lehrgang“); hat die
@@ -56,10 +59,9 @@
      rechtsbündig untereinander. */
   function kachelHtml(k) {
     const id = `start-k-${esc(k.modul)}`;
-    const ziffern = Math.max(1, ...k.zeilen.map((z) => String(Number(z.zahl)).length));
     return `<li><section class="start-kachel" aria-labelledby="${id}"><h2 id="${id}"><a href="${esc(k.pfad)}">${esc(k.name)}</a></h2>
       <p class="start-beschreibung">${esc(k.beschreibung)}</p>
-      <ul class="start-zeilen"${k.zeilen.length > 1 ? ` style="--ziffern: ${ziffern}"` : ""}>${k.zeilen.map(zeileHtml).join("")}</ul></section></li>`;
+      <ul class="start-zeilen"${ziffernStil(k.zeilen)}>${k.zeilen.map(zeileHtml).join("")}</ul></section></li>`;
   }
 
   /* Ein Modul ohne weitere Zahlen: kompakt, der Name als Link und darunter, was das Modul ist – in derselben Reihe wie die

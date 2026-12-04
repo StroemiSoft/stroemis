@@ -551,7 +551,9 @@ def test_fehlerseite_404():
         # (Alle Besuche in derselben Sekunde – die Reihenfolge prüft test_zuletzt_besucht, hier nur Menge und Grenze.)
         assert len(titel) == 5 and set(titel) <= {"Platzhalter Intern Fehler"} | {a["title"] for a in alben}, titel
         assert re.search(r'<form class="start-suche fehler-suche" action="/stroemipedia" method="get" role="search">', html)
-        assert f'href="/ankerplaetze#album={alben[0]["id"]}"' in html and '<a href="/">Zur Startseite</a>' in html
+        # Irgendein Album (nicht alben[0]): Reichen die sieben Besuche über eine Sekundengrenze, ist das älteste nicht mehr
+        # unter den fünf neuesten – der Test scheiterte dann gelegentlich.
+        assert any(f'href="/ankerplaetze#album={a["id"]}"' in html for a in alben) and '<a href="/">Zur Startseite</a>' in html
         # Auch die 404 der Module (eigene Fehlerseite der Materialablage) – dieselbe Vorlage.
         u2, uid2 = neues_konto(app, "fehler2@example.org", name="Fehler Zwei", rechte={"wiki": 1, "material": 1})
         assert u2.get(f"/api/wiki/pages/{intern['slug']}").status_code == 200
