@@ -542,7 +542,7 @@
       { titel: "Voraussetzung abhaken", start: `/riegenkarten/${LG}#teilnehmer`, schritte: [
         { ziel: kasten, text: "Hak eine Voraussetzung ab – sie wird sofort gespeichert.",
           warten: { anfrage: /^PUT \/api\/pruefungen\/teilnehmer\/\d+\/voraussetzungen\/\d+$/ }, probe: { klick: kasten } },
-        { ziel: abgehakterStand, text: "Darunter steht, wer wann abgehakt hat – jede Änderung bleibt im Verlauf nachlesbar." },
+        { ziel: abgehakterStand, text: "Darunter steht, wann abgehakt wurde. Wer es war und jede Änderung steht im Verlauf." },
       ] },
       { titel: "Bewerten", start: `/riegenkarten/${LG}#bewertung`, schritte: [
         // Der Wechsel in den Reiter gehört zum Ablauf (die Seite lädt zu Beginn neu und öffnet ihn schon über den Anker).

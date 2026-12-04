@@ -218,14 +218,37 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
    4,48 : 1 statt 4,5 : 1 (Browserprüfung vor dem Merge, V13) – dort in Anthrazit. */
 .pruef .table-scroll tr.offen .tn-sub, .tn-karte.offen .muted { color: var(--anthrazit); }
 
-/* --- Voraussetzungs-Häkchen: Kasten, darunter klein wer und wann -------------------------- */
-.vk { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 110px; }
+/* --- Voraussetzungs-Häkchen: Kasten, darunter klein der Tag ----------------------------------
+   Audit vom 04.12.2026, F12: Unter dem Kasten stand der volle Stempel („✓ M. Müller · 03.11.2026 14:22 · importiert“),
+   jede Zelle war mindestens 110 px, jeder Kopf 120 px breit – bei 19 Voraussetzungen 5615 px, ein Tablet zeigte keine
+   zwei Spalten. Jetzt 56 px je Zelle (50 px + 2 × 3 px): der Kasten, darunter nur der Tag („03.11.“, grün erfüllt / rot nicht
+   erfüllt); der volle Stempel steht im title und im Namen des Knopfs, ein Tipp aufs Datum öffnet den Verlauf. Die
+   Telefon-Karten (.vk-zeile) zeigen ihn weiter ganz. */
+.vk { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 50px; margin: 0 auto; }
 .vk input[type=checkbox] { width: 28px; height: 28px; margin: 0; accent-color: var(--ok); cursor: pointer; flex: none; }
-.vk-stempel { background: none; border: 0; padding: 0; font: inherit; font-size: var(--fs-klein); line-height: 1.25; color: var(--grau); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.vk-stempel { background: none; border: 0; padding: 0; font: inherit; font-size: var(--fs-klein); line-height: 1.25; color: var(--grau); text-align: center; cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media (hover: hover) and (pointer: fine) { .vk-stempel:hover { color: var(--rot); text-decoration: underline; } }
 .vk-stempel.ja { color: var(--ok); }
 .vk-stempel.nein { color: var(--rot); }
 .vk-stempel:disabled { cursor: default; text-decoration: none; }
+/* Keine Antwort nach zehn Sekunden: kurz „wartet“ in Rot, der volle Satz im title und in der Live-Region. */
+.vk-stempel.haengt { color: var(--rot); }
+/* Rot auf den roten Zeilen offener und den grauen eingefrorener Personen in der dunklen Fassung – das helle Rot erreichte
+   dort nur 4,2 : 1 bzw. 4,4 : 1 (Text 14 px). */
+.pruef .table-scroll tr:is(.offen, .gesperrt) .vk-stempel:is(.nein, .haengt) { color: var(--rot-auf-flaeche); }
+/* Die allgemeine Regel der Matrizen (Köpfe 120–200 px, oben) gilt hier nicht: Die Köpfe stehen senkrecht, von unten nach
+   oben zu lesen, höchstens 160 px hoch; längere Namen enden mit „…“, der volle Name steht im title des Kopfs. Die
+   Namensspalte klebt weiter (Regel :first-child oben). */
+.pruef .tn-matrix th { vertical-align: bottom; }
+.pruef .tn-matrix th + th { min-width: 0; max-width: none; padding: 6px 3px; text-align: center; }
+.pruef .tn-matrix td + td { padding: 6px 3px; }
+/* Bei wenigen Voraussetzungen füllt die Tabelle die Breite (min-width: 100 %, oben): Den Rest bekommen die Abhakspalten
+   (Kasten und Datum mittig), nicht die klebende Namensspalte – die stand sonst 765 px breit da. */
+.pruef .tn-matrix :is(th, td):first-child { width: 200px; }
+.tn-vor-titel {
+  display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); max-height: 160px;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.25; text-align: left;
+}
 
 /* Telefon: eine Karte je Teilnehmer:in, die Voraussetzungen als Zeilen mit großem Kasten. */
 .tn-mobil { display: none; }
@@ -642,6 +665,7 @@ body:has(.pruef.druck) #toast { top: 12px; }
   /* Haken und Stempel mindestens 44 px (nach_merge_liste Punkt 12; vorher 40 und 24 px). */
   .vk input[type=checkbox] { width: 44px; height: 44px; }
   .vk-stempel { min-height: 44px; display: inline-flex; align-items: center; }
+  .vk .vk-stempel { min-width: 44px; justify-content: center; }   /* Datum 44 × 44 px in der 56 px schmalen Zelle (F12) */
   /* Die Beschriftung neben dem Kasten der Karte ist die Tippfläche – auch ohne Zuschreibung darunter 44 px hoch (seit die
      Karten mit offenen Voraussetzungen aufgeklappt stehen, Gerätetest B2; vorher 37 px). */
   .vk-zeile .vk-text { min-height: 44px; display: flex; flex-direction: column; justify-content: center; }
@@ -728,6 +752,7 @@ body:has(.pruef.druck) #toast { top: 12px; }
    Leistung“); die Fläche des Namens bleibt 45 px hoch, aber unsichtbar über der Zeile (Muster der Listentitel), die
    Zellen behalten 44 px. */
 @media (max-height: 500px) {
+  .tn-vor-titel { max-height: 96px; }   /* senkrechte Köpfe (F12): Telefon quer behielte sonst kaum Zeilen */
   .pruef .bew-matrix td { padding-top: 2px; padding-bottom: 2px; }
   .pruef .bew-matrix .tn-sub, .bew-matrix .zelle .sub { display: none; }
   .bew-matrix .zelle { padding-top: 2px; padding-bottom: 2px; }
