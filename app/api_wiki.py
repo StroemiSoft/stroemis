@@ -2105,6 +2105,48 @@ def abschnitte(rows, lesemodus=False, kinder_max=3):
     return out
 
 
+def titel_zusaetze(seiten):
+    """Gleichnamige Seiten (Befund F17 der Critique vom 04.12.2026, Entscheidung „Abschnitt nur bei Gleichheit“): {id →
+    Abschnitt} für jede Seite, deren Titel unter seiten (was das Konto sieht, sichtbare_seiten) mehr als einmal vorkommt –
+    ohne Rücksicht auf Groß/klein. Abschnitt ist die Elternseite; heißt die bei einer anderen gleichnamigen Seite genauso,
+    die nächste Ebene darüber, die sich von allen anderen unterscheidet (sonst die Elternseite). Vorfahren werden nur unter
+    seiten gesucht – den Namen einer Seite, die das Konto nicht sieht, nennt der Zusatz nie. Dieselbe Regel wie
+    MD.titelZusaetze (markdown.js) für die Listen der Strömipedia; mit_zusatz macht daraus „Halten (Seiltechnik)“."""
+    nach_id = {s["id"]: s for s in seiten}
+
+    def schluessel(titel):
+        return (titel or "").strip().lower()
+
+    def kette(s):
+        out, gesehen, p = [], {s["id"]}, nach_id.get(s["parent_id"])
+        while p is not None and p["id"] not in gesehen:
+            gesehen.add(p["id"])
+            out.append(p["title"])
+            p = nach_id.get(p["parent_id"])
+        return out
+
+    gruppen = {}
+    for s in nach_id.values():
+        gruppen.setdefault(schluessel(s["title"]), []).append(s)
+    zusatz = {}
+    for gruppe in gruppen.values():
+        if len(gruppe) < 2:
+            continue
+        ketten = [kette(s) for s in gruppe]
+        for i, s in enumerate(gruppe):
+            meine = ketten[i]
+            if not meine:
+                continue
+            ebene = next((e for e, t in enumerate(meine)
+                          if all(j == i or len(k) <= e or schluessel(k[e]) != schluessel(t) for j, k in enumerate(ketten))), 0)
+            zusatz[s["id"]] = meine[ebene]
+    return zusatz
+
+
+def mit_zusatz(titel, zusatz):
+    return f"{titel} ({zusatz})" if zusatz else titel
+
+
 def _seitenkarte():
     """Alle Seiten auf einen Griff (auch die im Papierkorb – eine Beschränkung dort zählt weiter):
     Grundlage, um die Freigabe vieler Treffer ohne eine Abfrage je Treffer und Ahnen zu klären.
