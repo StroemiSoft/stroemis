@@ -30,7 +30,7 @@ TITEL = """(() => [...document.querySelectorAll('.start-liste li > a')].map((a) 
     meta: m.textContent.trim(), metaGanz: m.scrollWidth <= m.clientWidth + 1 && m.getBoundingClientRect().right <= r.right + 1 };
 }))()"""
 
-TIPPFLAECHEN = """(() => [...document.querySelectorAll('.start-zeile, .start-module a, .start-liste li > a, .start-kachel h2 a')]
+TIPPFLAECHEN = """(() => [...document.querySelectorAll('.start-zeile, .start-kompakt > a, .start-liste li > a, .start-kachel h2 a')]
   .filter((e) => e.getClientRects().length).map((e) => {
     const r = e.getBoundingClientRect();
     if (r.top < 0 || r.bottom > innerHeight) e.scrollIntoView({ block: 'center' });
@@ -79,15 +79,28 @@ def _pruefen(u, breite, hoehe, touch):
             ("1", "offener Mangel", "Riegenkarten", True),
             ("1", "Leistung noch nicht abgenommen", "Riegenkarten", False)], (wo, z)
         assert z[0]["rot"] != z[1]["rot"], (wo, z)
-        # „Zu erledigen“ steht vor allem anderen, die Kacheln danach, dann die kompakten Module.
+        # „Zu erledigen“ steht vor allem anderen, darunter alle Module in einer Liste: erst die Kacheln, dann die kompakten.
         reihe = s.js("[...document.querySelector('#start-inhalt').children].map((e) => e.className)")
-        assert reihe[0] == "start-erledigen" and reihe[1] == "start-kacheln" and reihe[2] == "start-module", (wo, reihe)
+        assert reihe[0] == "start-erledigen" and reihe[1] == "start-kacheln" and reihe[2] == "start-listen", (wo, reihe)
+        module = s.js("[...document.querySelectorAll('.start-kacheln > li')].map((li) => li.className || 'kachel')")
+        assert module == ["kachel", "kachel", "start-kompakt", "start-kompakt"], (wo, module)
+        # Bündig (Nutzer 04.12.2026): Die Modulreihe ist so breit wie „Zu erledigen“; am Rechner alle vier in einer Reihe,
+        # gleich hoch, die Zahlen der Kacheln auf einer Höhe.
+        lage = s.js("""(() => { const r = (e) => e.getBoundingClientRect(), e = r(document.querySelector('.start-erledigen')),
+          k = r(document.querySelector('.start-kacheln')), li = [...document.querySelectorAll('.start-kacheln > li')].map(r),
+          z = [...document.querySelectorAll('.start-kachel .start-zeile strong')].map((x) => Math.round(r(x).bottom));
+          return { links: Math.round(k.left - e.left), rechts: Math.round(k.right - e.right), oben: li.map((x) => Math.round(x.top)),
+                   hoehe: li.map((x) => Math.round(x.height)), zahlen: z }; })()""")
+        assert lage["links"] == 0 and lage["rechts"] == 0, (wo, lage)
+        if not touch:
+            assert len(set(lage["oben"])) == 1 and len(set(lage["hoehe"])) == 1, (wo, lage)
+            assert len(set(lage["zahlen"])) == 1, (wo, lage)
         kacheln = s.js("[...document.querySelectorAll('.start-kachel')].map((k) => [k.querySelector('h2').textContent,"
                        " k.querySelector('.start-beschreibung').textContent,"
                        " [...k.querySelectorAll('.start-zeile')].map((a) => a.textContent.replace(/\\s+/g, ' ').trim())])")
         assert kacheln == [["Strömipedia", "Gemeinsames Wiki mit Artikeln und Anleitungen", ["1 Seite"]],
                            ["Riegenkarten", "Lehrgänge, Kataloge und Prüfungen abnehmen", ["1 laufender Lehrgang"]]], (wo, kacheln)
-        kompakt = s.js("[...document.querySelectorAll('.start-module a')].map((a) => [a.getAttribute('href'),"
+        kompakt = s.js("[...document.querySelectorAll('.start-kompakt > a')].map((a) => [a.getAttribute('href'),"
                        " a.querySelector('.start-modulname').textContent, a.querySelector('.start-beschreibung').textContent])")
         assert kompakt == [["/ankerplaetze", "Ankerplätze", "Übungsobjekte und Übungsgewässer auf der Karte"],
                            ["/materialablage", "Materialablage", "Ausrüstungsbestand und Prüfnachweise"]], (wo, kompakt)

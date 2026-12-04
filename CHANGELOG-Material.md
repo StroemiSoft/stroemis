@@ -14872,3 +14872,17 @@ Alle Module; kein Schema. Entscheidungen des Nutzers vom 04.12.2026 jeweils „E
 **Tests**: neu `tests/test_pruefungen_matrix.py`, `tests/test_start_browser.py`, `tests/test_wiki_trefferseite.py`,
 `tests/test_material_plan_p2.py` (je mit Chromium); angepasst `test_module_startseite`, `test_wiki_suchzeile`,
 `test_geraetetest_riegen`, `test_material_l5`, `test_material_wuensche_2510`, `test_module_uiux_u1b`.
+
+## Startseite: Module in einer Reihe, bündig mit „Zu erledigen“ (Rückmeldung des Nutzers, 04.12.2026)
+
+Nach Phase 2: „Die oberste Kachel sieht nicht gut aus.“ – „Zu erledigen“ ging über die volle Breite, die Kacheln darunter
+standen schmaler und mittig, die kompakten Module in einer zweiten, wieder anders zentrierten Reihe; der Abstand zwischen
+Zahl und Wort schwankte („1     laufender Lehrgang“). Jetzt stehen alle Module in einem Raster über die volle Breite,
+bündig mit „Zu erledigen“ (ab 1100 px je Modul eine Spalte, ab 560 px zwei – ein übriges nimmt die ganze Reihe): erst die
+Kacheln mit Zahlen, dann die Module ohne weitere Zahlen leise (ohne dunkle Kante) in derselben Reihe, alle gleich hoch.
+Die Zahlen stehen am Fuß der Kachel auf einer Höhe, hinter jeder Zahl das Wort im selben Abstand (mehrere Zeilen:
+Zahlen rechtsbündig untereinander). „Zu erledigen“ liest von links nach rechts in Spalten ab 260 px. Die Mitte-Regel vom
+02.11.2026 entfällt für die Kacheln, weil jede Reihe aufgeht; die Karten der Strömipedia bleiben, wie sie sind.
+
+**Tests**: `test_start_browser` prüft die Reihe (bündig, gleich hoch, Zahlen auf einer Höhe), `test_module_startseite`
+die Regeln.

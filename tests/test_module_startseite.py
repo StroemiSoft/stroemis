@@ -599,18 +599,20 @@ def test_oberflaeche_texte_und_muster():
     teil = css[css.index("Startseite über alle Module (Wunsch vom 02.11.2026"):]
     assert "#" not in re.sub(r"/\*.*?\*/", "", teil, flags=re.S).replace("#pending", ""), "keine freien Farbwerte"
     assert "@container start (min-width: 1100px)" in teil and "@container start (min-width: 740px)" in teil
-    # Eine nicht volle Reihe Kacheln bzw. Karten steht mittig (Nutzer 02.11.2026), feste Spaltenbreite über --spalten.
-    # Seit den Kleinigkeiten vom 02.11.2026 gilt für die Karten der Strömipedia eine gemeinsame Regel (.wiki-karten, auch
-    # auf der Übersicht und im Lesemodus; test_module_kleinigkeiten.py), hier bleiben die Kacheln.
-    assert ".start-kacheln { --spalten: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }" in teil
-    assert ".start-kacheln > .start-kachel { flex: 0 0 calc((100% - (var(--spalten) - 1) * 12px) / var(--spalten)); }" in teil
+    # Alle Module in einer Reihe über die volle Breite, bündig mit „Zu erledigen“ (Nutzer 04.12.2026 nach Phase 2): je
+    # Modul eine Spalte ab 1100 px, ab 560 px zwei (ein übriges nimmt die ganze Reihe), die Zahlen am Fuß der Kachel.
+    # Die Karten der Strömipedia folgen weiter der gemeinsamen Regel (.wiki-karten; test_module_kleinigkeiten.py).
+    assert ".start-kacheln { --spalten: 1; display: grid; grid-template-columns: repeat(var(--spalten), minmax(0, 1fr)); gap: 12px;" in teil
     assert ".start-kacheln[data-anzahl=\"5\"] { --spalten: 5; }" in teil
+    assert ".start-kacheln > li:last-child:nth-child(odd) { grid-column: 1 / -1; }" in teil
+    assert ".start-kachel > .start-zeilen { margin-top: auto; }" in teil
+    assert "justify-content: center" not in teil[:teil.index(".start-kachel, .start-erledigen")]
     # Surface Duo nebeneinander: die Startseite ganz in der rechten Hälfte (nichts auf der Falz).
     assert "main.page.breit.start { max-width: env(viewport-segment-width 1 0); margin-left: env(viewport-segment-left 1 0);" in teil
     # Suchtreffer der Strömipedia am Finger 44 px – das Suchfeld der Startseite führt am Telefon direkt dorthin.
     assert ".search-results a { line-height: 44px; }" in css
     touch = teil[teil.index("@media (pointer: coarse)"):]
-    assert ".start-zeile { align-items: center; min-height: 44px; }" in touch and ".start-module a { min-height: 44px; }" in touch
+    assert ".start-zeile { align-items: center; min-height: 44px; }" in touch and ".start-kompakt > a { min-height: 44px; }" in touch
     # Listen einzeilig mit „…“ (F10), Modul und Zeit bleiben ganz sichtbar.
     assert ".start-titel { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }" in teil
     assert ".start-meta { flex: none; white-space: nowrap; }" in teil
