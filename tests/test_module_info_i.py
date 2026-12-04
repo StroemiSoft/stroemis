@@ -63,7 +63,7 @@ STELLEN = [
     ("M26", MAT, 'Mail an Materialwarte und Prüfer${infoKnopf("Mail an Materialwarte und Prüfer", "An die Verwalter', "An die Verwalter der betroffenen"),
     ("M27", MAT, '<h1>Bestandsliste importieren${infoKnopf("Bestandsliste importieren", "Importierte Artikel', "Importierte Artikel stehen auf"),
     ("M28", MAT, 'zugeordnet${infoKnopf("Spalten", `Mehrere Spalten in der Bemerkung', "Mehrere Spalten in der Bemerkung"),
-    ("M29", MAT, '<th>geändert${b.version >= 2 ? infoKnopf("neu und geändert", "Eine geänderte Prüfliste', "Eine geänderte Prüfliste wird"),
+    ("M29", MAT, '<th scope="col">geändert${b.version >= 2 ? infoKnopf("neu und geändert", "Eine geänderte Prüfliste', "Eine geänderte Prüfliste wird"),
     ("M30", FRG, '<label for="mf-anker">Gilt für${info("Gilt für", `Freigaben für', "!gelten dort und in allen Unterordnern, bis\n"),
     ("M31", FRG, '<summary>Geerbt von oben <span class="mf-zahl">${geerbt.length}</span>${info("Geerbt von oben", "Freigaben an Oberordnern',
      "Freigaben an Oberordnern gelten"),

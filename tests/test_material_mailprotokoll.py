@@ -522,7 +522,7 @@ def test_oberflaeche_kasten():
     css = open(os.path.join(wurzel, "app/material/static/material.css"), encoding="utf-8").read()
     anfang = js.index("  function mailZeile(z) {")
     block = js[anfang:js.index("  /* Fälligkeiten je Ordner", anfang)]
-    assert "<th>Mail</th>" in block and "<th>Empfänger</th><th>Fehler</th>" in block and block.count("</th>") == 4, block[:400]
+    assert '<th scope="col">Mail</th>' in block and '<th scope="col">Empfänger</th><th scope="col">Fehler</th>' in block and block.count("</th>") == 4, block[:400]
     assert 'class="mat-mail-fehler">${esc(MAIL_KLASSE[z.klasse] || z.klasse)}${z.meldung ? `<div class="mat-mail-meldung">' in block
     assert 'nachbar = tr.nextElementSibling || tr.previousElementSibling' in block
     assert '$(\'[data-act="mail-erledigt"]\', nachbar).focus()' in block and '$("#mat-mail-titel").focus()' in block

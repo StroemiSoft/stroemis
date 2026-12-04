@@ -690,7 +690,7 @@
     // weicher Trennstelle und 13 % breit, sonst lief der Kopf bei 800 px über seine Spalte.
     ziel.innerHTML = `<table class="list" id="lg-tabelle">
       <colgroup><col style="width:28%"><col style="width:15%"><col class="lg-status-spalte"><col style="width:13%"><col style="width:18%"><col style="width:16%"></colgroup>
-      <thead><tr><th>Lehrgang</th><th>Datum</th><th>Status</th><th>Teil&shy;nehmende</th><th>Fortschritt</th><th></th></tr></thead>
+      <thead><tr><th scope="col">Lehrgang</th><th scope="col">Datum</th><th scope="col">Status</th><th scope="col">Teil&shy;nehmende</th><th scope="col">Fortschritt</th><th scope="col"></th></tr></thead>
       <tbody>${state.liste.map((lg) => `<tr data-id="${lg.id}">
         <td data-l="Lehrgang"><a class="titel" href="/riegenkarten/${lg.id}">${esc(lg.titel)}</a>
           ${lg.nummer ? `<div class="nummer">Nr. ${esc(lg.nummer)}</div>` : ""}${lg.ort ? `<div class="small muted">${esc(lg.ort)}</div>` : ""}${lgHinweisHtml(lg)}</td>
@@ -734,7 +734,7 @@
     }
     ziel.innerHTML = `<table class="list">
       <colgroup><col style="width:32%"><col style="width:38%"><col style="width:10%"><col style="width:20%"></colgroup>
-      <thead><tr><th>Katalog</th><th>Beschreibung</th><th>Leistungen</th><th></th></tr></thead>
+      <thead><tr><th scope="col">Katalog</th><th scope="col">Beschreibung</th><th scope="col">Leistungen</th><th scope="col"></th></tr></thead>
       <tbody>${kataloge.map((k) => `<tr data-id="${k.id}">
         <td data-l="Katalog"><a class="titel" href="/riegenkarten/kataloge/${k.id}">${esc(k.titel)}</a></td>
         <td data-l="Beschreibung">${k.beschreibung ? esc(kuerzen(k.beschreibung, 140)) : '<span class="muted">–</span>'}</td>
@@ -1099,7 +1099,7 @@
       : tnNameHtml(tn));
     // Desktop: Tabelle TN × Voraussetzungen, erste Spalte klebt.
     const tabelle = `<div class="table-scroll tn-desktop"><table class="tn-matrix">
-      <thead><tr><th>Name</th>${vor.map((v) => `<th title="${esc(v.bezeichnung)}"><span class="tn-vor-titel">${esc(v.bezeichnung)}</span></th>`).join("")}</tr></thead>
+      <thead><tr><th scope="col">Name</th>${vor.map((v) => `<th scope="col" title="${esc(v.bezeichnung)}"><span class="tn-vor-titel">${esc(v.bezeichnung)}</span></th>`).join("")}</tr></thead>
       <tbody>${tns.map((tn) => `<tr class="${tn.voraussetzungen_offen ? "offen" : ""}${tn.eingefroren ? " gesperrt" : ""}" data-tid="${tn.id}">
         <td>${tnKopfHtml(tn, nameHtml(tn))}
           <span class="tn-sub">${esc(tn.gliederung || "")}${tn.geburtsdatum ? `${tn.gliederung ? " · " : ""}geb. ${esc(fmtTag(tn.geburtsdatum))}` : ""}</span>
@@ -1967,7 +1967,7 @@
       // „je TN“ – in der Matrix machten die beiden Spalten die Tabelle am Gewässer nur breiter.
       // Das Schloss und die Dämpfung eingefrorener Personen bleiben.
       inhalt = `<div class="table-scroll"><table class="bew-matrix">
-        <thead><tr><th class="tn-kopf">Teilnehmende</th>${ls.map((l) => `<th title="${esc(l.bezeichnung)}">${esc(l.bezeichnung)}${l.zeitansatz_sekunden != null ? `<br><span class="muted">Soll ${fmtZeit(l.zeitansatz_sekunden)}</span>` : ""}</th>`).join("")}</tr></thead>
+        <thead><tr><th scope="col" class="tn-kopf">Teilnehmende</th>${ls.map((l) => `<th scope="col" title="${esc(l.bezeichnung)}">${esc(l.bezeichnung)}${l.zeitansatz_sekunden != null ? `<br><span class="muted">Soll ${fmtZeit(l.zeitansatz_sekunden)}</span>` : ""}</th>`).join("")}</tr></thead>
         <tbody>${tns.map((tn) => `<tr class="${tn.eingefroren ? "gesperrt" : ""}">
           <td>${tnKopfHtml(tn, `<button type="button" class="linkbtn" data-act="bew-zu-tn" data-tid="${tn.id}" title="Ansicht „je Teilnehmende“ für ${esc(tnName(tn))} öffnen">${esc(tnName(tn))}${ergVorlesen(tn)}</button>`)}<span class="tn-sub">${esc(tn.gliederung || "")}</span>
             ${tn.voraussetzungen_offen ? `<span class="badge rot" title="Voraussetzungen nicht vollständig">${tn.voraussetzungen_offen} Vorauss. offen</span>` : ""}</td>
@@ -2779,7 +2779,7 @@
             ${katalogAuswahlHtml(kataloge, "imp-katalog", katalogWahl)}</div>`}
         <h3 class="abgesetzt">Spalten und Zuordnung</h3>
         <p class="help">Die Zuordnung wurde aus den Spaltentiteln erkannt und lässt sich hier korrigieren – die Vorschau rechnet dann neu.</p>
-        <table class="import-spalten"><thead><tr><th>Spalte</th><th>Beispiele</th><th>Zuordnung</th></tr></thead>
+        <table class="import-spalten"><thead><tr><th scope="col">Spalte</th><th scope="col">Beispiele</th><th scope="col">Zuordnung</th></tr></thead>
           <tbody>${(v.spalten || []).map((s) => `<tr>
             <td class="titel">${esc(s.titel) || '<span class="muted">(ohne Titel)</span>'}</td>
             <td class="beispiele">${esc((s.beispiele || []).join(", "))}</td>
@@ -2792,7 +2792,7 @@
         </div>
         ${(v.warnungen || []).length ? `<div class="notice import-warnungen"><strong>Hinweise</strong><ul>${v.warnungen.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></div>` : ""}
         ${tn.length ? `<h3>Vorschau (${Math.min(8, tn.length)} von ${tn.length})</h3>
-          <div class="table-scroll"><table class="import-vorschau"><thead><tr><th>Name</th><th>Vorname</th><th>Geburtsdatum</th><th>Gliederung</th><th>Voraussetzungen erfüllt</th></tr></thead>
+          <div class="table-scroll"><table class="import-vorschau"><thead><tr><th scope="col">Name</th><th scope="col">Vorname</th><th scope="col">Geburtsdatum</th><th scope="col">Gliederung</th><th scope="col">Voraussetzungen erfüllt</th></tr></thead>
           <tbody>${tn.slice(0, 8).map((t) => `<tr class="${t.vorhanden ? "vorhanden" : ""}"><td>${esc(t.name)}${t.vorhanden ? ' <span class="badge grey">vorhanden</span>' : ""}</td><td>${esc(t.vorname)}</td>
             <td>${esc(fmtTag(t.geburtsdatum))}</td><td>${esc(t.gliederung)}</td><td>${Object.values(t.voraussetzungen || {}).filter(Boolean).length} / ${vor.length}</td></tr>`).join("")}</tbody></table></div>` : ""}
         ${importAusbilderHtml(v)}

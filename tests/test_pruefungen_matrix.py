@@ -189,7 +189,7 @@ def test_quelltext():
     # Der volle Stempel bleibt für die Telefon-Karten; die Tabelle zeigt das kurze Datum.
     assert "function stempelText(st) {" in js and "function stempelKurz(st) {" in js
     assert '<small class="vk-stand${st ? (st.erfuellt ? " ja" : " nein") : ""}">${st ? stempelHtml(st) : ""}</small>' in js
-    assert '<th title="${esc(v.bezeichnung)}"><span class="tn-vor-titel">${esc(v.bezeichnung)}</span></th>' in js
+    assert '<th scope="col" title="${esc(v.bezeichnung)}"><span class="tn-vor-titel">${esc(v.bezeichnung)}</span></th>' in js
     assert '<span class="nur-vorlesen" id="tn-vk-ansage" role="status" aria-live="polite"></span>' in js
     # Die übrigen Matrizen behalten die allgemeine Regel; die Tabelle der Teilnehmenden überschreibt sie gezielt.
     assert ".pruef .table-scroll th { font-size: var(--fs-klein); color: var(--grau); font-weight: 700;" in css

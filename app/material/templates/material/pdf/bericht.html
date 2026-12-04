@@ -100,7 +100,7 @@ h2 { break-after: avoid; }
   <h3>Je Unterordner (nach Heimat)</h3>
   <table class="liste{{ kurz(bestand.unterordner | length * 6.5) }}">
     <colgroup><col><col class="c-zahl"><col class="c-zahl"><col class="c-zahl"><col class="c-zahl"><col class="c-zahl"><col class="c-zahl"><col class="c-zahl"><col class="c-zahl"></colgroup>
-    <thead><tr><th>Ordner</th><th class="zahl">Bestand</th><th class="zahl">einsatzbereit</th><th class="zahl">bald fällig</th><th class="zahl">überfällig</th><th class="zahl">neu</th><th class="zahl">gesperrt</th><th class="zahl">Lebensd.</th><th class="zahl">ausges.</th></tr></thead>
+    <thead><tr><th scope="col">Ordner</th><th scope="col" class="zahl">Bestand</th><th scope="col" class="zahl">einsatzbereit</th><th scope="col" class="zahl">bald fällig</th><th scope="col" class="zahl">überfällig</th><th scope="col" class="zahl">neu</th><th scope="col" class="zahl">gesperrt</th><th scope="col" class="zahl">Lebensd.</th><th scope="col" class="zahl">ausges.</th></tr></thead>
     <tbody>
     {%- for u in bestand.unterordner %}
       <tr><td>{{ u.name }}{% if u.kennzeichen %}<span class="kennzeichen">{{ u.kennzeichen }}</span>{% endif %}{{ demo_marke(u) }}</td>
@@ -150,7 +150,7 @@ h2 { break-after: avoid; }
   <p class="hinweis vor-tabelle">Im Jahr nicht geprüft:</p>
   <table class="liste{{ kurz(pruefungen.nicht_geprueft | length * 6.5) }}">
     <colgroup><col class="c-nr"><col><col class="c-datum"><col class="c-marke"></colgroup>
-    <thead><tr><th>Inventarnummer</th><th>Produkt</th><th>letzte Prüfung</th><th></th></tr></thead>
+    <thead><tr><th scope="col">Inventarnummer</th><th scope="col">Produkt</th><th scope="col">letzte Prüfung</th><th scope="col"></th></tr></thead>
     <tbody>
     {%- for x in pruefungen.nicht_geprueft %}
       <tr><td class="mono">{{ x.inventarnummer }}</td><td>{{ x.produkt }}</td><td class="datum">{{ x.letzte }}</td><td>{{ demo_marke(x) }}</td></tr>
@@ -166,7 +166,7 @@ h2 { break-after: avoid; }
   {%- if durchgaenge %}
   <table class="liste{{ kurz(durchgaenge | length * 6.5 + (durchgaenge | selectattr('ausnahmen') | list | length) * 6.5) }}">
     <colgroup><col><col class="c-art"><col class="c-art"><col class="c-zahl"><col class="c-zahl"><col class="c-zahl"><col class="c-zahl"></colgroup>
-    <thead><tr><th>Durchgang</th><th>Zeitraum</th><th>Stand · Sammelprotokoll</th><th class="zahl">Artikel</th><th class="zahl">erledigt</th><th class="zahl">ausgen.</th><th class="zahl">nicht gepr.</th></tr></thead>
+    <thead><tr><th scope="col">Durchgang</th><th scope="col">Zeitraum</th><th scope="col">Stand · Sammelprotokoll</th><th scope="col" class="zahl">Artikel</th><th scope="col" class="zahl">erledigt</th><th scope="col" class="zahl">ausgen.</th><th scope="col" class="zahl">nicht gepr.</th></tr></thead>
     {%- for r in durchgaenge %}
     <tbody{{ ' class="hoch"' | safe if r.ausnahmen | length > 20 }}>
       <tr><td>{{ r.titel }}{{ demo_marke(r) }}</td><td>{{ r.zeitraum }}</td>
@@ -191,7 +191,7 @@ h2 { break-after: avoid; }
   <h2>Prüfer im Jahr {{ kopf.jahr }}</h2>
   <table class="liste{{ kurz(pruefer.pruefer | length * 6.5) }}">
     <colgroup><col><col class="c-art"><col class="c-zahl"></colgroup>
-    <thead><tr><th>Prüfer</th><th>Urkundennummer</th><th class="zahl">Prüfungen</th></tr></thead>
+    <thead><tr><th scope="col">Prüfer</th><th scope="col">Urkundennummer</th><th scope="col" class="zahl">Prüfungen</th></tr></thead>
     <tbody>
     {%- for p in pruefer.pruefer %}
       <tr><td>{{ p.name }}</td><td class="mono">{{ p.urkunde }}</td><td class="zahl">{{ p.n }}</td></tr>
@@ -204,7 +204,7 @@ h2 { break-after: avoid; }
   <h3>Aussonderungen durch</h3>
   <table class="liste{{ kurz(pruefer.aussonderungen_durch | length * 6.5) }}">
     <colgroup><col><col class="c-zahl"></colgroup>
-    <thead><tr><th>Name</th><th class="zahl">Aussonderungen</th></tr></thead>
+    <thead><tr><th scope="col">Name</th><th scope="col" class="zahl">Aussonderungen</th></tr></thead>
     <tbody>
     {%- for p in pruefer.aussonderungen_durch %}
       <tr><td>{{ p.name }}</td><td class="zahl">{{ p.n }}</td></tr>
@@ -227,7 +227,7 @@ h2 { break-after: avoid; }
   {%- if sperren.liste %}
   <table class="liste{{ kurz(sperren.liste | length * 6.5 + (sperren.liste | map(attribute='grund') | select | join | length) // 80 * 3.8) }}">
     <colgroup><col class="c-datum"><col class="c-nr"><col class="c-art"><col><col class="c-marke"></colgroup>
-    <thead><tr><th>Datum</th><th>Inventarnummer</th><th>Art</th><th>Grund</th><th></th></tr></thead>
+    <thead><tr><th scope="col">Datum</th><th scope="col">Inventarnummer</th><th scope="col">Art</th><th scope="col">Grund</th><th scope="col"></th></tr></thead>
     <tbody>
     {%- for s in sperren.liste %}
       <tr class="{{ hoch([s.grund]) | trim }}"><td class="datum">{{ s.datum }}</td><td class="mono">{{ s.inventarnummer }}</td><td>{{ s.art_text }}</td><td class="text">{{ s.grund }}</td><td>{{ demo_marke(s) }}</td></tr>
@@ -249,7 +249,7 @@ h2 { break-after: avoid; }
   {%- if aussonderungen.liste %}
   <table class="liste{{ kurz(aussonderungen.liste | length * 6.5 + (aussonderungen.liste | map(attribute='grund') | select | join | length) // 50 * 3.8) }}">
     <colgroup><col class="c-datum"><col class="c-nr"><col><col><col class="c-marke"></colgroup>
-    <thead><tr><th>Datum</th><th>Inventarnummer</th><th>Produkt</th><th>Grund{% if kopf.pruefer_nennen %} · durch{% endif %}</th><th></th></tr></thead>
+    <thead><tr><th scope="col">Datum</th><th scope="col">Inventarnummer</th><th scope="col">Produkt</th><th scope="col">Grund{% if kopf.pruefer_nennen %} · durch{% endif %}</th><th scope="col"></th></tr></thead>
     <tbody>
     {%- for a in aussonderungen.liste %}
       <tr class="{{ hoch([a.grund, a.durch]) | trim }}"><td class="datum">{{ a.datum }}</td><td class="mono">{{ a.inventarnummer }}</td><td>{{ a.produkt }}</td>
@@ -273,7 +273,7 @@ h2 { break-after: avoid; }
   {%- if maengel.offen_liste %}
   <table class="liste{{ kurz(maengel.offen_liste | length * 6.5) }}">
     <colgroup><col class="c-nr"><col><col class="c-marke"></colgroup>
-    <thead><tr><th>Inventarnummer</th><th>gemeldet am</th><th></th></tr></thead>
+    <thead><tr><th scope="col">Inventarnummer</th><th scope="col">gemeldet am</th><th scope="col"></th></tr></thead>
     <tbody>
     {%- for m in maengel.offen_liste %}
       <tr><td class="mono">{{ m.inventarnummer }}</td><td>{{ m.gemeldet }}</td><td>{{ demo_marke(m) }}</td></tr>
@@ -290,7 +290,7 @@ h2 { break-after: avoid; }
   <p class="hinweis vor-tabelle">Rückrufe, die im Jahr angelegt oder beendet wurden oder heute laufen – zu Produkten mit Artikeln im Zweig.</p>
   <table class="liste{{ kurz(rueckrufe | length * 14) }}">
     <colgroup><col class="c-art"><col><col class="c-zahl"><col class="c-zahl"></colgroup>
-    <thead><tr><th>Angelegt · beendet</th><th>Rückruf</th><th class="zahl">betroffen</th><th class="zahl">offen</th></tr></thead>
+    <thead><tr><th scope="col">Angelegt · beendet</th><th scope="col">Rückruf</th><th scope="col" class="zahl">betroffen</th><th scope="col" class="zahl">offen</th></tr></thead>
     {%- for r in rueckrufe %}
     <tbody{{ ' class="hoch"' | safe if r.artikel | length > 20 }}>
       <tr><td>{{ r.angelegt }}{% if r.beendet %}<br>beendet {{ r.beendet }}{% else %}<br>läuft{% endif %}</td>
@@ -311,7 +311,7 @@ h2 { break-after: avoid; }
   <p class="hinweis vor-tabelle">Jetzt: {{ ausblick.jetzt.ueberfaellig }} überfällig, {{ ausblick.jetzt.neu }} neu (Eingangsprüfung ausstehend), {{ ausblick.jetzt.gesperrt }} gesperrt.</p>
   <table class="liste{{ kurz(ausblick.monate | length * 6.5) }}">
     <colgroup><col class="c-art"><col class="c-zahl"><col class="c-zahl"><col></colgroup>
-    <thead><tr><th>Monat</th><th class="zahl">fällig</th><th class="zahl">Lebensende</th><th></th></tr></thead>
+    <thead><tr><th scope="col">Monat</th><th scope="col" class="zahl">fällig</th><th scope="col" class="zahl">Lebensende</th><th scope="col"></th></tr></thead>
     <tbody>
     {%- for m in ausblick.monate %}
       <tr><td>{{ m.text }}</td><td class="zahl">{{ m.faellig }}</td><td class="zahl">{{ m.lebensende }}</td><td></td></tr>

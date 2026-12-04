@@ -81,7 +81,7 @@
        Weiche Trennstellen lassen die Modulnamen dort zweizeilig stehen („Material-/ablage“) – ganz, ohne Kürzel. #}
     {% set trenn = {"Strömipedia": "Strömi&shy;pedia", "Ankerplätze": "Anker&shy;plätze", "Riegenkarten": "Riegen&shy;karten",
                     "Materialablage": "Material&shy;ablage", "Leitstelle": "Leit&shy;stelle"} %}
-    <thead><tr><th>Name</th><th>E-Mail</th><th>Gliederung</th>{% for m in ("wiki", "karte", "pruefungen", "material", "verwaltung") %}<th>{% if modul.name[m] in trenn %}{{ trenn[modul.name[m]]|safe }}{% else %}{{ modul.name[m] }}{% endif %}</th>{% endfor %}<th>Zuletzt da</th><th>Inhalte</th><th></th></tr></thead><tbody></tbody>
+    <thead><tr><th scope="col">Name</th><th scope="col">E-Mail</th><th scope="col">Gliederung</th>{% for m in ("wiki", "karte", "pruefungen", "material", "verwaltung") %}<th scope="col">{% if modul.name[m] in trenn %}{{ trenn[modul.name[m]]|safe }}{% else %}{{ modul.name[m] }}{% endif %}</th>{% endfor %}<th scope="col">Zuletzt da</th><th scope="col">Inhalte</th><th scope="col"></th></tr></thead><tbody></tbody>
   </table>
   </div>
   <p class="leerzustand hidden" id="u-leer"><strong>Kein Konto passt</strong>Ändere den Suchbegriff oder wähle „Alle Rollen“.</p>
