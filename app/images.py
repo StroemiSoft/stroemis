@@ -3,13 +3,14 @@ import errno
 import json
 import logging
 import os
+import re
 import secrets
 import shutil
 import struct
 import subprocess
 import threading
 import zlib
-from datetime import datetime
+from datetime import date, datetime
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
@@ -112,6 +113,37 @@ def _dms_to_deg(dms, ref):
     return deg
 
 
+# Uhr auf null (Audit A10, 04.12.2026): Ein Gerät ohne gestellte Uhr (Kamera nach leerem Akku, Gerät ohne Uhrbaustein)
+# oder eine App, die ein fehlendes Aufnahmedatum als 0 weiterreicht, schreibt die Unix-Zeit 0 – 01.01.1970 00:00 UTC
+# (in Mitteleuropa 01:00) bzw. 31.12.1969 auf der anderen Seite der Datumsgrenze – ins EXIF-Datum und in den Dateinamen
+# („19700101-000000.jpg“). Beides ist kein Datum: Das Aufnahmedatum gilt dann als unbekannt (wie die Position 0/0
+# oben), und der Dateiname verliert das Datum vorn (ursprungsname).
+_NULLTAGE = (date(1970, 1, 1), date(1969, 12, 31))
+_NULLZEIT_VORN = re.compile(r"^(?:19700101|19691231)[-_ T]?\d{6}(?:\d{1,3})?(?=[-_ .(]|$)[-_ ]*")
+
+
+def ursprungsname(name, taken_at=None):
+    """Der Dateiname, unter dem ein Upload in der Liste steht (original_name): wie vom Gerät, nur ohne ein Datum der
+    Unix-Zeit 0 vorn („19700101-000000“, auch mit _ oder Millisekunden). Ist das Aufnahmedatum aus dem EXIF bekannt
+    (taken_at, ISO), steht es an dessen Stelle im selben Muster; bleibt sonst nur die Endung, heißt die Datei
+    „bild“ wie ein Upload ohne Namen."""
+    m = _NULLZEIT_VORN.match(name or "")
+    if not m:
+        return name
+    rest = name[m.end():]
+    # Was nach dem Datum übrig ist: Name und Endung („.jpg“ allein ist nur die Endung, kein Name).
+    stamm, endung = ("", rest) if rest.startswith(".") else os.path.splitext(rest)
+    if not stamm.strip(" -_()0123456789"):          # „(1)“, „-2“: nur ein Zähler, kein Name
+        stamm = ""
+    if taken_at:
+        try:
+            datum = datetime.fromisoformat(taken_at).strftime("%Y%m%d-%H%M%S")
+            return datum + (f"-{stamm}" if stamm else "") + endung
+        except ValueError:
+            pass
+    return (stamm or "bild") + endung
+
+
 def read_exif(img):
     """Liefert dict(lat, lon, altitude, taken_at) – Werte sind None, wenn nicht vorhanden."""
     out = {"lat": None, "lon": None, "altitude": None, "taken_at": None}
@@ -141,7 +173,9 @@ def read_exif(img):
         sub = exif.get_ifd(EXIF_IFD)
         raw = sub.get(TAG_DATETIME_ORIGINAL) or exif.get(TAG_DATETIME)
         if raw:
-            out["taken_at"] = datetime.strptime(str(raw)[:19], "%Y:%m:%d %H:%M:%S").isoformat()
+            zeit = datetime.strptime(str(raw)[:19], "%Y:%m:%d %H:%M:%S")
+            if zeit.date() not in _NULLTAGE:          # Uhr auf null ist kein Aufnahmedatum (A10)
+                out["taken_at"] = zeit.isoformat()
     except Exception:
         out["taken_at"] = None
     return out
@@ -426,7 +460,7 @@ def store_upload(file_storage, media_dir, poster=None, vorschau_ganz=False):
                         ImageOps.fit(bild, (THUMB_SIZE, THUMB_SIZE), Image.Resampling.LANCZOS).save(
                             thumb_path, "JPEG", quality=82, optimize=True)
                     meta.update({"file": orig_name, "width": width, "height": height,
-                                 "original_name": name, "kind": "video"})
+                                 "original_name": ursprungsname(name), "kind": "video"})
                     return meta
                 except Exception:
                     pass
@@ -454,7 +488,7 @@ def store_upload(file_storage, media_dir, poster=None, vorschau_ganz=False):
                 _cleanup()
                 logging.getLogger(__name__).warning("Vorschau für „%s“ konnte nicht angelegt werden: %s", name, exc)
                 raise ValueError(f"Für „{name}“ ließ sich keine Vorschau anlegen.")
-        meta.update({"file": orig_name, "width": width, "height": height, "original_name": name,
+        meta.update({"file": orig_name, "width": width, "height": height, "original_name": ursprungsname(name),
                      "kind": "video"})
         return meta
 
@@ -473,8 +507,8 @@ def store_upload(file_storage, media_dir, poster=None, vorschau_ganz=False):
         _cleanup()
         raise ValueError(f"Die Datei „{name}“ konnte nicht als Bild gelesen werden.")
 
-    meta.update({"file": orig_name, "width": width, "height": height, "original_name": name,
-                 "kind": "image"})
+    meta.update({"file": orig_name, "width": width, "height": height,
+                 "original_name": ursprungsname(name, meta["taken_at"]), "kind": "image"})
     return meta
 
 
