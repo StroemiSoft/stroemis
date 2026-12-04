@@ -1269,9 +1269,9 @@ table.list.mat-tabelle :is(td.mat-kategorie, .mat-kat-zusatz) { overflow-wrap: b
 }
 
 /* Ordnerleiste: ab 1024 px fest neben dem Inhalt, bis 1199 px etwas schmaler (Tablet quer). 260 statt bis Dezember
-   240 px (Plan Phase 2, F3): Lange Ordnernamen brachen dort in drei Zeilen oder endeten am Finger mit „…“. Der Inhalt
-   behält bei 1024 px gut 730 px – die enge Tabelle der Prüfungen (601–820 px) passt weiter. Kerbe und Wischleiste
-   bleiben frei. */
+   240 px (Plan Phase 2, F3): mehr Platz für lange Ordnernamen (sie brechen um, unten bei .mat-tree a). Der Inhalt
+   behält bei 1024 px gut 710 px (mit Bildlaufleiste) – die enge Tabelle der Prüfungen (601–820 px) passt weiter.
+   Kerbe und Wischleiste bleiben frei. */
 @media (min-width: 1024px) and (max-width: 1199px) {
   .mat-shell.mit-leiste { grid-template-columns: 260px minmax(0, 1fr); }
   .mat-shell.mit-leiste > .page { padding-left: 16px; padding-right: max(16px, var(--sicher-rechts)); }
