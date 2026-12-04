@@ -913,8 +913,13 @@
     ziel.innerHTML = `<ul class="tree mat-tree">${alle}${zweig(0, 0)}</ul>`;
   }
 
+  /* Steht auf dieser Seite die Leiste (am Rechner fest links, schmaler als Schublade hinter „☰ Ordner“)? Dann fehlt auf
+     der Ordnerseite die Liste „Unterordner“ (Wunsch des Nutzers vom 04.12.2026: „kann man sich sparen, da die
+     Seitenleiste diese bereits abbildet“ – der geöffnete Ordner ist dort immer aufgeklappt); ohne Leiste bleibt sie der
+     Weg nach unten. */
+  const leisteDa = () => Boolean(leiste) && MIT_LEISTE.has(ANSICHT) && (DARF.lesen || LEISTE_KATALOG);
   async function leisteLaden() {
-    if (!leiste || !MIT_LEISTE.has(ANSICHT) || !(DARF.lesen || LEISTE_KATALOG)) return;
+    if (!leisteDa()) return;
     document.getElementById("mat-shell").classList.add("mit-leiste");
     navAnordnen();                     // „☰ Ordner“ steht jetzt in der Zeile
     leiste.hidden = false;
@@ -2780,7 +2785,7 @@
           <div>${d.description ? `<p class="mat-text">${esc(d.description)}</p>` : ""}
           ${d.interval_months ? `<p class="small">Prüfintervall hier: höchstens ${d.interval_months} Monate.</p>` : ""}
           ${erinnerungAus ? `<p class="small">Erinnerungsmails aus${geerbtVon ? ` – geerbt von ${geerbtVon.sichtbar ? `<a href="/materialablage/ordner/${geerbtVon.id}">${esc(geerbtVon.pfad)}</a>` : esc(geerbtVon.pfad)}` : ""}</p>` : ""}</div></div>` : ""}
-        ${d.unterordner.length ? `<section class="section"><h2>Unterordner</h2>${unterordnerHtml(d.unterordner)}</section>` : ""}
+        ${d.unterordner.length && !leisteDa() ? `<section class="section"><h2>Unterordner</h2>${unterordnerHtml(d.unterordner)}</section>` : ""}
         <section class="section" id="mat-artikelbereich"><h2 id="mat-artikel-titel" tabindex="-1">${d.unterordner.length ? "Artikel samt Unterordnern" : "Artikel in diesem Ordner"}</h2>
           ${zeigeFilter ? filterKopf : ""}
           ${d.artikel.length ? artikelTabelle(d.artikel, tabelle) : leerHtml}
