@@ -670,15 +670,37 @@ def _like(term):
     return f"%{esc}%"
 
 
+# Treffer je Antwort: die Vorschläge unter dem Suchfeld und – mit alle=1 – die Trefferseite im Inhalt (Befund F1 der
+# Critique vom 04.12.2026, Entscheidung „Trefferseite im Inhalt“). Gezählt wird bis zur Grenze der Kandidaten (SQL).
+SUCHE_VORSCHLAEGE, SUCHE_SEITE, SUCHE_KANDIDATEN = 30, 100, 200
+
+
+def _suchbegriffe(q):
+    return [t for t in re.split(r"\s+", q) if t][:6]
+
+
+def _ausschnitt(content, terms):
+    """Kurzer Textausschnitt für Vorschläge und Trefferseite: um den ersten Suchbegriff, der im Text steht – steht er nur
+    im Titel, der Anfang des Texts (bis zum 04.12.2026 blieb der Ausschnitt dann in der Suche des Lesemodus leer)."""
+    text = plain_text(content)
+    low = text.lower()
+    hit = min([i for i in (low.find(t.lower()) for t in terms) if i >= 0], default=-1)
+    if hit >= 0:
+        start = max(0, hit - 60)
+        return ("…" if start else "") + text[start:hit + 140] + ("…" if len(text) > hit + 140 else "")
+    return text[:160] + ("…" if len(text) > 160 else "")
+
+
 @bp.get("/search")
 @wiki_required
 def search():
     """Mehrwortsuche: jedes Wort muss vorkommen (Titel oder Inhalt). Treffer im Titel zuerst,
-    danach die mit den meisten Wörtern im Titel."""
+    danach die mit den meisten Wörtern im Titel. gesamt: alle lesbaren Treffer (mehr: die Kandidaten
+    reichten bis an ihre Grenze, es können noch mehr sein); alle=1 liefert bis zu 100 statt 30."""
     q = (request.args.get("q") or "").strip()
     if len(q) < 2:
         return jsonify(results=[])
-    terms = [t for t in re.split(r"\s+", q) if t][:6]
+    terms = _suchbegriffe(q)
 
     where = " AND ".join(["(title LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\')"] * len(terms))
     order = " + ".join(["(title LIKE ? ESCAPE '\\')"] * len(terms))
@@ -689,24 +711,14 @@ def search():
     rows = db.query(
         f"SELECT id, title, slug, content, format, updated_at FROM wiki_pages "
         f"WHERE deleted_at IS NULL AND {where} "
-        f"ORDER BY ({order}) DESC, updated_at DESC, title COLLATE NOCASE LIMIT 200", args)
+        f"ORDER BY ({order}) DESC, updated_at DESC, title COLLATE NOCASE LIMIT {SUCHE_KANDIDATEN}", args)
 
-    results = []
-    for r in rows:
-        text = plain_text(r["content"])
-        low = text.lower()
-        # Ausschnitt um den ersten Treffer, der im Text steht (sonst stand er nur im Titel).
-        hit = min([i for i in (low.find(t.lower()) for t in terms) if i >= 0], default=-1)
-        snippet = ""
-        if hit >= 0:
-            start = max(0, hit - 60)
-            snippet = ("…" if start else "") + text[start:hit + 140] + ("…" if len(text) > hit + 140 else "")
-        elif text:
-            snippet = text[:160] + ("…" if len(text) > 160 else "")
-        results.append({"id": r["id"], "title": r["title"], "slug": r["slug"],
-                        "snippet": snippet, "terms": terms})
+    results = [{"id": r["id"], "title": r["title"], "slug": r["slug"], "snippet": _ausschnitt(r["content"], terms),
+                "terms": terms} for r in rows]
     # Erst die Rechte, dann die Grenze: Sonst verdrängten beschränkte Treffer die sichtbaren.
-    return jsonify(results=readable(results)[:30], terms=terms)
+    lesbar = readable(results)
+    grenze = SUCHE_SEITE if request.args.get("alle") == "1" else SUCHE_VORSCHLAEGE
+    return jsonify(results=lesbar[:grenze], terms=terms, gesamt=len(lesbar), mehr=len(rows) >= SUCHE_KANDIDATEN)
 
 
 @bp.get("/pages/<slug>")
@@ -2124,34 +2136,27 @@ def _oeffentlich_laut_karte(page, karte):
 
 @public_bp.get("/search")
 def public_search():
-    """Suche im öffentlichen Wiki – nur über freigegebene Seiten."""
+    """Suche im öffentlichen Wiki – nur über freigegebene Seiten. Wie /api/wiki/search mit gesamt und mehr;
+    alle=1 (Trefferseite) liefert bis zu 100 statt 20 Treffer. id: dieselbe Kennung wie im Baum des Lesemodus
+    (/api/public/tree), dort steht der Pfad der Seite."""
     q = (request.args.get("q") or "").strip()
     if len(q) < 2:
         return jsonify(results=[])
-    terms = [t for t in re.split(r"\s+", q) if t][:6]
+    terms = _suchbegriffe(q)
     where = " AND ".join(["(title LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\')"] * len(terms))
     args = []
     for t in terms:
         args += [_like(t), _like(t)]
+    kandidaten = 500
     rows = db.query(
         f"SELECT id, title, slug, content, format, parent_id, is_public, public_children, read_restricted "
-        f"FROM wiki_pages WHERE deleted_at IS NULL AND {where} ORDER BY title COLLATE NOCASE LIMIT 500", args)
-    results = []
+        f"FROM wiki_pages WHERE deleted_at IS NULL AND {where} ORDER BY title COLLATE NOCASE LIMIT {kandidaten}", args)
     karte = _seitenkarte() if rows else {}
-    for r in rows:
-        if not _oeffentlich_laut_karte(r, karte):
-            continue
-        text = plain_text(r["content"])
-        low = text.lower()
-        hit = min([i for i in (low.find(t.lower()) for t in terms) if i >= 0], default=-1)
-        snippet = ""
-        if hit >= 0:
-            start = max(0, hit - 60)
-            snippet = ("…" if start else "") + text[start:hit + 140] + ("…" if len(text) > hit + 140 else "")
-        results.append({"title": r["title"], "slug": r["slug"], "snippet": snippet})
-        if len(results) >= 20:
-            break
-    return jsonify(results=results, terms=terms)
+    frei = [r for r in rows if _oeffentlich_laut_karte(r, karte)]
+    grenze = SUCHE_SEITE if request.args.get("alle") == "1" else 20
+    results = [{"id": r["id"], "title": r["title"], "slug": r["slug"], "snippet": _ausschnitt(r["content"], terms)}
+               for r in frei[:grenze]]
+    return jsonify(results=results, terms=terms, gesamt=len(frei), mehr=len(rows) >= kandidaten)
 
 
 @public_bp.get("/pages/<slug>")

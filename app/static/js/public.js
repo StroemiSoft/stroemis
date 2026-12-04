@@ -65,7 +65,7 @@
      schließt Zurück sie schon vorher als eigener Schritt, S.klassenVerlauf; public.html hat common.js nicht.) */
   window.addEventListener("popstate", () => {
     if (zeilenSuche) zeilenSuche.schliessen();
-    show(slugAusPfad());
+    ansichtAusAdresse();
   });
 
   /* Seitenbaum des Lesers (Wunsch des Nutzers vom 30.11.2026: „Der Baum sollte für Personen ohne Mitgliedsrechte
@@ -112,7 +112,9 @@
     wire(treeEl);
   }
 
+  let ladeLauf = 0;          // die zuletzt gewählte Ansicht gilt – eine späte Antwort der Trefferseite bleibt liegen
   async function show(slug) {
+    ladeLauf++;
     if (!slug) return home();
     shell.classList.remove("uebersicht");
     let d;
@@ -203,6 +205,59 @@
     wire(content);
   }
 
+  /* Trefferseite der Suche im Inhalt (Befund F1 der Critique vom 04.12.2026, Entscheidung „Trefferseite im Inhalt“) – wie
+     in wiki.js (zeigeTreffer): start?suche=<Begriff>, Enter und „Alle Treffer zeigen“ mit pushState, Neuladen und Teilen
+     zeigen sie wieder. Aufbau in markdown.js (MD.trefferseite); gesucht wird über /api/public/search (nur freigegebene
+     Seiten), der Pfad kommt aus dem Baum des Lesers (/api/public/tree – nur freigegebene Seiten, darüber endet er). */
+  const suchAdresse = (q) => `${start}?suche=${encodeURIComponent(q)}`;
+  function sucheAusAdresse() {
+    if (slugAusPfad()) return null;
+    const q = new URLSearchParams(location.search).get("suche");
+    return q === null ? null : q.trim();
+  }
+  function sucheOeffnen(q) {
+    side.classList.remove("open");
+    if (sucheAusAdresse() === q) history.replaceState({ suche: q }, "", suchAdresse(q));
+    else history.pushState({ suche: q }, "", suchAdresse(q));
+    zeigeTreffer(q);
+  }
+  function ansichtAusAdresse() {
+    const q = sucheAusAdresse();
+    if (q === null) return show(slugAusPfad());
+    if (!q) { history.replaceState(history.state, "", start + location.hash); return show(""); }
+    return zeigeTreffer(q);
+  }
+  async function zeigeTreffer(q) {
+    const lauf = ++ladeLauf;
+    shell.classList.remove("uebersicht");
+    document.title = `Suche: ${q} – Strömipedia – strömis.de`;
+    tocEl.innerHTML = "";
+    if (stopSpy) { stopSpy(); stopSpy = null; }
+    [searchInput, zeilenSuche && zeilenSuche.feld].forEach((f) => { if (f && f !== document.activeElement) f.value = q; });
+    const rows = await baumSeiten();
+    if (lauf !== ladeLauf) return;
+    tree(rows, null);
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const pfad = (r) => {
+      const weg = [], gesehen = new Set();
+      for (let p = byId.get((byId.get(r.id) || {}).parent_id); p && !gesehen.has(p.id); p = byId.get(p.parent_id)) {
+        gesehen.add(p.id);
+        weg.unshift(p.title);
+      }
+      return weg;
+    };
+    await MD.trefferseite(content, {
+      q,
+      holen: (begriff) => get(`/api/public/search?q=${encodeURIComponent(begriff)}&alle=1`),
+      adresse: (slug) => prefix + slug,
+      uebersicht: start,
+      pfad,
+      hinweis: "Gesucht wird nur in den freigegebenen Seiten.",
+      verdrahten: wire,
+      aktuell: () => lauf === ladeLauf,
+    });
+  }
+
   /* Artikel suchen – im Feld über dem Seitenbaum und unter 1024 px in der Suchzeile oben im Inhalt (wiki_lesemodus.html,
      public.html; wie in der Strömipedia seit dem 02.11.2026, für den Lesemodus vom Nutzer am selben Tag bestätigt).
      Dieselbe Logik wie dort (MD.sucheVerdrahten, MD.suchzeileEinrichten in markdown.js), nur über /api/public/search:
@@ -212,13 +267,15 @@
     suchen: async (q) => (await get(`/api/public/search?q=${encodeURIComponent(q)}`)).results,
     adresse: (slug) => prefix + slug,
     oeffnen: (href) => navigate(href.slice(prefix.length)),      // navigate schließt auch die Schublade
+    alleZeigen: (q) => sucheOeffnen(q),
+    alleAdresse: suchAdresse,
     // Im Lesemodus mit der Meldung aus common.js; public.html lädt common.js nicht – dort bleibt es still wie bisher.
     fehler: (text) => { if (window.S && S.toast) S.toast(text, true); },
   };
   MD.sucheVerdrahten(searchInput, searchResults, artikelsuche);
   const suchzeile = $("#wiki-suchzeile");
   const zeilenSuche = suchzeile && MD.sucheVerdrahten($("#zeilen-suche"), $("#zeilen-treffer"), { ...artikelsuche, zeile: suchzeile });
-  const zeileSteht = MD.suchzeileEinrichten(shell, suchzeile, zeilenSuche, searchInput);
+  MD.suchzeileEinrichten(shell, suchzeile, zeilenSuche, searchInput);
 
   $("#wiki-menu").addEventListener("click", () => side.classList.toggle("open"));
   // Tippen daneben oder Escape schließt die Schublade – wie im angemeldeten Wiki.
@@ -226,21 +283,7 @@
     if (side.classList.contains("open") && !side.contains(e.target) && !e.target.closest("#wiki-menu")) side.classList.remove("open");
   }, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") side.classList.remove("open"); });
-  /* Suchfeld der Startseite: /stroemipedia?suche=<Begriff> – wie in wiki.js (sucheAusAdresse): unter 1024 px ins Feld
-     der Suchzeile, deren Liste dann aufgeht (bis zum 02.11.2026 öffnete sich dafür die Schublade). */
-  function sucheAusAdresse() {
-    const q = new URLSearchParams(location.search).get("suche");
-    if (q === null || !searchInput) return;
-    history.replaceState(history.state, "", location.pathname + location.hash);
-    if (!q.trim()) return;
-    if (zeileSteht()) {
-      zeilenSuche.feld.value = q.trim();
-      zeilenSuche.feld.dispatchEvent(new Event("input"));
-      return;
-    }
-    searchInput.value = q.trim();
-    if (getComputedStyle(side).position === "fixed") side.classList.add("open");
-    searchInput.dispatchEvent(new Event("input"));
-  }
-  Promise.resolve(show(shell.dataset.slug || slugAusPfad())).then(sucheAusAdresse);
+  /* Suchfeld der Startseite und der 404-Seite: /stroemipedia?suche=<Begriff> zeigt gleich die Trefferseite
+     (ansichtAusAdresse, seit dem 04.12.2026 wie in wiki.js) – der Parameter bleibt in der Adresse stehen. */
+  Promise.resolve(shell.dataset.slug ? show(shell.dataset.slug) : ansichtAusAdresse());
 })();

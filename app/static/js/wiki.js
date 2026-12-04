@@ -500,7 +500,7 @@
     // Nur der Anker hat gewechselt (Klick auf „#“ neben einer Überschrift, Eintrag im
     // Inline-Inhaltsverzeichnis): Dann wird gescrollt, nicht die ganze Seite neu geholt.
     if (state.current && !state.editor && slugFromPath() === state.current.slug) { MD.scrollToHash(content); return; }
-    if (leaveEditor()) return show(slugFromPath());
+    if (leaveEditor()) return ansichtAusAdresse();
     // Der Nutzer bleibt im Editor – dann muss auch die Adresse wieder auf die Seite zeigen,
     // die er bearbeitet, sonst zeigen Adresszeile und Ansicht auf Verschiedenes.
     if (state.current) history.pushState({ slug: state.current.slug }, "", `/stroemipedia/${state.current.slug}`);
@@ -742,11 +742,11 @@
 
   async function show(slug) {
     hideFab();
+    // Zwei schnelle Klicks: Die Antwort der ZULETZT gewählten Seite gehört auf den Schirm,
+    // auch wenn die der ersten später eintrifft – auch gegen eine Trefferseite, die noch lädt.
+    const lauf = ++state.ladeLauf;
     if (!slug) return showHome();
     shell.classList.remove("uebersicht");
-    // Zwei schnelle Klicks: Die Antwort der ZULETZT gewählten Seite gehört auf den Schirm,
-    // auch wenn die der ersten später eintrifft.
-    const lauf = ++state.ladeLauf;
     let d;
     try { d = await api(`/api/wiki/pages/${encodeURIComponent(slug)}`); }
     catch (e) {
@@ -831,6 +831,73 @@
       <div class="home-cols" id="home-recent"></div>`;
     wireLinks(content);
     loadRecent();
+  }
+
+  /* Trefferseite der Suche im Inhalt (Befund F1 der Critique vom 04.12.2026, Entscheidung „Trefferseite im Inhalt“):
+     Adresse /stroemipedia?suche=<Begriff> – Enter im Suchfeld und „Alle Treffer zeigen“ legen sie mit pushState an
+     (Zurück führt zur vorigen Seite), Neuladen und geteilte Links zeigen sie wieder; dorthin führen auch die Startseite
+     und die 404-Seite. Wie die Übersicht ohne Seite: kein Herzschlag, keine rechte Spur. Aufbau, Treffer und
+     Leerzustand zeichnet MD.trefferseite (markdown.js, gemeinsam mit dem Lesemodus); hier nur, woher die Treffer
+     kommen (/api/wiki/search mit alle=1 – nur, was das Konto lesen darf), der Pfad aus dem Seitenbaum und die Marken
+     „Entwurf“ (istEntwurf, wie am Seitentitel) und „Lesebeschränkt“ (die Seite oder ein Abschnitt darüber). */
+  const suchAdresse = (q) => `/stroemipedia?suche=${encodeURIComponent(q)}`;
+  // Der Suchbegriff der Adresse – nur auf der Übersicht (/stroemipedia?suche=…); null, wenn keiner dasteht.
+  function sucheAusAdresse() {
+    if (slugFromPath()) return null;
+    const q = new URLSearchParams(location.search).get("suche");
+    return q === null ? null : q.trim();
+  }
+  // Enter oder „Alle Treffer zeigen“: Ein offener Editor wird verlassen wie beim Seitenwechsel (leaveEditor fragt, wo
+  // sonst etwas verloren ginge). Derselbe Begriff noch einmal legt keinen zweiten Verlaufseintrag an.
+  function sucheOeffnen(q) {
+    side.classList.remove("open");
+    if (!leaveEditor()) return;
+    if (sucheAusAdresse() === q) history.replaceState({ suche: q }, "", suchAdresse(q));
+    else history.pushState({ suche: q }, "", suchAdresse(q));
+    zeigeTreffer(q);
+  }
+  // Was die Adresse zeigt: Trefferseite, Übersicht (ein leeres ?suche= fällt weg) oder Seite.
+  function ansichtAusAdresse() {
+    const q = sucheAusAdresse();
+    if (q === null) return show(slugFromPath());
+    if (!q) { history.replaceState(history.state, "", "/stroemipedia" + location.hash); return show(""); }
+    return zeigeTreffer(q);
+  }
+  function zeigeTreffer(q) {
+    hideFab();
+    clearTimeout(state.pulsLauf);
+    state.pulsToken++;
+    praesenzAbmelden();
+    state.current = null;
+    state.comments = [];
+    if (state.spy) { try { state.spy(); } catch (e) { /* egal */ } state.spy = null; }
+    seitenInfoSchliessen();
+    shell.classList.remove("uebersicht");
+    const lauf = ++state.ladeLauf;
+    document.title = `Suche: ${q} – Strömipedia – strömis.de`;
+    renderTree();
+    renderRail([]);
+    // Der Begriff steht im Feld, das gerade zu sehen ist – ohne die Vorschläge zu öffnen; so lässt er sich verfeinern.
+    [searchInput, zeilenSuche && zeilenSuche.feld].forEach((f) => { if (f && f !== document.activeElement) f.value = q; });
+    const lesebeschraenkt = (p) => [p, ...ancestors(p)].some((x) => x.read_restricted);
+    return MD.trefferseite(content, {
+      q,
+      holen: (begriff) => api(`/api/wiki/search?q=${encodeURIComponent(begriff)}&alle=1`),
+      adresse: (slug) => SEITEN + slug,
+      uebersicht: "/stroemipedia",
+      pfad: (r) => ancestors(state.byId.get(r.id)).map((a) => a.title),
+      marken: (r) => {
+        const p = state.byId.get(r.id);
+        if (!p) return "";
+        return (istEntwurf(p) ? ' <span class="badge grey">Entwurf</span>' : "")
+          + (lesebeschraenkt(p) ? ' <span class="badge grey" title="Nur für freigegebene Nutzer lesbar">Lesebeschränkt</span>' : "");
+      },
+      verdrahten: (root) => {
+        wireLinks(root);
+        root.querySelectorAll("a[data-uebersicht]").forEach((a) => { a.onclick = (e) => { e.preventDefault(); navigate(""); }; });
+      },
+      aktuell: () => lauf === state.ladeLauf,
+    });
   }
 
   async function loadRecent() {
@@ -5322,12 +5389,14 @@
     suchen: async (q) => (await api(`/api/wiki/search?q=${encodeURIComponent(q)}`)).results,
     adresse: (slug) => SEITEN + slug,
     oeffnen: (href) => { side.classList.remove("open"); navigate(slugAus(href)); },
+    alleZeigen: (q) => sucheOeffnen(q),
+    alleAdresse: suchAdresse,
     fehler: (text) => toast(text, true),
   };
   MD.sucheVerdrahten(searchInput, searchResults, artikelsuche);
   const suchzeile = $("#wiki-suchzeile");
   const zeilenSuche = suchzeile && MD.sucheVerdrahten($("#zeilen-suche"), $("#zeilen-treffer"), { ...artikelsuche, zeile: suchzeile });
-  const zeileSteht = MD.suchzeileEinrichten(shell, suchzeile, zeilenSuche, searchInput);
+  MD.suchzeileEinrichten(shell, suchzeile, zeilenSuche, searchInput);
 
   /* ======================================================================
      Start
@@ -5387,24 +5456,8 @@
         && !e.target.closest("#pg-baum")) side.classList.remove("open");
   }, true);
 
-  /* Suchfeld der Startseite (start.html): /stroemipedia?suche=<Begriff> – der Begriff kommt ins Suchfeld über dem Baum und
-     sucht wie getippt; unter 1024 px ins Feld der Suchzeile, deren Liste dann aufgeht (bis zum 02.11.2026 öffnete sich
-     dafür die Schublade). Der Parameter verschwindet aus der Adresse, sonst suchte jedes Neuladen erneut. Dieselbe Regel
-     im Lesemodus (public.js). */
-  function sucheAusAdresse() {
-    const q = new URLSearchParams(location.search).get("suche");
-    if (q === null) return;
-    history.replaceState(history.state, "", location.pathname + location.hash);
-    if (!q.trim()) return;
-    if (zeileSteht()) {
-      zeilenSuche.feld.value = q.trim();
-      zeilenSuche.feld.dispatchEvent(new Event("input"));
-      return;
-    }
-    searchInput.value = q.trim();
-    if (getComputedStyle(side).position === "fixed") side.classList.add("open");
-    searchInput.dispatchEvent(new Event("input"));
-  }
-
-  loadTree().then(() => show(shell.dataset.slug || slugFromPath())).then(sucheAusAdresse).catch((e) => toast(e.message, true));
+  /* Suchfeld der Startseite (start.html) und der 404-Seite: /stroemipedia?suche=<Begriff> zeigt gleich die Trefferseite
+     (ansichtAusAdresse, seit dem 04.12.2026). Bis dahin kam der Begriff ins Suchfeld, die Vorschläge gingen auf und der
+     Parameter verschwand aus der Adresse – jetzt bleibt er stehen, damit Neuladen und Teilen dieselbe Seite zeigen. */
+  loadTree().then(() => (shell.dataset.slug ? show(shell.dataset.slug) : ansichtAusAdresse())).catch((e) => toast(e.message, true));
 })();
