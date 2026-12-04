@@ -935,6 +935,10 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 }
 .tree li:not(.collapsed) > .row .tg svg { transform: rotate(90deg); }
 @media (hover: hover) and (pointer: fine) { .tree button.tg:hover { background: var(--linie); color: var(--anthrazit); } }
+/* Mit der Maus mindestens 24 × 24 px (WCAG 2.2, 2.5.8; Audit A4, Dezember 2026): Der Knopf ragt je 2 px in den Rand
+   links und in den Titel, die Spalte bleibt 20 px breit – Titel und Führungslinien stehen wie vorher. Er liegt über dem
+   Titel, damit dessen Kante die 2 px nicht wieder abdeckt. Am Finger gelten die Regeln weiter unten. */
+@media not (pointer: coarse) { .tree .tg { width: calc(var(--baum-spalte) + 4px); margin: 0 -2px; position: relative; z-index: 1; } }
 .tree li.collapsed > ul { display: none; }
 .tree li.leaf > .row .tg { visibility: hidden; }
 .search-results { list-style: none; margin: 0 0 12px; padding: 0; }
@@ -1504,6 +1508,13 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
   .tree .row:hover .row-add, .tree .row:hover .row-menu { opacity: 1; }
 }
 @media (hover: hover) and (pointer: fine) { .tree .row-add:hover, .tree .row-menu:hover { background: var(--linie); color: var(--anthrazit); } }
+/* „+“ und „⋯“ mit der Maus 24 × 24 px (Audit A4): Die Ränder nehmen die 4 px wieder heraus – beide stehen mit derselben
+   Mitte wie vorher, die Zeile wird nicht höher und der Titel nicht schmaler. */
+@media not (pointer: coarse) {
+  .tree .row-add, .tree .row-menu { width: 24px; height: 24px; margin: -2px -2px -2px 0; }
+  .tree .row-add { margin-right: 0; }
+  .tree .row-add + .row-menu { margin-left: -2px; }
+}
 /* Mit der Tastatur erscheinen „+“ und „⋯“ schon, wenn ein Knopf oder der Titel der Zeile den Fokus hat. */
 .tree .row:has(:focus-visible) :is(.row-add, .row-menu) { opacity: 1; }
 .tree .row.dragging { opacity: .45; }
@@ -1692,6 +1703,12 @@ main.map-shell ~ .seitenfuss { display: none; }
 .info-knopf[aria-expanded="true"] { color: var(--anthrazit); }
 @media (hover: hover) and (pointer: fine) { .info-knopf:hover { color: var(--anthrazit); } }
 .info-knopf:focus-visible { outline: 2px solid var(--wasser); outline-offset: 1px; }
+/* Mit der Maus 24 × 24 px (Audit A4; vorher 22 px): Das Zeichen bleibt 18 px, die Ränder halten Zeile und Abstände wie
+   vorher (Mitte an derselben Stelle). Der Knopf ist rund (Fokusring) – Chromium nähme die Ecken sonst nicht an. */
+@media not (pointer: coarse) {
+  .info-knopf { position: relative; width: 24px; height: 24px; margin: -3px -1px -1px 3px; }
+  .info-knopf::before { content: ""; position: absolute; inset: 0; }   /* die ganzen 24 × 24 px, auch die Ecken des Kreises */
+}
 .info-text { position: absolute; top: calc(100% + 6px); left: 0; z-index: 70; width: max-content; max-width: min(320px, calc(100vw - 32px));
   padding: 8px 12px; background: var(--weiss); color: var(--anthrazit); border: 1px solid var(--linie); border-radius: var(--radius-gross);
   box-shadow: var(--schatten-menue); font-size: var(--fs-klein); font-weight: 400; line-height: 1.45; white-space: normal; text-align: left;
@@ -1810,6 +1827,12 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
 .th-sort { position: absolute; right: 1px; top: 50%; transform: translateY(-50%);
   padding: 0 2px; background: none; border: 0; color: var(--grau); font: inherit; font-size: .8em; cursor: pointer; opacity: .5; }
 .th-sort:focus-visible { opacity: 1; }
+/* Mit der Maus eine 24 × 24 px große Fläche (Audit A4; vorher 13 × 17 px): Das Zeichen bleibt rechts an seinem Platz, die
+   Fläche reicht nach links durchsichtig über den Rand der Kopfzelle – sie liegt neben dem Text, die Spalte bleibt so
+   breit wie im Editor. */
+@media not (pointer: coarse) {
+  .th-sort { display: inline-flex; align-items: center; justify-content: flex-end; width: 24px; height: 24px; }
+}
 @media (hover: hover) and (pointer: fine) {
   .wiki-content th:hover .th-sort { opacity: 1; }
   .th-sort:hover { color: var(--rot); }
@@ -2135,6 +2158,11 @@ dialog.us-dlg { width: min(640px, 96vw); }
   color: var(--grau); cursor: pointer; line-height: 1;
 }
 @media (hover: hover) and (pointer: fine) { .rundknopf:hover { border-color: var(--rot); color: var(--rot); } }
+/* Der Kreis bleibt 22 px; mit der Maus fängt ein unsichtbarer Rand von 1 px eine Fläche von 24 × 24 px (Audit A4). */
+@media not (pointer: coarse) {
+  .rundknopf { position: relative; }
+  .rundknopf::before { content: ""; position: absolute; inset: -2px; }
+}
 .rundknopf.on { border-color: var(--rot); background: var(--rot-hell); color: var(--rot-auf-flaeche); }
 .rundknopf.still { cursor: default; font-style: normal; }
 /* Gezeichnetes Symbol im Rundknopf („Angaben zur Seite“) – dieselben Strichregeln wie im Seitenkopf. */
