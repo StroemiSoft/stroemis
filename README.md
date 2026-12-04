@@ -1604,7 +1604,7 @@ Die Kopfzeile ist als rote Bauchbinde mit Wortmarke, Trennstrich und Funktionsbe
 
 Die Hausschrift **DLRG Univers 55 Roman** liegt als WOFF2 unter `app/static/fonts/` (Regular, Kursiv, Fett; zusammen rund 74 kB) und wird für die Bauchbinde, die Wortmarke auf der Anmeldeseite und alle Überschriften benutzt – in der Leseansicht und im Editor gleichermaßen. Der übrige Text bleibt beim Systemschnitt.
 
-Farben nach Handbuch CD (Stand 09/2024): Rot `#e30613`, Gelb `#ffed00` (nur für die Wortmarke und als Hinweisfarbe), 80 % Schwarz `#575756` als Textfarbe, Blau `#0069b4` als Kennfarbe für Gewässer. Schrift: Univers, ersatzweise Arial (die Univers ist lizenzpflichtig und wird nicht mitgeliefert – liegt sie auf dem Rechner vor, wird sie verwendet).
+Farben nach Handbuch CD (Stand 09/2024): Rot `#e30613`, Gelb `#ffed00` (nur für die Wortmarke und als Hinweisfarbe), 80 % Schwarz `#575756` als Textfarbe, Blau `#0069b4` als Kennfarbe für Gewässer. Schrift: Univers, ersatzweise Arial (die Univers ist lizenzpflichtig und wird nicht mitgeliefert – liegt sie auf dem Rechner vor, wird sie verwendet). Es gibt nur dieses helle Farbschema – kein dunkles, auch nicht nach der Einstellung des Geräts (Entscheidung des Nutzers vom 04.12.2026, Audit A7: die App wird meist draußen bei Tageslicht benutzt; alle Kontraste sind auf das helle geprüft).
 
 ## Editor-Syntax (Markdown)
 
