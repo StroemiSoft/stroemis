@@ -15,7 +15,7 @@ python tests/test_plan_p5_polish.py  oder  pytest tests/test_plan_p5_polish.py
    klebende Leiste weiter.
 6  Übung Materialablage: Am Telefon nennt der Schritt „Prüfdurchgang anlegen“ das Menü „Mehr“ statt „Prüfdurchgänge“.
 Aus dem Durchgang: Startseite „Zu erledigen“ mit rechtsbündiger Zahlenspalte wie die Kacheln (--ziffern); im Prüfdurchgang am
-   Telefon trennt ein zu langes Wort der Zahlenkacheln (hyphens).
+   Telefon trennt ein zu langes Wort der Zahlenkacheln (hyphens); im Panel der Karte steht kein „·“ allein am Zeilenende.
 
 Browser: Chromium über tests/einfuehrung_browser.Umgebung (1280 × 900 Maus, 360 × 780 Touch); keine Konsolenfehler, kein
 waagerechter Bildlauf. Ohne Chromium „übersprungen“ mit rc 0. Alle Inhalte sind Platzhalter."""
@@ -80,6 +80,8 @@ def test_statisch():
     st = lies("app/static/js/start.js")
     assert st.count("${ziffernStil(") == 2 and '<ul class="start-zeilen">' not in st, "Zahlenspalte"
     assert ".mat-rundenzahlen .mat-kachel span { min-width: 0; hyphens: auto; }" in css
+    app_css = lies("app/static/css/app.css")
+    assert ".seitenfuss.im-panel .fuss-punkt { display: none; }" in app_css
     print("Statisch bestanden.")
 
 
