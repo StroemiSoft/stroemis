@@ -79,7 +79,7 @@ def test_statisch():
     # Durchgang: „Zu erledigen“ mit derselben Zahlenspalte wie die Kacheln; Zahlen im Prüfdurchgang am Telefon trennen.
     st = lies("app/static/js/start.js")
     assert st.count("${ziffernStil(") == 2 and '<ul class="start-zeilen">' not in st, "Zahlenspalte"
-    assert ".mat-rundenzahlen .mat-kachel span { min-width: 0; hyphens: auto; }" in css
+    assert ".mat-rundenzahlen .mat-kachel span { min-width: 0; -webkit-hyphens: auto; hyphens: auto; }" in css
     app_css = lies("app/static/css/app.css")
     assert ".seitenfuss.im-panel .fuss-punkt { display: none; }" in app_css
     print("Statisch bestanden.")
