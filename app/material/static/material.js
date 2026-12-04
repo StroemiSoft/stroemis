@@ -1939,8 +1939,8 @@
       aria-label="Reihenfolge umkehren">${sort.richtung === "ab" ? "▼ absteigend" : "▲ aufsteigend"}</button>` : "";
     return `<div class="mat-kartenkopf">${vorn || ""}
       ${auswahl ? '<label class="mat-wahl-feld mat-alle-feld"><input type="checkbox" class="mat-alle" aria-label="alle auswählen"><span>alle auswählen</span></label>' : ""}
-      ${sort ? `<div class="mat-sortwahl"><label for="mat-sortwahl">Sortieren nach</label>
-        <select id="mat-sortwahl" data-sortwahl><option value="">Vorgabe</option>${felder.map(([t, f]) => `<option value="${f}" ${sort.feld === f ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>${richtung}</div>` : ""}
+      ${sort ? `<div class="mat-sortwahl"><span class="mat-sortwahl-feld"><label for="mat-sortwahl">Sortieren nach</label>
+        <select id="mat-sortwahl" data-sortwahl><option value="">Vorgabe</option>${felder.map(([t, f]) => `<option value="${f}" ${sort.feld === f ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></span>${richtung}</div>` : ""}
     </div>`;
   }
   const ARTIKEL_SORT = [["Inventar-Nr.", "inventar"], ["Hersteller", "hersteller"], ["Produkt", "produkt"], ["Seriennummer", "serie"],

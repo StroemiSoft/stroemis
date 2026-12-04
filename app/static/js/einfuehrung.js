@@ -672,8 +672,10 @@
       if (t.closest(".fuehrung-blase, .fuehrung-rahmen")) continue;
       for (let n = t; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
         if (n.contains(el)) return null;                 // das Ziel selbst oder sein Rahmen
-        // Eine Leiste ist flach; eine klebende Spalte (Seitenbaum, Gliederung, Seitenleiste) liegt neben dem Ziel.
-        if (klebt(n)) return n.getBoundingClientRect().height <= window.innerHeight / 2 ? n : null;
+        // Eine Leiste ist flach; eine klebende Spalte (Seitenbaum, Gliederung, Seitenleiste) liegt neben dem Ziel. Eine
+        // klebende Tabellenzelle (erste Spalte, die beim seitlichen Rollen stehen bleibt) ist keine Leiste: Sie gehört zu
+        // ihrer Zeile – ein Ziel, dessen Mitte über dieser Spalte lag, fand sonst nie Platz (Feinschliff 04.12.2026).
+        if (klebt(n) && !n.matches("th, td")) return n.getBoundingClientRect().height <= window.innerHeight / 2 ? n : null;
       }
       return null;
     }

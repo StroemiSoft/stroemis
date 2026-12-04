@@ -434,7 +434,7 @@ table.list.mat-artikel th.mat-wahlspalte, table.list.mat-artikel td.mat-wahlspal
 .mat-recherche-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 8px 0 0; font-size: var(--fs-klein);
   overflow-wrap: anywhere; }
 .mat-recherche-zeile .btn { font-size: var(--fs-klein); }
-.mat-recherche-zeile > span { max-width: 100ch; }
+.mat-recherche-zeile > span { max-width: var(--zeilenbreite); }   /* der Satz höchstens etwa 70 Zeichen (F15) */
 .mat-recherche-bemerkung { margin: 0 0 4px; padding: 6px 10px; background: var(--grau-hell); }
 @media (min-width: 700px) { dialog:where(:has(.mat-vorschlag)) { width: min(1100px, 96vw); } }
 .mat-vorschlag h3 { margin: 18px 0 6px; }
@@ -1269,12 +1269,7 @@ button.mat-ue-klapp:focus-visible { outline: 3px solid var(--gelb); outline-offs
   #pr-liste:has(> .mat-kartenkopf .mat-filterklappe-knopf) { display: flex; flex-direction: column; }
   #pr-liste:has(> .mat-kartenkopf .mat-filterklappe-knopf) > .mat-filterklappe { order: 1; margin-top: 4px; }
   #pr-liste:has(> .mat-kartenkopf .mat-filterklappe-knopf) > :not(.mat-filterklappe, .mat-kartenkopf, .mat-pr-ordner) { order: 2; }
-  /* „Filter“ und „Sortieren nach“ in einer Zeile auch bei 360 px: die Auswahl gibt nach, statt umzubrechen. */
-  .mat-kartenkopf:has(> .mat-filterklappe-knopf) { flex-wrap: nowrap; column-gap: 10px; }
-  .mat-kartenkopf:has(> .mat-filterklappe-knopf) > .mat-filterklappe-knopf { flex: none; }
-  .mat-kartenkopf:has(> .mat-filterklappe-knopf) .mat-sortwahl { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; column-gap: 6px; }
-  .mat-kartenkopf:has(> .mat-filterklappe-knopf) .mat-sortwahl label { flex: none; }
-  .mat-kartenkopf:has(> .mat-filterklappe-knopf) .mat-sortwahl select { flex: 0 1 auto; min-width: 0; }
+  /* „Filter“ und „Sortieren nach“ stehen in einer Zeile – die Regeln dafür bei .mat-kartenkopf (Karten, unten). */
 }
 
 /* Am Telefon steht im Prüfformular keine Suche (siehe oben) – dann auch keine Lupe. */
@@ -1564,7 +1559,8 @@ dialog.mat-lightbox::backdrop { background: transparent; }
    Formular-Editor (.mat-formtabelle) ist schon unter 821 px Karte: Seine Eingabefelder brauchen die Breite. */
 .mat-schmal-zusatz, .mat-eng-zusatz, .mat-kartenkopf, .mat-wahl-text { display: none; }
 .mat-kopf-zusatz { font-weight: 400; }               /* der Kopf der zusammengelegten Spalte, leiser als der eigene */
-.mat-sortwahl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-left: auto; }
+.mat-sortwahl { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; margin-left: auto; }
+.mat-sortwahl-feld { display: flex; align-items: center; gap: 8px; min-width: 0; }   /* „Sortieren nach“ mit Auswahl */
 .mat-sortwahl label { margin: 0; font-size: var(--fs-klein); font-weight: 400; color: var(--grau); }
 .mat-sortwahl select { width: auto; max-width: 100%; }
 /* Häkchen der Mehrfachauswahl mit Label (material.js, wahlFeld): am Rechner unverändert ein Kästchen in der Spalte
@@ -1613,6 +1609,20 @@ table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info
     border-bottom: 2px solid var(--anthrazit); }
   .mat-alle-feld { font-weight: 600; }
   .mat-wahl-hinweis { display: none; }                  /* jede Karte sagt es selbst */
+  /* Eine Zeile über den Karten: „Filter“ (Prüfungen, Plan Phase 4, F18) bzw. „alle auswählen“ (Ordner, Feinschliff
+     04.12.2026) links, „Sortieren nach“ rechts daneben – auch bei 360 px. Wird es eng, bricht zuerst „Sortieren nach“ in
+     zwei Zeilen um; die Auswahl bleibt mindestens 6,5em breit, damit ihr Wert lesbar bleibt (vorher schrumpfte sie auf
+     „Prüfungen“ nach einer Sortierung auf 24 px), die Richtung rückt in die Zeile darunter. Ist eine Artikelliste mit
+     „alle auswählen“ nach einer Spalte sortiert, steht „Sortieren nach“ samt Richtung ganz in der nächsten Zeile – daneben
+     wäre der Wert abgeschnitten. */
+  .mat-kartenkopf { align-items: flex-start; column-gap: 10px; }
+  .mat-kartenkopf > :is(.mat-filterklappe-knopf, .mat-alle-feld) { flex: none; }
+  .mat-kartenkopf > .mat-alle-feld { padding-right: 0; }
+  .mat-kartenkopf .mat-sortwahl { flex: 1 1 10.5em; min-width: 0; column-gap: 6px; }
+  .mat-kartenkopf .mat-sortwahl-feld { column-gap: 6px; }
+  .mat-kartenkopf .mat-sortwahl label { flex: 0 10 auto; line-height: 1.2; text-align: right; }   /* gibt zuerst nach */
+  .mat-kartenkopf .mat-sortwahl select { flex: 1 1 auto; min-width: 6.5em; }
+  .mat-kartenkopf:has(> .mat-alle-feld):has(.mat-sortrichtung) .mat-sortwahl { flex-basis: auto; }
 
   table.list.mat-karten tr { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 12px; padding: 10px 0 12px; }
   table.list.mat-karten td { flex: 0 0 100%; min-width: 0; padding: 0; }
@@ -1674,17 +1684,15 @@ table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info
   .mat-kachelrahmen > .mat-rundenzahlen > .mat-kachel:first-child { grid-column: auto; }
 }
 
-/* Hilfe- und Erklärtexte ohne Kasten (.help, p.small, p.muted) und die Fußsätze des Jahresberichts: höchstens rund 120
-   Zeichen je Zeile (Entscheidung des Nutzers vom 27.10.2026, V10 – am Ultrawide standen bis 171 Zeichen in einer Zeile);
-   auf Telefon und Tablet ändert sich nichts, dort ist die Spalte ohnehin schmaler. 100ch statt der damals genannten
-   120ch: ch ist die Breite der Ziffer „0“, deutscher Text ist im Schnitt schmaler – 120ch ergaben gemessen rund 145
-   Zeichen je Zeile, 100ch rund 120. ch zählt in der Schrift des Elements (.help ist kleiner – trotzdem rund 120 Zeichen).
-   Hinweiskästen (.notice, auch „notice small“) laufen seit dem 01.11.2026 über die ganze
-   Breite, nur ihr Inhalt bleibt bei 100ch (Entscheidung des Nutzers, ersetzt „der Kasten darf schmaler sein als Felder
-   und Tabellen“ aus V10) – die Regel dafür steht in app.css bei .notice. Die Stammdatenwerte bleiben am breiten
-   Bildschirm schmaler (--mat-lesemass). */
+/* Hilfe- und Erklärtexte ohne Kasten (.help, p.small, p.muted) und die Fußsätze des Jahresberichts: höchstens etwa 70
+   Zeichen je Zeile wie außerhalb der Materialablage (--zeilenbreite in app.css, Maßnahmenplan F15, Feinschliff
+   04.12.2026; vorher 100ch = rund 120 Zeichen nach V10 vom 27.10.2026 – am Ultrawide standen davor bis 171 Zeichen in
+   einer Zeile). ch zählt in der Schrift des Elements (.help ist kleiner – trotzdem gleich viele Zeichen); auf Telefon und
+   Tablet ist die Spalte ohnehin schmaler. Hinweiskästen (.notice, auch „notice small“) und ihr Text laufen seit dem
+   01./02.11.2026 über die ganze Breite (Entscheidung des Nutzers) – die Regel dafür steht in app.css bei .notice. Die
+   Stammdatenwerte bleiben am breiten Bildschirm schmaler (--mat-lesemass). */
 #mat-inhalt .mat-daten dd { max-width: var(--mat-lesemass); }
-:where(#mat-inhalt, #mat-side) :is(.help, p.small, p.muted, .mat-bericht-fuss):not(.notice, .notice *) { max-width: 100ch; }
+:where(#mat-inhalt, #mat-side) :is(.help, p.small, p.muted, .mat-bericht-fuss):not(.notice, .notice *) { max-width: var(--zeilenbreite); }
 
 /* Ordnerwahl (Dialog „verschieben nach …“): Ein langer Name bricht um, die Art-Marke daneben bleibt ganz. */
 .mat-wahl label .mat-art { flex: none; }
@@ -2468,7 +2476,7 @@ table.list tr:is(:has(.mat-wahl-art:checked), :has(.mat-na-wahl:checked)) :is(a:
 /* Fehlerzustand (B12): kein Netz oder Serverfehler – ein Kasten unter der Überschrift mit dem Satz und „Neu laden“. */
 .mat-fehlerzustand p { margin: 0 0 8px; }
 /* Ausgegraute Hauptknöpfe (B1): Aussehen von .btn[aria-disabled] steht in app.css (auch Profil/Unterschrift-Pad). */
-.mat-knopfgrund { margin: 0 0 6px; font-size: var(--fs-klein); color: var(--anthrazit); max-width: 100ch; }
+.mat-knopfgrund { margin: 0 0 6px; font-size: var(--fs-klein); color: var(--anthrazit); max-width: var(--zeilenbreite); }
 .mat-knopfgrund.betont { font-weight: 700; color: var(--rot-auf-flaeche); }
 dialog .mat-knopfgrund { margin: 10px 0 0; }
 /* Kopf mit Grund über der Knopfzeile (Prüfdurchgang „Durchgang abschließen“, Prüfung „Berichtigen“): rechts im Kopf,

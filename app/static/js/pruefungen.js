@@ -261,6 +261,10 @@
     return t.length ? `<div class="lg-hinweis">${t.join(" · ")}</div>` : "";
   };
 
+  /* Name eines Mediums für Alternativtext und Titel: „Bild n von m“ bzw. „Video n von m“ – nie der Dateiname, der beim
+     Vorlesen nichts über das Bild sagt (wie bildAlt in map.js; Maßnahmenplan, Feinschliff 04.12.2026). Eine
+     Bildunterschrift haben Medien eines Versuchs nicht. */
+  const medienName = (m, i, n) => `${m.kind === "video" ? "Video" : "Bild"} ${i + 1} von ${n}`;
   /* Medienkacheln. Die Liste wird unter einem Schlüssel gemerkt, damit der Leuchtkasten beim
      Antippen weiß, worin er blättern soll. loeschbar hängt ein ✕ an jede Kachel. */
   function medienGridHtml(medien, opts = {}) {
@@ -268,9 +272,9 @@
     const key = "mg" + (++state.medienZaehler);
     state.medienGruppen[key] = { medien, onDelete: opts.onDelete || null };
     return `<div class="medien-grid${opts.klein ? " klein" : ""}">${medien.map((m, i) => `
-      <div class="medium-huelle"><button type="button" class="medium" data-mg="${key}" data-i="${i}" title="${esc(m.original_name || "")}">
-        <img src="${esc(m.thumb)}" alt="${esc(m.original_name || "")}" loading="lazy">${m.kind === "video" ? '<span class="play" aria-hidden="true">▶</span>' : ""}</button>
-        ${opts.loeschbar ? S.entfernenKnopf(`data-mg="${key}" data-i="${i}"`, "Medium löschen", "medium-weg") : ""}</div>`).join("")}</div>`;
+      <div class="medium-huelle"><button type="button" class="medium" data-mg="${key}" data-i="${i}" title="${esc(medienName(m, i, medien.length))}">
+        <img src="${esc(m.thumb)}" alt="${esc(medienName(m, i, medien.length))}" loading="lazy">${m.kind === "video" ? '<span class="play" aria-hidden="true">▶</span>' : ""}</button>
+        ${opts.loeschbar ? S.entfernenKnopf(`data-mg="${key}" data-i="${i}"`, `${medienName(m, i, medien.length)} löschen`, "medium-weg") : ""}</div>`).join("")}</div>`;
   }
 
   /* --- Leuchtkasten (Bild/Video groß) ---------------------------------------------------- */
@@ -290,11 +294,11 @@
       <div class="lb-img">
         ${m.kind === "video"
           ? `<video controls playsinline preload="metadata" poster="${esc(m.web)}" src="${esc(m.orig)}"></video>`
-          : `<img src="${esc(m.web)}" alt="${esc(m.original_name || "")}">`}
+          : `<img src="${esc(m.web)}" alt="${esc(medienName(m, i, medien.length))}">`}
         ${medien.length > 1 ? '<button class="lb-nav prev" id="lb-prev" aria-label="Vorheriges">‹</button><button class="lb-nav next" id="lb-next" aria-label="Nächstes">›</button>' : ""}
       </div>
       <div class="lb-side">${S.schliessenKnopf('id="lb-close"', "close")}
-        <h2>${m.kind === "video" ? "Video" : "Bild"} ${i + 1} von ${medien.length}</h2>
+        <h2>${esc(medienName(m, i, medien.length))}</h2>
         <div class="lb-meta"><strong>${esc(m.original_name || "")}</strong>
           hochgeladen von ${esc(m.hochgeladen_von_name || "")} am ${esc(fmtDate(m.hochgeladen_am, true))}
           ${m.width ? `<br>${m.width} × ${m.height} px` : ""}</div>
