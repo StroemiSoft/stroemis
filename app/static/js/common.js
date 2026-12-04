@@ -491,9 +491,12 @@ window.S = (function () {
   /* Hauptnavigation, die nicht in die Bauchbinde passt (Telefon, Tablet hochkant, Konten mit allen Modulen): Vorher
      rollte die Leiste unsichtbar seitlich, und „Profil“ und „Abmelden“ lagen ohne jeden Hinweis hinter dem Rand.
      Jetzt weicht Schritt für Schritt, was entbehrlich ist – erst der eigene Name, dann der Schriftzug neben dem
-     Zeichen. Reicht das nicht, wandern die hinteren Punkte (zuerst Abmelden, dann Profil, dann die Module von rechts)
-     in das Menü „Mehr“ am rechten Rand („Priority+“); der gerade aktive Punkt bleibt immer stehen. Neu geordnet
-     wird bei jeder Breitenänderung und wenn die Hausschrift nachgeladen ist. Ohne Skript rollt die Leiste wie bisher. */
+     Zeichen. Reicht das nicht, wandern die hinteren Punkte (zuerst „Profil“ und „Abmelden“ aus dem Profilmenü, dann
+     die Module von rechts) in das Menü „Mehr“ am rechten Rand („Priority+“); der gerade aktive Punkt bleibt immer
+     stehen. Neu geordnet wird bei jeder Breitenänderung und wenn die Hausschrift nachgeladen ist. Ohne Skript rollt
+     die Leiste wie bisher.
+     Profilmenü (Maßnahmenplan vom 04.12.2026, F9): „<Name> Profil“ klappt „Profil“ und „Abmelden“ auf – dasselbe
+     Verhalten wie „Mehr“ (aufklapper). Wandert es nach „Mehr“, stehen beide dort als eigene Einträge, kein Menü im Menü. */
   (function kopfleiste() {
     const kopf = document.querySelector("header.bauchbinde");
     const nav = kopf && kopf.querySelector("nav.nav");
@@ -501,23 +504,74 @@ window.S = (function () {
     if (!mehr) return;
     const knopf = mehr.querySelector(".nav-mehr-knopf");
     const liste = mehr.querySelector(".nav-mehr-liste");
+    const profil = nav.querySelector(".nav-profil");
+    const profilKnopf = profil && profil.querySelector(".nav-profil-knopf");
+    const profilListe = profil && profil.querySelector(".nav-profil-liste");
+    const profilEintraege = profilListe ? Array.from(profilListe.children) : [];
     const punkte = Array.from(nav.children).filter((el) => el !== mehr);
+    const aktiv = (p) => p.classList.contains("active") || Boolean(p.querySelector(".nav-profil-knopf.active"));
     // Ohne Spielraum: Schon ein überstehendes Pixel (gerundete Breiten) schickt den hintersten Punkt ins Menü – sonst
     // lief er bei 375 px 1 px über den Rand (Browserprüfung der Umbenennung, B2). Den Abstand zum Fensterrand hält
     // der rechte Rand der Bauchbinde (app.css, mindestens 8 px).
     const zuBreit = () => nav.scrollWidth > nav.clientWidth;
-    // Zurück-Taste/-Geste schließt das offene Menü, statt die Seite zu verlassen (Gerätetest 01.11.2026, B5) – derselbe
-    // Verlaufseintrag wie bei Dialogen und Schubladen (S.overlayVerlauf).
-    let verlauf = null;
-    const zu = () => {
-      liste.hidden = true;
-      knopf.setAttribute("aria-expanded", "false");
-      if (verlauf) { const v = verlauf; verlauf = null; v.zu(); }
-    };
+
+    /* Ein Aufklapper der Kopfleiste (Disclosure: Knopf mit aria-expanded, Liste darunter): Klick auf den Knopf öffnet und
+       schließt; ein Klick daneben (schon beim Aufsetzen – ein Wisch oder Zug auf der Karte erzeugt kein „click“, und die
+       Liste stand dann weiter über der Seite), Rollen der Seite, Tab hinaus, die Wahl eines Eintrags (Abmelden, Profil – der
+       Seitenwechsel lässt die Liste sonst stehen) und Esc schließen; Esc gibt den Fokus an den Knopf zurück und ist damit
+       verbraucht (eine Übung fragt dann nicht nach dem Unterbrechen). Zurück-Taste/-Geste schließt, statt die Seite zu
+       verlassen (Gerätetest 01.11.2026, B5) – derselbe Verlaufseintrag wie bei Dialogen und Schubladen (S.overlayVerlauf).
+       Die Liste hängt an der Bauchbinde (app.css), ausrichten() setzt sie unter den Knopf. */
+    function aufklapper(huelle, k, l, ausrichten) {
+      let verlauf = null;
+      const zu = () => {
+        l.hidden = true;
+        k.setAttribute("aria-expanded", "false");
+        if (verlauf) { const v = verlauf; verlauf = null; v.zu(); }
+      };
+      k.addEventListener("click", () => {
+        if (!l.hidden) { zu(); return; }
+        l.hidden = false;
+        k.setAttribute("aria-expanded", "true");
+        if (ausrichten) ausrichten();
+        const v = overlayVerlauf(() => {
+          if (verlauf === v) verlauf = null;
+          l.hidden = true;
+          k.setAttribute("aria-expanded", "false");
+          return true;
+        });
+        verlauf = v;
+      });
+      document.addEventListener("click", (e) => { if (!l.hidden && !huelle.contains(e.target)) zu(); });
+      l.addEventListener("click", (e) => { if (e.target.closest("a, button")) zu(); });
+      window.addEventListener("pagehide", () => { if (!l.hidden) zu(); });
+      document.addEventListener("pointerdown", (e) => { if (!l.hidden && !huelle.contains(e.target)) zu(); }, true);
+      window.addEventListener("scroll", () => { if (!l.hidden) zu(); }, { passive: true });
+      huelle.addEventListener("focusout", (e) => { if (e.relatedTarget && !huelle.contains(e.relatedTarget)) zu(); });
+      document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape" || l.hidden) return;
+        zu();
+        e.preventDefault();
+        if (huelle.contains(document.activeElement)) k.focus();
+      });
+      return zu;
+    }
+    const mehrZu = aufklapper(mehr, knopf, liste, null);
+    // Das Profilmenü steht rechtsbündig unter seinem Knopf – rechts neben ihm kann „Mehr“ stehen (auf /profil bleibt der
+    // aktive Punkt in der Leiste) –, höchstens bis 6 px an den linken Fensterrand.
+    const profilZu = profil ? aufklapper(profil, profilKnopf, profilListe, () => {
+      const k = kopf.getBoundingClientRect();
+      const b = profilKnopf.getBoundingClientRect();
+      const rechts = Math.min(k.right - b.right, k.width - profilListe.offsetWidth - 6);
+      profilListe.style.right = `${Math.max(6, Math.round(rechts))}px`;
+    }) : () => {};
+
     let breite = -1;
     function anordnen() {
-      zu();
+      mehrZu();
+      profilZu();
       punkte.forEach((p) => nav.insertBefore(p, mehr));
+      if (profil) { profilEintraege.forEach((e) => profilListe.appendChild(e)); profil.hidden = false; }
       kopf.classList.remove("nav-eng", "nav-enger");
       mehr.hidden = true;
       nav.scrollLeft = 0;
@@ -528,36 +582,12 @@ window.S = (function () {
       if (!zuBreit()) return;
       mehr.hidden = false;
       for (let i = punkte.length - 1; i >= 0 && zuBreit(); i--) {
-        if (!punkte[i].classList.contains("active")) liste.prepend(punkte[i]);
+        const p = punkte[i];
+        if (aktiv(p)) continue;
+        if (p === profil) { liste.prepend(...profilEintraege); profil.hidden = true; }
+        else liste.prepend(p);
       }
     }
-    knopf.addEventListener("click", () => {
-      if (!liste.hidden) { zu(); return; }
-      liste.hidden = false;
-      knopf.setAttribute("aria-expanded", "true");
-      const v = overlayVerlauf(() => {
-        if (verlauf === v) verlauf = null;
-        liste.hidden = true;
-        knopf.setAttribute("aria-expanded", "false");
-        return true;
-      });
-      verlauf = v;
-    });
-    document.addEventListener("click", (e) => { if (!liste.hidden && !mehr.contains(e.target)) zu(); });
-    // Ein Punkt im Menü gewählt: Es schließt (Abmelden, Profil – der Seitenwechsel lässt den Eintrag sonst stehen).
-    liste.addEventListener("click", (e) => { if (e.target.closest("a, button")) zu(); });
-    window.addEventListener("pagehide", () => { if (!liste.hidden) zu(); });
-    // Schon beim Aufsetzen daneben schließen, nicht erst beim Tippen: Ein Wisch oder Zug auf der Karte erzeugt kein
-    // „click“, und das Menü stand dann weiter über der Seite. Ebenso, sobald die Seite rollt.
-    document.addEventListener("pointerdown", (e) => { if (!liste.hidden && !mehr.contains(e.target)) zu(); }, true);
-    window.addEventListener("scroll", () => { if (!liste.hidden) zu(); }, { passive: true });
-    // Wer mit der Tastatur aus dem Menü herausgeht, lässt es nicht offen stehen.
-    mehr.addEventListener("focusout", (e) => { if (e.relatedTarget && !mehr.contains(e.relatedTarget)) zu(); });
-    document.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape" || liste.hidden) return;
-      zu();
-      if (mehr.contains(document.activeElement)) knopf.focus();
-    });
     // Nur die Breite zählt: Die Höhe ändert sich am Telefon schon beim Rollen (Adressleiste) und mit der Tastatur.
     const pruefen = () => { const b = kopf.clientWidth; if (b !== breite) { breite = b; anordnen(); } };
     if (window.ResizeObserver) new ResizeObserver(pruefen).observe(kopf);

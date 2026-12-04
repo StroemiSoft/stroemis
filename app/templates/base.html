@@ -37,10 +37,19 @@
     {% if material_zugang %}<a href="{{ modul.pfad.material }}" class="{% if active == 'material' %}active{% endif %}">{{ modul.name.material }}</a>{% endif %}
     {% if meine_psa %}<a href="{{ modul.pfad.material }}/meine-psa" class="{% if active == 'meine_psa' %}active{% endif %}">Meine PSA</a>{% endif %}
     {% if rechte.verwaltung %}<a href="{{ modul.pfad.verwaltung }}" class="{% if active == 'admin' %}active{% endif %}">{{ modul.name.verwaltung }}</a>{% endif %}
-    <a href="/profil" class="{% if active == 'profile' %}active{% endif %}"><span class="user">{{ user.name or user.email }} </span>Profil</a>
-    <button type="button" id="logout">Abmelden</button>
-    {# „Mehr“: Was nicht in die Leiste passt, legt common.js hierher (Priority+) – zuerst Abmelden und Profil, der
-       aktive Punkt bleibt immer stehen. Ohne Skript bleibt es verborgen, und die Leiste rollt seitlich wie bisher. #}
+    {# Profilmenü (Maßnahmenplan vom 04.12.2026, F9, Entscheidung „Menü unter Profil“): „<Name> Profil“ klappt ein kleines
+       Menü mit „Profil“ und „Abmelden“ auf (common.js, kopfleiste) – ein Punkt weniger in der Leiste, kein Abmelden aus
+       Versehen. Ohne Skript (app.css, scripting: none) stehen beide wie bisher als Punkte in der Leiste. #}
+    <div class="nav-profil">
+      <button type="button" class="nav-profil-knopf{% if active == 'profile' %} active{% endif %}" id="nav-profil-knopf" aria-expanded="false" aria-controls="nav-profil-liste"><span class="user">{{ user.name or user.email }} </span>Profil</button>
+      <div class="nav-profil-liste" id="nav-profil-liste" hidden>
+        <a href="/profil" class="{% if active == 'profile' %}active{% endif %}">Profil</a>
+        <button type="button" id="logout">Abmelden</button>
+      </div>
+    </div>
+    {# „Mehr“: Was nicht in die Leiste passt, legt common.js hierher (Priority+) – zuerst „Profil“ und „Abmelden“ (als
+       eigene Einträge, kein Menü im Menü), der aktive Punkt bleibt immer stehen. Ohne Skript bleibt es verborgen, und die
+       Leiste rollt seitlich wie bisher. #}
     <div class="nav-mehr" hidden>
       <button type="button" class="nav-mehr-knopf" id="nav-mehr-knopf" aria-expanded="false" aria-controls="nav-mehr-liste">Mehr</button>
       <div class="nav-mehr-liste" id="nav-mehr-liste" hidden></div>

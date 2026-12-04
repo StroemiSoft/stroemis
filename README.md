@@ -23,6 +23,18 @@ Angemeldetes im Speicher – siehe „Als App installieren (PWA)“). Ganz unten
 Kontaktadressen „Fragen: verwalter@stroemis.de · Fehler: bugs@stroemis.de“ (einstellbar unter Leitstelle →
 Einstellungen, Gruppe „Seite“).
 
+**Kopfleiste** (rote Bauchbinde): links Zeichen und Schriftzug (führt zur Startseite), rechts die Module, für die das
+Konto freigeschaltet ist, und ganz rechts das **Profilmenü** – seit dem Maßnahmenplan vom 04.12.2026 (F9, Entscheidung
+„Menü unter Profil“) klappt „<Name> Profil“ ein kleines Menü mit „Profil“ und „Abmelden“ auf, statt dass „Abmelden“ als
+eigener Punkt in der Leiste steht (ein Punkt weniger, kein Abmelden aus Versehen). Es verhält sich wie „Mehr“: Klick
+öffnet und schließt, Esc schließt und gibt den Fokus an den Knopf zurück, ebenso ein Klick daneben, Tab hinaus, Rollen
+und Zurück; auf `/profil` trägt der Knopf die gelbe Linie des aktiven Punkts. Passt die Leiste nicht (Telefon, Tablet
+hochkant, Konten mit allen Modulen), weicht erst der eigene Name, dann der Schriftzug, dann wandern die hinteren Punkte
+in das Menü „Mehr“ – zuerst „Profil“ und „Abmelden“, dort als eigene Einträge (kein Menü im Menü), dann die Module von
+rechts; der aktive Punkt bleibt stehen (auf `/profil` also das Profilmenü neben „Mehr“). Ohne JavaScript stehen
+„Profil“ und „Abmelden“ wie früher als Punkte in der Leiste (`@media (scripting: none)`); Abmelden selbst braucht wie
+die Anmeldung JavaScript (`POST /api/auth/logout`).
+
 **Ankerplätze (Karte)**
 - Bilder erscheinen als Thumbnail-Marker (rote Umrandung = Seiltechnik, blaue = Gewässer). Beim Herauszoomen werden sie zu einem Stapel mit Zähler zusammengefasst; ein Klick zoomt hinein, auf der letzten Stufe fächern sie sich auf.
 - Klick auf ein Bild öffnet das Album mit allen Bildern, allgemeinen Infos und dem Ansprechpartner (Name, Gliederung, Telefon, E-Mail, Hinweise). Hat ein Album noch kein Bild mit Position, sagt ein Satz, wie es auf die Karte kommt (Bild mit GPS hochladen oder „Auf Karte platzieren“).
@@ -1643,6 +1655,9 @@ python tests/test_pruefungen.py         # Prüfungsbereich (Rechte, Kataloge, Ex
 python tests/test_pruefungen_katalog_import.py  # Katalog beim Import als neuer Lehrgang und nachträglich in einen Lehrgang ohne Leistungen (Server und Chromium)
 python tests/test_pruefungen_ergebnis_name.py  # Lehrgangsergebnis als Farbe des Namens (Teilnehmende, Matrix, je Leistung, je TN; ohne Marken), Leistungsbeschreibung ohne Verlauf, nach drei Zeilen „…“
 python tests/test_start_browser.py      # Startseite und „Seite nicht gefunden“ in Chromium (1280 px Maus, 360 px Touch): Zu erledigen, Kacheln, „…“, 44 px
+python tests/test_plan_p3_profilmenue.py  # Plan Phase 3, F9: Profilmenü der Kopfleiste („Profil“, „Abmelden“) – Markup, Fehlerseiten,
+                                        # Chromium 1280 Maus/360 Touch: Klick, Tastatur, Esc, daneben, Zurück, Abmelden, unter „Mehr“
+                                        # als eigene Einträge, 44 px, ohne Skript als Punkte der Leiste
 python tests/test_pruefungen_leistung_sortierung.py  # „je Leistung“: Reihenfolge „Nach Name“ / „Offene zuerst“ (gesperrt am Ende), gemerkt je Gerät
 python tests/test_pruefungen_in_arbeit.py  # Versuch „in Arbeit“ (ohne Bewertung), Prüfer = wer bewertet, ein Verlaufseintrag je Öffnen, leerer Versuch fällt weg, Mängel/Zähler, Einfrieren; Dialog speichert von selbst (Telefon, Chromium)
 python tests/test_pruefungen_import.py  # Excel-Erkennung
@@ -1898,6 +1913,7 @@ tests/
                    Zuletzt besucht, „neu seit dem letzten Besuch“, Abschnitte als Karten, Suchfeld, Zu erledigen,
                    Beschreibungen, Seite nicht gefunden
   test_start_browser.py  Startseite und 404 in Chromium: Reihenfolge, Kacheln/kompakte Module, „…“, Tippflächen
+  test_plan_p3_profilmenue.py  Profilmenü der Kopfleiste (statisch und Chromium): Öffnen/Schließen, Abmelden, „Mehr“, 44 px
   test_pruefungen.py  Prüfungsbereich: Rechte, Kataloge, Import, Kopieren, Pflichtkommentar, Nachprüfung, Medien, Mängel
   test_pruefungen_import.py  Excel-Erkennung mit synthetischen Dateien
   test_material.py Materialablage: Migration, Rollen, Katalog, Ordner, Artikel, Suche, Journal, Status, Import,

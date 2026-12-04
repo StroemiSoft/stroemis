@@ -171,7 +171,9 @@ def test_a15_touchregeln():
             if re.search(r"(min-)?(height|width):\s*4[48]px", rumpf):
                 assert any(e in kopf for e in erlaubt), (datei, kopf.strip()[-80:])
     css = lies(APP_CSS)
-    assert "@media (pointer: coarse) { .nav .nav-mehr-liste a, .nav .nav-mehr-liste button { min-height: 44px; } }" in css
+    # „Mehr“ und (seit F9 des Maßnahmenplans vom 04.12.2026) das Profilmenü der Kopfleiste.
+    assert ("@media (pointer: coarse) { .nav :is(.nav-mehr-liste, .nav-profil-liste) :is(a, button) { min-height: 44px; } }"
+            in css)
     assert "@media (pointer: coarse) { .mv-alle a { min-height: 44px; } }" in lies(MAT_CSS)
     assert "@media (pointer: coarse) { .tn-karte .tn-kopf .linkbtn { min-height: 44px; } }" in lies(RK_CSS)
     print("A15 bestanden.")

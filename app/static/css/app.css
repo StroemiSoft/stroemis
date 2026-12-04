@@ -230,27 +230,45 @@ h3.abgesetzt { margin-top: 18px; }
    sticky), nicht an der rollenden Navigation – so schneidet deren overflow sie nicht ab. */
 .bauchbinde.nav-eng .nav .user, .bauchbinde.nav-eng .funktion small,
 .bauchbinde.nav-enger .brand .trenner, .bauchbinde.nav-enger .brand .funktion { display: none; }
-.nav-mehr { display: flex; flex: none; }
-.nav-mehr[hidden] { display: none; }
-.nav .nav-mehr-knopf { display: flex; align-items: center; }
-.nav-mehr-knopf::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 7px;
+/* Das Profilmenü (Maßnahmenplan vom 04.12.2026, F9) sieht aus und verhält sich wie „Mehr“: Knopf mit Winkel in der
+   Leiste, weiße Liste darunter (common.js setzt sie rechtsbündig unter den Knopf); auf /profil trägt der Knopf die
+   gelbe Linie des aktiven Punkts. */
+.nav-mehr, .nav-profil { display: flex; flex: none; }
+.nav-mehr[hidden], .nav-profil[hidden] { display: none; }
+.nav .nav-mehr-knopf, .nav .nav-profil-knopf { display: flex; align-items: center; }
+.nav .nav-profil-knopf { border-bottom: 4px solid transparent; }
+.nav .nav-profil-knopf.active { border-bottom-color: var(--gelb); }
+.nav-mehr-knopf::after, .nav-profil-knopf::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 7px;
   border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
-.nav-mehr-knopf[aria-expanded="true"] { background: rgba(255,255,255,.16); }
-.nav-mehr-knopf[aria-expanded="true"]::after { transform: translateY(1px) rotate(-135deg); }
-.nav-mehr-liste { position: absolute; top: 100%; right: max(6px, var(--sicher-rechts)); z-index: 2;
+.nav-mehr-knopf[aria-expanded="true"], .nav-profil-knopf[aria-expanded="true"] { background: rgba(255,255,255,.16); }
+.nav-mehr-knopf[aria-expanded="true"]::after, .nav-profil-knopf[aria-expanded="true"]::after { transform: translateY(1px) rotate(-135deg); }
+.nav-mehr-liste, .nav-profil-liste { position: absolute; top: 100%; right: max(6px, var(--sicher-rechts)); z-index: 2;
   min-width: 200px; max-width: calc(100vw - 12px); max-height: calc(100dvh - var(--kopf-hoehe) - 12px); overflow-y: auto;
   padding: 6px 0; background: var(--weiss); border: 1px solid var(--linie); border-radius: 0 0 var(--radius-gross) var(--radius-gross);
   box-shadow: var(--schatten-menue); }
-.nav-mehr-liste[hidden] { display: none; }
-.nav .nav-mehr-liste a, .nav .nav-mehr-liste button {
+.nav-mehr-liste[hidden], .nav-profil-liste[hidden] { display: none; }
+.nav :is(.nav-mehr-liste, .nav-profil-liste) :is(a, button) {
   display: flex; align-items: center; width: 100%; padding: 10px 18px; margin: 0;
   background: none; border: 0; border-left: 4px solid transparent; color: var(--anthrazit); text-align: left;
   font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
-@media (pointer: coarse) { .nav .nav-mehr-liste a, .nav .nav-mehr-liste button { min-height: 44px; } }   /* UI/UX A15 */
-@media (hover: hover) and (pointer: fine) { .nav .nav-mehr-liste a:hover, .nav .nav-mehr-liste button:hover { background: var(--grau-hell); color: var(--rot-auf-flaeche); } }
-.nav .nav-mehr-liste a.active { border-left-color: var(--rot); color: var(--rot); }
+@media (pointer: coarse) { .nav :is(.nav-mehr-liste, .nav-profil-liste) :is(a, button) { min-height: 44px; } }   /* UI/UX A15 */
+@media (hover: hover) and (pointer: fine) { .nav :is(.nav-mehr-liste, .nav-profil-liste) :is(a, button):hover { background: var(--grau-hell); color: var(--rot-auf-flaeche); } }
+.nav :is(.nav-mehr-liste, .nav-profil-liste) a.active { border-left-color: var(--rot); color: var(--rot); }
 .nav .nav-mehr-liste .user { display: none; }
-.bauchbinde .nav-mehr-liste :focus-visible { outline-color: var(--anthrazit); outline-offset: -3px; }
+.bauchbinde :is(.nav-mehr-liste, .nav-profil-liste) :focus-visible { outline-color: var(--anthrazit); outline-offset: -3px; }
+/* Ohne Skript klappt nichts auf: Dann stehen „Profil“ und „Abmelden“ wie vor dem Profilmenü als Punkte in der Leiste
+   (die rollt dann seitlich), der Knopf entfällt. */
+@media (scripting: none) {
+  .nav-profil, .nav-profil-liste[hidden] { display: contents; }
+  .nav .nav-profil-knopf { display: none; }
+  .nav .nav-profil-liste :is(a, button) { width: auto; padding: 0 12px; color: var(--weiss);
+    border-left: 0; border-bottom: 4px solid transparent; }
+  .nav .nav-profil-liste a.active { border-bottom-color: var(--gelb); color: var(--weiss); }
+  .bauchbinde .nav-profil-liste :focus-visible { outline-color: var(--weiss); outline-offset: 2px; }
+  @media (hover: hover) and (pointer: fine) {
+    .nav .nav-profil-liste :is(a, button):hover { background: rgba(255,255,255,.12); color: var(--weiss); }
+  }
+}
 /* Wenig Höhe (Gerätetest 01.11.2026, Q1): Telefon und Tablet quer, ein niedriges Fenster oder eine offene Bildschirm-
    tastatur (html.tastatur, common.js – auch auf Android) lassen oft keine 100 px übrig; die klebende Kopfleiste deckte
    dann das Feld zu, in das man tippt. Sie rollt jetzt mit der Seite weg (unabhängig von der Breite); --topbar ist 0, so
@@ -307,7 +325,7 @@ html.tastatur .bauchbinde { position: relative; z-index: 1080; }
   .btn.secondary:active:not(:disabled, [aria-disabled="true"]) { background: var(--grau-hell); border-color: var(--anthrazit); color: var(--anthrazit); }
   .btn.danger:active:not(:disabled, [aria-disabled="true"]) { background: var(--rot-hell); border-color: var(--rot); color: var(--rot-auf-flaeche); }
   .nav a:active, .nav button:active { background: rgba(255,255,255,.12); }
-  .nav .nav-mehr-liste a:active, .nav .nav-mehr-liste button:active,
+  .nav :is(.nav-mehr-liste, .nav-profil-liste) :is(a, button):active,
   :is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste, .menue-schwebend, .tree-menu) > :is(a, button):active,
   .chip:active, .album-list li:not(.leerzustand):active { background: var(--grau-hell); }
 }
