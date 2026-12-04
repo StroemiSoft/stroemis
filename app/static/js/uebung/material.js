@@ -1051,9 +1051,10 @@
     ] },
     { titel: "Prüfdurchgang", start: "/materialablage/pruefungen", schritte: [
       // Läuft keiner (in der Übung zu Beginn nie), steht der Knopf im Leerzustand der laufenden Prüfdurchgänge (Plan
-      // Phase 2, F7); das Menü „Prüfdurchgänge“ bietet dasselbe immer – vorher führte die Übung über das Menü.
+      // Phase 2, F7); das Menü „Prüfdurchgänge“ bietet dasselbe immer – vorher führte die Übung über das Menü. Am Telefon
+      // steckt es im Menü „Mehr“ des Seitenkopfs (Plan Phase 4, F18).
       { ziel: "#pr-runden [data-act=runde]",
-        get text() { return `Gerade läuft kein Prüfdurchgang. Tippe auf ${S.einfuehrung.anlegen("Prüfdurchgang")} – läuft schon einer, steht dasselbe im Menü „Prüfdurchgänge“.`; },
+        get text() { return `Gerade läuft kein Prüfdurchgang. Tippe auf ${S.einfuehrung.anlegen("Prüfdurchgang")} – läuft schon einer, steht dasselbe im Menü ${sichtbar(".page-head .mat-kopf-mehr") ? "„Mehr“" : "„Prüfdurchgänge“"}.`; },
         warten: { klick: "#pr-runden [data-act=runde]" } },
       { ziel: "#rd-titel", text: "Gib dem Durchgang einen Titel und wähle den Ordner – alle Artikel darin kommen auf eine Liste." },
       { ziel: "#rd-ok", text: "Leg den Prüfdurchgang an.", warten: { anfrage: `POST ${API}/durchgaenge` }, probe: { klick: "#rd-ok" } },

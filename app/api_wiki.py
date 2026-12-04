@@ -1422,18 +1422,36 @@ def duplicate_page(pid):
         return jsonify(error="Dieser Abschnitt ist für alle Angemeldeten freigegeben. Seiten darin darf nur "
                              "die Wiki-Verwaltung anlegen."), 403
     title = f"{p['title']} (Kopie)"
+    inhalt = _kopie_inhalt(p["content"], p["title"])
     ts = db.now()
     uid = current_user()["id"]
     with db.transaction(sofort=True):             # freie Adresse unter der Schreibsperre, wie beim Anlegen
         new_id = db.execute(
             "INSERT INTO wiki_pages (title, slug, parent_id, content, format, position, icon, created_by, "
             "updated_by, created_at, updated_at, read_restricted) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-            (title, unique_slug(title), p["parent_id"], p["content"], p["format"], p["position"], p["icon"],
+            (title, unique_slug(title), p["parent_id"], inhalt, p["format"], p["position"], p["icon"],
              uid, uid, ts, ts, p["read_restricted"]))
-        _revision(new_id, title, p["content"], p["format"], uid, ts)
-        sync_page_files(new_id, p["content"])
-        sync_page_links(new_id, p["content"])
+        _revision(new_id, title, inhalt, p["format"], uid, ts)
+        sync_page_files(new_id, inhalt)
+        sync_page_links(new_id, inhalt)
     return jsonify(page=page_json(_get_page(new_id))), 201
+
+
+def _kopie_inhalt(inhalt, titel):
+    """Inhalt einer Kopie: Ist die erste Zeile die Titelzeile „# X“ der Seite, heißt sie danach „# X (Kopie)“ wie der
+    Titel (Maßnahmenplan, Feinschliff 04.12.2026) – vorher standen zwei Überschriften auf der Kopie, und der Editor
+    nannte sie beim ersten Speichern still wieder „X“. Auszeichnungen und schließende Rauten der Zeile bleiben; eine
+    erste Zeile, die nicht den Titel trägt, bleibt, wie sie ist. Bestehende Kopien ändert das nicht."""
+    from .wiki_import import _TITEL_RE, titel_aus
+
+    inhalt = inhalt or ""
+    rest = inhalt.lstrip("\n")                    # wie der Editor: Leerzeilen davor zählen nicht
+    zeile, umbruch, danach = rest.partition("\n")
+    m = _TITEL_RE.match(zeile)
+    if not m or (titel_aus(zeile) or "").casefold() != (titel or "").strip().casefold():
+        return inhalt
+    vorn = inhalt[:len(inhalt) - len(rest)]
+    return f"{vorn}{zeile[:m.end(1)]} (Kopie){zeile[m.end(1):]}{umbruch}{danach}"
 
 
 @bp.put("/reorder")

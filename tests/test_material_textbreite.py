@@ -1,10 +1,12 @@
 """Zeilenlänge der Hinweis- und Hilfetexte: python tests/test_material_textbreite.py  oder  pytest
 
 Hilfe- und Erklärtexte ohne Kasten (.help, p.small, p.muted) und die Fußsätze des Jahresberichts in der Materialablage
-haben genau eine Höchstbreite: 100ch (Entscheidung des Nutzers vom 27.10.2026, V10 – gemessen rund 120 Zeichen je
-Zeile; ch ist die Breite der Ziffer „0“, Text ist im Schnitt schmaler) – keine andere Regel setzt eine eigene. Die
-Hilfetexte der Leitstelle und der Riegenkarten seit dem Maßnahmenplan F15 (04.12.2026) höchstens etwa 70 Zeichen
-(--zeilenbreite in app.css, tests/test_plan_p4_rest.py). Der lange Fließtext im Wiki behält seine Lesebreite (app.css, --lesebreite).
+haben genau eine Höchstbreite: --zeilenbreite (55ch, höchstens etwa 70 Zeichen je Zeile; seit dem Feinschliff des
+Maßnahmenplans am 04.12.2026, vorher 100ch = rund 120 Zeichen nach V10 vom 27.10.2026) – keine andere Regel setzt eine
+eigene. Ebenso der Grund eines ausgegrauten Knopfs (.mat-knopfgrund) und die Zeile der Recherche. Die Hilfetexte der
+Leitstelle und der Riegenkarten seit dem Maßnahmenplan F15 (04.12.2026) ebenso (tests/test_plan_p4_rest.py, gemessen in
+der Materialablage: tests/test_plan_p5_polish.py). Das Journal (Listenzeilen mit Tabelle) bleibt bei 90ch. Der lange
+Fließtext im Wiki behält seine Lesebreite (app.css, --lesebreite).
 
 Hinweiskästen (.notice; bis zum 04.11.2026 auch die Zeile zur Prüfanleitung .mat-wikizeile) laufen seit dem 01.11.2026
 über die ganze Breite ihrer Spalte (Entscheidung des Nutzers, ersetzt „der Kasten darf schmaler sein als Felder und Tabellen“ aus V10), seit
@@ -17,7 +19,7 @@ import re
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEXTKLASSEN = re.compile(r"\.(notice|help|muted|mat-text)\b|p\.small\b|\.mat-bericht-fuss\b")
-REGEL_120 = ":where(#mat-inhalt, #mat-side) :is(.help, p.small, p.muted, .mat-bericht-fuss):not(.notice, .notice *) { max-width: 100ch; }"
+REGEL_TEXT = ":where(#mat-inhalt, #mat-side) :is(.help, p.small, p.muted, .mat-bericht-fuss):not(.notice, .notice *) { max-width: var(--zeilenbreite); }"
 REGEL_KASTEN = ".notice:not(dialog *) { padding-right: var(--kasten-rand, 12px); }"
 KASTEN = re.compile(r"\.(notice|mat-anleitung-hinweis)\b")
 # Alle Stylesheets, die auf Seiten mit Hinweiskästen geladen werden (app.css zuerst, dann die der Module).
@@ -56,22 +58,28 @@ def _trifft_kasten(selektor):
     return bool(KASTEN.search(re.sub(r":not\((?:[^()]|\([^()]*\))*\)", "", letzter)))
 
 
-def test_texte_hoechstens_120_zeichen():
+def test_texte_hoechstens_70_zeichen():
     for datei in ("app/material/static/material.css", "app/material/static/global.css"):
         css = lesen(datei)
         for selektor, block in _regeln(css):
             if TEXTKLASSEN.search(selektor) and re.search(r"(^|;|\s)max-width\s*:", block):
                 regel = f"{selektor.strip()} {{ {block.strip()} }}"
-                assert regel == REGEL_120, f"{datei}: {regel}"
+                assert regel == REGEL_TEXT, f"{datei}: {regel}"
         assert "--mat-kastenmass" not in css
-    assert lesen("app/material/static/material.css").count(REGEL_120) == 1
+    mat_css = lesen("app/material/static/material.css")
+    assert mat_css.count(REGEL_TEXT) == 1
+    # Weitere Sätze der Materialablage mit derselben Breite; keine Regel dort setzt noch 100ch.
+    assert ".mat-knopfgrund { margin: 0 0 6px; font-size: var(--fs-klein); color: var(--anthrazit); max-width: var(--zeilenbreite); }" in mat_css
+    assert ".mat-recherche-zeile > span { max-width: var(--zeilenbreite); }" in mat_css
+    assert ".mat-journal > li { max-width: 90ch; }" in mat_css
+    assert not re.search(r"max-width:\s*100ch", re.sub(r"/\*.*?\*/", "", mat_css, flags=re.S))
     app_css = lesen("app/static/css/app.css")
     assert ".leitstelle-hilfe .accordion-body, #bereich-nutzer > p.help, #bereich-einstellungen > p.help { max-width: var(--zeilenbreite); }" in app_css
     # Riegenkarten: die Hilfetexte (auch div.help) und Beschreibungen – der Hinweiskasten nicht (F15).
     assert '.pruef .help:not(.notice, .notice *), .pruef .beschreibung-kopf .md, .leistung-karte .md-vorschau, .pruef-dlg details.beschreibung .md,\n#dlg .pl-fest > * { max-width: var(--zeilenbreite); }' in lesen("app/static/css/pruefungen.css")
     # Der Wiki-Fließtext behält seine Lesebreite.
     assert "--lesebreite: 690px;" in app_css and "max-width: calc(var(--lesebreite) + 2 * var(--lesepad));" in app_css
-    print("Texte höchstens 120 Zeichen bestanden.")
+    print("Texte höchstens 70 Zeichen bestanden.")
 
 
 def test_kaesten_und_ihr_text_ganze_breite():
@@ -106,5 +114,5 @@ def test_kaesten_und_ihr_text_ganze_breite():
 
 
 if __name__ == "__main__":
-    test_texte_hoechstens_120_zeichen()
+    test_texte_hoechstens_70_zeichen()
     test_kaesten_und_ihr_text_ganze_breite()

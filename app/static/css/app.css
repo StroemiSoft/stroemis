@@ -1736,7 +1736,10 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
   .fuss-punkt { display: none; }
 }
 main.map-shell ~ .seitenfuss { display: none; }
-.seitenfuss.im-panel { margin: 28px -16px -30px; padding: 10px 16px 12px; }
+.seitenfuss.im-panel { margin: 28px -16px -30px; padding: 10px 16px 12px; column-gap: 1.2em; }
+/* Das Panel der Karte ist auch am Rechner schmal – die Angaben brechen dort um, der Punkt blieb dann allein am Zeilenende
+   stehen (Feinschliff 04.12.2026). */
+.seitenfuss.im-panel .fuss-punkt { display: none; }
 @media (pointer: coarse) {
   .seitenfuss { padding-top: 2px; padding-bottom: calc(2px + var(--sicher-unten)); }
   .seitenfuss.im-panel { padding-top: 2px; padding-bottom: 2px; }
