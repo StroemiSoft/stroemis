@@ -17,5 +17,25 @@
   {%- elif user and startseite %}<a href="/">Zur Startseite</a>
   {%- elif user %}<a href="/profil">Zum Profil</a>
   {%- else %}<a href="/">Zur Startseite</a>{% endif %}</p>
+  {# Seite nicht gefunden (Critique vom 04.12.2026, F8): angemeldeten Konten das Suchfeld der Strömipedia (Regel wie in
+     start.html: mit Stufe oder im Lesemodus) und ihre zuletzt besuchten Ziele – dieselbe Quelle wie „Zuletzt besucht“ der
+     Startseite, nach den Rechten von jetzt, höchstens fünf (app/start.py, fehler_vorschlaege). Nur bei 404; ohne Anmeldung,
+     ohne Bereich und in der Übung bleibt die Seite schlicht und verrät nichts. #}
+  {% set vorschlag = fehler_vorschlaege() if code == 404 and user and not zurueck else None %}
+  {% if vorschlag %}
+  {% if rechte.wiki or wiki_lesemodus %}<form class="start-suche fehler-suche" action="{{ modul.pfad.wiki }}" method="get" role="search">
+    <input type="search" name="suche" placeholder="Strömipedia durchsuchen …" aria-label="Strömipedia durchsuchen"
+           autocomplete="off" enterkeyhint="search">
+    <button class="btn secondary" type="submit">Suchen</button>
+  </form>{% endif %}
+  {% if vorschlag.zuletzt %}<section class="section start-liste fehler-zuletzt" aria-labelledby="fehler-zuletzt">
+    <h2 id="fehler-zuletzt">Zuletzt besucht</h2>
+    <ul>{% for e in vorschlag.zuletzt %}
+      <li><a href="{{ e.href }}"><span class="start-titel" title="{{ e.titel }}{% if e.zusatz %} · {{ e.zusatz }}{% endif %}">{{ e.titel }}
+        {%- if e.zusatz %}<span class="start-zusatz"> · {{ e.zusatz }}</span>{% endif %}</span>
+        <span class="start-meta">{{ e.modulname }}</span></a></li>{% endfor %}
+    </ul>
+  </section>{% endif %}
+  {% endif %}
 </main>
 {% endblock %}
