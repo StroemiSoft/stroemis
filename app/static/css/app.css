@@ -3047,11 +3047,14 @@ main.leitstelle, main.pruef { container: liste / inline-size; }
 /* ============================================================================
    Startseite über alle Module (Wunsch vom 02.11.2026; start.html, start.js, app/start.py)
    ============================================================================ */
-/* Kopf: „Hallo, Name“ und das Suchfeld der Strömipedia. Darunter je Modul eine Kachel im Muster der Kacheln der Übersicht
-   der Materialablage (.mat-kachel: Rahmen, Kante oben, große Zahl – jede Zeile ein Link auf die passende Ansicht), dann
-   „Zuletzt besucht“ und „Neu und geändert“, zuletzt die Abschnitte der Strömipedia als Karten (.wiki-karten). Die Spalten
-   richten sich nach der Breite des Inhalts (Container „start“, wie „liste“ der Leitstelle): Kacheln 1 – 2 – 4 (mit fünf
-   Modulen 5) ab 560 bzw. 1100 px, Listen nebeneinander ab 740 px (Fenster rund 800 px). Breite wie .page.breit. */
+/* Kopf: „Hallo, Name“ und das Suchfeld der Strömipedia. Darunter „Zu erledigen“ (Critique vom 04.12.2026, F2: die Zeilen
+   aller Module, die Handeln verlangen, je mit dem Modul darunter – sonst ein ruhiger Satz), dann je Modul mit weiteren
+   Zahlen eine Kachel im Muster der Kacheln der Übersicht der Materialablage (.mat-kachel: Rahmen, Kante oben, große Zahl –
+   jede Zeile ein Link auf die passende Ansicht; klein darunter die Beschreibung, F4), die übrigen Module kompakt als
+   schmale Kästen mit Name und Beschreibung, dann „Zuletzt besucht“ und „Neu und geändert“, zuletzt die Abschnitte der
+   Strömipedia als Karten (.wiki-karten). Die Spalten richten sich nach der Breite des Inhalts (Container „start“, wie
+   „liste“ der Leitstelle): Kacheln 1 – 2 – 4 (mit fünf Modulen 5) ab 560 bzw. 1100 px, „Zu erledigen“ in 2 bzw. 3 Spalten
+   ab 740 bzw. 1100 px, Listen nebeneinander ab 740 px (Fenster rund 800 px). Breite wie .page.breit. */
 main.start { container: start / inline-size; }
 .start-kopf { align-items: center; }
 .start-kopf h1 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
@@ -3070,9 +3073,30 @@ main.start { container: start / inline-size; }
   .start-kacheln { --spalten: 4; }
   .start-kacheln[data-anzahl="5"] { --spalten: 5; }
 }
-.start-kachel { min-width: 0; padding: 10px 14px 12px; border: 1px solid var(--linie); border-top: 4px solid var(--anthrazit);
-  background: var(--weiss); }
-.start-kachel h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.start-kachel, .start-erledigen { min-width: 0; padding: 10px 14px 12px; border: 1px solid var(--linie);
+  border-top: 4px solid var(--anthrazit); background: var(--weiss); }
+.start-kachel h2, .start-erledigen h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.start-kachel .start-beschreibung { margin: -2px 0 4px; }
+.start-beschreibung { display: block; color: var(--grau); font-size: var(--fs-klein); }
+/* „Zu erledigen“ über die ganze Breite, die Zeilen spaltenweise von oben nach unten – die Reihenfolge ist die
+   Dringlichkeit. Ist nichts zu tun, steht nur der ruhige Satz (.start-erledigt). */
+.start-erledigen { margin: 0 0 12px; }
+.start-erledigen .start-zeilen { column-gap: 28px; }
+.start-erledigen .start-zeilen > li { break-inside: avoid; }
+@container start (min-width: 740px) { .start-erledigen .start-zeilen { columns: 2; } }
+@container start (min-width: 1100px) { .start-erledigen .start-zeilen { columns: 3; } }
+.start-zeile .start-modul { display: block; color: var(--grau); font-size: var(--fs-klein); }
+.start-erledigt { margin: 0 0 12px; }
+/* Module ohne weitere Zahlen: schmale Kästen in den Spalten der Kacheln, eine nicht volle Reihe mittig wie dort. */
+.start-module { --spalten: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; list-style: none;
+  margin: 0 0 6px; padding: 0; }
+.start-module > li { min-width: 0; flex: 0 0 calc((100% - (var(--spalten) - 1) * 12px) / var(--spalten)); }
+@container start (min-width: 560px) { .start-module { --spalten: 2; } }
+@container start (min-width: 1100px) { .start-module { --spalten: 4; } }
+.start-module a { display: block; height: 100%; padding: 8px 14px; border: 1px solid var(--linie); background: var(--weiss);
+  color: var(--anthrazit); text-decoration: none; }
+.start-modulname { display: block; font-weight: bold; }
+@media (hover: hover) and (pointer: fine) { .start-module a:hover .start-modulname { text-decoration: underline; } }
 .start-kachel h2 a { color: var(--anthrazit); text-decoration: none; }
 .start-zeilen { list-style: none; margin: 0; padding: 0; }
 .start-zeile { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; color: var(--anthrazit); text-decoration: none; }
@@ -3091,11 +3115,15 @@ main.start { container: start / inline-size; }
 .start-liste ul { list-style: none; margin: 0; padding: 0; }
 .start-liste li { border-bottom: 1px solid var(--linie); }
 .start-liste li:last-child { border-bottom: 0; }
-.start-liste li > a { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 12px;
-  padding: 5px 0; text-decoration: none; }
-.start-titel { min-width: 0; overflow-wrap: anywhere; }
+/* Einzeilig (Critique vom 04.12.2026, F10): ein langer Titel endet mit „…“, der volle steht im title; Modul und Zeit
+   rechts bleiben immer ganz sichtbar. Auch auf „Seite nicht gefunden“ (error.html, .fehler-zuletzt). */
+.start-liste li > a { display: flex; align-items: baseline; column-gap: 12px; padding: 5px 0; text-decoration: none; }
+.start-titel { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .start-zusatz, .start-meta { color: var(--grau); font-size: var(--fs-klein); }
-.start-meta { margin-left: auto; white-space: nowrap; }
+.start-meta { flex: none; white-space: nowrap; }
+/* Seite nicht gefunden (F8): Suchfeld und „Zuletzt besucht“ in der schmalen Spalte der Fehlerseite, linksbündig. */
+.fehler-suche { max-width: 420px; margin: 18px 0 0; }
+.fehler-zuletzt { margin-top: 22px; }
 @media (hover: hover) and (pointer: fine) { .start-liste li > a:hover .start-titel { text-decoration: underline; } }
 .start-wiki .abschnittskopf > .start-alle { text-decoration: none; padding: 0 2px; }
 @media (hover: hover) and (pointer: fine) { .start-wiki .abschnittskopf > .start-alle:hover { text-decoration: underline; } }
@@ -3108,6 +3136,7 @@ main.start { container: start / inline-size; }
   .start-kachel h2 a { display: inline-flex; align-items: center; min-height: 44px; }
   .start-zeile { align-items: center; min-height: 44px; }
   .start-liste li > a { align-items: center; min-height: 44px; }
+  .start-module a { min-height: 44px; }
   .start-wiki .abschnittskopf > .start-alle { display: inline-flex; align-items: center; justify-content: center;
     min-width: 44px; min-height: 44px; }
 }

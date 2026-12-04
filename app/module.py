@@ -7,7 +7,7 @@ Wiki-Seiten verlinken weiter mit /wiki/<slug>.
 
 Fließtexte setzen die Namen nicht aus NAME zusammen, sie sind wörtlich formuliert (die Strömipedia, die Ankerplätze,
 die Riegenkarten, die Materialablage, die Leitstelle). NAME gilt für Reiter, Seitentitel und die Spalten der
-Rechte-Matrix."""
+Rechte-Matrix, BESCHREIBUNG für die Zeile „was es ist“ auf der Startseite."""
 import os
 import unicodedata
 from urllib.parse import quote
@@ -16,6 +16,15 @@ NAME = {"wiki": "Strömipedia", "karte": "Ankerplätze", "pruefungen": "Riegenka
         "material": "Materialablage", "verwaltung": "Leitstelle"}
 PFAD = {"wiki": "/stroemipedia", "karte": "/ankerplaetze", "pruefungen": "/riegenkarten",
         "material": "/materialablage", "verwaltung": "/leitstelle"}
+# Was ein Modul ist, in einer Zeile (Startseite: klein unter dem Kopf der Kachel und in der Liste der Module ohne Zahlen –
+# Critique vom 04.12.2026, F4). Aus README und Modulbeschreibungen, höchstens 60 Zeichen. „meine_psa“ ist kein Modul,
+# sondern die Kachel „Meine PSA“ für Konten ohne Zugang zur Materialablage (app/start.py).
+BESCHREIBUNG = {"wiki": "Gemeinsames Wiki mit Artikeln und Anleitungen",
+                "karte": "Übungsobjekte und Übungsgewässer auf der Karte",
+                "pruefungen": "Lehrgänge, Kataloge und Prüfungen abnehmen",
+                "material": "Ausrüstungsbestand und Prüfnachweise",
+                "meine_psa": "Ausrüstung, die dir zugeordnet ist",
+                "verwaltung": "Konten, Rechte und Kontoanfragen"}
 ALT = {"wiki": "/wiki", "karte": "/karte", "pruefungen": "/pruefungen",
        "material": "/material", "verwaltung": "/admin"}
 # Wer die Adresse von Hand tippt, schreibt sie oft mit Umlaut – auch das führt hin (Entscheidung F3 A).
