@@ -14886,3 +14886,15 @@ Zahlen rechtsbündig untereinander). „Zu erledigen“ liest von links nach rec
 
 **Tests**: `test_start_browser` prüft die Reihe (bündig, gleich hoch, Zahlen auf einer Höhe), `test_module_startseite`
 die Regeln.
+
+## Ordnerseite ohne Liste „Unterordner“ (Wunsch des Nutzers, 04.12.2026)
+
+„Die Liste der Unterordner kann man sich sparen, da die Seitenleiste diese bereits abbildet.“ Steht auf der Seite die
+Ordnerleiste (am Rechner fest links, schmaler als Schublade hinter „☰ Ordner“ – dieselbe Bedingung wie beim Laden der
+Leiste, `leisteDa`), fehlt über den Artikeln der Abschnitt „Unterordner“; der geöffnete Ordner ist in der Leiste immer
+aufgeklappt, seine Unterordner stehen dort mit ihren Zahlen. Konten ohne Ordnerleiste behalten die Liste als Weg nach
+unten. Die Artikelliste „samt Unterordnern“ mit ihren Überschriften je Unterordner bleibt; die Schnittstelle liefert
+`unterordner` weiter.
+
+**Tests**: `test_material_bestand_zweig` (statisch die Bedingung, im Browser: keine Liste, die Unterordner in der Leiste
+unter dem geöffneten Ordner).

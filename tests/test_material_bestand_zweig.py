@@ -298,6 +298,10 @@ def test_statisch():
     assert "gruppen: d.gruppen" in teil and '"gruppe-mehr": async (b) =>' in teil
     assert "api(`${API}/ordner/${id}/gruppe/${g.id}?${anfrage({ ab })}`)" in teil
     assert '"Artikel samt Unterordnern" : "Artikel in diesem Ordner"' in teil
+    # Die Liste „Unterordner“ nur ohne Ordnerleiste (Wunsch vom 04.12.2026), dieselbe Bedingung wie leisteLaden.
+    assert "${d.unterordner.length && !leisteDa() ? `<section class=\"section\"><h2>Unterordner</h2>" in teil
+    assert "const leisteDa = () => Boolean(leiste) && MIT_LEISTE.has(ANSICHT) && (DARF.lesen || LEISTE_KATALOG);" in js
+    assert "    if (!leisteDa()) return;" in js
     assert "const zeigeFilter = Boolean(zweigAlle || filter || person || kategorie);" in teil
     assert 'concat(!ausgesondertHier && (d.zahlen.ausgesondert || filter === "ausgesondert") ? ["ausgesondert"] : [])' in teil
     # Mehrfachauswahl über alle Gruppen: Ereignisse am Abschnitt, Häkchen je Gruppe, Quellen beim Verschieben.
@@ -358,9 +362,12 @@ def _browser_bestand(u):
 def _vorbereiten(s, pfad):
     s.oeffnen(pfad, warten=0.6)
     assert s.warte("!!document.querySelector('#mat-artikel-titel')"), "Ordnerseite lädt nicht"
-    # Angebot der Einführung und Hinweise beiseite – sie liegen sonst über Zeilen.
-    s.js("""(() => { const k = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Nicht jetzt');
-      if (k) k.click(); document.querySelectorAll('dialog[open]').forEach((d) => d.close()); })()""")
+    # Hinweise und Angebot der Einführung beiseite – sie liegen sonst über Zeilen. Erst die Dialoge: Das Angebot kommt
+    # 400 ms, nachdem der letzte zu ist (einfuehrung.js, angebotPlanen) – vorher weggeklickt, kam es danach doch und lag
+    # in der CI über „Verschieben“ in der klebenden Leiste.
+    s.js("document.querySelectorAll('dialog[open]').forEach((d) => d.close())")
+    if s.warte("!!document.querySelector('#einf-nicht-jetzt')", sek=2):
+        s.js("document.querySelector('#einf-nicht-jetzt').click()")
     s.b.warten(0.3)
 
 
@@ -374,6 +381,13 @@ def _ablauf(u, d, breite, hoehe, touch, bilder):
         koepfe = s.js("[...document.querySelectorAll('tr.mat-zweig-kopf th a')].map((a) => a.textContent.trim())")
         assert koepfe == ["Platzhalter Fahrzeug", "Platzhalter Lager › Platzhalter Regal", "Gesperrt"], koepfe
         assert s.js("document.querySelector('#mat-artikel-titel').textContent.trim()") == "Artikel samt Unterordnern"
+        # Keine Liste „Unterordner“ mehr (Wunsch vom 04.12.2026): Die Ordnerleiste zeigt sie – der Ordner ist dort
+        # aufgeklappt, seine Unterordner stehen als Links darunter (am Telefon in der Schublade hinter „☰ Ordner“).
+        assert s.js("![...document.querySelectorAll('#mat-inhalt h2, main h2')].some((h) => h.textContent.trim() === 'Unterordner')")
+        assert s.js("!document.querySelector('.mat-unterordner')")
+        unter = s.js(f"[...document.querySelectorAll('#mat-baumnav a[aria-current=\"page\"]')].map((a) => [...a.closest('li')"
+                     ".querySelectorAll(':scope > ul > li > .row a')].map((x) => x.textContent.trim()))")
+        assert unter and "Platzhalter Fahrzeug" in unter[0] and "Platzhalter Lager" in unter[0], unter
         # Die erste Gruppe (direkt in der Gliederung) ohne Überschrift.
         assert s.js("!document.querySelector('tbody.mat-zweig-gruppe').querySelector('tr.mat-zweig-kopf')")
         assert s.js(f"document.querySelectorAll('tbody[data-gruppe=\"{d['regal']}\"] tr[data-id]').length") == 50
