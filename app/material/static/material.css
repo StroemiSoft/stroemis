@@ -1177,8 +1177,8 @@ button.mat-ue-klapp:focus-visible { outline: 3px solid var(--gelb); outline-offs
 .mv-produkt { overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical;
   -webkit-line-clamp: 2; line-clamp: 2; }
 .mv-zeile { font-size: var(--fs-klein); color: var(--grau); }
-/* Markierter Suchtext: auf Gelb kam das Grau der Zeile nur auf 4,3 : 1, das Hausrot der Inventarnummer auf 3,5 : 1
-   (Plan Phase 4, A9) – dort Anthrazit bzw. das dunkle Rot. */
+/* Markierter Suchtext: auf Gelb kam das Grau der Zeile nur auf 4,3 : 1, das Hausrot der Inventarnummer auf 4,0 : 1
+   (Plan Phase 4, A9) – dort Anthrazit (6,0 : 1) bzw. das dunkle Rot (5,9 : 1). */
 .mat-vorschlaege mark { background: var(--gelb); color: var(--anthrazit); padding: 0 1px; border-radius: var(--radius); }
 .mat-vorschlaege .mv-inv mark { color: var(--rot-auf-flaeche); }
 .mv-alle a { justify-content: center; font-weight: 700; color: var(--rot); }
@@ -2211,7 +2211,7 @@ table.list.mat-na-zeilen tr:has(.mat-na-wahl:checked) { background: var(--co-inf
    nur auf 4,4:1. */
 #mat-inhalt .notice :is(a:not(.btn), .lnk) { color: var(--rot-auf-flaeche); }
 /* Rot auf den übrigen hellen Flächen der Materialablage (Plan Phase 4, A9; gemessen mit dem Hausrot: Grau-hell 4,4 : 1,
-   Hellrot 4,2 : 1, Hellblau 4,1 : 1, Hellgrün 4,4 : 1) im dunklen Rot wie in Hinweisen (app.css, Liste „Text auf hellen
+   Hellrot 4,2 : 1, Hellblau 4,3 : 1, Hellgrün 4,4 : 1; dunkles Rot 6,2–6,5 : 1) im dunklen Rot wie in Hinweisen (app.css, Liste „Text auf hellen
    Flächen“): „✕“ der Ordnerleiste, Links im Kopf der Kategorie, in Berichtigungen, Meldungen, Ergebnissen von „Echtheit
    prüfen“, Austauschlisten und dem Kasten „Meine PSA“, in ausgewählten Zeilen der Mehrfachauswahl und der gewählte
    bzw. überfahrene Vorschlag der Nummernsuche. Die grauen Brotkrumen im Kopf der Kategorie bleiben grau (4,7 : 1). */
