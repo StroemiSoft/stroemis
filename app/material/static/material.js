@@ -1391,27 +1391,33 @@
   async function dashboard() {
     const d = await api(`${API}/start`);
     const z = d.zaehlung;
-    // Nullen tragen „null“ und stehen hinten – in jeder Breite und schon im Dokument, damit Tab- und Vorlesereihenfolge
-    // der sichtbaren entsprechen (vorher schob CSS order sie nur am Telefon ans Ende; Geräte-Prüfung vom 22.10.2026).
-    // Am Telefon werden sie dazu zu einer Zeile (material.css, Übersicht).
-    const kachel = ([s, titel]) => `<a class="mat-kachel s-${s}${z[s] ? "" : " null"}" href="/materialablage/pruefungen?status=${s}#zu-pruefen"><strong>${z[s] || 0}</strong><span>${esc(titel)}</span></a>`;
+    /* Plan Phase 2, F5 (04.12.2026): Nur Status mit Artikeln sind Kacheln; die Nullen stehen in jeder Breite als eine
+       ruhige Zeile darunter („0 Artikel: gesperrt · Lebensdauer erreicht“; ohne Bestand keine) – ohne Links, die
+       führten nur zu leeren Listen. Vorher waren sie eigene Kacheln (am Telefon je eine Zeile) hinten im Raster.
+       data-n (Zahl der Kacheln samt „Artikel im Bestand“) wählt das Raster, damit die Reihen aufgehen (material.css). */
+    const kachel = ([s, titel]) => `<a class="mat-kachel s-${s}" href="/materialablage/pruefungen?status=${s}#zu-pruefen"><strong>${z[s]}</strong><span>${esc(titel)}</span></a>`;
     const kacheln = [["ueberfaellig", "überfällig"], ["neu", "neu (Eingangs\u00adprüfung)"], ["bald_faellig", `bald fällig (${d.schwelle_tage} Tage)`],
       ["gesperrt", "gesperrt"], ["lebensdauer", "Lebensdauer erreicht"], ["einsatzbereit", "einsatzbereit"]];
+    const mitZahl = kacheln.filter(([s]) => z[s]), nullen = kacheln.filter(([s]) => !z[s]);
     const ausgeblendet = d.ordner_ausgeblendet || [];
-    const bestandTeil = DARF.lesen ? `<div class="mat-kachelrahmen"><div class="mat-kacheln mat-statuskacheln">
+    /* Reihenfolge (F5): nach den Kacheln die laufenden Prüfdurchgänge (nur, wenn einer läuft – je Durchgang eine Zeile),
+       dann „Als Nächstes zu prüfen“ und zuletzt „Fälligkeiten je Ordner“; ab 1500 px Inhaltsbreite stehen die beiden
+       letzten nebeneinander, die Liste links. */
+    const bestandTeil = DARF.lesen ? `<div class="mat-kachelrahmen"><div class="mat-kacheln mat-statuskacheln" data-n="${mitZahl.length + 1}">
         <div class="mat-kachel gesamt"><strong>${d.bestand}</strong><span>Artikel im Bestand</span></div>
-        ${[...kacheln.filter(([s]) => z[s]), ...kacheln.filter(([s]) => !z[s])].map(kachel).join("")}
-      </div></div>
+        ${mitZahl.map(kachel).join("")}
+      </div>
+      ${nullen.length && d.bestand ? `<p class="mat-nullzeile">0 Artikel: ${nullen.map(([, titel]) => esc(titel)).join(" · ")}</p>` : ""}</div>
       <div id="mat-runden"></div>
-      <div class="mat-nebeneinander"><section class="section"><h2>Fälligkeiten je Ordner${d.ordner_uebersicht.length || ausgeblendet.length ? infoKnopf("Fälligkeiten je Ordner", ordnerUebersichtInfo(d.ordner_uebersicht) + mehrDazu("faelligkeiten_je_ordner")) : ""}</h2>
+      <div class="mat-nebeneinander"><section class="section"><h2>Als Nächstes zu prüfen</h2>
+        ${d.naechste.length ? artikelTabelle(d.naechste, { pfad: true }) + (d.faellig_gesamt > d.naechste.length ? `<p><a href="/materialablage/pruefungen">Alle ${d.faellig_gesamt} anzeigen →</a></p>` : "")
+          : leer("Nichts fällig.")}
+      </section>
+      <section class="section"><h2>Fälligkeiten je Ordner${d.ordner_uebersicht.length || ausgeblendet.length ? infoKnopf("Fälligkeiten je Ordner", ordnerUebersichtInfo(d.ordner_uebersicht) + mehrDazu("faelligkeiten_je_ordner")) : ""}</h2>
         ${d.ordner_uebersicht.length ? ordnerUebersichtHtml(d.ordner_uebersicht)
           : ausgeblendet.length ? leer("Alle Gliederungen sind hier ausgeblendet.")
           : leer(DARF.gliederung_anlegen ? "Noch keine Gliederung – lege unter „Bestand“ die erste an." : "Noch keine Gliederung angelegt.")}
         ${ordnerAusgeblendetHtml(ausgeblendet)}
-      </section>
-      <section class="section"><h2>Als Nächstes zu prüfen</h2>
-        ${d.naechste.length ? artikelTabelle(d.naechste, { pfad: true }) + (d.faellig_gesamt > d.naechste.length ? `<p><a href="/materialablage/pruefungen">Alle ${d.faellig_gesamt} anzeigen →</a></p>` : "")
-          : leer("Nichts fällig.")}
       </section></div>`
       : `<p class="help">Im <a href="/materialablage/katalog">Katalog</a> stehen alle Produkte mit Prüfformularen und Herstellerdokumenten.
           Die Nummernsuche oben findet eine Herstellerseriennummer auf Wunsch auch außerhalb deines Bereichs – das wird mit deinem Namen protokolliert.</p>`;
@@ -1780,7 +1786,10 @@
 
   /* Laufende Prüfdurchgänge: auf der Übersicht nur, wenn einer läuft; auf „Prüfungen“ immer (mitLeer) – dort ohne die
      abgeschlossenen und abgebrochenen. Die standen bis zum Wunsch vom 27.10.2026 zugeklappt darunter und wuchsen jedes
-     Jahr; jetzt haben sie eine eigene Seite (Menü „Prüfdurchgänge“ → „Abgeschlossene Prüfdurchgänge“, durchgaengeArchiv). */
+     Jahr; jetzt haben sie eine eigene Seite (Menü „Prüfdurchgänge“ → „Abgeschlossene Prüfdurchgänge“, durchgaengeArchiv).
+     Läuft keiner, bietet der Leerzustand das Anlegen an (Plan Phase 2, F7) – für dieselben Konten und mit demselben
+     Dialog wie der Eintrag „Prüfdurchgang anlegen“ im Menü (data-act runde, pruefungen). Grau umrandet: Die Arbeit der
+     Seite steht in der Liste „Zu prüfen“, der Knopf ist ein Einstieg daneben. */
   const rundenZeilen = (l) => `<ul class="mat-runden">${l.map((r) => `<li><a href="/materialablage/durchgang/${r.id}"><strong>${esc(r.titel)}</strong></a>
           <span class="muted">${esc(r.ordner)} · eröffnet ${esc(fmtTag(r.eroeffnet_am))}</span>
           ${fortschritt(r.zaehlung)}</li>`).join("")}</ul>`;
@@ -1790,7 +1799,8 @@
       const liste = (await api(`${API}/durchgaenge?offen=1`)).durchgaenge;
       if (!liste.length && !mitLeer) { ziel.innerHTML = ""; return; }
       ziel.innerHTML = `<section class="section"><h2>Laufende Prüfdurchgänge${infoKnopf("Prüfdurchgang", DURCHGANG_INFO + mehrDazu("durchgaenge_laufend"))}</h2>
-        ${liste.length ? rundenZeilen(liste) : leer("Gerade läuft kein Prüfdurchgang.")}</section>`;
+        ${liste.length ? rundenZeilen(liste) : leer("Gerade läuft kein Prüfdurchgang.") + (DARF.verwalten || DARF.pruefen
+          ? '<div class="btn-row"><button type="button" class="btn secondary" data-act="runde"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Prüfdurchgang<span class="k-anlegen"> anlegen</span></span></button></div>' : "")}</section>`;
     } catch (e) { ziel.innerHTML = ""; }
   }
   /* Sammelprotokoll eines beendeten Durchgangs als „PDF“ (Prüfungen, abgeschlossene Prüfdurchgänge). */
@@ -1828,11 +1838,14 @@
     const zustand = !sort ? "" : ` aria-sort="${an ? (sort.richtung === "ab" ? "descending" : "ascending") : "none"}"`;
     return `<th${zustand}${mehr.klasse ? ` class="${mehr.klasse}"` : ""}>${mehr.vor || ""}${sortKnopf(titel, feld, sort)}${mehr.nach || ""}</th>`;
   }
-  // Ein Kopf einer zusammengelegten Spalte im Kopf der Nachbarspalte (enge Tabelle); art: "schmal" oder "eng".
-  const kopfZusatz = (titel, feld, sort, art) => `<span class="mat-${art}-zusatz mat-kopf-zusatz">${sort ? sortKnopf(titel, feld, sort) : esc(titel)}</span>`;
+  /* Ein Kopf einer zusammengelegten Spalte im Kopf der Nachbarspalte (enge Tabelle); art: "schmal", "eng", "kat" oder
+     "ld". Nur als Text (Plan Phase 2, F6): Jeder Spaltenkopf hat genau einen Sortierknopf – den seiner eigenen Spalte;
+     nach der zusammengelegten Angabe sortiert dort „Sortieren nach“ (kartenKopf). */
+  const kopfZusatz = (titel, art) => `<span class="mat-${art}-zusatz mat-kopf-zusatz">${esc(titel)}</span>`;
   /* Über den Karten (bis 600 px Inhaltsbreite) fehlt der Tabellenkopf – und mit ihm Sortierung und „alle auswählen“. Die Zeile hier
      holt beides zurück: „Sortieren nach“ mit denselben Spalten (felder: [[Titel, feld], …]), daneben die Richtung, und
-     bei Mehrfachauswahl das Kästchen für alle. Breiter ist sie unsichtbar (material.css). */
+     bei Mehrfachauswahl das Kästchen für alle. In der engen Tabelle steht nur „Sortieren nach“ (für die Spalten ohne
+     eigenen Kopf, F6), breiter ist sie unsichtbar (material.css). */
   function kartenKopf(felder, sort, auswahl) {
     if (!sort && !auswahl) return "";
     const richtung = sort && sort.feld ? `<button type="button" class="btn secondary small mat-sortrichtung" data-act="sortieren" data-feld="${esc(sort.feld)}"
@@ -1869,8 +1882,8 @@
     const kat = Boolean(opts.kategorie);
     return `${kartenKopf(kat ? ARTIKEL_SORT_KAT : ARTIKEL_SORT, s, opts.auswahl)}<table class="list mat-tabelle mat-karten mat-artikel${kat ? " mat-mit-kategorie" : ""}">
       <thead><tr>${opts.auswahl ? '<th class="mat-wahlspalte"><label class="mat-wahl-feld"><input type="checkbox" id="mat-alle" class="mat-alle" aria-label="alle auswählen"></label></th>' : ""}
-        ${kat ? sortKopf("Kategorie", "kategorie", s, { klasse: "mat-schmal-weg mat-kategorie" }) : ""}${sortKopf("Inventar-Nr.", "inventar", s, { nach: kopfZusatz("Seriennummer", "serie", s, "schmal") })}${sortKopf("Hersteller", "hersteller", s, { klasse: "mat-schmal-weg", vor: kat ? kopfZusatz("Kategorie", "kategorie", s, "kat") : "" })}${sortKopf("Produkt", "produkt", s, { vor: `${kat ? kopfZusatz("Kategorie", "kategorie", s, "schmal") : ""}${kopfZusatz("Hersteller", "hersteller", s, "schmal")}`, nach: opts.person ? kopfZusatz("Person", "", null, "eng") : "" })}${sortKopf("Serien\u00adnummer", "serie", s, { klasse: "mat-schmal-weg" })}
-        ${opts.person ? '<th class="mat-eng-weg">Person</th>' : ""}${opts.pfad ? "<th>Ablage</th>" : ""}${sortKopf("Nächste Prüfung", "faellig", s, { klasse: "mat-schmal-weg" })}${sortKopf("Lebens\u00addauer", "lebensdauer", s, { klasse: "mat-schmal-weg mat-ld-spalte" })}${sortKopf("Status", "status", s, { nach: kopfZusatz("Nächste Prüfung", "faellig", s, "schmal") + kopfZusatz("Lebensdauer", "lebensdauer", s, "ld") })}${opts.pruefen ? "<th></th>" : ""}</tr></thead>
+        ${kat ? sortKopf("Kategorie", "kategorie", s, { klasse: "mat-schmal-weg mat-kategorie" }) : ""}${sortKopf("Inventar-Nr.", "inventar", s, { nach: kopfZusatz("Seriennummer", "schmal") })}${sortKopf("Hersteller", "hersteller", s, { klasse: "mat-schmal-weg", vor: kat ? kopfZusatz("Kategorie", "kat") : "" })}${sortKopf("Produkt", "produkt", s, { vor: `${kat ? kopfZusatz("Kategorie", "schmal") : ""}${kopfZusatz("Hersteller", "schmal")}`, nach: opts.person ? kopfZusatz("Person", "eng") : "" })}${sortKopf("Serien\u00adnummer", "serie", s, { klasse: "mat-schmal-weg" })}
+        ${opts.person ? '<th class="mat-eng-weg">Person</th>' : ""}${opts.pfad ? "<th>Ablage</th>" : ""}${sortKopf("Nächste Prüfung", "faellig", s, { klasse: "mat-schmal-weg" })}${sortKopf("Lebens\u00addauer", "lebensdauer", s, { klasse: "mat-schmal-weg mat-ld-spalte" })}${sortKopf("Status", "status", s, { nach: kopfZusatz("Nächste Prüfung", "schmal") + kopfZusatz("Lebensdauer", "ld") })}${opts.pruefen ? "<th></th>" : ""}</tr></thead>
       ${opts.gruppen ? gruppenKoerper(liste, opts) : `<tbody>${artikelZeilen(liste, opts)}</tbody>`}</table>
       ${gesperrte ? '<p class="help mat-wahl-hinweis">Graue Kästchen: Gesperrte und ausgesonderte Artikel bleiben in ihrem Systemordner und lassen sich nicht verschieben.</p>' : ""}`;
   }
@@ -4290,7 +4303,7 @@
       if (meinLauf !== lauf) return;
       const s = sort;
       const ziel = $("#kat-liste");
-      ziel.innerHTML = d.produkte.length ? `${kartenKopf(KATALOG_SORT, s)}<table class="list mat-tabelle mat-karten mat-katalogliste"><thead><tr>${sortKopf("Hersteller", "hersteller", s, { klasse: "mat-schmal-weg" })}${sortKopf("Produkt", "produkt", s, { vor: kopfZusatz("Hersteller", "hersteller", s, "schmal"), nach: kopfZusatz("Kategorie", "kategorie", s, "eng") })}${sortKopf("Kategorie", "kategorie", s, { klasse: "mat-eng-weg" })}${sortKopf("Materialart", "materialart", s)}${sortKopf("Intervall", "intervall", s)}${sortKopf("Lebensdauer", "lebensdauer", s)}${sortKopf("Bestand", "bestand", s)}</tr></thead>
+      ziel.innerHTML = d.produkte.length ? `${kartenKopf(KATALOG_SORT, s)}<table class="list mat-tabelle mat-karten mat-katalogliste"><thead><tr>${sortKopf("Hersteller", "hersteller", s, { klasse: "mat-schmal-weg" })}${sortKopf("Produkt", "produkt", s, { vor: kopfZusatz("Hersteller", "schmal"), nach: kopfZusatz("Kategorie", "eng") })}${sortKopf("Kategorie", "kategorie", s, { klasse: "mat-eng-weg" })}${sortKopf("Materialart", "materialart", s)}${sortKopf("Intervall", "intervall", s)}${sortKopf("Lebensdauer", "lebensdauer", s)}${sortKopf("Bestand", "bestand", s)}</tr></thead>
         <tbody>${d.produkte.map(produktZeile).join("")}</tbody></table><p class="help mat-endlos" id="kat-mehr"></p>`
         : leer(q || kategorie ? "Kein Produkt in dieser Auswahl." : "Der Katalog ist noch leer.");
       const such = $(".mat-suchzeile");
@@ -8288,7 +8301,7 @@
       $("#dg-treffer", inhalt).innerHTML = !woerter.length ? ""
         : `${plural(liste.length, "Treffer", "Treffer")} für „${esc(suche.trim())}“${wahl}${!liste.length && gefunden.length
           ? ` – ${plural(gefunden.length, "Treffer", "Treffer")} unter „alle“. <button type="button" class="lnk" data-act="filter" data-f="">Alle zeigen</button>` : ""}`;
-      box.innerHTML = liste.length ? `${kartenKopf(DURCHGANG_SORT, s)}<table class="list mat-tabelle mat-karten mat-runde"><thead><tr>${sortKopf("Inventar-Nr.", "inventar", s)}${sortKopf("Hersteller", "hersteller", s, { klasse: "mat-schmal-weg" })}${sortKopf("Produkt", "produkt", s, { vor: kopfZusatz("Hersteller", "hersteller", s, "schmal"), nach: kopfZusatz("Ablage", "ablage", s, "eng") })}${sortKopf("Ablage", "ablage", s, { klasse: "mat-eng-weg" })}${sortKopf("Stand", "stand", s)}${sortKopf("Status", "status", s)}<th></th></tr></thead><tbody>${liste.map(zeile).join("")}</tbody></table>`
+      box.innerHTML = liste.length ? `${kartenKopf(DURCHGANG_SORT, s)}<table class="list mat-tabelle mat-karten mat-runde"><thead><tr>${sortKopf("Inventar-Nr.", "inventar", s)}${sortKopf("Hersteller", "hersteller", s, { klasse: "mat-schmal-weg" })}${sortKopf("Produkt", "produkt", s, { vor: kopfZusatz("Hersteller", "schmal"), nach: kopfZusatz("Ablage", "eng") })}${sortKopf("Ablage", "ablage", s, { klasse: "mat-eng-weg" })}${sortKopf("Stand", "stand", s)}${sortKopf("Status", "status", s)}<th></th></tr></thead><tbody>${liste.map(zeile).join("")}</tbody></table>`
         : leer(woerter.length && !gefunden.length ? `Kein Artikel in diesem Prüfdurchgang passt zu „${esc(suche.trim())}“.` : "Keine Artikel in dieser Auswahl.");
     }
     function filterSetzen(f) {

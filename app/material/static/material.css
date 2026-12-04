@@ -649,7 +649,7 @@ table.list.mat-formtabelle tr.fp-zieht-block > :is(td, th) { background: var(--c
 .fp-gruppenwahl #fp-neue-gruppe { margin: 0 0 0 26px; width: calc(100% - 26px); }
 .mat-versionen { padding-left: 18px; }
 
-/* Ordnerleiste links. Ab 1024 px steht sie fest neben dem Inhalt (bis 1199 px 240 px schmal, Abschnitt Geräte: shell);
+/* Ordnerleiste links. Ab 1024 px steht sie fest neben dem Inhalt (bis 1199 px 260 px schmal, Abschnitt Geräte: shell);
    darunter ist sie eine Schublade hinter „☰ Ordner“ wie die Seitenleiste im Wiki. Der Baum nutzt dessen Zeilen
    (.tree aus app.css). */
 .mat-side-auf { display: none; }
@@ -1268,10 +1268,12 @@ table.list.mat-tabelle :is(td.mat-kategorie, .mat-kat-zusatz) { overflow-wrap: b
   table.list.mat-mit-kategorie .mat-kat-zusatz { display: block; }
 }
 
-/* Ordnerleiste: ab 1024 px fest neben dem Inhalt, bis 1199 px schmaler (Tablet quer – der Inhalt behält gut 740 px,
-   so passen die Tabellen der Prüfungen). Kerbe und Wischleiste bleiben frei. */
+/* Ordnerleiste: ab 1024 px fest neben dem Inhalt, bis 1199 px etwas schmaler (Tablet quer). 260 statt bis Dezember
+   240 px (Plan Phase 2, F3): mehr Platz für lange Ordnernamen (sie brechen um, unten bei .mat-tree a). Der Inhalt
+   behält bei 1024 px gut 710 px (mit Bildlaufleiste) – die enge Tabelle der Prüfungen (601–820 px) passt weiter.
+   Kerbe und Wischleiste bleiben frei. */
 @media (min-width: 1024px) and (max-width: 1199px) {
-  .mat-shell.mit-leiste { grid-template-columns: 240px minmax(0, 1fr); }
+  .mat-shell.mit-leiste { grid-template-columns: 260px minmax(0, 1fr); }
   .mat-shell.mit-leiste > .page { padding-left: 16px; padding-right: max(16px, var(--sicher-rechts)); }
 }
 .mat-side { padding-left: calc(10px + var(--sicher-links)); padding-bottom: calc(40px + var(--sicher-unten)); }
@@ -1483,7 +1485,9 @@ dialog.mat-lightbox::backdrop { background: transparent; }
    – ab 821 px die volle Tabelle wie bisher (ohne Leiste ab 861 px Fensterbreite, mit der festen Leiste ab etwa 1093 px);
    – 601–820 px (Fold aufgeklappt, Tablet hochkant, Telefon quer, Tablet quer neben der Leiste bis 1092 px) eine
      engere Tabelle: Spalten mit .mat-schmal-weg oder .mat-eng-weg entfallen, ihr Inhalt steht klein in der
-     Nachbarzelle (.mat-schmal-zusatz, .mat-eng-zusatz), ihr Sortierknopf im Kopf darüber (.mat-kopf-zusatz);
+     Nachbarzelle (.mat-schmal-zusatz, .mat-eng-zusatz), ihr Name als Text im Kopf darüber (.mat-kopf-zusatz) – je
+     Kopf ein Sortierknopf, nach den zusammengelegten Spalten sortiert „Sortieren nach“ über der Tabelle (Plan
+     Phase 2, F6; vorher trug ein Kopf bis zu drei Sortierknöpfe);
    – bis 600 px (Telefon hochkant, eine Hälfte des Doppelbildschirms) je Zeile eine Karte. Listen mit .mat-karten
      setzen sie dicht: Titel und Marke in der ersten Zeile (.mat-k-titel, .mat-k-marke), kurze Angaben zu zweit
      (.mat-k-halb) oder nebeneinander (.mat-k-kurz), ohne Beschriftung, wo der Inhalt für sich spricht (.mat-k-ohne),
@@ -1493,6 +1497,9 @@ dialog.mat-lightbox::backdrop { background: transparent; }
    Formular-Editor (.mat-formtabelle) ist schon unter 821 px Karte: Seine Eingabefelder brauchen die Breite. */
 .mat-schmal-zusatz, .mat-eng-zusatz, .mat-kartenkopf, .mat-wahl-text { display: none; }
 .mat-kopf-zusatz { font-weight: 400; }               /* der Kopf der zusammengelegten Spalte, leiser als der eigene */
+.mat-sortwahl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-left: auto; }
+.mat-sortwahl label { margin: 0; font-size: var(--fs-klein); font-weight: 400; color: var(--grau); }
+.mat-sortwahl select { width: auto; max-width: 100%; }
 /* Häkchen der Mehrfachauswahl mit Label (material.js, wahlFeld): am Rechner unverändert ein Kästchen in der Spalte
    (das Label nur inline drumherum); am Finger und in der Karte eine Fläche mit Beschriftung (unten). */
 .mat-wahl-feld { display: inline; margin: 0; font-size: inherit; font-weight: 400; cursor: pointer; }
@@ -1515,15 +1522,20 @@ table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info
   /* Marken dürfen hier umbrechen („Lebensdauer erreicht“): Mit dem kleineren Radius sieht eine einzeilige Marke weiter
      wie eine Pille aus, eine zweizeilige wie ein Kästchen. */
   table.list.mat-tabelle :is(.mat-status, .mat-rr-marke, .mat-ergebnis-marke, .mat-empfohlen-marke) { white-space: normal; border-radius: var(--radius-gross); line-height: 1.3; }
+  /* „Sortieren nach“ rechts über der engen Tabelle – „alle auswählen“ steht hier im Tabellenkopf (F6). */
+  .mat-kartenkopf:has(.mat-sortwahl) { display: flex; margin: 6px 0 4px; }
+  .mat-kartenkopf .mat-alle-feld { display: none; }
+}
+/* Mit Spalte „Kategorie“ bleibt die Tabelle bis 979 px zusammengelegt (oben, .mat-mit-kategorie) – so lange auch hier. */
+@container mat-seite (min-width: 821px) and (max-width: 979px) {
+  .mat-kartenkopf:has(.mat-sortwahl):has(+ table.mat-mit-kategorie) { display: flex; margin: 6px 0 4px; }
+  .mat-kartenkopf .mat-alle-feld { display: none; }
 }
 
 @container mat-seite (max-width: 600px) {
   .mat-kartenkopf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 6px 0 0; padding-bottom: 4px;
     border-bottom: 2px solid var(--anthrazit); }
   .mat-alle-feld { font-weight: 600; }
-  .mat-sortwahl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-left: auto; }
-  .mat-sortwahl label { margin: 0; font-size: var(--fs-klein); font-weight: 400; color: var(--grau); }
-  .mat-sortwahl select { width: auto; max-width: 100%; }
   .mat-wahl-hinweis { display: none; }                  /* jede Karte sagt es selbst */
 
   table.list.mat-karten tr { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 12px; padding: 10px 0 12px; }
@@ -1554,19 +1566,29 @@ table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info
   table.list.mat-karten tr:is(.mat-mangelzeile, .mat-entwurf) td { background: none; }
 }
 
-/* Übersicht: sieben Statuskacheln in einem gleichmäßigen Raster – nebeneinander, wenn sie in eine Reihe passen
-   (wie bisher ab 900 px Inhaltsbreite), sonst vier je Reihe, am Telefon zwei; „Artikel im Bestand“ ist dann doppelt
-   breit, so gehen die Reihen auf (statt 6 + 1 oder 5 + 2). Maßgeblich ist die Breite des Inhalts, nicht des Fensters:
-   Ab 1200 px steht links die Ordnerleiste. */
+/* Übersicht: bis zu sieben Statuskacheln (nur Status mit Artikeln, dazu „Artikel im Bestand“; data-n = ihre Zahl,
+   material.js, dashboard) in einem gleichmäßigen Raster – ab 900 px Inhaltsbreite in einer Reihe von sieben Spalten
+   (wenige Kacheln behalten ihre Breite, rechts bleibt frei), darunter vier je Reihe, am Telefon zwei. „Artikel im
+   Bestand“ ist doppelt breit, wo die Reihen sonst nicht aufgingen; bei fünf oder sechs Kacheln stehen drei je Reihe.
+   Maßgeblich ist die Breite des Inhalts, nicht des Fensters: Ab 1024 px steht links die Ordnerleiste. Die Status mit 0
+   stehen als eine ruhige Zeile darunter (.mat-nullzeile, Plan Phase 2, F5). */
 .mat-kachelrahmen { container-type: inline-size; margin: 6px 0 10px; }
 .mat-kachelrahmen > .mat-kacheln { margin: 0; }       /* der Rahmen trägt die Abstände – in ihm fallen sie nicht mehr zusammen */
 .mat-kacheln.mat-statuskacheln { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .mat-statuskacheln .mat-kachel.gesamt { grid-column: span 2; }
-@container (min-width: 570px) { .mat-kacheln.mat-statuskacheln { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@container (min-width: 900px) {
-  .mat-kacheln.mat-statuskacheln { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.mat-statuskacheln:is([data-n="2"], [data-n="4"], [data-n="6"]) .mat-kachel.gesamt { grid-column: auto; }
+@container (min-width: 570px) {
+  .mat-kacheln.mat-statuskacheln { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .mat-statuskacheln .mat-kachel.gesamt { grid-column: auto; }
+  .mat-kacheln.mat-statuskacheln:is([data-n="5"], [data-n="6"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mat-statuskacheln:is([data-n="5"], [data-n="7"]) .mat-kachel.gesamt { grid-column: span 2; }
 }
+@container (min-width: 900px) {
+  .mat-kacheln.mat-statuskacheln, .mat-kacheln.mat-statuskacheln:is([data-n="5"], [data-n="6"]) {
+    grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .mat-statuskacheln:is([data-n="5"], [data-n="7"]) .mat-kachel.gesamt { grid-column: auto; }
+}
+.mat-nullzeile { margin: 8px 0 0; font-size: var(--fs-klein); color: var(--grau); }
 /* Ebenso die drei bis fünf Zahlen eines Prüfdurchgangs: ab 600 px alle in einer Reihe, darunter zu zweit. */
 .mat-kachelrahmen > .mat-rundenzahlen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .mat-kachelrahmen > .mat-rundenzahlen > .mat-kachel:first-child { grid-column: span 2; }
@@ -1723,11 +1745,10 @@ table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info
 .mat-baum li.pfad > .mat-pfadknoten { font-weight: 600; }
 .mat-ue .mat-ue-name > .mat-pfadknoten { font-weight: 600; }
 .mat-ue tr.mat-ue-oben .mat-ue-name > .mat-pfadknoten { font-weight: 700; }
+/* Lange Namen brechen um wie die Links daneben (.mat-tree a) – seit Plan Phase 2, F3 auch in der festen Leiste mit
+   der Maus (vorher endeten sie dort mit „…“). */
 .mat-tree .row > .mat-pfadknoten { flex: 1 1 auto; min-width: 0; display: block; padding: 4px 6px; border-left: 3px solid transparent;
-  font-size: var(--fs-mittel); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (pointer: coarse), (max-width: 1023px) {
-  .mat-tree .row > .mat-pfadknoten { white-space: normal; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; text-overflow: clip; }
-}
+  font-size: var(--fs-mittel); white-space: normal; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
 @media (pointer: coarse) { .mat-tree .row > .mat-pfadknoten { padding-top: 11px; padding-bottom: 11px; } }
 /* Ordnerwahl: Was nicht wählbar ist, aber zu wählbaren Ordnern führt, steht grau als Weg da. */
 .mat-wahl label.mat-wahl-weg { color: var(--grau); cursor: default; }
@@ -2078,20 +2099,12 @@ table.list.mat-na-zeilen tr:has(.mat-na-wahl:checked) { background: var(--co-inf
    waren sie sonst bis 765 px breit (zweite Nachbesserung). */
 .mat-filter button { flex: 0 0 auto; white-space: nowrap; }
 
-/* Übersicht am Telefon: Kacheln mit 0 werden zu einer Zeile („0 gesperrt“) – vorher standen vor „Als Nächstes zu
-   prüfen“ mehr als ein Bildschirm voller Nullen. Antippbar bleiben sie (44 px). Ans Ende rücken sie schon im Dokument
-   (material.js, dashboard) – nicht per order, sonst sprang der Fokus mit Tab zwischen oben und unten. */
-@container (max-width: 569px) {
-  .mat-statuskacheln .mat-kachel.null { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 6px;
-    min-height: 44px; padding: 8px 12px; }
-  .mat-statuskacheln .mat-kachel.null strong { font-size: 1.1rem; }
-}
-
 /* Sehr breite Bildschirme (ab 1600 px): Listen und Übersichten wachsen bis 1800 px statt bei 1180 px zu enden (bis zur
    zweiten Nachbesserung 2200 px – breiter ließen sich Tabellenzeilen kaum noch mit dem Auge verfolgen). Formularseiten
    – Prüfung beginnen, ausfüllen und ansehen, Artikel anlegen, Formular-Editor – bleiben bei 1180 px: Prüfpunkte und
    Bemerkungen über 1700 px Breite liest niemand. Fließtext bleibt beim Lesemaß (oben). Ab 1500 px Inhaltsbreite stehen
-   auf der Übersicht „Fälligkeiten je Ordner“ und „Als Nächstes zu prüfen“ nebeneinander, „Meine PSA“ in drei Spalten. */
+   auf der Übersicht „Als Nächstes zu prüfen“ (links, breiter) und „Fälligkeiten je Ordner“ nebeneinander, „Meine PSA“ in
+   drei Spalten. */
 @media (min-width: 1600px) {
   .page.breit.mat:not([data-ansicht="pruefung"], [data-ansicht="pruefung_neu"], [data-ansicht="artikel_neu"], [data-ansicht="formular"]) {
     max-width: 1800px; }
@@ -2105,7 +2118,7 @@ table.list.mat-na-zeilen tr:has(.mat-na-wahl:checked) { background: var(--co-inf
 .mat-shell.mit-leiste > .page { margin-left: 0; }
 @media (min-width: 2101px) { .mat-shell.mit-leiste > .mat-side { border-left: 1px solid var(--linie); } }
 @container mat-seite (min-width: 1500px) {
-  .mat-nebeneinander { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 0 40px; align-items: start; }
+  .mat-nebeneinander { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 40px; align-items: start; }
   .mat-psa-liste:not(.einzeln) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
@@ -2140,11 +2153,12 @@ table.list.mat-na-zeilen tr:has(.mat-na-wahl:checked) { background: var(--co-inf
   .fp-gruppenwahl .fp-wahl { align-items: center; min-height: 44px; margin: 0; }
 }
 
-/* Ordnerleiste am Finger bei tiefen Bäumen (feste Leiste 240 px am Tablet quer): Ab Tiefe 3 rückt jede Ebene nur noch
-   8 px ein statt 21; der 44 px breite Klappknopf reicht nach links in die leere Einrückung (dort liegt in seiner Zeile
-   nichts Antippbares), sein Dreieck steht rechts darin. Namen brechen nur an Wortgrenzen um; ein Wort, das allein
-   nicht in die Zeile passt, endet mit „…“ – der volle Name steht im title. Vorher brach „Fach Persönliche
-   Schutzausrüstung“ Zeichen für Zeichen in 14 Zeilen.
+/* Ordnerleiste am Finger bei tiefen Bäumen (feste Leiste 260 px am Tablet quer, bis Dezember 2026 240 px): Ab Tiefe 3
+   rückt jede Ebene nur noch 8 px ein statt 21; der 44 px breite Klappknopf reicht nach links in die leere Einrückung
+   (dort liegt in seiner Zeile nichts Antippbares), sein Dreieck steht rechts darin. Vorher brach „Fach Persönliche
+   Schutzausrüstung“ Zeichen für Zeichen in 14 Zeilen. Namen brechen wie mit der Maus an Wortgrenzen und nach Silben
+   um, ein Wort, das allein nicht in die Zeile passt, notfalls im Wort – bis Dezember 2026 endete es am Finger mit „…“
+   („DEMO-Strömungsrettungsgr…“ 1/2/3 waren in der festen Leiste nicht zu unterscheiden; Plan Phase 2, F3).
    Die Fingerregeln des Seitenbaums (app.css, Auftrag Seitenbaum) gelten hier nicht (Nachtrag zum Sammelstand,
    01.11.2026): Der Klappknopf ragt nicht über den Namen (dort stünde sein Zeichen rechts im Knopf auf dem Namen),
    Zähler stehen mittig in der Zeile statt oben, und der Baum reicht nicht in den rechten Innenrand – die Leiste hat
@@ -2156,8 +2170,6 @@ table.list.mat-na-zeilen tr:has(.mat-na-wahl:checked) { background: var(--co-inf
   .mat-tree ul ul ul { margin-left: 0; padding-left: 7px; }
   .mat-tree .tg { margin-left: -14px; margin-right: 0; padding: 0 3px 0 0; justify-content: flex-end; }
   .mat-tree > li > .row > .tg { margin-left: -8px; }
-  .mat-tree a, .mat-tree .row > .mat-pfadknoten { overflow-wrap: normal; -webkit-hyphens: manual; hyphens: manual; overflow: hidden;
-    text-overflow: ellipsis; }
 }
 
 /* Phase 4 – Lieferung 1: Jahresbericht (Ansicht bericht) und Kasten „Mailversand“ (Übersicht) */

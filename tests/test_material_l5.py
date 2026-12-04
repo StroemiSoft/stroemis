@@ -407,7 +407,8 @@ def test_geraete_nachbesserung():
     assert "#mat-inhalt :is(p.help, p.mat-text, p.small) { max-width" not in css
     # Übersicht: weiche Trennstelle, Nullkacheln, nebeneinander auf breiten Bildschirmen.
     assert '["neu", "neu (Eingangs\\u00adprüfung)"]' in js
-    assert '${z[s] ? "" : " null"}' in js and ".mat-statuskacheln .mat-kachel.null { flex-direction: row;" in css
+    # Nullen seit Plan Phase 2, F5 (04.12.2026) als eine Zeile statt eigener Kacheln (test_material_plan_p2).
+    assert '<p class="mat-nullzeile">0 Artikel: ' in js and ".mat-kachel.null" not in css and '" null"' not in js
     assert '<div class="mat-nebeneinander">' in js and "@media (min-width: 1600px) {" in css
     # Bestand: Legende mit allen fünf Zählern in der Reihenfolge von zahlen().
     leg = js[js.index("const ZAEHLER_LEGENDE"):js.index("function zahlen(z)")]
@@ -451,8 +452,10 @@ def test_geraete_nachbesserung_zwei():
     # B4: Ordnerleiste – ab Tiefe 3 wenig Einzug, Klappknopf in die Einrückung, kein Zeichenumbruch.
     assert ".mat-tree ul ul ul { margin-left: 0; padding-left: 7px; }" in css
     assert ".mat-tree .tg { margin-left: -14px;" in css
+    # Seit Plan Phase 2, F3 (04.12.2026) brechen lange Namen auch am Finger um, statt mit „…“ zu enden.
     leiste = css[css.index("/* Ordnerleiste am Finger bei tiefen Bäumen"):]
-    assert "overflow-wrap: normal;" in leiste and "text-overflow: ellipsis;" in leiste
+    leiste = leiste[:leiste.index("\n}\n") + 3]
+    assert "text-overflow: ellipsis;" not in leiste and "hyphens: manual" not in leiste
     # B5: echte Flächen statt ::after an Durchgangslink und Prüfsumme; Felder 44 px.
     assert ".mat-runden li > a)::after" not in css and ".mat-summe)::after" not in css
     assert "#mat-inhalt .mat-runden li > a { display: inline-flex; align-items: center; min-height: 44px; }" in css
@@ -460,9 +463,10 @@ def test_geraete_nachbesserung_zwei():
     assert re.search(r":is\(#mat-inhalt, #dlg\) :is\(input:not\([^)]*\), select, textarea\) \{\s*min-height: 44px; \}", css)
     # Formular-Editor: Griff und „⋯“ statt Pfeil- und Entfernen-Knöpfen (04.11.2026, test_material_formular_editor).
     assert ".mat-formtabelle .fp-griff { width: 44px; height: 44px; }" in css
-    # V1: Nullen im Dokument hinten, kein CSS order mehr.
+    # V1: Nullen im Dokument hinten, kein CSS order mehr – seit Plan Phase 2, F5 eine Zeile hinter den Kacheln.
     assert not re.search(r"mat-kachel\.null \{[^}]*order:", css)
-    assert '[...kacheln.filter(([s]) => z[s]), ...kacheln.filter(([s]) => !z[s])].map(kachel)' in js
+    assert "const mitZahl = kacheln.filter(([s]) => z[s]), nullen = kacheln.filter(([s]) => !z[s]);" in js
+    assert js.index("${mitZahl.map(kachel).join(\"\")}") < js.index('<p class="mat-nullzeile">')
     # V2, V3, V5, V6.
     # Die Bereichswahl der Meldungen gibt es seit dem 24.10.2026 nicht mehr (Änderungsanträge im Bestand).
     assert ".mat-filter button { flex: 0 0 auto;" in css and "flex: 1 1 auto; white-space: nowrap" not in css

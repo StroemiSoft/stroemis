@@ -674,6 +674,8 @@ html.tastatur dialog[open] .dlg-body { max-height: calc(var(--vv-h, 100dvh) - 22
 .chip.active { background: var(--anthrazit); color: var(--weiss); border-color: var(--anthrazit); }
 .chip.active.seil { background: var(--rot); border-color: var(--rot); }
 .chip.active.wasser { background: var(--wasser); border-color: var(--wasser); }
+/* Zahl der Alben, die der Filter zeigt (map.js, chipZahlen; Plan Phase 2, F11): leiser als der Name. */
+.chip-zahl { font-weight: 400; font-variant-numeric: tabular-nums; }
 
 .locate-banner {
   /* Unten in der Karte: Oben brach die Werkzeugleiste auf schmalen Fenstern in zwei Zeilen

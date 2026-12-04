@@ -140,18 +140,42 @@
   function applyFilter() {
     state.cluster.clearLayers();
     // Mit Suchbegriff nur die Bilder der passenden Alben (B8) – dieselbe Auswahl wie die Liste.
-    const treffer = state.suche && state.alben ? new Set(passendeAlben().map((a) => a.id)) : null;
+    const treffer = state.suche && state.alben ? new Set(passendeAlben(true).map((a) => a.id)) : null;
     const list = [];
     for (const [, m] of state.markers) {
       const p = m.options.photo;
       if ((!state.filter || p.category === state.filter) && (!treffer || treffer.has(p.album_id))) list.push(m);
     }
     state.cluster.addLayers(list);
+    chipZahlen(treffer);
   }
 
-  document.querySelectorAll(".chip").forEach((b) => b.addEventListener("click", () => {
-    document.querySelectorAll(".chip").forEach((x) => x.classList.remove("active"));
+  /* Zahlen an den Filtern (Plan Phase 2, F11): Jeder Chip nennt, wie viele Alben er auf der Karte zeigt – Alben mit
+     mindestens einem Bild mit Position, bei einer Suche nur die Treffer. Gezählt wird aus den geladenen Daten bei jedem
+     applyFilter, also nach jeder Änderung (Hochladen, Position, Löschen, Suche). Vorgelesen „Seiltechnik, 12 Alben“; der
+     gewählte Filter trägt aria-pressed. */
+  const chips = [...document.querySelectorAll(".chip")];
+  chips.forEach((b) => {
+    b.dataset.name = b.textContent.trim();
+    b.setAttribute("aria-pressed", String(b.classList.contains("active")));
+  });
+  function chipZahlen(treffer) {
+    const alben = {};
+    for (const p of state.photos) {
+      if (treffer && !treffer.has(p.album_id)) continue;
+      (alben[p.category] = alben[p.category] || new Set()).add(p.album_id);
+      (alben[""] = alben[""] || new Set()).add(p.album_id);
+    }
+    chips.forEach((b) => {
+      const n = (alben[b.dataset.cat] || new Set()).size;
+      b.innerHTML = `${esc(b.dataset.name)}<span class="nur-vorlesen">,</span> <span class="chip-zahl">${n}</span><span class="nur-vorlesen"> ${n === 1 ? "Album" : "Alben"}</span>`;
+    });
+  }
+
+  chips.forEach((b) => b.addEventListener("click", () => {
+    chips.forEach((x) => { x.classList.remove("active"); x.setAttribute("aria-pressed", "false"); });
     b.classList.add("active");
+    b.setAttribute("aria-pressed", "true");
     state.filter = b.dataset.cat;
     applyFilter();
     if (state.liste) listeZeichnen();
@@ -205,10 +229,11 @@
   const grund = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss");
   const nachName = (x, y) => String(x.title).localeCompare(String(y.title), "de", { sensitivity: "base", numeric: true });
 
-  function passendeAlben() {
+  // alleArten: ohne den gewählten Filter (Zahlen an den Chips zählen je Art).
+  function passendeAlben(alleArten) {
     const woerter = grund(state.suche).split(/\s+/).filter(Boolean);
     return (state.alben || []).filter((a) => {
-      if (state.filter && a.category !== state.filter) return false;
+      if (state.filter && !alleArten && a.category !== state.filter) return false;
       const text = grund([a.title, a.description, a.contact_org].join(" "));
       return woerter.every((w) => text.includes(w));
     });
@@ -462,8 +487,8 @@
             const wantUpload = isNew && body.querySelector("#al-upload").checked;
             dlg.close();
             toast(isNew ? "Album angelegt" : "Gespeichert");
-            await albenAuffrischen();
-            applyFilter();
+            // Neu lesen statt nur die Alben: Eine andere Art (Seiltechnik/Gewässer) ändert Filter und Zahlen an den Chips.
+            await loadMap();
             await openAlbum(r.album.id);
             if (wantUpload) {
               fileInput.value = "";
