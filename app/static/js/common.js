@@ -818,7 +818,8 @@ window.S = (function () {
      eintraege: [{ text, satz?, href?, attrs?, kurz? }] } – attrs ist fertiges Attribut-HTML (data-act …), satz eine kurze
      Erklärung unter dem Eintrag (höchstens eine Zeile am Telefon), href ein Ziel (sonst ein Knopf bzw. href="#").
      Leere Einträge (false, null) fallen weg; { trenner: true } zieht einen Strich vor die folgenden. Bleibt ein Eintrag,
-     wird es ein Knopf mit dessen Text. */
+     wird es ein Knopf mit dessen Text – außer mit alsMenue: true: Dann bleibt auch ein einzelner Eintrag im Menü, etwa
+     „Löschen“ neben „Bearbeiten“ an jeder Prüfungsleistung (Maßnahmenplan F16, Nutzer 04.12.2026). */
   function menue(opt) {
     const roh = (opt.eintraege || []).filter(Boolean);
     // Ein Strich nur zwischen Einträgen (fällt am Anfang, am Ende und doppelt weg).
@@ -828,7 +829,7 @@ window.S = (function () {
     if (!eintraege.length) return "";
     const klein = opt.klein === false ? "" : " small";
     const attrs = (x) => (x.attrs ? ` ${x.attrs}` : "");
-    if (eintraege.length === 1) {
+    if (eintraege.length === 1 && !opt.alsMenue) {
       const x = eintraege[0];
       // kurz: ein kürzerer Knopftext, wo die Spalte schmal ist (der volle Text bleibt der Name fürs Vorlesen).
       const name = x.kurz ? ` aria-label="${esc(x.text)}"` : "";

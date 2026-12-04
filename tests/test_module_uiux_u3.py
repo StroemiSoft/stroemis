@@ -252,7 +252,7 @@ def test_ankerplaetze_c2_c3_c7_c9():
     assert "async function albumLoeschen(a, dlg) {" in m
     teil = m[m.index("const view = `"):m.index("const form = `")]
     assert "S.menue({" in teil and 'attrs: \'id="lb-del"\'' in teil and "lb-aktionen-weg" not in teil
-    assert idx.index('<div class="map-tools">') < idx.index('<div id="map"></div>')
+    assert idx.index('<div class="map-tools">') < idx.index('<div id="map" ')   # Name und Hinweis seit A14
     print("Ankerplätze bestanden.")
 
 

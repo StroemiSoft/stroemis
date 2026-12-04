@@ -22,7 +22,15 @@
   function initMap() {
     const c = STROEMIS.mapCenter.split(",").map(Number);
     state.map = L.map("map", { zoomControl: false }).setView(c, STROEMIS.mapZoom);
-    L.control.zoom({ position: "bottomright" }).addTo(state.map);
+    /* Bedienelemente der Karte deutsch (Audit A14, 04.12.2026): Leaflet bringt „Zoom in“, „Zoom out“ und „Layers“ als
+       Titel und Namen mit. Die Quellenangabe bleibt inhaltlich, wie sie ist – nur der Titel ihres Leaflet-Links ist
+       übersetzt. Name und Tastaturhinweis der Karte selbst stehen in index.html (#map, #map-tasten). */
+    L.control.zoom({ position: "bottomright", zoomInTitle: "Vergrößern", zoomOutTitle: "Verkleinern" }).addTo(state.map);
+    const praefix = state.map.attributionControl && state.map.attributionControl.options.prefix;
+    if (typeof praefix === "string") {
+      state.map.attributionControl.setPrefix(praefix.replace('title="A JavaScript library for interactive maps"',
+        'title="Eine JavaScript-Bibliothek für interaktive Karten"'));
+    }
     const strasse = L.tileLayer(STROEMIS.tileUrl, { maxZoom: 19, attribution: STROEMIS.tileAttribution });
     /* Das Luftbild steht zuerst und ist die Startebene: Wer einen Spot sucht, erkennt darauf Stege,
        Slipstellen, Kiesbänke und Wehre – auf der Straßenkarte ist an dieser Stelle nur Blau. */
@@ -54,7 +62,14 @@
     };
     beschriftungFuehren(satellit || strasse);
     state.map.on("baselayerchange", (e) => beschriftungFuehren(e.layer));
-    if (Object.keys(layers).length > 1) L.control.layers(layers, null, { position: "bottomright" }).addTo(state.map);
+    if (Object.keys(layers).length > 1) {
+      const ebenen = L.control.layers(layers, null, { position: "bottomright" }).addTo(state.map);
+      const knopf = ebenen.getContainer().querySelector(".leaflet-control-layers-toggle");
+      if (knopf) { knopf.title = "Kartenebene wählen"; knopf.setAttribute("aria-label", "Kartenebene wählen"); }
+      // Die aufgeklappte Liste der Ebenen ist eine Radiogruppe ohne Namen – sie heißt wie der Knopf.
+      const liste = ebenen.getContainer().querySelector(".leaflet-control-layers-base");
+      if (liste) { liste.setAttribute("role", "radiogroup"); liste.setAttribute("aria-label", "Kartenebene"); }
+    }
     // Eigener Standort – im Gelände praktisch, um Bilder ohne Geotag direkt hier zu platzieren
     const LocateCtl = L.Control.extend({
       onAdd() {
@@ -429,7 +444,7 @@
         ${a.unlocated_count ? '<button class="btn secondary small" id="a-locate">Bilder ohne Position lokalisieren</button>' : ""}</div>` : ""}
       ${a.photos.length ? `<div class="photo-grid">${a.photos.map((p, i) => `
         <button data-i="${i}" ${p.id === highlightId ? 'class="hi"' : ""} title="${esc(bildName(p, i, a.photos.length))}">
-          <img src="${esc(p.thumb)}" alt="${esc(bildName(p, i, a.photos.length))}" loading="lazy">
+          <img src="${esc(p.thumb)}" alt="${esc(bildAlt(p, i, a.photos.length))}" loading="lazy">
           ${p.kind === "video" ? '<span class="play" aria-hidden="true">▶</span>' : ""}
           ${p.lat == null ? '<span class="badge nogeo" title="Keine Position">ohne Ort</span>' : ""}
           ${p.title ? `<span class="cap">${esc(p.title)}</span>` : ""}
@@ -636,7 +651,7 @@
         dialog(`<h2>${unl.length === 1 ? "Ein Bild ohne Geotag" : unl.length + " Bilder ohne Geotag"}</h2>
           ${fehler ? `<p class="notice">${esc(meldung)}</p>` : `<p><strong>${esc(meldung)}.</strong></p>`}
           <p>${unl.length === 1 ? "Dieses Bild enthält" : "Diese Bilder enthalten"} keine Positionsdaten. Möchtest du ${unl.length === 1 ? "es" : "sie"} jetzt auf der Karte platzieren?</p>
-          <div class="photo-grid">${unl.map((p) => `<button type="button" disabled><img src="${esc(p.thumb)}" alt=""></button>`).join("")}</div>
+          <div class="photo-grid">${unl.map((p, i) => `<button type="button" disabled><img src="${esc(p.thumb)}" alt="${esc(bildAlt(p, i, unl.length))}"></button>`).join("")}</div>
           <div class="dlg-actions"><button class="btn secondary" data-close type="button">Später</button><button class="btn" id="loc-start" type="button">Jetzt auf der Karte platzieren</button></div>`,
           (dl2, body) => { body.querySelector("#loc-start").onclick = () => { dl2.close(); startLocate(unl); }; });
       }
@@ -889,13 +904,22 @@
 
   /* Wie ein Bild heißt: sein Titel, sonst der Dateiname – aber nicht, wenn der nur aus Ziffern besteht. Die Fotoauswahl von
      Android liefert Dateien unter Zufallsnummern („48698.jpg“); im Löschdialog und als Überschrift sagte das nichts
-     (Gerätetest 01.11.2026, FT5). Dann: „Bild 3 von 3“. i ist die Stelle im Album (-1: unbekannt). */
-  const nurZiffern = (name) => /^[\d\s_-]+(\.[a-z0-9]{1,5})?$/i.test(String(name || "").trim());
+     (Gerätetest 01.11.2026, FT5). Dann: „Bild 3 von 3“. i ist die Stelle im Album (-1: unbekannt). Ebenso „bild.jpg“ – so
+     heißt ein Upload, dessen Name nur aus dem Datum der Unix-Zeit 0 bestand (images.ursprungsname, Audit A10). */
+  const nurZiffern = (name) => /^(?:[\d\s_-]+|bild)(\.[a-z0-9]{1,5})?$/i.test(String(name || "").trim());
   function bildName(p, i, n) {
     if (p.title) return p.title;
     if (p.original_name && !nurZiffern(p.original_name)) return p.original_name;
     const art = p.kind === "video" ? "Video" : "Bild";
     return i >= 0 && n ? `${art} ${i + 1} von ${n}` : `${art} ohne Titel`;
+  }
+  /* Der Alternativtext eines Bildes (Audit A10, 04.12.2026): seine Bildunterschrift (der Titel, der im Album unter dem
+     Vorschaubild steht), sonst „Bild n von m“ – nie der Dateiname, den das Gerät vergeben hat („48698.jpg“,
+     „19700101-000000.jpg“): Er sagt beim Vorlesen nichts über das Bild. Im Album, in der Großansicht und in der Liste
+     „Bilder ohne Geotag“. */
+  function bildAlt(p, i, n) {
+    if (p.title) return p.title;
+    return `${p.kind === "video" ? "Video" : "Bild"} ${i + 1} von ${n}`;
   }
 
   /* „Bild bearbeiten“ schickt nur, was im Formular geändert wurde (Kleinigkeiten 02.11.2026): Manche Felder zeigen den
@@ -970,7 +994,7 @@
 
     lbBody.innerHTML = `
       <div class="lb-img">
-        ${p.kind === "video" ? `<video controls playsinline preload="metadata" poster="${esc(p.web)}" src="${esc(p.orig)}"></video>` : `<img src="${esc(p.web)}" alt="${esc(name)}">`}
+        ${p.kind === "video" ? `<video controls playsinline preload="metadata" poster="${esc(p.web)}" src="${esc(p.orig)}"></video>` : `<img src="${esc(p.web)}" alt="${esc(bildAlt(p, state.lbIndex, a.photos.length))}">`}
         ${a.photos.length > 1 ? '<button class="lb-nav prev" id="lb-prev" aria-label="Vorheriges">‹</button><button class="lb-nav next" id="lb-next" aria-label="Nächstes">›</button>' : ""}
       </div>
       <div class="lb-side">${S.schliessenKnopf('id="lb-close"', "close")}${editing ? form : view}</div>`;

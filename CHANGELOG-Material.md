@@ -14925,3 +14925,69 @@ Alle Module; kein Schema. Entscheidungen des Nutzers vom 04.12.2026: F9 „Menü
 Stapel mit Namen und Tasten) und `tests/test_plan_p3_profilmenue.py` (Quelltext, Vorlagen, Chromium mit Maus, Finger,
 Tastatur, ohne Skript); angepasst u. a. `test_material_l5`, `test_module_uiux_u1b`, `test_geraetetest_teil1`,
 `test_einfuehrung_browser`, `test_geraetetest_quer`, `test_module_info_i`, `test_pruefungen_matrix`.
+
+## Lesbarkeit und Telefon: Maßnahmenplan nach Critique und Audit, Phase 4 (Wunsch des Nutzers, 04.12.2026)
+
+Alle Module; kein Schema. Entscheidungen des Nutzers vom 04.12.2026: F18 „Wischzeile + Mehr“, F14 „weg beim
+Runterrollen“, F17 „Abschnitt nur bei Gleichheit“.
+
+**Strömipedia**
+- **F13 „Inhalt“ am Finger:** Unter 1024 px steht in der Suchzeile neben „Artikel suchen“ der Knopf „Inhalt“ (auch im
+  Lesemodus, wo es am Telefon bisher kein Inhaltsverzeichnis gab). Er öffnet das Verzeichnis als Schublade von rechts,
+  Fokus auf dem aktuellen Abschnitt; Esc, Tippen daneben und Zurück schließen sie. Ein Tipp auf einen Abschnitt springt
+  dorthin, ohne dass die Überschrift unter den Leisten verschwindet. Der Eintrag „Inhaltsverzeichnis“ im „⋯“ entfällt,
+  solange „Inhalt“ zu sehen ist (zwischen 1024 und 1180 px bleibt er). Ohne Überschriften kein Knopf.
+- **F14 Suchzeile rollt weg:** Am Telefon und Tablet hochkant gleitet die Suchzeile beim Runterrollen unter die
+  Kopfleiste (nach 8 px abwärts) und kommt beim Hochrollen wieder (nach 2 px aufwärts); nie, solange das Feld den Fokus
+  hat oder Vorschläge offen sind. Klebende Leisten am Telefon beim Lesen 114 statt 174 px; der Text springt nicht.
+- **F17 Gleichnamige Seiten:** Gibt es einen Titel mehrfach, steht dahinter in Klammern die Elternseite (bei gleicher
+  Elternseite die nächste unterscheidende Ebene) – in Suchvorschlägen, Trefferseite, Übersicht, Unterseiten, Merkliste,
+  Verweisen, „Zuletzt besucht“, „Neu und geändert“ der Startseite, Vorlagen, Link-Dialog (eingefügt wird der reine
+  Titel), Reitertitel und im Lesemodus. Nur Seiten, die die Person lesen darf, geben einen Namen her. Seitenbaum,
+  Brotkrumen und Seitentitel bleiben ohne Zusatz.
+- **F21 Blocksatz** mit Silbentrennung (`hyphens: auto`), im Editor gleich.
+- **F22 Brotkrumen:** Erste Ebene und die Seite selbst bleiben ganz, es kürzen sich nur die Ebenen dazwischen; der
+  Mittelteil weicht „…“ erst, wenn er zu schmal würde.
+- **A12 Tabellen am Telefon:** Ein Schatten an der Kante zeigt, dass eine Tabelle seitlich weitergeht; Zellen mit einem
+  sehr langen Wort brechen um, wenn die Tabelle dadurch passt – sonst bleiben die Wörter ganz und die Tabelle rollt.
+- **A13 Überschriften:** Der Renderer gibt Überschriften aus, wie sie im Text stehen – doppelte h1 und übersprungene
+  Ebenen auf einzelnen Seiten sind Inhalt und werden dort berichtigt. Code-Ursache gefunden, aber nicht geändert (Frage an
+  den Nutzer): „Duplizieren“ lässt die erste Zeile `# X` stehen, die Kopie heißt „X (Kopie)“.
+
+**Materialablage**
+- **F18 Telefon „Wischzeile + Mehr“:** Die Reiter brechen nicht mehr um, sondern rollen seitlich in einer Zeile (der
+  aktive steht im Bild, der Rand blendet aus) – löst die Entscheidung vom 05.11.2026 („umbrechen“) ab. Die grauen Knöpfe
+  und Untermenüs neben der Überschrift sammelt am Telefon ein „Mehr“ mit denselben Aktionen wie am Rechner; eine rote
+  Hauptaktion bliebe daneben stehen. Filter auf „Prüfungen“ und im Archiv der Prüfdurchgänge hinter „Filter (n)“, im
+  Ordner steht „Filter (n)“ neben der Abschnittsüberschrift. Weniger Abstände über der Liste. Erste Zeile „Zu prüfen“
+  am Telefon (375 px, Materialwart) bei 594 statt 827 px, Bestand 263 statt 283 px (Material-Verwaltung 385 px).
+  Die Übungen holen ein seitlich verdecktes Ziel ins Bild.
+- **F19 Eine Suchposition:** Katalog- und Prüfformularsuche stehen wie die Nummernsuche am Rechner rechts in der
+  Reiterzeile (die eigene Zeile über der Katalogliste entfällt, 64 px mehr Liste), am Telefon in der klebenden Suchzeile.
+  Suchfelder einer Liste und in Dialogen bleiben, wo sie sind.
+- **F20 Variante:** In der Katalogliste und auf der Produktseite steht die Variante in der Schrift des Namens, nicht mehr
+  grau dahinter.
+- **A9 Kontrast:** Links, Textknöpfe und markierter Suchtext auf hellen Flächen (Grau-hell, Hellrot, Hellblau,
+  Hellgrün, Gelb) im dunklen Rot bzw. Anthrazit – vorher 4 Stellen unter 4,5 : 1, nachher keine (gemessen auf 18 Seiten).
+- **A11** `select.fp-art` heißt „Art von Prüfpunkt n“, Auswahl und Feld des Solls „Soll von Prüfpunkt n“.
+- **Häkchen der Mehrfachauswahl** mit der Maus 24 × 24 px treffbar (vorher 13 px), Zeilen gleich hoch.
+
+**Riegenkarten, Leitstelle, Ankerplätze**
+- **F15 Zeilenlänge:** Neues Token `--zeilenbreite: 55ch` (gemessen höchstens rund 70 Zeichen je Zeile; 70ch wären
+  85–90 Zeichen) für Beschreibungen und Hilfetexte der Riegenkarten, die Hilfe der Leitstelle und jeden Leerzustand.
+  Leistungsbeschreibung bei 1280 px 68 statt 189 Zeichen je Zeile. Hinweiskästen bleiben über die ganze Breite
+  (Entscheidung 01.11.2026). Die Materialablage behält vorerst 100ch.
+- **F16 „Löschen“ der Prüfungsleistung** steht im „Mehr“ der Leistung (Lehrgang und Katalog), nicht mehr als Knopf neben
+  „Bearbeiten“ – bewusste Ausnahme von „ein Eintrag steht als Knopf da“ (`S.menue(…, {alsMenue: true})`).
+- **A10 Alt-Texte:** Albumbilder, Großansicht und „Bilder ohne Geotag“ nennen die Bildunterschrift, sonst „Bild n von m“,
+  nie den Dateinamen. Ursache der Namen „19700101-000000…“: Gerät ohne gestellte Uhr (Unix-Zeit 0). Neue Uploads
+  verlieren dieses Datum vorn im Namen (bzw. bekommen das echte EXIF-Datum), ein EXIF-Datum am 01.01.1970 gilt als
+  unbekannt; gilt für alle Uploads über `store_upload`. Der Bestand bleibt unverändert.
+- **A14 Karte deutsch:** „Vergrößern“, „Verkleinern“, „Kartenebene wählen“ (Radiogruppe „Kartenebene“), Titel des
+  Leaflet-Links; die Karte ist eine Region „Karte der Ankerplätze“ mit Tastaturhinweis für Vorlesehilfen.
+
+**Tests**: neu `tests/test_plan_p4_wiki.py`, `tests/test_plan_p4_material.py`, `tests/test_plan_p4_rest.py`; angepasst
+u. a. `test_wiki_suchzeile`, `test_material_suchzeile`, `test_material_reiter_formulare`, `test_material_l5`,
+`test_material_beschreibung`, `test_material_geraetetest4`, `test_material_textbreite`, `test_einfuehrung_browser`,
+`test_module_uiux_verhalten`, `test_module_uiux_u1b`, `test_module_uiux_u3`, `test_module_nach_merge`,
+`test_module_geraetetest_t5`.

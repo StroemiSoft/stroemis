@@ -273,11 +273,13 @@ def _zuletzt_besucht(user, wiki):
     out = []
     if wiki is not None:
         sichtbar = {s["id"]: s for s in wiki["seiten"]}
+        zusaetze = wiki["zusaetze"]
         for v in db.query("SELECT page_id, seen_at FROM wiki_views WHERE user_id = ? ORDER BY seen_at DESC LIMIT ?",
                           (uid, ZIELE_MAX)):
             s = sichtbar.get(v["page_id"])
             if s:
-                out.append(_eintrag("wiki", s["title"], f"{module.PFAD['wiki']}/{s['slug']}", v["seen_at"]))
+                out.append(_eintrag("wiki", api_wiki.mit_zusatz(s["title"], zusaetze.get(s["id"])),
+                                    f"{module.PFAD['wiki']}/{s['slug']}", v["seen_at"]))
     ziele = {}
     for z in _merker(ZIELE.format(uid=uid), []):
         if isinstance(z, list) and len(z) == 3 and z[0] in ZIEL_MODULE and isinstance(z[1], int):
@@ -312,7 +314,8 @@ def _neu_und_geaendert(user, wiki):
     out = []
     if wiki is not None:
         for s in sorted(wiki["seiten"], key=lambda s: s["updated_at"], reverse=True)[:LISTE_MAX]:
-            out.append(dict(_eintrag("wiki", s["title"], f"{module.PFAD['wiki']}/{s['slug']}", s["updated_at"]),
+            out.append(dict(_eintrag("wiki", api_wiki.mit_zusatz(s["title"], wiki["zusaetze"].get(s["id"])),
+                                     f"{module.PFAD['wiki']}/{s['slug']}", s["updated_at"]),
                             neu=s["created_at"] == s["updated_at"]))
     if auth.nutzt("karte", user):
         for r in db.query("SELECT id, title, created_at, updated_at FROM albums ORDER BY updated_at DESC LIMIT ?",
@@ -330,10 +333,16 @@ def _neu_und_geaendert(user, wiki):
 
 
 def _wiki_sicht(user):
-    """(Lesemodus, {"seiten": …} oder None): die Seiten der Strömipedia, die das Konto sieht – mit Stufe die lesbaren, im
-    Lesemodus die freigegebenen, sonst keine."""
+    """(Lesemodus, {"seiten": …, "zusaetze": …} oder None): die Seiten der Strömipedia, die das Konto sieht – mit Stufe die
+    lesbaren, im Lesemodus die freigegebenen, sonst keine. zusaetze: der Abschnitt gleichnamiger Seiten für „Zuletzt
+    besucht“ und „Neu und geändert“ (Critique vom 04.12.2026, F17), gezählt nur über diese Seiten."""
     lesemodus = auth.wiki_lesemodus(user)
-    return lesemodus, ({"seiten": api_wiki.sichtbare_seiten(lesemodus)} if auth.nutzt("wiki", user) or lesemodus else None)
+    if not (auth.nutzt("wiki", user) or lesemodus):
+        return lesemodus, None
+    # Im Lesemodus zählt eine Elternseite nur, wenn auch sie freigegeben ist (wie /api/public/tree) – titel_zusaetze
+    # sucht Vorfahren nur unter den übergebenen Seiten.
+    seiten = api_wiki.sichtbare_seiten(lesemodus)
+    return lesemodus, {"seiten": seiten, "zusaetze": api_wiki.titel_zusaetze(seiten)}
 
 
 def fehler_vorschlaege():

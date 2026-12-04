@@ -165,7 +165,7 @@ def test_knopfsprache_alte_module():
     # Lehrgangs- und Katalogliste: „Öffnen“ grau, Seltenes im Zeilenmenü; je Leistung „Bearbeiten“ + „Mehr“.
     assert '<a class="btn secondary small" href="/riegenkarten/${lg.id}">Öffnen</a>' in pr
     assert pr.count("zeilenMenue([") == 3       # seit UI/UX vor dem Merge (A3) über S.menue
-    assert 'const zeilenMenue = (eintraege) => S.menue({ art: "zeilenmenue",' in pr
+    assert 'const zeilenMenue = (eintraege, alsMenue) => S.menue({ art: "zeilenmenue", alsMenue,' in pr   # F16: alsMenue
     # Eine rote Hauptaktion: Mängel-Reiter und Stoppuhr grau, „Bewertung speichern“ rot.
     assert '<button class="btn secondary small" data-act="m-np"' in pr
     assert '<button type="button" class="btn secondary" data-su="start">Start</button>' in pr
@@ -213,7 +213,7 @@ def test_sprunglink_und_begriffe():
 def test_stylesheet_regeln():
     css = lies("app/static/css/app.css")
     block = css[css.index("Lieferung nach dem Merge, Teil B"):]
-    assert "#mat-globalsuche .accordion-body > p.help { max-width: 100ch; }" in block
+    assert "#mat-globalsuche .accordion-body > p.help { max-width: var(--zeilenbreite); }" in block   # F15
     assert ".page.breit.leitstelle { max-width: 1280px; }" in block
     coarse = block[block.index("@media (pointer: coarse) {"):]
     for regel in ("dialog select, dialog .btn { min-height: 44px; }",
@@ -230,8 +230,9 @@ def test_stylesheet_regeln():
     assert ".vk-stempel { min-height: 44px; display: inline-flex; align-items: center; }" in pcss
     # Seit UI/UX vor dem Merge A10 auch das Katalogdetail; der Lehrgang endet bei 1 600 px.
     assert ".pruef[data-ansicht=liste], .pruef[data-ansicht=kataloge], .pruef[data-ansicht=katalog] { max-width: 1280px; }" in pcss
-    # Seit UI/UX D12 auch div.help; Hinweiskästen seit dem 01.11.2026 über die ganze Breite (test_material_textbreite).
-    assert ".pruef .help { max-width: 100ch; }" in pcss and ".pruef :is(.help, .notice)" not in pcss
+    # Seit UI/UX D12 auch div.help; Hinweiskästen seit dem 01.11.2026 über die ganze Breite (test_material_textbreite);
+    # seit F15 (04.12.2026) --zeilenbreite.
+    assert ".pruef .help:not(.notice, .notice *), .pruef .beschreibung-kopf .md," in pcss and ".pruef :is(.help, .notice)" not in pcss
     assert "ghost" not in pcss
     admin = lies("app/templates/admin.html")
     assert '<col style="width:11%"><col style="width:12%"><col style="width:12%">' in admin

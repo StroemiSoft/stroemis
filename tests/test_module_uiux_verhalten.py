@@ -109,7 +109,7 @@ def test_a3_ein_menuebaustein():
     co = lies(COMMON)
     for teil in ("function menue(opt) {", "function menueSchwebend(anker, box) {", "function menueAusrichten(m) {",
                  'document.addEventListener("focusout", (e) => {', '{ ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: liste.length - 1 }',
-                 'liste.style.bottom = "calc(100% + 6px)"', "if (eintraege.length === 1) {"):
+                 'liste.style.bottom = "calc(100% + 6px)"', "if (eintraege.length === 1 && !opt.alsMenue) {"):
         assert teil in co, teil
     # Keine handgebauten Menüs mehr: alle über S.menue bzw. S.menueSchwebend, die alten Schließ-Handler sind weg.
     for pfad in JS:
@@ -119,14 +119,14 @@ def test_a3_ein_menuebaustein():
         assert '<details class="mat-menue">' not in js and '<details class="zeilenmenue">' not in js, pfad
         assert "wireMenuKeys" not in js and 'details.zeilenmenue[open]' not in js and 'details.mat-menue[open]' not in js, pfad
     assert lies("app/static/js/wiki.js").count("S.menueSchwebend(") == 4
-    # Ein Eintrag → grauer Knopf: Mailversand, Nacharbeit, Prüfdurchgänge (ohne Anlegen), Leitstelle eigenes Konto,
-    # Riegenkarten „Löschen“ der Prüfungsleistung.
+    # Ein Eintrag → grauer Knopf: Mailversand, Nacharbeit, Prüfdurchgänge (ohne Anlegen), Leitstelle eigenes Konto. Seit
+    # dem Maßnahmenplan F16 (04.12.2026) bleibt „Löschen“ der Prüfungsleistung allein im „Mehr“ (alsMenue).
     mat = lies(MAT)
     assert "S.menue({ art: \"mat-menue\", links: true, eintraege: [{ text: \"Alle erledigt\"" in mat
     assert 'S.menue({ art: "mat-menue", links: true, eintraege: [{ text: "Als CSV herunterladen"' in mat
     assert '(DARF.verwalten || DARF.pruefen) && { text: "Prüfdurchgang anlegen"' in mat
     assert 'u.id !== STROEMIS.user.id && { text: "Löschen", attrs: \'data-act="delete"\' }' in lies("app/static/js/admin.js")
-    assert '${zeilenMenue([["Löschen", `data-act="${praefix}-del" data-lid="${l.id}"`]])}' in lies("app/static/js/pruefungen.js")
+    assert '${zeilenMenue([["Löschen", `data-act="${praefix}-del" data-lid="${l.id}"`]], true)}' in lies("app/static/js/pruefungen.js")
     # Kurze Sätze unter den Einträgen (am 390er höchstens zwei Zeilen): keiner länger als 45 Zeichen.
     saetze = re.findall(r'satz: "([^"]+)"', mat)
     assert len(saetze) >= 15 and all(len(x) <= 45 for x in saetze), [x for x in saetze if len(x) > 45]

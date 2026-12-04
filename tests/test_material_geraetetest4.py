@@ -137,7 +137,8 @@ def test_ft10_sprung_zum_fehlenden_schritt():
 def test_ft9_filter_und_sprung():
     js = lies(MAT)
     pr = abschnitt(js, "  async function pruefungen() {", "  // Wie zeigen(), aber nur für einen Teil der Seite.")
-    assert '<div class="c-tabs mat-filter" role="group" aria-label="Status">' in pr and 'aria-pressed="${f === filter}"' in pr
+    # (seit Plan Phase 4, F18 am Telefon zugeklappt hinter „Filter (n)“ – test_plan_p4_material.py)
+    assert '<div class="c-tabs mat-filter" role="group" aria-label="Status" id="pr-filter">' in pr and 'aria-pressed="${f === filter}"' in pr
     assert '<section class="section" id="zu-pruefen"><h2 id="pr-zu-titel" tabindex="-1">' in pr
     assert 'if (location.hash === "#zu-pruefen") {' in pr and 'titel.scrollIntoView({ block: "start" });' in pr
     # Die Links der Übersicht (Kacheln, Fälligkeiten je Ordner, „… und n weitere“) tragen die Marke.

@@ -145,8 +145,9 @@ def test_suchlogik():
     js = lies("app/static/js/wiki.js")
     pub = lies("app/static/js/public.js")
     such = abschnitt(md, "  function sucheVerdrahten(feld, liste, { zeile = null, suchen: holen, adresse, oeffnen: seiteOeffnen, "
-                         "alleZeigen, alleAdresse,\n    fehler = () => {} } = {}) {", "\n  }\n")
-    assert "sucheVerdrahten, suchzeileEinrichten, trefferseite, markieren," in md
+                         "alleZeigen, alleAdresse,\n    titel = (r) => r.title, fehler = () => {} } = {}) {", "\n  }\n")
+    # Seit dem 04.12.2026 (Phase 4, F13/F17) stehen dazwischen inhaltEinrichten, titelZusaetze und mitZusatz.
+    assert "sucheVerdrahten, suchzeileEinrichten, inhaltEinrichten, titelZusaetze, mitZusatz, trefferseite, markieren," in md
     # Eine Funktion für beide Felder und beide Leser – keine zweite Suchlogik; jeder Leser sagt nur, woher die Treffer
     # kommen (wiki.js: alle Seiten mit Stufe, public.js: nur freigegebene) und wie ein Treffer aufgeht.
     for quelle, schnittstelle in ((js, "api(`/api/wiki/search?q=${encodeURIComponent(q)}`)"),
@@ -173,7 +174,8 @@ def test_suchlogik():
     assert "if (q.length < 2) { leeren(); return; }" in such
     assert "lauf = setTimeout(() => suchen(q).catch((e) => fehler(e.message)), 250);" in such
     assert "'<li class=\"muted\">Keine Treffer.</li>'" in such
-    assert ('<a href="${esc(adresse(r.slug))}">${esc(r.title)}</a>${r.snippet ? `<div class="snip">${esc(r.snippet)}</div>` '
+    # Der Titel kommt vom Leser (titel(r): gleichnamige Seiten mit Abschnitt, F17) – maskiert wie bisher.
+    assert ('<a href="${esc(adresse(r.slug))}">${esc(titel(r))}</a>${r.snippet ? `<div class="snip">${esc(r.snippet)}</div>` '
             ': ""}') in such
     # Unter den Vorschlägen „Alle Treffer zeigen“; Enter öffnet die Trefferseite (bis zum 04.12.2026 den ersten Treffer) und
     # macht eine Antwort ungültig, die noch unterwegs ist. ↓ in die Liste, ↑/↓ darin, Esc zurück.
