@@ -857,3 +857,11 @@ Siehe CHANGELOG-Material.md, „Info-„i“ app-weit“.
   verknüpft, zusammengelegt und entfernt; Vorschau vor dem Merge mit `scripts/vor_merge_riegenkarten.py`.
 - **Leitstelle:** „Inhalte“ zählt angelegte Lehrgänge und eigene Kataloge; der Löschdialog nennt die Kataloge.
 Siehe CHANGELOG-Material.md, „Nachbesserung aus der zweiten Durchsicht vor dem Merge“.
+
+## Nachtrag (04.12.2026): Tabelle Teilnehmende × Voraussetzungen schmal (Audit, F12)
+
+- Abhakspalten etwa 56 px statt mindestens 110 px: unter dem Häkchen nur der Tag („03.11.“, grün/rot), der volle Stempel
+  im `title` und im Namen des Knopfs, Tipp aufs Datum öffnet den Verlauf; Spaltenköpfe senkrecht (höchstens 160 px, bei
+  wenig Fensterhöhe 96 px, „…“ mit vollem Namen im `title`); Speicherstand in der Zelle kurz, voll in einer Live-Region.
+  Telefon-Karten unverändert. Test: `tests/test_pruefungen_matrix.py`.
+Siehe CHANGELOG-Material.md, „Design: Maßnahmenplan nach Critique und Audit, Phase 2“.
