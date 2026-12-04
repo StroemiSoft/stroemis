@@ -15,7 +15,8 @@ from flask import Blueprint, current_app, jsonify, request
 from . import db
 from .auth import (MITGLIED, VERWALTUNG, avatar_url, current_user, eingabefehler_abfangen, json_body, nutzt, schreibt,
                    verwaltet, wiki_lesemodus, wiki_required)
-from .images import EMBED_EXT, crop_wiki_image, fehlerart, rotate_wiki_image, store_wiki_file, wiki_endung
+from .images import (EMBED_EXT, crop_wiki_image, fehlerart, rotate_wiki_image, store_wiki_file, wiki_bildmasse,
+                     wiki_endung)
 from .mailer import send_mail
 
 bp = Blueprint("wiki", __name__, url_prefix="/api/wiki")
@@ -482,6 +483,8 @@ def page_json(p):
         out["created_by_avatar"] = avatar_url(p["created_by_avatar"])
     out["effective_public"] = is_public(p)
     out["content"] = p["content"]
+    # Breite und Höhe der eingebundenen Bilder für die Leseansicht (markdown.js, Audit vom 04.12.2026 A3).
+    out["bildmasse"] = wiki_bildmasse(current_app.config["MEDIA_DIR"], file_refs(p["content"]))
     out["can_edit"] = can_edit(p)
     out["can_delete"] = can_delete(p)
     out["can_share"] = can_delete(p)      # Freigabe zum Bearbeiten: Ersteller ab Redakteur oder Wiki-Verwaltung
@@ -2014,7 +2017,9 @@ def _nur_angemeldet():
 
 
 def _public_page_json(p):
-    return {k: p[k] for k in ("id", "title", "slug", "parent_id", "content", "format", "updated_at")}
+    out = {k: p[k] for k in ("id", "title", "slug", "parent_id", "content", "format", "updated_at")}
+    out["bildmasse"] = wiki_bildmasse(current_app.config["MEDIA_DIR"], file_refs(p["content"]))     # wie page_json
+    return out
 
 
 @public_bp.get("/index")

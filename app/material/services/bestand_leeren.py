@@ -88,7 +88,7 @@ MERKER = ("beispielbestand_gross", "beispielbestand")
 # Die DEMO-Konten aus scripts/material_beispielbestand.py (_konten_roh) – genau diese Adressen, nicht jede @example.invalid.
 DEMO_KONTEN = re.compile(r"demo-(?:wart-a|wart-b|pruefer|pruefer-2|pruefer-ns|extern|mitglied|mv|einsatzkraft-\d{2,})"
                          r"@example\.invalid")
-FOTO_ARTEN = ("orig", "web", "thumb", "slide")
+FOTO_ARTEN = ("orig", "web", "thumb", "slide", "mittel")
 LOESCHEN = ["BITTE LÖSCHEN, sobald der Neustart und ein erster Test auf dev geklappt haben (spätestens nach einer Woche):",
             "Die Kopie enthält ALLE Konten mit E-Mail, Passwort-Hash, Urkundennummer und Unterschrift, dazu Strömipedia",
             "und Riegenkarten – das Löschen eines Kontos auf dev erreicht sie nicht. Im Klon der Entwicklung:"]

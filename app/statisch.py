@@ -14,8 +14,14 @@ der Einführung (Cache-Control „no-store“, app/__init__.py security_headers)
 
 Der Stempel richtet sich nach Inhalt, nicht nach Uhrzeit: Ein neuer Build mit unveränderter Datei behält ihn, der Browser
 lädt nichts neu. Gerechnet wird je Datei einmal je Prozess und neu, sobald sich Größe oder Änderungszeit ändern – so
-stimmt er auch beim Entwickeln mit run.py, wenn eine Datei ohne Neustart geändert wird."""
+stimmt er auch beim Entwickeln mit run.py, wenn eine Datei ohne Neustart geändert wird.
+
+Medientypen (Audit vom 04.12.2026, A8): Das Image python:3.12-slim bringt keine mime.types mit, Python kennt dort nur
+seine eingebaute Liste – .webp, .woff2, .m4a, .docx und einige mehr gingen als „application/octet-stream“ hinaus, mit
+„nosniff“ also ohne Typ. MEDIENTYPEN ergänzt, was die App ausliefert (static, Strömipedia-Anhänge, Alben); es gilt für
+send_from_directory überall, auch unter /media/."""
 import hashlib
+import mimetypes
 import os
 
 from flask import current_app, request
@@ -26,6 +32,26 @@ JAHR = 365 * 24 * 3600
 _ENDPUNKT = "static"
 
 _stempel = {}   # Pfad → (Änderungszeit in ns, Größe, Stempel)
+
+# Endungen, die python:3.12-slim ohne mime.types nicht kennt (geprüft am 04.12.2026) – Bilder, Schriften, Ton,
+# Video und die Anhänge der Strömipedia (images.AUDIO_EXT, DOC_EXT).
+MEDIENTYPEN = {
+    ".webp": "image/webp", ".woff2": "font/woff2", ".woff": "font/woff",
+    ".m4a": "audio/mp4", ".ogg": "audio/ogg", ".oga": "audio/ogg", ".m4v": "video/mp4",
+    ".odt": "application/vnd.oasis.opendocument.text", ".ods": "application/vnd.oasis.opendocument.spreadsheet",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ".odp": "application/vnd.oasis.opendocument.presentation",
+    ".rtf": "application/rtf", ".gpx": "application/gpx+xml",
+    ".kml": "application/vnd.google-earth.kml+xml", ".kmz": "application/vnd.google-earth.kmz",
+}
+
+
+def medientypen():
+    """MEDIENTYPEN beim Modul mimetypes eintragen – prozessweit, wiederholbar."""
+    for endung, typ in MEDIENTYPEN.items():
+        mimetypes.add_type(typ, endung)
 
 
 def stempel(ordner, dateiname):
@@ -64,7 +90,8 @@ def _ordner(endpoint):
 def einrichten(app):
     """Stempel an url_for und lange Haltbarkeit für Anfragen mit dem aktuellen Stempel. Vor security_headers aufrufen:
     Flask ruft after_request-Haken in umgekehrter Reihenfolge – so sieht dieser Haken das „no-store“ einer Übungsseite
-    und lässt es stehen."""
+    und lässt es stehen. Trägt außerdem die fehlenden Medientypen ein (medientypen)."""
+    medientypen()
 
     @app.url_defaults
     def _stempeln(endpoint, values):

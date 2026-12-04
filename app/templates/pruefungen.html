@@ -2,7 +2,6 @@
 {% set active = 'pruefungen' %}
 {% block title %}{{ modul.name.pruefungen }} – strömis.de{% endblock %}
 {% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='vendor/toastui/toastui-editor.min.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pruefungen.css') }}">
 {% endblock %}
 {% block body %}
@@ -21,8 +20,10 @@
 {% block scripts %}
 <script src="{{ url_for('static', filename='vendor/marked/marked.min.js') }}"></script>
 <script src="{{ url_for('static', filename='vendor/dompurify/purify.min.js') }}"></script>
-<script src="{{ url_for('static', filename='vendor/toastui/toastui-editor-all.min.js') }}"></script>
-<script src="{{ url_for('static', filename='vendor/toastui/de-de.js') }}"></script>
+{# Der Editor der Leistungsbeschreibung kommt erst mit dem Dialog (editor-laden.js, Audit vom 04.12.2026 A2). #}
+<script src="{{ url_for('static', filename='js/editor-laden.js') }}"
+        data-css="{{ url_for('static', filename='vendor/toastui/toastui-editor.min.css') }}"
+        data-js="{{ url_for('static', filename='vendor/toastui/toastui-editor-all.min.js') }} {{ url_for('static', filename='vendor/toastui/de-de.js') }}"></script>
 <script src="{{ url_for('static', filename='js/markdown.js') }}"></script>
 <script src="{{ url_for('static', filename='js/diktat.js') }}"></script>
 <script src="{{ url_for('static', filename='js/pruefungen.js') }}"></script>

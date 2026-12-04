@@ -79,6 +79,7 @@ def _lauf(app):
                 _alben(app.config["MEDIA_DIR"], app)
                 _wiki(app.config["MEDIA_DIR"], app)
             _wiki_waisen(app.config["MEDIA_DIR"])
+            _webp_waisen(app.config["MEDIA_DIR"])
             if STAND["gewandelt"] or STAND["fehler"]:
                 log.info("Videopflege: %d geprüft, %d gewandelt, %d Fehler",
                          STAND["geprueft"], STAND["gewandelt"], STAND["fehler"])
@@ -183,6 +184,29 @@ def _wiki_waisen(media_dir):
             entfernt += 1
     if entfernt:
         log.info("Medienpflege: %d verwaiste Artikeldateien entfernt", entfernt)
+    return entfernt
+
+
+def _webp_waisen(media_dir):
+    """WebP-Fassungen (images.wiki_webp) entfernen, deren PNG nicht mehr unter media/wiki liegt. Liefert die Zahl."""
+    wurzel = os.path.join(media_dir, "wiki_webp")
+    if not os.path.isdir(wurzel):
+        return 0
+    entfernt = 0
+    for ordner, _, dateien in os.walk(wurzel):
+        for name in dateien:
+            pfad = os.path.join(ordner, name)
+            rel = os.path.relpath(pfad, wurzel)
+            quelle = os.path.join(media_dir, "wiki", rel[:-len(".webp")]) if rel.endswith(".webp") else None
+            if quelle and os.path.isfile(quelle):
+                continue
+            try:
+                os.remove(pfad)
+                entfernt += 1
+            except OSError:
+                continue
+    if entfernt:
+        log.info("Medienpflege: %d WebP-Fassungen ohne Artikelbild entfernt", entfernt)
     return entfernt
 
 

@@ -21,7 +21,9 @@ from ... import db
 from ...auth import current_user
 from . import heute, rechte
 
-ARTEN = ("orig", "web", "thumb", "dok", "anhang")
+# „mittel“ (Audit vom 04.12.2026, A3): die 400-px-Fassung der Web-Variante für das Produktbild – angelegt beim ersten
+# Abruf (images.mittel_variante), Rechte wie bei „web“.
+ARTEN = ("orig", "web", "thumb", "mittel", "dok", "anhang")
 
 
 def _bereich(spalte):
