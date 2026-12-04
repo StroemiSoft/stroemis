@@ -145,7 +145,7 @@ def test_seiten_und_schnittstelle():
         assert 'id="u-suche"' in html and "Material&shy;ablage</th>" in html
         # Kein Modulname ohne Spaltenkopf: alle fünf kommen (ohne Trennstellen gelesen) in der Reihenfolge der Kopfleiste.
         roh = html.replace("&shy;", "")
-        stellen = [roh.index(f"<th>{n}</th>") for n in ("Strömipedia", "Ankerplätze", "Riegenkarten", "Materialablage",
+        stellen = [roh.index(f'<th scope="col">{n}</th>') for n in ("Strömipedia", "Ankerplätze", "Riegenkarten", "Materialablage",
                                                         "Leitstelle")]
         assert stellen == sorted(stellen)
         karte = c.get("/ankerplaetze").get_data(as_text=True)
