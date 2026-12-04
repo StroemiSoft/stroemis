@@ -101,7 +101,10 @@
 .tn-bild.klick { cursor: zoom-in; }
 .tn-bild.klick:focus-visible { outline: 2px solid var(--rot); outline-offset: 1px; }
 @media (hover: hover) and (pointer: fine) { .tn-bild.klick:hover { outline: 2px solid var(--rot); outline-offset: 1px; } }
-.lb-profil img { width: min(90vw, 420px); height: auto; border-radius: var(--radius-gross); }
+/* Groß heißt groß (Wunsch des Nutzers, 04.12.2026): bis 720 px breit, höchstens so hoch, wie der Leuchtkasten es
+   erlaubt (92vh, am Telefon 55vh – app.css), ganzes Bild ohne Zuschnitt aus der großen Fassung (bild_gross). Ältere
+   Bilder gibt es nur mit 256 px; sie werden hochgerechnet statt klein zu bleiben. */
+.lb-profil img { width: min(100%, 720px); height: auto; object-fit: contain; border-radius: var(--radius-gross); }
 .zelle-zeile .name .zeile-zeit { color: var(--anthrazit); }
 .zelle-zeile .name .zeile-komm { color: var(--anthrazit); font-style: italic; white-space: normal; margin-top: 2px; }
 .tn-bild-zeile { display: flex; align-items: center; gap: 16px; margin: 4px 0 12px; }
@@ -169,6 +172,12 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
    größeren Bildes sinnvoll, statt daneben Leerraum zu lassen. */
 .tn-block-kopf { display: flex; align-items: center; gap: 12px; font-size: 1.05rem; font-weight: 600; margin-bottom: 8px; }
 .tn-block-kopf .tn-bild.gross { width: 104px; height: 104px; font-size: 2.3rem; }
+/* Auf dem Bildschirm unter „je TN“ deutlich größer (Wunsch des Nutzers, 04.12.2026: 104 → 200 px, am Telefon 140 px),
+   aus der großen Fassung, damit es scharf bleibt; die Druckansicht behält 104 px. */
+.pruef:not(.druck) .tn-block-kopf .tn-bild.gross { width: 200px; height: 200px; font-size: 4rem; }
+@media (max-width: 600px) {
+  .pruef:not(.druck) .tn-block-kopf .tn-bild.gross { width: 140px; height: 140px; font-size: 3rem; }
+}
 .tn-block-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tn-name-zeile { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .tn-name-zeile .tn-name { overflow-wrap: break-word; }

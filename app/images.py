@@ -49,6 +49,10 @@ EMBED_EXT = {".html"}
 WIKI_EXT = ALLOWED_EXT | VIDEO_EXT | DOC_EXT | EMBED_EXT | {".gif", ".svg"}
 THUMB_SIZE = 256      # quadratischer Ausschnitt für Karte und Raster
 AVATAR_SIZE = 256     # Profilbild: quadratisch, gezeigt wird es in 24 bis 30 px
+# Profilbild der Teilnehmenden in den Riegenkarten zusätzlich groß (Wunsch des Nutzers, 04.12.2026): ganzes Bild ohne
+# Zuschnitt, längste Kante höchstens so viel – für den Leuchtkasten und den Block „je TN“. Der Browser rechnet vor dem
+# Hochladen schon auf 1024 herunter (pruefungen.js bildKleinRechnen).
+AVATAR_GROSS = 1024
 # Ein Profilbild kommt vom Telefon oder aus einer Kamera; mehr als 8 MB hat keins davon. Die
 # allgemeine Obergrenze für Uploads ist wegen der Filme riesig und taugt hier nicht als Bremse;
 # size_guard in __init__.py weist alles Größere ab, bevor überhaupt etwas gepuffert wird.
@@ -512,13 +516,23 @@ def store_upload(file_storage, media_dir, poster=None, vorschau_ganz=False):
     return meta
 
 
-def store_avatar(file_storage, media_dir):
+def _avatar_rgb(bild):
+    """Profilbild als RGB für JPEG: Durchsichtiges auf Weiß (_ohne_alpha – ein freigestelltes PNG bekäme im runden
+    Rahmen sonst einen schwarzen Rand), alles andere RGB wie bisher (auch Graustufen)."""
+    bild = _ohne_alpha(bild)
+    return bild.convert("RGB") if bild.mode != "RGB" else bild
+
+
+def store_avatar(file_storage, media_dir, gross=False):
     """Profilbild ablegen: quadratisch aus der Mitte, AVATAR_SIZE Kantenlänge, JPEG.
 
     Ein Profilbild wird klein gezeigt – ein Rundbild von 24 px. Alles, was darüber hinausgeht,
     kostet nur Platz und Ladezeit, deshalb wird es beim Hochladen fest auf Maß gebracht
     statt in Originalgröße gespeichert. Liefert den Dateinamen; ein etwaiger Vorgänger wird vom
-    Aufrufer entfernt, nachdem der neue Name in der Datenbank steht."""
+    Aufrufer entfernt, nachdem der neue Name in der Datenbank steht.
+
+    gross=True (Teilnehmende der Riegenkarten): zusätzlich das ganze Bild, längste Kante höchstens AVATAR_GROSS, unter
+    demselben Namen in <media_dir>/avatar-gross/ – zum Ansehen in groß. delete_avatar räumt beide weg."""
     name = file_storage.filename or "bild"
     ext = os.path.splitext(name)[1].lower()
     if ext not in ALLOWED_EXT and ext not in (".gif",):
@@ -533,6 +547,11 @@ def store_avatar(file_storage, media_dir):
     os.makedirs(d, exist_ok=True)
     key = secrets.token_hex(8)
     ziel = os.path.join(d, key + ".jpg")
+    ziel_gross = None
+    if gross:
+        os.makedirs(os.path.join(media_dir, "avatar-gross"), exist_ok=True)
+        ziel_gross = os.path.join(media_dir, "avatar-gross", key + ".jpg")
+    gross_bild = None
     # Zwei Schritte, zwei Fehlerbilder: Was beim Lesen schiefgeht, ist ein Fehler der Datei und
     # gehört dem Nutzer gesagt. Was beim Schreiben schiefgeht (volle Platte, fehlende Rechte),
     # ist ein Fehler des Servers – dafür taugt „das ist kein Bild“ nicht als Auskunft.
@@ -542,20 +561,17 @@ def store_avatar(file_storage, media_dir):
             # Bei JPEG verkleinert draft() schon beim Dekodieren – aus 4096 Pixeln werden 512,
             # ohne dass das volle Bild je im Speicher steht. Das Ergebnis ist ohnehin 256 Pixel;
             # die doppelte Kantenlänge lässt genug Spielraum für den Zuschnitt.
-            img.draft("RGB", (AVATAR_SIZE * 2, AVATAR_SIZE * 2))
-            bild = ImageOps.exif_transpose(img)      # Hochformat vom Telefon steht sonst quer
-            bild = ImageOps.fit(bild, (AVATAR_SIZE, AVATAR_SIZE), Image.Resampling.LANCZOS)
-            if bild.mode in ("RGBA", "LA", "P"):
-                # JPEG kennt keine Durchsichtigkeit. Ohne Untergrund würde sie schwarz – ein
-                # freigestelltes PNG bekäme im runden Rahmen einen schwarzen Rand. Weiß passt
-                # zur Fläche, auf der das Bild später steht.
-                bild = bild.convert("RGBA")
-                grund = Image.new("RGB", bild.size, (255, 255, 255))
-                grund.paste(bild, mask=bild.split()[-1])
-                bild = grund
-            elif bild.mode != "RGB":
-                bild = bild.convert("RGB")
+            # Für die große Fassung reicht die doppelte Kantenlänge nicht – dann dekodiert draft() bis AVATAR_GROSS.
+            rand = AVATAR_GROSS if gross else AVATAR_SIZE * 2
+            img.draft("RGB", (rand, rand))
+            ganz = ImageOps.exif_transpose(img)      # Hochformat vom Telefon steht sonst quer
+            bild = _avatar_rgb(ImageOps.fit(ganz, (AVATAR_SIZE, AVATAR_SIZE), Image.Resampling.LANCZOS))
             bild.load()                              # vollständig im Speicher, bevor img schließt
+            if gross:
+                gross_bild = ganz.copy()
+                gross_bild.thumbnail((AVATAR_GROSS, AVATAR_GROSS), Image.Resampling.LANCZOS)
+                gross_bild = _avatar_rgb(gross_bild)
+                gross_bild.load()
     except BildFehler:
         raise
     except Exception:
@@ -564,8 +580,10 @@ def store_avatar(file_storage, media_dir):
         # Ohne exif= schreibt Pillow keine Aufnahmedaten mit: Ein Profilbild soll nicht den
         # Wohnort verraten, nur weil das Telefon den Aufnahmeort hineingeschrieben hat.
         bild.save(ziel, "JPEG", quality=85, optimize=True)
+        if gross_bild is not None:
+            gross_bild.save(ziel_gross, "JPEG", quality=85, optimize=True)
     except OSError as exc:
-        _rm(ziel)
+        _rm(ziel, *([ziel_gross] if ziel_gross else []))
         logging.getLogger(__name__).warning("Profilbild konnte nicht abgelegt werden: %s", exc)
         raise BildFehler(f"„{name}“ konnte nicht gespeichert werden. Bitte später erneut versuchen.")
     return os.path.basename(ziel)
@@ -576,7 +594,7 @@ def delete_avatar(media_dir, datei):
     keinen Pfad enthalten – sonst zeigte er aus dem Verzeichnis heraus."""
     if not datei or "/" in datei or "\\" in datei or ".." in datei:
         return
-    _rm(os.path.join(media_dir, "avatar", datei))
+    _rm(os.path.join(media_dir, "avatar", datei), os.path.join(media_dir, "avatar-gross", datei))
 
 
 def wiki_endung(file_storage):
