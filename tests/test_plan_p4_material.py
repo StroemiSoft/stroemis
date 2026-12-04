@@ -4,7 +4,8 @@ python tests/test_plan_p4_material.py  oder  pytest tests/test_plan_p4_material.
 F18  Telefon „Wischzeile + Mehr“: Die Reiter stehen in einer Zeile, die seitlich rollt (der aktive im Bild, Randhinweis,
      44 px am Finger); die Aktionen des Seitenkopfs stehen bei schmalem Inhalt in EINEM Menü „Mehr“ neben der
      Überschrift – mit allen Aktionen, die die Rolle am Rechner als Knöpfe und Untermenüs hat; die Statusfilter auf
-     „Prüfungen“ stehen zugeklappt hinter „Filter (n)“, im Ordner steht „Filter (n)“ neben der Abschnittsüberschrift.
+     „Prüfungen“ und Ordner und Titel im Archiv der Prüfdurchgänge stehen zugeklappt hinter „Filter (n)“, im Ordner steht
+     „Filter (n)“ neben der Abschnittsüberschrift.
      Die erste Listenzeile auf „Prüfungen“ und „Bestand“ steht damit höher (gemessen, Grenzen unten).
 F19  Eine Suchposition: am Rechner rechts in der Reiterzeile (auch die Suche des Katalogs), als Schublade in der
      Suchzeile direkt unter den Reitern.
@@ -71,7 +72,8 @@ def test_statisch():
     assert ".btn-row > .mat-kopf-mehr { display: none; }" in css
     # F18: Filter auf „Prüfungen“ zugeklappt, im Ordner neben der Überschrift.
     assert 'data-act="filter-klappe"' in js and 'aria-controls="pr-filter"' in js and '${gesetzt ? "Filter (1)" : "Filter"}' in js and "kopfVorn: filterKnopf })}" in js
-    assert ".mat-filterklappe:not(.offen) > .mat-filter { display: none; }" in mehr
+    assert ".mat-filterklappe:not(.offen) > :is(.mat-filter, .mat-dg-filter) { display: none; }" in mehr
+    assert 'data-act="dg-filter-klappe" aria-expanded="false" aria-controls="dg-filter"' in js
     assert '<div class="mat-artikelliste-kopf"><h2 id="mat-artikel-titel" tabindex="-1">' in js and "${zeigeFilter ? filterKnopf : \"\"}</div>" in js
     # F19: eigene Suchzeile von Katalog und Prüfformularen breit in der Reiterzeile.
     assert "function eigeneSucheSetzen(schmal)" in js and "else umhaengen(zeile, matNav, false);" in js
@@ -302,6 +304,12 @@ def mehr_bedienen(u):
         assert z[2] < z[1] and z[0] < z[3], z
         assert s.klick('.mat-filterklappe-stand .lnk') is None
         assert da(s, "document.querySelector('[data-act=\"filter-klappe\"]').textContent.trim() === 'Filter' && !document.querySelector('.mat-filterklappe-stand')")
+        # Archiv der Prüfdurchgänge: Ordner und Titel zugeklappt hinter „Filter (n)“.
+        s.oeffnen("/materialablage/durchgaenge?q=Platzhalter", warten=0.8)
+        assert da(s, "document.querySelector('[data-act=\"dg-filter-klappe\"]')")
+        assert s.js("[document.querySelector('[data-act=\"dg-filter-klappe\"]').textContent.trim(), document.querySelector('#dg-filter').getClientRects().length]") == ["Filter (1)", 0]
+        assert s.klick('[data-act="dg-filter-klappe"]') is None
+        assert da(s, "document.querySelector('#dg-filter').getClientRects().length && document.activeElement.id === 'dg-ordner'")
         # Ordner: „Filter“ in der Zeile der Abschnittsüberschrift.
         gid = u.sql("SELECT id FROM mat_folder WHERE name = 'Übung Gliederung'")[0]["id"]
         s.oeffnen(f"/materialablage/ordner/{gid}", warten=0.8)
@@ -317,6 +325,9 @@ def mehr_bedienen(u):
         s.oeffnen("/materialablage/pruefungen", warten=0.8)
         assert da(s, "document.querySelector('#pr-liste table')")
         assert s.js("!document.querySelector('[data-act=\"filter-klappe\"]').getClientRects().length && document.querySelector('#pr-filter').getClientRects().length > 0")
+        s.oeffnen("/materialablage/durchgaenge", warten=0.8)
+        assert da(s, "document.querySelector('#dg-filter')")
+        assert s.js("!document.querySelector('[data-act=\"dg-filter-klappe\"]').getClientRects().length && document.querySelector('#dg-filter').getClientRects().length > 0")
     finally:
         s.schliessen()
 

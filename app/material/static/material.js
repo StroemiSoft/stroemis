@@ -2335,20 +2335,27 @@
     const wahl = ordnerOptionen(baum, () => true, ordner, false);
     inhalt.innerHTML = `<div class="mat-pfad">${pfadHtml(['<a href="/materialablage/pruefungen">Prüfungen</a>', "<span>Abgeschlossene Prüfdurchgänge</span>"])}</div>
       <div class="page-head"><h1>Abgeschlossene Prüfdurchgänge${anleitungKopf("durchgaenge")}</h1></div>
+      <div class="mat-filterklappe"><div class="mat-filterklappe-kopf"><button type="button" class="btn secondary small mat-filterklappe-knopf"
+          data-act="dg-filter-klappe" aria-expanded="false" aria-controls="dg-filter"></button></div>
       <form class="mat-dg-filter" id="dg-filter" role="search" aria-label="Abgeschlossene Prüfdurchgänge filtern">
         <label for="dg-ordner">Ordner <select id="dg-ordner"><option value="">alle Ordner</option>${wahl.html}</select></label>
         <label for="dg-q">Im Titel <input type="search" id="dg-q" maxlength="200" value="${esc(q)}" autocomplete="off" enterkeyhint="search"></label>
-      </form>
+      </form></div>
       <div id="dg-jahre"><p class="help">Wird geladen …</p></div>`;
     const feldOrdner = $("#dg-ordner");
     const feldQ = $("#dg-q");
+    // Am Telefon stehen Ordner und Titel zugeklappt hinter „Filter (n)“ (Plan Phase 4, F18; material.css, .mat-filterklappe).
+    const klappeKnopf = $("[data-act=dg-filter-klappe]", inhalt);
+    const klappeZahl = () => { const n = (ordner ? 1 : 0) + (q ? 1 : 0); klappeKnopf.textContent = n ? `Filter (${n})` : "Filter"; };
+    klappeZahl();
     let warten = null;
-    feldOrdner.addEventListener("change", () => { ordner = feldOrdner.value ? +feldOrdner.value : null; adresseSetzen(); laden(); });
+    feldOrdner.addEventListener("change", () => { ordner = feldOrdner.value ? +feldOrdner.value : null; klappeZahl(); adresseSetzen(); laden(); });
     const suchen = () => {
       clearTimeout(warten);
       const neu = feldQ.value.trim().slice(0, 200);
       if (neu === q) return;
       q = neu;
+      klappeZahl();
       adresseSetzen();
       laden();
     };
@@ -2367,6 +2374,12 @@
       jahrZeichnen(jahr);
     }, true);
     aktionen = {
+      "dg-filter-klappe": (b) => {
+        const auf = b.getAttribute("aria-expanded") !== "true";
+        b.setAttribute("aria-expanded", String(auf));
+        b.closest(".mat-filterklappe").classList.toggle("offen", auf);
+        if (auf) feldOrdner.focus();
+      },
       "dg-mehr": async (b) => {
         const jahr = +b.dataset.jahr;
         const x = stand[jahr];

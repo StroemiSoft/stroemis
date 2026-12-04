@@ -1253,7 +1253,8 @@ button.mat-ue-klapp:focus-visible { outline: 3px solid var(--gelb); outline-offs
   #mat-inhalt .page-head h1 { margin-bottom: 0; }
 }
 
-/* Filter über einer Liste am Telefon zugeklappt hinter „Filter (n)“ (Plan Phase 4, F18; Prüfungen: die Statusfilter) –
+/* Filter über einer Liste am Telefon zugeklappt hinter „Filter (n)“ (Plan Phase 4, F18; Prüfungen: die Statusfilter,
+   Archiv der Prüfdurchgänge: Ordner und Titel) – auf „Prüfungen“
    der Knopf steht vorn in der Zeile „Sortieren nach“ über den Karten (ohne Liste allein), geöffnet folgen die Filter
    darunter; ist einer gesetzt, sagt ein Satz welcher. Breiter stehen die Filter offen da, Knopf und Satz entfallen. */
 .mat-filterklappe-kopf, .mat-filterklappe-knopf, .mat-filterklappe-stand { display: none; }
@@ -1261,7 +1262,7 @@ button.mat-ue-klapp:focus-visible { outline: 3px solid var(--gelb); outline-offs
   .mat-filterklappe-kopf { display: block; margin: 4px 0 10px; }
   .mat-filterklappe-knopf { display: inline-flex; }
   .mat-filterklappe-stand { display: block; margin: 8px 0 0; }
-  .mat-filterklappe:not(.offen) > .mat-filter { display: none; }
+  .mat-filterklappe:not(.offen) > :is(.mat-filter, .mat-dg-filter) { display: none; }
   .mat-filterklappe.offen > .mat-filter { margin-top: 8px; }
   /* Der Satz und die geöffneten Filter folgen auf die Zeile mit „Filter“ (im Quelltext stehen sie davor – breiter
      stehen die Filter so wie bisher über „Sortieren nach“). */
