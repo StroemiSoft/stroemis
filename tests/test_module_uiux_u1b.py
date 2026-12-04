@@ -148,11 +148,11 @@ def test_a9_grosse_schrift():
 
 
 # 44-px-Regeln, die bewusst ohne pointer: coarse gelten (Bericht U1b, A15): Prüf- und Bewertungsdialog, Bild- und Griffmaße,
-# Leisten- und Schubladenknöpfe in schmalen Fenstern (auch mit Maus), Karten-Häkchen und Kacheln in Container-Abfragen.
+# Leisten- und Schubladenknöpfe in schmalen Fenstern (auch mit Maus), Karten-Häkchen in Container-Abfragen (die Nullkacheln
+# der Übersicht sind seit Plan Phase 2, F5 eine Textzeile).
 A15_BEWUSST = {
     MAT_CSS: (".mat-suchzeile > .mat-side-auf", ".mat-abschluss-zeile .btn", ".mat-us-feld .btn", ".mat-lb-pfeil",
-              ".mat-nav.eng .mat-side-auf", ".mat-side-zu", ".mat-ergebnis button", "td.mat-k-wahl .mat-wahl-feld",
-              ".mat-kachel.null"),
+              ".mat-nav.eng .mat-side-auf", ".mat-side-zu", ".mat-ergebnis button", "td.mat-k-wahl .mat-wahl-feld"),
     RK_CSS: (".erg-knopf", ".vk-zeile", ".zelle-zeile .zelle", ".stoppuhr .su-knoepfe .btn", ".krit-zeile", ".medien-wahl li .btn",
              ".medien-knopf", ".bew-wahl button"),
     APP_CSS: (".maskottchen img", ".locate-banner img", ".ed-resize", ".lb-side .close"),
