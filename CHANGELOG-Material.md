@@ -14827,3 +14827,48 @@ Zwischenspeichern“.
 **Tests**: `tests/test_ladegewicht.py` neu (Medientypen, Editor nicht im Kopf, 400-px-Fassung mit Rechten und Löschen,
 WebP nur für `<img>` mit WebP, Bildmaße, Chromium: Seite ohne Editor, WebP und Maße am `<img>`, Editor nach „Bearbeiten“
 und im Leistungsdialog).
+
+## Design: Maßnahmenplan nach Critique und Audit, Phase 2 (Wunsch des Nutzers, 04.12.2026)
+
+Alle Module; kein Schema. Entscheidungen des Nutzers vom 04.12.2026 jeweils „Empfohlen“.
+
+- **F12 Riegenkarten, Tabelle Teilnehmende × Voraussetzungen:** Jede Abhakspalte ist nur noch etwa 56 px breit (vorher
+  mindestens 110 px Zelle, 120 px Kopf – bei 19 Voraussetzungen 5615 px). Unter dem Häkchen steht nur der Tag („03.11.“,
+  grün erfüllt, rot nicht erfüllt); wer, wann mit Uhrzeit und „importiert“ stehen im `title` und im Namen des Knopfs, ein
+  Klick oder Tipp aufs Datum öffnet wie bisher den Verlauf. Die Köpfe stehen senkrecht (unten → oben, höchstens 160 px,
+  bei höchstens 500 px Fensterhöhe 96 px, sonst „…“ mit vollem Namen im `title`). Speicherstand in der schmalen Zelle
+  kurz („…“, nach zehn Sekunden „wartet“ in Rot), der volle Satz im `title` und in einer Live-Region. Die Karten am
+  Telefon zeigen den Stempel weiter ganz. Die Übung „Voraussetzung abhaken“ sagt es entsprechend.
+- **F2/F4/F10 Startseite:** oben „Zu erledigen“ – die Zeilen aller Module, die Handeln verlangen, nach Dringlichkeit
+  (`start.ZU_ERLEDIGEN`: überfällig, Mängel, eigene PSA nicht einsatzbereit, offene Mängel im Lehrgang in Rot, dann neu
+  (Eingangsprüfung), Änderungsanträge, Kontoanfragen, bald fällig, Leistungen offen), je mit ihrem Modul; nichts zu tun:
+  „Gerade ist nichts zu erledigen.“ Darunter Kacheln nur für Module mit weiteren Zahlen, die übrigen kompakt als Link mit
+  einer Beschreibungszeile (`module.BESCHREIBUNG`). Die ruhigen Sätze je Kachel und das Feld `ruhig` von `GET /api/start`
+  sind entfallen, neu sind `zu_erledigen` und `beschreibung`. „Zuletzt besucht“ und „Neu und geändert“ einzeilig (langer
+  Titel mit „…“, voller im `title`).
+- **F8 Seite nicht gefunden:** Angemeldete Konten mit Startseite bekommen bei 404 das Suchfeld der Strömipedia und ihre
+  höchstens fünf zuletzt besuchten Ziele (`start.fehler_vorschlaege`, Rechte wie auf der Startseite; auch die 404 der
+  Materialablage). Ohne Anmeldung, ohne Bereich, in der Übung und bei anderen Fehlern bleibt die Seite schlicht.
+- **F1 Strömipedia-Suche:** Die Vorschläge beim Tippen bleiben; Enter oder „Alle Treffer zeigen“ öffnet eine
+  Trefferseite im Inhalt (Überschrift „Suche: „…““ mit Fokus, Zahl als Live-Region, je Treffer Titel, Pfad, Ausschnitt
+  mit markierten Wörtern, Marken „Entwurf“/„Lesebeschränkt“, Leerzustand mit Tipps). `?suche=` bleibt in der Adresse –
+  Zurück, Vor, Neuladen und Teilen zeigen die Trefferseite wieder; im Lesemodus ebenso, nur über freigegebene Seiten.
+  `GET /api/wiki/search` und `/api/public/search` liefern dazu `gesamt`, `mehr` und mit `alle=1` bis zu 100 Treffer; der
+  Ausschnitt eines Treffers nur im Titel ist jetzt der Textanfang. Enter öffnet nicht mehr den ersten Vorschlag.
+- **F5 Übersicht der Materialablage:** Kacheln nur für Status mit Artikeln, die Nullen als eine ruhige Zeile darunter
+  („0 Artikel: gesperrt · …“, ohne Links); Reihenfolge Kacheln → laufende Prüfdurchgänge → „Als Nächstes zu prüfen“ →
+  „Fälligkeiten je Ordner“ (ab 1500 px die Liste links daneben).
+- **F6 Ein Sortierknopf je Spaltenkopf:** In der engen Tabelle (Artikellisten, Katalog, Prüfdurchgang) trägt jeder Kopf
+  nur noch den Knopf seiner Spalte; zusammengelegte Angaben stehen als Text darunter, nach ihnen sortiert „Sortieren nach“,
+  das jetzt auch über der engen Tabelle steht.
+- **F7 Leerzustand „Gerade läuft kein Prüfdurchgang.“** auf „Prüfungen“ mit dem Knopf „Prüfdurchgang anlegen“ (grau, am
+  Telefon „+ Prüfdurchgang“) für Materialwart und Prüfer – derselbe Dialog wie im Menü; die Übung führt über ihn.
+- **F3 Ordnerleiste** zwischen 1024 und 1199 px 260 statt 240 px; lange Ordnernamen brechen um statt „…“ (auch am Finger
+  und an grauen Pfad-Knoten).
+- **F11 Ankerplätze:** Jeder Filter-Chip nennt die Zahl der Alben, die er auf der Karte zeigt (bei einer Suche nur die
+  Treffer), vorgelesen „Seiltechnik, 2 Alben“, der gewählte mit `aria-pressed`. Nach dem Speichern eines Albums liest die
+  Karte neu (eine geänderte Art ändert Filter und Zahlen).
+
+**Tests**: neu `tests/test_pruefungen_matrix.py`, `tests/test_start_browser.py`, `tests/test_wiki_trefferseite.py`,
+`tests/test_material_plan_p2.py` (je mit Chromium); angepasst `test_module_startseite`, `test_wiki_suchzeile`,
+`test_geraetetest_riegen`, `test_material_l5`, `test_material_wuensche_2510`, `test_module_uiux_u1b`.

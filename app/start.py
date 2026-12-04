@@ -1,8 +1,9 @@
 """Startseite über alle Module (Wunsch und Entscheidung des Nutzers vom 02.11.2026: „Start über alle Module“).
 
-„/“ zeigt jedem angemeldeten Konto mit mindestens einem Modul (oder dem Lesemodus der Strömipedia) diese Seite: je Modul
-eine Kachel mit Zahlen, die zum Handeln führen, darunter „Zuletzt besucht“ und „Neu und geändert“ über die Module und die
-obersten Abschnitte der Strömipedia als Karten. Alles kommt über GET /api/start, nach den Rechten des Kontos gefiltert –
+„/“ zeigt jedem angemeldeten Konto mit mindestens einem Modul (oder dem Lesemodus der Strömipedia) diese Seite: oben
+„Zu erledigen“ – die Zeilen aller Module, die Handeln verlangen (ZU_ERLEDIGEN), nach Dringlichkeit –, darunter je Modul
+eine Kachel mit den übrigen Zahlen bzw. kompakt Name und Beschreibung (Critique vom 04.12.2026, F2/F4), dann „Zuletzt
+besucht“ und „Neu und geändert“ über die Module und die obersten Abschnitte der Strömipedia als Karten. Alles kommt über GET /api/start, nach den Rechten des Kontos gefiltert –
 ein Modul ohne Zugang taucht weder als Kachel noch in einer Liste auf. Die Zahlen rechnet jeweils der Dienst, der sie im
 Modul selbst zeigt (Materialablage: bestand.zaehlung, mangel.anzahl_offen, antrag.zu_entscheiden, psa.kurz – dieselben
 Aufrufe wie GET /api/material/start); hier werden sie nur zusammengetragen.
@@ -25,7 +26,7 @@ import json
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, current_app, jsonify
+from flask import Blueprint, current_app, jsonify, request
 
 from . import api_pruefungen, api_wiki, auth, db, module
 
@@ -40,6 +41,18 @@ BESUCH_PAUSE = timedelta(minutes=30)
 ZIEL_MODULE = ("karte", "pruefungen", "material")
 WIKI_KARTEN = 6                 # Abschnitte der Strömipedia auf der Startseite (alle unter „alle →“)
 WIKI_UNTERSEITEN = 3            # Unterseiten je Karte
+FEHLERSEITE_MAX = 5             # zuletzt besuchte Ziele auf der Seite „Seite nicht gefunden“ (Critique 04.12.2026, F8)
+
+# Zeilen, die Handeln verlangen, in der Reihenfolge ihrer Dringlichkeit (Entscheidung des Nutzers zu F2 vom 04.12.2026,
+# „Zu erledigen + ruhige Zeile“): Sie stehen oben unter „Zu erledigen“ und nicht noch einmal in ihrer Kachel. Zuerst, was
+# Ausrüstung oder Menschen gerade nicht einsatzbereit macht (überfällige Prüfung, gemeldeter Mangel, eigene PSA nicht
+# einsatzbereit, offener Mangel im Lehrgang – DRINGEND, rot), dann was den Bestand aufhält (neu: vor der Eingangsprüfung
+# nicht einsatzbereit, wie psa.DRINGEND), was auf eine Entscheidung wartet (Änderungsanträge, Kontoanfragen), was bald
+# fällig wird, zuletzt die Arbeit im laufenden Lehrgang. Reine Bestandszahlen (Seiten, Alben, laufende Lehrgänge,
+# zugeordnete PSA) und „neu seit deinem letzten Besuch“ bleiben in der Kachel.
+ZU_ERLEDIGEN = ("ueberfaellig", "maengel", "psa_dringend", "lehrgang_maengel", "neu", "antraege", "anfragen",
+                "bald_faellig", "leistungen_offen")
+DRINGEND = {"ueberfaellig", "maengel", "psa_dringend", "lehrgang_maengel"}
 
 
 # --- Wer die Startseite bekommt --------------------------------------------------------------------------------------
@@ -136,10 +149,22 @@ def _zeile(art, zahl, href, **zusatz):
     return dict(art=art, zahl=zahl or 0, href=href, **zusatz)
 
 
-def _kachel(modul, zeilen, ruhig, name=None, pfad=None):
-    """Eine Kachel: Kopf mit Modulname und Link, darunter die Zeilen mit einer Zahl über 0 – sonst der ruhige Satz."""
+def _kachel(modul, zeilen, name=None, pfad=None):
+    """Eine Kachel: Kopf mit Modulname, Link und Beschreibung (module.BESCHREIBUNG), darunter die Zeilen mit einer Zahl über
+    0. Ohne Zeilen (auch nachdem _aufteilen die zu erledigenden genommen hat) zeigt die Seite das Modul kompakt."""
     return {"modul": modul, "name": name or module.NAME[modul], "pfad": pfad or module.PFAD[modul],
-            "zeilen": [z for z in zeilen if z["zahl"]], "ruhig": ruhig}
+            "beschreibung": module.BESCHREIBUNG[modul], "zeilen": [z for z in zeilen if z["zahl"]]}
+
+
+def _aufteilen(kacheln):
+    """Nimmt die Zeilen aus ZU_ERLEDIGEN aus den Kacheln (keine Zeile steht doppelt) und gibt sie nach Dringlichkeit
+    geordnet zurück – jede mit ihrem Modul (Name wie der Kopf der Kachel, also auch „Meine PSA“) und „dringend“."""
+    offen = []
+    for k in kacheln:
+        offen += [dict(z, modul=k["modul"], modulname=k["name"], dringend=z["art"] in DRINGEND)
+                  for z in k["zeilen"] if z["art"] in ZU_ERLEDIGEN]
+        k["zeilen"] = [z for z in k["zeilen"] if z["art"] not in ZU_ERLEDIGEN]
+    return sorted(offen, key=lambda z: ZU_ERLEDIGEN.index(z["art"]))
 
 
 def _wiki_kachel(seiten, lesemodus, uid, ab):
@@ -150,8 +175,7 @@ def _wiki_kachel(seiten, lesemodus, uid, ab):
     return _kachel("wiki", [
         _zeile("seiten_frei" if lesemodus else "seiten", len(seiten), pfad),
         _zeile("wiki_neu", len(neu), f"{pfad}/{neu[0]['slug']}" if len(neu) == 1 else pfad),
-    ], "Nichts Neues seit deinem letzten Besuch." if seiten else
-        ("Derzeit sind keine Seiten freigegeben." if lesemodus else "Die Strömipedia ist noch leer."))
+    ])
 
 
 def _karte_kachel(uid, ab):
@@ -166,7 +190,7 @@ def _karte_kachel(uid, ab):
         _zeile("alben", alben, pfad),
         _zeile("alben_neu", len(neue_alben), f"{pfad}#album={neue_alben[0]['id']}" if len(neue_alben) == 1 else pfad),
         _zeile("bilder_neu", bilder["n"], f"{pfad}#album={bilder['album']}" if bilder["n"] and bilder["a"] == 1 else pfad),
-    ], "Nichts Neues seit deinem letzten Besuch." if alben else "Noch keine Alben.")
+    ])
 
 
 def _lehrgang_sicht(uid):
@@ -190,7 +214,7 @@ def _pruefungen_kachel(uid):
         _zeile("laufend", len(rows), einer or pfad),
         _zeile("leistungen_offen", offen, f"{einer}#bewertung" if einer else pfad),
         _zeile("lehrgang_maengel", sum(r["offene_maengel"] for r in rows), f"{einer}#maengel" if einer else pfad),
-    ], "Kein laufender Lehrgang.")
+    ])
 
 
 def _material_kachel(user):
@@ -212,24 +236,23 @@ def _material_kachel(user):
                    tage=st.schwelle_tage()),
             _zeile("maengel", mangel.anzahl_offen(), pfad),
             _zeile("antraege", antrag.zu_entscheiden(user), "/materialablage/bestand/antraege"),
-        ], "Keine fälligen Prüfungen.")
-    return _psa_kachel(psa.kurz(user), "material", "Für dich ist noch kein Bestand freigegeben.")
+        ])
+    return _psa_kachel(psa.kurz(user), "material")
 
 
-def _psa_kachel(k, modul, ruhig):
+def _psa_kachel(k, modul):
     """„Meine PSA“: zugeordnete Artikel und davon nicht einsatzbereit (gesperrt, überfällig, Lebensdauer erreicht, neu –
     psa.DRINGEND), beides mit Link auf „Meine PSA“."""
     ziel = module.PFAD["material"] + "/meine-psa"
     k = k or {"anzahl": 0, "dringend": 0}
-    return _kachel(modul, [_zeile("psa", k["anzahl"], ziel), _zeile("psa_dringend", k["dringend"], ziel)], ruhig,
+    return _kachel(modul, [_zeile("psa", k["anzahl"], ziel), _zeile("psa_dringend", k["dringend"], ziel)],
                    name="Meine PSA" if modul == "meine_psa" else None, pfad=ziel if modul == "meine_psa" else None)
 
 
 def _verwaltung_kachel():
     """Offene Kontoanfragen – dieselbe Auswahl wie der Kasten „Offene Kontoanfragen“ der Leitstelle (status pending)."""
     n = db.query("SELECT COUNT(*) AS n FROM users WHERE status = 'pending'", one=True)["n"]
-    return _kachel("verwaltung", [_zeile("anfragen", n, module.PFAD["verwaltung"] + "#pending")],
-                   "Keine offenen Kontoanfragen.")
+    return _kachel("verwaltung", [_zeile("anfragen", n, module.PFAD["verwaltung"] + "#pending")])
 
 
 # --- Listen ----------------------------------------------------------------------------------------------------------
@@ -306,6 +329,31 @@ def _neu_und_geaendert(user, wiki):
     return out[:LISTE_MAX]
 
 
+def _wiki_sicht(user):
+    """(Lesemodus, {"seiten": …} oder None): die Seiten der Strömipedia, die das Konto sieht – mit Stufe die lesbaren, im
+    Lesemodus die freigegebenen, sonst keine."""
+    lesemodus = auth.wiki_lesemodus(user)
+    return lesemodus, ({"seiten": api_wiki.sichtbare_seiten(lesemodus)} if auth.nutzt("wiki", user) or lesemodus else None)
+
+
+def fehler_vorschlaege():
+    """Für die Seite „Seite nicht gefunden“ (error.html mit 404, Critique vom 04.12.2026, F8): die zuletzt besuchten Ziele
+    des angemeldeten Kontos – dieselbe Quelle und dieselben Rechte wie „Zuletzt besucht“ der Startseite, höchstens
+    FEHLERSEITE_MAX. None ohne Anmeldung (die Seite verrät dann nichts), ohne Startseite (kein Bereich) und in einer
+    Übung (Übungsseiten zeigen keine echten Daten, app/einfuehrung.py). Scheitert die Abfrage, bleibt die Seite schlicht –
+    sie soll gerade dann noch kommen."""
+    user = auth.current_user()
+    if not user or request.args.get("uebung"):
+        return None
+    try:
+        if not zugang(user):
+            return None
+        return {"zuletzt": _zuletzt_besucht(user, _wiki_sicht(user)[1])[:FEHLERSEITE_MAX]}
+    except sqlite3.Error as exc:
+        current_app.logger.warning("Seite nicht gefunden: Vorschläge für Konto %s nicht geladen – %s", user["id"], exc)
+        return None
+
+
 # --- Schnittstelle ---------------------------------------------------------------------------------------------------
 
 @bp.get("")
@@ -314,7 +362,9 @@ def lesen():
     """Alles für die Startseite, nach den Rechten des Kontos: „kacheln“ in der Reihenfolge der Navigation (Strömipedia,
     Ankerplätze, Riegenkarten, Materialablage bzw. „Meine PSA“, Leitstelle) – nur Module, die das Konto nutzt; „zuletzt“
     und „neu“ (je höchstens LISTE_MAX); „abschnitte“ der Strömipedia (oder null ohne Zugang, auch nicht im Lesemodus);
-    „lesemodus“; „seit“ (Vergleichspunkt für „neu“, null beim ersten Besuch). Ohne Startseite (kein Modul) 403."""
+    „lesemodus“; „seit“ (Vergleichspunkt für „neu“, null beim ersten Besuch). „zu_erledigen“: die Zeilen aus
+    ZU_ERLEDIGEN über alle Kacheln, nach Dringlichkeit, je mit modul, modulname und dringend – sie fehlen dafür in den
+    Kacheln. Jede Kachel trägt „beschreibung“ (module.BESCHREIBUNG). Ohne Startseite (kein Modul) 403."""
     from .material.services import psa
     from .material.services import rechte as mat_rechte
     user = auth.current_user()
@@ -322,8 +372,7 @@ def lesen():
         return jsonify(error="Für dein Konto ist noch kein Bereich freigeschaltet."), 403
     uid = int(user["id"])
     ab = seit(user)
-    lesemodus = auth.wiki_lesemodus(user)
-    wiki = {"seiten": api_wiki.sichtbare_seiten(lesemodus)} if auth.nutzt("wiki", user) or lesemodus else None
+    lesemodus, wiki = _wiki_sicht(user)
     kacheln = []
     if wiki is not None:
         kacheln.append(_wiki_kachel(wiki["seiten"], lesemodus, uid, ab))
@@ -334,10 +383,11 @@ def lesen():
     if mat_rechte.zugang(user):
         kacheln.append(_material_kachel(user))
     elif psa.kopfleiste(user):
-        kacheln.append(_psa_kachel(psa.kurz(user), "meine_psa", "Dir ist keine PSA zugeordnet."))
+        kacheln.append(_psa_kachel(psa.kurz(user), "meine_psa"))
     if auth.is_admin(user):
         kacheln.append(_verwaltung_kachel())
     abschnitte = api_wiki.abschnitte(wiki["seiten"], lesemodus, WIKI_UNTERSEITEN) if wiki is not None else None
-    return jsonify(kacheln=kacheln, zuletzt=_zuletzt_besucht(user, wiki), neu=_neu_und_geaendert(user, wiki),
+    zu_erledigen = _aufteilen(kacheln)
+    return jsonify(zu_erledigen=zu_erledigen, kacheln=kacheln, zuletzt=_zuletzt_besucht(user, wiki), neu=_neu_und_geaendert(user, wiki),
                    abschnitte=abschnitte[:WIKI_KARTEN] if abschnitte is not None else None,
                    abschnitte_gesamt=len(abschnitte or ()), lesemodus=lesemodus, seit=ab)

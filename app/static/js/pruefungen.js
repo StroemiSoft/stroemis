@@ -1064,12 +1064,22 @@
   }
 
   /* --- Reiter Teilnehmende: Voraussetzungen abhaken -------------------------------------- */
-  function stempelHtml(st) {
+  function stempelText(st) {
     if (!st) return "";
     const wer = kurzName(st.gesetzt_von_name), wann = fmtDate(st.gesetzt_am, true);
     const quelle = st.quelle === "import" ? " · importiert" : "";
-    return `${st.erfuellt ? "✓" : "✗"} ${esc(wer)} · ${esc(wann)}${quelle}`;
+    return `${st.erfuellt ? "✓" : "✗"} ${wer} · ${wann}${quelle}`;
   }
+  const stempelHtml = (st) => esc(stempelText(st));
+  /* Audit vom 04.12.2026, F12: In der Tabelle steht unter dem Häkchen nur noch der Tag („03.11.“) – der volle Stempel
+     machte jede Spalte über 110 px breit (19 Voraussetzungen: 5615 px, ein Tablet zeigte keine zwei Spalten). Wer, wann
+     mit Uhrzeit und „importiert“ stehen im title und im Namen des Knopfs; ein Tipp aufs Datum öffnet den Verlauf. */
+  function stempelKurz(st) {
+    const d = st && st.gesetzt_am ? new Date(st.gesetzt_am) : null;
+    return d && !isNaN(d) ? d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) : "";
+  }
+  const stempelName = (st) => `Verlauf: ${st.erfuellt ? "erfüllt" : "nicht erfüllt"}, ${kurzName(st.gesetzt_von_name)}, `
+    + `${fmtDate(st.gesetzt_am, true)}${st.quelle === "import" ? ", importiert" : ""}`;
 
   function teilnehmerHtml(lg) {
     const vor = lg.voraussetzungen || [], tns = lg.teilnehmer || [];
@@ -1089,7 +1099,7 @@
       : tnNameHtml(tn));
     // Desktop: Tabelle TN × Voraussetzungen, erste Spalte klebt.
     const tabelle = `<div class="table-scroll tn-desktop"><table class="tn-matrix">
-      <thead><tr><th>Name</th>${vor.map((v) => `<th title="${esc(v.bezeichnung)}">${esc(v.bezeichnung)}</th>`).join("")}</tr></thead>
+      <thead><tr><th>Name</th>${vor.map((v) => `<th title="${esc(v.bezeichnung)}"><span class="tn-vor-titel">${esc(v.bezeichnung)}</span></th>`).join("")}</tr></thead>
       <tbody>${tns.map((tn) => `<tr class="${tn.voraussetzungen_offen ? "offen" : ""}${tn.eingefroren ? " gesperrt" : ""}" data-tid="${tn.id}">
         <td>${tnKopfHtml(tn, nameHtml(tn))}
           <span class="tn-sub">${esc(tn.gliederung || "")}${tn.geburtsdatum ? `${tn.gliederung ? " · " : ""}geb. ${esc(fmtTag(tn.geburtsdatum))}` : ""}</span>
@@ -1098,10 +1108,11 @@
           const st = tn.voraussetzungen[String(v.id)];
           return `<td><div class="vk">
             <input type="checkbox" data-vk data-tid="${tn.id}" data-vid="${v.id}" ${st && st.erfuellt ? "checked" : ""} ${tn.eingefroren ? "disabled" : ""} aria-label="${esc(v.bezeichnung)} – ${esc(tnName(tn))}">
-            <button type="button" class="vk-stempel vk-stand ${st ? (st.erfuellt ? "ja" : "nein") : ""}" data-act="vk-verlauf" data-tid="${tn.id}" data-vid="${v.id}" ${st ? "" : "disabled"} title="Verlauf anzeigen">${st ? stempelHtml(st) : ""}</button>
+            <button type="button" class="vk-stempel vk-stand ${st ? (st.erfuellt ? "ja" : "nein") : ""}" data-act="vk-verlauf" data-tid="${tn.id}" data-vid="${v.id}" ${st ? `title="${esc(stempelText(st))}" aria-label="${esc(stempelName(st))}"` : "disabled"}>${st ? esc(stempelKurz(st)) : ""}</button>
           </div></td>`;
         }).join("")}
-      </tr>`).join("")}</tbody></table></div>`;
+      </tr>`).join("")}</tbody></table>
+      <span class="nur-vorlesen" id="tn-vk-ansage" role="status" aria-live="polite"></span></div>`;
     /* Telefon: Karten je Person mit großen Kästen. „Voraussetzungen“ ist eine erkennbare Zeile zum Aufklappen (Pfeil,
        Rahmen, „4 von 6 erfüllt“) und bei offenen Voraussetzungen aufgeklappt – zugeklappt sah der Bereich leer aus
        (Gerätetest B2). Wer sie selbst auf- oder zuklappt oder darin abhakt, behält den Zustand (state.vorKlapp). */
@@ -1133,17 +1144,28 @@
      Gerätetest W1/W2: Solange die Antwort fehlt (Funkloch – die Anfrage hängt, ohne zu scheitern), steht unter dem Kasten
      „Wird gespeichert …“, nach zehn Sekunden „Noch nicht gespeichert – keine Antwort“; vorher sah das Häkchen gespeichert
      aus. Scheitert die Anfrage, springt der Kasten zurück und die Meldung sagt „Nicht gespeichert – keine Verbindung.“.
-     Gespeichert meldet es ein Toast (role="status", wie bei Bewertungen), und der Fokus bleibt auf dem Kasten. */
+     Gespeichert meldet es ein Toast (role="status", wie bei Bewertungen), und der Fokus bleibt auf dem Kasten.
+     Audit vom 04.12.2026, F12: Die Zelle der Tabelle ist nur noch etwa 56 px breit – dort steht kurz „…“ bzw. „wartet“,
+     der volle Satz im title, im Namen des Knopfs und in der Live-Region #tn-vk-ansage; die Karten zeigen ihn wie bisher. */
   async function voraussetzungSetzen(cb) {
     const tid = +cb.dataset.tid, vid = +cb.dataset.vid, erfuellt = cb.checked;
     const inKarte = !!cb.closest(".tn-mobil");
     const hatteFokus = document.activeElement === cb;
     if (inKarte) state.vorKlapp[tid] = true;      // die Karte bleibt offen, auch wenn danach nichts mehr offen ist
     const stand = cb.closest(".vk, .vk-zeile").querySelector(".vk-stand");
-    const alt = stand ? { html: stand.innerHTML, klasse: stand.className } : null;
-    const zeigen = (text) => { if (stand) { stand.textContent = text; stand.classList.remove("ja", "nein"); stand.classList.add("speichert"); } };
-    zeigen("Wird gespeichert …");
-    const langsam = setTimeout(() => zeigen("Noch nicht gespeichert – keine Antwort vom Server"), 10000);
+    const ansage = inKarte ? null : $("#tn-vk-ansage", root);
+    const merken = ["title", "aria-label"];
+    const alt = stand ? { html: stand.innerHTML, klasse: stand.className, attr: merken.map((a) => stand.getAttribute(a)) } : null;
+    const zeigen = (text, kurz) => {
+      if (stand) {
+        stand.textContent = inKarte ? text : kurz;
+        if (!inKarte) { stand.title = text; stand.setAttribute("aria-label", text); }
+        stand.classList.remove("ja", "nein"); stand.classList.add("speichert");
+      }
+      if (ansage) ansage.textContent = text;
+    };
+    zeigen("Wird gespeichert …", "…");
+    const langsam = setTimeout(() => { zeigen("Noch nicht gespeichert – keine Antwort vom Server", "wartet"); if (stand && !inKarte) stand.classList.add("haengt"); }, 10000);
     cb.disabled = true;
     try {
       const r = await api(`${API}/teilnehmer/${tid}/voraussetzungen/${vid}`, { method: "PUT", body: { erfuellt } });
@@ -1160,7 +1182,11 @@
       if (neu && hatteFokus) neu.focus({ preventScroll: true });
     } catch (e) {
       cb.checked = !erfuellt;
-      if (stand && alt) { stand.innerHTML = alt.html; stand.className = alt.klasse; }
+      if (stand && alt) {
+        stand.innerHTML = alt.html; stand.className = alt.klasse;
+        merken.forEach((a, i) => (alt.attr[i] == null ? stand.removeAttribute(a) : stand.setAttribute(a, alt.attr[i])));
+      }
+      if (ansage) ansage.textContent = "";
       S.fehlschlag(cb, schreibFehler(e));
     } finally { clearTimeout(langsam); }
   }

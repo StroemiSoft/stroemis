@@ -218,8 +218,9 @@ def test_bestand_oberflaeche():
     # Nachbesserung nach der Browserprüfung (B1): Die Spalte trägt dazu mat-kategorie; zwischen 900 und 979 px steht die
     # Kategorie klein über dem Hersteller (mat-kat-zusatz, Sortierknopf im Kopf darüber).
     assert 'sortKopf("Kategorie", "kategorie", s, { klasse: "mat-schmal-weg mat-kategorie" })' in tab
-    assert 'kopfZusatz("Kategorie", "kategorie", s, "kat")' in tab and '<div class="mat-kat-zusatz small muted">' in tab
-    assert 'kopfZusatz("Kategorie", "kategorie", s, "schmal")' in tab and "kat ? ARTIKEL_SORT_KAT : ARTIKEL_SORT" in tab
+    # Köpfe zusammengelegter Spalten seit Plan Phase 2, F6 nur als Text (Sortieren über „Sortieren nach“).
+    assert 'kopfZusatz("Kategorie", "kat")' in tab and '<div class="mat-kat-zusatz small muted">' in tab
+    assert 'kopfZusatz("Kategorie", "schmal")' in tab and "kat ? ARTIKEL_SORT_KAT : ARTIKEL_SORT" in tab
     assert '<td data-l="Kategorie" class="mat-schmal-weg mat-kategorie">${a.kategorie ? esc(a.kategorie.name) : ""}</td>' in tab
     # Leiste: Klicks und Personenwahl aus dem Filtermenü an die Ansicht, „Filter (n)“ öffnet die Schublade dort.
     assert 'e.target.closest("#mat-side-filter [data-act]")' in js and '"#mat-side-filter select[data-personwahl]"' in js

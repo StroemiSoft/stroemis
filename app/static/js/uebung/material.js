@@ -1050,9 +1050,11 @@
       { ziel: `#mf-listen tr[data-person$=":${ID.personA}"]`, text: "Hier steht die neue Freigabe – ändern und entziehen geht in ihrer Zeile." },
     ] },
     { titel: "Prüfdurchgang", start: "/materialablage/pruefungen", schritte: [
-      { ziel: ".page-head details.mat-menue > summary", text: "Prüfdurchgänge stehen im Menü „Prüfdurchgänge“. Öffne es.",
-        warten: { klick: ".page-head details.mat-menue > summary" } },
-      { ziel: "[data-act=runde]", text: "Wähle „Prüfdurchgang anlegen“.", warten: { klick: "[data-act=runde]" } },
+      // Läuft keiner (in der Übung zu Beginn nie), steht der Knopf im Leerzustand der laufenden Prüfdurchgänge (Plan
+      // Phase 2, F7); das Menü „Prüfdurchgänge“ bietet dasselbe immer – vorher führte die Übung über das Menü.
+      { ziel: "#pr-runden [data-act=runde]",
+        get text() { return `Gerade läuft kein Prüfdurchgang. Tippe auf ${S.einfuehrung.anlegen("Prüfdurchgang")} – läuft schon einer, steht dasselbe im Menü „Prüfdurchgänge“.`; },
+        warten: { klick: "#pr-runden [data-act=runde]" } },
       { ziel: "#rd-titel", text: "Gib dem Durchgang einen Titel und wähle den Ordner – alle Artikel darin kommen auf eine Liste." },
       { ziel: "#rd-ok", text: "Leg den Prüfdurchgang an.", warten: { anfrage: `POST ${API}/durchgaenge` }, probe: { klick: "#rd-ok" } },
       { ziel: "#dg-liste", text: "Mehrere Prüfer arbeiten diese Liste ab; abgeschlossen wird ganz oben über der Liste mit „Durchgang abschließen“. Kommen später Artikel in den Ordner, nimmst du sie mit „Artikel aufnehmen“ dazu." },

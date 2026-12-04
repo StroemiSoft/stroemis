@@ -9,10 +9,12 @@ python tests/test_wiki_suchzeile.py  oder  pytest tests/test_wiki_suchzeile.py
      (gemessene Höhe), Sprungziele unter beiden; in der Schublade kein zweites Suchfeld; 44 px am Finger nur unter
      (pointer: coarse); wenig Höhe wie in der Materialablage; Druck ohne Zeile.
   3. Suchlogik: eine Funktion für Seitenleiste und Zeile (ab 2 Zeichen, 250 ms, Enter, Pfeile, Esc, Tippen daneben,
-     Zurück) in markdown.js, die wiki.js (/api/wiki/search) und public.js (/api/public/search) teilen; Suchbegriff der
-     Startseite unter 1024 px in die Zeile – in beiden Lesern.
-  4. Schnittstellen /api/wiki/search und /api/public/search unverändert; /stroemipedia liefert die Zeile für Mitglied,
-     Redakteur und Lesemodus; die frühere öffentliche Ansicht leitet weiter, ihre Vorlage hat die Zeile ebenfalls.
+     Zurück) in markdown.js, die wiki.js (/api/wiki/search) und public.js (/api/public/search) teilen. Seit dem
+     04.12.2026 (Befund F1, „Trefferseite im Inhalt“) öffnen Enter und „Alle Treffer zeigen“ die Trefferseite, und der
+     Suchbegriff der Startseite (?suche=) zeigt sie direkt – in beiden Lesern (tests/test_wiki_trefferseite.py).
+  4. Schnittstellen /api/wiki/search und /api/public/search wie bisher (dazu seit dem 04.12.2026 gesamt, mehr und
+     alle=1); /stroemipedia liefert die Zeile für Mitglied, Redakteur und Lesemodus; die frühere öffentliche Ansicht
+     leitet weiter, ihre Vorlage hat die Zeile ebenfalls.
 Statisch über die Quelltexte plus Schnittstelle; Verhalten und Maße im Browser gemessen (planung/wiki-suchzeile/bericht.md).
 Alle Inhalte sind Platzhalter."""
 import os
@@ -143,17 +145,20 @@ def test_suchlogik():
     js = lies("app/static/js/wiki.js")
     pub = lies("app/static/js/public.js")
     such = abschnitt(md, "  function sucheVerdrahten(feld, liste, { zeile = null, suchen: holen, adresse, oeffnen: seiteOeffnen, "
-                         "fehler = () => {} } = {}) {", "\n  }\n")
-    assert "sucheVerdrahten, suchzeileEinrichten," in md
+                         "alleZeigen, alleAdresse,\n    fehler = () => {} } = {}) {", "\n  }\n")
+    assert "sucheVerdrahten, suchzeileEinrichten, trefferseite, markieren," in md
     # Eine Funktion für beide Felder und beide Leser – keine zweite Suchlogik; jeder Leser sagt nur, woher die Treffer
     # kommen (wiki.js: alle Seiten mit Stufe, public.js: nur freigegebene) und wie ein Treffer aufgeht.
     for quelle, schnittstelle in ((js, "api(`/api/wiki/search?q=${encodeURIComponent(q)}`)"),
                                   (pub, "get(`/api/public/search?q=${encodeURIComponent(q)}`)")):
+        # Vorschläge ohne, Trefferseite mit alle=1 – dieselbe Schnittstelle.
+        assert schnittstelle.replace("(q)}`", "(begriff)}&alle=1`").replace("(q)", "(begriff)") in quelle
         assert "  MD.sucheVerdrahten(searchInput, searchResults, artikelsuche);\n" in quelle
         assert ('const zeilenSuche = suchzeile && MD.sucheVerdrahten($("#zeilen-suche"), $("#zeilen-treffer"), '
                 '{ ...artikelsuche, zeile: suchzeile });') in quelle
-        assert "const zeileSteht = MD.suchzeileEinrichten(shell, suchzeile, zeilenSuche, searchInput);" in quelle
-        assert quelle.count("/search?q=") == 1 and schnittstelle in quelle
+        assert "  MD.suchzeileEinrichten(shell, suchzeile, zeilenSuche, searchInput);\n" in quelle and "zeileSteht" not in quelle
+        assert quelle.count("/search?q=") == 2 and schnittstelle in quelle
+        assert "    alleZeigen: (q) => sucheOeffnen(q),\n    alleAdresse: suchAdresse,\n" in quelle
         assert "function sucheVerdrahten" not in quelle and "setTimeout" not in abschnitt(quelle, "const artikelsuche", "};")
     assert "/search?q=" not in md
     assert 'oeffnen: (href) => { side.classList.remove("open"); navigate(slugAus(href)); },' in js
@@ -161,7 +166,7 @@ def test_suchlogik():
     assert "fehler: (text) => { if (window.S && S.toast) S.toast(text, true); }," in pub
     # public.js: Ein Schritt im Verlauf auf eine andere Seite schließt die Liste; ohne common.js (public.html) folgt
     # aria-expanded des „☰“ der Schublade über einen eigenen Beobachter.
-    assert 'window.addEventListener("popstate", () => {\n    if (zeilenSuche) zeilenSuche.schliessen();\n    show(slugAusPfad());' in pub
+    assert 'window.addEventListener("popstate", () => {\n    if (zeilenSuche) zeilenSuche.schliessen();\n    ansichtAusAdresse();' in pub
     assert ('new MutationObserver(() => $("#wiki-menu").setAttribute("aria-expanded", String(side.classList.contains("open"))))'
             in pub)
     # Ab 2 Zeichen, 250 ms; „Keine Treffer.“; Titel und Ausschnitt mit esc.
@@ -170,9 +175,12 @@ def test_suchlogik():
     assert "'<li class=\"muted\">Keine Treffer.</li>'" in such
     assert ('<a href="${esc(adresse(r.slug))}">${esc(r.title)}</a>${r.snippet ? `<div class="snip">${esc(r.snippet)}</div>` '
             ': ""}') in such
-    # Enter öffnet den ersten Treffer, auch wenn die Suche noch unterwegs ist; ↓ in die Liste, ↑/↓ darin, Esc zurück.
-    assert 'if (e.key === "Enter") {' in such and "if (stand !== q && !(await suchen(q))) return;" in such
-    assert 'const a = liste.querySelector("a");\n        if (a) oeffnen(a);' in such
+    # Unter den Vorschlägen „Alle Treffer zeigen“; Enter öffnet die Trefferseite (bis zum 04.12.2026 den ersten Treffer) und
+    # macht eine Antwort ungültig, die noch unterwegs ist. ↓ in die Liste, ↑/↓ darin, Esc zurück.
+    assert '`<li class="treffer-alle"><a href="${esc(alleAdresse(q))}" data-alle="1">Alle Treffer zeigen</a></li>`' in such
+    assert 'if (e.key === "Enter") {' in such and "if (q.length >= 2) zurTrefferseite(q);" in such
+    assert "await suchen(q)" not in such and "if (nr !== runde || feld.value.trim() !== q) return false;" in such
+    assert "if (a.dataset.alle) zurTrefferseite(stand);\n      else oeffnen(a);" in such
     assert 'e.key === "ArrowDown" && offen()' in such and 'if (e.key === "ArrowDown" || e.key === "ArrowUp") {' in such
     assert "if (n < 0) feld.focus(); else if (links[n]) links[n].focus();" in such
     # Tippen öffnet die Seite und schließt Liste und Tastatur; Esc, Tippen daneben, Tab hinaus und Zurück schließen.
@@ -193,12 +201,13 @@ def test_suchlogik():
     # Über die Grenze gedreht: Begriff ins sichtbare Feld, Liste zu.
     assert 'const grenze = window.matchMedia("(max-width: 1023px)");' in einrichten
     assert "zeilenSuche.schliessen();" in einrichten
-    assert "if (!zeilenSuche) return () => false;" in einrichten
-    # Startseite: Suchbegriff unter 1024 px in die Zeile statt in die aufgeklappte Schublade – in beiden Lesern.
+    assert "if (!zeilenSuche) return;" in einrichten and "return () =>" not in einrichten
+    # Startseite: ?suche= zeigt in beiden Lesern die Trefferseite; der Parameter bleibt in der Adresse (kein Entfernen mehr).
     for quelle in (js, pub):
         adresse = abschnitt(quelle, "  function sucheAusAdresse() {", "\n  }\n")
-        assert adresse.index("if (zeileSteht()) {") < adresse.index("searchInput.value = q.trim();")
-        assert 'zeilenSuche.feld.dispatchEvent(new Event("input"));' in adresse
+        assert 'new URLSearchParams(location.search).get("suche")' in adresse
+        assert "history.replaceState(history.state, \"\", location.pathname + location.hash)" not in quelle
+        assert "return zeigeTreffer(q);" in abschnitt(quelle, "  function ansichtAusAdresse() {", "\n  }\n")
     # Klebende Leisten für Cursor und „/“-Menü: die Zeile zählt mit.
     assert 'document.querySelectorAll(".bauchbinde, .wiki-suchzeile, .wiki-head").forEach((el) => {' in js
     # Ohne Zeile (Prüfstände unter tests/ bauen die Seite ohne Vorlage) läuft wiki.js weiter.

@@ -12,7 +12,10 @@ python tests/test_module_startseite.py  oder  pytest tests/test_module_startseit
   5. „Neu seit deinem letzten Besuch“: Vergleich mit dem vorigen Besuch, stabil innerhalb eines Besuchs, eigene Änderungen
      zählen nicht; der Merker schreibt nur mit dem CSRF-Schutz der Schnittstelle.
   6. Abschnitte der Strömipedia als Karten (Startseite, Übersicht, Lesemodus), Suchfeld der Startseite.
-Alle Inhalte sind Platzhalter."""
+  7. „Zu erledigen“ (Critique vom 04.12.2026, F2/F4): welche Zeilen dorthin gehen, Reihenfolge nach Dringlichkeit, keine
+     Zeile doppelt, Beschreibung je Modul.
+  8. „Seite nicht gefunden“ (F8): Suchfeld und „Zuletzt besucht“ nur angemeldet, nur bei 404, nur was das Konto sieht.
+Alle Inhalte sind Platzhalter. Im Browser: tests/test_start_browser.py."""
 import json
 import os
 import re
@@ -47,6 +50,21 @@ def kachel(d, modul):
 
 def zahlen(k):
     return {z["art"]: z["zahl"] for z in k["zeilen"]}
+
+
+def erledigen(d, modul):
+    """Die Zeilen eines Moduls unter „Zu erledigen“ (Critique 04.12.2026, F2) – sie fehlen dafür in seiner Kachel."""
+    return [z for z in d["zu_erledigen"] if z["modul"] == modul]
+
+
+def zahlen_modul(d, modul):
+    """Alle Zahlen eines Moduls: aus der Kachel und aus „Zu erledigen“."""
+    return dict(zahlen(kachel(d, modul)), **{z["art"]: z["zahl"] for z in erledigen(d, modul)})
+
+
+def zeilen_modul(d, modul):
+    """Alle Zeilen eines Moduls nach Art: aus der Kachel und aus „Zu erledigen“."""
+    return {z["art"]: z for z in kachel(d, modul)["zeilen"] + erledigen(d, modul)}
 
 
 def seite(adm, titel, parent=None, inhalt="Platzhalter"):
@@ -178,9 +196,11 @@ def test_rechte_je_rolle():
         mods, d = module_von(mitglied)
         assert mods == ["wiki", "karte", "pruefungen", "material"], mods
         assert zahlen(kachel(d, "wiki")) == {"seiten": 3}                       # alles außer der beschränkten Seite samt Unterseite
-        assert kachel(d, "pruefungen")["zeilen"] == [] and kachel(d, "pruefungen")["ruhig"] == "Kein laufender Lehrgang."
+        assert kachel(d, "pruefungen")["zeilen"] == [] and not erledigen(d, "pruefungen")
+        assert kachel(d, "pruefungen")["beschreibung"] == "Lehrgänge, Kataloge und Prüfungen abnehmen"
         assert kachel(d, "material") == {"modul": "material", "name": "Materialablage", "pfad": "/materialablage",
-                                         "zeilen": [], "ruhig": "Für dich ist noch kein Bestand freigegeben."}
+                                         "beschreibung": "Ausrüstungsbestand und Prüfnachweise", "zeilen": []}
+        assert d["zu_erledigen"] == []
         nichts_fremdes(d, geheim_titel + ("Platzhalter Lehrgang", "/leitstelle"))
         # Redakteur: der eigene Lehrgang, nicht der fremde.
         mods, d = module_von(red)
@@ -197,22 +217,25 @@ def test_rechte_je_rolle():
         # Plattform-Verwaltung: alle fünf, die Leitstelle mit der offenen Kontoanfrage.
         mods, d = module_von(adm)
         assert mods == ["wiki", "karte", "pruefungen", "material", "verwaltung"], mods
-        assert kachel(d, "verwaltung")["zeilen"] == [{"art": "anfragen", "zahl": 1, "href": "/leitstelle#pending"}]
+        assert kachel(d, "verwaltung")["zeilen"] == []
+        assert erledigen(d, "verwaltung") == [{"art": "anfragen", "zahl": 1, "href": "/leitstelle#pending", "modul": "verwaltung",
+                                               "modulname": "Leitstelle", "dringend": False}]
         assert {a["title"] for a in d["abschnitte"]} == {"Platzhalter Offen", "Platzhalter Intern", "Platzhalter Geheim"}
         # Materialwart und Prüfer der Gliederung: Bestand, keine Riegenkarten, keine Leitstelle.
         for c in (t.w, t.k["pruefer"]):
             mods, d = module_von(c)
             assert mods == ["wiki", "material"], mods
             # Drei neue Artikel warten auf die Eingangsprüfung – wie die Statuskachel „neu“ der Übersicht.
-            assert zahlen(kachel(d, "material")) == {"neu": 3}
-            assert kachel(d, "material")["zeilen"][0]["href"] == "/materialablage/pruefungen?status=neu#zu-pruefen"
+            assert zahlen_modul(d, "material") == {"neu": 3} and kachel(d, "material")["zeilen"] == []
+            assert erledigen(d, "material")[0]["href"] == "/materialablage/pruefungen?status=neu#zu-pruefen"
             nichts_fremdes(d, geheim_titel + intern_titel + ("/riegenkarten", "/leitstelle"))
         # „Meine PSA“ ohne Modulzugang: eine eigene Kachel, kein Bestand.
         zuordnen(t, t.art[0], t.person_id)
         mods, d = module_von(t.person)
         assert mods == ["wiki", "meine_psa"], mods
         assert kachel(d, "meine_psa")["name"] == "Meine PSA" and kachel(d, "meine_psa")["pfad"] == "/materialablage/meine-psa"
-        assert zahlen(kachel(d, "meine_psa")) == {"psa": 1, "psa_dringend": 1}  # neu (ohne Prüfung) zählt als nicht einsatzbereit
+        assert zahlen_modul(d, "meine_psa") == {"psa": 1, "psa_dringend": 1}  # neu (ohne Prüfung) zählt als nicht einsatzbereit
+        assert zahlen(kachel(d, "meine_psa")) == {"psa": 1} and erledigen(d, "meine_psa")[0]["modulname"] == "Meine PSA"
         # Zuletzt besucht: Was ein Konto nicht sieht, wird gar nicht erst gemerkt – fremder Lehrgang (404), beschränkte
         # Seite (403), fremder Artikel (404).
         assert red.get(f"/riegenkarten/{fremd['id']}").status_code == 404
@@ -239,13 +262,14 @@ def test_zahlen_materialablage_wie_uebersicht():
             assert melden(t.k["fuehrung"], t.art[2]).status_code == 201
         for c in (t.adm, t.w, t.k["pruefer"], t.k["fuehrung"], t.k["katalog"]):
             u = c.get("/api/material/start").json
-            k = kachel(c.get("/api/start").json, "material")
+            d = c.get("/api/start").json
             soll = {"ueberfaellig": u["zaehlung"]["ueberfaellig"], "neu": u["zaehlung"]["neu"],
                     "bald_faellig": u["zaehlung"]["bald_faellig"], "maengel": u["maengel_gesamt"],
                     "antraege": u["antraege_offen"]}
-            assert zahlen(k) == {a: n for a, n in soll.items() if n}, (zahlen(k), soll)
-            assert zahlen(k)["ueberfaellig"] == 1 and zahlen(k)["bald_faellig"] == 1 and zahlen(k)["maengel"] == 1
-            z = {x["art"]: x for x in k["zeilen"]}
+            z = zahlen_modul(d, "material")
+            assert z == {a: n for a, n in soll.items() if n}, (z, soll)
+            assert z["ueberfaellig"] == 1 and z["bald_faellig"] == 1 and z["maengel"] == 1
+            z = zeilen_modul(d, "material")
             assert z["ueberfaellig"]["href"] == "/materialablage/pruefungen?status=ueberfaellig#zu-pruefen"
             assert z["bald_faellig"]["href"] == "/materialablage/pruefungen?status=bald_faellig#zu-pruefen"
             assert z["bald_faellig"]["tage"] == u["schwelle_tage"] and z["maengel"]["href"] == "/materialablage"
@@ -256,8 +280,9 @@ def test_zahlen_materialablage_wie_uebersicht():
         assert "gesamt = anzahl_offen()" in lies("app/material/services/mangel.py")
         # Ohne Bestand (Mitglied ohne Freigabe) die eigene PSA.
         zuordnen(t, t.art[0], t.mitglied_id)
-        k = kachel(t.mitglied.get("/api/start").json, "material")
-        assert zahlen(k) == {"psa": 1, "psa_dringend": 1} and k["zeilen"][0]["href"] == "/materialablage/meine-psa"
+        d = t.mitglied.get("/api/start").json
+        assert zahlen_modul(d, "material") == {"psa": 1, "psa_dringend": 1}
+        assert kachel(d, "material")["zeilen"][0]["href"] == "/materialablage/meine-psa"
     print("Zahlen der Materialablage wie die Übersicht bestanden.")
 
 
@@ -408,13 +433,14 @@ def test_abschnitte_und_suche():
         # Besuche im Lesemodus zählen für „Zuletzt besucht“.
         assert t.person.get(f"/api/public/pages/{kinder[1]['slug']}").status_code == 200
         assert [e["titel"] for e in t.person.get("/api/start").json["zuletzt"]] == ["Platzhalter Kind 1"]
-        # Suchfeld der Startseite: GET-Formular zur Strömipedia mit „suche“; wiki.js und public.js lesen den Parameter.
+        # Suchfeld der Startseite: GET-Formular zur Strömipedia mit „suche“; wiki.js und public.js lesen den Parameter und
+        # zeigen seit dem 04.12.2026 gleich die Trefferseite (tests/test_wiki_trefferseite.py).
         html = mitglied.get("/").get_data(as_text=True)
         assert re.search(r'<form class="start-suche" action="/stroemipedia" method="get" role="search">\s*<input type="search" '
                          r'name="suche"', html), html
         for datei in ("app/static/js/wiki.js", "app/static/js/public.js"):
             js = lies(datei)
-            assert 'new URLSearchParams(location.search).get("suche")' in js and 'searchInput.dispatchEvent(new Event("input"))' in js
+            assert 'new URLSearchParams(location.search).get("suche")' in js and "MD.trefferseite(content, {" in js
         # Den leisen Abruf eingebundener Abschnitte gibt es seit ihrem Ausbau (13.11.2026) nicht mehr.
         assert "leise=1" not in lies("app/static/js/public.js")
         # Übersicht der Strömipedia: Karten statt Liste, volle Breite (Klasse uebersicht).
@@ -424,14 +450,148 @@ def test_abschnitte_und_suche():
     print("Abschnitte und Suche bestanden.")
 
 
+# --- 7. Zu erledigen, Beschreibungen -----------------------------------------------------------------------------------
+
+def test_zu_erledigen():
+    from app import module, start
+    with tempfile.TemporaryDirectory() as tmp:
+        t = aufbau(tmp)
+        adm, app = t.adm, t.app
+        heute = datetime.now(timezone.utc).date()
+        # Materialablage: ein Artikel überfällig, einer bald fällig, einer mit gemeldetem Mangel.
+        zustand(app, t.art[0], last_inspected_on=(heute - timedelta(days=400)).isoformat(),
+                next_due_on=(heute - timedelta(days=5)).isoformat())
+        zustand(app, t.art[1], last_inspected_on=(heute - timedelta(days=350)).isoformat(),
+                next_due_on=(heute + timedelta(days=10)).isoformat())
+        with post_mangel():
+            assert melden(t.k["fuehrung"], t.art[2]).status_code == 201
+        # Leitstelle: eine offene Kontoanfrage. Riegenkarten: ein laufender Lehrgang, zwei Teilnehmende, eine Leistung –
+        # einer mangelhaft (offener Mangel), einer ohne Abnahme.
+        sql(app, "INSERT INTO users (email, password_hash, name, active, status, created_at) VALUES "
+                 "('anfrage@example.org', 'x', 'Anfrage Platzhalter', 0, 'pending', '2026-11-01T10:00:00+00:00')")
+        lg = lehrgang(adm, "Platzhalter Lehrgang Erledigen")
+        r = adm.post(f"/api/pruefungen/lehrgaenge/{lg['id']}/leistungen", json={"bezeichnung": "Platzhalter Leistung"})
+        assert r.status_code == 201, r.get_json()
+        pl = r.json["leistung"]["id"]
+        tn = []
+        for name in ("Platzhalter Eins", "Platzhalter Zwei"):
+            r = adm.post(f"/api/pruefungen/lehrgaenge/{lg['id']}/teilnehmer", json={"name": name, "vorname": "P"})
+            assert r.status_code == 201, r.get_json()
+            tn.append(r.json["teilnehmer"]["id"])
+        r = adm.post(f"/api/pruefungen/teilnehmer/{tn[0]}/leistungen/{pl}/versuche",
+                     json={"ergebnis": "mangelhaft", "kommentar": "Platzhalter", "nachpruefung": False})
+        assert r.status_code == 201, r.get_json()
+        seite(adm, "Platzhalter Seite Erledigen")
+        d = adm.get("/api/start").json
+        offen = d["zu_erledigen"]
+        arten = [z["art"] for z in offen]
+        # Nach Dringlichkeit (start.ZU_ERLEDIGEN), die dringenden zuerst und markiert.
+        assert {"ueberfaellig", "maengel", "lehrgang_maengel", "bald_faellig", "anfragen", "leistungen_offen"} <= set(arten), arten
+        assert arten == sorted(arten, key=start.ZU_ERLEDIGEN.index) and arten[0] == "ueberfaellig", arten
+        assert [z["dringend"] for z in offen] == sorted((z["dringend"] for z in offen), reverse=True)
+        assert {z["art"] for z in offen if z["dringend"]} == {"ueberfaellig", "maengel", "lehrgang_maengel"}
+        z = {x["art"]: x for x in offen}
+        assert (z["lehrgang_maengel"]["zahl"], z["leistungen_offen"]["zahl"]) == (1, 1)
+        assert z["lehrgang_maengel"]["href"] == f"/riegenkarten/{lg['id']}#maengel"
+        assert z["ueberfaellig"]["modul"] == "material" and z["ueberfaellig"]["modulname"] == "Materialablage"
+        assert z["anfragen"]["modulname"] == "Leitstelle" and z["bald_faellig"]["tage"]
+        # Keine Zeile doppelt: was unter „Zu erledigen“ steht, fehlt in der Kachel; Bestandszahlen bleiben dort.
+        for k in d["kacheln"]:
+            assert not {x["art"] for x in k["zeilen"]} & set(start.ZU_ERLEDIGEN), k
+        assert len({(x["modul"], x["art"]) for x in offen}) == len(offen)
+        assert zahlen(kachel(d, "pruefungen")) == {"laufend": 1} and zahlen(kachel(d, "wiki")) == {"seiten": 1}
+        assert kachel(d, "material")["zeilen"] == [] and kachel(d, "verwaltung")["zeilen"] == []
+        # Beschreibung je Modul aus einer Stelle (module.BESCHREIBUNG), höchstens 60 Zeichen.
+        for k in d["kacheln"]:
+            assert k["beschreibung"] == module.BESCHREIBUNG[k["modul"]], k
+        assert set(module.BESCHREIBUNG) == set(module.NAME) | {"meine_psa"}
+        assert all(0 < len(b) <= 60 for b in module.BESCHREIBUNG.values()), module.BESCHREIBUNG
+        # „Meine PSA“: „nicht einsatzbereit“ unter „Zu erledigen“ mit dem Namen der Kachel, „zugeordnet“ bleibt dort.
+        zuordnen(t, t.art[0], t.person_id)
+        d = t.person.get("/api/start").json
+        assert d["zu_erledigen"] == [{"art": "psa_dringend", "zahl": 1, "href": "/materialablage/meine-psa",
+                                      "modul": "meine_psa", "modulname": "Meine PSA", "dringend": True}]
+        assert zahlen(kachel(d, "meine_psa")) == {"psa": 1}
+        # Nichts zu tun: leere Liste (die Seite zeigt den ruhigen Satz).
+        _, d = module_von(neues_konto(app, "ruhig@example.org", name="Ruhig Platzhalter", rechte={"wiki": 1})[0])
+        assert d["zu_erledigen"] == [] and zahlen(kachel(d, "wiki")) == {"seiten": 1}
+        js = lies("app/static/js/start.js")
+        assert "Gerade ist nichts zu erledigen." in js and "<h2 id=\"start-erledigen-titel\">Zu erledigen</h2>" in js
+        assert "DRINGEND" not in js and "z.dringend" in js
+    print("Zu erledigen bestanden.")
+
+
+# --- 8. Seite nicht gefunden ------------------------------------------------------------------------------------------
+
+def test_fehlerseite_404():
+    with tempfile.TemporaryDirectory() as tmp:
+        t = aufbau(tmp)
+        adm, app = t.adm, t.app
+        anon = app.test_client()
+        offen = seite(adm, "Platzhalter Offen Fehler")
+        assert adm.put(f"/api/wiki/pages/{offen['id']}/share", json={"is_public": True}).status_code == 200
+        intern = seite(adm, "Platzhalter Intern Fehler")
+        u, uid = neues_konto(app, "fehler@example.org", name="Fehler Platzhalter", rechte={"wiki": 1, "karte": 1})
+        assert u.get(f"/api/wiki/pages/{intern['slug']}").status_code == 200
+        alben = [album(adm, f"Platzhalter Album Fehler {n}") for n in range(6)]
+        for a in alben:
+            assert u.get(f"/api/albums/{a['id']}").status_code == 200
+
+        def teile(html):
+            return ('name="suche"' in html, "Zuletzt besucht" in html,
+                    re.findall(r'<span class="start-titel" title="([^"]*)">', html))
+        # Ohne Anmeldung wie bisher: weder Suchfeld noch Liste.
+        r = anon.get("/gibt-es-nicht")
+        assert r.status_code == 404 and teile(r.get_data(as_text=True)) == (False, False, [])
+        # Angemeldet mit Stufe: Suchfeld zur Strömipedia und die zuletzt besuchten Ziele, höchstens fünf, neueste zuerst.
+        r = u.get("/gibt-es-nicht")
+        html = r.get_data(as_text=True)
+        suche, liste, titel = teile(html)
+        assert r.status_code == 404 and suche and liste, html[-1500:]
+        # (Alle Besuche in derselben Sekunde – die Reihenfolge prüft test_zuletzt_besucht, hier nur Menge und Grenze.)
+        assert len(titel) == 5 and set(titel) <= {"Platzhalter Intern Fehler"} | {a["title"] for a in alben}, titel
+        assert re.search(r'<form class="start-suche fehler-suche" action="/stroemipedia" method="get" role="search">', html)
+        assert f'href="/ankerplaetze#album={alben[0]["id"]}"' in html and '<a href="/">Zur Startseite</a>' in html
+        # Auch die 404 der Module (eigene Fehlerseite der Materialablage) – dieselbe Vorlage.
+        u2, uid2 = neues_konto(app, "fehler2@example.org", name="Fehler Zwei", rechte={"wiki": 1, "material": 1})
+        assert u2.get(f"/api/wiki/pages/{intern['slug']}").status_code == 200
+        r = u2.get("/materialablage/artikel/999999")
+        assert r.status_code == 404 and teile(r.get_data(as_text=True)) == (True, True, ["Platzhalter Intern Fehler"])
+        # Nur 404: andere Fehler (403) bleiben schlicht; in einer Übung keine echten Daten.
+        r = u.get("/leitstelle")
+        assert r.status_code == 403 and teile(r.get_data(as_text=True))[:2] == (False, False)
+        assert "Zuletzt besucht" not in u.get("/gibt-es-nicht?uebung=grund").get_data(as_text=True)
+        # Ohne Stufe in der Strömipedia (Lesemodus): Suchfeld bleibt, aus der Strömipedia nur Freigegebenes.
+        lese, _ = neues_konto(app, "lesefehler@example.org", name="Lese Platzhalter", stufe=0)
+        assert lese.get(f"/api/public/pages/{offen['slug']}").status_code == 200
+        sql(app, "INSERT INTO wiki_views (user_id, page_id, seen_at) SELECT id, ?, ? FROM users WHERE email = ?",
+            (intern["id"], db_jetzt(), "lesefehler@example.org"))
+        suche, liste, titel = teile(lese.get("/gibt-es-nicht").get_data(as_text=True))
+        assert suche and liste and titel == ["Platzhalter Offen Fehler"], titel
+        # Rechte von jetzt: Wird die Seite beschränkt, fällt sie weg – ohne Ziele keine Liste, das Suchfeld bleibt.
+        assert adm.put(f"/api/wiki/pages/{intern['id']}/restrict", json={"read_restricted": True}).status_code == 200
+        assert teile(u2.get("/materialablage/artikel/999999").get_data(as_text=True)) == (True, False, [])
+        # Ohne Bereich (Konto nicht mehr aktiv bei offener Sitzung): nichts.
+        sql(app, "UPDATE users SET status = 'gesperrt' WHERE id = ?", (t.person2_id,))
+        assert teile(t.person2.get("/gibt-es-nicht").get_data(as_text=True)) == (False, False, [])
+        assert uid and uid2
+    print("Seite nicht gefunden bestanden.")
+
+
+def db_jetzt():
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
 def test_oberflaeche_texte_und_muster():
     """start.js: Texte aus Eingaben nur über esc, Zahlen über Number; Knöpfe und Muster der Designsprache."""
     js = lies("app/static/js/start.js")
     for stelle in ("esc(k.name)", "esc(k.pfad)", "esc(z.href)", "esc(e.titel)", "esc(e.zusatz)", "esc(e.modulname)",
-                   "esc(e.href)", "esc(s.title)", "esc(s.slug)", "esc(k.ruhig)", "Number(z.zahl)"):
+                   "esc(e.href)", "esc(s.title)", "esc(s.slug)", "esc(k.beschreibung)", "esc(z.modulname)",
+                   "Number(z.zahl)"):
         assert stelle in js, stelle
     # Kein Feld aus der Antwort steht roh in einer Einsetzung ${…} – nur über esc(…) bzw. Number(…).
-    roh = re.findall(r"\$\{\s*[a-z]\.(?:titel|title|name|href|zusatz|ruhig|modulname|slug|pfad|icon|zahl|tage|modul)\s*\}", js)
+    roh = re.findall(r"\$\{\s*[a-z]\.(?:titel|title|name|href|zusatz|beschreibung|modulname|slug|pfad|icon|zahl|tage|modul)\s*\}",
+                     js)
     assert not roh, roh
     html = lies("app/templates/start.html")
     assert 'class="btn secondary" type="submit">Suchen</button>' in html and 'class="btn"' not in html
@@ -450,7 +610,11 @@ def test_oberflaeche_texte_und_muster():
     # Suchtreffer der Strömipedia am Finger 44 px – das Suchfeld der Startseite führt am Telefon direkt dorthin.
     assert ".search-results a { line-height: 44px; }" in css
     touch = teil[teil.index("@media (pointer: coarse)"):]
-    assert ".start-zeile { align-items: center; min-height: 44px; }" in touch
+    assert ".start-zeile { align-items: center; min-height: 44px; }" in touch and ".start-module a { min-height: 44px; }" in touch
+    # Listen einzeilig mit „…“ (F10), Modul und Zeit bleiben ganz sichtbar.
+    assert ".start-titel { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }" in teil
+    assert ".start-meta { flex: none; white-space: nowrap; }" in teil
+    assert 'title="${esc(e.titel + (e.zusatz ? " · " + e.zusatz : ""))}"' in js
     for hover in re.findall(r"[^{}]*:hover[^{]*\{", re.sub(r"@media \(hover: hover\) and \(pointer: fine\) \{[^@]*?\}\s*\}", "", teil)):
         raise AssertionError(f":hover außerhalb von (hover: hover): {hover}")
     print("Texte und Muster bestanden.")
@@ -463,4 +627,6 @@ if __name__ == "__main__":
     test_zuletzt_besucht()
     test_neu_seit_besuch()
     test_abschnitte_und_suche()
+    test_zu_erledigen()
+    test_fehlerseite_404()
     test_oberflaeche_texte_und_muster()

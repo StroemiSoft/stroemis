@@ -1,16 +1,19 @@
 /* Startseite über alle Module (Wunsch vom 02.11.2026; Server: app/start.py, Vorlage start.html).
    Holt alles aus GET /api/start – der Server liefert nur Module, Zahlen, Titel und Links, die das Konto sehen darf – und
-   zeichnet: je Modul eine Kachel (Zeilen mit Zahl über 0, jede ein Link auf die passende Ansicht; sonst ein ruhiger Satz),
-   darunter „Zuletzt besucht“ und „Neu und geändert“ über die Module und die obersten Abschnitte der Strömipedia als
-   Karten. Danach merkt POST /api/start/besuch den Besuch – der Vergleichspunkt für „seit deinem letzten Besuch“.
+   zeichnet: oben „Zu erledigen“ (die Zeilen aller Module, die Handeln verlangen, nach Dringlichkeit, je mit ihrem Modul –
+   sonst ein ruhiger Satz; Critique vom 04.12.2026, F2), darunter je Modul mit weiteren Zahlen eine Kachel (jede Zeile ein
+   Link auf die passende Ansicht, unter dem Kopf die Beschreibung des Moduls), die übrigen Module kompakt als Link mit
+   Beschreibung (F4), dann „Zuletzt besucht“ und „Neu und geändert“ über die Module (lange Titel einzeilig mit „…“, F10) und
+   die obersten Abschnitte der Strömipedia als Karten. Danach merkt POST /api/start/besuch den Besuch – der Vergleichspunkt für „seit deinem letzten Besuch“.
    Alle Texte aus Eingaben (Titel, Namen) gehen durch esc. */
 (function () {
   const { esc, api } = S;
   const ziel = document.getElementById("start-inhalt");
   if (!ziel) return;
 
-  /* Die Wörter zu den Zeilen der Kacheln: [Einzahl, Mehrzahl] hinter der Zahl; dringend färbt die Zahl zusätzlich (das Wort
-     sagt es schon). Arten wie in app/start.py. */
+  /* Die Wörter zu den Zeilen: [Einzahl, Mehrzahl] hinter der Zahl. Arten wie in app/start.py; was dort in ZU_ERLEDIGEN
+     steht, erscheint nur unter „Zu erledigen“ (mit dem Modul darunter) – darum ohne „davon“ und mit „Artikel“, wo die Kachel
+     es vorher sagte. „dringend“ (vom Server) färbt die Zahl zusätzlich, das Wort sagt es schon. */
   const SEIT = " seit deinem letzten Besuch";
   const ZEILE = {
     seiten: ["Seite", "Seiten"],
@@ -22,28 +25,44 @@
     laufend: ["laufender Lehrgang", "laufende Lehrgänge"],
     leistungen_offen: ["Leistung noch nicht abgenommen", "Leistungen noch nicht abgenommen"],
     lehrgang_maengel: ["offener Mangel", "offene Mängel"],
-    ueberfaellig: ["überfällig", "überfällig"],
-    neu: ["neu (Eingangsprüfung)", "neu (Eingangsprüfung)"],
-    bald_faellig: ["bald fällig", "bald fällig"],
+    ueberfaellig: ["Artikel überfällig", "Artikel überfällig"],
+    neu: ["Artikel neu (Eingangsprüfung)", "Artikel neu (Eingangsprüfung)"],
+    bald_faellig: ["Artikel bald fällig", "Artikel bald fällig"],
     maengel: ["gemeldeter Mangel", "gemeldete Mängel"],
     antraege: ["offener Änderungsantrag", "offene Änderungsanträge"],
     psa: ["Artikel dir zugeordnet", "Artikel dir zugeordnet"],
-    psa_dringend: ["davon nicht einsatzbereit", "davon nicht einsatzbereit"],
+    psa_dringend: ["Artikel deiner PSA nicht einsatzbereit", "Artikel deiner PSA nicht einsatzbereit"],
     anfragen: ["offene Kontoanfrage", "offene Kontoanfragen"],
   };
-  const DRINGEND = new Set(["ueberfaellig", "maengel", "lehrgang_maengel", "psa_dringend"]);
 
   function zeileHtml(z) {
     const w = ZEILE[z.art] || ["", ""];
     const wort = (z.zahl === 1 ? w[0] : w[1]) + (z.art === "bald_faellig" && z.tage != null ? ` (${Number(z.tage)} Tage)` : "");
-    return `<li><a class="start-zeile${DRINGEND.has(z.art) ? " dringend" : ""}" href="${esc(z.href)}"><strong>${Number(z.zahl)}</strong>
-      <span>${esc(wort)}</span></a></li>`;
+    const modul = z.modulname ? `<span class="start-modul">${esc(z.modulname)}</span>` : "";
+    return `<li><a class="start-zeile${z.dringend ? " dringend" : ""}" href="${esc(z.href)}"><strong>${Number(z.zahl)}</strong>
+      <span>${esc(wort)}${modul}</span></a></li>`;
+  }
+
+  /* „Zu erledigen“: eine Liste über alle Module in der Reihenfolge des Servers (dringendes zuerst). Nichts zu tun: ein
+     ruhiger Satz statt des Abschnitts. */
+  function erledigenHtml(zeilen) {
+    if (!zeilen.length) return `<p class="start-ruhig start-erledigt">Gerade ist nichts zu erledigen.</p>`;
+    return `<section class="start-erledigen" aria-labelledby="start-erledigen-titel"><h2 id="start-erledigen-titel">Zu erledigen</h2>
+      <ul class="start-zeilen">${zeilen.map(zeileHtml).join("")}</ul></section>`;
   }
 
   function kachelHtml(k) {
     const id = `start-k-${esc(k.modul)}`;
     return `<section class="start-kachel" aria-labelledby="${id}"><h2 id="${id}"><a href="${esc(k.pfad)}">${esc(k.name)}</a></h2>
-      ${k.zeilen.length ? `<ul class="start-zeilen">${k.zeilen.map(zeileHtml).join("")}</ul>` : `<p class="start-ruhig">${esc(k.ruhig)}</p>`}</section>`;
+      <p class="start-beschreibung">${esc(k.beschreibung)}</p>
+      <ul class="start-zeilen">${k.zeilen.map(zeileHtml).join("")}</ul></section>`;
+  }
+
+  /* Module ohne weitere Zahlen: kompakt, der Name als Link und darunter, was das Modul ist. */
+  function moduleHtml(liste) {
+    if (!liste.length) return "";
+    return `<ul class="start-module" aria-label="Module">${liste.map((k) => `<li><a href="${esc(k.pfad)}">
+      <span class="start-modulname">${esc(k.name)}</span><span class="start-beschreibung">${esc(k.beschreibung)}</span></a></li>`).join("")}</ul>`;
   }
 
   /* Zeitangabe der Listen: heute die Uhrzeit, gestern „gestern“, sonst Tag und Monat (Jahr nur, wenn es nicht dieses ist);
@@ -62,7 +81,8 @@
   }
 
   function listeHtml(titel, id, eintraege, leer) {
-    const zeilen = eintraege.map((e) => `<li><a href="${esc(e.href)}"><span class="start-titel">${esc(e.titel)}${e.zusatz
+    // Einzeilig: ein langer Titel endet mit „…“ (CSS), der volle Titel steht im title; Modul und Zeit bleiben sichtbar.
+    const zeilen = eintraege.map((e) => `<li><a href="${esc(e.href)}"><span class="start-titel" title="${esc(e.titel + (e.zusatz ? " · " + e.zusatz : ""))}">${esc(e.titel)}${e.zusatz
       ? `<span class="start-zusatz"> · ${esc(e.zusatz)}</span>` : ""}</span>
       <span class="start-meta">${esc(e.modulname)} · ${e.neu ? "neu · " : ""}${wann(e.zeit)}</span></a></li>`).join("");
     return `<section class="section start-liste" aria-labelledby="${id}"><h2 id="${id}">${titel}</h2>
@@ -90,7 +110,10 @@
       ziel.innerHTML = `<p class="notice" role="alert">Die Startseite ließ sich nicht laden: ${esc(e.message)} Lade die Seite neu, um es noch einmal zu versuchen.</p>`;
       return;
     }
-    ziel.innerHTML = `<div class="start-kacheln" data-anzahl="${d.kacheln.length}">${d.kacheln.map(kachelHtml).join("")}</div>
+    const mitZahlen = d.kacheln.filter((k) => k.zeilen.length);
+    ziel.innerHTML = `${erledigenHtml(d.zu_erledigen)}
+      ${mitZahlen.length ? `<div class="start-kacheln" data-anzahl="${mitZahlen.length}">${mitZahlen.map(kachelHtml).join("")}</div>` : ""}
+      ${moduleHtml(d.kacheln.filter((k) => !k.zeilen.length))}
       <div class="start-listen">
         ${listeHtml("Zuletzt besucht", "start-zuletzt", d.zuletzt, ["Noch nichts besucht", "Was du öffnest, steht hier zum schnellen Wiederfinden."])}
         ${listeHtml("Neu und geändert", "start-neu", d.neu, ["Nichts Neues", "Hier steht, was zuletzt angelegt oder geändert wurde."])}

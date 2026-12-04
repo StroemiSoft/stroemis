@@ -794,6 +794,8 @@ def create_app():
                 "wiki_lesemodus": auth.wiki_lesemodus(),
                 # Hat das Konto die Startseite (app/start.py)? Für den Weg zurück auf den Fehlerseiten.
                 "startseite": start.zugang() if auth.current_user() else False,
+                # „Zuletzt besucht“ auf „Seite nicht gefunden“ (Critique 04.12.2026, F8) – erst error.html ruft es, bei 404.
+                "fehler_vorschlaege": start.fehler_vorschlaege,
                 "material_zugang": material_zugang(),
                 # Sichtbare Modulnamen und Seitenadressen (app/module.py) für Reiter, Titel und Links.
                 "modul": {"name": module.NAME, "pfad": module.PFAD},

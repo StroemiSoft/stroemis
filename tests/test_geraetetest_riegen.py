@@ -85,8 +85,10 @@ def test_w1_w2_voraussetzung_setzen():
     assert 'const NICHT_GESPEICHERT = "Nicht gespeichert – keine Verbindung.";' in rk
     assert "const schreibFehler = (e) => (e && e.status === 0 ? Object.assign(new Error(NICHT_GESPEICHERT), { status: 0 }) : e);" in rk
     vs = abschnitt(rk, "async function voraussetzungSetzen(cb) {", "async function verlaufDialog(")
-    assert 'zeigen("Wird gespeichert …");' in vs
-    assert 'setTimeout(() => zeigen("Noch nicht gespeichert – keine Antwort vom Server"), 10000);' in vs
+    # Seit dem Audit vom 04.12.2026 (F12) zeigt die schmale Zelle der Tabelle den Stand kurz, voll in title und Live-Region.
+    assert 'zeigen("Wird gespeichert …", "…");' in vs
+    assert 'setTimeout(() => { zeigen("Noch nicht gespeichert – keine Antwort vom Server", "wartet");' in vs
+    assert "if (ansage) ansage.textContent = text;" in vs
     assert "cb.checked = !erfuellt;" in vs and "S.fehlschlag(cb, schreibFehler(e));" in vs and "clearTimeout(langsam);" in vs
     assert 'toast(`Gespeichert – ${tn ? `${tnName(tn)}: ` : ""}„${v ? v.bezeichnung : "Voraussetzung"}“ ${erfuellt ? "erfüllt" : "nicht erfüllt"}`);' in vs
     assert "if (neu && hatteFokus) neu.focus({ preventScroll: true });" in vs
