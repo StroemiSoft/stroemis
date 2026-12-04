@@ -206,8 +206,9 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
     z.fassungen.push({ id: z.naechste++, page_id: p.id, title: p.title, content: p.content, format: "markdown", user_id: ICH,
                        created_at: p.updated_at, sitzung: sitzung || "" });
   }
-  // search(): jedes Wort in Titel oder Inhalt, Treffer im Titel zuerst, Ausschnitt um den ersten Treffer im Text.
-  function suche(z, q) {
+  // search(): jedes Wort in Titel oder Inhalt, Treffer im Titel zuerst, Ausschnitt um den ersten Treffer im Text; gesamt und
+  // alle=1 (Trefferseite, 04.12.2026) wie dort.
+  function suche(z, q, alle) {
     const begriff = String(q || "").trim();
     if (begriff.length < 2) return { results: [] };
     const terms = begriff.split(/\s+/).filter(Boolean).slice(0, 6);
@@ -226,7 +227,7 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
       } else if (text) snippet = text.slice(0, 160) + (text.length > 160 ? "…" : "");
       return { id: p.id, title: p.title, slug: p.slug, snippet, terms };
     });
-    return { results: results.slice(0, 30), terms };
+    return { results: results.slice(0, alle ? 100 : 30), terms, gesamt: results.length, mehr: false };
   }
   function kommentarJson(z, c) {
     const p = z.seiten.find((x) => x.id === c.page_id) || {};
@@ -248,7 +249,7 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
       seen: z.gesehen.filter((g) => seite(z, g.page_id)).map((g) => Object.assign(kurz(seite(z, g.page_id)), { seen_at: g.seen_at })),
       changed: lebende(z).slice().sort((a, c) => String(c.updated_at).localeCompare(String(a.updated_at))).slice(0, 8)
         .map((p) => Object.assign(kurz(p), { updated_at: p.updated_at, updated_by_name: name(p.updated_by) })) })],
-    ["GET", "/api/wiki/search", (m, b, z, url) => suche(z, url.searchParams.get("q"))],
+    ["GET", "/api/wiki/search", (m, b, z, url) => suche(z, url.searchParams.get("q"), url.searchParams.get("alle") === "1")],
     ["GET", "/api/wiki/templates", (m, b, z) => ({ pages: lebende(z).filter((p) => p.is_template).map(kurz) })],
     ["GET", "/api/wiki/users", () => ({ users: PERSONEN.map((u) => ({ id: u.id, name: u.name, gliederung: u.gliederung })) })],
     ["GET", "/api/wiki/favorites", (m, b, z) => ({ pages: z.favoriten.map((id) => seite(z, id)).filter(Boolean).map(kurz) })],

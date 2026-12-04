@@ -433,13 +433,14 @@ def test_abschnitte_und_suche():
         # Besuche im Lesemodus zählen für „Zuletzt besucht“.
         assert t.person.get(f"/api/public/pages/{kinder[1]['slug']}").status_code == 200
         assert [e["titel"] for e in t.person.get("/api/start").json["zuletzt"]] == ["Platzhalter Kind 1"]
-        # Suchfeld der Startseite: GET-Formular zur Strömipedia mit „suche“; wiki.js und public.js lesen den Parameter.
+        # Suchfeld der Startseite: GET-Formular zur Strömipedia mit „suche“; wiki.js und public.js lesen den Parameter und
+        # zeigen seit dem 04.12.2026 gleich die Trefferseite (tests/test_wiki_trefferseite.py).
         html = mitglied.get("/").get_data(as_text=True)
         assert re.search(r'<form class="start-suche" action="/stroemipedia" method="get" role="search">\s*<input type="search" '
                          r'name="suche"', html), html
         for datei in ("app/static/js/wiki.js", "app/static/js/public.js"):
             js = lies(datei)
-            assert 'new URLSearchParams(location.search).get("suche")' in js and 'searchInput.dispatchEvent(new Event("input"))' in js
+            assert 'new URLSearchParams(location.search).get("suche")' in js and "MD.trefferseite(content, {" in js
         # Den leisen Abruf eingebundener Abschnitte gibt es seit ihrem Ausbau (13.11.2026) nicht mehr.
         assert "leise=1" not in lies("app/static/js/public.js")
         # Übersicht der Strömipedia: Karten statt Liste, volle Breite (Klasse uebersicht).

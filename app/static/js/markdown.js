@@ -967,15 +967,19 @@ window.MD = (function () {
      Inhalt (Wunsch vom 02.11.2026, „wie bei der Materialablage“), für die Strömipedia (wiki.js, /api/wiki/search) wie
      für den Lesemodus (public.js, /api/public/search; Nutzer am 02.11.2026: „ja“). Deshalb hier und nicht in common.js:
      markdown.js laden alle Leser, auch public.html. Der Leser gibt mit, woher die Treffer kommen (suchen(q) → [{slug,
-     title, snippet}]), wohin ein Treffer zeigt (adresse(slug)), wie er ihn öffnet (oeffnen(href)) und wie er Fehler
-     meldet (fehler(text)). Gesucht wird ab zwei Zeichen, 250 ms nach dem letzten Tippen; Enter öffnet den ersten Treffer
-     (ist die Suche noch unterwegs, nach ihrer Antwort), ↓/↑ wandern durch die Liste, Esc führt zurück ins Feld.
+     title, snippet}]), wohin ein Treffer zeigt (adresse(slug)), wie er ihn öffnet (oeffnen(href)), wie er die
+     Trefferseite zeigt (alleZeigen(q), Adresse alleAdresse(q)) und wie er Fehler meldet (fehler(text)). Gesucht wird ab
+     zwei Zeichen, 250 ms nach dem letzten Tippen; unter den Vorschlägen steht „Alle Treffer zeigen“. Enter öffnet die
+     Trefferseite im Inhalt (Befund F1 der Critique vom 04.12.2026, Entscheidung „Trefferseite im Inhalt“ – bis dahin
+     öffnete Enter den ersten Treffer), ↓/↑ wandern durch die Liste, Esc führt zurück ins Feld.
      „schwebend“ (Suchzeile): Die Liste liegt über dem Text, reicht höchstens bis zur Unterkante des sichtbaren Bereichs
      und schließt mit Esc, Tippen daneben, Zurück (S.klassenVerlauf an der Zeile, wo common.js geladen ist) und beim
      Öffnen eines Treffers; Antippen des Felds zeigt die Treffer zum stehenden Begriff wieder. */
-  function sucheVerdrahten(feld, liste, { zeile = null, suchen: holen, adresse, oeffnen: seiteOeffnen, fehler = () => {} } = {}) {
+  function sucheVerdrahten(feld, liste, { zeile = null, suchen: holen, adresse, oeffnen: seiteOeffnen, alleZeigen, alleAdresse,
+    fehler = () => {} } = {}) {
     if (!feld || !liste) return null;
     let lauf = null, stand = "";              // stand: der Begriff, zu dem die Liste gerade gehört
+    let runde = 0;                            // zählt Anfragen – Enter macht eine Antwort, die noch unterwegs ist, ungültig
     const offen = () => !liste.classList.contains("hidden");
     const hoeheBegrenzen = () => {
       if (!zeile || !offen()) return;
@@ -991,11 +995,13 @@ window.MD = (function () {
     };
     const leeren = () => { stand = ""; liste.innerHTML = ""; zeigen(false); };
     async function suchen(q) {
+      const nr = ++runde;
       const treffer = await holen(q);
-      if (feld.value.trim() !== q) return false;     // inzwischen weitergetippt oder geleert
+      if (nr !== runde || feld.value.trim() !== q) return false;     // inzwischen weitergetippt, geleert oder Enter
       stand = q;
       liste.innerHTML = treffer.length
         ? treffer.map((r) => `<li><a href="${esc(adresse(r.slug))}">${esc(r.title)}</a>${r.snippet ? `<div class="snip">${esc(r.snippet)}</div>` : ""}</li>`).join("")
+          + `<li class="treffer-alle"><a href="${esc(alleAdresse(q))}" data-alle="1">Alle Treffer zeigen</a></li>`
         : '<li class="muted">Keine Treffer.</li>';
       liste.scrollTop = 0;
       zeigen(true);
@@ -1005,21 +1011,26 @@ window.MD = (function () {
       if (zeile) { zeigen(false); feld.blur(); }     // Liste und Bildschirmtastatur gehen zu, der Artikel kommt
       seiteOeffnen(a.getAttribute("href"));
     };
+    // Die Trefferseite steht im Inhalt – die Liste darüber geht zu (auch über dem Baum: sie zeigte dasselbe noch einmal);
+    // den Fokus nimmt ihre Überschrift.
+    const zurTrefferseite = (q) => {
+      clearTimeout(lauf);
+      runde++;
+      zeigen(false);
+      if (zeile) feld.blur();
+      alleZeigen(q);
+    };
     feld.addEventListener("input", () => {
       clearTimeout(lauf);
       const q = feld.value.trim();
       if (q.length < 2) { leeren(); return; }
       lauf = setTimeout(() => suchen(q).catch((e) => fehler(e.message)), 250);
     });
-    feld.addEventListener("keydown", async (e) => {
+    feld.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
         const q = feld.value.trim();
-        if (q.length < 2) return;
-        clearTimeout(lauf);
-        try { if (stand !== q && !(await suchen(q))) return; } catch (err) { fehler(err.message); return; }
-        const a = liste.querySelector("a");
-        if (a) oeffnen(a);
+        if (q.length >= 2) zurTrefferseite(q);
       } else if (e.key === "ArrowDown" && offen() && liste.querySelector("a")) {
         e.preventDefault();
         liste.querySelector("a").focus();
@@ -1032,7 +1043,8 @@ window.MD = (function () {
       const a = e.target.closest("a");
       if (!a) return;
       e.preventDefault();
-      oeffnen(a);
+      if (a.dataset.alle) zurTrefferseite(stand);
+      else oeffnen(a);
     });
     liste.addEventListener("keydown", (e) => {
       const links = [...liste.querySelectorAll("a")];
@@ -1075,10 +1087,11 @@ window.MD = (function () {
      (app.css) – --wiki-suchzeile an der .wiki-shell trägt ihre Höhe, 0, wo sie nicht steht (ab 1024 px, im Editor).
      Gemessen statt fest, damit Drehen und größere Schrift keine Lücke und keine Überdeckung lassen. Über die Grenze von
      1024 px gedreht oder gezogen: Der Begriff wandert ins Feld, das jetzt zu sehen ist (seitenfeld: das Feld über dem
-     Baum), und die Liste der Suchzeile schließt (sie hielte sonst einen Verlaufseintrag, ohne zu sehen zu sein).
-     Zurück kommt, ob die Zeile gerade steht – dorthin geht die Suche der Startseite (?suche=). */
+     Baum), und die Liste der Suchzeile schließt (sie hielte sonst einen Verlaufseintrag, ohne zu sehen zu sein). Bis
+     zum 04.12.2026 kam zurück, ob die Zeile gerade steht – dorthin ging der Begriff der Startseite (?suche=); seitdem
+     zeigt die Adresse die Trefferseite im Inhalt. */
   function suchzeileEinrichten(shell, zeile, zeilenSuche, seitenfeld) {
-    if (!zeilenSuche) return () => false;
+    if (!zeilenSuche) return;
     const hoehe = () => shell.style.setProperty("--wiki-suchzeile", zeile.getBoundingClientRect().height + "px");   // ungerundet
     if (window.ResizeObserver) new ResizeObserver(hoehe).observe(zeile, { box: "border-box" });
     hoehe();
@@ -1090,7 +1103,74 @@ window.MD = (function () {
       nach.value = von.value;
       nach.dispatchEvent(new Event("input"));
     });
-    return () => zeile.getClientRects().length > 0;
+  }
+
+  /* Suchwörter in einem Text hervorheben (Trefferseite): jedes Vorkommen, ohne Rücksicht auf Groß/klein, längere Wörter
+     zuerst (sonst träfe „Seil“ in „Seilrolle“ nur halb). Der Text wird dabei maskiert – rein kommt Klartext. */
+  function markieren(text, woerter) {
+    const s = String(text || "");
+    const w = [...new Set((woerter || []).map((t) => String(t).toLowerCase()).filter(Boolean))].sort((a, b) => b.length - a.length);
+    if (!w.length) return esc(s);
+    const re = new RegExp(w.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "gi");
+    let aus = "", i = 0;
+    for (const m of s.matchAll(re)) {
+      if (!m[0]) continue;
+      aus += `${esc(s.slice(i, m.index))}<mark>${esc(m[0])}</mark>`;
+      i = m.index + m[0].length;
+    }
+    return aus + esc(s.slice(i));
+  }
+
+  /* Trefferseite im Inhalt (Befund F1 der Critique vom 04.12.2026, Entscheidung des Nutzers „Trefferseite im Inhalt“):
+     Enter im Suchfeld oder „Alle Treffer zeigen“ unter den Vorschlägen zeigt in ziel (#wiki-content) die Überschrift mit
+     dem Suchbegriff, darunter die Zahl der Treffer als Live-Region, je Treffer Titel (Link), Pfad und Ausschnitt mit
+     hervorgehobenen Suchwörtern. Ohne Treffer ein Leerzustand mit Tipps und dem Weg zur Übersicht. Eine Logik für
+     beide Leser wie sucheVerdrahten: Der Leser gibt mit, woher die Treffer kommen (holen(q) → {results, terms, gesamt,
+     mehr}), wohin ein Treffer zeigt (adresse(slug)), die Übersicht (uebersicht), den Pfad (pfad(r) → [Titel]) und
+     Marken (marken(r) → HTML) eines Treffers, einen Satz zum Leerzustand (hinweis), wie er Links verdrahtet
+     (verdrahten(root)) und ob die Seite noch die gezeigte ist (aktuell()) – sonst bleibt eine späte Antwort liegen.
+     Die Überschrift nimmt den Fokus; die Zahl kommt nach, sobald der Server antwortet (so meldet die Live-Region sie). */
+  async function trefferseite(ziel, { q, holen, adresse, uebersicht, pfad = () => [], marken = () => "", hinweis = "",
+    verdrahten = () => {}, aktuell = () => true }) {
+    ziel.innerHTML = `<div class="wiki-head"><h1 class="treffer-kopf" tabindex="-1">Suche: „${esc(q)}“</h1></div>
+      <p class="wiki-meta treffer-zahl" role="status" aria-live="polite">${q.length < 2 ? "" : "Wird gesucht …"}</p>
+      <div class="treffer-inhalt"></div>`;
+    const kopf = ziel.querySelector(".treffer-kopf"), zahl = ziel.querySelector(".treffer-zahl");
+    const inhalt = ziel.querySelector(".treffer-inhalt");
+    kopf.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+    const zurUebersicht = `<div class="btn-row"><a class="btn secondary small" href="${esc(uebersicht)}" data-uebersicht="1">Zur Übersicht</a></div>`;
+    const leer = (titel, saetze) => {
+      inhalt.innerHTML = `<div class="leerzustand"><strong>${titel}</strong>${saetze}${zurUebersicht}</div>`;
+      verdrahten(inhalt);
+    };
+    if (q.length < 2) return leer("Suchbegriff zu kurz", "Gib mindestens zwei Zeichen ein.");
+    let d;
+    try { d = await holen(q); } catch (e) {
+      if (!aktuell()) return;
+      zahl.textContent = "";
+      return leer("Die Suche hat nicht geantwortet", `${esc(e.message)} Versuch es gleich noch einmal.`);
+    }
+    if (!aktuell()) return;
+    const treffer = d.results || [];
+    const woerter = d.terms || q.split(/\s+/);
+    const gesamt = d.gesamt ?? treffer.length;
+    if (!treffer.length) {
+      zahl.textContent = "Keine Treffer";
+      return leer(`Keine Treffer für „${esc(q)}“`, `${hinweis ? `<p>${hinweis}</p>` : ""}<ul class="treffer-tipps">
+        <li>Prüfe die Schreibweise oder versuche ein anderes Wort.</li>
+        <li>Suche mit weniger Wörtern – eine Seite muss alle Wörter enthalten.</li>
+        <li>Ein Wortteil genügt: „Seil“ findet auch „Seilrolle“.</li></ul>`);
+    }
+    zahl.textContent = `${d.mehr ? "Mindestens " : ""}${gesamt} Treffer`;
+    inhalt.innerHTML = `<ol class="trefferliste">${treffer.map((r) => {
+      const weg = pfad(r) || [];
+      return `<li><a class="treffer-titel" href="${esc(adresse(r.slug))}">${markieren(r.title, woerter)}</a>${marken(r)}
+        ${weg.length ? `<div class="treffer-pfad"><span class="nur-vorlesen">Liegt unter </span>${weg.map(esc).join(" / ")}</div>` : ""}
+        ${r.snippet ? `<p class="treffer-auszug">${markieren(r.snippet, woerter)}</p>` : ""}</li>`;
+    }).join("")}</ol>${gesamt > treffer.length
+      ? `<p class="help">Hier stehen die ersten ${treffer.length}. Mit weiteren Wörtern wird die Suche genauer.</p>` : ""}`;
+    verdrahten(inhalt);
   }
 
   /* Titel einer einklappbaren Box ohne Überschriftszeichen. Steht der Titel im Editor als Überschrift (etwa weil
@@ -1105,7 +1185,7 @@ window.MD = (function () {
   }
 
   return { render, bildmasse, reinigen, entziffern, klappTitel, buildToc, tocHtml, enhance, scrollToHash, tocScrollspy, istInhaltsbild, istInhaltsmedium,
-           sucheVerdrahten, suchzeileEinrichten,
+           sucheVerdrahten, suchzeileEinrichten, trefferseite, markieren,
            CALLOUTS, CALLOUT_FARBEN, ALIGNS, MARKERS, COLOR_NAMES, VIDEO_RE, AUDIO_RE, esc, allEmojis,
            fenceMask, imageWidth, embedMasse, istBaustein, bausteinElement, bausteinMasse,
            widgetRules, htmlMarksToSyntax, wrapMark, UMBRUCH };
