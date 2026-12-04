@@ -27,7 +27,10 @@
     {# Alben anlegen ab Redakteur (Stufe Redakteur, 01.11.2026) – ein Mitglied sieht die Spots. #}
     {% if rechte.karte >= stufe.redakteur %}<button class="btn" id="btn-new-album"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Album<span class="k-anlegen"> anlegen</span></span></button>{% endif %}
   </div>
-  <div id="map"></div>
+  {# Name und Tastaturhinweis der Karte (Audit A14): Leaflet macht #map fokussierbar; Pfeiltasten verschieben, Plus und Minus
+     zoomen (Leaflet-Tastatur). Die Kartenknöpfe heißen deutsch (map.js). #}
+  <div id="map" role="region" aria-roledescription="Karte" aria-label="Karte der {{ modul.name.karte }}" aria-describedby="map-tasten"></div>
+  <p class="nur-vorlesen" id="map-tasten">Mit den Pfeiltasten verschiebst du die Karte, mit Plus und Minus vergrößerst und verkleinerst du sie.</p>
   <div class="locate-banner hidden" id="locate-banner"></div>
   <aside class="panel" id="panel" aria-live="polite">
     <div class="panel-head"><h2 id="panel-title"></h2><button type="button" class="close" id="panel-close" aria-label="Schließen" title="Schließen">✕</button></div>

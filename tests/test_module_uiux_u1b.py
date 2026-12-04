@@ -207,7 +207,7 @@ def test_d5_abschnittskopf():
 
 def test_d6_leerzustand():
     css = lies(APP_CSS)
-    assert ".leerzustand { color: var(--grau); padding: 14px 0; }" in css
+    assert ".leerzustand { color: var(--grau); padding: 14px 0; max-width: var(--zeilenbreite); }" in css   # Zeilenlänge seit F15
     assert ".empty {" not in css and ".mat-leer {" not in lies(MAT_CSS) and ".pruef .leer {" not in lies(RK_CSS)
     for datei in ("app/material/static/material.js", "app/static/js/pruefungen.js", "app/static/js/map.js",
                   "app/static/js/wiki.js", "app/static/js/public.js", "app/material/static/freigaben.js"):
@@ -321,7 +321,7 @@ def test_d12_hygiene():
                 'style="margin-top:8px"', 'style="margin-top:10px"', 'style="justify-content:center'):
         assert alt not in js, alt
     assert ".abgesetzt { margin-top: 14px; }" in lies(APP_CSS)
-    assert ".pruef .help { max-width: 100ch; }" in lies(RK_CSS)      # Hinweiskästen seit 01.11.2026 ganz breit
+    assert ".pruef .help:not(.notice, .notice *), .pruef" in lies(RK_CSS)      # Hinweiskästen seit 01.11.2026 ganz breit (F15)
     print("D12 bestanden.")
 
 

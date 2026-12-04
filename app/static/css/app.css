@@ -53,6 +53,11 @@
   /* Eine Textspalte für Lesen und Schreiben – feste Zahl statt ch, weil ch von der
      geladenen Schrift abhängt und Editor und Ansicht dann auseinanderlaufen. */
   --lesebreite: 690px;
+  /* Zeilenlänge für Fließtext außerhalb der Strömipedia (Absätze, Beschreibungen, Hilfe- und Leertexte; Maßnahmenplan
+     F15, 04.12.2026): höchstens etwa 70 Zeichen je Zeile. In ch, damit 14-px-Hilfe und 16-px-Text gleich viele Zeichen
+     fassen; 55ch sind gemessen höchstens rund 70–75 Zeichen (tests/test_plan_p4_rest.py). Nicht für Tabellen, Listen-
+     zeilen, Formulare, Kacheln und Hinweiskästen (.notice läuft über die ganze Breite, Nutzer 01./02.11.2026). */
+  --zeilenbreite: 55ch;
   --lesetext: 1.02rem;
   --lesezeile: 1.45;
   --lesepad: 36px;
@@ -355,9 +360,9 @@ input[type=radio], input[type=checkbox] { accent-color: var(--anthrazit); }
 /* Hilfe der Leitstelle in Absätzen und einer Liste je Stufe (admin.html). */
 .leitstelle-hilfe p { margin: 0 0 6px; }
 .leitstelle-hilfe ul { margin: 0 0 6px; padding-left: 1.2em; }
-/* Hilfetexte der Leitstelle höchstens rund 120 Zeichen je Zeile (wie die der Materialablage, Entscheidung des Nutzers
-   vom 27.10.2026, V10; 100ch sind gemessen rund 120 Zeichen – material.css). */
-.leitstelle-hilfe .accordion-body, #bereich-nutzer > p.help, #bereich-einstellungen > p.help { max-width: 100ch; }
+/* Hilfetexte der Leitstelle höchstens etwa 70 Zeichen je Zeile (--zeilenbreite, Maßnahmenplan F15; vorher 100ch = rund
+   120 Zeichen nach V10 vom 27.10.2026). */
+.leitstelle-hilfe .accordion-body, #bereich-nutzer > p.help, #bereich-einstellungen > p.help { max-width: var(--zeilenbreite); }
 .error { color: var(--rot); font-weight: 600; margin: 10px 0; }
 .notice { background: var(--grau-hell); border-left: 4px solid var(--gelb); padding: 10px 12px; margin: 12px 0; }
 .notice a { color: var(--rot-auf-flaeche); }
@@ -861,7 +866,8 @@ html.tastatur dialog[open] .dlg-body { max-height: calc(var(--vv-h, 100dvh) - 22
 /* Leerzustand – ein Baustein für alle Module (UI/UX D6; vorher .empty, .pruef .leer und .mat-leer): ein Satz in Grau,
    davor bei Bedarf fett die Kernaussage („Noch keine Alben“), darunter bei Bedarf eine Knopfzeile; linksbündig wie der
    Inhalt. Fehlt eine ganze Seite, trägt sie ein h1 („Seite nicht gefunden“) und darunter diesen Satz. */
-.leerzustand { color: var(--grau); padding: 14px 0; }
+/* Ein Leerzustand ist ein kurzer Absatz – auch er höchstens etwa 70 Zeichen je Zeile (F15), in allen Modulen. */
+.leerzustand { color: var(--grau); padding: 14px 0; max-width: var(--zeilenbreite); }
 .leerzustand strong { display: block; color: var(--anthrazit); margin-bottom: 4px; }
 .leerzustand + .btn-row, .leerzustand .btn-row { margin-top: 12px; }
 @media (max-width: 640px) {
@@ -3004,9 +3010,9 @@ html.tastatur .wiki-head, html.tastatur .wiki-head.editing-head { position: stat
 .sprunglink:focus { top: 4px; }
 .sprungziel { display: block; height: 0; }
 .sprungziel:focus { outline: none; box-shadow: none; }
-/* Leitstelle: „Globale Suchen“ wie die übrige Hilfe höchstens rund 120 Zeichen je Zeile (Punkt 9); die Seite darf am
+/* Leitstelle: „Globale Suchen“ wie die übrige Hilfe höchstens etwa 70 Zeichen je Zeile (Punkt 9, F15); die Seite darf am
    Rechner etwas breiter werden, damit Name und Gliederung nicht im Wort brechen (Punkt 10, Spalten in admin.html). */
-#mat-globalsuche .accordion-body > p.help { max-width: 100ch; }
+#mat-globalsuche .accordion-body > p.help { max-width: var(--zeilenbreite); }
 .page.breit.leitstelle { max-width: 1280px; }
 /* Fingerbedienung (Punkt 12, gemessen bei pointer: coarse): Tippflächen mindestens 44 px. */
 @media (pointer: coarse) {

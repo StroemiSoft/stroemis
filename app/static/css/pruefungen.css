@@ -15,9 +15,12 @@
    Spalten über 1000 px auseinander (Browserprüfung vor dem Merge, Verbesserung 6). Der Lehrgang selbst (Matrix) bleibt
    breit. */
 .pruef[data-ansicht=liste], .pruef[data-ansicht=kataloge], .pruef[data-ansicht=katalog] { max-width: 1280px; }
-/* Hilfetexte höchstens rund 120 Zeichen je Zeile wie in Leitstelle und Materialablage (V10; st-geraete: 189 Zeichen).
-   Hinweiskästen (.notice) laufen seit dem 01.11.2026 über die ganze Breite, nur ihr Inhalt bleibt bei 100ch (app.css). */
-.pruef .help { max-width: 100ch; }
+/* Fließtext höchstens etwa 70 Zeichen je Zeile (--zeilenbreite in app.css, Maßnahmenplan F15; vorher Hilfetexte 100ch
+   nach V10, die Beschreibungen der Leistungen liefen bei 1280 px bis 165 Zeichen): Hilfetexte, die Beschreibung eines
+   Lehrgangs oder Katalogs, die der Leistungen (Karte, „je Leistung“, Bewertungs- und Leistungsdialog). Hinweiskästen
+   (.notice) laufen weiter über die ganze Breite (app.css). */
+.pruef .help:not(.notice, .notice *), .pruef .beschreibung-kopf .md, .leistung-karte .md-vorschau, .pruef-dlg details.beschreibung .md,
+#dlg .pl-fest > * { max-width: var(--zeilenbreite); }
 .pruef .page-head h1 { margin: 0; overflow-wrap: anywhere; }
 .pruef .page-head .btn-row { margin-left: auto; }
 .pruef .zurueck { display: inline-block; margin-bottom: 8px; font-size: var(--fs-mittel); text-decoration: none; }

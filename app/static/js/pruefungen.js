@@ -141,7 +141,9 @@
      Einträge sind <button data-act …> – derselbe Klickverteiler wie vorher die einzelnen Knöpfe. */
   // Seit dem gemeinsamen Menübaustein (UI/UX vor dem Merge, A3): S.menue – bleibt ein Eintrag, steht er als Knopf da.
   // Einträge: [Text, Attribut-HTML]. Reihenfolge mit ↑/↓ und Entfernen mit ✕ wie in der Materialablage (D3).
-  const zeilenMenue = (eintraege) => S.menue({ art: "zeilenmenue", eintraege: eintraege.filter(Boolean).map(([text, attrs]) => ({ text, attrs })) });
+  // alsMenue: auch ein einzelner Eintrag bleibt im „Mehr“ (S.menue) – „Löschen“ einer Prüfungsleistung (F16).
+  const zeilenMenue = (eintraege, alsMenue) => S.menue({ art: "zeilenmenue", alsMenue,
+    eintraege: eintraege.filter(Boolean).map(([text, attrs]) => ({ text, attrs })) });
   const sortierKnoepfe = (i, n, hoch, runter) => S.reihenfolgeKnoepfe(i, n, hoch, runter);
   // Derselbe Text wie im Server (409) – damit die Oberfläche nicht anders erklärt als die Antwort.
   const EINGEFROREN = "Für diese Person ist das Lehrgangsergebnis vermerkt – die Prüfungsdaten sind eingefroren. Die Lehrgangsleitung kann das Ergebnis aufheben.";
@@ -1422,7 +1424,8 @@
   /* --- Reiter Leistungen ----------------------------------------------------------------- */
   /* Eine Prüfungsleistung als Karte – dieselbe Darstellung für die Leistungen eines Lehrgangs
      und die eines Katalogs (Vorlage). Nur die data-act-Namen unterscheiden sich (praefix "pl"
-     bzw. "kl"), damit ein Klick nie im falschen Bereich landet. */
+     bzw. "kl"), damit ein Klick nie im falschen Bereich landet. „Löschen“ steht im „Mehr“ statt als eigener Knopf
+     neben „Bearbeiten“ (Maßnahmenplan F16, 04.12.2026: Nebenfunktionen ins Untermenü); die Rückfrage bleibt. */
   function leistungKarteHtml(l, i, gesamt, editierbar, praefix) {
     return `<div class="leistung-karte" data-lid="${l.id}">
       <div class="titel">${esc(l.bezeichnung)} ${l.zeitansatz_sekunden != null ? `<span class="badge grey" title="Zeitansatz (Sollzeit)">Soll ${fmtZeit(l.zeitansatz_sekunden)}</span>` : ""}
@@ -1430,7 +1433,7 @@
       ${editierbar ? `<div class="btn-row">
         <button class="btn secondary small" data-act="${praefix}-edit" data-lid="${l.id}">Bearbeiten</button>
         ${gesamt > 1 ? sortierKnoepfe(i, gesamt, `data-act="${praefix}-hoch" data-lid="${l.id}"`, `data-act="${praefix}-runter" data-lid="${l.id}"`) : ""}
-        ${zeilenMenue([["Löschen", `data-act="${praefix}-del" data-lid="${l.id}"`]])}</div>` : '<div class="btn-row"></div>'}
+        ${zeilenMenue([["Löschen", `data-act="${praefix}-del" data-lid="${l.id}"`]], true)}</div>` : '<div class="btn-row"></div>'}
       ${l.beschreibung_md ? `<div class="md-vorschau">${md(l.beschreibung_md)}</div>` : '<div class="md-vorschau muted">Keine Beschreibung.</div>'}
     </div>`;
   }
