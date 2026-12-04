@@ -281,6 +281,14 @@ def suchzeile_f14(s, p, lesemodus=False):
     return round(vorher), round(nachher)
 
 
+def inhalt_angekommen(s):
+    """Die Schublade „Inhalt“ ist ganz hereingeglitten (0,2 s) – eine feste Pause reichte auf dem ausgelasteten CI-Rechner
+    nicht (rechte Kante noch 6 px außerhalb des Bilds), und ein Tipp während des Gleitens träfe daneben."""
+    assert da(s, "Math.round(document.getElementById('wiki-inhalt').getBoundingClientRect().right) === innerWidth"), \
+        s.js("[document.getElementById('wiki-inhalt').getBoundingClientRect().right, innerWidth]")
+    s.ruhe(0.2)
+
+
 def inhalt_f13(s, p, lesemodus=False):
     """F13: „Inhalt“ öffnet, springt (Ziel unter der Leiste sichtbar), schließt mit Esc, Tippen daneben und Zurück."""
     oeffnen(s, f"/stroemipedia/{p['lang']['slug']}")
@@ -289,7 +297,7 @@ def inhalt_f13(s, p, lesemodus=False):
     assert s.js("document.getElementById('wiki-inhalt').inert && document.getElementById('wiki-inhalt').getAttribute('aria-hidden') === 'true'")
     assert s.klick("#wiki-inhalt-knopf") is None
     assert da(s, "document.querySelector('#wiki-inhalt.open')")
-    s.ruhe(0.6)
+    inhalt_angekommen(s)
     z = s.js("JSON.stringify({exp: document.getElementById('wiki-inhalt-knopf').getAttribute('aria-expanded'),"
              " fokus: document.activeElement.closest('#wiki-inhalt') !== null, n: document.querySelectorAll('#wiki-inhalt a').length,"
              " min: Math.min(...[...document.querySelectorAll('#wiki-inhalt a')].map((a) => a.getBoundingClientRect().height)),"
@@ -311,7 +319,7 @@ def inhalt_f13(s, p, lesemodus=False):
     # Hoch zu „Tabellen“ (die Zeile kommt dabei zurück) – auch dann nicht unter den Leisten.
     rollen(s, s.js("scrollY") - 5)
     assert s.klick("#wiki-inhalt-knopf") is None and da(s, "document.querySelector('#wiki-inhalt.open')")
-    s.ruhe(0.6)
+    inhalt_angekommen(s)
     assert s.klick("#wiki-inhalt a[href='#tabellen']") is None and da(s, INHALT_ZU)
     assert da(s, "document.activeElement && document.activeElement.id === 'tabellen'", 5)
     warte_ruhig(s, 3)
@@ -321,19 +329,19 @@ def inhalt_f13(s, p, lesemodus=False):
     assert lage["unten"] <= lage["h"], lage
     # Esc schließt, der Fokus geht auf den Knopf zurück.
     assert s.klick("#wiki-inhalt-knopf") is None and da(s, "document.querySelector('#wiki-inhalt.open')")
-    s.ruhe(0.6)
+    inhalt_angekommen(s)
     s.taste()
     assert da(s, INHALT_ZU) and da(s, "document.activeElement.id === 'wiki-inhalt-knopf'"), s.js("document.activeElement.outerHTML.slice(0, 80)")
     # Tippen daneben (links auf die abgedunkelte Seite) schließt.
     s.b.warten(0.4)
     assert s.klick("#wiki-inhalt-knopf") is None and da(s, "document.querySelector('#wiki-inhalt.open')")
-    s.ruhe(0.6)
+    inhalt_angekommen(s)
     tipp(s, 12, 500)
     assert da(s, INHALT_ZU)
     # Zurück schließt die Schublade, die Seite bleibt.
     s.b.warten(0.4)
     assert s.klick("#wiki-inhalt-knopf") is None and da(s, "document.querySelector('#wiki-inhalt.open')")
-    s.ruhe(0.6)
+    inhalt_angekommen(s)
     s.js("history.back(); true")
     assert da(s, INHALT_ZU) and s.js("location.pathname") == adresse
     if not lesemodus:
