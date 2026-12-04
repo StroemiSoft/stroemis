@@ -813,9 +813,10 @@
         : ls.map((l, i) => leistungKarteHtml(l, i, ls.length, admin, "kl")).join("")}`;
   }
 
-  function katalogLeistungDialog(kid, l) {
+  async function katalogLeistungDialog(kid, l) {
     l = l || {};
     const neu = !l.id;
+    await editorLaden();
     dialogOeffnen(`<h2>${neu ? "Prüfungsleistung anlegen" : "Prüfungsleistung bearbeiten"}</h2>
       <label for="kl-bez">Bezeichnung</label>
       <input type="text" id="kl-bez" value="${esc(l.bezeichnung)}" placeholder="z. B. Wurfsackwurf auf Ziel, Aufbau Flaschenzug 3:1" required>
@@ -1560,6 +1561,12 @@
      Keine feste Toolbar (toolbarItems: []) – stattdessen wie im Wiki eine schwebende Leiste bei
      Textauswahl (mdBubbleEinrichten), damit die Beschreibung mehr Platz zum Schreiben behält und
      sich einheitlich zum übrigen Editor der Anwendung verhält. */
+  /* Den Editor erst mit dem Dialog laden (editor-laden.js, Audit vom 04.12.2026 A2) – die Lehrgangs- und Katalogseiten
+     lesen ohne ihn. Ohne Netz bleibt es beim Rückfall unten (Markdown-Textfeld). */
+  function editorLaden() {
+    return window.EDITOR_LADEN ? window.EDITOR_LADEN() : Promise.resolve(false);
+  }
+
   function mdEditorEinrichten(dlg, body, elSelektor, wert, fallbackId) {
     const el = $(elSelektor, body);
     let ed = null, fallback = null, bubble = null, onSelection = null;
@@ -1678,10 +1685,11 @@
   /* Eingefroren (kriterien_eingefroren schon beim Öffnen): Alles steht nur zum Lesen da, die Beschreibung als Text statt
      im Editor; „Speichern“ ist ausgegraut (aria-disabled, fokussierbar), der Grund steht als Satz über der Knopfzeile –
      vorher scheiterte „Speichern“ erst mit 409 (Kleinigkeiten 02.11.2026, Bitte bestätigen 3 der Modul-Nachträge). */
-  function leistungDialog(l) {
+  async function leistungDialog(l) {
     l = l || {};
     const neu = !l.id;
     const fest = !neu && !!l.kriterien_eingefroren;
+    if (!fest) await editorLaden();
     const nurLesen = fest ? " readonly" : "";
     dialogOeffnen(`<h2>${neu ? "Prüfungsleistung anlegen" : "Prüfungsleistung bearbeiten"}</h2>
       <label for="pl-bez">Bezeichnung</label>

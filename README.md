@@ -249,6 +249,18 @@ aktuellen Stempel darf der Browser die Datei ein Jahr behalten (`Cache-Control: 
 und fragt bei einem Seitenwechsel nicht mehr nach. Ändert ein Deploy eine Datei, ändert sich ihre Adresse. Ohne oder mit
 einem anderen Stempel bleibt es beim Nachfragen (`no-cache`). Der Proxy darf diese Kopfzeilen nicht überschreiben.
 
+**Ladegewicht** (Audit vom 04.12.2026, Phase 1 des Maßnahmenplans): Das Abbild `python:3.12-slim` bringt keine
+`mime.types` mit – `.webp`, `.woff2`, `.m4a`, `.docx` und einige Endungen mehr gingen deshalb als
+`application/octet-stream` hinaus. `app/statisch.py` (`MEDIENTYPEN`) trägt sie beim Start nach, für `/static/` und
+`/media/`. Strömipedia und Riegenkarten laden den Editor (Toast UI, rund 720 kB) erst, wenn jemand bearbeitet
+(`app/static/js/editor-laden.js`); zum Lesen kommt er nicht mehr mit. Das Produktbild der Materialablage (180 px) lädt
+eine 400-px-Fassung (`/media/material/mittel/…`, entsteht beim ersten Abruf aus der Web-Fassung) statt der Web-Fassung mit
+1800 px. Große Artikel-PNGs der Strömipedia (ab 150 kB) bekommt ein `<img>` als WebP (`Sec-Fetch-Dest: image` und
+`Accept: image/webp`; entsteht beim ersten Abruf unter `media/wiki_webp/`, nur wenn sie höchstens 70 % wiegt) – die Datei
+selbst, Verweise, Export, PDF, Zuschneiden und „Original öffnen“ bleiben beim PNG. Jede Seite der Strömipedia bringt Breite
+und Höhe ihrer Bilder mit (`bildmasse`); die Leseansicht schreibt sie an das `<img>`, der Platz steht, bevor das Bild
+geladen ist.
+
 Beide Hostnamen zeigen auf denselben Container: Anfragen mit dem Host `wiki.strömis.de` (`PUBLIC_HOST`) landen intern unter `/oeffentlich/…` – seit dem 01.11.2026 (kein Wiki ohne Anmeldung mehr) nur noch eine Weiterleitung zur Anmeldung auf `BASE_URL` mit Rücksprung in die Strömipedia (angemeldet gleich zur Seite); die Sitzung gilt nur auf der Hauptadresse. Alte Links auf die Subdomain bleiben so gültig; wer sie nicht mehr braucht, kann `wiki.*` aus dem Caddy-Block nehmen (dann laufen alte Links ins Leere). Dafür braucht die Subdomain einen DNS-Eintrag und ein Zertifikat (Caddy holt es automatisch).
 
 Uploads bis 5 GB: bei nginx/Traefik `client_max_body_size`/`maxRequestBodyBytes` und die Timeouts entsprechend erhöhen (Gunicorn im Container wartet bis zu 60 Minuten). Der Katalogimport (Materialablage) wartet seit dem 24.10.2026 nicht mehr auf das Ende des Imports: Nach dem Hochladen kommt die Antwort sofort, der Import läuft im Hintergrund – die Antwort-Zeitgrenze des Proxys spielt für ihn keine Rolle mehr, nur die für den Upload. Der Container wertet `X-Forwarded-Proto/For/Host` aus (ProxyFix), damit Links und sichere Cookies stimmen. `docker-compose.yml` veröffentlicht Port 8080 auf allen Schnittstellen, damit auch ein Proxy auf einem anderen Rechner ihn erreicht. Wer den Container direkt erreicht, könnte diese Kopfzeilen selbst setzen und damit die Anmeldebremse je IP umgehen – und Docker öffnet Ports an einer `ufw`-Firewall vorbei. Den Port deshalb in der Firewall des Anbieters nur für den Proxy freigeben; läuft der Proxy auf demselben Host, genügt `"127.0.0.1:8080:8080"` in der Compose-Datei. Der Container läuft ohne Capabilities und ohne Rechtegewinn (`cap_drop`, `no-new-privileges`), und sein Wurzeldateisystem ist schreibgeschützt (`read_only`): Beschreibbar bleiben nur das Datenvolumen `/data` und ein flüchtiges `/tmp` für Gunicorns Prozess-Lebenszeichen, den Schriften-Zwischenspeicher von Fontconfig und die Zwischendateien von WeasyPrint beim Erzeugen eines Protokolls (je Protokoll einige 100 kB, danach gelöscht).
@@ -937,7 +949,7 @@ Ohne `ADMIN_EMAIL`/`ADMIN_PASSWORD` bekommt der erste Nutzer, der ein Konto anfr
 - **Wiki-Import (ZIP):** nur die Wiki-Verwaltung (Mitglied 403, bevor die Datei gelesen wird). Geprüft wird vor dem Entpacken: Zahl der Einträge (höchstens 2000) und Größe des Inhaltsverzeichnisses (512 KB) aus dem Ende-Satz, keine doppelten Namen, nichts verschlüsselt, entpackt höchstens 1 GB, je Eintrag ab 1 MB ein Packverhältnis bis 100:1; gelesen wird nie mehr als die angegebene Größe. Pfade nur relativ – `..`, führender Schrägstrich, Rückstrich, Laufwerk, Steuerzeichen, symbolische Verweise und mehr als 20 Ebenen brechen ab; `__MACOSX/`, versteckte Dateien und `Thumbs.db` werden still übergangen. Seiten je höchstens `MAX_REQUEST_MB` (wie im Editor), zusammen höchstens 64 MB, UTF-8 ohne Nullzeichen. Anhänge gehen durch dieselbe Ablage wie beim Hochladen (Endung, Pixelgrenze, Bilder neu geschrieben); Videos nimmt der Import nicht mit. Geschrieben wird in einer Transaktion; scheitert sie, löscht der Import die schon abgelegten Dateien.
 - **HTML-Bausteine** stellt nur die Wiki-Verwaltung ein – die Endung wird dafür genauso bestimmt wie bei der Ablage, auch wenn der Browser statt eines Dateinamens nur einen Inhaltstyp mitschickt.
 - **Videos:** ffmpeg arbeitet nur mit lokalen Dateien (`-protocol_whitelist`), entfernt beim Wandeln und beim Umpacken die Begleitangaben (Aufnahmeort vom Telefon) und läuft je Arbeitsprozess nur einmal zugleich. Der ZIP-Export packt jede Datei einmal, auf Platte, bis 2 GB.
-- **Aufräumen:** Nach dem Start entfernt der Hintergrundlauf Artikeldateien unter `media/wiki`, die seit einer Woche weder eine Seite noch eine Fassung im Verlauf nennt (Uploads ohne Speichern, alte Zuschnitte, Anhänge endgültig gelöschter Seiten, abgebrochene Umwandlungen).
+- **Aufräumen:** Nach dem Start entfernt der Hintergrundlauf Artikeldateien unter `media/wiki`, die seit einer Woche weder eine Seite noch eine Fassung im Verlauf nennt (Uploads ohne Speichern, alte Zuschnitte, Anhänge endgültig gelöschter Seiten, abgebrochene Umwandlungen), und WebP-Fassungen unter `media/wiki_webp`, deren PNG nicht mehr da ist.
 - **Anmeldeseite:** Die Slideshow zeigt je Tag dieselbe Auswahl, nicht bei jedem Aufruf andere Bilder – sonst ließe sich der Bestand ohne Anmeldung einsammeln.
 - **Protokolle (Materialablage):** Festgeschriebene Prüfungen, Aussonderungen und Durchgänge ändert auch die Datenbank nicht mehr (Trigger); die PDF-Dateien liegen schreibgeschützt unter `/data/pdf` und werden nur ausgeliefert, wenn ihre Prüfsumme noch stimmt. WeasyPrint lädt beim Rendern nichts aus dem Netz und keine fremden Dateien – nur die eigenen Schriften; Bilder kommen eingebettet. Die öffentliche Seite „Echtheit prüfen“ `/materialablage/pruefen` speichert nichts, nennt keine Personendaten und ist je Adresse auf 20 Prüfungen in 15 Minuten und 200 MB je Datei gebremst.
 - **Trennung je Gliederung (Materialablage):** Rechte am Bestand gibt es für Mitglieder nur über Freigaben je Ordner (alle Bestände sieht nur die Material-Verwaltung); der Server prüft sie bei jeder Anfrage, und ohne Stufe im Modul wirkt keine. `tests/test_material_stufen.py` ruft jede Route des Moduls mit einem Konto auf, das Freigaben, aber keine Stufe hat (403 vor jeder Frage nach dem Gegenstand). Was ein Konto nicht sieht, antwortet wie etwas, das es nicht gibt – 404 mit derselben Meldung, ob die Kennung im Pfad oder im Inhalt der Anfrage steht; 403 nur, wenn man den Gegenstand sieht, die Aktion aber nicht darf. Listen, Zählungen, Suche, Exporte, Rückrufe und Meldungen filtert der Server, nicht die Oberfläche. Mediendateien prüft er je Datei (Ordnerfoto am Ordner, Befundfoto und Prüfanhang am Artikel, Meldungsfoto an der Meldung; Produktbilder und Herstellerdokumente für alle mit Zugang). Die globale Seriennummernsuche, der Steckbrief nach einem QR-Scan und die Meldung „gibt es schon in einem Bereich, den du nicht siehst“ beim Anlegen stehen jedes Mal zwölf Monate mit Namen im Protokoll – ungebremst, die Kontrolle ist dieses Protokoll; gesucht wird nur nach der ganzen Herstellerseriennummer, nach ausdrücklicher Bestätigung und nur unter dem, was man nicht sieht. Die Personensuche für Freigaben und Zuordnung zeigt ab drei Zeichen nur Name, Gliederung und ob jemand Prüfer ist – keine E-Mail. `tests/test_material_trennung.py` ruft jede Route des Moduls mit Kennungen einer fremden Gliederung auf und sucht deren Merkmale in allen Antworten.
@@ -1099,7 +1111,7 @@ Account und mindestens das Recht Mitglied, oder machen keine Lehrgänge.“ Best
 
 ## Daten und Sicherung
 
-Alles liegt im Volume `/data`: `stroemis.db` (SQLite), `media/orig` (Originale), `media/web` und `media/thumb` (erzeugte Varianten), `media/slide` (Fassungen der Anmeldeseite, entstehen bei Bedarf neu – muss nicht gesichert werden), `media/wiki` (Wiki-Bilder), `media/avatar` (Profilbilder), `media/pruefungen` (Medien zu Prüfungen), `media/material` (Fotos, Herstellerdokumente und Prüfanhänge der Materialablage; Herstellerdokumente unter `media/material/dok/<SHA-256>.<Endung>`, eine Datei je Inhalt), `pdf/` (festgeschriebene Protokolle der Materialablage, schreibgeschützt – unbedingt mitsichern: die Datenbank verweist auf sie, und ihre Prüfsummen lassen sich nicht neu erzeugen), `secret_key`, nur auf dev `sicherung-material-…` und `sicherung-bestand-…` (Sicherungen von `material dev-zuruecksetzen` bzw.
+Alles liegt im Volume `/data`: `stroemis.db` (SQLite), `media/orig` (Originale), `media/web` und `media/thumb` (erzeugte Varianten), `media/slide` (Fassungen der Anmeldeseite, entstehen bei Bedarf neu – muss nicht gesichert werden), `media/wiki` (Wiki-Bilder), `media/wiki_webp` (WebP-Fassungen großer Artikel-PNGs, entstehen bei Bedarf neu – muss nicht gesichert werden), `media/avatar` (Profilbilder), `media/pruefungen` (Medien zu Prüfungen), `media/material` (Fotos, Herstellerdokumente und Prüfanhänge der Materialablage; Herstellerdokumente unter `media/material/dok/<SHA-256>.<Endung>`, eine Datei je Inhalt; `media/material/mittel` sind 400-px-Fassungen, die bei Bedarf neu entstehen), `pdf/` (festgeschriebene Protokolle der Materialablage, schreibgeschützt – unbedingt mitsichern: die Datenbank verweist auf sie, und ihre Prüfsummen lassen sich nicht neu erzeugen), `secret_key`, nur auf dev `sicherung-material-…` und `sicherung-bestand-…` (Sicherungen von `material dev-zuruecksetzen` bzw.
 `material dev-bestand-leeren`, siehe dort) und `tmp/` (Zwischendateien laufender Uploads und Exporte – muss nicht gesichert werden), `katalog-import/` (Zwischendaten des Katalogimports im Hintergrund, nach 7 Tagen weg – muss nicht gesichert werden). Verwaiste Dateien unter `media/wiki` räumt der Hintergrundlauf nach einer Woche weg (siehe „Wie die Anwendung abgesichert ist“).
 
 **Stündliche Sicherung nach `~/data.bak`** – ein einzelner Cron-Eintrag auf dem VPS. Er gehört in den Cron des
@@ -1668,6 +1680,8 @@ python tests/test_dev_kopf.py           # Kopfleiste auf dev: „Entwicklungsser
                                         # Leitkegel (Anmeldung, Kopfleiste, Hinweisseite); Produktion unverändert
 python tests/test_statisch.py           # Statische Dateien mit Stempel ?v=… (auch /static/material/): ein Jahr im Browser nur mit
                                         # dem aktuellen Stempel (auch 304), sonst no-cache; Stempel folgt dem Inhalt
+python tests/test_ladegewicht.py        # Audit 04.12.2026 Phase 1: Medientypen (.webp, .woff2, .docx …), Editor erst beim
+                                        # Bearbeiten, Produktbild 400 px, große Artikel-PNGs als WebP, Bildmaße (auch Chromium)
 python tests/test_module_geraetetest_t5.py  # Gerätetest 01.11.2026, Teil 5: Ankerplätze Suche/Liste „in der Nähe“, Standort,
                                         # Bildnamen, Hochlade-Meldung; Leitstelle Suche/Filter/Karten, Spaltenköpfe, Prüffreigabe-Satz
 python tests/test_geraetetest_riegen.py # Gerätetest 01.11.2026, Riegenkarten: Aufklapper „Voraussetzungen“, klebende Reiter, Kopf, ohne Netz,
@@ -1809,7 +1823,7 @@ WeasyPrint (Protokolle der Materialablage) braucht außerhalb von Docker die Sys
 ```
 app/
   __init__.py      App-Factory, Seiten-Routen, Weiterleitung der alten Adressen, Medienauslieferung, CSRF-Schutz, Security-Header
-  statisch.py      Statische Dateien: Stempel ?v=<Prüfsumme> an url_for, ein Jahr im Browser mit aktuellem Stempel
+  statisch.py      Statische Dateien: Stempel ?v=<Prüfsumme> an url_for, ein Jahr im Browser mit aktuellem Stempel; fehlende Medientypen
   module.py        Sichtbare Modulnamen und Seitenadressen (NAME, PFAD), alte Adressen (ALT, UMLAUT) und ihr Ziel
   start.py         Startseite über alle Module: GET /api/start (Kacheln, Zuletzt besucht, Neu und geändert, Abschnitte),
                    POST /api/start/besuch, Merker in mat_meta (ziel_merken aus den Routen, konto_vergessen)
@@ -1820,8 +1834,9 @@ app/
   api_admin.py     Nutzerverwaltung
   api_pruefungen.py  Prüfungen: Lehrgänge, Teilnehmende, Voraussetzungen, Leistungen, Kataloge, Versuche, Medien, Mängel, Import, Rechte
   pruefungen_import.py  Excel-Teilnehmerlisten lesen (Kopfzeile finden, Spalten zuordnen, ja/nein deuten) – ohne Flask
-  images.py        EXIF (GPS, Höhe, Zeit), Ausrichtung, Thumbnails, HEIC, Videos nach H.264
-  medienpflege.py  Nach dem Start im Hintergrund: Bestandsvideos wandeln, verwaiste Artikeldateien aufräumen (eine Sperre, ein Arbeiter)
+  images.py        EXIF (GPS, Höhe, Zeit), Ausrichtung, Thumbnails, HEIC, Videos nach H.264; Fassungen bei Bedarf
+                   (Diashow, 400 px, WebP großer Artikel-PNGs), Bildmaße der Artikelbilder
+  medienpflege.py  Nach dem Start im Hintergrund: Bestandsvideos wandeln, verwaiste Artikeldateien und WebP-Fassungen aufräumen (eine Sperre, ein Arbeiter)
   db.py            SQLite-Schema, Migrationen, Transaktionsklammer
   material/        Materialablage, eigenständig: models.py (Tabellen mat_*, Schemaversion in mat_meta),
                    routes.py (Seiten /materialablage…, /m/<token>, Schnittstelle /api/material…, Medien),
@@ -1856,6 +1871,7 @@ app/
                    editor-format.js  Markdown <-> Editorformat (reine Funktionen, trägt den Rundlauf)
                    editor-layout.js  Darstellung der Abschnitte im Editor (ProseMirror-Dekorationen)
                    editor-verlauf.js Rückgängig-Verlauf: Laden gehört nicht hinein
+                   editor-laden.js Toast UI Editor erst bei Bedarf laden (Strömipedia, Riegenkarten)
                    wiki.js         Editor, Seitenbaum, Kommentare, Teilen, Verlauf
                    public.js       Lesemodus (Konten ohne Stufe im Wiki; bis 01.11.2026 auch das öffentliche Wiki)
                    start.js        Startseite über alle Module (Kacheln, Listen, Karten der Strömipedia)

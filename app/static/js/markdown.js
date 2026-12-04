@@ -222,6 +222,31 @@ window.MD = (function () {
     return embedMasse(href).w;
   }
 
+  /* Breite und Höhe der Artikelbilder (Audit vom 04.12.2026, A3): Die Seite bringt sie mit (api_wiki.page_json,
+     „bildmasse“: Pfad unter /media/wiki/ → [Breite, Höhe]); bildmasse() merkt sie sich, der Renderer schreibt sie an das
+     <img>. So steht der Platz, bevor ein Bild geladen ist (loading="lazy"), und der Text rutscht nicht nach. */
+  const MASSE = {};
+  function bildmasse(m) {
+    if (m && typeof m === "object") Object.assign(MASSE, m);
+  }
+  function masseVon(href) {
+    let pfad = String(href || "").replace(/[#?].*$/, "");
+    if (!pfad.startsWith("/media/wiki/")) return null;
+    pfad = pfad.slice("/media/wiki/".length);
+    try { pfad = decodeURIComponent(pfad); } catch (e) { /* bleibt, wie er steht */ }
+    const m = MASSE[pfad.replace(/^\/+/, "")];
+    return Array.isArray(m) && m[0] > 0 && m[1] > 0 ? m : null;
+  }
+  /* Die Größenangaben am <img>: ohne eigene Breite die Maße des Bildes; mit Breite in px die passende Höhe; mit Breite
+     in % nur sie (eine Höhe ließe sich nicht in % angeben). */
+  function bildGroesse(href) {
+    const w = imageWidth(href);
+    const m = masseVon(href);
+    if (m && !w) return ` width="${m[0]}" height="${m[1]}"`;
+    if (m && /^\d+$/.test(w)) return ` width="${esc(w)}" height="${Math.max(1, Math.round(w * m[1] / m[0]))}"`;
+    return w ? ` width="${esc(w)}"` : "";
+  }
+
   /* --- Auszeichnungen, die Markdown selbst nicht kennt -----------------------------------
      Unterstreichen, Hervorheben, Hoch- und Tiefstellen gibt es in Docmost, in Markdown aber
      nicht. Gespeichert wird deshalb eine reine Textschreibweise:
@@ -404,8 +429,7 @@ window.MD = (function () {
         const name = href.replace(/^\/media\/wiki\//, "").replace(/#.*$/, "");
         return `<span class="html-embed-platz" data-src="${esc(href)}" data-titel="${esc(text || "")}">HTML-Baustein: ${esc(name)}</span>`;
       }
-      const w = imageWidth(href);
-      const img = `<img src="${esc(href)}" alt="${esc(text || "")}"${w ? ` width="${esc(w)}"` : ""} loading="lazy">`;
+      const img = `<img src="${esc(href)}" alt="${esc(text || "")}"${bildGroesse(href)} loading="lazy">`;
       // Der Titel eines Bildes ist die Bildunterschrift: ![Alt](bild.jpg "Unterschrift")
       return title ? `<figure>${img}<figcaption>${esc(title)}</figcaption></figure>` : img;
     },
@@ -1080,7 +1104,7 @@ window.MD = (function () {
     return m ? s.slice(m[0].length).replace(/(?:^|[ \t]+)#+[ \t]*$/, "").trim() : s;
   }
 
-  return { render, reinigen, entziffern, klappTitel, buildToc, tocHtml, enhance, scrollToHash, tocScrollspy, istInhaltsbild, istInhaltsmedium,
+  return { render, bildmasse, reinigen, entziffern, klappTitel, buildToc, tocHtml, enhance, scrollToHash, tocScrollspy, istInhaltsbild, istInhaltsmedium,
            sucheVerdrahten, suchzeileEinrichten,
            CALLOUTS, CALLOUT_FARBEN, ALIGNS, MARKERS, COLOR_NAMES, VIDEO_RE, AUDIO_RE, esc, allEmojis,
            fenceMask, imageWidth, embedMasse, istBaustein, bausteinElement, bausteinMasse,

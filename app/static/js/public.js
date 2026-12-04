@@ -142,6 +142,7 @@
     if (p.slug !== slug) history.replaceState({ slug: p.slug }, "", prefix + p.slug);
     document.title = `${p.title} – Strömipedia – strömis.de`;
     tree(await baumSeiten(), p.slug);
+    MD.bildmasse(p.bildmasse);          // Breite und Höhe der Bilder (Audit vom 04.12.2026, A3)
     const html = MD.render(p.content);
     // Derselbe Aufbau wie im angemeldeten Wiki: klebende Pfadzeile, Titel, Autorzeile –
     // vorher stand der Titel in der klebenden Leiste und darunter zwei dicke Linien.

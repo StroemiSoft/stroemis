@@ -231,7 +231,7 @@ def test_5_readme_und_6_hilfetext():
 
 def test_7_eingefrorener_leistungsdialog():
     js = lesen("app/static/js/pruefungen.js")
-    dlg = js[js.index("  function leistungDialog(l) {"):js.index("  async function leistungLoeschen(l) {")]
+    dlg = js[js.index("  async function leistungDialog(l) {"):js.index("  async function leistungLoeschen(l) {")]
     assert "const fest = !neu && !!l.kriterien_eingefroren;" in dlg
     # Alles nur zum Lesen, die Beschreibung als Text, die Kriterien ohne eigenen Satz.
     assert 'required${nurLesen}>' in dlg and 'value="${l.zeitansatz_sekunden != null ? fmtZeit(l.zeitansatz_sekunden) : ""}"${nurLesen}>' in dlg

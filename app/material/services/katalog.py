@@ -731,6 +731,7 @@ def produkt_json(p, voll=False):
                                  "created_at", "updated_at")}
     out["demo"] = bool(p.get("demo"))
     out["bild"] = bild_url(p.get("image"))
+    out["bild_mittel"] = bild_url(p.get("image"), "mittel")      # für die 180-px-Ansicht (A3, 04.12.2026)
     out["vorschau"] = bild_url(p.get("image"), "thumb")
     out["original"] = bild_url(p.get("image"), "orig")
     hm, hq = herstellerseite(p)

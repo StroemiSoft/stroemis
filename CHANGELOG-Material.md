@@ -14805,3 +14805,25 @@ durchgespielt, je bei 1280×900 (Maus) und 360×740 (Touch), die Materialablage 
 Lebensende gegen `lebensdauer.rechnen`, Vorauswahl und Vorschau im Prüfformular, Festschreiben; ein Karabiner als
 „sonstiges“ mit Lebensdauer: der Ablauf „Artikel anlegen“ mit dem Schritt „Herstellung“; Datenbank unverändert, keine
 Anfrage am Server); `test_systemnummer` prüft dazu, dass die Platzhalter ohne Katalog keine Lebensdauer haben.
+
+## Ladegewicht: Maßnahmenplan nach Critique und Audit, Phase 1 (Wunsch des Nutzers, 04.12.2026)
+
+Alle Module; kein Schema. A1 (gzip im Proxy) liegt beim Betreiber – Anleitung im README unter „Komprimieren und
+Zwischenspeichern“.
+
+- **A8 Medientypen:** `python:3.12-slim` kennt ohne `mime.types` unter anderem `.webp`, `.woff2`, `.m4a`, `.ogg`,
+  `.docx`, `.xlsx`, `.odt` nicht – sie gingen als `application/octet-stream` hinaus (mit `nosniff` ohne Typ). Nachgetragen
+  in `app/statisch.py` (`MEDIENTYPEN`), gilt für `/static/` und `/media/`.
+- **A2 Editor erst beim Bearbeiten:** Strömipedia und Riegenkarten luden Toast UI (Skript und Stil, rund 720 kB) auch
+  zum Lesen. Jetzt nennt `editor-laden.js` nur die Adressen; „Bearbeiten“ bzw. der Dialog einer Prüfungsleistung holt ihn
+  (die Stile gleich hinter `app.css`, wie vorher). Ohne Netz bleibt der Rückfall (Markdown-Textfeld).
+- **A3 Bilder:** Das Produktbild (180 × 180 px, am Telefon 200 px hoch) lädt die neue 400-px-Fassung
+  (`/media/material/mittel/…`, beim ersten Abruf aus der Web-Fassung, Rechte wie sie, gelöscht mit dem Bild) statt der
+  Web-Fassung mit 1800 px; die Großansicht bleibt. Große Artikel-PNGs (ab 150 kB) gehen an ein `<img>` als WebP
+  (`media/wiki_webp/`, nur bei höchstens 70 % des PNG), Datei und Verweise bleiben PNG; die Medienpflege räumt Fassungen
+  ohne PNG weg. Die Seite der Strömipedia bringt Breite und Höhe ihrer Bilder mit (`bildmasse`), die Leseansicht schreibt
+  sie an das `<img>`. Die übrigen Bilder der Anwendung haben ihre Größe schon im CSS.
+
+**Tests**: `tests/test_ladegewicht.py` neu (Medientypen, Editor nicht im Kopf, 400-px-Fassung mit Rechten und Löschen,
+WebP nur für `<img>` mit WebP, Bildmaße, Chromium: Seite ohne Editor, WebP und Maße am `<img>`, Editor nach „Bearbeiten“
+und im Leistungsdialog).

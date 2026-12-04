@@ -1,10 +1,6 @@
 {% extends "base.html" %}
 {% set active = 'wiki' %}
 {% block title %}{{ modul.name.wiki }} – strömis.de{% endblock %}
-{% block head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='vendor/toastui/toastui-editor.min.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='vendor/toastui/toastui-editor-plugin-table-merged-cell.min.css') }}">
-{% endblock %}
 {% block body %}
 <div class="wiki-shell" data-slug="{{ slug }}" data-anleitung="{{ anleitung or '{}' }}">
   <aside class="wiki-side" id="wiki-side">
@@ -42,9 +38,10 @@
 {% block scripts %}
 <script src="{{ url_for('static', filename='vendor/marked/marked.min.js') }}"></script>
 <script src="{{ url_for('static', filename='vendor/dompurify/purify.min.js') }}"></script>
-<script src="{{ url_for('static', filename='vendor/toastui/toastui-editor-all.min.js') }}"></script>
-<script src="{{ url_for('static', filename='vendor/toastui/toastui-editor-plugin-table-merged-cell.min.js') }}"></script>
-<script src="{{ url_for('static', filename='vendor/toastui/de-de.js') }}"></script>
+{# Der Editor kommt erst beim Bearbeiten (editor-laden.js, Audit vom 04.12.2026 A2) – hier stehen nur seine Adressen. #}
+<script src="{{ url_for('static', filename='js/editor-laden.js') }}"
+        data-css="{{ url_for('static', filename='vendor/toastui/toastui-editor.min.css') }} {{ url_for('static', filename='vendor/toastui/toastui-editor-plugin-table-merged-cell.min.css') }}"
+        data-js="{{ url_for('static', filename='vendor/toastui/toastui-editor-all.min.js') }} {{ url_for('static', filename='vendor/toastui/toastui-editor-plugin-table-merged-cell.min.js') }} {{ url_for('static', filename='vendor/toastui/de-de.js') }}"></script>
 <script src="{{ url_for('static', filename='js/markdown.js') }}"></script>
 <script src="{{ url_for('static', filename='js/editor-format.js') }}"></script>
 <script src="{{ url_for('static', filename='js/editor-layout.js') }}"></script>

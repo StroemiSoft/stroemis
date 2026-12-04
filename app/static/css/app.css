@@ -1020,6 +1020,12 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 .wiki-content .att-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wiki-content .att-ext { color: var(--grau); font-size: var(--fs-marke); letter-spacing: .04em; flex: none; }
 .wiki-content img { display: block; margin: .6em 0; max-height: 70vh; }
+/* Breite und Höhe aus der Seite (markdown.js bildGroesse, Audit vom 04.12.2026 A3) halten den Platz frei, bevor das Bild
+   geladen ist. height: auto behält das Seitenverhältnis, wenn max-width die Breite kürzt; greift max-height, bliebe der
+   Kasten breiter als das Bild – object-fit zeigt es dann unverzerrt an der Seite, an der es ohne Maße stand. */
+.wiki-content img[height] { height: auto; object-fit: contain; object-position: left center; }
+.wiki-content .align-center img[height] { object-position: center; }
+.wiki-content .align-right img[height] { object-position: right center; }
 .wiki-content img + em, .wiki-content p > em:only-child { color: var(--grau); font-size: .9em; }
 .wiki-content input[type=checkbox] { margin-right: 6px; }
 /* Aufgabenlisten: der Haken ersetzt den Aufzählungspunkt, sonst steht beides nebeneinander. Das Kästchen ist 24 px groß

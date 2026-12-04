@@ -19,7 +19,7 @@ from werkzeug.security import safe_join
 
 from . import (anleitung, api_admin, api_albums, api_pruefungen, api_wiki, auth, db, einfuehrung, einstellungen, material,
                medienpflege, module, pwa, start, statisch)
-from .images import AVATAR_MAX_BYTES, EMBED_EXT, MEDIEN_ACCEPT, VIDEO_EXT, slide_variante
+from .images import AVATAR_MAX_BYTES, EMBED_EXT, MEDIEN_ACCEPT, VIDEO_EXT, slide_variante, wiki_webp
 
 
 def _env_bool(name, default=False):
@@ -466,7 +466,16 @@ def media(kind, filename):
     # Freigabe soll nicht wochenlang nachwirken. Alles nur noch im eigenen Zwischenspeicher (privat).
     dauer = 60 * 60 if kind == "avatar" else 60 * 60 * 24 if public else 60 * 60 * 24 * 30
     csp = _EMBED_CSP if kind == "wiki" and os.path.splitext(filename)[1].lower() in EMBED_EXT else None
-    return _media_response(wurzel, filename, dauer, private=True, csp=csp)
+    # Ein großes Artikel-PNG geht an ein <img> als WebP (images.wiki_webp, Audit vom 04.12.2026 A3) – erst hier, nach
+    # den Rechten, die am Namen des PNG hängen. Aufrufen, Herunterladen und alles ohne WebP bekommen das PNG.
+    png = kind == "wiki" and os.path.splitext(filename)[1].lower() == ".png"
+    if png and request.headers.get("Sec-Fetch-Dest") == "image" and "image/webp" in request.headers.get("Accept", ""):
+        wurzel, filename = wiki_webp(current_app.config["MEDIA_DIR"], filename)
+    resp = _media_response(wurzel, filename, dauer, private=True, csp=csp)
+    if png:
+        resp.vary.add("Accept")
+        resp.vary.add("Sec-Fetch-Dest")
+    return resp
 
 
 @pages.get("/healthz")

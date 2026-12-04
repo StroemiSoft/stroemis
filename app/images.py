@@ -62,6 +62,10 @@ WEB_MAX = 1800        # längste Kante der Web-Variante
 # Schleier. Die Slideshow bekommt eine eigene, kleine WebP-Fassung; sie entsteht beim ersten Abruf aus der Web-Variante.
 SLIDE_MAX = 1000      # längste Kante der Slideshow-Fassung
 SLIDE_QUALITAET = 72
+# Mittlere Fassung (Audit vom 04.12.2026, A3): Das Produktbild der Materialablage steht 180 × 180 px groß da (am Telefon
+# 200 px hoch) und lud bis dahin die Web-Fassung mit 1800 px Kante. 400 px decken es bei doppelter Pixeldichte.
+MITTEL_MAX = 400
+MITTEL_QUALITAET = 82
 # Ein 2,6-MB-JPEG mit 13000×13000 Pixeln belegt beim Drehen und Kopieren rund 1,4 GB – acht davon
 # gleichzeitig und der Arbeiter ist tot. Über der Grenze wird gar nicht erst dekodiert. 60 MP
 # reicht für jede Kamera, die ein Mitglied in die Hand nimmt.
@@ -603,6 +607,82 @@ def store_wiki_file(file_storage, media_dir):
     return out, "image"
 
 
+# --- WebP-Fassung großer Artikelbilder ----------------------------------------------------
+# Audit vom 04.12.2026, A3: Artikelbilder mit Durchsichtigkeit liegen als PNG (_bild_ablegen), einzelne bis 2,5 MB, und
+# sieben Seiten der Strömipedia luden über 3 MB. Die Datei bleibt, wie sie ist – Verweise, ZIP-Export, PDF, Zuschneiden
+# und „Original öffnen“ sehen weiter das PNG. Nur wenn der Browser ein Bild für ein <img> holt (Sec-Fetch-Dest: image)
+# und WebP annimmt, bekommt er eine WebP-Fassung (media() in __init__). Sie entsteht beim ersten Abruf unter
+# media/wiki_webp/<Pfad>.webp, neu, wenn das PNG jünger ist, und fällt mit ihm weg (medienpflege._webp_waisen).
+WIKI_WEBP_AB = 150 * 1024        # kleinere PNGs (Symbole, Skizzen) bleiben, wie sie sind
+WIKI_WEBP_QUALITAET = 88         # verlustbehaftet; die Durchsichtigkeit bleibt verlustfrei (alpha_quality 100)
+WIKI_WEBP_ANTEIL = 0.7           # nur ausliefern, wenn sie höchstens 70 % des PNG wiegt
+
+
+def wiki_webp(media_dir, name):
+    """(Ordner, Dateiname) dessen, was für das Artikelbild name (Pfad unter media/wiki) ausgeliefert wird: für ein PNG ab
+    WIKI_WEBP_AB die WebP-Fassung, sonst – und wenn das Umwandeln scheitert oder kaum etwas spart – das PNG selbst.
+    Gleichzeitige Abrufe schreiben je eine eigene Zwischendatei und ersetzen das Ergebnis in einem Zug."""
+    wurzel = os.path.join(media_dir, "wiki")
+    try:
+        quelle = _wiki_pfad(media_dir, name)
+        if os.path.splitext(quelle)[1].lower() != ".png" or os.path.getsize(quelle) < WIKI_WEBP_AB:
+            return wurzel, name
+        rel = os.path.relpath(quelle, os.path.realpath(wurzel)) + ".webp"
+        ziel_wurzel = os.path.join(media_dir, "wiki_webp")
+        ziel = os.path.join(ziel_wurzel, rel)
+        if not (os.path.exists(ziel) and os.path.getmtime(ziel) >= os.path.getmtime(quelle)):
+            os.makedirs(os.path.dirname(ziel), exist_ok=True)
+            neu = f"{ziel}.{secrets.token_hex(4)}.neu"
+            try:
+                with Image.open(quelle) as img:
+                    _pixel_pruefen(img, name)
+                    durchsichtig = img.mode in ("RGBA", "LA", "PA") or "transparency" in img.info
+                    img.convert("RGBA" if durchsichtig else "RGB").save(
+                        neu, "WEBP", quality=WIKI_WEBP_QUALITAET, alpha_quality=100, method=4)
+                os.replace(neu, ziel)
+            finally:
+                _rm(neu)
+        if os.path.getsize(ziel) > os.path.getsize(quelle) * WIKI_WEBP_ANTEIL:
+            return wurzel, name
+        return ziel_wurzel, rel.replace(os.sep, "/")
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return wurzel, name
+
+
+# Bildmaße der Artikelbilder (Audit vom 04.12.2026, A3): Die Leseansicht schreibt Breite und Höhe an jedes <img>, damit
+# der Platz steht, bevor ein Bild (loading="lazy") geladen ist – sonst rutscht der Text, und ein Sprung über das
+# Inhaltsverzeichnis landet daneben. Gelesen wird nur der Dateikopf, je Datei einmal je Prozess und Fassung.
+_RASTER_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+_MASSE = {}      # Pfad → (Änderungszeit in ns, Größe, (Breite, Höhe) oder None)
+
+
+def wiki_bildmasse(media_dir, refs):
+    """{ref: [Breite, Höhe]} der Rasterbilder unter refs (Pfade unter media/wiki, wie api_wiki.file_refs sie liefert).
+    Was fehlt, kein Bild ist oder sich nicht lesen lässt, fehlt in der Antwort."""
+    out = {}
+    for ref in refs:
+        if os.path.splitext(ref)[1].lower() not in _RASTER_EXT:
+            continue
+        try:
+            pfad = _wiki_pfad(media_dir, ref)
+            st = os.stat(pfad)
+        except (OSError, ValueError):
+            continue
+        alt = _MASSE.get(pfad)
+        if alt and alt[0] == st.st_mtime_ns and alt[1] == st.st_size:
+            masse = alt[2]
+        else:
+            try:
+                with Image.open(pfad) as img:
+                    masse = img.size
+            except Exception:                 # kein lesbares Bild (auch DecompressionBombError) – dann ohne Maße
+                masse = None
+            _MASSE[pfad] = (st.st_mtime_ns, st.st_size, masse)
+        if masse:
+            out[ref] = [masse[0], masse[1]]
+    return out
+
+
 # --- Zuschneiden und Drehen -------------------------------------------------------------
 
 # Beides geht nur bei Rasterbildern, die Pillow auch wieder schreiben kann. GIF und SVG
@@ -704,35 +784,51 @@ def rotate_wiki_image(media_dir, name, grad):
 def delete_photo_files(media_dir, file):
     key = os.path.splitext(file)[0]
     _rm(*(os.path.join(media_dir, sub, fn)
-          for sub, fn in (("orig", file), ("web", key + ".jpg"), ("thumb", key + ".jpg"), ("slide", key + ".webp"))))
+          for sub, fn in (("orig", file), ("web", key + ".jpg"), ("thumb", key + ".jpg"), ("slide", key + ".webp"),
+                          ("mittel", key + ".jpg"))))
 
 
-def slide_variante(media_dir, web_name):
-    """Die Slideshow-Fassung (WebP, längste Kante SLIDE_MAX) zur Web-Variante web_name („<key>.jpg“) – angelegt beim
-    ersten Abruf und neu, wenn die Web-Variante jünger ist (nach einer Reparatur). Liefert (Ordner, Dateiname) der
-    auszuliefernden Datei; geht das Umwandeln nicht, die Web-Variante selbst. Gleichzeitige Abrufe schreiben je eine
-    eigene Zwischendatei und ersetzen das Ergebnis in einem Zug."""
+def _abgeleitet(media_dir, web_name, unterordner, endung, schreiben):
+    """Eine kleinere Fassung der Web-Variante web_name („<key>.jpg“) unter media_dir/unterordner – angelegt beim ersten
+    Abruf und neu, wenn die Web-Variante jünger ist (nach einer Reparatur). schreiben(bild, ziel) schreibt sie. Liefert
+    (Ordner, Dateiname) der auszuliefernden Datei; geht das Umwandeln nicht, die Web-Variante selbst. Gleichzeitige
+    Abrufe schreiben je eine eigene Zwischendatei und ersetzen das Ergebnis in einem Zug."""
     web_dir = os.path.join(media_dir, "web")
     if not web_name or "/" in web_name or "\\" in web_name or web_name.startswith("."):
         return web_dir, web_name
     quelle = os.path.join(web_dir, web_name)
-    slide_dir = os.path.join(media_dir, "slide")
-    name = os.path.splitext(web_name)[0] + ".webp"
-    ziel = os.path.join(slide_dir, name)
+    ziel_dir = os.path.join(media_dir, unterordner)
+    name = os.path.splitext(web_name)[0] + endung
+    ziel = os.path.join(ziel_dir, name)
     try:
         if os.path.exists(ziel) and os.path.getmtime(ziel) >= os.path.getmtime(quelle):
-            return slide_dir, name
-        os.makedirs(slide_dir, exist_ok=True)
-        neu = os.path.join(slide_dir, f"{name}.{secrets.token_hex(4)}.neu")
+            return ziel_dir, name
+        os.makedirs(ziel_dir, exist_ok=True)
+        neu = os.path.join(ziel_dir, f"{name}.{secrets.token_hex(4)}.neu")
         try:
             with Image.open(quelle) as img:
                 _pixel_pruefen(img, web_name)
-                klein = _ohne_alpha(img)
-                klein.thumbnail((SLIDE_MAX, SLIDE_MAX), Image.Resampling.LANCZOS)
-                klein.save(neu, "WEBP", quality=SLIDE_QUALITAET, method=4)
+                schreiben(_ohne_alpha(img), neu)
             os.replace(neu, ziel)
         finally:
             _rm(neu)
     except (OSError, ValueError):
         return web_dir, web_name
-    return slide_dir, name
+    return ziel_dir, name
+
+
+def slide_variante(media_dir, web_name):
+    """Die Slideshow-Fassung (WebP, längste Kante SLIDE_MAX) zur Web-Variante web_name (_abgeleitet)."""
+    def schreiben(bild, ziel):
+        bild.thumbnail((SLIDE_MAX, SLIDE_MAX), Image.Resampling.LANCZOS)
+        bild.save(ziel, "WEBP", quality=SLIDE_QUALITAET, method=4)
+    return _abgeleitet(media_dir, web_name, "slide", ".webp", schreiben)
+
+
+def mittel_variante(media_dir, web_name):
+    """Die mittlere Fassung (JPEG, längste Kante MITTEL_MAX) zur Web-Variante web_name (_abgeleitet) – für Bilder, die
+    um 200 px groß dastehen. Liegt unter media_dir/mittel mit demselben Namen wie die Web-Variante."""
+    def schreiben(bild, ziel):
+        bild.thumbnail((MITTEL_MAX, MITTEL_MAX), Image.Resampling.LANCZOS)
+        bild.save(ziel, "JPEG", quality=MITTEL_QUALITAET, optimize=True)
+    return _abgeleitet(media_dir, web_name, "mittel", ".jpg", schreiben)

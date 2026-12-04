@@ -23,6 +23,7 @@ from flask import (Blueprint, abort, current_app, g, jsonify, redirect, render_t
                    send_from_directory, url_for)
 
 from .. import db, einfuehrung, ki
+from ..images import mittel_variante
 from ..auth import attempts_exceeded, current_user, eingabefehler_abfangen, json_body, login_required, note_attempt
 from . import models
 from .services import (Abgelehnt, anhang, bestand, bestandsimport, durchgang, eingabe, globalprotokoll, globalsuche,
@@ -435,7 +436,10 @@ def medien(art, dateiname):
             abort(403)
     elif not medien_dienst.darf_datei(art, dateiname):
         abort(404)
-    resp = send_from_directory(os.path.join(katalog.medien_dir(), art), dateiname, max_age=60 * 60 * 24 * 7)
+    ordner = os.path.join(katalog.medien_dir(), art)
+    if art == "mittel":
+        ordner, dateiname = mittel_variante(katalog.medien_dir(), dateiname)
+    resp = send_from_directory(ordner, dateiname, max_age=60 * 60 * 24 * 7)
     resp.cache_control.public = None
     resp.cache_control.private = True
     resp.headers["Content-Security-Policy"] = "default-src 'none'; img-src 'self' data:; sandbox"

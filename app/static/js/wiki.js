@@ -958,6 +958,7 @@
      Seitenansicht: Artikel, Inhaltsverzeichnis, Kommentare
      ====================================================================== */
   function renderBody(p) {
+    MD.bildmasse(p.bildmasse);          // Breite und Höhe der Bilder (Audit vom 04.12.2026, A3)
     return MD.render(p.content);
   }
 
@@ -4506,7 +4507,24 @@
     }
   }
 
+  /* Der Editor kommt erst hier (editor-laden.js, Audit vom 04.12.2026 A2): Lesen lädt ihn nicht mehr mit. Beim ersten
+     Bearbeiten wartet der Aufruf, bis er da ist – solange steht der Inhalt auf aria-busy. Wurde inzwischen ein anderer
+     Editor gewünscht oder die Seite gewechselt, öffnet der verspätete Aufruf nichts mehr. Ohne Netz kommt der Rückfall
+     ohne Editor (Markdown-Textfeld) wie bisher. */
+  let editorAuftrag = 0;
   function openEditor(p) {
+    const auftrag = ++editorAuftrag;
+    if (window.toastui && toastui.Editor) { content.removeAttribute("aria-busy"); return editorOeffnen(p); }
+    const adresse = location.href;
+    content.setAttribute("aria-busy", "true");
+    return (window.EDITOR_LADEN ? window.EDITOR_LADEN() : Promise.resolve(false)).then(() => {
+      if (auftrag !== editorAuftrag) return null;
+      content.removeAttribute("aria-busy");
+      return location.href === adresse ? editorOeffnen(p) : null;
+    });
+  }
+
+  function editorOeffnen(p) {
     shell.classList.remove("uebersicht");
     if (state.spy) { try { state.spy(); } catch (e) { /* egal */ } state.spy = null; }
     const isNew = !p.id;
