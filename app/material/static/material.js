@@ -118,6 +118,14 @@
     const z = produktZusatz(p);
     return z ? ` <span class="muted mat-zusatz"${z.voll ? ` title="${esc(z.voll)}"` : ""}>${esc(z.text)}</span>` : "";
   };
+  /* Im Katalog ist der Zusatz die Variante (Plan Phase 4, F20, 04.12.2026: „Screwlock, schwarz“ neben „Screwlock, blank“):
+     In der Katalogliste und in der Überschrift der Produktseite steht er deshalb so sichtbar wie der Name – in der Liste
+     mit ihm im fetten roten Link (der Link nennt so das ganze Produkt), auf der Produktseite in der Schrift der
+     Überschrift (material.css, .mat-variante). Überall sonst bleibt er grau dahinter. */
+  const varianteHtml = (p) => {
+    const z = produktZusatz(p);
+    return z ? ` <span class="mat-zusatz mat-variante"${z.voll ? ` title="${esc(z.voll)}"` : ""}>${esc(z.text)}</span>` : "";
+  };
   /* Nummern im Fließtext hinter dem Produkt – „ · Art.-Nr. DEMO-K-1“, „Seriennummer DEMO-K-0815“ – stehen als ein
      Stück (mat-ganz, material.css): Passt es nicht mehr in die Zeile, rutscht es ganz in die nächste, statt an einem
      Bindestrich zu brechen („Art.-“ / „Nr. …“). Nur was breiter ist als eine ganze Zeile, bricht darin um. html: die
@@ -764,16 +772,15 @@
   function navAnordnen() {
     if (!matNav || !reiter) return;
     navBreite = matNav.clientWidth;
-    matNav.classList.remove("eng", "enger", "umbruch");
+    matNav.classList.remove("eng", "enger");
     if (lupe) lupe.hidden = true;
     if (!einzeilig()) {
       matNav.classList.add("eng");
       if (lupe && !sucheInZeile()) lupe.hidden = false;      // in der Suchzeile steht das Feld offen da
       if (reiter.scrollWidth > reiter.clientWidth + 1) matNav.classList.add("enger");
-      // Mit dem Reiter „Prüfformulare“ (fünf Reiter, nur die Material-Verwaltung) reicht auch die eigene Zeile am Telefon
-      // nicht: Dann brechen die Reiter in eine zweite Zeile um, statt seitlich zu rollen – alle bleiben sichtbar
-      // (Wunsch vom 05.11.2026).
-      if (matNav.classList.contains("enger") && reiter.scrollWidth > reiter.clientWidth + 1) matNav.classList.add("umbruch");
+      // Reicht auch die eigene Zeile nicht (fünf Reiter mit „Prüfformulare“ am Telefon), rollen die Reiter darin seitlich:
+      // eine Zeile zum Wischen, der aktive im Bild, der ausgeblendete Rand zeigt, dass noch einer kommt (Plan Phase 4, F18
+      // „Wischzeile + Mehr“ vom 04.12.2026 – vorher brachen sie in eine zweite Zeile um, Wunsch vom 05.11.2026).
     }
     if (lupe) lupe.setAttribute("aria-expanded", String(matNav.classList.contains("suche-offen")));
     const aktiv = $("a.aktiv", reiter);
@@ -816,6 +823,65 @@
     // details.menue stand) – auch wenn der Dialog erst nach einem Laden öffnet (B5 P4-L2, B2 vor dem Merge).
     aktionen[b.dataset.act](b, e);
   });
+  /* Aktionen des Seitenkopfs am Telefon in „Mehr“ (Plan Phase 4, F18 „Wischzeile + Mehr“, 04.12.2026): Ist der Inhalt
+     schmal (Container mat-seite bis 600 px, wie die Karten der Listen), stehen die grauen Knöpfe und Untermenüs aus der
+     Knopfzeile neben der Überschrift in EINEM Menü „Mehr“ rechts neben ihr – vorher füllten sie am Telefon eine bis zwei
+     eigene Zeilen über der Liste. Die eine rote Hauptaktion einer Ansicht (Knopfsprache) bleibt daneben sichtbar; was
+     kein Knopf, Link oder Menü ist (Speicherstand, Dateiwahl), bleibt ebenfalls stehen. Ab zwei solchen Teilen; ein
+     einzelner Knopf bleibt ein Knopf (wie S.menue mit einem Eintrag). Die Einträge tragen dieselben Ziele und data-act
+     wie die Knöpfe (die Aktionen der Ansicht nehmen sie über den Klick im Inhalt an), Untermenüs kommen flach mit einem
+     Strich dazwischen hinein. Das Menü entsteht für jede Ansicht von selbst (Beobachter unten) und steht in der Knopfzeile;
+     breiter blendet material.css es aus und die Knöpfe wieder ein. Nicht im Formular-Editor (Knopfzeile mit
+     Speicherstand) und nicht in Artikel- und Prüfungskopf (eigene Aufteilung). */
+  const KOPF_SAMMELN = "a.btn.secondary[href], button.btn.secondary, details.menue";
+  const KOPF_NICHT = ["id", "class", "role", "type", "tabindex", "href", "aria-haspopup", "aria-label", "aria-expanded", "open"];
+  const kopfStand = new WeakMap();
+  function kopfAttrs(el) {
+    return [...el.attributes].filter((a) => !KOPF_NICHT.includes(a.name))
+      .map((a) => (a.value === "" ? a.name : `${a.name}="${esc(a.value)}"`)).join(" ");
+  }
+  // Der Text eines Knopfs, wie er am Rechner dasteht – ohne „+ “ (aria-hidden), mit Zahl („Änderungsanträge (2)“).
+  function kopfText(el) {
+    if (el.getAttribute("aria-label")) return el.getAttribute("aria-label");
+    const k = el.cloneNode(true);
+    k.querySelectorAll('[aria-hidden="true"], [hidden]').forEach((x) => x.remove());
+    k.querySelectorAll(".mat-meldezahl").forEach((x) => { x.textContent = x.textContent.trim() ? ` (${x.textContent.trim()})` : ""; });
+    return k.textContent.replace(/\s+/g, " ").trim();
+  }
+  function kopfEintrag(el) {
+    if (el.matches("hr")) return { trenner: true };
+    const strong = el.querySelector(":scope > strong");
+    const satz = el.querySelector(":scope > span");
+    const href = el.tagName === "A" ? el.getAttribute("href") : "";
+    return { text: strong ? kopfText(strong) : kopfText(el), satz: strong && satz ? satz.textContent.trim() : "",
+             href: href && href !== "#" ? href : "", attrs: kopfAttrs(el) || undefined };
+  }
+  function kopfMehr() {
+    const reihe = $(".page-head > .btn-row, .page-head > .mat-ordnertitel > .btn-row", inhalt);
+    if (!reihe || reihe.matches(".fp-kopfknoepfe")) return;
+    const teile = [...reihe.children].filter((el) => el.matches(KOPF_SAMMELN) && !el.classList.contains("mat-kopf-mehr"));
+    const stand = teile.map((el) => el.outerHTML.replace(/ open=""/g, "")).join("");
+    if (kopfStand.get(reihe) === stand) return;
+    kopfStand.set(reihe, stand);
+    const alt = $(":scope > .mat-kopf-mehr", reihe);
+    if (alt) alt.remove();
+    reihe.classList.toggle("mat-kopf-zu", teile.length >= 2);
+    if (teile.length < 2) return;
+    const eintraege = teile.flatMap((el) => (el.matches("details.menue")
+      ? [{ trenner: true }, ...[...el.querySelectorAll(":scope > .menue-liste > :is(a, button, hr)")].map(kopfEintrag), { trenner: true }]
+      : [kopfEintrag(el)]));
+    const klein = teile.every((el) => (el.matches("details") ? $("summary", el) : el).classList.contains("small"));
+    reihe.insertAdjacentHTML("beforeend", S.menue({ text: "Mehr", klein: klein ? undefined : false, art: "mat-menue", links: true, eintraege })
+      .replace('<details class="menue mat-menue">', '<details class="menue mat-menue mat-kopf-mehr">')
+      .replace('aria-haspopup="menu">', 'aria-haspopup="menu" aria-label="Mehr: weitere Aktionen dieser Seite">'));
+  }
+  let kopfGeplant = false;
+  new MutationObserver(() => {
+    if (kopfGeplant) return;
+    kopfGeplant = true;
+    requestAnimationFrame(() => { kopfGeplant = false; kopfMehr(); });
+  }).observe(inhalt, { childList: true, subtree: true });
+
   // „…“ in gekürzten Brotkrumen (pfadHtml): den ganzen Pfad zeigen, der Fokus geht auf das erste Glied, das dazukam.
   inhalt.addEventListener("click", (e) => {
     const k = e.target.closest(".mat-pfad-mehr");
@@ -968,10 +1034,25 @@
     if (vorn) ziel.prepend(el); else ziel.append(el);
     if (fokus) fokus.focus({ preventScroll: true });
   }
+  /* Eine Stelle für die Suche (Plan Phase 4, F19, 04.12.2026): Am Rechner steht jede Suche rechts in der Reiterzeile –
+     die Nummernsuche wie bisher, seitdem auch die Suche des Katalogs und der Prüfformulare (vorher eine eigene Zeile
+     über der Überschrift). Ist die Leiste eine Schublade (Telefon, Tablet hochkant), steht jede in der Suchzeile direkt
+     unter den Reitern, links daneben „☰“. Die Suchzeile des Katalogs bzw. der Prüfformulare zeichnet die Ansicht mit
+     jedem Neuzeichnen neu (im Inhalt) – sie wandert von dort in die Reiterzeile; die vorige fällt weg. */
+  function eigeneSucheSetzen(schmal) {
+    const neu = $(".mat-suchzeile-kopf", inhalt);
+    $$(".mat-nav > .mat-suchzeile-kopf").forEach((el) => { if (neu && el !== neu) el.remove(); });
+    const zeile = neu || $(".mat-nav > .mat-suchzeile-kopf");
+    if (!zeile) return null;
+    if (schmal) { if (!inhalt.contains(zeile)) umhaengen(zeile, inhalt, true); }
+    else umhaengen(zeile, matNav, false);
+    return zeile;
+  }
   function leisteKnopfSetzen() {
     if (!matNav) return;
     const schmal = alsSchublade();
-    const zeile = !schmal ? null : ANSICHT === "katalog" || ANSICHT === "formulare" ? $(".mat-suchzeile", inhalt) : sucheZeileOben;
+    const eigene = ANSICHT === "katalog" || ANSICHT === "formulare" ? eigeneSucheSetzen(schmal) : null;
+    const zeile = !schmal ? null : eigene || sucheZeileOben;
     if (leiste) umhaengen(leisteAuf, zeile || matNav, true);
     if (sucheZeileOben) {
       umhaengen(sucheForm, zeile || matNav, false);
@@ -1851,11 +1932,12 @@
      holt beides zurück: „Sortieren nach“ mit denselben Spalten (felder: [[Titel, feld], …]), daneben die Richtung, und
      bei Mehrfachauswahl das Kästchen für alle. In der engen Tabelle steht nur „Sortieren nach“ (für die Spalten ohne
      eigenen Kopf, F6), breiter ist sie unsichtbar (material.css). */
-  function kartenKopf(felder, sort, auswahl) {
+  // vorn: ein Knopf vor „alle auswählen“ und „Sortieren nach“ – „Filter (n)“ auf „Prüfungen“ (Plan Phase 4, F18).
+  function kartenKopf(felder, sort, auswahl, vorn) {
     if (!sort && !auswahl) return "";
     const richtung = sort && sort.feld ? `<button type="button" class="btn secondary small mat-sortrichtung" data-act="sortieren" data-feld="${esc(sort.feld)}"
       aria-label="Reihenfolge umkehren">${sort.richtung === "ab" ? "▼ absteigend" : "▲ aufsteigend"}</button>` : "";
-    return `<div class="mat-kartenkopf">
+    return `<div class="mat-kartenkopf">${vorn || ""}
       ${auswahl ? '<label class="mat-wahl-feld mat-alle-feld"><input type="checkbox" class="mat-alle" aria-label="alle auswählen"><span>alle auswählen</span></label>' : ""}
       ${sort ? `<div class="mat-sortwahl"><label for="mat-sortwahl">Sortieren nach</label>
         <select id="mat-sortwahl" data-sortwahl><option value="">Vorgabe</option>${felder.map(([t, f]) => `<option value="${f}" ${sort.feld === f ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>${richtung}</div>` : ""}
@@ -1885,7 +1967,7 @@
     const s = opts.sort || null;
     const gesperrte = opts.auswahl && liste.some((a) => a.lock_state !== "frei");
     const kat = Boolean(opts.kategorie);
-    return `${kartenKopf(kat ? ARTIKEL_SORT_KAT : ARTIKEL_SORT, s, opts.auswahl)}<table class="list mat-tabelle mat-karten mat-artikel${kat ? " mat-mit-kategorie" : ""}">
+    return `${kartenKopf(kat ? ARTIKEL_SORT_KAT : ARTIKEL_SORT, s, opts.auswahl, opts.kopfVorn)}<table class="list mat-tabelle mat-karten mat-artikel${kat ? " mat-mit-kategorie" : ""}">
       <thead><tr>${opts.auswahl ? '<th scope="col" class="mat-wahlspalte"><label class="mat-wahl-feld"><input type="checkbox" id="mat-alle" class="mat-alle" aria-label="alle auswählen"></label></th>' : ""}
         ${kat ? sortKopf("Kategorie", "kategorie", s, { klasse: "mat-schmal-weg mat-kategorie" }) : ""}${sortKopf("Inventar-Nr.", "inventar", s, { nach: kopfZusatz("Seriennummer", "schmal") })}${sortKopf("Hersteller", "hersteller", s, { klasse: "mat-schmal-weg", vor: kat ? kopfZusatz("Kategorie", "kat") : "" })}${sortKopf("Produkt", "produkt", s, { vor: `${kat ? kopfZusatz("Kategorie", "schmal") : ""}${kopfZusatz("Hersteller", "schmal")}`, nach: opts.person ? kopfZusatz("Person", "eng") : "" })}${sortKopf("Serien\u00adnummer", "serie", s, { klasse: "mat-schmal-weg" })}
         ${opts.person ? '<th scope="col" class="mat-eng-weg">Person</th>' : ""}${opts.pfad ? '<th scope="col">Ablage</th>' : ""}${sortKopf("Nächste Prüfung", "faellig", s, { klasse: "mat-schmal-weg" })}${sortKopf("Lebens\u00addauer", "lebensdauer", s, { klasse: "mat-schmal-weg mat-ld-spalte" })}${sortKopf("Status", "status", s, { nach: kopfZusatz("Nächste Prüfung", "schmal") + kopfZusatz("Lebensdauer", "ld") })}${opts.pruefen ? '<th scope="col"></th>' : ""}</tr></thead>
@@ -1973,6 +2055,9 @@
     let zugeordnet = params.get("zugeordnet") || "";
     let seite = 1;
     let sort = { feld: null, richtung: "auf" };
+    // Am Telefon stehen die Statusfilter zugeklappt hinter „Filter (n)“ (Plan Phase 4, F18); der Zustand bleibt beim
+    // Neuzeichnen der Liste.
+    let filterOffen = false;
     const FILTER = [[FAELLIG, "alles Fällige"], ["ueberfaellig", "überfällig"], ["lebensdauer", "Lebensdauer erreicht"],
                     ["neu", "neu (Eingangsprüfung)"], ["bald_faellig", "bald fällig"], ["gesperrt", "gesperrt"],
                     ["einsatzbereit", "einsatzbereit"]];
@@ -1990,9 +2075,17 @@
       const name = (d.artikel.find((a) => a.zugeordnet_name) || {}).zugeordnet_name;
       const personZeile = zugeordnet ? `<p class="mat-pr-ordner">Nur Artikel, die ${name ? esc(name) : "einer Person"} zugeordnet sind
         · <a href="${adresse({ zugeordnet: null })}">alle Personen</a></p>` : "";
+      /* Am Telefon (Inhalt bis 600 px) stehen die Statusfilter zugeklappt hinter „Filter (n)“ – in der Zeile mit „Sortieren
+         nach“ über den Karten; geöffnet darunter (material.css ordnet sie dort hinter die Zeile). Ist einer gesetzt, sagt
+         ein Satz welcher (wie im Ordner). Breiter stehen die Filter offen über der Liste wie bisher (Plan Phase 4, F18). */
+      const gesetzt = filter !== FAELLIG;
+      const filterKnopf = `<button type="button" class="btn secondary small mat-filterklappe-knopf" data-act="filter-klappe" aria-expanded="${filterOffen}"
+          aria-controls="pr-filter">${gesetzt ? "Filter (1)" : "Filter"}</button>`;
+      const filterHtml = `<div class="mat-filterklappe${filterOffen ? " offen" : ""}">${gesetzt ? `<p class="small mat-gefiltert mat-filterklappe-stand">Gefiltert: Status „${esc((FILTER.find(([f]) => f === filter) || [null, statusName(filter)])[1])}“ – <button type="button" class="lnk" data-act="filter" data-f="${FAELLIG}">Filter zurücksetzen</button></p>` : ""}
+        <div class="c-tabs mat-filter" role="group" aria-label="Status" id="pr-filter">${FILTER.map(([f, t]) => `<button type="button" data-act="filter" data-f="${f}" class="${f === filter ? "sel" : ""}" aria-pressed="${f === filter}">${esc(t)}</button>`).join("")}</div></div>`;
       $("#pr-liste").innerHTML = `${ordnerZeile}${personZeile}
-        <div class="c-tabs mat-filter" role="group" aria-label="Status">${FILTER.map(([f, t]) => `<button type="button" data-act="filter" data-f="${f}" class="${f === filter ? "sel" : ""}" aria-pressed="${f === filter}">${esc(t)}</button>`).join("")}</div>
-        ${d.artikel.length ? artikelTabelle(d.artikel, { pfad: true, pruefen: d.artikel.some((a) => a.darf && a.darf.pruefen), sort }) : leer("Keine Artikel in dieser Auswahl.")}
+        ${d.artikel.length ? `${filterHtml}${artikelTabelle(d.artikel, { pfad: true, pruefen: d.artikel.some((a) => a.darf && a.darf.pruefen), sort,
+            kopfVorn: filterKnopf })}` : `<div class="mat-filterklappe-kopf">${filterKnopf}</div>${filterHtml}${leer("Keine Artikel in dieser Auswahl.")}`}
         ${seitenleiste(d.gesamt, seite, 50)}`;
     }
     async function offene() {
@@ -2046,7 +2139,19 @@
       return `/materialablage/pruefungen?${p}`;
     }
     aktionen = {
-      filter: (b) => { filter = b.dataset.f; seite = 1; history.replaceState(null, "", adresse()); zeigenIn(liste, "#pr-liste"); },
+      filter: async (b) => {
+        filter = b.dataset.f; seite = 1; history.replaceState(null, "", adresse());
+        await zeigenIn(liste, "#pr-liste");
+        // Der Fokus bleibt auf dem gewählten Filter (aus „Filter zurücksetzen“: auf „Filter“).
+        const neu = b.closest("#pr-filter") ? $(`#pr-filter [data-f="${filter}"]`) : $(".mat-filterklappe-knopf", inhalt);
+        if (neu && neu.getClientRects().length) neu.focus({ preventScroll: true });
+      },
+      "filter-klappe": (b) => {
+        filterOffen = !filterOffen;
+        b.setAttribute("aria-expanded", String(filterOffen));
+        $(".mat-filterklappe", inhalt).classList.toggle("offen", filterOffen);
+        if (filterOffen) { const sel = $("#pr-filter .sel"); if (sel) sel.focus(); }
+      },
       seite: (b) => { seite = +b.dataset.seite; zeigenIn(liste, "#pr-liste"); },
       sortieren: (b) => { sort = sortWeiter(sort, b.dataset.feld); seite = 1; zeigenIn(liste, "#pr-liste"); },
       freigeben: (b) => reservierungFreigeben(+b.dataset.id, b.dataset.wer, () => Promise.all([zeigenIn(offene, "#pr-offen"), zeigenIn(liste, "#pr-liste")])),
@@ -2757,9 +2862,11 @@
       const katAktiv = kategorie ? kats.find((k) => String(k.id) === kategorie) : null;
       const gefiltert = [filter ? `Status „${esc(statusName(filter))}“` : "", katAktiv ? `Kategorie „${esc(katText(katAktiv))}“` : "",
         person ? `zugeordnet an „${esc(personName)}“` : ""].filter(Boolean);
-      const filterKopf = `<div class="mat-filterkopf"><button type="button" class="btn secondary small mat-filter-auf" data-act="filter-auf" data-leiste-auf
-          aria-controls="mat-side">${gefiltert.length ? `Filter (${gefiltert.length})` : "Filter"}</button>
-        ${gefiltert.length ? `<p class="small mat-gefiltert" tabindex="-1">Gefiltert: ${gefiltert.join(" · ")} – <button type="button" class="lnk" data-act="filter-weg">Filter zurücksetzen</button></p>` : ""}</div>`;
+      // „Filter (n)“ als die eine Aktion des Abschnitts rechts neben seiner Überschrift (Plan Phase 4, F18 – vorher in einer
+      // eigenen Zeile über der Liste); der Satz, was gefiltert ist, darunter.
+      const filterKnopf = `<button type="button" class="btn secondary small mat-filter-auf" data-act="filter-auf" data-leiste-auf
+          aria-controls="mat-side">${gefiltert.length ? `Filter (${gefiltert.length})` : "Filter"}</button>`;
+      const filterKopf = gefiltert.length ? `<div class="mat-filterkopf"><p class="small mat-gefiltert" tabindex="-1">Gefiltert: ${gefiltert.join(" · ")} – <button type="button" class="lnk" data-act="filter-weg">Filter zurücksetzen</button></p></div>` : "";
       const filterBox = $("#mat-side-filter");
       if (filterBox) {
         filterBox.hidden = !zeigeFilter;
@@ -2786,7 +2893,8 @@
           ${d.interval_months ? `<p class="small">Prüfintervall hier: höchstens ${d.interval_months} Monate.</p>` : ""}
           ${erinnerungAus ? `<p class="small">Erinnerungsmails aus${geerbtVon ? ` – geerbt von ${geerbtVon.sichtbar ? `<a href="/materialablage/ordner/${geerbtVon.id}">${esc(geerbtVon.pfad)}</a>` : esc(geerbtVon.pfad)}` : ""}</p>` : ""}</div></div>` : ""}
         ${d.unterordner.length && !leisteDa() ? `<section class="section"><h2>Unterordner</h2>${unterordnerHtml(d.unterordner)}</section>` : ""}
-        <section class="section" id="mat-artikelbereich"><h2 id="mat-artikel-titel" tabindex="-1">${d.unterordner.length ? "Artikel samt Unterordnern" : "Artikel in diesem Ordner"}</h2>
+        <section class="section" id="mat-artikelbereich"><div class="mat-artikelliste-kopf"><h2 id="mat-artikel-titel" tabindex="-1">${d.unterordner.length ? "Artikel samt Unterordnern" : "Artikel in diesem Ordner"}</h2>
+          ${zeigeFilter ? filterKnopf : ""}</div>
           ${zeigeFilter ? filterKopf : ""}
           ${d.artikel.length ? artikelTabelle(d.artikel, tabelle) : leerHtml}
           ${darfPflegen ? `<div class="mat-sammel" id="mat-sammel" hidden><span id="mat-sammel-n"></span><div class="btn-row">
@@ -4292,7 +4400,7 @@
     // engen Tabelle (601–820 px Inhalt) steht auch die Kategorie klein unter dem Produkt – mit eigener Spalte brauchte
     // die Liste gut 628 px und rollte bei 601–627 px Inhalt waagerecht (UI/UX vor dem Merge, B4).
     const produktZeile = (x) => `<tr><td data-l="Hersteller" class="mat-schmal-weg">${esc(x.manufacturer || "")}</td>
-          <td data-l="Produkt" class="mat-k-titel">${x.manufacturer ? `<div class="mat-schmal-zusatz small muted">${esc(x.manufacturer)}</div>` : ""}${x.vorschau ? `<img class="mat-mini" src="${esc(x.vorschau)}" alt="" loading="lazy">` : ""}<a href="/materialablage/katalog/produkt/${x.id}"><strong>${nameHtml(x, true)}</strong></a>${zusatzHtml(x)}${artNrKurz(x.article_no)}${demoMarke(x.demo)}${x.category_name ? `<div class="mat-eng-zusatz small muted">${esc(x.category_name)}</div>` : ""}</td>
+          <td data-l="Produkt" class="mat-k-titel">${x.manufacturer ? `<div class="mat-schmal-zusatz small muted">${esc(x.manufacturer)}</div>` : ""}${x.vorschau ? `<img class="mat-mini" src="${esc(x.vorschau)}" alt="" loading="lazy">` : ""}<a href="/materialablage/katalog/produkt/${x.id}"><strong>${nameHtml(x, true)}${varianteHtml(x)}</strong></a>${artNrKurz(x.article_no)}${demoMarke(x.demo)}${x.category_name ? `<div class="mat-eng-zusatz small muted">${esc(x.category_name)}</div>` : ""}</td>
           <td data-l="Kategorie" class="mat-eng-weg">${esc(x.category_name || "")}</td><td data-l="Materialart" class="mat-k-halb">${esc(MATERIALART[x.material_kind])}</td>
           <td data-l="Intervall" class="mat-k-halb">${x.intervall.monate ? `${x.intervall.monate} Mon.` : "–"}</td>
           <td data-l="Lebensdauer" class="mat-k-halb">${x.lifetime_years ? `${x.lifetime_years} J.` : "–"}</td><td data-l="Bestand" class="mat-k-halb">${x.bestand}</td></tr>`;
@@ -5479,7 +5587,7 @@
       <div class="mat-pfad">${pfadHtml(['<a href="/materialablage/katalog">Katalog</a>', ...p.kategorie_pfad.map((x) => `<a href="/materialablage/katalog?kategorie=${x.id}">${esc(x.name)}</a>`)])}</div>
       <div class="mat-artikelkopf">
         ${p.bild ? bildLink(p.bild, p.original, `Produktbild ${produktName(p)}`, null, `<img class="mat-produktbild" src="${esc(p.bild_mittel || p.bild)}" alt="">`) : '<div class="mat-produktbild leer" aria-hidden="true">kein Produktbild</div>'}
-        <div class="mat-artikeltitel"><h1>${nameHtml(p)}${zusatzHtml(p)} ${demoMarke(p.demo)}${anleitungKopf("produkt")}</h1>
+        <div class="mat-artikeltitel"><h1>${nameHtml(p)}${varianteHtml(p)} ${demoMarke(p.demo)}${anleitungKopf("produkt")}</h1>
           ${DARF.verwalten ? `<div class="btn-row"><a class="btn secondary small" href="/materialablage/artikel/neu?produkt=${p.id}"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Artikel dieses Produkts<span class="k-anlegen"> anlegen</span></span></a></div>` : ""}
           ${k ? `<div class="btn-row"><button class="btn secondary small" data-act="bearbeiten">Bearbeiten</button>${produktMenue}</div>` : ""}</div>
       </div>
@@ -5744,9 +5852,9 @@
         { text: "Entfernen", attrs: `data-act="punkt-weg" ${ort}` }], `Prüfpunkt ${nr}`);
       return `<tr class="fp-punkt${ui < 0 ? "" : " fp-in-ug"}" ${ort}><td class="fp-griff-zelle"><span class="fp-griff" aria-hidden="true" title="Zum Verschieben ziehen">⠿</span></td>
         <td data-l="Prüfpunkt" class="fp-z-text"><textarea class="fp-text" rows="1" maxlength="1000" aria-label="Prüfpunkt ${nr}">${esc(p.text || "")}</textarea></td>
-        <td data-l="Art" class="fp-z-art"><select class="fp-art">${Object.entries(EDITOR).map(([w, t]) => `<option value="${w}" ${p.art === w ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></td>
-        <td data-l="Soll" class="fp-z-soll">${p.art === "yesno" ? `<select class="fp-soll"><option value="">–</option><option value="ja" ${p.soll === "ja" ? "selected" : ""}>ja</option><option value="nein" ${p.soll === "nein" ? "selected" : ""}>nein</option></select>`
-          : p.art === "text" || p.art === "number" ? `<input type="text" class="fp-soll" value="${esc(p.soll || "")}" maxlength="60" placeholder="optional">`
+        <td data-l="Art" class="fp-z-art"><select class="fp-art" aria-label="Art von Prüfpunkt ${nr}">${Object.entries(EDITOR).map(([w, t]) => `<option value="${w}" ${p.art === w ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></td>
+        <td data-l="Soll" class="fp-z-soll">${p.art === "yesno" ? `<select class="fp-soll" aria-label="Soll von Prüfpunkt ${nr}"><option value="">–</option><option value="ja" ${p.soll === "ja" ? "selected" : ""}>ja</option><option value="nein" ${p.soll === "nein" ? "selected" : ""}>nein</option></select>`
+          : p.art === "text" || p.art === "number" ? `<input type="text" class="fp-soll" value="${esc(p.soll || "")}" maxlength="60" placeholder="optional" aria-label="Soll von Prüfpunkt ${nr}">`
             : p.art === "laenge" ? '<span class="muted" title="Das Soll ist die am Artikel hinterlegte Länge">Artikellänge</span>' : '<span class="muted">–</span>'}</td>
         <td class="fp-z-pflicht"><label class="inline"><input type="checkbox" class="fp-optional" ${p.pflicht ? "" : "checked"}> optional</label></td>
         <td class="fp-menue">${menue}</td></tr>`;
