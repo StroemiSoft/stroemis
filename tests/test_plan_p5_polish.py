@@ -14,6 +14,8 @@ python tests/test_plan_p5_polish.py  oder  pytest tests/test_plan_p5_polish.py
 5  Führung (einfuehrung.js, leisteBei): Eine klebende Tabellenzelle (erste Spalte) zählt nicht als Leiste; eine echte
    klebende Leiste weiter.
 6  Übung Materialablage: Am Telefon nennt der Schritt „Prüfdurchgang anlegen“ das Menü „Mehr“ statt „Prüfdurchgänge“.
+Aus dem Durchgang: Startseite „Zu erledigen“ mit rechtsbündiger Zahlenspalte wie die Kacheln (--ziffern); im Prüfdurchgang am
+   Telefon trennt ein zu langes Wort der Zahlenkacheln (hyphens).
 
 Browser: Chromium über tests/einfuehrung_browser.Umgebung (1280 × 900 Maus, 360 × 780 Touch); keine Konsolenfehler, kein
 waagerechter Bildlauf. Ohne Chromium „übersprungen“ mit rc 0. Alle Inhalte sind Platzhalter."""
@@ -74,6 +76,10 @@ def test_statisch():
     # 6: die Übung nennt das Menü, das dasteht.
     ue = lies("app/static/js/uebung/material.js")
     assert 'steht dasselbe im Menü ${sichtbar(".page-head .mat-kopf-mehr") ? "„Mehr“" : "„Prüfdurchgänge“"}.' in ue
+    # Durchgang: „Zu erledigen“ mit derselben Zahlenspalte wie die Kacheln; Zahlen im Prüfdurchgang am Telefon trennen.
+    st = lies("app/static/js/start.js")
+    assert st.count("${ziffernStil(") == 2 and '<ul class="start-zeilen">' not in st, "Zahlenspalte"
+    assert ".mat-rundenzahlen .mat-kachel span { min-width: 0; hyphens: auto; }" in css
     print("Statisch bestanden.")
 
 

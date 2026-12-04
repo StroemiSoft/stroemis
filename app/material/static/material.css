@@ -2495,6 +2495,9 @@ dialog .mat-knopfgrund { margin: 10px 0 0; }
   .mat-rundenzahlen .mat-kachel { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 5px; padding: 6px 8px;
     border-top-width: 3px; }
   .mat-rundenzahlen .mat-kachel strong { font-size: 1.15rem; }
+  /* Ein Wort, das nicht in die Spalte passt („ausgenommen“ bei 360 px), wird getrennt statt bis an den Rand zu laufen
+     (Feinschliff 04.12.2026; nur wo der Browser deutsche Trennregeln hat – sonst bleibt es wie bisher). */
+  .mat-rundenzahlen .mat-kachel span { min-width: 0; hyphens: auto; }
 }
 /* Sprunglink „Zum Abschluss“ über den Prüfpunkten (B11): über dem Fensterrand geparkt wie „Zum Inhalt“ (app.css,
    .sprunglink), bis er den Tastaturfokus hat – dann steht er an seinem Platz über den Prüfpunkten. */
