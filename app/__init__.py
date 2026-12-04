@@ -375,7 +375,7 @@ def pruefung_media(kind, filename):
     """Bilder und Videos zu Prüfungen. Sie zeigen Teilnehmende – also nur an Prüfer, und nie in
     einen gemeinsamen Zwischenspeicher. Der Weg liegt außerhalb von /media/<kind>/, damit die
     allgemeine Medienroute (jeder Angemeldete) hier nicht greift."""
-    if kind not in ("orig", "web", "thumb", "avatar"):
+    if kind not in ("orig", "web", "thumb", "avatar", "avatar-gross"):
         abort(404)
     if not auth.current_user():
         abort(401)

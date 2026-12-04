@@ -168,9 +168,15 @@
   // Die Adresse kommt vom Server und zeigt stets nach /media/pruefung/avatar/ – alles andere
   // wird nicht eingebunden.
   const bildAdresse = (tn) => { const a = String((tn && tn.bild) || ""); return a.startsWith("/media/pruefung/avatar/") ? a : ""; };
-  /* Der runde Kreis vor dem Namen: Profilbild oder Initialen (28 px; im TN-Dialog groß). */
+  // Die große Fassung (ganzes Bild, bis 1024 px; seit 04.12.2026) – ältere Bilder haben nur die kleine.
+  const bildGrossAdresse = (tn) => {
+    const a = String((tn && tn.bild_gross) || "");
+    return a.startsWith("/media/pruefung/avatar-gross/") ? a : bildAdresse(tn);
+  };
+  /* Der runde Kreis vor dem Namen: Profilbild oder Initialen (28 px; im TN-Dialog und unter „je TN“ groß – dann aus
+     der großen Fassung, damit es scharf bleibt). */
   function tnBildHtml(tn, klasse) {
-    const a = bildAdresse(tn);
+    const a = klasse && klasse.includes("gross") ? bildGrossAdresse(tn) : bildAdresse(tn);
     // Ein echtes Bild lässt sich antippen und groß ansehen (Leuchtkasten); Initialen nicht.
     const klick = a ? ` klick" data-act="tn-bild" data-tid="${tn.id}" role="button" tabindex="0" title="Profilbild vergrößern` : `" aria-hidden="true`;
     return `<span class="tn-bild${a ? " mit" : ""}${klasse ? ` ${klasse}` : ""}${klick}">${a ? `<img src="${esc(a)}" alt="${esc(tnName(tn))}" loading="lazy">` : esc(initialen(tn))}</span>`;
@@ -180,7 +186,7 @@
      gerade geöffneter Bewertungsdialog samt Eingaben darunter stehen. */
   function bildDialog(tid) {
     const tn = tnAusState(tid);
-    const a = tn ? bildAdresse(tn) : "";
+    const a = tn ? bildGrossAdresse(tn) : "";
     if (!a) return;
     state.lb = null;
     lbBody.innerHTML = `<div class="lb-img lb-profil"><img src="${esc(a)}" alt="${esc(tnName(tn))}"></div>

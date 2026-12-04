@@ -225,6 +225,14 @@ def _bild_url(datei):
     return f"/media/pruefung/avatar/{datei}" if datei else None
 
 
+def _bild_gross_url(datei):
+    """Die große Fassung des Profilbilds (seit 04.12.2026, images.store_avatar gross=True) – ältere Bilder haben keine,
+    dann zeigt die Oberfläche das kleine."""
+    if not datei or not os.path.exists(os.path.join(_medien_dir(), "avatar-gross", datei)):
+        return None
+    return f"/media/pruefung/avatar-gross/{datei}"
+
+
 def _datum(wert, feld):
     """'YYYY-MM-DD' oder None; alles andere wird abgewiesen. Ein Datumsfeld, das irgendeinen Text
     aufnimmt, ließe sich später weder sortieren noch nach Jahr filtern."""
@@ -428,7 +436,7 @@ def medium_sichtbar(kind, datei):
     ließe sich mit geratenen Namen prüfen, was es gibt)."""
     if verwaltet("pruefungen"):
         return True
-    if kind == "avatar":
+    if kind in ("avatar", "avatar-gross"):          # die große Fassung trägt denselben Namen
         rows = db.query("SELECT lehrgang_id FROM pruef_teilnehmer WHERE bild = ?", (datei,))
     else:
         schluessel = datei.split(".", 1)[0]
@@ -616,7 +624,7 @@ def _teilnehmer_liste(lid, nur_tid=None):
             "id": t["id"], "name": t["name"], "vorname": t["vorname"], "geburtsdatum": t["geburtsdatum"],
             "gliederung": t["gliederung"], "email": t["email"], "bemerkung": t["bemerkung"],
             "extra": _extra(t["extra"]), "sortierung": t["sortierung"],
-            "bild": _bild_url(t["bild"]), "kommentar": t["kommentar"],
+            "bild": _bild_url(t["bild"]), "bild_gross": _bild_gross_url(t["bild"]), "kommentar": t["kommentar"],
             "ergebnis": t["ergebnis"], "ergebnis_von_name": t["ergebnis_von_name"], "ergebnis_am": t["ergebnis_am"],
             "eingefroren": bool(t["ergebnis"]),
             "voraussetzungen": vs, "voraussetzungen_offen": max(0, anzahl_v - erfuellt),
@@ -1144,7 +1152,7 @@ def upload_tn_bild(tid):
     if not f or not f.filename:
         raise Abgelehnt("Es wurde keine Datei mitgeschickt.")
     try:
-        name = store_avatar(f, _medien_dir())
+        name = store_avatar(f, _medien_dir(), gross=True)
     except BildFehler as exc:
         raise Abgelehnt(str(exc))
     # Bedingt schreiben, wie bei auth.set_avatar: Laden zwei Reiter gleichzeitig hoch, gewinnt einer –

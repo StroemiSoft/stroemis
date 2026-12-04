@@ -881,3 +881,16 @@ Siehe CHANGELOG-Material.md, „Robustheit: Maßnahmenplan nach Critique und Aud
 - „Löschen“ einer Prüfungsleistung (Lehrgang und Katalog) steht im „Mehr“ der Leistung, die Rückfrage bleibt (F16).
 - Neue Medien-Uploads verlieren ein Datum „19700101-000000“ vorn im Dateinamen (A10, gemeinsames `store_upload`).
 Siehe CHANGELOG-Material.md, „Lesbarkeit und Telefon: Maßnahmenplan nach Critique und Audit, Phase 4“.
+
+## Nachtrag (04.12.2026): Profilbild groß (Wunsch des Nutzers)
+
+- Der Leuchtkasten, den ein Tipp auf das Profilbild öffnet, zeigt das Bild bis 720 px breit (am Telefon über die ganze
+  Breite) statt höchstens 420 px – und als ganzes Bild aus einer neuen großen Fassung (längste Kante höchstens 1024 px,
+  `media/pruefungen/avatar-gross/<gleicher Name>`). Vorher lag nur das runde 256-px-Bild vor; im Leuchtkasten wurde es
+  hochgerechnet und wirkte verwaschen.
+- Unter „je Teilnehmende“ steht das Profilbild 200 px groß (vorher 104 px; Telefon 140 px), aus der großen Fassung. Die
+  Druckansicht behält 104 px.
+- Server: `images.store_avatar(…, gross=True)` (nur Teilnehmende; Profilbilder der Nutzer unverändert),
+  `delete_avatar` räumt beide Fassungen weg, `/media/pruefung/avatar-gross/…` mit denselben Rechten wie das kleine Bild,
+  `bild_gross` im Teilnehmer-JSON (fehlt bei Bildern von vorher – die Oberfläche nimmt dann das kleine). Kein Schema.
+- Test: `tests/test_pruefungen_tn_bild_gross.py`.
