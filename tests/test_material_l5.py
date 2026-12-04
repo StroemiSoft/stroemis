@@ -172,8 +172,9 @@ def test_katalog_ohne_nummernsuche_knopf_in_suchzeile():
     # (seit dem 28.10.2026 mit Übersicht und Prüfungen: test_material_suchzeile.py)
     assert js.count('id="mat-side-auf"') == 0
     # (seit dem Formular-Pool, Schritt 38, auch auf der Seite „Prüfformulare“ mit Kategorienleiste)
-    assert ('const zeile = !schmal ? null : ANSICHT === "katalog" || ANSICHT === "formulare" ? $(".mat-suchzeile", inhalt)'
-            ' : sucheZeileOben;') in js
+    # (seit Plan Phase 4, F19: die eigene Suchzeile über eigeneSucheSetzen – schmal im Inhalt, breit in der Reiterzeile)
+    assert ('const eigene = ANSICHT === "katalog" || ANSICHT === "formulare" ? eigeneSucheSetzen(schmal) : null;\n'
+            '    const zeile = !schmal ? null : eigene || sucheZeileOben;') in js
     assert "const umschalten = () => { leisteZu(); leisteInert(); leisteKnopfSetzen(); };" in js
     assert js.index('<div id="kat-liste"></div>`;') < js.index("leisteKnopfSetzen();             //")
     assert "leisteZu(knopfInSuchzeile())" in js

@@ -7,10 +7,12 @@ pytest tests/test_material_reiter_formulare.py
    den Rechten des Teils. Der Knopf „Prüfformulare“ im Katalogkopf ist weg; „Prüfformulare (n)“ in der Kategoriezeile
    und „Standard-Prüfformular …“ bleiben.
 2. Skript und Stil: Markiert ist der Reiter auf der Seite „Prüfformulare“ und auf den Formularseiten (ohne ihn markiert die
-   Formularseite „Katalog“); passen fünf Reiter am Telefon nicht in eine Zeile, brechen sie um statt zu rollen
-   (navAnordnen, .umbruch); die Übung „Prüfformulare zuweisen“ beginnt im Katalog mit einem Schritt auf den Reiter.
-3. Im Browser (Chromium, ohne „übersprungen“ mit rc 0) bei 1280 (Maus), 820, 375, 360 und 344 px (Touch): alle Reiter
-   sichtbar und treffbar, kein seitliches Rollen der Reiter und der Seite, am Finger 44 px hoch, die Markierung je Seite;
+   Formularseite „Katalog“); passen fünf Reiter am Telefon nicht in eine Zeile, rollen sie darin seitlich (seit Plan
+   Phase 4, F18 „Wischzeile + Mehr“ vom 04.12.2026; vorher brachen sie um); die Übung „Prüfformulare zuweisen“ beginnt
+   im Katalog mit einem Schritt auf den Reiter.
+3. Im Browser (Chromium, ohne „übersprungen“ mit rc 0) bei 1280 (Maus), 820, 375, 360 und 344 px (Touch): die Reiter in
+   einer Zeile, der aktive sichtbar und treffbar (vier Reiter: alle; fünf am Telefon: die Zeile rollt, nach dem Wischen
+   ist der letzte treffbar), die Seite rollt nicht seitlich, am Finger 44 px hoch, die Markierung je Seite;
    der Reiter führt aus dem Katalog auf die Seite „Prüfformulare“, Zurück und Vor markieren wieder richtig.
 Alle Namen und Prüfpunkte sind Platzhalter."""
 import os
@@ -102,13 +104,10 @@ def test_skript_und_stil():
     assert '"auswahl": kategorie_pfad(kategorie_id) if kategorie_id else []' in kat
     assert " · Standard-Prüfformular <a href=" in js
     # Suchzeile mit „☰ Kategorien“ auf Katalog und „Prüfformulare“ wie bisher.
-    assert 'ANSICHT === "katalog" || ANSICHT === "formulare" ? $(".mat-suchzeile", inhalt)' in js
-    # Umbruch statt Rollen, wenn fünf Reiter auch in der eigenen Zeile nicht passen.
-    assert 'matNav.classList.remove("eng", "enger", "umbruch");' in js
-    assert 'if (matNav.classList.contains("enger") && reiter.scrollWidth > reiter.clientWidth + 1) matNav.classList.add("umbruch");' in js
-    for regel in (".mat-nav.umbruch .mat-reiter { display: contents; overflow: visible; }", ".mat-nav.umbruch .mat-reiter > a { order: 3; }",
-                  ".mat-nav.umbruch .mat-lupe { order: 4; }", ".mat-nav.umbruch .mat-suche { order: 5; }"):
-        assert regel in css, regel
+    assert 'ANSICHT === "katalog" || ANSICHT === "formulare" ? eigeneSucheSetzen(schmal) : null' in js
+    # Rollen statt Umbruch, wenn fünf Reiter auch in der eigenen Zeile nicht passen (Plan Phase 4, F18).
+    assert 'matNav.classList.remove("eng", "enger");' in js and "umbruch" not in js[js.index("function navAnordnen"):js.index("function navAnordnen") + 1500]
+    assert ".mat-nav.umbruch" not in css
     # Die Übung: Start im Katalog, erster Schritt auf den Reiter.
     ue = lies("app/static/js/uebung/material.js")
     assert "const reiterFormulare = '.mat-nav a[data-nav=\"formulare\"]';" in ue
@@ -125,9 +124,12 @@ MESSEN = """(() => {
   const nav = document.querySelector('.mat-nav'), r = document.querySelector('.mat-reiter');
   const tabs = [...r.querySelectorAll('a')].map((a) => { const b = a.getBoundingClientRect();
     const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-    return { name: a.dataset.nav, aktiv: a.classList.contains('aktiv'), links: b.left, rechts: b.right, hoehe: b.height,
+    return { name: a.dataset.nav, aktiv: a.classList.contains('aktiv'), links: b.left, rechts: b.right, hoehe: b.height, oben: b.top,
              trifft: Boolean(e && (e === a || a.contains(e))) }; });
+  const rr = r.getBoundingClientRect();
+  tabs.forEach((t) => { t.imBild = t.links >= rr.left - 1 && t.rechts <= rr.right + 1; });
   return { tabs, umbruch: nav.classList.contains('umbruch'), reiterRollt: r.scrollWidth - r.clientWidth,
+           zeilen: new Set(tabs.map((t) => Math.round(t.oben))).size,
            seiteRollt: document.documentElement.scrollWidth - document.documentElement.clientWidth, breite: innerWidth,
            knopf: [...document.querySelectorAll('#mat-inhalt .page-head a, #mat-inhalt .page-head button')]
              .some((x) => x.textContent.trim() === 'Prüfformulare') };
@@ -162,18 +164,28 @@ def test_browser():
                         assert s.warte("Boolean(document.querySelector('#mat-inhalt h1'))", 10), (rolle, breite, pfad)
                         m = s.js(MESSEN)
                         wo = (rolle, breite, pfad)
-                        assert len(m["tabs"]) == anzahl and m["seiteRollt"] <= 0 and m["reiterRollt"] <= 1, (wo, m)
+                        # Eine Zeile; am Telefon rollen fünf Reiter darin seitlich, vier passen wie bisher (F18).
+                        rollt = anzahl == 5 and breite <= 375
+                        assert len(m["tabs"]) == anzahl and m["seiteRollt"] <= 0 and m["zeilen"] == 1 and not m["umbruch"], (wo, m)
+                        assert (m["reiterRollt"] > 1) is rollt, (wo, m)
                         assert [t["name"] for t in m["tabs"] if t["aktiv"]] == [soll], (wo, m["tabs"])
                         for t in m["tabs"]:
-                            assert t["trifft"] and t["links"] >= 0 and t["rechts"] <= m["breite"], (wo, t)
+                            if t["aktiv"] or not rollt:
+                                assert t["imBild"] and t["trifft"] and t["links"] >= 0 and t["rechts"] <= m["breite"], (wo, t)
                             assert not touch or t["hoehe"] >= 44, (wo, t)
+                        if rollt:
+                            # Gewischt bis ans Ende: der letzte Reiter ist im Bild und treffbar.
+                            s.js("(() => { const r = document.querySelector('.mat-reiter'); r.scrollLeft = r.scrollWidth; return true; })()")
+                            s.b.warten(0.2)
+                            letzter = s.js(MESSEN)["tabs"][-1]
+                            assert letzter["imBild"] and letzter["trifft"], (wo, letzter)
                         assert not m["knopf"], wo
-                        # Am Telefon brechen fünf Reiter um, vier passen wie bisher in die Zeile.
-                        if breite <= 375:
-                            assert m["umbruch"] is (anzahl == 5), (wo, m["umbruch"])
                     if rolle == "matverwaltung":
                         # Aus dem Katalog über den Reiter auf die Seite „Prüfformulare“, Zurück und Vor.
                         s.oeffnen("/materialablage/katalog", warten=0.8)
+                        # Am Telefon erst hinwischen (die Zeile rollt): den Reiter ins Bild holen.
+                        s.js("(() => { document.querySelector('.mat-nav a[data-nav=\"formulare\"]').scrollIntoView({ block: 'nearest', inline: 'nearest' }); return true; })()")
+                        s.b.warten(0.2)
                         assert s.klick('.mat-nav a[data-nav="formulare"]') is None
                         assert s.warte("location.pathname === '/materialablage/katalog/formulare' && document.querySelector('.mat-nav a.aktiv')?.dataset.nav === 'formulare'", 10), breite
                         s.js("history.back()")
