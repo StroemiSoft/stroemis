@@ -362,9 +362,12 @@ def _browser_bestand(u):
 def _vorbereiten(s, pfad):
     s.oeffnen(pfad, warten=0.6)
     assert s.warte("!!document.querySelector('#mat-artikel-titel')"), "Ordnerseite lädt nicht"
-    # Angebot der Einführung und Hinweise beiseite – sie liegen sonst über Zeilen.
-    s.js("""(() => { const k = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Nicht jetzt');
-      if (k) k.click(); document.querySelectorAll('dialog[open]').forEach((d) => d.close()); })()""")
+    # Hinweise und Angebot der Einführung beiseite – sie liegen sonst über Zeilen. Erst die Dialoge: Das Angebot kommt
+    # 400 ms, nachdem der letzte zu ist (einfuehrung.js, angebotPlanen) – vorher weggeklickt, kam es danach doch und lag
+    # in der CI über „Verschieben“ in der klebenden Leiste.
+    s.js("document.querySelectorAll('dialog[open]').forEach((d) => d.close())")
+    if s.warte("!!document.querySelector('#einf-nicht-jetzt')", sek=2):
+        s.js("document.querySelector('#einf-nicht-jetzt').click()")
     s.b.warten(0.3)
 
 
