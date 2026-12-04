@@ -209,6 +209,16 @@ def _toast_leeren(s):
     s.js("(() => { const t = document.getElementById('toast'); t.textContent = ''; t.className = ''; })()")
 
 
+def _kopf_aufklappen(s, sel):
+    """„Profil“ und „Abmelden“ stehen im Profilmenü der Kopfleiste (Maßnahmenplan 04.12.2026, F9), am Telefon unter
+    „Mehr“: den Aufklapper öffnen, in dem sel liegt. Liefert einen Befund oder None."""
+    if s.js(f"Boolean([...document.querySelectorAll({json.dumps(sel)})].find((e) => e.getClientRects().length))"):
+        return None
+    knopf = "#nav-mehr-knopf" if s.js(f"Boolean(document.querySelector({json.dumps(sel)}).closest('#nav-mehr-liste'))") \
+        else "#nav-profil-knopf"
+    return s.klick(knopf)
+
+
 def _ablage_abgeschottet(u, breite, hoehe, touch):
     wo = f"{breite}×{hoehe}"
     s = u.seite("mitglied", breite, hoehe, touch)
@@ -231,8 +241,7 @@ def _ablage_abgeschottet(u, breite, hoehe, touch):
         assert s.js("sessionStorage.getItem('pruef:meldung')") == "UEBUNG"
         assert s.js("localStorage.length") == 3 and s.js("localStorage.key(5)") is None
         # Hinaus über die Kopfleiste (Profil): alles Echte wie vorher, Übungsablage und Übungszustand weg.
-        if not s.js("Boolean([...document.querySelectorAll('header.bauchbinde a[href=\"/profil\"]')].find((a) => a.getClientRects().length))"):
-            assert s.klick("#nav-mehr-knopf") is None, wo
+        assert _kopf_aufklappen(s, "header.bauchbinde a[href='/profil']") is None, wo
         assert s.klick("header.bauchbinde a[href='/profil']") is None, wo
         assert s.warte("location.pathname === '/profil' && document.readyState === 'complete'", 10), wo
         nachher = _ablage(s)
@@ -351,8 +360,7 @@ def _abmelden(u, breite, hoehe, touch):
         s.js("localStorage.setItem('stroemis-entwurf-uebung', 'UEBUNG')")
         assert s.js("sessionStorage.getItem('stroemis-entwurf-uebung') === null")
         _toast_leeren(s)
-        if not s.js("Boolean(document.querySelector('#logout').getClientRects().length)"):
-            assert s.klick("#nav-mehr-knopf") is None, wo
+        assert _kopf_aufklappen(s, "#logout") is None, wo
         assert s.klick("#logout") is None, wo
         assert s.warte("location.pathname === '/login' && document.readyState === 'complete'", 10), \
             (wo, s.js("location.href"), s.js("document.getElementById('toast') && document.getElementById('toast').textContent"))
