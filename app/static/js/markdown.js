@@ -727,12 +727,21 @@ window.MD = (function () {
       });
     });
 
+    /* Breite Tabellen rollen in ihrem Rahmen (.table-scroll). Am Telefon rollten 32 Seiten so seitwärts, ohne dass man es
+       sah (Audit vom 04.12.2026, A12): Der äußere Rand (.tabelle-rand) zeigt an der Kante einen Schatten, solange seitlich
+       noch etwas kommt, und Zellen mit einem langen Wort (.lang-wort, ab LANG_WORT Zeichen ohne Leerzeichen oder
+       Bindestrich) dürfen es umbrechen, statt die Tabelle zu verbreitern (app.css) – siehe randhinweis. */
     wurzel.querySelectorAll("table").forEach((t) => {
       if (t.parentElement && t.parentElement.classList.contains("table-scroll")) return;
+      t.querySelectorAll("th, td").forEach((z) => { if (LANG_WORT.test(z.textContent)) z.classList.add("lang-wort"); });
+      const rand = document.createElement("div");
+      rand.className = "tabelle-rand";
       const box = document.createElement("div");
       box.className = "table-scroll";
-      t.replaceWith(box);
+      t.replaceWith(rand);
+      rand.appendChild(box);
       box.appendChild(t);
+      randhinweis(box);
     });
 
     wurzel.querySelectorAll("pre").forEach((pre) => {
@@ -812,10 +821,45 @@ window.MD = (function () {
     });
   }
 
+  /* Randhinweis einer rollenden Tabelle (A12): mehr-links/mehr-rechts am äußeren Rand, solange in diese Richtung noch
+     etwas verborgen ist – beim Rollen und wenn sich die Breite ändert (Drehen, Bilder laden nach, Schrift). Ein Pixel
+     Spiel: Rundungen beim Zoomen ließen sonst am Ende einen Schatten stehen.
+     Lange Wörter brechen nur, wenn die Tabelle dadurch in die Spalte passt: Rollt sie auch so seitwärts (viele Spalten),
+     bleiben die Wörter ganz (.ganz) – sonst stünde „Strömungsrettungsausbildung“ in Stücken von fünf Buchstaben in einer
+     Tabelle, die ohnehin rollt. Neu gewählt wird, wenn sich die Breite des Rahmens ändert (nicht bei jeder Höhe). */
+  const LANG_WORT = /[^\s\-‐–—/]{16,}/u;
+  function breiteWaehlen(box) {
+    const rand = box.parentElement;
+    if (!rand || !rand.classList.contains("tabelle-rand") || !box.querySelector(".lang-wort")) return;
+    const breite = String(box.clientWidth);
+    if (rand.dataset.breite === breite) return;
+    rand.dataset.breite = breite;
+    rand.classList.remove("ganz");
+    if (box.scrollWidth - box.clientWidth > 1) rand.classList.add("ganz");
+  }
+  function randSetzen(box) {
+    const rand = box.parentElement;
+    if (!rand || !rand.classList.contains("tabelle-rand")) return;
+    rand.classList.toggle("mehr-links", box.scrollLeft > 1);
+    rand.classList.toggle("mehr-rechts", box.scrollWidth - box.clientWidth - box.scrollLeft > 1);
+  }
+  const randBeobachter = window.ResizeObserver
+    ? new ResizeObserver((eintraege) => eintraege.forEach((e) => {
+      const box = e.target.closest(".table-scroll") || e.target;
+      breiteWaehlen(box);
+      randSetzen(box);
+    })) : null;
+  function randhinweis(box) {
+    box.addEventListener("scroll", () => randSetzen(box), { passive: true });
+    if (randBeobachter) { randBeobachter.observe(box); if (box.firstElementChild) randBeobachter.observe(box.firstElementChild); }
+    if (box.isConnected) breiteWaehlen(box);
+    randSetzen(box);
+  }
+
   function enhance(root, opts) {
     const o = opts || {};
 
-    // Platzhalter aus :::toc und :::unterseiten füllen
+    // Platzhalter aus :::toc und :::unterseiten füllen (o.titel: Titel gleichnamiger Seiten mit Abschnitt, titelZusaetze)
     root.querySelectorAll(".md-marker[data-marker=toc]").forEach((el) => {
       const items = buildToc(root);
       el.innerHTML = items.length
@@ -826,7 +870,7 @@ window.MD = (function () {
       const kids = o.children || [];
       el.innerHTML = kids.length
         ? `<div class="children-list"><strong>Unterseiten</strong><ul>${kids.map((k) =>
-            `<li><a href="${esc(o.prefix || "/stroemipedia/")}${esc(k.slug)}">${k.icon ? esc(k.icon) + " " : ""}${esc(k.title)}</a></li>`).join("")}</ul></div>`
+            `<li><a href="${esc(o.prefix || "/stroemipedia/")}${esc(k.slug)}">${k.icon ? esc(k.icon) + " " : ""}${esc(o.titel ? o.titel(k) : k.title)}</a></li>`).join("")}</ul></div>`
         : '<div class="muted small">Diese Seite hat keine Unterseiten.</div>';
     });
 
@@ -979,7 +1023,8 @@ window.MD = (function () {
      für den Lesemodus (public.js, /api/public/search; Nutzer am 02.11.2026: „ja“). Deshalb hier und nicht in common.js:
      markdown.js laden alle Leser, auch public.html. Der Leser gibt mit, woher die Treffer kommen (suchen(q) → [{slug,
      title, snippet}]), wohin ein Treffer zeigt (adresse(slug)), wie er ihn öffnet (oeffnen(href)), wie er die
-     Trefferseite zeigt (alleZeigen(q), Adresse alleAdresse(q)) und wie er Fehler meldet (fehler(text)). Gesucht wird ab
+     Trefferseite zeigt (alleZeigen(q), Adresse alleAdresse(q)), wie ein Treffer heißt (titel(r) – bei gleichnamigen Seiten
+     mit Abschnitt, titelZusaetze) und wie er Fehler meldet (fehler(text)). Gesucht wird ab
      zwei Zeichen, 250 ms nach dem letzten Tippen; unter den Vorschlägen steht „Alle Treffer zeigen“. Enter öffnet die
      Trefferseite im Inhalt (Befund F1 der Critique vom 04.12.2026, Entscheidung „Trefferseite im Inhalt“ – bis dahin
      öffnete Enter den ersten Treffer), ↓/↑ wandern durch die Liste, Esc führt zurück ins Feld.
@@ -987,7 +1032,7 @@ window.MD = (function () {
      und schließt mit Esc, Tippen daneben, Zurück (S.klassenVerlauf an der Zeile, wo common.js geladen ist) und beim
      Öffnen eines Treffers; Antippen des Felds zeigt die Treffer zum stehenden Begriff wieder. */
   function sucheVerdrahten(feld, liste, { zeile = null, suchen: holen, adresse, oeffnen: seiteOeffnen, alleZeigen, alleAdresse,
-    fehler = () => {} } = {}) {
+    titel = (r) => r.title, fehler = () => {} } = {}) {
     if (!feld || !liste) return null;
     let lauf = null, stand = "";              // stand: der Begriff, zu dem die Liste gerade gehört
     let runde = 0;                            // zählt Anfragen – Enter macht eine Antwort, die noch unterwegs ist, ungültig
@@ -1011,7 +1056,7 @@ window.MD = (function () {
       if (nr !== runde || feld.value.trim() !== q) return false;     // inzwischen weitergetippt, geleert oder Enter
       stand = q;
       liste.innerHTML = treffer.length
-        ? treffer.map((r) => `<li><a href="${esc(adresse(r.slug))}">${esc(r.title)}</a>${r.snippet ? `<div class="snip">${esc(r.snippet)}</div>` : ""}</li>`).join("")
+        ? treffer.map((r) => `<li><a href="${esc(adresse(r.slug))}">${esc(titel(r))}</a>${r.snippet ? `<div class="snip">${esc(r.snippet)}</div>` : ""}</li>`).join("")
           + `<li class="treffer-alle"><a href="${esc(alleAdresse(q))}" data-alle="1">Alle Treffer zeigen</a></li>`
         : '<li class="muted">Keine Treffer.</li>';
       liste.scrollTop = 0;
@@ -1114,7 +1159,184 @@ window.MD = (function () {
       nach.value = von.value;
       nach.dispatchEvent(new Event("input"));
     });
+    zeileWegrollen(shell, zeile, zeilenSuche.feld, grenze);
   }
+
+  /* Die Suchzeile rollt weg (Befund F14 der Critique vom 04.12.2026, Entscheidung „Weg beim Runterrollen“): Kopfleiste,
+     Suchzeile und Artikel-Leiste klebten am Telefon zusammen 173 px hoch. Beim Runterrollen gleitet die Zeile unter die
+     Kopfleiste (.suchzeile-weg an der .wiki-shell, app.css) und die Artikel-Leiste rückt nach; beim kleinsten Hochrollen
+     (2 px) ist sie wieder da. Sie bleibt, solange ihr Feld den Fokus hat, die Vorschläge offen sind oder der
+     Tastaturfokus in ihr steht, unter 1024 px (grenze) nur außerhalb des Editors und erst, wenn die Artikel-Leiste danach
+     oben klebt (schwelle) – am Seitenanfang bliebe sonst eine Lücke. Gerechnet wird mit der Lage zwischen 0 und dem
+     Seitenende: Das Gummiband von iOS rollt darüber hinaus und zurück, das wäre sonst ein Hochrollen. Erst 8 px abwärts
+     verstecken – ein Zittern des Fingers lässt sie stehen. Je Bild höchstens einmal gerechnet (requestAnimationFrame). */
+  const wegrollen = new WeakMap();          // .wiki-shell → { schwelle, hoehe } (für die Sprünge aus „Inhalt“)
+  function zeileWegrollen(shell, zeile, feld, grenze) {
+    const inhalt = shell.querySelector("#wiki-content");
+    let weg = false, bezug = 0, geplant = 0;
+    const setzen = (an) => {
+      if (weg === an) return;
+      weg = an;
+      shell.classList.toggle("suchzeile-weg", an);
+    };
+    const lage = () => Math.min(Math.max(window.scrollY, 0),
+      Math.max(0, document.documentElement.scrollHeight - window.innerHeight));
+    const haelt = () => {
+      if (zeile.classList.contains("treffer-auf")) return true;
+      const ae = document.activeElement;
+      return !!ae && zeile.contains(ae) && (ae === feld || ae.matches(":focus-visible"));
+    };
+    const schwelle = () => {
+      const oben = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar")) || 0;
+      const kopf = inhalt ? inhalt.getBoundingClientRect().top + window.scrollY - oben : 0;
+      return Math.max(zeile.offsetHeight, kopf) + 2;
+    };
+    const pruefen = () => {
+      geplant = 0;
+      const y = lage();
+      if (!grenze.matches || getComputedStyle(zeile).position !== "sticky" || haelt() || y <= schwelle()) {
+        bezug = y;
+        setzen(false);
+      } else if (weg) {
+        if (y > bezug) bezug = y;
+        else if (bezug - y >= 2) { bezug = y; setzen(false); }
+      } else if (y < bezug) bezug = y;
+      else if (y - bezug >= 8) { bezug = y; setzen(true); }
+    };
+    const planen = () => { if (!geplant) geplant = requestAnimationFrame(pruefen); };
+    window.addEventListener("scroll", planen, { passive: true });
+    window.addEventListener("resize", planen);
+    grenze.addEventListener("change", planen);
+    // Fokus ins Feld (auch mit Tab) holt die Zeile sofort zurück.
+    zeile.addEventListener("focusin", pruefen);
+    zeile.addEventListener("focusout", planen);
+    wegrollen.set(shell, { schwelle, hoehe: () => (grenze.matches && getComputedStyle(zeile).position === "sticky" ? zeile.offsetHeight : 0) });
+    pruefen();
+  }
+
+  /* Knopf „Inhalt“ in der Suchzeile (Befund F13 der Critique vom 04.12.2026): Am Telefon und Tablet stand das
+     Inhaltsverzeichnis nur im Menü „⋯“ (Eintrag 2 von 11), im Lesemodus gar nicht. Unter 1024 px öffnet „Inhalt“ es als
+     Schublade von rechts – wie „☰“ den Seitenbaum von links: Tippen daneben, Esc und Zurück schließen sie (Esc gibt den
+     Fokus an den Knopf zurück), zugeklappt ist sie inert und aria-hidden, der Knopf trägt aria-expanded. Der Knopf steht
+     nur da, wenn die Seite Überschriften hat. Die Einträge sind die des Verzeichnisses in der rechten Spur (quelle), beim
+     Öffnen frisch abgeschrieben samt markiertem Abschnitt; ein Tipp schließt die Schublade und springt dorthin – erst
+     nach ihrem Schritt zurück im Verlauf (der Browser stellte dabei sonst die alte Bildlaufhöhe wieder her), weich nur
+     ohne „Bewegung reduzieren“. Die Überschrift nimmt danach den Fokus (tabindex -1), die Adresse den Anker. Ihr Abstand
+     nach oben ist der der Sprungziele (scroll-margin-top, app.css) – abwärts ohne die Suchzeile, die dabei wegrollt
+     (zeileWegrollen); sonst stünde die Überschrift eine Zeilenhöhe tiefer als nötig. */
+  function inhaltEinrichten(shell, knopf, quelle) {
+    if (!shell || !knopf || !quelle) return null;
+    const lade = document.createElement("nav");
+    lade.className = "toc wiki-inhalt";
+    lade.id = "wiki-inhalt";
+    lade.setAttribute("aria-label", "Inhalt der Seite");
+    shell.appendChild(lade);
+    const offen = () => lade.classList.contains("open");
+    const zustand = () => {
+      lade.inert = !offen();
+      if (offen()) lade.removeAttribute("aria-hidden"); else lade.setAttribute("aria-hidden", "true");
+      knopf.setAttribute("aria-expanded", String(offen()));
+    };
+    new MutationObserver(zustand).observe(lade, { attributes: true, attributeFilter: ["class"] });
+    zustand();
+    if (window.S && S.klassenVerlauf) S.klassenVerlauf(lade, "open", () => lade.classList.remove("open"), () => getComputedStyle(lade).position === "fixed");
+    const liste = () => quelle.querySelector(".toc-list");
+    const knopfStand = () => {
+      knopf.classList.toggle("hidden", !liste());
+      if (!liste()) lade.classList.remove("open");
+    };
+    new MutationObserver(knopfStand).observe(quelle, { childList: true });
+    knopfStand();
+    const schliessen = (fokus) => {
+      if (!offen()) return;
+      lade.classList.remove("open");
+      if (fokus) knopf.focus();
+    };
+    knopf.addEventListener("click", () => {
+      if (offen()) return schliessen(false);
+      const l = liste();
+      if (!l) return;
+      lade.innerHTML = `<div class="rail-title">Inhalt</div>${l.outerHTML}`;
+      lade.classList.add("open");
+      zustand();               // gleich, nicht erst über den Beobachter: inert ließe den Fokus sonst nicht hinein
+      const ziel = lade.querySelector("a.active") || lade.querySelector("a");
+      if (ziel) { ziel.focus({ preventScroll: true }); ziel.scrollIntoView({ block: "nearest" }); }
+    });
+    document.addEventListener("pointerdown", (e) => {
+      if (offen() && !lade.contains(e.target) && !knopf.contains(e.target)) schliessen(false);
+    }, true);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && offen()) { e.preventDefault(); schliessen(true); }
+    });
+    window.addEventListener("resize", () => { if (offen() && getComputedStyle(lade).position !== "fixed") schliessen(false); });
+    lade.addEventListener("click", (e) => {
+      const a = e.target.closest("a[href^='#']");
+      if (!a) return;
+      e.preventDefault();
+      const href = a.getAttribute("href");
+      const springen = () => {
+        const t = document.getElementById(entziffern(href.slice(1)));
+        if (!t) return;
+        if (!t.hasAttribute("tabindex")) t.setAttribute("tabindex", "-1");
+        t.focus({ preventScroll: true });
+        let ziel = t.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(t).scrollMarginTop) || 0);
+        const weg = wegrollen.get(shell);
+        if (weg && weg.hoehe() && ziel - window.scrollY >= 40 && ziel + weg.hoehe() > weg.schwelle()) ziel += weg.hoehe();
+        window.scrollTo({ top: Math.max(0, ziel), behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+        history.replaceState(history.state, "", href);
+      };
+      const mitVerlauf = !!(window.S && S.klassenVerlauf);
+      schliessen(false);
+      if (!mitVerlauf) return springen();
+      // Wie nachDialog in wiki.js – aber in der Erfassungsphase: common.js hält den Schritt vor der Seite zurück.
+      let erledigt = false;
+      const los = () => { if (erledigt) return; erledigt = true; window.removeEventListener("popstate", bei, true); springen(); };
+      const bei = () => setTimeout(los, 0);
+      window.addEventListener("popstate", bei, true);
+      setTimeout(los, 600);
+    });
+    return { schliessen };
+  }
+
+  /* Gleichnamige Seiten (Befund F17 der Critique vom 04.12.2026, Entscheidung „Abschnitt nur bei Gleichheit“): „Halten“,
+     „Vorstieg“, „Rollen und Rechte“ gibt es mehrfach. Nur wenn ein Titel unter den Seiten, die das Konto sieht (seiten:
+     [{id, title, parent_id}] – mit Stufe der Seitenbaum, im Lesemodus nur die freigegebenen), mehr als einmal vorkommt
+     (ohne Rücksicht auf Groß/klein), bekommt jede dieser Seiten ihren Abschnitt: die Elternseite – heißt die bei einer
+     anderen gleichnamigen Seite genauso, die nächste Ebene darüber, die sich von allen anderen unterscheidet (sonst die
+     Elternseite). Gesucht wird nur unter seiten: Eine Seite, die das Konto nicht sieht, nennt nie ihren Namen. Eine Seite
+     ganz oben hat keinen Abschnitt. Liefert {id → Abschnitt}; mitZusatz macht daraus „Halten (Seiltechnik)“. Dieselbe
+     Regel rechnet api_wiki.titel_zusaetze für die Startseite. */
+  const titelSchluessel = (t) => String(t || "").trim().toLowerCase();
+  function titelZusaetze(seiten) {
+    const nachId = new Map((seiten || []).map((s) => [s.id, s]));
+    const gruppen = new Map();
+    nachId.forEach((s) => {
+      const k = titelSchluessel(s.title);
+      if (!gruppen.has(k)) gruppen.set(k, []);
+      gruppen.get(k).push(s);
+    });
+    const kette = (s) => {
+      const out = [], gesehen = new Set([s.id]);
+      for (let p = nachId.get(s.parent_id); p && !gesehen.has(p.id); p = nachId.get(p.parent_id)) {
+        gesehen.add(p.id);
+        out.push(p.title);
+      }
+      return out;
+    };
+    const zusatz = new Map();
+    gruppen.forEach((gruppe) => {
+      if (gruppe.length < 2) return;
+      const ketten = gruppe.map(kette);
+      gruppe.forEach((s, i) => {
+        const meine = ketten[i];
+        if (!meine.length) return;
+        const ebene = meine.findIndex((t, e) => ketten.every((k, j) => j === i || titelSchluessel(k[e]) !== titelSchluessel(t)));
+        zusatz.set(s.id, meine[Math.max(0, ebene)]);
+      });
+    });
+    return zusatz;
+  }
+  const mitZusatz = (titel, zusatz) => (zusatz ? `${titel} (${zusatz})` : String(titel ?? ""));
 
   /* Suchwörter in einem Text hervorheben (Trefferseite): jedes Vorkommen, ohne Rücksicht auf Groß/klein, längere Wörter
      zuerst (sonst träfe „Seil“ in „Seilrolle“ nur halb). Der Text wird dabei maskiert – rein kommt Klartext. */
@@ -1138,11 +1360,12 @@ window.MD = (function () {
      hervorgehobenen Suchwörtern. Ohne Treffer ein Leerzustand mit Tipps und dem Weg zur Übersicht. Eine Logik für
      beide Leser wie sucheVerdrahten: Der Leser gibt mit, woher die Treffer kommen (holen(q) → {results, terms, gesamt,
      mehr}), wohin ein Treffer zeigt (adresse(slug)), die Übersicht (uebersicht), den Pfad (pfad(r) → [Titel]) und
-     Marken (marken(r) → HTML) eines Treffers, einen Satz zum Leerzustand (hinweis), wie er Links verdrahtet
+     Marken (marken(r) → HTML) und den Abschnitt eines gleichnamigen Treffers (zusatz(r), titelZusaetze), einen Satz zum
+     Leerzustand (hinweis), wie er Links verdrahtet
      (verdrahten(root)) und ob die Seite noch die gezeigte ist (aktuell()) – sonst bleibt eine späte Antwort liegen.
      Die Überschrift nimmt den Fokus; die Zahl kommt nach, sobald der Server antwortet (so meldet die Live-Region sie). */
   async function trefferseite(ziel, { q, holen, adresse, uebersicht, pfad = () => [], marken = () => "", hinweis = "",
-    verdrahten = () => {}, aktuell = () => true }) {
+    zusatz = () => "", verdrahten = () => {}, aktuell = () => true }) {
     ziel.innerHTML = `<div class="wiki-head"><h1 class="treffer-kopf" tabindex="-1">Suche: „${esc(q)}“</h1></div>
       <p class="wiki-meta treffer-zahl" role="status" aria-live="polite">${q.length < 2 ? "" : "Wird gesucht …"}</p>
       <div class="treffer-inhalt"></div>`;
@@ -1176,7 +1399,8 @@ window.MD = (function () {
     zahl.textContent = `${d.mehr ? "Mindestens " : ""}${gesamt} Treffer`;
     inhalt.innerHTML = `<ol class="trefferliste">${treffer.map((r) => {
       const weg = pfad(r) || [];
-      return `<li><a class="treffer-titel" href="${esc(adresse(r.slug))}">${markieren(r.title, woerter)}</a>${marken(r)}
+      const ab = zusatz(r);
+      return `<li><a class="treffer-titel" href="${esc(adresse(r.slug))}">${markieren(r.title, woerter)}${ab ? ` (${esc(ab)})` : ""}</a>${marken(r)}
         ${weg.length ? `<div class="treffer-pfad"><span class="nur-vorlesen">Liegt unter </span>${weg.map(esc).join(" / ")}</div>` : ""}
         ${r.snippet ? `<p class="treffer-auszug">${markieren(r.snippet, woerter)}</p>` : ""}</li>`;
     }).join("")}</ol>${gesamt > treffer.length
@@ -1196,7 +1420,7 @@ window.MD = (function () {
   }
 
   return { render, bildmasse, reinigen, entziffern, klappTitel, buildToc, tocHtml, enhance, scrollToHash, tocScrollspy, istInhaltsbild, istInhaltsmedium,
-           sucheVerdrahten, suchzeileEinrichten, trefferseite, markieren,
+           sucheVerdrahten, suchzeileEinrichten, inhaltEinrichten, titelZusaetze, mitZusatz, trefferseite, markieren,
            CALLOUTS, CALLOUT_FARBEN, ALIGNS, MARKERS, COLOR_NAMES, VIDEO_RE, AUDIO_RE, esc, allEmojis,
            fenceMask, imageWidth, embedMasse, istBaustein, bausteinElement, bausteinMasse,
            widgetRules, htmlMarksToSyntax, wrapMark, UMBRUCH };

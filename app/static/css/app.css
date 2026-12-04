@@ -1021,6 +1021,24 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 /* Breite Tabellen scrollen in ihrem eigenen Bereich, statt die Textspalte aufzuschieben. */
 .table-scroll { overflow-x: auto; margin: 1em 0; }
 .table-scroll table { margin: 0; }
+/* Randhinweis (Audit vom 04.12.2026, A12 – am Telefon rollten 32 Seiten seitwärts, ohne dass man es sah): Um den Rahmen
+   einer Tabelle im Artikel liegt .tabelle-rand (markdown.js nachbearbeiten); an der Kante, hinter der noch Spalten
+   kommen, steht ein schmaler Schatten (mehr-links/mehr-rechts, beim Rollen nachgeführt). Er fängt keine Tipps ab. */
+.tabelle-rand { position: relative; margin: 1em 0; }
+.tabelle-rand > .table-scroll { margin: 0; }
+.tabelle-rand::before, .tabelle-rand::after {
+  content: ""; position: absolute; top: 0; bottom: 0; width: 14px; z-index: 2; pointer-events: none;
+  opacity: 0; transition: opacity .15s;
+}
+.tabelle-rand::before { left: 0; background: linear-gradient(to right, var(--abdunkeln-leicht), transparent); }
+.tabelle-rand::after { right: 0; background: linear-gradient(to left, var(--abdunkeln-leicht), transparent); }
+.tabelle-rand.mehr-links::before, .tabelle-rand.mehr-rechts::after { opacity: 1; }
+/* Lange Wörter („Strömungsrettungsausbildung“) brechen in ihrer Zelle um, statt die Tabelle über die Spalte hinaus zu
+   verbreitern (A12) – mit Trennstrich, wo die Sprache (lang="de") es kennt, und nie schmaler als 5em. Nur Zellen mit
+   einem solchen Wort (.lang-wort, markdown.js): „Erklärung“ im Kopf bricht nicht. Rollt die Tabelle auch so seitwärts,
+   bleiben die Wörter ganz (.ganz) – dann zeigt der Randhinweis, dass mehr kommt. */
+.wiki-content :is(th, td).lang-wort { overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; min-width: 5em; }
+.wiki-content .tabelle-rand.ganz :is(th, td).lang-wort { overflow-wrap: normal; -webkit-hyphens: manual; hyphens: manual; }
 /* Codeblock mit Kopierknopf – der Knopf sitzt am Rahmen, nicht im scrollenden Text. */
 .code-block { position: relative; margin: 1em 0; }
 .code-block pre { margin: 0; }
@@ -1145,7 +1163,7 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
   .wiki-head .kopfknopf.baum-knopf { display: inline-flex; }
   /* Hinter der offenen Schublade dunkelt die Seite ab – man sieht, dass sie darüber liegt, und
      ein Tippen daneben schließt sie (der Klick-Handler in wiki.js sieht „außerhalb“). */
-  body:has(.wiki-side.open)::after {
+  body:has(.wiki-side.open, .wiki-inhalt.open)::after {
     content: ""; position: fixed; inset: var(--topbar) 0 0 0; background: var(--abdunkeln-leicht); z-index: 1090;
   }
 }
@@ -1165,10 +1183,35 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
   }
   .wiki-suchzeile > .wiki-menu-btn { flex: none; padding-left: 12px; padding-right: 12px; justify-content: center; align-items: center; }
   .wiki-suchzeile > input[type=search] { flex: 1 1 auto; min-width: 0; margin: 0; }
+  .wiki-suchzeile > .wiki-inhalt-knopf { flex: none; justify-content: center; align-items: center; }
   body:not(.editing) .wiki-shell:has(.wiki-suchzeile) .wiki-side > :is(#wiki-search, #search-results) { display: none; }
   /* Die Artikel-Leiste klebt direkt darunter: --wiki-suchzeile ist die gemessene Höhe der Zeile (markdown.js; 0, wo sie
      nicht steht) – ohne Lücke und ohne Überdeckung, auch gedreht und mit größerer Schrift. */
   body:not(.editing) .wiki-head { top: calc(var(--topbar) + var(--wiki-suchzeile, 0px)); }
+  /* Weg beim Runterrollen (Critique vom 04.12.2026, F14; markdown.js zeileWegrollen setzt .suchzeile-weg): Die Zeile
+     gleitet unter die Kopfleiste und ist danach unsichtbar (nicht fokussierbar), die Artikel-Leiste rückt an die
+     Kopfleiste. Nur die klebende Lage ändert sich, der Text darunter springt nicht; „Bewegung reduzieren“ schaltet das
+     Gleiten ab (unten). */
+  body:not(.editing) .wiki-suchzeile { transition: top .2s ease; }
+  body:not(.editing) .wiki-head { transition: top .2s ease; }
+  body:not(.editing) .wiki-shell.suchzeile-weg .wiki-suchzeile {
+    top: calc(var(--topbar) - var(--wiki-suchzeile, 0px) - 8px); visibility: hidden; transition: top .2s ease, visibility 0s .2s;
+  }
+  body:not(.editing) .wiki-shell.suchzeile-weg .wiki-head { top: var(--topbar); }
+  /* Das Inhaltsverzeichnis als Schublade von rechts (F13, Knopf „Inhalt“ in der Suchzeile, markdown.js inhaltEinrichten):
+     wie der Seitenbaum von links – unter der Kopfleiste bis unten, höchstens 360 px breit, darunter abgedunkelt (oben). */
+  .toc.wiki-inhalt {
+    position: fixed; right: 0; top: var(--topbar); bottom: 0; width: min(360px, 90vw); margin: 0; z-index: 1100;
+    padding: 14px calc(16px + var(--sicher-rechts)) calc(40px + var(--sicher-unten)) 12px; overflow: auto; overscroll-behavior: contain;
+    background: var(--grau-hell); box-shadow: var(--schatten-leiste);
+    transform: translateX(105%); visibility: hidden; transition: transform .2s, visibility 0s .2s;
+  }
+  .toc.wiki-inhalt.open { transform: translateX(0); visibility: visible; transition: transform .2s; }
+}
+.wiki-inhalt-knopf, .wiki-inhalt { display: none; }
+@media (max-width: 1023px) {
+  body:not(.editing) .wiki-suchzeile > .wiki-inhalt-knopf { display: inline-flex; }
+  .wiki-inhalt { display: block; }
 }
 .wiki-suchzeile > .zeilen-treffer {
   position: absolute; top: 100%; left: 0; right: 0; margin: 0; max-height: var(--treffer-hoehe, 60vh);
@@ -1362,6 +1405,10 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
 .wiki-editor .toastui-editor-defaultUI { display: flex; flex-direction: column; overflow: visible; }
 .wiki-editor .toastui-editor-main { order: 1; }
 .align-left { text-align: left; } .align-center { text-align: center; } .align-right { text-align: right; } .align-justify { text-align: justify; }
+/* Blocksatz mit Silbentrennung (Critique vom 04.12.2026, F21 – sechs Seiten nutzen ihn; ohne Trennung rissen am Telefon
+   breite Lücken zwischen die Wörter). Die Sprache trägt <html lang="de">. Editor und Ansicht gleich, sonst lägen die
+   Blöcke beim Umschalten verschieden hoch. */
+.align-justify, .wiki-editor .toastui-editor-ww-container .toastui-editor-contents > .al-justify { -webkit-hyphens: auto; hyphens: auto; }
 .align-center img, .align-center video { margin-left: auto; margin-right: auto; }
 .align-right img, .align-right video { margin-left: auto; }
 /* Ein Bild mit Unterschrift steht in einem <figure>, und dessen eigene Regel (figure img:
@@ -1661,7 +1708,7 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
 @media print {
   .bauchbinde, .wiki-side, .wiki-rail, .comment-fab, .wiki-menu-btn, .wiki-suchzeile, .btn-row,
   .ed-bubble, .ed-slash, .ed-ctx, #toast, .code-copy, .h-anchor, .page-icon,
-  .th-sort, .praesenz, .rundknopf, .cbadge, .mode-toggle, .kopfknopf, .lesemodus-hinweis { display: none !important; }
+  .th-sort, .praesenz, .rundknopf, .cbadge, .mode-toggle, .kopfknopf, .lesemodus-hinweis, .wiki-inhalt { display: none !important; }
   mark.cq { background: none; color: inherit; }
   .wiki-main { padding: 0; max-width: none; }
   .wiki-shell { display: block; }
@@ -1671,6 +1718,7 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
   .callout, .accordion, table, figure, .columns { break-inside: avoid; }
   details.accordion > .accordion-body { display: block !important; }
   .table-scroll { overflow: visible; }
+  .tabelle-rand::before, .tabelle-rand::after { display: none; }
 }
 /* --- Fuß jeder Seite: Kontaktadressen (Wunsch vom 28.10.2026, Punkt 4; templates/_fuss.html) ------------------------
    Klein und grau, im Fluss hinter dem Inhalt – nie fest oder klebend, so liegt er nie über Leisten oder Schubladen, und
@@ -2010,6 +2058,12 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
 /* Wird es eng, schrumpfen die Ebenen darüber – der Titel der Seite selbst zuletzt. */
 .wiki-head .krumen .krume { flex: 0 8 auto; }
 .wiki-head .krumen .krume[aria-current] { flex: 0 1 auto; }
+/* Die erste Ebene gibt nicht nach (Critique vom 04.12.2026, F22): Gekürzt werden die Glieder dazwischen, notfalls zu „…“
+   (wiki.js krumenKuerzen) – vorher endete die kurze erste Krume mit „…“, während die lange mittlere ganz dastand. */
+.wiki-head .krumen > .krume:first-child:not([aria-current]) { flex-shrink: 0; }
+/* Solange der Mittelteil steht, hält auch die Seite selbst ihre Breite – erst weicht der Mittelteil „…“, dann wird der
+   Titel der Seite gekürzt (er steht ohnehin groß darunter). */
+.wiki-head .krumen:has(.krumen-mitte):not(.kurz) .krume[aria-current] { flex-shrink: 0; }
 .wiki-head .krumen .krume-sep { flex: none; }
 .wiki-head .btn-row { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; margin: 0 0 0 auto; flex: none; }
 /* Die Symbolknöpfe der Kopfzeile sind quadratisch – wie die Symbole in Docmost. */
@@ -2868,6 +2922,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
   .wiki-head .kopfknopf { width: 44px; height: 44px; }
   .wiki-head .mode-toggle button { min-height: 44px; min-width: 44px; padding: 9px 12px; }
   .wiki-side .btn-row .btn.small, .wiki-menu-btn { min-height: 44px; min-width: 44px; padding: 9px 12px; }
+  .wiki-inhalt-knopf { min-height: 44px; min-width: 44px; padding: 9px 12px; }   /* „Inhalt“ in der Suchzeile (F13) */
   .tree .row-add, .tree .row-menu { width: 44px; height: 36px; margin-left: 0; }
   .tree .row { min-height: 36px; }
   /* Der Kopfknopf ☰ schrumpfte in der Kopfzeile (flex-wrap: nowrap) auf 15 px – nicht mehr; passen die Knöpfe mit
@@ -3286,6 +3341,8 @@ html.fuehrung-leiste .map-shell { height: calc(100vh - var(--kopf-hoehe) - var(-
 /* Ein offener Dialog rückt über die Leiste – am Telefon hochkant und quer und am Rechner, wenn die Blase neben dem Ziel
    keinen Platz fand. */
 html.fuehrung-leiste dialog[open]:modal { bottom: var(--fuehrung-hoehe, 0px); }
+/* Ebenso die Schublade „Inhalt“ der Strömipedia (Plan Phase 4, F13): Sie endet über der Leiste. */
+html.fuehrung-leiste .toc.wiki-inhalt { bottom: var(--fuehrung-hoehe, 0px); }
 html.fuehrung-leiste dialog[open] .dlg-body { max-height: calc(80dvh - var(--fuehrung-hoehe, 0px)); }
 @media (max-height: 500px) {
   html.fuehrung-leiste dialog[open]:modal { max-height: calc(100dvh - 8px - var(--fuehrung-hoehe, 0px)); }

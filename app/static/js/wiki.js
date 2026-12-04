@@ -75,7 +75,8 @@
   const state = { pages: [], byId: new Map(), current: null, comments: [], editor: null, dirty: false,
                   collapsed: new Set(), users: null, commentFilter: "open", spy: null, autosave: null,
                   praesenz: null, pulsLauf: 0, pulsToken: 0, ladeLauf: 0, schreibrecht: false,
-                  editorSeite: null, editorNeu: false, editorKonflikt: false, editorVerweigert: false };
+                  editorSeite: null, editorNeu: false, editorKonflikt: false, editorVerweigert: false,
+                  zusatz: new Map() };
 
   /* --- Wer ist gerade an der Seite? --------------------------------------------------------
      Der Editor speichert selbstständig; zwei Leute gleichzeitig an einer Seite hieße deshalb,
@@ -169,10 +170,12 @@
      1180 px steht keine Gliederung neben dem Text, und am Tablet quer weicht der Knopf in „Weitere Aktionen“ aus, damit
      die Artikel-Leiste einzeilig bleibt. Dann führt das Menü „⋯“ (Lesen wie Bearbeiten) einen Eintrag: Steht die
      Gliederung in der rechten Spur, blendet er sie ein oder aus wie der Knopf; sonst öffnet er sie als Dialog über dem
-     Text. Ein Tipp auf einen Abschnitt schließt ihn und springt dorthin – über dieselben Links wie in der Spur. */
+     Text. Ein Tipp auf einen Abschnitt schließt ihn und springt dorthin – über dieselben Links wie in der Spur.
+     Seit dem 04.12.2026 (Befund F13) steht unter 1024 px in der Leseansicht der Knopf „Inhalt“ in der Suchzeile
+     (MD.inhaltEinrichten) – dann entfällt der Eintrag; er bleibt im Editor und zwischen 1024 und 1180 px. */
   const tocImMenue = () => {
-    const k = $("#pg-toc");
-    return !!k && !k.offsetWidth && !!tocEl.querySelector("a");
+    const k = $("#pg-toc"), inhalt = $("#wiki-inhalt-knopf");
+    return !!k && !k.offsetWidth && !(inhalt && inhalt.offsetWidth) && !!tocEl.querySelector("a");
   };
   const tocMenueEintrag = () => (!tocImMenue() ? "" : schmalesRaster.matches
     ? '<button type="button" data-a="toc">Inhaltsverzeichnis</button>'
@@ -213,9 +216,14 @@
     try { d = await api("/api/wiki/tree"); } catch (e) { toast("Der Seitenbaum ließ sich nicht laden: " + e.message, true); return; }
     state.pages = d.pages;
     state.byId = new Map(d.pages.map((p) => [p.id, p]));
+    state.zusatz = MD.titelZusaetze(d.pages);
     renderTree();
   }
   const children = (pid) => state.pages.filter((p) => (p.parent_id || null) === (pid || null));
+  /* Titel in Listen, im Reitertitel und in Dialogen: bei gleichnamigen Seiten mit Abschnitt, „Halten (Seiltechnik)“
+     (Befund F17 der Critique vom 04.12.2026, MD.titelZusaetze über den Seitenbaum – nur Seiten, die das Konto lesen darf).
+     Seitenbaum und Brotkrumen zeigen die Ebenen selbst und bleiben ohne. r: eine Seite oder eine Zeile mit id und title. */
+  const anzeigeTitel = (r) => MD.mitZusatz(r.title, state.zusatz.get(r.id));
 
   function ancestors(page) {
     const out = [];
@@ -450,7 +458,7 @@
     const favs = state.pages.filter((p) => p.favorite);
     box.innerHTML = favs.length
       ? `<div class="side-title">Merkliste</div><ul class="fav-list">${favs.map((p) =>
-          `<li><a href="/stroemipedia/${esc(p.slug)}">${p.icon ? `<span class="tree-icon">${esc(p.icon)}</span>` : "★ "}${esc(p.title)}</a></li>`).join("")}</ul>`
+          `<li><a href="/stroemipedia/${esc(p.slug)}">${p.icon ? `<span class="tree-icon">${esc(p.icon)}</span>` : "★ "}${esc(anzeigeTitel(p))}</a></li>`).join("")}</ul>`
       : "";
     box.querySelectorAll("a").forEach((a) => a.addEventListener("click", (e) => {
       e.preventDefault(); side.classList.remove("open"); navigate(slugAus(a.getAttribute("href")));
@@ -771,7 +779,7 @@
     // nach einem fremden Schreiber zu graufärben, der ganz woanders sitzt.
     state.praesenz = null;
     if (d.page.slug !== slug) history.replaceState({ slug: d.page.slug }, "", `/stroemipedia/${d.page.slug}`);
-    document.title = `${d.page.title} – Strömipedia – strömis.de`;
+    document.title = `${anzeigeTitel(d.page)} – Strömipedia – strömis.de`;
     renderTree();
     await renderPage();
     // Anmelden, wer hier gerade liest – und erfahren, ob jemand anders die Seite bearbeitet.
@@ -814,7 +822,7 @@
        Lesebreite gilt nur für Fließtext (.wiki-shell.uebersicht in app.css). */
     const KARTE_KINDER = 6;          // wie api_wiki.UEBERSICHT_KINDER (Lesemodus)
     const zaehleUnter = (pid) => children(pid).reduce((n, k) => n + 1 + zaehleUnter(k.id), 0);
-    const eintrag = (p) => `<a href="/stroemipedia/${esc(p.slug)}">${p.icon ? esc(p.icon) + " " : ""}${esc(p.title)}</a>`;
+    const eintrag = (p) => `<a href="/stroemipedia/${esc(p.slug)}">${p.icon ? esc(p.icon) + " " : ""}${esc(anzeigeTitel(p))}</a>`;
     const karte = (r) => {
       const kids = children(r.id);
       const mehr = kids.length - KARTE_KINDER;
@@ -886,6 +894,7 @@
       adresse: (slug) => SEITEN + slug,
       uebersicht: "/stroemipedia",
       pfad: (r) => ancestors(state.byId.get(r.id)).map((a) => a.title),
+      zusatz: (r) => state.zusatz.get(r.id) || "",
       marken: (r) => {
         const p = state.byId.get(r.id);
         if (!p) return "";
@@ -906,7 +915,7 @@
     let d;
     try { d = await api("/api/wiki/recent"); } catch (e) { return; }
     const list = (rows, meta) => rows.length
-      ? `<ul>${rows.map((r) => `<li><a href="/stroemipedia/${esc(r.slug)}">${r.icon ? esc(r.icon) + " " : ""}${esc(r.title)}`
+      ? `<ul>${rows.map((r) => `<li><a href="/stroemipedia/${esc(r.slug)}">${r.icon ? esc(r.icon) + " " : ""}${esc(anzeigeTitel(r))}`
         + `<span class="muted small"> · ${fmtDate(meta(r), true)}</span></a></li>`).join("")}</ul>`
       : '<p class="leerzustand">Noch nichts.</p>';
     box.innerHTML = `
@@ -931,7 +940,7 @@
       <p>Leer beginnen oder den Inhalt einer Vorlage übernehmen. Die neue Seite hängt danach nicht an der Vorlage.</p>
       <fieldset class="vorlagen-wahl"><legend>Beginnen mit</legend>
         ${zeile("", "Leer", true)}
-        ${vorlagen.map((v) => zeile(v.slug, `${v.icon ? esc(v.icon) + " " : ""}${esc(v.title)}`, false)).join("")}
+        ${vorlagen.map((v) => zeile(v.slug, `${v.icon ? esc(v.icon) + " " : ""}${esc(anzeigeTitel(v))}`, false)).join("")}
       </fieldset>
       <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button><button class="btn" id="nv-los" type="button">Weiter</button></div>`,
       (dlg, body) => {
@@ -1050,7 +1059,12 @@
 
   /* Mittelteil des Pfads kürzen, sobald ein Glied schmaler wird, als es sein will – nicht schon, wenn ein langer Titel an
      seiner Höchstbreite (22ch) endet. Gemessen wird jeweils am vollen Pfad; ein Beobachter am Seitenkopf rechnet nach,
-     wenn sich die Breite oder die Knopfreihe (Speicherstand, „bearbeitet“-Marke) ändert. */
+     wenn sich die Breite oder die Knopfreihe (Speicherstand, „bearbeitet“-Marke) ändert.
+     Seit dem 04.12.2026 (Befund F22 der Critique): Die erste Ebene und – solange der Mittelteil steht – die Seite selbst
+     geben nicht nach (app.css), es schrumpfen nur die Glieder dazwischen und enden mit „…“; vorher wurde die kurze erste
+     Krume gekürzt, während die lange mittlere stand. Erst wenn ein Glied dazwischen schmaler als 6 em würde (MITTE_MIN)
+     oder die erste bzw. letzte Ebene nicht mehr ganz passt, weicht der Mittelteil „…“. */
+  const MITTE_MIN = 6;
   function krumenKuerzen() {
     const nav = content.querySelector(".wiki-head .krumen");
     if (!nav || !nav.querySelector(".krumen-mitte")) return;
@@ -1061,7 +1075,9 @@
       const hoechst = parseFloat(stil.maxWidth) || Infinity;
       const wunsch = [...k.children].reduce((n, c) => n + c.scrollWidth, 0)
                      + (parseFloat(stil.columnGap) || 0) * Math.max(0, k.children.length - 1);
-      return k.clientWidth + 1 < Math.min(wunsch, hoechst);
+      const genug = k.closest(".krumen-mitte") ? Math.min(wunsch, hoechst, MITTE_MIN * (parseFloat(stil.fontSize) || 14))
+        : Math.min(wunsch, hoechst);
+      return k.clientWidth + 1 < genug;
     });
     nav.classList.toggle("kurz", eng);
   }
@@ -1212,7 +1228,7 @@
         aria-label="Symbol der Seite ändern">${p.icon ? esc(p.icon) : "＋"}</button>` : (p.icon ? `<span class="page-icon" aria-hidden="true">${esc(p.icon)}</span>` : "")}<h1 class="seitentitel">${esc(p.title)} ${pubBadge}</h1></div>
       ${autorZeile(p)}
       <article class="wiki-content" id="article"></article>
-      ${kids.length ? `<div class="children-list" id="pg-unterseiten"><strong>Unterseiten</strong><ul>${kids.map((k) => `<li><a href="/stroemipedia/${esc(k.slug)}">${k.icon ? esc(k.icon) + " " : ""}${esc(k.title)}</a></li>`).join("")}</ul></div>` : ""}
+      ${kids.length ? `<div class="children-list" id="pg-unterseiten"><strong>Unterseiten</strong><ul>${kids.map((k) => `<li><a href="/stroemipedia/${esc(k.slug)}">${k.icon ? esc(k.icon) + " " : ""}${esc(anzeigeTitel(k))}</a></li>`).join("")}</ul></div>` : ""}
       <div id="pg-backlinks"></div>
       <div id="pg-attachments"></div>`;
 
@@ -1246,7 +1262,7 @@
     if (first && first.tagName === "H1" && first.textContent.trim().toLowerCase() === p.title.trim().toLowerCase()) first.remove();
     wireLinks(art);
     renderRail(MD.buildToc(art));
-    MD.enhance(art, { children: children(p.id) });
+    MD.enhance(art, { children: children(p.id), titel: anzeigeTitel });
     if (state.spy) state.spy();
     state.spy = MD.tocScrollspy(art, tocEl);
   }
@@ -1262,7 +1278,7 @@
     const zeichnen = (abschnitte) => {
       const zweig = (pid) => children(pid).map((k) => {
         const ab = abschnitte.get(k.id) || [], unter = children(k.id);
-        return `<li><a class="vz-seite" href="/stroemipedia/${esc(k.slug)}">${k.icon ? esc(k.icon) + " " : ""}${esc(k.title)}</a>`
+        return `<li><a class="vz-seite" href="/stroemipedia/${esc(k.slug)}">${k.icon ? esc(k.icon) + " " : ""}${esc(anzeigeTitel(k))}</a>`
           + (ab.length ? `<ul class="vz-abschnitte">${ab.map((a) => `<li><a href="/stroemipedia/${esc(k.slug)}#${esc(a.id)}">${esc(a.text)}</a></li>`).join("")}</ul>` : "")
           + (unter.length ? `<ul>${zweig(k.id)}</ul>` : "") + "</li>";
       }).join("");
@@ -1452,7 +1468,7 @@
       const d = await api(`/api/wiki/pages/${p.id}/backlinks`);
       if (!d.pages.length || state.current !== p) return;   // inzwischen weitergeblättert
       box.innerHTML = `<div class="children-list"><strong>Was hierher verweist</strong><ul>${d.pages.map((k) =>
-        `<li><a href="/stroemipedia/${esc(k.slug)}">${k.icon ? esc(k.icon) + " " : ""}${esc(k.title)}</a></li>`).join("")}</ul></div>`;
+        `<li><a href="/stroemipedia/${esc(k.slug)}">${k.icon ? esc(k.icon) + " " : ""}${esc(anzeigeTitel(k))}</a></li>`).join("")}</ul></div>`;
       wireLinks(box);
     } catch (e) { /* Rückverweise sind Beiwerk */ }
   }
@@ -1556,7 +1572,7 @@
     try {
       const d = await api(`/api/wiki/pages/${p.id}/backlinks`);
       const liste = (titel, seiten) => `<div class="rail-title">${titel} (${seiten.length})</div>` + (seiten.length
-        ? `<ul class="info-links">${seiten.map((q) => `<li><a href="/stroemipedia/${esc(q.slug)}">${q.icon ? esc(q.icon) + " " : ""}${esc(q.title)}</a></li>`).join("")}</ul>`
+        ? `<ul class="info-links">${seiten.map((q) => `<li><a href="/stroemipedia/${esc(q.slug)}">${q.icon ? esc(q.icon) + " " : ""}${esc(anzeigeTitel(q))}</a></li>`).join("")}</ul>`
         : '<p class="muted small">keine</p>');
       const ziel = $("#info-verweise");
       if (!ziel) return;
@@ -2114,7 +2130,7 @@
           const q = search.value.trim().toLowerCase();
           const hits = state.pages.filter((p) => !q || p.title.toLowerCase().includes(q)).slice(0, 8);
           list.innerHTML = hits.length
-            ? hits.map((p) => `<li><button type="button" data-slug="${esc(p.slug)}" data-title="${esc(p.title)}">${esc(p.title)}</button></li>`).join("")
+            ? hits.map((p) => `<li><button type="button" data-slug="${esc(p.slug)}" data-title="${esc(p.title)}">${esc(anzeigeTitel(p))}</button></li>`).join("")
             : '<li class="muted small">Keine passende Seite.</li>';
           list.querySelectorAll("button[data-slug]").forEach((b) => b.onclick = () => {
             urlEl.value = "/stroemipedia/" + b.dataset.slug;
@@ -5389,6 +5405,7 @@
     suchen: async (q) => (await api(`/api/wiki/search?q=${encodeURIComponent(q)}`)).results,
     adresse: (slug) => SEITEN + slug,
     oeffnen: (href) => { side.classList.remove("open"); navigate(slugAus(href)); },
+    titel: anzeigeTitel,
     alleZeigen: (q) => sucheOeffnen(q),
     alleAdresse: suchAdresse,
     fehler: (text) => toast(text, true),
@@ -5397,6 +5414,8 @@
   const suchzeile = $("#wiki-suchzeile");
   const zeilenSuche = suchzeile && MD.sucheVerdrahten($("#zeilen-suche"), $("#zeilen-treffer"), { ...artikelsuche, zeile: suchzeile });
   MD.suchzeileEinrichten(shell, suchzeile, zeilenSuche, searchInput);
+  // „Inhalt“ in der Suchzeile: das Inhaltsverzeichnis als Schublade von rechts (F13, markdown.js).
+  MD.inhaltEinrichten(shell, $("#wiki-inhalt-knopf"), tocEl);
 
   /* ======================================================================
      Start

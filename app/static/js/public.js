@@ -77,9 +77,19 @@
   const KLAPPZEICHEN = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 3.5L10.5 8 6 12.5"/></svg>';
   let alleSeiten = null;
   const zu = new Set();
+  /* Gleichnamige Seiten mit Abschnitt, „Halten (Seiltechnik)“ (Befund F17 der Critique vom 04.12.2026, MD.titelZusaetze):
+     gezählt wird nur über die freigegebenen Seiten des Baums – parent_id nennt dort nur freigegebene Elternseiten, ein
+     interner Abschnitt kommt so nie in einen Titel. In Listen, Suche und Reitertitel; Baum und Pfad bleiben ohne. Zeilen
+     ohne Kennung (Unterseiten der Karten) findet anzeige über die Adresse. */
+  let zusaetze = new Map();
+  const anzeige = (r) => {
+    const s = r.id ? r : (alleSeiten || []).find((x) => x.slug === r.slug) || {};
+    return MD.mitZusatz(r.title, zusaetze.get(s.id));
+  };
   async function baumSeiten() {
     if (!alleSeiten) {
       try { alleSeiten = (await get("/api/public/tree")).pages; } catch (e) { return []; }
+      zusaetze = MD.titelZusaetze(alleSeiten);
     }
     return alleSeiten;
   }
@@ -142,8 +152,9 @@
     }
     const p = d.page;
     if (p.slug !== slug) history.replaceState({ slug: p.slug }, "", prefix + p.slug);
-    document.title = `${p.title} – Strömipedia – strömis.de`;
-    tree(await baumSeiten(), p.slug);
+    const rows = await baumSeiten();
+    document.title = `${anzeige(p)} – Strömipedia – strömis.de`;
+    tree(rows, p.slug);
     MD.bildmasse(p.bildmasse);          // Breite und Höhe der Bilder (Audit vom 04.12.2026, A3)
     const html = MD.render(p.content);
     // Derselbe Aufbau wie im angemeldeten Wiki: klebende Pfadzeile, Titel, Autorzeile –
@@ -164,7 +175,7 @@
       if (stopSpy) stopSpy();
       stopSpy = MD.tocScrollspy(art, tocEl);
     };
-    MD.enhance(art, { children: (d.tree || []).filter((t) => t.parent_id === p.id), prefix });
+    MD.enhance(art, { children: (d.tree || []).filter((t) => t.parent_id === p.id), prefix, titel: anzeige });
     verzeichnisZeichnen(items);
     if (!MD.scrollToHash(content)) window.scrollTo(0, 0);
   }
@@ -190,7 +201,7 @@
     /* Die Einstiegsseiten als Karten wie auf der Übersicht der Strömipedia (wiki.js) und der Startseite: Titel, Zahl der
        Seiten, die ersten Unterseiten (/api/public/index, api_wiki.abschnitte) – vorher eine Liste. */
     // Mit dem Symbol der Seite wie auf der Startseite und der Übersicht der Strömipedia (wiki.js).
-    const seite = (s) => `<a href="${prefix}${esc(s.slug)}">${s.icon ? esc(s.icon) + " " : ""}${esc(s.title)}</a>`;
+    const seite = (s) => `<a href="${prefix}${esc(s.slug)}">${s.icon ? esc(s.icon) + " " : ""}${esc(anzeige(s))}</a>`;
     const karte = (p) => {
       const mehr = (p.kinder || 0) - (p.unterseiten || []).length;
       return `<li class="wiki-karte"><h2>${seite(p)}</h2>
@@ -252,6 +263,7 @@
       adresse: (slug) => prefix + slug,
       uebersicht: start,
       pfad,
+      zusatz: (r) => zusaetze.get(r.id) || "",
       hinweis: "Gesucht wird nur in den freigegebenen Seiten.",
       verdrahten: wire,
       aktuell: () => lauf === ladeLauf,
@@ -267,6 +279,7 @@
     suchen: async (q) => (await get(`/api/public/search?q=${encodeURIComponent(q)}`)).results,
     adresse: (slug) => prefix + slug,
     oeffnen: (href) => navigate(href.slice(prefix.length)),      // navigate schließt auch die Schublade
+    titel: anzeige,
     alleZeigen: (q) => sucheOeffnen(q),
     alleAdresse: suchAdresse,
     // Im Lesemodus mit der Meldung aus common.js; public.html lädt common.js nicht – dort bleibt es still wie bisher.
@@ -276,6 +289,9 @@
   const suchzeile = $("#wiki-suchzeile");
   const zeilenSuche = suchzeile && MD.sucheVerdrahten($("#zeilen-suche"), $("#zeilen-treffer"), { ...artikelsuche, zeile: suchzeile });
   MD.suchzeileEinrichten(shell, suchzeile, zeilenSuche, searchInput);
+  // „Inhalt“ in der Suchzeile: das Inhaltsverzeichnis als Schublade von rechts (F13, markdown.js) – im Lesemodus gab es
+  // unter 1180 px vorher keins.
+  MD.inhaltEinrichten(shell, $("#wiki-inhalt-knopf"), tocEl);
 
   $("#wiki-menu").addEventListener("click", () => side.classList.toggle("open"));
   // Tippen daneben oder Escape schließt die Schublade – wie im angemeldeten Wiki.
