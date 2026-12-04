@@ -287,6 +287,15 @@ def _seiten_ohne_uebung(u, breite, hoehe, touch):
         assert s.warte("Boolean(document.querySelector('a[href=\"/materialablage/pruefen\"]'))", 10), wo
         s.b.warten(0.5)
         _toast_leeren(s)
+        # Am Telefon steht er im Menü „Mehr“ des Seitenkopfs (Plan Phase 4, F18) – erst öffnen.
+        # (Zeichnet die Ansicht in dem Moment neu, ist das Menü wieder zu – dann noch einmal tippen.)
+        if s.js("Boolean(document.querySelector('.mat-kopf-mehr') && document.querySelector('.mat-kopf-mehr').getClientRects().length)"):
+            for _ in range(3):
+                assert s.klick(".mat-kopf-mehr > summary") is None, wo
+                if s.warte("document.querySelector('.mat-kopf-mehr[open]')", 2):
+                    break
+            assert s.js("Boolean(document.querySelector('.mat-kopf-mehr[open]'))"), wo
+            s.b.warten(0.3)
         assert s.klick("a[href='/materialablage/pruefen']") is None, wo
         assert s.warte(f"document.getElementById('toast').textContent === {json.dumps(NICHT_HIER)}", 5), wo
         s.b.warten(0.8)

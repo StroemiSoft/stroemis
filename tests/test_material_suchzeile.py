@@ -96,8 +96,10 @@ def test_skript_haengt_um():
     sichtbar; Platzhalter, Name und Titel als Artikelsuche und zurück; die Lupe bleibt aus, solange das Feld in der Zeile
     steht; Esc klappt dort nichts ein; Übersicht und Prüfungen rufen das gleich beim Start, alle beim Umschalten."""
     # (seit dem Formular-Pool, Schritt 38, auch auf der Seite „Prüfformulare“ mit Kategorienleiste)
-    assert ('const zeile = !schmal ? null : ANSICHT === "katalog" || ANSICHT === "formulare" ? $(".mat-suchzeile", inhalt)'
-            ' : sucheZeileOben;') in JS
+    # Plan Phase 4, F19: Katalog und Prüfformulare bringen ihre eigene Suchzeile mit (eigeneSucheSetzen) – schmal im Inhalt,
+    # breit rechts in der Reiterzeile.
+    assert ('const eigene = ANSICHT === "katalog" || ANSICHT === "formulare" ? eigeneSucheSetzen(schmal) : null;\n'
+            '    const zeile = !schmal ? null : eigene || sucheZeileOben;') in JS
     assert 'const sucheZeileOben = $("#mat-suchzeile");' in JS
     assert "if (leiste) umhaengen(leisteAuf, zeile || matNav, true);" in JS
     assert "umhaengen(sucheForm, zeile || matNav, false);" in JS and "sucheZeileOben.hidden = !zeile;" in JS

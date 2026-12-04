@@ -738,8 +738,20 @@
       m -= el.getBoundingClientRect().top - vorher;
     }
   }
+  // Liegt das Ziel in einem Rahmen, der seitlich rollt, außerhalb seines sichtbaren Teils? (Reiter der Materialablage am
+  // Telefon, Plan Phase 4, F18: Sie rollen in einer Zeile – „Prüfformulare“ steht dort rechts außerhalb.)
+  function seitlichVerdeckt(el) {
+    const r = el.getBoundingClientRect();
+    for (let n = el.parentElement; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+      if (!/(auto|scroll|hidden)/.test(getComputedStyle(n).overflowX) || n.scrollWidth <= n.clientWidth + 1) continue;
+      const b = n.getBoundingClientRect();
+      if (r.left < b.left - 1 || r.right > b.right + 1) return true;
+    }
+    return false;
+  }
   function insBild(el) {
     if (!el || !sichtbar(el)) return;
+    if (seitlichVerdeckt(el)) el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
     for (let i = 0; i < 3 && !imFreien(el); i++) {
       if (i === 0) el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });   // in jedem Rahmen sichtbar
       const f = freieFlaeche(el);

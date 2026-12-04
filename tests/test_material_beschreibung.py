@@ -439,18 +439,22 @@ def test_oberflaeche_statisch():
     # aufgeklappte Liste „gilt für n Produkte“, die Zeile im Dialog „Zuweisen“ und „zugewiesen: …“ der Seite
     # „Prüfformulare“; 30 seit der Recherche an Produktmeldungen (21.11.2026): die angelegten Produkte (Karte, Vorschlag,
     # Ergebnis der Übernahme) und das Produkt einer fehlenden Datei.
-    assert len(stellen) == js.count("${nameHtml(") == 30, (len(stellen), js.count("${nameHtml("))
+    # Plan Phase 4, F20 (04.12.2026): In der Katalogliste und in der Überschrift der Produktseite steht der Zusatz als
+    # Variante so sichtbar wie der Name (varianteHtml) – in der Liste mit ihm im fetten Link; an den übrigen 28 Stellen grau.
+    variante = re.findall(r"\$\{nameHtml\(([^,)]+)(?:, true)?\)\}\$\{varianteHtml\(([^)]+)\)\}", js)
+    assert len(variante) == 2 and all(a == b for a, b in variante), variante
+    assert len(stellen) + len(variante) == js.count("${nameHtml(") == 30, (len(stellen), js.count("${nameHtml("))
     assert all(name == zusatz for name, _, zusatz in stellen), stellen
     assert not re.search(r"\$\{zusatzHtml\([^)]*\)\}(</strong>|</a>)", js)      # nie im Link, nie in <strong>
-    # Die Katalogliste wie im Bildschirmfoto: Name fett im roten Link, dann grau Zusatz und Artikelnummer.
-    for stelle in ('<a href="/materialablage/katalog/produkt/${x.id}"><strong>${nameHtml(x, true)}</strong></a>'
-                   '${zusatzHtml(x)}${artNrKurz(x.article_no)}',
+    # Die Katalogliste: Name und Variante fett im roten Link (F20), dann grau die Artikelnummer.
+    for stelle in ('<a href="/materialablage/katalog/produkt/${x.id}"><strong>${nameHtml(x, true)}${varianteHtml(x)}</strong></a>'
+                   '${artNrKurz(x.article_no)}',
                    "${nameHtml(a, true)}${zusatzHtml(a)}${artNrKurz(a.article_no)}",
                    # Artikellisten (23.10.2026): der Name als roter Link auf den Artikel, Zusatz und Nummer grau dahinter.
                    '<a class="mat-produktname" href="/materialablage/artikel/${a.id}" tabindex="-1">${nameHtml(a, true)}</a>'
                    '${zusatzHtml(a)}${artNrKurz(a.article_no)}',
                    # seit dem 02.11.2026 mit dem „i“ der Anleitung in der Überschrift (test_module_kleinigkeiten.py)
-                   '<h1>${nameHtml(p)}${zusatzHtml(p)} ${demoMarke(p.demo)}${anleitungKopf("produkt")}</h1>',
+                   '<h1>${nameHtml(p)}${varianteHtml(p)} ${demoMarke(p.demo)}${anleitungKopf("produkt")}</h1>',
                    "<strong>${nameHtml(pr.produkt)}</strong>${zusatzHtml(pr.produkt)}${artNrHtml(",
                    '<a href="/materialablage/katalog/produkt/${p.id}">${nameHtml(p)}</a>${zusatzHtml(p)}'
                    '${artNrHtml(p.article_no)}',

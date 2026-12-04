@@ -271,6 +271,9 @@ table.list.mat-artikel th.mat-wahlspalte, table.list.mat-artikel td.mat-wahlspal
    Artikelnummer in der Katalogliste und nie fett – auch in einer Überschrift oder einer halbfetten Zeile wie im
    Steckbrief; sie steht außerhalb von Link und <strong> (Wunsch vom 18.10.2026: „Entferne den | …“). */
 .mat-zusatz { font-weight: 400; }
+/* Die Variante im Katalog (Liste und Produktseite, Plan Phase 4, F20): so sichtbar wie der Name – Farbe und Schrift von
+   Link bzw. Überschrift. */
+.mat-zusatz.mat-variante { font-weight: inherit; color: inherit; }
 .mat-artikeltitel h1 + .btn-row { margin-top: 12px; }
 .mat-artikeltitel .btn-row + .btn-row { margin-top: 10px; }
 .mat-spalten { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 28px; }
@@ -1174,7 +1177,10 @@ button.mat-ue-klapp:focus-visible { outline: 3px solid var(--gelb); outline-offs
 .mv-produkt { overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical;
   -webkit-line-clamp: 2; line-clamp: 2; }
 .mv-zeile { font-size: var(--fs-klein); color: var(--grau); }
-.mat-vorschlaege mark { background: var(--gelb); color: inherit; padding: 0 1px; border-radius: var(--radius); }
+/* Markierter Suchtext: auf Gelb kam das Grau der Zeile nur auf 4,3 : 1, das Hausrot der Inventarnummer auf 4,0 : 1
+   (Plan Phase 4, A9) – dort Anthrazit (6,0 : 1) bzw. das dunkle Rot (5,9 : 1). */
+.mat-vorschlaege mark { background: var(--gelb); color: var(--anthrazit); padding: 0 1px; border-radius: var(--radius); }
+.mat-vorschlaege .mv-inv mark { color: var(--rot-auf-flaeche); }
 .mv-alle a { justify-content: center; font-weight: 700; color: var(--rot); }
 @media (pointer: coarse) { .mv-alle a { min-height: 44px; } }   /* Tippfläche nur am Finger (UI/UX A15) */
 .mv-leer { padding: 12px; color: var(--grau); font-size: var(--fs-klein); }
@@ -1212,20 +1218,65 @@ button.mat-ue-klapp:focus-visible { outline: 3px solid var(--gelb); outline-offs
 .mat-nav.enger .mat-lupe { order: 2; margin-left: auto; }
 .mat-nav.enger .mat-reiter { order: 3; flex: 1 1 100%; }
 .mat-nav.enger .mat-suche { order: 4; }
-/* Fünf Reiter (mit „Prüfformulare“, nur die Material-Verwaltung; Wunsch vom 05.11.2026) passen am Telefon auch in der
-   eigenen Zeile nicht: Dann brechen sie um, statt zu rollen (material.js, navAnordnen: .umbruch) – als Glieder der
-   Navigation selbst, sodass „☰“ (Produkt, Formular, Meldungen, Prüfung) vorn in der ersten Zeile steht statt in einer
-   eigenen darüber; die Lupe folgt rechts auf die Reiter, die geöffnete Nummernsuche darunter. */
-/* overflow: wirkt ohne eigenen Kasten ohnehin nicht – zurückgesetzt, damit nichts die Reiter für beschnitten hält (st-geraete). */
-.mat-nav.umbruch .mat-reiter { display: contents; overflow: visible; }
-.mat-nav.umbruch .mat-reiter > a { order: 3; }
-.mat-nav.umbruch .mat-lupe { order: 4; }
-.mat-nav.umbruch .mat-suche { order: 5; }
+/* Fünf Reiter (mit „Prüfformulare“, nur die Material-Verwaltung) passen am Telefon auch in der eigenen Zeile nicht: Sie
+   rollen darin seitlich – eine Zeile zum Wischen, der aktive ins Bild gerollt, der ausgeblendete Rand zeigt, dass noch
+   einer kommt (Plan Phase 4, F18 „Wischzeile + Mehr“ vom 04.12.2026; vorher brachen sie in eine zweite Zeile um). */
 .mat-reiter.rollt-rechts { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
 .mat-reiter.rollt-links { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
 .mat-reiter.rollt-links.rollt-rechts {
   -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
   mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+/* Die Suche des Katalogs und der Prüfformulare am Rechner rechts in der Reiterzeile wie die Nummernsuche (Plan Phase 4,
+   F19; material.js, eigeneSucheSetzen) – dort klebt sie nicht, ist nicht hinterlegt und so breit wie die Nummernsuche. */
+.mat-nav > .mat-suchzeile-kopf { position: static; z-index: auto; background: none; padding: 0; margin: 0 0 0 auto;
+  display: flex; flex: 1 1 260px; max-width: 360px; min-width: min(260px, 100%); }
+.mat-nav > .mat-suchzeile-kopf input, .mat-nav #kat-q { flex: 1; min-width: 0; margin: 0; }
+.mat-nav.eng > .mat-suchzeile-kopf { flex-basis: 100%; max-width: none; margin: 4px 0 0; }
+
+/* Aktionen des Seitenkopfs am Telefon in „Mehr“ (Plan Phase 4, F18; material.js, kopfMehr): Bei schmalem Inhalt stehen
+   statt der grauen Knöpfe und Untermenüs nur „Mehr“ und eine rote Hauptaktion rechts neben der Überschrift – in deren
+   Zeile, solange beides passt. */
+.btn-row > .mat-kopf-mehr { display: none; }
+@container mat-seite (max-width: 600px) {
+  .btn-row.mat-kopf-zu > :is(a.btn.secondary, button.btn.secondary, details.menue):not(.mat-kopf-mehr) { display: none; }
+  .btn-row.mat-kopf-zu > .mat-kopf-mehr { display: inline-block; }
+  .btn-row.mat-kopf-zu { margin-left: auto; }
+  .page-head:has(> .btn-row.mat-kopf-zu) { flex-wrap: nowrap; align-items: center; }
+  .page-head:has(> .btn-row.mat-kopf-zu) > h1 { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
+  .page-head > .btn-row.mat-kopf-zu { flex: none; }
+}
+/* Am Telefon weniger Luft zwischen Reitern, Suchzeile, Überschrift und Liste (Plan Phase 4, F18): Die Überschrift steht
+   ohne eigenen Abstand in ihrem Kopf, Kopf und Reiterzeile halten 12 bzw. 10 px statt 20 bzw. 18 px Abstand. */
+@container mat-seite (max-width: 600px) {
+  .mat-nav { margin-bottom: 10px; }
+  #mat-inhalt .page-head { margin-bottom: 12px; }
+  #mat-inhalt .page-head h1 { margin-bottom: 0; }
+}
+
+/* Filter über einer Liste am Telefon zugeklappt hinter „Filter (n)“ (Plan Phase 4, F18; Prüfungen: die Statusfilter,
+   Archiv der Prüfdurchgänge: Ordner und Titel) – auf „Prüfungen“
+   der Knopf steht vorn in der Zeile „Sortieren nach“ über den Karten (ohne Liste allein), geöffnet folgen die Filter
+   darunter; ist einer gesetzt, sagt ein Satz welcher. Breiter stehen die Filter offen da, Knopf und Satz entfallen. */
+.mat-filterklappe-kopf, .mat-filterklappe-knopf, .mat-filterklappe-stand { display: none; }
+@container mat-seite (max-width: 600px) {
+  .mat-filterklappe-kopf { display: block; margin: 4px 0 10px; }
+  .mat-filterklappe-knopf { display: inline-flex; }
+  .mat-filterklappe-stand { display: block; margin: 8px 0 0; }
+  .mat-filterklappe:not(.offen) > :is(.mat-filter, .mat-dg-filter) { display: none; }
+  .mat-filterklappe.offen > .mat-filter { margin-top: 8px; }
+  /* Der Satz und die geöffneten Filter folgen auf die Zeile mit „Filter“ (im Quelltext stehen sie davor – breiter
+     stehen die Filter so wie bisher über „Sortieren nach“). */
+  #pr-liste:has(> .mat-kartenkopf .mat-filterklappe-knopf) { display: flex; flex-direction: column; }
+  #pr-liste:has(> .mat-kartenkopf .mat-filterklappe-knopf) > .mat-filterklappe { order: 1; margin-top: 4px; }
+  #pr-liste:has(> .mat-kartenkopf .mat-filterklappe-knopf) > :not(.mat-filterklappe, .mat-kartenkopf, .mat-pr-ordner) { order: 2; }
+  /* „Filter“ und „Sortieren nach“ in einer Zeile auch bei 360 px: die Auswahl gibt nach, statt umzubrechen. */
+  .mat-kartenkopf:has(> .mat-filterklappe-knopf) { flex-wrap: nowrap; column-gap: 10px; }
+  .mat-kartenkopf:has(> .mat-filterklappe-knopf) > .mat-filterklappe-knopf { flex: none; }
+  .mat-kartenkopf:has(> .mat-filterklappe-knopf) .mat-sortwahl { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; column-gap: 6px; }
+  .mat-kartenkopf:has(> .mat-filterklappe-knopf) .mat-sortwahl label { flex: none; }
+  .mat-kartenkopf:has(> .mat-filterklappe-knopf) .mat-sortwahl select { flex: 0 1 auto; min-width: 0; }
+}
+
 /* Am Telefon steht im Prüfformular keine Suche (siehe oben) – dann auch keine Lupe. */
 @media (max-width: 640px) { #mat[data-ansicht="pruefung"] .mat-lupe { display: none; } }
 /* Weniger Luft über der Navigation, wo die Höhe knapp ist. */
@@ -1249,12 +1300,23 @@ button.mat-ue-klapp:focus-visible { outline: 3px solid var(--gelb); outline-offs
 .mat-filterwahl > span:first-child { min-width: 0; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
 .mat-filter-person select { width: calc(100% - 12px); margin: 0 6px; }
 .mat-filterkopf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 4px 0 10px; }
-.mat-filterkopf:not(:has(.mat-gefiltert)) { margin: 0; }
 .mat-gefiltert { margin: 0; }
 .mat-filter-auf { display: none; }
 @media (max-width: 1023px) {
   .mat-filter-auf { display: inline-flex; }
-  .mat-filterkopf:not(:has(.mat-gefiltert)) { margin: 4px 0 10px; }
+}
+/* „Filter (n)“ rechts neben „Artikel samt Unterordnern“, solange er da ist (Plan Phase 4, F18 – vorher eine eigene Zeile
+   über der Liste): Die Überschrift bricht um, der Knopf bleibt in ihrer Zeile, die Linie läuft unter beiden. Breiter
+   (ohne den Knopf) steht die Überschrift wie vorher allein. */
+.mat-artikelliste-kopf { display: contents; }
+@media (max-width: 1023px) {
+  .mat-artikelliste-kopf { display: flex; align-items: center; gap: 8px 12px; margin: 0 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--linie); }
+  .mat-artikelliste-kopf > h2 { flex: 1 1 auto; min-width: 0; margin: 0; padding-bottom: 0; border-bottom: 0; }
+  .mat-artikelliste-kopf > .mat-filter-auf { flex: none; }
+}
+@media (horizontal-viewport-segments: 2) {
+  .mat-artikelliste-kopf { display: contents; }
+  .mat-artikelliste-kopf > h2 { margin: 0 0 .5em; padding-bottom: 4px; border-bottom: 1px solid var(--linie); }
 }
 @media (horizontal-viewport-segments: 2) { .mat-filter-auf { display: none; } }
 @media (pointer: coarse) { .mat-filterwahl, .mat-filter-person select { min-height: 44px; } }
@@ -1509,6 +1571,15 @@ dialog.mat-lightbox::backdrop { background: transparent; }
    (das Label nur inline drumherum); am Finger und in der Karte eine Fläche mit Beschriftung (unten). */
 .mat-wahl-feld { display: inline; margin: 0; font-size: inherit; font-weight: 400; cursor: pointer; }
 .mat-wahl-feld:has(input:disabled) { cursor: default; color: var(--grau); }
+/* Mit der Maus trifft man das Häkchen auf 24 × 24 px (Plan Phase 4, Rückfrage aus Phase 3, WCAG 2.5.8): eine unsichtbare
+   Fläche des Labels um das 13-px-Kästchen – Label, Zeile und Spalte bleiben, wie sie waren (ein größeres Label hätte
+   die Kopfzeilen der Unterordner um 1 px verschoben). In der Karte und am Finger gelten die Regeln unten. */
+@media not (pointer: coarse) {
+  td.mat-wahlspalte .mat-wahl-feld, th.mat-wahlspalte .mat-wahl-feld { position: relative; }
+  td.mat-wahlspalte .mat-wahl-feld::before, th.mat-wahlspalte .mat-wahl-feld::before { content: ""; position: absolute; left: 50%; top: 50%;
+    width: 24px; height: 24px; transform: translate(-50%, -50%); }
+  td.mat-wahlspalte .mat-wahl-feld input, th.mat-wahlspalte .mat-wahl-feld input { position: relative; z-index: 1; }   /* das Kästchen selbst oben */
+}
 table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info-fl); }
 
 @container mat-seite (max-width: 820px) {
@@ -1562,6 +1633,7 @@ table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info
   table.list.mat-karten td.mat-k-wahl { flex: 1 1 auto; padding: 4px 0 0; }
   table.list.mat-karten td.tabelle-aktionen { flex: 0 1 auto; }
   .mat-alle-feld, table.list.mat-karten .mat-wahl-feld { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding-right: 12px; }
+  table.list.mat-karten .mat-wahl-feld::before { content: none; }
   .mat-alle-feld input, table.list.mat-karten .mat-wahl-feld input { margin: 0; }
   table.list.mat-karten .mat-wahl-text { display: inline; }
   /* Hinterlegte Zeilen (Mangel, Entwurf, ausgewählt) als ganze Karte, etwas über den Rand hinaus – statt Streifen je Zelle. */
@@ -2139,6 +2211,20 @@ table.list.mat-na-zeilen tr:has(.mat-na-wahl:checked) { background: var(--co-inf
 /* Rot auf grauem Grund (Knopf-Links in Hinweisen) im dunklen Rot wie die Links in Hinweisen – das Hausrot kam dort
    nur auf 4,4:1. */
 #mat-inhalt .notice :is(a:not(.btn), .lnk) { color: var(--rot-auf-flaeche); }
+/* Rot auf den übrigen hellen Flächen der Materialablage (Plan Phase 4, A9; gemessen mit dem Hausrot: Grau-hell 4,4 : 1,
+   Hellrot 4,2 : 1, Hellblau 4,3 : 1, Hellgrün 4,4 : 1; dunkles Rot 6,2–6,5 : 1) im dunklen Rot wie in Hinweisen (app.css, Liste „Text auf hellen
+   Flächen“): „✕“ der Ordnerleiste, Links im Kopf der Kategorie, in Berichtigungen, Meldungen, Ergebnissen von „Echtheit
+   prüfen“, Austauschlisten und dem Kasten „Meine PSA“, in ausgewählten Zeilen der Mehrfachauswahl und der gewählte
+   bzw. überfahrene Vorschlag der Nummernsuche. Die grauen Brotkrumen im Kopf der Kategorie bleiben grau (4,7 : 1). */
+.mat-side .lnk,
+.mat-katkopf :is(p, summary) :is(a:not(.btn), .lnk),
+:is(.mat-ber, .mat-meldekasten, .mat-recherche-bemerkung, .mat-austausch-liste, .mat-pruefergebnis, .mat-psa-kasten,
+    .mat-rr-banner.erledigt, .mat-ablage) :is(a:not(.btn), .lnk),
+table.list tr:is(:has(.mat-wahl-art:checked), :has(.mat-na-wahl:checked)) :is(a:not(.btn), .lnk),
+.mat-vorschlaege [aria-selected="true"] .mv-inv, .mat-vorschlaege .mv-alle[aria-selected="true"] a { color: var(--rot-auf-flaeche); }
+@media (hover: hover) and (pointer: fine) {
+  .mat-vorschlaege a:hover .mv-inv, .mat-vorschlaege .mv-alle a:hover { color: var(--rot-auf-flaeche); }
+}
 
 /* Am Finger: echte 44-px-Flächen statt unsichtbarem ::after – Prüfdurchgang in der Liste, Prüfsumme zum Kopieren,
    Eingabefelder und Auswahllisten in Formularen und Dialogen, im Formular-Editor Griff, „⋯“, „+ Prüfpunkt“ und
