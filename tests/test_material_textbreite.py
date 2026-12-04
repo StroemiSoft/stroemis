@@ -3,7 +3,8 @@
 Hilfe- und Erklärtexte ohne Kasten (.help, p.small, p.muted) und die Fußsätze des Jahresberichts in der Materialablage
 haben genau eine Höchstbreite: 100ch (Entscheidung des Nutzers vom 27.10.2026, V10 – gemessen rund 120 Zeichen je
 Zeile; ch ist die Breite der Ziffer „0“, Text ist im Schnitt schmaler) – keine andere Regel setzt eine eigene. Die
-Hilfetexte der Leitstelle ebenso. Der lange Fließtext im Wiki behält seine Lesebreite (app.css, --lesebreite).
+Hilfetexte der Leitstelle und der Riegenkarten seit dem Maßnahmenplan F15 (04.12.2026) höchstens etwa 70 Zeichen
+(--zeilenbreite in app.css, tests/test_plan_p4_rest.py). Der lange Fließtext im Wiki behält seine Lesebreite (app.css, --lesebreite).
 
 Hinweiskästen (.notice; bis zum 04.11.2026 auch die Zeile zur Prüfanleitung .mat-wikizeile) laufen seit dem 01.11.2026
 über die ganze Breite ihrer Spalte (Entscheidung des Nutzers, ersetzt „der Kasten darf schmaler sein als Felder und Tabellen“ aus V10), seit
@@ -65,9 +66,9 @@ def test_texte_hoechstens_120_zeichen():
         assert "--mat-kastenmass" not in css
     assert lesen("app/material/static/material.css").count(REGEL_120) == 1
     app_css = lesen("app/static/css/app.css")
-    assert ".leitstelle-hilfe .accordion-body, #bereich-nutzer > p.help, #bereich-einstellungen > p.help { max-width: 100ch; }" in app_css
-    # Riegenkarten: nur die Hilfetexte (auch div.help) – der Hinweiskasten nicht mehr.
-    assert ".pruef .help { max-width: 100ch; }" in lesen("app/static/css/pruefungen.css")
+    assert ".leitstelle-hilfe .accordion-body, #bereich-nutzer > p.help, #bereich-einstellungen > p.help { max-width: var(--zeilenbreite); }" in app_css
+    # Riegenkarten: die Hilfetexte (auch div.help) und Beschreibungen – der Hinweiskasten nicht (F15).
+    assert '.pruef .help:not(.notice, .notice *), .pruef .beschreibung-kopf .md, .leistung-karte .md-vorschau, .pruef-dlg details.beschreibung .md,\n#dlg .pl-fest > * { max-width: var(--zeilenbreite); }' in lesen("app/static/css/pruefungen.css")
     # Der Wiki-Fließtext behält seine Lesebreite.
     assert "--lesebreite: 690px;" in app_css and "max-width: calc(var(--lesebreite) + 2 * var(--lesepad));" in app_css
     print("Texte höchstens 120 Zeichen bestanden.")

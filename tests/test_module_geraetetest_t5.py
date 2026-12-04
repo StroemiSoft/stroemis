@@ -94,8 +94,9 @@ def test_ft4_ft5_ft8_alben_und_bilder():
     assert "Noch nicht auf der Karte – das Album hat noch kein Bild mit Position." in m
     # FT5: Ziffern-Dateinamen sind kein Name; überall dieselbe Hilfe.
     assert "p.title || p.original_name" not in m
-    assert 'const nurZiffern = (name) => /^[\\d\\s_-]+(\\.[a-z0-9]{1,5})?$/i.test(' in m
-    assert m.count("bildName(") >= 4 and m.count("esc(name)") == 2
+    assert 'const nurZiffern = (name) => /^(?:[\\d\\s_-]+|bild)(\\.[a-z0-9]{1,5})?$/i.test(' in m      # „bild“ seit A10
+    # Seit Audit A10 (04.12.2026) ist der Alternativtext der Großansicht bildAlt (Titel oder „Bild n von m“), nicht bildName.
+    assert m.count("bildName(") >= 4 and m.count("esc(name)") == 1 and m.count("bildAlt(") >= 4
     # FT4: Ergebnis im Dialog „ohne Geotag“ (ein Toast läge unter ihm); „Bild gelöscht“ nach lb.close().
     assert "if (!d.unlocated.length && !gemeldet) toast(meldung, fehler);" in m
     assert '`<p><strong>${esc(meldung)}.</strong></p>`' in m
@@ -108,9 +109,9 @@ def test_nur_ziffern_regel():
     m = lies(MAP)
     muster = re.search(r"const nurZiffern = \(name\) => /(.+?)/i\.test", m).group(1)
     regel = re.compile(muster, re.I)
-    for name in ("48698.jpg", "1000012345.jpeg", "20261101_123456.JPG", "123", "4711-0815.webp"):
+    for name in ("48698.jpg", "1000012345.jpeg", "20261101_123456.JPG", "123", "4711-0815.webp", "bild.jpg", "Bild.HEIC"):
         assert regel.match(name), name
-    for name in ("IMG_20261101_123456.jpg", "PXL_20261101.jpg", "Wehr Nord.jpg", "demo-0-1.jpg", "48698.jpg.heic.x"):
+    for name in ("IMG_20261101_123456.jpg", "PXL_20261101.jpg", "Wehr Nord.jpg", "demo-0-1.jpg", "48698.jpg.heic.x", "bilder.jpg"):
         assert not regel.match(name), name
     print("Ziffernregel bestanden.")
 
