@@ -209,8 +209,8 @@
 
   function tabelleHtml(liste, art, leerText) {
     if (!liste.length) return `<p class="leerzustand">${esc(leerText)}</p>`;
-    return `<table class="list mf-tabelle"><thead><tr><th>Person</th><th>Rechte</th>
-      ${art === "geerbt" ? "" : "<th>Notiz</th>"}<th>Vergeben</th><th></th></tr></thead>
+    return `<table class="list mf-tabelle"><thead><tr><th scope="col">Person</th><th scope="col">Rechte</th>
+      ${art === "geerbt" ? "" : '<th scope="col">Notiz</th>'}<th scope="col">Vergeben</th><th scope="col"></th></tr></thead>
       <tbody>${liste.map((p) => zeileHtml(p, art)).join("")}</tbody></table>`;
   }
 

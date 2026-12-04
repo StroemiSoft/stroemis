@@ -14898,3 +14898,30 @@ unten. Die Artikelliste „samt Unterordnern“ mit ihren Überschriften je Unte
 
 **Tests**: `test_material_bestand_zweig` (statisch die Bedingung, im Browser: keine Liste, die Unterordner in der Leiste
 unter dem geöffneten Ordner).
+
+## Robustheit: Maßnahmenplan nach Critique und Audit, Phase 3 (Wunsch des Nutzers, 04.12.2026)
+
+Alle Module; kein Schema. Entscheidungen des Nutzers vom 04.12.2026: F9 „Menü unter Profil“, A7 „Nein“.
+
+- **A4 Tippflächen mit der Maus mindestens 24 × 24 px** (WCAG 2.2, 2.5.8), ohne dass sich das Layout verschiebt (Polster
+  mit negativen Rändern bzw. unsichtbare Fläche, nur unter `@media not (pointer: coarse)` – am Finger gelten die 44 px
+  wie bisher): Klappzeichen, „+“ und „⋯“ im Seitenbaum der Strömipedia (vorher 20 px), Sortierknöpfe der Wiki-Tabellen
+  (12,8 × 16,7 px), „Angaben zur Seite“, Info-„i“ app-weit (vorher rund 22 px, Ecken nicht treffbar), Klappzeichen im
+  Ordner- und Kategorienbaum und in „Fälligkeiten je Ordner“, Sortierknöpfe der Materialablage (20 px hoch), Datum unter
+  dem Haken der Riegenkarten (17,5 px hoch).
+- **A5 Bilderstapel der Ankerplätze:** Der Stapel selbst heißt für Vorlesehilfen „12 Bilder in 3 Alben – heranzoomen“
+  (liegen alle auf einem Punkt: „– auffächern“); neben Enter wirkt jetzt auch die Leertaste.
+- **A6 `scope` an jeder Kopfzelle:** `scope="col"` an allen Spaltenköpfen (Materialablage, Riegenkarten, Leitstelle,
+  Freigaben, PDF-Vorlagen von Bericht, Lebenslauf, Sammel- und Prüfprotokoll), `scope="row"` an Zeilenköpfen;
+  Markdown-Tabellen (Strömipedia, Leistungsbeschreibungen, Lesemodus) bekommen es beim Reinigen (DOMPurify-Hook in
+  `markdown.js`). Schon festgeschriebene PDFs bleiben, wie sie sind.
+- **F9 Abmelden im Profilmenü:** „<Name> Profil“ in der Kopfleiste klappt ein Menü mit „Profil“ und „Abmelden“ auf
+  (dasselbe Verhalten wie „Mehr“, gemeinsamer Aufklapper in `common.js`; Esc schließt jetzt, ohne dass eine laufende
+  Übung zusätzlich fragt). Muss es weichen, stehen „Profil“ und „Abmelden“ als eigene Einträge unter „Mehr“. Ohne
+  JavaScript stehen beide wie früher als Punkte in der Leiste.
+- **A7 Dunkles Farbschema:** nicht gewünscht – es bleibt beim hellen (README, Designsprache).
+
+**Tests**: neu `tests/test_plan_p3_ziele.py` (Maße mit Maus und Finger, Trefferprobe, Layout unverändert, scope überall,
+Stapel mit Namen und Tasten) und `tests/test_plan_p3_profilmenue.py` (Quelltext, Vorlagen, Chromium mit Maus, Finger,
+Tastatur, ohne Skript); angepasst u. a. `test_material_l5`, `test_module_uiux_u1b`, `test_geraetetest_teil1`,
+`test_einfuehrung_browser`, `test_geraetetest_quer`, `test_module_info_i`, `test_pruefungen_matrix`.

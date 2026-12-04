@@ -105,7 +105,8 @@ def test_b5_menues_zurueck():
     co = lies("app/static/js/common.js")
     kopf = co[co.index("  (function kopfleiste() {"):co.index("  /* Sichtbarer Ausschnitt")]
     assert "const v = overlayVerlauf(() => {" in kopf and "if (verlauf) { const v = verlauf; verlauf = null; v.zu(); }" in kopf
-    assert 'window.addEventListener("pagehide", () => { if (!liste.hidden) zu(); });' in kopf
+    # Seit dem Profilmenü (Maßnahmenplan 04.12.2026, F9) teilen „Mehr“ und Profilmenü einen Aufklapper (l = die Liste).
+    assert 'window.addEventListener("pagehide", () => { if (!l.hidden) zu(); });' in kopf
     menue = co[co.index("  const menueVerlauf = new Map();"):co.index("  /* Markup eines Menüs.")]
     assert "if (!m.open) { menueVerlaufAus(m); return; }\n    menueVerlaufAn(m);" in menue
     assert "setTimeout(menueVerlaufPruefen, 0);" in menue

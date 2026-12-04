@@ -1200,11 +1200,11 @@
       // (Liste nach dem Merge, 7). Hat ein Feld kein „vorher“ (neu dazugekommen), entfällt die Zeile dort; hat der ganze
       // Eintrag keins, auch die Beschriftung „nachher:“.
       const ohneVorher = !j.vorher || !Object.keys(j.vorher).length;
-      const zeilen = felder.map((f) => `<tr><th>${esc(feldName(f, j))}</th><td class="mat-j-vorher${j.vorher && f in j.vorher ? "" : " leer"}" data-l="vorher">${seite(j.vorher, f)}</td><td data-l="nachher"${f === "mangelbeschreibung" ? ' class="mat-j-text"' : ""}>${seite(j.nachher, f)}</td></tr>`).join("");
+      const zeilen = felder.map((f) => `<tr><th scope="row">${esc(feldName(f, j))}</th><td class="mat-j-vorher${j.vorher && f in j.vorher ? "" : " leer"}" data-l="vorher">${seite(j.vorher, f)}</td><td data-l="nachher"${f === "mangelbeschreibung" ? ' class="mat-j-text"' : ""}>${seite(j.nachher, f)}</td></tr>`).join("");
       return `<li${mehr && i >= kurz ? ' class="mat-j-alt" hidden' : ""}><div class="mat-j-kopf"><span class="mat-j-zeit">${esc(fmtZeit(j.created_at))}</span>
         <strong>${mitEntitaet ? esc(ENTITAET[j.entity] || j.entity) + " " : ""}${esc(AKTION[j.action] || j.action)}</strong>
         <span class="muted">von ${person(j.user_name || "–")}</span></div>
-        ${zeilen ? `<table class="mat-diff${ohneVorher ? " ohne-vorher" : ""}"><thead><tr><th>Feld</th><th>vorher</th><th>nachher</th></tr></thead><tbody>${zeilen}</tbody></table>` : ""}</li>`;
+        ${zeilen ? `<table class="mat-diff${ohneVorher ? " ohne-vorher" : ""}"><thead><tr><th scope="col">Feld</th><th scope="col">vorher</th><th scope="col">nachher</th></tr></thead><tbody>${zeilen}</tbody></table>` : ""}</li>`;
     }).join("")}</ol>${mehr ? `<p class="mat-journal-mehr"><button type="button" class="btn secondary small" data-act="journal-alle" data-n="${eintraege.length}"
       aria-expanded="false" aria-controls="mat-journal">Alle ${eintraege.length} Einträge anzeigen</button></p>` : ""}`;
   }
@@ -1609,8 +1609,8 @@
   }
   function mailKasten(m) {
     if (!m) return "";
-    const tabelle = m.zeilen.length ? `<table class="list mat-tabelle mat-mail" id="mat-mail-tabelle"><thead><tr><th>Mail</th>
-        <th>Empfänger</th><th>Fehler</th><th></th></tr></thead><tbody>${m.zeilen.map(mailZeile).join("")}</tbody></table>
+    const tabelle = m.zeilen.length ? `<table class="list mat-tabelle mat-mail" id="mat-mail-tabelle"><thead><tr><th scope="col">Mail</th>
+        <th scope="col">Empfänger</th><th scope="col">Fehler</th><th scope="col"></th></tr></thead><tbody>${m.zeilen.map(mailZeile).join("")}</tbody></table>
       ${mailMehr(m.offen, m.zeilen.length)}` : "";
     return `<section class="section mat-mail-kasten" id="mat-mail" aria-labelledby="mat-mail-titel" data-offen="${Number(m.offen)}"><div class="abschnittskopf"><h2 id="mat-mail-titel" tabindex="-1">Mailversand</h2>
         ${m.zeilen.length ? S.menue({ art: "mat-menue", links: true, eintraege: [{ text: "Alle erledigt", attrs: 'id="mat-mail-alle" data-act="mail-alle"' }] }) : ""}</div>
@@ -1743,8 +1743,8 @@
     };
     // Die Erklärung steht seit 27.10.2026 im „i“ an der Überschrift (ordnerUebersichtInfo) – vorher als Absatz unter der
     // Tabelle, damit beide Tabellen nebeneinander auf gleicher Höhe beginnen (Wunsch vom 22.10.2026); das bleibt so.
-    return `<table class="list mat-tabelle mat-ue" id="mat-ue"><thead><tr><th>Ordner</th><th class="mat-ue-zahl">Bestand</th>
-        ${UE_SPALTEN.map(([s, kurz, lang]) => `<th class="mat-ue-zahl" title="${esc(lang)}">${esc(kurz)}</th>`).join("")}<th>nächste Fälligkeit</th></tr></thead>
+    return `<table class="list mat-tabelle mat-ue" id="mat-ue"><thead><tr><th scope="col">Ordner</th><th scope="col" class="mat-ue-zahl">Bestand</th>
+        ${UE_SPALTEN.map(([s, kurz, lang]) => `<th scope="col" class="mat-ue-zahl" title="${esc(lang)}">${esc(kurz)}</th>`).join("")}<th scope="col">nächste Fälligkeit</th></tr></thead>
       <tbody>${zeilen.map(zeile).join("")}</tbody></table>`;
   }
   const ordnerUebersichtInfo = (zeilen) => `Die Zahlen gelten für den ganzen Zweig. Gesperrte und ausgesonderte Artikel liegen in ihrer Gliederung und zählen dort.
@@ -1834,14 +1834,14 @@
     return `<button type="button" class="mat-sort${an ? " an" : ""}" data-act="sortieren" data-feld="${feld}"
       title="nach ${esc(titel)} sortieren">${esc(titel)}<span class="mat-sort-pfeil" aria-hidden="true">${an ? (sort.richtung === "ab" ? "▼" : "▲") : "↕"}</span></button>`;
   }
-  /* mehr (Lieferung 5): klasse am <th>; vor/nach: Köpfe zusammengelegter Spalten, die nur die enge Tabelle (601–820 px
+  /* mehr (Lieferung 5): klasse an der Kopfzelle; vor/nach: Köpfe zusammengelegter Spalten, die nur die enge Tabelle (601–820 px
      Inhaltsbreite) zeigt – ihre eigene Spalte (mat-schmal-weg, mat-eng-weg) entfällt dort, der Inhalt steht klein in
      dieser Zelle. */
   function sortKopf(titel, feld, sort, mehr) {
     mehr = mehr || {};
     const an = sort && sort.feld === feld;
     const zustand = !sort ? "" : ` aria-sort="${an ? (sort.richtung === "ab" ? "descending" : "ascending") : "none"}"`;
-    return `<th${zustand}${mehr.klasse ? ` class="${mehr.klasse}"` : ""}>${mehr.vor || ""}${sortKnopf(titel, feld, sort)}${mehr.nach || ""}</th>`;
+    return `<th scope="col"${zustand}${mehr.klasse ? ` class="${mehr.klasse}"` : ""}>${mehr.vor || ""}${sortKnopf(titel, feld, sort)}${mehr.nach || ""}</th>`;
   }
   /* Ein Kopf einer zusammengelegten Spalte im Kopf der Nachbarspalte (enge Tabelle); art: "schmal", "eng", "kat" oder
      "ld". Nur als Text (Plan Phase 2, F6): Jeder Spaltenkopf hat genau einen Sortierknopf – den seiner eigenen Spalte;
@@ -1886,9 +1886,9 @@
     const gesperrte = opts.auswahl && liste.some((a) => a.lock_state !== "frei");
     const kat = Boolean(opts.kategorie);
     return `${kartenKopf(kat ? ARTIKEL_SORT_KAT : ARTIKEL_SORT, s, opts.auswahl)}<table class="list mat-tabelle mat-karten mat-artikel${kat ? " mat-mit-kategorie" : ""}">
-      <thead><tr>${opts.auswahl ? '<th class="mat-wahlspalte"><label class="mat-wahl-feld"><input type="checkbox" id="mat-alle" class="mat-alle" aria-label="alle auswählen"></label></th>' : ""}
+      <thead><tr>${opts.auswahl ? '<th scope="col" class="mat-wahlspalte"><label class="mat-wahl-feld"><input type="checkbox" id="mat-alle" class="mat-alle" aria-label="alle auswählen"></label></th>' : ""}
         ${kat ? sortKopf("Kategorie", "kategorie", s, { klasse: "mat-schmal-weg mat-kategorie" }) : ""}${sortKopf("Inventar-Nr.", "inventar", s, { nach: kopfZusatz("Seriennummer", "schmal") })}${sortKopf("Hersteller", "hersteller", s, { klasse: "mat-schmal-weg", vor: kat ? kopfZusatz("Kategorie", "kat") : "" })}${sortKopf("Produkt", "produkt", s, { vor: `${kat ? kopfZusatz("Kategorie", "schmal") : ""}${kopfZusatz("Hersteller", "schmal")}`, nach: opts.person ? kopfZusatz("Person", "eng") : "" })}${sortKopf("Serien\u00adnummer", "serie", s, { klasse: "mat-schmal-weg" })}
-        ${opts.person ? '<th class="mat-eng-weg">Person</th>' : ""}${opts.pfad ? "<th>Ablage</th>" : ""}${sortKopf("Nächste Prüfung", "faellig", s, { klasse: "mat-schmal-weg" })}${sortKopf("Lebens\u00addauer", "lebensdauer", s, { klasse: "mat-schmal-weg mat-ld-spalte" })}${sortKopf("Status", "status", s, { nach: kopfZusatz("Nächste Prüfung", "schmal") + kopfZusatz("Lebensdauer", "ld") })}${opts.pruefen ? "<th></th>" : ""}</tr></thead>
+        ${opts.person ? '<th scope="col" class="mat-eng-weg">Person</th>' : ""}${opts.pfad ? '<th scope="col">Ablage</th>' : ""}${sortKopf("Nächste Prüfung", "faellig", s, { klasse: "mat-schmal-weg" })}${sortKopf("Lebens\u00addauer", "lebensdauer", s, { klasse: "mat-schmal-weg mat-ld-spalte" })}${sortKopf("Status", "status", s, { nach: kopfZusatz("Nächste Prüfung", "schmal") + kopfZusatz("Lebensdauer", "ld") })}${opts.pruefen ? '<th scope="col"></th>' : ""}</tr></thead>
       ${opts.gruppen ? gruppenKoerper(liste, opts) : `<tbody>${artikelZeilen(liste, opts)}</tbody>`}</table>
       ${gesperrte ? '<p class="help mat-wahl-hinweis">Graue Kästchen: Gesperrte und ausgesonderte Artikel bleiben in ihrem Systemordner und lassen sich nicht verschieben.</p>' : ""}`;
   }
@@ -1998,7 +1998,7 @@
     async function offene() {
       const liste = (await api(`${API}/entwuerfe`)).entwuerfe;
       $("#pr-offen").innerHTML = liste.length ? `<section class="section"><h2>Offene Prüfungen${infoKnopf("Offene Prüfungen", "Eine offene Prüfung reserviert ihren Artikel: Nur ihr Prüfer arbeitet daran weiter. Bleibt eine Prüfung liegen, hebt der Materialwart die Reservierung auf." + mehrDazu("offene_pruefungen"))}</h2>
-        <table class="list mat-tabelle mat-karten"><thead><tr><th>Artikel</th><th>Prüfung</th><th>Prüfer</th><th>begonnen</th><th></th></tr></thead><tbody>
+        <table class="list mat-tabelle mat-karten"><thead><tr><th scope="col">Artikel</th><th scope="col">Prüfung</th><th scope="col">Prüfer</th><th scope="col">begonnen</th><th scope="col"></th></tr></thead><tbody>
         ${liste.map((x) => `<tr><td data-l="Artikel" class="mat-k-titel"><a href="/materialablage/artikel/${x.item_id}"><strong>${esc(x.artikel.inventory_no)}</strong></a> ${nameHtml(x.artikel)}${zusatzHtml(x.artikel)} <div class="small muted">${esc(x.artikel.pfad)}</div></td>
           <td data-l="Prüfung" class="mat-k-halb">${esc(PRUEFART_KURZ[x.art] || x.art)}</td><td data-l="Prüfer" class="mat-k-halb">${person(x.pruefer)}${x.eigen ? ' <span class="badge">du</span>' : ""}</td>
           <td data-l="begonnen">${esc(fmtZeit(x.begonnen_am))}</td>
@@ -2148,7 +2148,7 @@
       if (x.fehler) return `<p class="notice" role="alert">${esc(x.fehler)}</p>`;
       if (!x.zeilen.length) return leer("In diesem Jahr keine abgeschlossenen Prüfdurchgänge (mehr).");
       const rest = j.anzahl - x.zeilen.length;
-      return `<table class="list mat-tabelle mat-karten mat-dg-tabelle"><thead><tr><th>Prüfdurchgang</th><th>Ordner</th><th>eröffnet</th><th>abgeschlossen</th><th>Stand</th><th></th></tr></thead>
+      return `<table class="list mat-tabelle mat-karten mat-dg-tabelle"><thead><tr><th scope="col">Prüfdurchgang</th><th scope="col">Ordner</th><th scope="col">eröffnet</th><th scope="col">abgeschlossen</th><th scope="col">Stand</th><th scope="col"></th></tr></thead>
         <tbody>${x.zeilen.map(zeile).join("")}</tbody></table>
         ${rest > 0 ? `<p class="mat-dg-mehr"><button type="button" class="btn secondary small" data-act="dg-mehr" data-jahr="${j.jahr}">Weitere anzeigen (${rest})</button></p>` : ""}`;
     }
@@ -3107,7 +3107,7 @@
     let d = await api(`${API}/lebensdauer`);
     seitenTitel("Lebensdauer nach Nutzung");
     const jeJahr = (j) => `${(100 / j).toFixed(1).replace(".", ",")} %`;
-    const vorschauKoepfe = '<thead><tr><th>Gliederung</th><th class="mat-be-zahl">mit Lebensdauer</th><th class="mat-be-zahl">davon sonstiges</th><th class="mat-be-zahl">erreicht</th><th class="mat-be-zahl">in 90 Tagen</th><th class="mat-be-zahl">ohne Herstelldatum</th><th class="mat-be-zahl">ohne Startklasse</th></tr></thead>';
+    const vorschauKoepfe = '<thead><tr><th scope="col">Gliederung</th><th scope="col" class="mat-be-zahl">mit Lebensdauer</th><th scope="col" class="mat-be-zahl">davon sonstiges</th><th scope="col" class="mat-be-zahl">erreicht</th><th scope="col" class="mat-be-zahl">in 90 Tagen</th><th scope="col" class="mat-be-zahl">ohne Herstelldatum</th><th scope="col" class="mat-be-zahl">ohne Startklasse</th></tr></thead>';
     const jetzt = (danach, vorher) => (danach !== vorher ? ` <span class="muted small">(jetzt ${vorher})</span>` : "");
     const vorschauZeile = (z, name, klasse) => `<tr${klasse ? ` class="${klasse}"` : ""}><td data-l="Gliederung" class="mat-k-titel">${name}</td>
       <td data-l="mit Lebensdauer" class="mat-be-zahl">${z.mit_lebensdauer}</td><td data-l="davon sonstiges" class="mat-be-zahl">${z.sonstiges}</td>
@@ -3123,7 +3123,7 @@
           ${d.darf_aendern ? '<div class="btn-row"><button class="btn" type="button" data-act="neu-berechnen">Lebensdauer neu berechnen</button></div>' : ""}</div>
         <p class="help">Jede Prüfung nennt die Nutzung seit der letzten Prüfung. Jeder Zeitraum verbraucht Tage ÷ (Jahre der Klasse × 365,25); der Rest wird mit der zuletzt angegebenen Nutzung fortgeschrieben. Maßgeblich ist das frühere Datum aus Nutzung und Herstellerangabe – ein von Hand vorgezogenes Lebensende geht vor. Zeit ohne Angabe rechnet mit der Startklasse des Ordners, ohne Startklasse mit der Vorgabe 3–5x jährlich.</p>
         <section class="section"><div class="abschnittskopf"><h2>Wertetabelle</h2>${d.darf_aendern ? '<button class="btn secondary small" type="button" data-act="tabelle">Wertetabelle ändern</button>' : ""}</div>
-          <table class="list mat-tabelle mat-karten mat-ld-klassen"><thead><tr><th>Nutzung seit der letzten Prüfung</th><th class="mat-be-zahl">Lebensdauer</th><th class="mat-be-zahl">Verbrauch je Jahr</th><th>im Prüfformular</th></tr></thead><tbody>
+          <table class="list mat-tabelle mat-karten mat-ld-klassen"><thead><tr><th scope="col">Nutzung seit der letzten Prüfung</th><th scope="col" class="mat-be-zahl">Lebensdauer</th><th scope="col" class="mat-be-zahl">Verbrauch je Jahr</th><th scope="col">im Prüfformular</th></tr></thead><tbody>
             ${d.klassen.map((k) => `<tr><td data-l="Nutzung" class="mat-k-titel">${esc(k.label)}</td><td data-l="Lebensdauer" class="mat-be-zahl">${plural(k.jahre, "Jahr", "Jahre")}</td><td data-l="Verbrauch je Jahr" class="mat-be-zahl">${jeJahr(k.jahre)}</td><td data-l="im Prüfformular">${k.aktiv ? "wählbar" : '<span class="muted">nicht wählbar</span>'}</td></tr>`).join("")}</tbody></table>
           <p class="help">Werte aus dem Merkblatt SR-07-20 (Zeile Gurte, obere Grenze jeder Spanne) für alle Produkte mit Lebensdauer. ${d.darf_aendern ? "Speichern rechnet die Lebensdauer aller Artikel gleich neu; festgeschriebene Prüfungen behalten ihre Werte." : "Ändern darf nur die Plattform-Verwaltung."}</p></section>
         <section class="section"><h2>Vorschau je Gliederung</h2>
@@ -3146,7 +3146,7 @@
     };
     function tabelleDialog() {
       dialog(`<h2>Wertetabelle ändern</h2>
-        <table class="list mat-tabelle mat-ld-klassen"><thead><tr><th>Nutzung</th><th>Jahre</th><th>wählbar</th></tr></thead><tbody>
+        <table class="list mat-tabelle mat-ld-klassen"><thead><tr><th scope="col">Nutzung</th><th scope="col">Jahre</th><th scope="col">wählbar</th></tr></thead><tbody>
           ${d.klassen.map((k) => `<tr><td>${esc(k.label)}</td><td><input type="number" min="1" max="50" id="ld-j-${esc(k.code)}" value="${k.jahre}" aria-label="Jahre ${esc(k.label)}"></td>
             <td><label class="inline"><input type="checkbox" id="ld-a-${esc(k.code)}"${k.aktiv ? " checked" : ""}${k.code === "unbekannt" ? " disabled" : ""}> wählbar</label></td></tr>`).join("")}</tbody></table>
         <p class="help">„nicht bekannt“ bleibt wählbar – mit ihr rechnet jede Zeit ohne Angabe. Eine nicht wählbare Klasse fehlt im Prüfformular; ältere Prüfungen behalten sie.</p>
@@ -3188,7 +3188,7 @@
     const paar = (a, b) => `<div class="mat-paar"><div>${a}</div><div>${b}</div></div>`;
     const mono = (t) => `<span class="mat-hash">${esc(t)}</span>`;
     const kappung = (n, was) => (n > BERICHT_KAPPUNG ? `<p class="small muted">Im PDF stehen nur die ersten ${BERICHT_KAPPUNG} ${was} dieser Liste.</p>` : "");
-    const liste = (koepfe, zeilen, klasse) => `<table class="list mat-tabelle${klasse ? ` ${klasse}` : ""}"><thead><tr>${koepfe.map((k) => `<th${k[1] ? ` class="${k[1]}"` : ""}>${esc(k[0])}</th>`).join("")}</tr></thead><tbody>${zeilen.join("")}</tbody></table>`;
+    const liste = (koepfe, zeilen, klasse) => `<table class="list mat-tabelle${klasse ? ` ${klasse}` : ""}"><thead><tr>${koepfe.map((k) => `<th scope="col"${k[1] ? ` class="${k[1]}"` : ""}>${esc(k[0])}</th>`).join("")}</tr></thead><tbody>${zeilen.join("")}</tbody></table>`;
     const td = (l, inhalt, klasse) => `<td data-l="${esc(l)}"${klasse ? ` class="${klasse}"` : ""}>${inhalt}</td>`;
     // Sprungmarken zu den Blöcken (feste ids, nichts aus Daten); „Prüfer“ nur mit Haken.
     const BLOECKE = [["be-bestand", "Bestand"], ["be-bewegungen", "Bewegungen"], ["be-pruefungen", "Prüfungen"],
@@ -3588,7 +3588,7 @@
      Protokoll (PDF im neuen Tab); ein durch eine Berichtigung ersetztes Original steht grau mit „berichtigt“. */
   function pruefListe(liste) {
     if (!liste || !liste.length) return leer("Noch keine Prüfung.");
-    return `<table class="list mat-tabelle mat-karten mat-pruefliste"><thead><tr><th>Datum</th><th>Art</th><th>Ergebnis</th><th>Prüfer</th><th>Nächste Prüfung</th><th>Protokoll</th></tr></thead><tbody>
+    return `<table class="list mat-tabelle mat-karten mat-pruefliste"><thead><tr><th scope="col">Datum</th><th scope="col">Art</th><th scope="col">Ergebnis</th><th scope="col">Prüfer</th><th scope="col">Nächste Prüfung</th><th scope="col">Protokoll</th></tr></thead><tbody>
       ${liste.map((x) => {
         const ersetzt = x.berichtigt_durch && !x.berichtigt_durch.entwurf;
         return `<tr class="${x.entwurf ? "mat-entwurf" : ersetzt ? "mat-alt" : ""}"><td data-l="Datum" class="mat-k-titel"><a href="/materialablage/pruefung/${x.id}">${x.entwurf ? "Entwurf" : esc(fmtTag(x.datum))}</a></td>
@@ -4511,7 +4511,7 @@
       <p>Kategorien, Produkte mit Bild und Dokumenten und die aktiven Prüfformulare samt Zuweisungen als ZIP – zum Sichern
         oder für eine andere Installation. Bestand, Artikel, Prüfungen und das Journal kommen nie mit, DEMO-Kategorien und
         -Produkte auch nicht.</p>
-      <table class="mat-austausch"><thead><tr><th></th><th>im Export</th><th>ausgelassen (DEMO)</th></tr></thead><tbody>
+      <table class="mat-austausch"><thead><tr><th scope="col"></th><th scope="col">im Export</th><th scope="col">ausgelassen (DEMO)</th></tr></thead><tbody>
         ${zeile("Kategorien", e.kategorien, a.kategorien)}${zeile("Produkte", e.produkte, a.produkte)}
         ${zeile("davon mit Bild", e.bilder, null)}${zeile("Formulare", e.formulare, a.formulare)}${zeile("Dokumente", e.dokumente, a.dokumente)}
       </tbody></table>
@@ -4579,7 +4579,7 @@
     return `${stand}
       ${achtung}
       ${h.quelle || h.erstellt ? `<p class="help">Export von ${esc(h.quelle || "?")}${quelleZu}${h.erstellt ? `, erstellt ${esc(fmtZeit(h.erstellt))}.` : /…$/.test(h.quelle || "") ? "" : "."}</p>` : ""}
-      <table class="mat-austausch"><thead><tr><th></th><th>neu</th><th>geändert${b.version >= 2 ? infoKnopf("neu und geändert", "Eine geänderte Prüfliste wird eine neue Formularversion (zählt als neu); eine neue Dokumentversion zählt als geändert." + mehrDazu("katalogimport")) : ""}</th><th>unverändert</th></tr></thead>
+      <table class="mat-austausch"><thead><tr><th scope="col"></th><th scope="col">neu</th><th scope="col">geändert${b.version >= 2 ? infoKnopf("neu und geändert", "Eine geänderte Prüfliste wird eine neue Formularversion (zählt als neu); eine neue Dokumentversion zählt als geändert." + mehrDazu("katalogimport")) : ""}</th><th scope="col">unverändert</th></tr></thead>
         <tbody>${arten.map(zeile).join("")}${flach}</tbody></table>
       ${zuweisungen}
       ${austauschListe("Fehler", b.fehler, "fehler")}
@@ -5391,7 +5391,7 @@
   }
   const katKopf = (name, id) => `<h3 class="mat-unter">Dokumente <span class="mat-unter-zusatz">für die Kategorie
     ${id ? `<a href="/materialablage/katalog?kategorie=${id}">${esc(name)}</a>` : esc(name)}</span></h3>`;
-  const dokTabelle = (docs, k) => `<table class="list mat-tabelle mat-karten"><thead><tr><th>Dokument</th><th>Version</th><th>Gültig ab</th><th>Stand</th><th></th></tr></thead><tbody>${docs.map((d) => dokZeile(d, k)).join("")}</tbody></table>`;
+  const dokTabelle = (docs, k) => `<table class="list mat-tabelle mat-karten"><thead><tr><th scope="col">Dokument</th><th scope="col">Version</th><th scope="col">Gültig ab</th><th scope="col">Stand</th><th scope="col"></th></tr></thead><tbody>${docs.map((d) => dokZeile(d, k)).join("")}</tbody></table>`;
 
   // Umbenennen, neue Version, zurückziehen – für Produkt- und Kategoriedokumente gleich; danach neu zeichnen.
   function dokAktionen(docs, neuUrl, danach) {
@@ -5789,7 +5789,7 @@
         // Untergruppen als kleinere, eingezogene Zwischenzeile, ihre Punkte darunter eingezogen.
         return `<table class="list mat-tabelle mat-formtabelle fp-lesen" id="fp-tabelle">
           <colgroup><col class="fp-sp-text"><col class="fp-sp-art"><col class="fp-sp-soll"><col class="fp-sp-pflicht"></colgroup>
-          <thead><tr><th>Prüfpunkt</th><th>Art</th><th>Soll</th><th></th></tr></thead>
+          <thead><tr><th scope="col">Prüfpunkt</th><th scope="col">Art</th><th scope="col">Soll</th><th scope="col"></th></tr></thead>
           ${gruppen.map((g) => `<tbody>${g.name || gruppen.length > 1 ? `<tr class="fp-gruppenzeile"><th colspan="4" scope="rowgroup">${g.name ? esc(g.name) : '<span class="muted">Ohne Gruppe</span>'}</th></tr>` : ""}
             ${g.punkte.map((p) => punktZeile(p)).join("")}${g.unter.map((u) => `<tr class="fp-ug-zeile"><th colspan="4" scope="rowgroup">${esc(u.name)}</th></tr>
             ${u.punkte.map((p) => punktZeile(p, 0, 0, 0, 0)).join("")}`).join("")}</tbody>`).join("")}</table>`;
@@ -5797,7 +5797,7 @@
       let nr = 0;
       return `<table class="list mat-tabelle mat-formtabelle fp-editor" id="fp-tabelle">
         <colgroup><col class="fp-sp-griff"><col class="fp-sp-text"><col class="fp-sp-art"><col class="fp-sp-soll"><col class="fp-sp-pflicht"><col class="fp-sp-menue"></colgroup>
-        <thead><tr><th></th><th>Prüfpunkt</th><th>Art</th><th>Soll</th><th></th><th></th></tr></thead>
+        <thead><tr><th scope="col"></th><th scope="col">Prüfpunkt</th><th scope="col">Art</th><th scope="col">Soll</th><th scope="col"></th><th scope="col"></th></tr></thead>
         ${gruppen.map((g, gi) => `<tbody>${gruppenKopf(g, gi)}${g.punkte.map((p, pi) => punktZeile(p, gi, pi, ++nr)).join("")}${gruppenFuss(g, gi)}${g.unter.map((u, ui) => ugKopf(g, gi, u, ui)
           + u.punkte.map((p, pi) => punktZeile(p, gi, pi, ++nr, ui)).join("") + ugFuss(g, gi, u, ui)).join("")}${g.unter.length ? ugNeu(g, gi) : ""}</tbody>`).join("")}</table>`;
     }
@@ -6780,7 +6780,7 @@
       <div class="small muted">Herstellergrenze ${esc(fmtTag(ld.herstellergrenze))} (${ld.jahre} Jahre ab Herstellung)${naechste}</div>
       <div class="small muted">${stand} · Nutzung ${esc(ld.klasse.label)}${quelle} · fortgeschrieben bei gleicher Nutzung</div>
       ${verlauf ? `<details class="mat-ld-verlauf"><summary>Verlauf der Berechnung anzeigen</summary>
-        <div class="mat-ld-tabelle"><table class="list mat-tabelle"><thead><tr><th>Zeitraum</th><th class="mat-be-zahl">Tage</th><th>Nutzung</th><th class="mat-be-zahl">Jahre</th><th class="mat-be-zahl">Verbrauch</th><th class="mat-be-zahl">Summe</th></tr></thead><tbody>${verlauf}</tbody></table></div>
+        <div class="mat-ld-tabelle"><table class="list mat-tabelle"><thead><tr><th scope="col">Zeitraum</th><th scope="col" class="mat-be-zahl">Tage</th><th scope="col">Nutzung</th><th scope="col" class="mat-be-zahl">Jahre</th><th scope="col" class="mat-be-zahl">Verbrauch</th><th scope="col" class="mat-be-zahl">Summe</th></tr></thead><tbody>${verlauf}</tbody></table></div>
         <p class="help">Jeder Zeitraum verbraucht Tage ÷ (Jahre der Nutzungsklasse × 365,25). Ab dem Stand der letzten Prüfung schreibt strömis.de mit der zuletzt angegebenen Nutzung fort; maßgeblich ist das frühere Datum aus Nutzung und Herstellerangabe.${mehrDazu("lebensdauer")}</p></details>` : ""}
     </div>`;
   }
@@ -7608,7 +7608,7 @@
           ${pr.basis_id ? `<dt>Grundlage</dt><dd><a href="/materialablage/pruefung/${pr.basis_id}">Prüfung vom Tag der Aussonderung</a></dd>` : ""}
           <dt>Abgeschlossen</dt><dd>${esc(fmtZeit(pr.abgeschlossen_am))}</dd></dl></section>${protokollHtml()}</div>`;
       return `${ergebnisBox}
-        ${pr.punkte.length ? `<section class="section"><h2>Befunde</h2><table class="list mat-tabelle mat-karten mat-befunde"><thead><tr><th>Prüfpunkt</th><th>Befund</th><th>Wert</th><th>Bemerkung</th><th>Foto</th></tr></thead><tbody>${zeilen}</tbody></table></section>` : ""}
+        ${pr.punkte.length ? `<section class="section"><h2>Befunde</h2><table class="list mat-tabelle mat-karten mat-befunde"><thead><tr><th scope="col">Prüfpunkt</th><th scope="col">Befund</th><th scope="col">Wert</th><th scope="col">Bemerkung</th><th scope="col">Foto</th></tr></thead><tbody>${zeilen}</tbody></table></section>` : ""}
         ${pr.art !== "aussonderung" ? anhaengeHtml() : ""}
         ${pr.dokumente.length ? `<section class="section"><h2>Herstellerdokumente am Prüftag</h2>${dokListe(pr.dokumente, false)}</section>` : ""}`;
     }
@@ -8306,7 +8306,7 @@
       $("#dg-treffer", inhalt).innerHTML = !woerter.length ? ""
         : `${plural(liste.length, "Treffer", "Treffer")} für „${esc(suche.trim())}“${wahl}${!liste.length && gefunden.length
           ? ` – ${plural(gefunden.length, "Treffer", "Treffer")} unter „alle“. <button type="button" class="lnk" data-act="filter" data-f="">Alle zeigen</button>` : ""}`;
-      box.innerHTML = liste.length ? `${kartenKopf(DURCHGANG_SORT, s)}<table class="list mat-tabelle mat-karten mat-runde"><thead><tr>${sortKopf("Inventar-Nr.", "inventar", s)}${sortKopf("Hersteller", "hersteller", s, { klasse: "mat-schmal-weg" })}${sortKopf("Produkt", "produkt", s, { vor: kopfZusatz("Hersteller", "schmal"), nach: kopfZusatz("Ablage", "eng") })}${sortKopf("Ablage", "ablage", s, { klasse: "mat-eng-weg" })}${sortKopf("Stand", "stand", s)}${sortKopf("Status", "status", s)}<th></th></tr></thead><tbody>${liste.map(zeile).join("")}</tbody></table>`
+      box.innerHTML = liste.length ? `${kartenKopf(DURCHGANG_SORT, s)}<table class="list mat-tabelle mat-karten mat-runde"><thead><tr>${sortKopf("Inventar-Nr.", "inventar", s)}${sortKopf("Hersteller", "hersteller", s, { klasse: "mat-schmal-weg" })}${sortKopf("Produkt", "produkt", s, { vor: kopfZusatz("Hersteller", "schmal"), nach: kopfZusatz("Ablage", "eng") })}${sortKopf("Ablage", "ablage", s, { klasse: "mat-eng-weg" })}${sortKopf("Stand", "stand", s)}${sortKopf("Status", "status", s)}<th scope="col"></th></tr></thead><tbody>${liste.map(zeile).join("")}</tbody></table>`
         : leer(woerter.length && !gefunden.length ? `Kein Artikel in diesem Prüfdurchgang passt zu „${esc(suche.trim())}“.` : "Keine Artikel in dieser Auswahl.");
     }
     function filterSetzen(f) {
@@ -9844,7 +9844,7 @@
       ${r.url ? `<p>${rrLink(r.url, `Meldung des Herstellers: ${kurzLink(r.url)}`)}</p>` : ""}
       <p><strong>Betroffen:</strong> ${r.alle ? "alle Artikel dieses Produkts" : `${serien.length === 1 ? "Seriennummer" : "Seriennummern"} ${serienText}`}</p>
       ${r.aktiv ? `<p>${OHNE_BESTAND() ? RR_OHNE_BESTAND : `${plural(r.betroffen, "Artikel", "Artikel")} ${DARF.alles ? "im Bestand" : "in deinem Bereich"} betroffen${r.betroffen ? ` · ${r.offen ? `<strong class="mat-warn">${r.offen} offen</strong>` : "alle erledigt"}` : ""}`}</p>
-        ${artikel.length ? `<table class="list mat-tabelle mat-karten mat-rr-artikel"><thead><tr><th>Inventar-Nr.</th><th>Seriennummer</th><th>Ablage</th><th>Zustand</th></tr></thead><tbody>
+        ${artikel.length ? `<table class="list mat-tabelle mat-karten mat-rr-artikel"><thead><tr><th scope="col">Inventar-Nr.</th><th scope="col">Seriennummer</th><th scope="col">Ablage</th><th scope="col">Zustand</th></tr></thead><tbody>
           ${artikel.map((x) => `<tr><td data-l="Inventar-Nr." class="mat-k-titel"><a class="mat-inv" href="/materialablage/artikel/${x.id}"><strong>${esc(x.inventory_no)}</strong></a></td>
             <td data-l="Seriennummer">${esc(x.serial_no)}${x.serial_generated ? ' <span class="muted">(System)</span>' : ""}</td>
             <td data-l="Ablage">${esc(x.pfad || "")}</td><td data-l="Zustand" class="mat-k-marke">${rrZustand(x.zustand, x.grund)}</td></tr>`).join("")}</tbody></table>` : ""}
@@ -9998,7 +9998,7 @@
   // Die angelegten Artikel zum Beschriften: Zeile, bisherige Nummer, Seriennummer (STR-… vom System), neue Inventarnummer.
   // Nummern und Daten (.mat-ungeteilt) brechen nicht mitten in der Zahl um.
   const angelegtTabelle = (liste, mitNr) => `<table class="list mat-tabelle mat-karten mat-angelegt">
-      <thead><tr>${mitNr ? "<th>Nacharbeit-Nr.</th>" : ""}<th>Zeile</th><th>Neue Inventarnummer</th><th>Bisherige Nummer</th><th>Seriennummer</th><th>Fällig</th></tr></thead>
+      <thead><tr>${mitNr ? '<th scope="col">Nacharbeit-Nr.</th>' : ""}<th scope="col">Zeile</th><th scope="col">Neue Inventarnummer</th><th scope="col">Bisherige Nummer</th><th scope="col">Seriennummer</th><th scope="col">Fällig</th></tr></thead>
       <tbody>${liste.map((x) => `<tr>${mitNr ? `<td data-l="Nacharbeit-Nr." class="mat-k-halb mat-ungeteilt">${esc(x.id)}</td>` : ""}
         <td data-l="Zeile" class="mat-k-kurz mat-ungeteilt">${esc(x.nr)}</td>
         <td data-l="Neue Inventarnummer" class="mat-k-titel">${x.artikel ? `<a class="mat-inv" href="/materialablage/artikel/${esc(x.artikel.id)}"><strong>${esc(x.artikel.inventory_no)}</strong></a>` : "–"}</td>
@@ -10172,7 +10172,7 @@
             : `<select data-spalte="${esc(x.index)}" aria-label="Feld für die Spalte ${esc(titel)}">${optionen(x)}</select>`}</td></tr>`;
       };
       return `<details class="mat-auf mat-import-spalten" ${auf ? "open" : ""}><summary>Spalten – ${zugeordnet} von ${b.spalten.length} zugeordnet${infoKnopf("Spalten", `Mehrere Spalten in der Bemerkung erscheinen als „Titel: Wert“.${b.spalten.some((x) => x.gesperrt) ? `<span class="info-absatz">${esc(IMPORT_PERSONEN_INFO)}</span>` : ""}${mehrDazu("import_spalten")}`)}</summary>
-          <table class="list mat-tabelle mat-karten mat-spaltenwahl"><thead><tr><th>Spalte in der Datei</th><th>Beispiele</th><th>Feld</th></tr></thead>
+          <table class="list mat-tabelle mat-karten mat-spaltenwahl"><thead><tr><th scope="col">Spalte in der Datei</th><th scope="col">Beispiele</th><th scope="col">Feld</th></tr></thead>
             <tbody>${b.spalten.map(zeile).join("")}</tbody></table>
           ${b.spalten.some((x) => x.gesperrt) ? `<p class="help">${esc(IMPORT_PERSONEN)}</p>` : ""}</details>
         ${fehlt ? `<p class="error">${esc(IMPORT_FEHLT)}</p>` : ""}`;
@@ -10185,7 +10185,7 @@
       if (reiter === "angelegt") return `${angelegtTabelle(teil)}${weitere}`;
       const produkt = (x) => (x.produkt ? produktKurz(x.produkt) : x.angabe_text ? `<span class="muted">${esc(x.angabe_text)}</span>` : '<span class="muted">ohne Produktangabe</span>');
       return `<table class="list mat-tabelle mat-karten mat-import-zeilen">
-          <thead><tr><th>Zeile</th><th>Produkt</th><th>Seriennummer</th><th>Ordner</th><th>Fällig</th><th>Gründe und Hinweise</th></tr></thead>
+          <thead><tr><th scope="col">Zeile</th><th scope="col">Produkt</th><th scope="col">Seriennummer</th><th scope="col">Ordner</th><th scope="col">Fällig</th><th scope="col">Gründe und Hinweise</th></tr></thead>
           <tbody>${teil.map((x) => `<tr><td data-l="Zeile" class="mat-k-titel"><strong class="mat-ungeteilt">Zeile ${esc(x.nr)}</strong>${x.rueckruf ? ` <span class="mat-rr-marke" title="Rückruf: ${esc(x.rueckruf)}">Rückruf</span>` : ""}</td>
             <td data-l="Produkt" class="mat-k-ohne">${produkt(x)}${x.artikel ? `<div class="small">schon im Bestand: <a href="/materialablage/artikel/${esc(x.artikel.id)}">${esc(x.artikel.inventory_no)}</a></div>` : ""}</td>
             <td data-l="Seriennummer" class="mat-k-halb">${x.seriennummer ? esc(x.seriennummer) : `<span class="muted">${x.status === "erledigt" ? "–" : "ohne"}</span>`}</td>
@@ -10386,7 +10386,7 @@
     function naErledigtHtml() {
       if (!na.erledigt.length) return "";
       return `<details class="mat-auf mat-na-erledigt"><summary>Zuletzt erledigt (${na.erledigt.length})</summary>
-        <table class="list mat-tabelle mat-karten"><thead><tr><th>Nacharbeit-Nr.</th><th>Ergebnis</th><th>Grund</th><th>Wer, wann</th></tr></thead>
+        <table class="list mat-tabelle mat-karten"><thead><tr><th scope="col">Nacharbeit-Nr.</th><th scope="col">Ergebnis</th><th scope="col">Grund</th><th scope="col">Wer, wann</th></tr></thead>
         <tbody>${na.erledigt.map((x) => `<tr><td data-l="Nacharbeit-Nr." class="mat-k-titel">Nr. ${esc(x.id)} <span class="small muted">Zeile ${esc(x.nr)}</span></td>
           <td data-l="Ergebnis" class="mat-k-marke">${esc(NA_STATUS[x.status] || x.status)}${x.artikel ? ` – <a href="/materialablage/artikel/${esc(x.artikel.id)}">${esc(x.artikel.inventory_no)}</a>` : ""}</td>
           <td data-l="Grund">${x.grund ? esc(x.grund) : '<span class="muted">–</span>'}</td>
@@ -10408,8 +10408,8 @@
         <div class="c-tabs mat-filter" role="group" aria-label="Offene Zeilen nach Grund">${filter}</div>
         <div class="mat-na-liste">
           ${naZeilen.length ? `<div class="mat-kartenkopf"><label class="mat-wahl-feld mat-alle-feld"><input type="checkbox" class="mat-na-alle"><span>alle auf dieser Seite auswählen</span></label></div>
-          <table class="list mat-tabelle mat-karten mat-na-zeilen"><thead><tr><th class="mat-wahlspalte"><label class="mat-wahl-feld"><input type="checkbox" class="mat-na-alle" aria-label="alle auf dieser Seite auswählen"></label></th>
-            <th>Nacharbeit-Nr.</th><th>Angaben</th><th>Gründe</th><th>Werte</th></tr></thead>
+          <table class="list mat-tabelle mat-karten mat-na-zeilen"><thead><tr><th scope="col" class="mat-wahlspalte"><label class="mat-wahl-feld"><input type="checkbox" class="mat-na-alle" aria-label="alle auf dieser Seite auswählen"></label></th>
+            <th scope="col">Nacharbeit-Nr.</th><th scope="col">Angaben</th><th scope="col">Gründe</th><th scope="col">Werte</th></tr></thead>
             <tbody>${naZeilen.map(naZeileHtml).join("")}</tbody></table>` : leer("Keine offenen Zeilen mit diesem Grund.")}
           ${naSeite < na.seiten ? '<p><button type="button" class="btn secondary small" data-act="na-weitere">weitere</button></p>' : ""}
           <div class="mat-sammel" id="na-sammel" hidden><span><span id="na-sammel-n"></span> <button type="button" class="lnk" data-act="na-alle-offen" hidden></button></span>

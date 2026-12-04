@@ -87,13 +87,38 @@
       zoomToBoundsOnClick: true,
       iconCreateFunction: clusterIcon,
     });
+    // Enter zoomt heran (markercluster selbst); die Leertaste tut dasselbe wie an jedem Knopf (Audit A5) – sonst
+    // geschah nichts. Die Gruppe macht aus „click“ mit einem Stapel als layer selbst „clusterclick“. Danach liegt der Fokus
+    // auf der Karte wie nach Enter: Der Stapel ist dann nicht mehr da.
+    state.cluster.on("clusterkeypress", (e) => {
+      if (e.originalEvent.key !== " " && e.originalEvent.keyCode !== 32) return;
+      e.originalEvent.preventDefault();
+      state.cluster.fire("click", { layer: e.layer, propagatedFrom: e.layer, originalEvent: e.originalEvent });
+      state.map.getContainer().focus();
+    });
     state.map.addLayer(state.cluster);
     state.map.on("click", onMapClick);
   }
 
+  /* Leaflet macht das Symbol eines Stapels zum Knopf (tabindex 0, role="button"), setzt aber keine Attribute aus dem
+     Symbol – sein Name stand nur im title der Zahl darin. Dieses DivIcon gibt dem Knopf selbst den Namen (Audit A5);
+     Leaflet nimmt beim Neuzeichnen dasselbe Element wieder, darum bei jedem Aufruf. */
+  const StapelSymbol = L.DivIcon.extend({
+    createIcon(vorher) {
+      const div = L.DivIcon.prototype.createIcon.call(this, vorher);
+      div.setAttribute("aria-label", this.options.name);
+      return div;
+    },
+  });
+
   function clusterIcon(cluster) {
     const kids = cluster.getAllChildMarkers();
     const n = kids.length;
+    // „12 Bilder in 3 Alben – heranzoomen“; liegen alle auf einem Punkt, fächert ein Klick sie auf (spiderfy).
+    const alben = new Set(kids.map((m) => m.options.photo.album_id)).size;
+    const ort = kids[0].getLatLng();
+    const tut = kids.every((m) => m.getLatLng().equals(ort)) ? "auffächern" : "heranzoomen";
+    const name = `${S.plural(n, "Bild", "Bilder")} in ${S.plural(alben, "Album", "Alben")} – ${tut}`;
     // Ein festgelegtes Albumdeckblatt liegt obenauf – sonst zeigt der Stapel das, was der Zufall
     // der Reihenfolge gerade nach vorn spült. sort() ist stabil, die übrige Folge bleibt also.
     const geordnet = kids.slice().sort((x, y) => (y.options.photo.cover ? 1 : 0) - (x.options.photo.cover ? 1 : 0));
@@ -105,7 +130,7 @@
     if (thumbs[1]) html += `<div class="stack s2" style="background-image:url('${thumbs[1]}')"></div>`;
     html += `<div class="stack s1" style="background-image:url('${thumbs[0]}')"></div>`;
     html += `<div class="count" title="${n} Bilder zusammengefasst">${n}</div></div>`;
-    return L.divIcon({ className: "cluster-marker", html, iconSize: [71, 71], iconAnchor: [33, 33] });
+    return new StapelSymbol({ className: "cluster-marker", html, iconSize: [71, 71], iconAnchor: [33, 33], name });
   }
 
   function photoMarker(p) {

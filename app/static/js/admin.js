@@ -522,7 +522,7 @@
       hinweis.dataset.freigabe = liste.some((f) => f.recht === "pruefen" && f.gueltig) ? "1" : "";
       hinweis.hidden = !document.getElementById("u-mat-pruefer").checked || hinweis.dataset.freigabe === "1";
     }
-    el.innerHTML = liste.length ? `<table class="list"><thead><tr><th>Ordner</th><th>Recht</th><th>bis</th><th>Zustand</th><th></th></tr></thead><tbody>
+    el.innerHTML = liste.length ? `<table class="list"><thead><tr><th scope="col">Ordner</th><th scope="col">Recht</th><th scope="col">bis</th><th scope="col">Zustand</th><th scope="col"></th></tr></thead><tbody>
       ${liste.map((f) => `<tr>
         <td data-l="Ordner"><a href="/materialablage/ordner/${f.ordner.id}?freigaben" title="Freigaben dieses Ordners öffnen">${S.esc(f.ordner.pfad)}</a>${f.notiz ? `<div class="small muted">${S.esc(f.notiz)}</div>` : ""}</td>
         <td data-l="Recht">${S.esc(RECHT[f.recht] || f.recht)}</td>
@@ -571,7 +571,7 @@
       try { d = await S.api(`/api/admin/users/${u.id}/journal`); }
       catch (e) { geladen = false; ziel.innerHTML = `<p class="notice">Der Verlauf ließ sich nicht laden: ${S.esc(e.message)}</p>`; return; }
       const zeilen = d.eintraege || [];
-      ziel.innerHTML = zeilen.length ? `<table class="list"><thead><tr><th>Zeit</th><th>Was</th><th>Von</th><th>Änderung</th></tr></thead><tbody>
+      ziel.innerHTML = zeilen.length ? `<table class="list"><thead><tr><th scope="col">Zeit</th><th scope="col">Was</th><th scope="col">Von</th><th scope="col">Änderung</th></tr></thead><tbody>
         ${zeilen.map((z) => `<tr><td data-l="Zeit">${S.esc(z.zeit)}</td><td data-l="Was">${S.esc(z.aktion)}</td>
           <td data-l="Von">${S.esc(z.von)}</td><td data-l="Änderung">${z.felder.length ? z.felder.map(feld).join("<br>") : "–"}</td></tr>`).join("")}
         </tbody></table>` : '<p class="leerzustand">Noch keine Einträge.</p>';

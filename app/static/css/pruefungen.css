@@ -236,6 +236,13 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 /* Rot auf den roten Zeilen offener und den grauen eingefrorener Personen in der dunklen Fassung – das helle Rot erreichte
    dort nur 4,2 : 1 bzw. 4,4 : 1 (Text 14 px). */
 .pruef .table-scroll tr:is(.offen, .gesperrt) .vk-stempel:is(.nein, .haengt) { color: var(--rot-auf-flaeche); }
+/* Mit der Maus mindestens 24 × 24 px (WCAG 2.2, 2.5.8; Audit A4, vorher 38 × 18 px): Polster bis 24 px Höhe; die
+   negativen Ränder nehmen es wieder heraus – oben bis an den Kasten, unten ins Polster der Zelle –, Datum und Zeile
+   stehen wie vorher. Ohne Stempel bleibt der Knopf leer, ausgegraut und ohne Fläche. Am Finger 44 × 44 px (unten). */
+@media not (pointer: coarse) {
+  .vk .vk-stempel:not(:empty) { display: inline-flex; align-items: flex-start; justify-content: center; min-width: 24px; min-height: 24px;
+    padding-top: 2px; margin: -2px 0 -4.5px; }
+}
 /* Die allgemeine Regel der Matrizen (Köpfe 120–200 px, oben) gilt hier nicht: Die Köpfe stehen senkrecht, von unten nach
    oben zu lesen, höchstens 160 px hoch; längere Namen enden mit „…“, der volle Name steht im title des Kopfs. Die
    Namensspalte klebt weiter (Regel :first-child oben). */

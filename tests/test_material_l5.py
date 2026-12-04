@@ -118,7 +118,9 @@ def test_shell_geruest():
             assert 'id="nav-mehr-knopf" aria-expanded="false" aria-controls="nav-mehr-liste"' in nav, konto
             assert '<div class="nav-mehr-liste" id="nav-mehr-liste" hidden></div>' in nav, konto
             assert nav.index('id="logout"') < nav.index("nav-mehr"), konto
-            name = re.search(r'<span class="user">([^<]*)</span>Profil</a>', nav)
+            # Seit dem Profilmenü (Maßnahmenplan 04.12.2026, F9) steht der Name im Knopf des Menüs, Abmelden in dessen Liste.
+            assert nav.index('id="nav-profil-knopf"') < nav.index('id="nav-profil-liste"') < nav.index('id="logout"'), konto
+            name = re.search(r'<span class="user">([^<]*)</span>Profil</button>', nav)
             assert name and name.group(1).endswith(" ") and name.group(1).strip(), (konto, name)
             assert "&nbsp;Profil" not in nav, konto
         # „Artikel anlegen“ ist seit Phase 2 nur für Materialwarte – der Prüfer sieht das Gerüst auf „Prüfungen“.

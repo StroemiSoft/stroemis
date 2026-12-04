@@ -529,6 +529,17 @@ window.MD = (function () {
       data.keepAttr = false;
     }
   });
+  /* Jede Kopfzelle sagt Vorlesehilfen, wofür sie steht (Audit A6, WCAG 1.3.1): im Tabellenkopf – und in einer Zeile nur
+     aus Kopfzellen (rohes HTML ohne <thead>) – scope="col", sonst ist sie der Kopf ihrer Zeile (scope="row"). Ein
+     mitgebrachtes gültiges scope bleibt. */
+  const SCOPE = ["col", "row", "colgroup", "rowgroup"];
+  DOMPurify.addHook("afterSanitizeAttributes", (node) => {
+    if (node.nodeName !== "TH" || SCOPE.includes((node.getAttribute("scope") || "").toLowerCase())) return;
+    const zeile = node.parentNode;
+    const kopf = !zeile || (zeile.parentNode && zeile.parentNode.nodeName === "THEAD")
+      || [...zeile.children].every((z) => z.nodeName === "TH");
+    node.setAttribute("scope", kopf ? "col" : "row");
+  });
 
   /* Dieselbe Reinigung für alles, was von außen in die Seite will. Die Editoren (wiki.js,
      pruefungen.js) bekommen sie als Option "sanitizer" mit – Toast UI 3.2.2 ruft sie aber nur in

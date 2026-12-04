@@ -81,7 +81,7 @@ table.verzeichnis .hash { font-size: 7pt; }
       {%- if pruefer %}
       <table class="liste pruefer-liste">
         <colgroup><col><col style="width: 22mm"><col style="width: 16mm"><col style="width: 35mm"></colgroup>
-        <thead><tr><th>Name</th><th>Urkunde</th><th class="zahl">Prüfungen</th><th>Unterschrift</th></tr></thead>
+        <thead><tr><th scope="col">Name</th><th scope="col">Urkunde</th><th scope="col" class="zahl">Prüfungen</th><th scope="col">Unterschrift</th></tr></thead>
         <tbody>
         {%- for p in pruefer %}
           <tr><td class="wert">{{ p.name }}</td><td class="mono">{{ p.urkunde }}</td><td class="zahl">{{ p.anzahl }}</td>
@@ -106,7 +106,7 @@ table.verzeichnis .hash { font-size: 7pt; }
   {#- Höhe geschätzt: eine Artikelzeile (zweizeilig) rund 10 mm, eine Zwischenzeile 7,5 mm #}
   <table class="liste artikel-liste{{ kurz(artikel | length * 10 + (artikel | map(attribute='zwischen') | map('length') | sum) * 7.5) }}">
     <colgroup><col style="width: 10mm"><col style="width: 27mm"><col><col style="width: 23mm"><col style="width: 31mm"><col style="width: 25mm"></colgroup>
-    <thead><tr><th class="zahl">Nr.</th><th>Inventar- / Seriennummer</th><th>Produkt und Ordner</th><th>Ergebnis</th><th>geprüft</th><th>Protokoll</th></tr></thead>
+    <thead><tr><th scope="col" class="zahl">Nr.</th><th scope="col">Inventar- / Seriennummer</th><th scope="col">Produkt und Ordner</th><th scope="col">Ergebnis</th><th scope="col">geprüft</th><th scope="col">Protokoll</th></tr></thead>
     <tbody>
     {%- for a in artikel %}
       {%- for z in a.zwischen %}
@@ -137,7 +137,7 @@ table.verzeichnis .hash { font-size: 7pt; }
   <p class="hinweis vor-tabelle">SHA-256 jeder Protokolldatei, wie sie abgelegt ist – zum Abgleich mit den einzelnen PDFs.</p>
   <table class="liste verzeichnis{{ kurz(mit_protokoll | length * 6) }}">
     <colgroup><col style="width: 30mm"><col style="width: 24mm"><col style="width: 18mm"><col></colgroup>
-    <thead><tr><th>Protokoll-ID</th><th>Inventarnummer</th><th>Prüftag</th><th>SHA-256 der Datei</th></tr></thead>
+    <thead><tr><th scope="col">Protokoll-ID</th><th scope="col">Inventarnummer</th><th scope="col">Prüftag</th><th scope="col">SHA-256 der Datei</th></tr></thead>
     <tbody>
     {%- for a in mit_protokoll %}
       <tr><td class="mono">{{ a.protokoll_id }}{% if a.berichtigung %}<div class="berichtigung">Berichtigung</div>{% endif %}</td>
@@ -158,7 +158,7 @@ table.verzeichnis .hash { font-size: 7pt; }
     SHA-256 seiner Datei – zum Abgleich mit den einzelnen PDFs.</p>
   <table class="liste verzeichnis{{ kurz(set_protokolle | length * 10) }}">
     <colgroup><col style="width: 30mm"><col><col style="width: 16mm"><col style="width: 62mm"></colgroup>
-    <thead><tr><th>Protokoll-ID</th><th>Set</th><th class="zahl">Artikel</th><th>SHA-256 der Datei</th></tr></thead>
+    <thead><tr><th scope="col">Protokoll-ID</th><th scope="col">Set</th><th scope="col" class="zahl">Artikel</th><th scope="col">SHA-256 der Datei</th></tr></thead>
     <tbody>
     {%- for t in set_protokolle %}
       <tr><td class="mono">{{ t.protokoll_id }}</td><td>{{ t.ordner }}</td><td class="zahl">{{ t.artikel }}</td>

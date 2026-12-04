@@ -105,7 +105,7 @@ def test_f1_listen_ab_760_px_inhalt():
     assert "function menueRahmen(knopf, el) {" in common and "const r = menueRahmen(knopf, m);" in common
     assert 'if (cs.overflowX === "visible" && cs.overflowY === "visible") continue;' in common
     js = lies("app/static/js/pruefungen.js")
-    assert "<th>Teil&shy;nehmende</th>" in js and '<col style="width:13%">' in js
+    assert '<th scope="col">Teil&shy;nehmende</th>' in js and '<col style="width:13%">' in js
 
 
 def test_mat_pruefung_ohne_ueberbreite():

@@ -90,7 +90,7 @@ table.ereignisse .aenderung .feld { color: var(--grau); }
 <section>
   <h2>Bestandteile (laut Katalog)</h2>
   <table class="liste{{ kurz(bestandteile | length * 7) }}">
-    <thead><tr><th>Bestandteil</th><th>Seriennummern</th></tr></thead>
+    <thead><tr><th scope="col">Bestandteil</th><th scope="col">Seriennummern</th></tr></thead>
     <tbody>
     {%- for b in bestandteile %}
       <tr><td><span class="text">{{ b.text }}</span></td><td><span class="text">{{ b.nummern or "–" }}</span></td></tr>
@@ -118,7 +118,7 @@ table.ereignisse .aenderung .feld { color: var(--grau); }
   {%- if pruefungen %}
   <table class="liste vorgaenge{{ kurz(pruefungen | length * 15) }}">
     <colgroup><col class="c-nr"><col class="c-datum"><col class="c-art"><col><col class="c-ergebnis"><col class="c-maengel"><col class="c-naechste"></colgroup>
-    <thead><tr><th class="zahl">Nr.</th><th>Datum</th><th>Art</th><th>Prüfer bzw. durch</th><th>Ergebnis</th><th class="zahl">Mängel</th><th>Nächste Prüfung</th></tr></thead>
+    <thead><tr><th scope="col" class="zahl">Nr.</th><th scope="col">Datum</th><th scope="col">Art</th><th scope="col">Prüfer bzw. durch</th><th scope="col">Ergebnis</th><th scope="col" class="zahl">Mängel</th><th scope="col">Nächste Prüfung</th></tr></thead>
     {%- for x in pruefungen %}
     <tbody class="vorgang{{ ' ersetzt' if x.berichtigt_durch }}{{ hoch([x.grund, x.bemerkung, x.berichtigung_von.grund if x.berichtigung_von]) }}">
       <tr class="haupt">
@@ -162,7 +162,7 @@ table.ereignisse .aenderung .feld { color: var(--grau); }
   {%- if durchgaenge %}
   <table class="liste runden{{ kurz(durchgaenge | length * 11) }}">
     <colgroup><col><col class="c-ordner"><col class="c-zeit"><col class="c-darin"></colgroup>
-    <thead><tr><th>Durchgang</th><th>Ordner</th><th>Zeitraum</th><th>Dieser Artikel</th></tr></thead>
+    <thead><tr><th scope="col">Durchgang</th><th scope="col">Ordner</th><th scope="col">Zeitraum</th><th scope="col">Dieser Artikel</th></tr></thead>
     {%- for r in durchgaenge %}
     <tbody class="runde">
       <tr class="haupt"><td>{{ r.titel }}</td><td>{{ r.ordner }}</td><td>{{ r.zeitraum }}</td><td>{{ r.darin }}</td></tr>
@@ -187,7 +187,7 @@ table.ereignisse .aenderung .feld { color: var(--grau); }
   {#- Höhe geschätzt: je Rückruf drei Zeilen, dazu die Beschreibung mit rund 90 Zeichen je Zeile #}
   <table class="liste rueckrufe{{ kurz(rueckrufe | length * 14 + (rueckrufe | map(attribute='beschreibung') | select | join | length) // 90 * 4) }}">
     <colgroup><col class="c-zeit"><col></colgroup>
-    <thead><tr><th>Angelegt</th><th>Rückruf</th></tr></thead>
+    <thead><tr><th scope="col">Angelegt</th><th scope="col">Rückruf</th></tr></thead>
     <tbody>
     {%- for r in rueckrufe %}
       <tr class="{{ hoch([r.beschreibung, r.vermerk]) | trim }}">
@@ -221,7 +221,7 @@ table.ereignisse .aenderung .feld { color: var(--grau); }
   {%- endfor %}
   <table class="liste ereignisse{{ kurz(mass.mm) }}">
     <colgroup><col class="c-zeit"><col class="c-aktion"><col class="c-von"><col></colgroup>
-    <thead><tr><th>Zeitpunkt</th><th>Ereignis</th><th>von</th><th>Änderung</th></tr></thead>
+    <thead><tr><th scope="col">Zeitpunkt</th><th scope="col">Ereignis</th><th scope="col">von</th><th scope="col">Änderung</th></tr></thead>
     <tbody>
     {%- for e in ereignisse %}
       <tr class="{{ hoch((e.felder | map(attribute='vorher') | list) + (e.felder | map(attribute='nachher') | list)) | trim }}">

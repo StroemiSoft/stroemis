@@ -776,7 +776,9 @@ def test_rechte_und_wechselwirkungen():
                 z = warten(mid, app)
             finally:
                 ki.CLIENT = alt
-            assert z["status"] == "abgebrochen" and strom.geschlossen.is_set(), dict(z)
+            # Der Status steht schon auf „abgebrochen“, bevor der Lauf die Verbindung schließt – darauf kurz warten (in
+            # der CI am 04.12.2026 einmal knapp verpasst).
+            assert z["status"] == "abgebrochen" and strom.geschlossen.wait(5), dict(z)
             # Mit Häkchen: Bemerkung und Foto (EXIF-freie Web-Fassung) gehen mit – und stehen im Nachweis.
             eingabe = json.loads(z["eingabe_json"])
             assert eingabe["bemerkung"] and eingabe["meldung"]["bemerkung"].startswith("Gehört")

@@ -128,7 +128,7 @@ table.liste td.artversion { hyphens: manual; overflow-wrap: break-word; }
   {%- endfor %}
   <table class="liste befunde{{ kurz(mass.mm) }}">
     <colgroup><col class="c-nr"><col><col class="c-soll"><col class="c-befund"><col class="c-wert"></colgroup>
-    <thead><tr><th class="zahl">Nr.</th><th>Prüfpunkt</th><th>Soll</th><th>Befund</th><th>Wert / Bemerkung</th></tr></thead>
+    <thead><tr><th scope="col" class="zahl">Nr.</th><th scope="col">Prüfpunkt</th><th scope="col">Soll</th><th scope="col">Befund</th><th scope="col">Wert / Bemerkung</th></tr></thead>
     <tbody>
     {%- for g in gruppen %}
       {%- if g.name and g.punkte %}
@@ -202,7 +202,7 @@ table.liste td.artversion { hyphens: manual; overflow-wrap: break-word; }
   {%- if dokumente %}
   <table class="liste dokumente{{ kurz(dokumente | length * 13) }}">
     <colgroup><col><col class="c-artversion"><col class="c-datum"></colgroup>
-    <thead><tr><th>Dokument</th><th>Art · Version</th><th>gültig ab</th></tr></thead>
+    <thead><tr><th scope="col">Dokument</th><th scope="col">Art · Version</th><th scope="col">gültig ab</th></tr></thead>
     <tbody>
     {%- for d in dokumente %}
       <tr>
@@ -224,7 +224,7 @@ table.liste td.artversion { hyphens: manual; overflow-wrap: break-word; }
   <h2>Anhänge</h2>
   <table class="liste{{ kurz(anhaenge | length * 13) }}">
     <colgroup><col style="width: 8mm"><col><col style="width: 12mm"><col style="width: 20mm"></colgroup>
-    <thead><tr><th class="zahl">Nr.</th><th>Anhang</th><th class="zahl">Seiten</th><th>hinten angefügt</th></tr></thead>
+    <thead><tr><th scope="col" class="zahl">Nr.</th><th scope="col">Anhang</th><th scope="col" class="zahl">Seiten</th><th scope="col">hinten angefügt</th></tr></thead>
     <tbody>
     {%- for a in anhaenge %}
       <tr>

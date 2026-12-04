@@ -865,3 +865,10 @@ Siehe CHANGELOG-Material.md, „Nachbesserung aus der zweiten Durchsicht vor dem
   wenig Fensterhöhe 96 px, „…“ mit vollem Namen im `title`); Speicherstand in der Zelle kurz, voll in einer Live-Region.
   Telefon-Karten unverändert. Test: `tests/test_pruefungen_matrix.py`.
 Siehe CHANGELOG-Material.md, „Design: Maßnahmenplan nach Critique und Audit, Phase 2“.
+
+## Nachtrag (04.12.2026): Robustheit (Audit, Phase 3)
+
+- Datum unter dem Haken in der Tabelle Teilnehmende × Voraussetzungen mit der Maus mindestens 24 px hoch (A4);
+  `scope="col"` an allen Spaltenköpfen (A6), Leistungsbeschreibungen mit Tabellen ebenso. Die Kopfleiste hat
+  „Abmelden“ im Profilmenü (F9).
+Siehe CHANGELOG-Material.md, „Robustheit: Maßnahmenplan nach Critique und Audit, Phase 3“.

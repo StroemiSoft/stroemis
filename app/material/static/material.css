@@ -241,6 +241,9 @@ table.list.mat-tabelle tr[hidden] { display: none; }
 .mat-sort:focus-visible { outline: 3px solid var(--gelb); outline-offset: 2px; }
 .mat-sort-pfeil { font-size: .7em; color: var(--grau); }
 .mat-sort.an .mat-sort-pfeil { color: var(--rot); }
+/* Mit der Maus mindestens 24 px hoch (WCAG 2.2, 2.5.8; Audit A4, vorher 20 px): 2 px Polster oben und unten, die
+   negativen Ränder nehmen sie wieder heraus – die Kopfzeile wird nicht höher. Am Finger gilt der 44-px-Streifen (unten). */
+@media not (pointer: coarse) { .mat-sort { padding: 2px 0; margin: -2px 0; } }
 .mat-wahlspalte { width: 34px; }
 table.list.mat-artikel th.mat-wahlspalte, table.list.mat-artikel td.mat-wahlspalte { padding-left: 4px; padding-right: 4px; }
 .mat-alt td { color: var(--grau); }
@@ -1032,6 +1035,8 @@ table.list.mat-ue td.mat-ue-name { padding-left: calc(6px + var(--ue-einzug)); }
 button.mat-ue-klapp[aria-expanded="true"]::before { content: "▾"; }
 button.mat-ue-klapp[aria-expanded="false"]::before { content: "▸"; }
 button.mat-ue-klapp:focus-visible { outline: 3px solid var(--gelb); outline-offset: 1px; }
+/* Mit der Maus 24 × 24 px (Audit A4; vorher 22 px), Ränder halten Zeile und Namen an ihrem Platz. */
+@media not (pointer: coarse) { .mat-ue-klapp { width: 24px; height: 24px; margin: -1px 1px -1px -1px; } }
 /* „Nicht gezeigt: …“ unter der Tabelle (ausgeblendete Gliederungen, Schritt 40): eine unauffällige Hilfezeile; am Finger
    ist jeder Link 44 px hoch wie die Brotkrumen. */
 @media (pointer: coarse) { .mat-ue-aus a { display: inline-flex; align-items: center; min-height: 44px; vertical-align: middle; } }
@@ -1044,7 +1049,7 @@ button.mat-ue-klapp:focus-visible { outline: 3px solid var(--gelb); outline-offs
   table.list.mat-ue td.mat-ue-name::before { content: none; }
   table.list.mat-ue td.mat-ue-zahl { display: inline-block; width: auto; margin-right: 14px; text-align: left; }
   table.list.mat-ue td.mat-ue-null { display: none; }
-  .mat-ue-klapp { width: 32px; height: 32px; }
+  .mat-ue-klapp { width: 32px; height: 32px; margin: 0 2px 0 0; }   /* ohne die Maus-Ränder von oben (A4) */
 }
 
 /* Lieferung 4 – rueckruf */
