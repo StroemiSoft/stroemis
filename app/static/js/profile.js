@@ -31,23 +31,8 @@
      (Ort, Zeit) gleich hier. Geht das Verkleinern nicht – ein HEIC, das dieser Browser nicht
      kennt –, wandert die Datei unverändert los; die Grenzen des Servers greifen dann. */
   const VOR_KANTE = 1024;
-  async function kleinRechnen(f) {
-    if (!window.createImageBitmap || !window.HTMLCanvasElement) return f;
-    try {
-      const bild = await createImageBitmap(f, { imageOrientation: "from-image" });
-      const faktor = VOR_KANTE / Math.max(bild.width, bild.height);
-      if (faktor >= 1) { bild.close(); return f; }
-      const c = document.createElement("canvas");
-      c.width = Math.max(1, Math.round(bild.width * faktor));
-      c.height = Math.max(1, Math.round(bild.height * faktor));
-      c.getContext("2d").drawImage(bild, 0, 0, c.width, c.height);
-      bild.close();
-      const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9));
-      return blob && blob.size < f.size ? new File([blob], "profilbild.jpg", { type: "image/jpeg" }) : f;
-    } catch (e) {
-      return f;
-    }
-  }
+  // Sauber in Stufen verkleinert (S.bildVerkleinern) – ein einziger Schritt machte das Bild treppig.
+  const kleinRechnen = (f) => S.bildVerkleinern(f, VOR_KANTE, "profilbild.jpg");
 
   function zeige(url) {
     const kuerzel = vorschau.querySelector(".pb-kuerzel");

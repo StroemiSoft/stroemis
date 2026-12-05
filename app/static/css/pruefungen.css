@@ -105,6 +105,8 @@
    erlaubt (92vh, am Telefon 55vh – app.css), ganzes Bild ohne Zuschnitt aus der großen Fassung (bild_gross). Ältere
    Bilder gibt es nur mit 256 px; sie werden hochgerechnet statt klein zu bleiben. */
 .lb-profil img { width: min(100%, 720px); height: auto; object-fit: contain; border-radius: var(--radius-gross); }
+/* Ältere Bilder ohne große Fassung (256 px): in eigener Größe, nicht aufgeblasen – sonst pixelig (05.12.2026). */
+.lb-profil.klein img { width: auto; max-width: min(100%, 256px); }
 .zelle-zeile .name .zeile-zeit { color: var(--anthrazit); }
 .zelle-zeile .name .zeile-komm { color: var(--anthrazit); font-style: italic; white-space: normal; margin-top: 2px; }
 .tn-bild-zeile { display: flex; align-items: center; gap: 16px; margin: 4px 0 12px; }

@@ -112,10 +112,13 @@ die Anmeldung JavaScript (`POST /api/auth/logout`).
 - **Mängel / Feedback**: alle mangelhaften Leistungen je Teilnehmendem mit Kommentar, Medien, Zeit, Prüfer und Stand der Nachprüfung – filterbar und als Druckansicht für das Feedbackgespräch.
 - **Profilbild groß** (04.12.2026): Ein Tipp auf das Profilbild einer Person öffnet es im Leuchtkasten bis 720 px breit
   (am Telefon über die ganze Breite), als ganzes Bild ohne runden Zuschnitt. Dafür legt der Upload neben dem runden
-  256-px-Bild eine große Fassung ab (längste Kante höchstens 1024 px, `media/pruefungen/avatar-gross/`, gleicher
-  Dateiname, gleiche Rechte wie das kleine; `bild_gross` im JSON). Unter „je Teilnehmende“ steht das Bild 200 px groß
-  (Telefon 140 px), die Druckansicht behält 104 px. Bilder von vor dem 04.12.2026 haben nur die kleine Fassung und
-  werden hochgerechnet – neu hochladen macht sie scharf.
+  256-px-Bild eine große Fassung ab (längste Kante höchstens 1600 px, bis 05.12.2026 1024 px,
+  `media/pruefungen/avatar-gross/`, gleicher Dateiname, gleiche Rechte wie das kleine; `bild_gross` im JSON). Unter
+  „je Teilnehmende“ steht das Bild 200 px groß (Telefon 140 px), die Druckansicht behält 104 px. Bilder von vor dem
+  04.12.2026 haben nur die kleine Fassung: Der Leuchtkasten zeigt sie in eigener Größe (256 px), er und der TN-Dialog
+  sagen „Nur klein gespeichert … Noch einmal hochgeladen, ist es auch groß scharf.“ Vor dem Hochladen verkleinert der
+  Browser das Foto in Stufen mit hoher Glättung (`S.bildVerkleinern` in common.js; ein einziger Schritt machte feine
+  Muster treppig) – ebenso das eigene Profilbild (auf 1024 px).
 - **Druckansicht „je Teilnehmende“**: In der Bewertungsansicht „je Teilnehmende“ zeigt „Druckansicht“ alle Prüfungsleistungen der gewählten Person auf einer eigenen Seite – mit Profilbild, freiem Kommentar sowie je Leistung Ergebnis, Zeit, Kommentar und den hochgeladenen Bildern/Videos. Drucken oder als PDF speichern. Der Seitentitel (Reiter, Browserverlauf) nennt nur Ansicht und Lehrgang, nicht die Person.
 - Lehrgangs-, Katalog- und Leistungslisten: „Öffnen“ bzw. „Bearbeiten“ als Knopf, Seltenes (Bearbeiten, Kopieren, Verschieben, Löschen) im Zeilenmenü „Mehr“ – an einer Prüfungsleistung steht „Löschen“ seit Dezember 2026 (Maßnahmenplan F16) auch als einziger Eintrag im „Mehr“ statt als eigener Knopf neben „Bearbeiten“, die Rückfrage bleibt; rot ist je Ansicht nur die Hauptaktion („Lehrgang anlegen“ …; der Bewertungsdialog speichert von selbst und hat nur „Schließen“).
 - Die Medien liegen in einem eigenen Ordner und werden nur an Konten ausgeliefert, die den Lehrgang sehen (die Verwaltung der Riegenkarten alle).
@@ -1719,8 +1722,9 @@ python tests/test_geraetetest_riegen.py # Gerätetest 01.11.2026, Riegenkarten: 
                                         # Erfolgsmeldungen, Kriterien-Zustand, Überschriften, Fehler am Feld (statisch)
 python tests/test_pruefungen_matrix.py  # Audit 04.12.2026, F12: Tabelle Teilnehmende × Voraussetzungen schmal (56-px-Zellen, Datum statt
                                         # Stempel, Stempel im title/Namen, senkrechte Köpfe, Speicherstand kurz) – Chromium 1024 × 768
-python tests/test_pruefungen_tn_bild_gross.py  # Profilbild groß (04.12.2026): große Fassung ablegen, ausliefern, mitlöschen;
-                                        # Leuchtkasten bis 720 px, „je TN“ 200/140 px, Druckansicht 104 px (Chromium 1280 Maus, 360 Touch)
+python tests/test_pruefungen_tn_bild_gross.py  # Profilbild groß (04.12.2026): große Fassung (1600 px) ablegen, ausliefern, mitlöschen;
+                                        # Leuchtkasten bis 720 px, „je TN“ 200/140 px, Druckansicht 104 px (Chromium 1280 Maus, 360 Touch);
+                                        # scharf (05.12.2026): Verkleinern in Stufen (Streifentest), ältere Bilder in eigener Größe mit Hinweis
 python tests/test_material_uiux_u2.py   # UI/UX vor dem Merge, Teil U2 Materialablage: Ultrawide, ausgegraute Hauptknöpfe mit Grund,
                                         # Abschlussleiste, Mangel je Rolle, Knöpfe, Banner, Journal, „Echtheit prüfen“, Radiogruppe, Fehlerzustand
 python tests/test_geraetetest_quer.py  # Gerätetest 01.11.2026, Teil X: :hover nur mit Maus (:active am Finger), Schrift 14/15 px,

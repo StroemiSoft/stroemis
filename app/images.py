@@ -50,9 +50,11 @@ WIKI_EXT = ALLOWED_EXT | VIDEO_EXT | DOC_EXT | EMBED_EXT | {".gif", ".svg"}
 THUMB_SIZE = 256      # quadratischer Ausschnitt für Karte und Raster
 AVATAR_SIZE = 256     # Profilbild: quadratisch, gezeigt wird es in 24 bis 30 px
 # Profilbild der Teilnehmenden in den Riegenkarten zusätzlich groß (Wunsch des Nutzers, 04.12.2026): ganzes Bild ohne
-# Zuschnitt, längste Kante höchstens so viel – für den Leuchtkasten und den Block „je TN“. Der Browser rechnet vor dem
-# Hochladen schon auf 1024 herunter (pruefungen.js bildKleinRechnen).
-AVATAR_GROSS = 1024
+# Zuschnitt, längste Kante höchstens so viel – für den Leuchtkasten und den Block „je TN“. 1600 statt anfangs 1024
+# („sehr pixelig“, 05.12.2026): Der Leuchtkasten zeigt ein Hochformat am Rechner gut 800 px hoch, auf einem Bildschirm
+# mit doppelter Pixeldichte braucht das rund 1600 Pixel. Der Browser rechnet vor dem Hochladen schon auf dasselbe Maß
+# herunter (pruefungen.js BILD_GROSS_KANTE, S.bildVerkleinern).
+AVATAR_GROSS = 1600
 # Ein Profilbild kommt vom Telefon oder aus einer Kamera; mehr als 8 MB hat keins davon. Die
 # allgemeine Obergrenze für Uploads ist wegen der Filme riesig und taugt hier nicht als Bremse;
 # size_guard in __init__.py weist alles Größere ab, bevor überhaupt etwas gepuffert wird.

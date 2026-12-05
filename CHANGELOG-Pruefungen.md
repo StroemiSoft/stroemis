@@ -901,3 +901,20 @@ Siehe CHANGELOG-Material.md, „Lesbarkeit und Telefon: Maßnahmenplan nach Crit
   ihre Überschrift, „Bild 2 von 3 löschen“ am ✕ statt überall „Medium löschen“); der Dateiname steht weiter in den Angaben
   der Großansicht und in der Rückfrage beim Löschen.
 Siehe CHANGELOG-Material.md, „Feinschliff: Maßnahmenplan nach Critique und Audit, Schlussphase“.
+
+## Nachtrag (05.12.2026): Profilbilder scharf („Die TN Bilder sind sehr pixelig“)
+
+- Zwei Ursachen. **Ältere Bilder** (vor dem 04.12.2026 hochgeladen) gibt es auf dem Server nur als 256-px-Quadrat; das
+  Original wurde nie aufbewahrt. Der Leuchtkasten zog sie bis 720 px auf. Jetzt zeigt er sie in eigener Größe (256 px)
+  mit dem Satz „Nur klein gespeichert (vor dem 04.12.2026 hochgeladen). Noch einmal hochgeladen, ist es auch groß
+  scharf.“ – derselbe Satz steht im TN-Dialog statt „Quadratisch zugeschnitten, 256 Pixel“. Scharf werden sie nur durch
+  neues Hochladen.
+- **Neue Bilder** verkleinerte der Browser vor dem Hochladen in einem einzigen Schritt mit der Glättung „low“: Haare,
+  Stoff und Kanten wurden treppig (Streifentest: in WebKit 64 von 128 Grauwerten daneben, gemessen in Chromium 8 dB
+  Abstand zu Lanczos statt 21 dB). Jetzt halbiert `S.bildVerkleinern` (common.js) in Stufen mit
+  `imageSmoothingQuality = "high"` – auch für das eigene Profilbild (profile.js).
+- Die große Fassung hat jetzt bis 1600 px Kantenlänge statt 1024 (`images.AVATAR_GROSS`, im Browser
+  `BILD_GROSS_KANTE`): Ein Hochformat steht im Leuchtkasten am Rechner gut 800 px hoch, bei doppelter Pixeldichte
+  braucht das rund 1600 Pixel. Schon gespeicherte große Fassungen bleiben bei 1024.
+- Kein Schema. Test: `tests/test_pruefungen_tn_bild_gross.py` (1600-px-Fassung, Streifentest im Browser, Leuchtkasten
+  und TN-Dialog bei einem älteren Bild).
