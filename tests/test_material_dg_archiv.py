@@ -252,7 +252,7 @@ def test_oberflaeche_statisch():
     js, css = lies("app/material/static/material.js"), lies("app/material/static/material.css")
     # Prüfungen: keine zugeklappte Liste mehr, laufende mit Leertext; das Menü mit zwei bzw. einem Eintrag.
     assert "mat-runden-alt" not in js and "pr-runden-alt" not in js and "mat-runden-alt" not in css
-    assert 'rundenKasten($("#pr-runden"), true)' in js and 'rundenKasten($("#mat-runden"));' in js
+    assert 'rundenKasten($("#pr-runden"), true)' in js and 'rundenKasten($("#mat-runden"), false, runden);' in js
     assert 'leer("Gerade läuft kein Prüfdurchgang.")' in js and "durchgaenge?offen=1" in js
     # Seit dem gemeinsamen Menübaustein (UI/UX vor dem Merge, A3): S.menue – ohne Recht zum Anlegen ein Knopf.
     menue = js[js.index("const rundenMenue = () =>"):js.index("] });", js.index("const rundenMenue = () =>"))]

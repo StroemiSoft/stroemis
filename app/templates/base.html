@@ -11,6 +11,11 @@
   <meta name="robots" content="noindex">
   <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
   {% include "_pwa_kopf.html" %}
+  {# Schrift gleich mit dem HTML holen (Plan Phase 5b, B3): Sonst fragt der Browser sie erst, wenn ein Skript den ersten Text
+     in dieser Schnitt zeichnet – der Tausch danach ließ Überschriften neu umbrechen und den Inhalt rücken. Dieselbe Adresse
+     wie in app.css (ohne Stempel), sonst lädt er sie zweimal. #}
+  <link rel="preload" href="/static/fonts/dlrg-univers-regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/dlrg-univers-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
   {% block head %}{% endblock %}
 </head>

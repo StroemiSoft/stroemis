@@ -3282,6 +3282,9 @@ main.start { container: start / inline-size; }
 /* Seite nicht gefunden (F8): Suchfeld und „Zuletzt besucht“ in der schmalen Spalte der Fehlerseite, linksbündig. */
 .fehler-suche { max-width: 420px; margin: 18px 0 0; }
 .fehler-zuletzt { margin-top: 22px; }
+/* Plan Phase 5b (B7): Der Weg zurück („Zur Startseite“, „Zur Übersicht der Materialablage“ …) steht allein in seiner
+   Zeile – am Finger 44 px hoch wie jedes Ziel (vorher 18 px). */
+@media (pointer: coarse) { .fehler-weg > a { display: inline-flex; align-items: center; min-height: 44px; } }
 @media (hover: hover) and (pointer: fine) { .start-liste li > a:hover .start-titel { text-decoration: underline; } }
 .start-wiki .abschnittskopf > .start-alle { text-decoration: none; padding: 0 2px; }
 @media (hover: hover) and (pointer: fine) { .start-wiki .abschnittskopf > .start-alle:hover { text-decoration: underline; } }

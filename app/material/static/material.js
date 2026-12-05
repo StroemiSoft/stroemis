@@ -916,9 +916,6 @@
      „☰ Ordner“ bzw. „☰ Kategorien“ (wie im Wiki), auf einem Doppelbildschirm füllt sie die linke Hälfte. Nicht auf
      der Seite „Bestand“: dort ist der Ordnerbaum selbst der Inhalt. Auf- und Zuklappen merkt sich der Browser, je Baum getrennt. */
   const KATALOG_ANSICHTEN = new Set(["katalog", "produkt", "formular", "formulare", "meldungen"]);
-  const MIT_LEISTE = new Set(["dashboard", "pruefungen", "ordner", "artikel", "artikel_neu", "suche", "pruefung",
-                              "pruefung_neu", "durchgang", "durchgaenge", "katalog", "produkt", "formular", "formulare", "meldungen", "bestandsimport", "bericht",
-                              "antraege"]);
   const LEISTE_KATALOG = KATALOG_ANSICHTEN.has(ANSICHT);
   // Auf der Seite „Prüfformulare“ (und für die Material-Verwaltung, die den Reiter hat, auf einer Formularseite) führt
   // der Kategorienbaum zu den Formularen dieser Ebene statt zurück in den Katalog (Wunsch vom 05.11.2026).
@@ -982,21 +979,12 @@
   /* Steht auf dieser Seite die Leiste (am Rechner fest links, schmaler als Schublade hinter „☰ Ordner“)? Dann fehlt auf
      der Ordnerseite die Liste „Unterordner“ (Wunsch des Nutzers vom 04.12.2026: „kann man sich sparen, da die
      Seitenleiste diese bereits abbildet“ – der geöffnete Ordner ist dort immer aufgeklappt); ohne Leiste bleibt sie der
-     Weg nach unten. */
-  const leisteDa = () => Boolean(leiste) && MIT_LEISTE.has(ANSICHT) && (DARF.lesen || LEISTE_KATALOG);
+     Weg nach unten. Ob sie dasteht, sagt die Route schon im HTML (routes.MIT_LEISTE: Klasse mit-leiste, Leiste sichtbar,
+     im Katalog mit „Kategorien“ beschriftet) – vorher setzte das erst dieses Skript, und die Hauptspalte sprang nach dem
+     ersten Bild um die Breite der Leiste (Plan Phase 5b, B3). Hier lädt nur noch der Baum hinein. */
+  const leisteDa = () => Boolean(leiste) && !leiste.hidden && document.getElementById("mat-shell").classList.contains("mit-leiste");
   async function leisteLaden() {
     if (!leisteDa()) return;
-    document.getElementById("mat-shell").classList.add("mit-leiste");
-    navAnordnen();                     // „☰ Ordner“ steht jetzt in der Zeile
-    leiste.hidden = false;
-    if (LEISTE_KATALOG) {
-      const kopf = $(".mat-side-kopf a", leiste);
-      kopf.textContent = "Kategorien";
-      kopf.href = "/materialablage/katalog";
-      leiste.setAttribute("aria-label", "Kategorien");
-      $("#mat-side-zu").setAttribute("aria-label", "Kategorien schließen");
-      if (leisteAuf) $(".mat-side-auf-text", leisteAuf).textContent = " Kategorien";
-    }
     try { leisteDaten = LEISTE_KATALOG ? await kategorienLaden() : await ordnerBaum(); }
     catch (e) { $("#mat-baumnav").innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
     leisteZeichnen();
@@ -1475,7 +1463,11 @@
   /* Ohne Freigabe im Bestand (Mitglied ohne Freigabe, Prüfer ohne Prüffreigabe, abgelaufene Freigaben) zeigt die Übersicht keine
      Zahlen – es wären nur Nullen –, sondern „Meine Freigaben“ (wer sie vergibt) und den Weg zu Katalog und Suche. */
   async function dashboard() {
-    const d = await api(`${API}/start`);
+    /* Laufende Prüfdurchgänge und „Meine Freigaben“ kommen zusammen mit /start und stehen mit dem ersten Zeichnen da
+       (Plan Phase 5b, B3): Vorher kamen sie als zweite Welle und schoben Kacheln und Listen darunter nach unten. */
+    const [d, runden, freigaben, f] = await Promise.all([api(`${API}/start`),
+      DARF.lesen ? api(`${API}/durchgaenge?offen=1`).then((r) => r.durchgaenge, () => []) : null,
+      api(`${API}/freigaben/meine`).catch(() => null), baustein("MatFreigaben")]);
     const z = d.zaehlung;
     /* Plan Phase 2, F5 (04.12.2026): Nur Status mit Artikeln sind Kacheln; die Nullen stehen in jeder Breite als eine
        ruhige Zeile darunter („0 Artikel: gesperrt · Lebensdauer erreicht“; ohne Bestand keine) – ohne Links, die
@@ -1496,7 +1488,7 @@
       ${nullen.length && d.bestand ? `<p class="mat-nullzeile">0 Artikel: ${nullen.map(([, titel]) => esc(titel)).join(" · ")}</p>` : ""}</div>
       <div id="mat-runden"></div>
       <div class="mat-nebeneinander"><section class="section"><h2>Als Nächstes zu prüfen</h2>
-        ${d.naechste.length ? artikelTabelle(d.naechste, { pfad: true }) + (d.faellig_gesamt > d.naechste.length ? `<p><a href="/materialablage/pruefungen">Alle ${d.faellig_gesamt} anzeigen →</a></p>` : "")
+        ${d.naechste.length ? artikelTabelle(d.naechste, { pfad: true }) + (d.faellig_gesamt > d.naechste.length ? `<p class="mat-alle"><a href="/materialablage/pruefungen">Alle ${d.faellig_gesamt} anzeigen →</a></p>` : "")
           : leer("Nichts fällig.")}
       </section>
       <section class="section"><h2>Fälligkeiten je Ordner${d.ordner_uebersicht.length || ausgeblendet.length ? infoKnopf("Fälligkeiten je Ordner", ordnerUebersichtInfo(d.ordner_uebersicht) + mehrDazu("faelligkeiten_je_ordner")) : ""}</h2>
@@ -1529,12 +1521,11 @@
                  "mail-mehr": () => mailMehrLaden() };
     if (DARF.lesen) {
       ordnerUebersichtKlappen($("#mat-ue"));
-      rundenKasten($("#mat-runden"));
+      rundenKasten($("#mat-runden"), false, runden);
     }
     // „Meine Freigaben“ (freigaben.js): eigene Freigaben, gelb, was bald abläuft – ohne Freigabe, wer sie vergibt.
-    const f = await baustein("MatFreigaben");
     const el = $("#mat-freigaben-hinweis");
-    if (f && el) f.hinweis(el);
+    if (f && el && freigaben) f.hinweis(el, freigaben);
   }
 
   /* Erinnerungsmails (nur Material- und Plattform-Verwaltung; /start liefert sonst erinnerungen: null). Unten auf der
@@ -1879,10 +1870,11 @@
   const rundenZeilen = (l) => `<ul class="mat-runden">${l.map((r) => `<li><a href="/materialablage/durchgang/${r.id}"><strong>${esc(r.titel)}</strong></a>
           <span class="muted">${esc(r.ordner)} · eröffnet ${esc(fmtTag(r.eroeffnet_am))}</span>
           ${fortschritt(r.zaehlung)}</li>`).join("")}</ul>`;
-  async function rundenKasten(ziel, mitLeer) {
+  // vorab: die Liste, wenn sie schon geladen ist (Übersicht) – dann steht der Kasten ohne Warten da.
+  async function rundenKasten(ziel, mitLeer, vorab) {
     if (!ziel) return;
     try {
-      const liste = (await api(`${API}/durchgaenge?offen=1`)).durchgaenge;
+      const liste = vorab || (await api(`${API}/durchgaenge?offen=1`)).durchgaenge;
       if (!liste.length && !mitLeer) { ziel.innerHTML = ""; return; }
       ziel.innerHTML = `<section class="section"><h2>Laufende Prüfdurchgänge${infoKnopf("Prüfdurchgang", DURCHGANG_INFO + mehrDazu("durchgaenge_laufend"))}</h2>
         ${liste.length ? rundenZeilen(liste) : leer("Gerade läuft kein Prüfdurchgang.") + (DARF.verwalten || DARF.pruefen
@@ -2119,9 +2111,16 @@
           <div class="btn-row"><a class="btn secondary" href="/materialablage/pruefen" title="Ist ein Protokoll oder Lebenslauf (PDF) unverändert?">Echtheit prüfen</a>
             ${rundenMenue()}</div></div>
         ${prueferHinweisSeite()}
-        <div id="pr-runden"></div><div id="pr-offen"></div>
-        <section class="section" id="zu-pruefen"><h2 id="pr-zu-titel" tabindex="-1">Zu prüfen<span id="pr-zu-info"></span></h2><div id="pr-liste"><p class="help">Wird geladen …</p></div></section>`;
+        <p class="help mat-laedt" id="pr-laedt">Wird geladen …</p>
+        <div id="pr-teile" hidden><div id="pr-runden"></div><div id="pr-offen"></div>
+        <section class="section" id="zu-pruefen"><h2 id="pr-zu-titel" tabindex="-1">Zu prüfen<span id="pr-zu-info"></span></h2><div id="pr-liste"></div></section></div>`;
       await Promise.all([zeigenIn(liste, "#pr-liste"), zeigenIn(offene, "#pr-offen"), rundenKasten($("#pr-runden"), true)]);
+      /* Laufende Durchgänge, offene Prüfungen und die Liste erscheinen zusammen, wenn alle drei da sind (Plan Phase 5b,
+         B3): Kamen die Kästen darüber nach der Liste, schoben sie sie nach unten – man griff an einer Zeile vorbei. */
+      const laedt = $("#pr-laedt");
+      if (laedt) laedt.remove();
+      const teile = $("#pr-teile");
+      if (teile) teile.hidden = false;
       /* Aus einer Kachel der Übersicht (…?status=ueberfaellig#zu-pruefen, Gerätetest FT9): gleich zur gefilterten Liste –
          am Telefon begann sie anderthalb Bildschirme tiefer, hinter den laufenden Durchgängen und offenen Prüfungen. Erst
          wenn alles darüber steht, sonst rutschte sie wieder weg; die Marke verlässt danach die Adresse. */
@@ -4538,7 +4537,7 @@
               ${DARF.katalog ? '<button class="btn secondary small" data-act="dok-neu"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Dokument<span class="k-anlegen"> anlegen</span></span></button>' : ""}</details></div>`
           : (kats.length ? "" : leer(DARF.katalog ? "Noch keine Kategorien – mit „Kategorie anlegen“." : "Noch keine Kategorien."))}
         ${DARF.katalog ? '<div id="kat-import-hinweis"></div>' : ""}
-        <div id="kat-liste"></div>`;
+        <div id="kat-liste"><p class="help mat-laedt">Wird geladen …</p></div>`;
       leisteKnopfSetzen();             // „☰ Kategorien“ in die neue Suchzeile (Telefon, Tablet hochkant)
       let los = null;
       $("#kat-q").addEventListener("input", (e) => { clearTimeout(los); los = setTimeout(() => { q = e.target.value.trim(); zeigen(liste); }, 250); });

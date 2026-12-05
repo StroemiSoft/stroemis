@@ -62,7 +62,7 @@ def test_statisch():
     assert ".mat-kartenkopf .mat-alle-feld { display: none; }" in eng
     assert ".mat-kartenkopf:has(.mat-sortwahl):has(+ table.mat-mit-kategorie) { display: flex;" in css
     # F7: Knopf im Leerzustand nur mit Recht, Anlegen-Markup, grau umrandet.
-    rk = js[js.index("async function rundenKasten(ziel, mitLeer)"):js.index("const sammelPdf = ")]
+    rk = js[js.index("async function rundenKasten(ziel, mitLeer, vorab)"):js.index("const sammelPdf = ")]
     assert 'leer("Gerade läuft kein Prüfdurchgang.") + (DARF.verwalten || DARF.pruefen' in rk
     assert ('<button type="button" class="btn secondary" data-act="runde"><span class="k-text"><span class="k-plus" '
             'aria-hidden="true">+ </span>Prüfdurchgang<span class="k-anlegen"> anlegen</span></span></button>') in rk

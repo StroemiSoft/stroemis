@@ -137,6 +137,19 @@ def _bezug_seite(art, kennung_wert):
     return None if sichtbar else b.meldung
 
 
+# Ansichten mit der Leiste links (material.js, „Leiste links“): im Bestand der Ordnerbaum, im Katalog der Kategorienbaum –
+# nicht auf der Seite „Bestand“ (dort ist der Baum der Inhalt) und nicht ohne Leserecht außerhalb des Katalogs. Seit Plan
+# Phase 5b (B3) setzt die Seite Raster und Leiste schon im HTML (mit_leiste) – vorher erst material.js, und die Hauptspalte
+# sprang nach dem ersten Bild um die Breite der Leiste nach rechts. Der Baum lädt darin weiter nach.
+KATALOG_ANSICHTEN = frozenset({"katalog", "produkt", "formular", "formulare", "meldungen"})
+MIT_LEISTE = frozenset({"dashboard", "pruefungen", "ordner", "artikel", "artikel_neu", "suche", "pruefung", "pruefung_neu",
+                        "durchgang", "durchgaenge", "bestandsimport", "bericht", "antraege"}) | KATALOG_ANSICHTEN
+
+
+def _mit_leiste(ansicht, darf):
+    return ansicht in MIT_LEISTE and bool(darf.get("lesen") or ansicht in KATALOG_ANSICHTEN)
+
+
 def _seite(ansicht, katalog_seite=False, warnung=None, bezug=None, willkommen=False, besuch=None, nur_verwaltung=False,
            **daten):
     """Eine Seite des Moduls. Ohne Anmeldung zur Anmeldung, ohne Modulzugang die Fehlerseite 403 mit dem Grund
@@ -169,6 +182,7 @@ def _seite(ansicht, katalog_seite=False, warnung=None, bezug=None, willkommen=Fa
     d = darf_alles()
     return render_template("material/seite.html", user=u, active="material", ansicht=ansicht,
                            daten=json.dumps(daten, ensure_ascii=False), darf=json.dumps(d), formulare_reiter=d["katalog"],
+                           mit_leiste=_mit_leiste(ansicht, d), leiste_katalog=ansicht in KATALOG_ANSICHTEN,
                            warnung=warnung() if warnung else None,
                            anleitung=json.dumps(anleitung.verweise(u), ensure_ascii=False),
                            willkommen=anleitung.willkommen_einmal(u) if willkommen else None)
@@ -184,6 +198,7 @@ def _uebung_seite(ansicht, **daten):
     d = einfuehrung.darf_material(teil, u)
     return render_template("material/seite.html", user=u, active="material", ansicht=ansicht,
                            daten=json.dumps(daten, ensure_ascii=False), formulare_reiter=d["katalog"],
+                           mit_leiste=_mit_leiste(ansicht, d), leiste_katalog=ansicht in KATALOG_ANSICHTEN,
                            darf=json.dumps(d, ensure_ascii=False), warnung=None,
                            anleitung=json.dumps(anleitung.verweise(u), ensure_ascii=False), willkommen=None)
 

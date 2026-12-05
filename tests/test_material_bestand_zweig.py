@@ -300,7 +300,8 @@ def test_statisch():
     assert '"Artikel samt Unterordnern" : "Artikel in diesem Ordner"' in teil
     # Die Liste „Unterordner“ nur ohne Ordnerleiste (Wunsch vom 04.12.2026), dieselbe Bedingung wie leisteLaden.
     assert "${d.unterordner.length && !leisteDa() ? `<section class=\"section\"><h2>Unterordner</h2>" in teil
-    assert "const leisteDa = () => Boolean(leiste) && MIT_LEISTE.has(ANSICHT) && (DARF.lesen || LEISTE_KATALOG);" in js
+    # Seit Plan Phase 5b (B3) sagt die Route im HTML, ob die Leiste dasteht (routes.MIT_LEISTE, test_plan_p5b_material).
+    assert 'const leisteDa = () => Boolean(leiste) && !leiste.hidden && document.getElementById("mat-shell").classList.contains("mit-leiste");' in js
     assert "    if (!leisteDa()) return;" in js
     assert "const zeigeFilter = Boolean(zweigAlle || filter || person || kategorie);" in teil
     assert 'concat(!ausgesondertHier && (d.zahlen.ausgesondert || filter === "ausgesondert") ? ["ausgesondert"] : [])' in teil

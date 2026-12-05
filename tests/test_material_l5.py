@@ -176,7 +176,7 @@ def test_katalog_ohne_nummernsuche_knopf_in_suchzeile():
     assert ('const eigene = ANSICHT === "katalog" || ANSICHT === "formulare" ? eigeneSucheSetzen(schmal) : null;\n'
             '    const zeile = !schmal ? null : eigene || sucheZeileOben;') in js
     assert "const umschalten = () => { leisteZu(); leisteInert(); leisteKnopfSetzen(); };" in js
-    assert js.index('<div id="kat-liste"></div>`;') < js.index("leisteKnopfSetzen();             //")
+    assert js.index('<div id="kat-liste"><p class="help mat-laedt">Wird geladen …</p></div>`;') < js.index("leisteKnopfSetzen();             //")
     assert "leisteZu(knopfInSuchzeile())" in js
     # Der Name „Kategorien“ bleibt (visuell versteckt, nicht display: none); 44 px nur unter Touch.
     assert ".mat-nav.enger .mat-side-auf-text, .mat-suchzeile .mat-side-auf-text { position: absolute;" in css
