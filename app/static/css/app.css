@@ -478,6 +478,9 @@ fieldset.mat-rollen .mat-pruef-hinweis { margin: 4px 0 0 26px; }
 .nutzer-filter input[type=search] { flex: 1 1 240px; width: auto; max-width: 440px; }
 .nutzer-filter select { flex: 0 1 auto; width: auto; max-width: 100%; }
 #u-zahl { margin: 0 0 6px; }
+/* Plan Phase 5b (B3): Bis admin.js die Nutzerliste gezeichnet hat, hält ihr Rahmen eine Fensterhöhe frei – sonst rutschten
+   „Globale Suchen“ und der Seitenfuß beim Laden nach unten. Kontoanfragen und Kontenzahl stehen schon im HTML. */
+main.leitstelle .nutzer-rahmen:has(> table > tbody:empty) { min-height: 100vh; }
 /* Zugeklappte Karten (B6): In der Tabelle steht der Name als Text; Aufklapper und Rollenmarken gibt es nur in der
    Kartenansicht (Containerabfrage „liste“ wie die Karten selbst, unten bei D13). Zugeklappt zeigt die Karte Name,
    Gliederung und Rollen – Auswahlfelder und Knöpfe erst offen; ein Tipp beim Rollen trifft so kein sofort speicherndes

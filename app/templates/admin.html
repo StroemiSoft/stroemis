@@ -14,7 +14,14 @@
     <button type="button" data-reiter="einstellungen" role="tab">Einstellungen</button>
   </div>
   <section id="bereich-nutzer">
-  <section id="pending" class="section"></section>
+  {# Offene Kontoanfragen schon im HTML (Plan Phase 5b, B3) – dasselbe Markup wie load() in admin.js, das sie danach neu
+     zeichnet: Vorher kamen sie mit der Nutzerliste und schoben alles darunter um ihre Höhe nach unten. #}
+  <section id="pending" class="section">{% if anfragen %}<h2>Offene Kontoanfragen <span class="badge">{{ anfragen|length }}</span></h2>{% for u in anfragen %}
+      <div class="request" data-id="{{ u.id }}">
+        <div><strong>{{ u.name }}</strong> · {{ u.email }}<br><span class="small">{{ u.gliederung }}{% if u.phone %} · {{ u.phone }}{% endif %} · angefragt {{ u.angefragt }}</span>
+          {% if u.reason %}<div class="c-quote" style="margin-top:6px">{{ u.reason }}</div>{% endif %}</div>
+        <div class="btn-row"><button class="btn secondary small" data-act="approve">Freigeben</button><button class="btn secondary small" data-act="reject">Ablehnen</button></div>
+      </div>{% endfor %}{% endif %}</section>
   {# In Absätzen statt in einem Block (Browserprüfung der Umbenennung, Verbesserung 6): je Stufe ein Punkt. Zugeklappt –
      sieben Zeilen Erklärung schoben die Nutzerliste am Telefon um eine Bildschirmhöhe nach unten (Browserprüfung vor dem
      Merge, V5). #}
@@ -65,7 +72,7 @@
            autocomplete="off" enterkeyhint="search">
     <select id="u-rolle" aria-label="Nach Rolle filtern"><option value="">Alle Rollen</option></select>
   </div>
-  <p class="meta" id="u-zahl" role="status"></p>
+  <p class="meta" id="u-zahl" role="status">{{ konten }} {{ "Konto" if konten == 1 else "Konten" }}</p>
   {# Rahmen: Die Tabelle rollt zwischen 760 und 1 100 px Inhalt darin seitwärts (app.css, Gerätetest F1). #}
   <div class="nutzer-rahmen">
   <table class="list" id="users">

@@ -120,7 +120,8 @@ def test_leitstelle_b6_q2_m4():
     a, html, css = lies(ADM), lies("app/templates/admin.html"), lies(CSS)
     assert '<input type="search" id="u-suche" placeholder="Name, E-Mail oder Gliederung"' in html
     assert '<select id="u-rolle" aria-label="Nach Rolle filtern"><option value="">Alle Rollen</option></select>' in html
-    assert '<p class="meta" id="u-zahl" role="status"></p>' in html and 'id="u-leer"' in html
+    # Die Zahl steht seit Plan Phase 5b (B3) schon im HTML – admin.js schreibt sie beim Filtern neu.
+    assert '<p class="meta" id="u-zahl" role="status">{{ konten }} {{ "Konto" if konten == 1 else "Konten" }}</p>' in html and 'id="u-leer"' in html
     # Gefiltert wird im Browser über alle geladenen Konten – nichts seitenweise.
     assert "const text = grund([u.name, u.email, u.gliederung].join(\" \"));" in a
     assert 'tr.classList.toggle("hidden", !zeigen);' in a

@@ -7,8 +7,9 @@ import base64
 import json
 import tempfile
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from urllib.parse import quote, urlsplit
+from zoneinfo import ZoneInfo
 
 from flask import (Blueprint, Flask, Request, abort, current_app, g, jsonify, redirect, render_template,
                    request, send_from_directory, url_for)
@@ -306,7 +307,25 @@ def profile():
 def admin():
     if not auth.is_admin():
         abort(403, description=auth.KEIN_ZUGANG["verwaltung"])
-    return render_template("admin.html", user=auth.current_user())
+    # Offene Kontoanfragen stehen schon im HTML, oben wie bisher (Plan Phase 5b, B3): Kamen sie erst mit der Nutzerliste
+    # aus dem Skript, rutschten Hilfe, Filter und Tabelle um ihre Höhe nach unten – genau dann, wenn man „Freigeben“
+    # suchte. admin.js zeichnet sie nach dem Laden gleich (Reihenfolge wie GET /api/admin/users) und nach jeder Antwort neu.
+    anfragen = [dict(a, angefragt=_zeit_de(a["created_at"])) for a in db.query(
+        "SELECT id, name, email, gliederung, phone, reason, created_at FROM users WHERE status = 'pending' ORDER BY created_at")]
+    # Ebenso die Zahl der Konten über der Liste („12 Konten“) – die leere Zeile wuchs sonst beim Laden um eine Zeile.
+    konten = db.query("SELECT COUNT(*) AS n FROM users WHERE status IS NOT 'pending'", one=True)["n"]
+    return render_template("admin.html", user=auth.current_user(), anfragen=anfragen, konten=konten)
+
+
+def _zeit_de(iso):
+    """„05.12.2026, 23:10“ in deutscher Zeit – wie S.fmtDate(…, true) im Browser."""
+    try:
+        t = datetime.fromisoformat(iso or "")
+    except ValueError:
+        return iso or ""
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=timezone.utc)
+    return t.astimezone(ZoneInfo("Europe/Berlin")).strftime("%d.%m.%Y, %H:%M")
 
 
 # --- Riegenkarten (Modul pruefungen): nur für Nutzer mit dem Zusatzrecht „Prüfer“ --------------
