@@ -441,7 +441,8 @@ def test_oberflaeche_statisch():
     assert 'aria-haspopup="menu" aria-label="Weitere Aktionen"' in zeile and ">⋯</button>" in zeile and "…" not in zeile
     dlg = js[js.index("function importDialog()"):js.index("/* --- Ende Import")]
     # Vorgewählt ist die oberste Ebene (erste Option), jede Seite steht zur Wahl – keine Vorwahl aus einer Baumzeile mehr.
-    assert '<select id="im-ziel"><option value="">– oberste Ebene –</option>${zeilen.join("")}</select>' in dlg
+    # Die Zeilen baut seit Maßnahmenplan Phase 5a (B2) zielOptionen, das auch „Seite verschieben“ nimmt – hier ohne Sperre.
+    assert '<select id="im-ziel"><option value="">– oberste Ebene –</option>${zielOptionen()}</select>' in dlg
     assert " selected" not in dlg
     assert "<h2>Seiten importieren</h2>" in dlg and 'accept=".zip' in dlg and "Einsortieren unter" in dlg
     assert dlg.count('class="btn"') == 1 and '<button class="btn" id="im-ok" type="button">Importieren</button>' in dlg

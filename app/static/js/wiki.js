@@ -334,7 +334,8 @@
      „reicht am oberen zentralen ⋯ aus“) – die Zielseite wählt der Dialog unter „Einsortieren unter“. Was nicht geht, steht
      nicht da (Stufe Redakteur, 01.11.2026): Anlegen nach can_create der Baumzeile, Duplizieren nach can_create der
      Elternzeile (in einem für alle Angemeldeten freigegebenen Abschnitt nur die Wiki-Verwaltung – Rechte-Befund B1 der
-     zweiten Durchsicht vor dem Merge), Symbol nach can_edit, Papierkorb nach can_delete (api_wiki._baum_rechte). */
+     zweiten Durchsicht vor dem Merge), Symbol nach can_edit, Verschieben (wie Ziehen) und Papierkorb nach can_delete
+     (api_wiki._baum_rechte). */
   const darfDuplizieren = (page) => (page.parent_id ? !!(state.byId.get(page.parent_id) || {}).can_create : darfAnlegen());
   function treeRowMenu(anchor, page) {
     if (!page) return;
@@ -344,6 +345,7 @@
       ${page.can_create ? '<button type="button" data-a="child">Unterseite anlegen</button>' : ""}
       <button type="button" data-a="fav">${page.favorite ? "Von der Merkliste nehmen" : "Zur Merkliste"}</button>
       ${page.can_edit ? '<button type="button" data-a="icon">Symbol ändern</button>' : ""}
+      ${page.can_delete ? '<button type="button" data-a="move">Verschieben</button>' : ""}
       ${darfDuplizieren(page) ? '<button type="button" data-a="dup">Duplizieren</button>' : ""}
       <button type="button" data-a="export">Als Markdown herunterladen</button>
       ${page.can_delete ? '<button type="button" data-a="del" class="danger">In den Papierkorb</button>' : ""}`;
@@ -357,6 +359,7 @@
       if (a === "child") return neueSeite(page.id);
       if (a === "fav") return toggleFavorite(page.id, !page.favorite);
       if (a === "icon") return iconDialog(page.id, page.icon || "");
+      if (a === "move") return verschiebenDialog(page, "baum");
       if (a === "export") { window.location.href = S.ziel(`/api/wiki/pages/${page.id}/export?stand=${Date.now()}`); return; }
       if (a === "dup") {
         try { const r2 = await api(`/api/wiki/pages/${page.id}/duplicate`, { method: "POST", body: {} });
@@ -378,10 +381,11 @@
      (can_delete – Entscheidung des Nutzers vom 01.11.2026, Sicherheitsbefund 1 der zweiten Durchsicht vor dem Merge).
      Abgelegt wird nur, wo der Server es annimmt: nicht in einen für alle Angemeldeten freigegebenen Abschnitt
      (can_create der Elternzeile), und „daneben“ nur, wenn sich dabei keine fremde Nachbarseite verschiebt – „darunter“
-     hängt die Seite ans Ende, ohne die übrigen umzunummerieren. */
+     hängt die Seite ans Ende, ohne die übrigen umzunummerieren. Dieselbe Rechnung nimmt der Dialog „Seite verschieben“
+     (stellenPlan); nur er übergibt target null mit "into" – die oberste Ebene, ans Ende. */
   function ablagePlan(moved, target, mode) {
-    if (target.id === moved.id || ancestors(target).some((a) => a.id === moved.id)) return null;   // nicht unter sich selbst
-    const parentId = mode === "into" ? target.id : (target.parent_id || null);
+    if (target && (target.id === moved.id || ancestors(target).some((a) => a.id === moved.id))) return null;   // nicht unter sich selbst
+    const parentId = mode === "into" ? (target ? target.id : null) : (target.parent_id || null);
     const eltern = parentId ? state.byId.get(parentId) : null;
     const neuerOrt = parentId !== (moved.parent_id || null);
     if (neuerOrt && (parentId ? !(eltern && eltern.can_create) : !darfAnlegen())) return null;
@@ -440,6 +444,129 @@
   function clearDropMarks() {
     treeEl.querySelectorAll(".drop-before, .drop-after, .drop-into")
       .forEach((x) => x.classList.remove("drop-before", "drop-after", "drop-into"));
+  }
+
+  /* Eine Stelle des Dialogs „Seite verschieben“ als Ablageplan: unter parentId (null = oberste Ebene) "anfang", "ende"
+     oder die Kennung der Geschwisterseite, hinter die die Seite kommt. Übersetzt in die Ziehgesten – vor die erste Seite,
+     hinter eine Seite, auf die Elternzeile (ans Ende, ohne die übrigen umzunummerieren) –, damit Ziehen und Dialog nie
+     auseinanderlaufen. null: dort geht es nicht; []: liegt schon so. */
+  function stellenPlan(moved, parentId, stelle) {
+    const geschw = children(parentId).filter((x) => x.id !== moved.id);
+    let plan;
+    if (stelle === "anfang" && geschw.length) plan = ablagePlan(moved, geschw[0], "before");
+    else if (stelle !== "anfang" && stelle !== "ende") {
+      const vor = state.byId.get(+stelle);
+      plan = vor && (vor.parent_id || null) === parentId ? ablagePlan(moved, vor, "after") : null;
+    } else {
+      const eltern = parentId ? state.byId.get(parentId) : null;
+      plan = parentId && !eltern ? null : ablagePlan(moved, eltern, "into");
+    }
+    return plan && plan.filter((it) => {
+      const x = state.byId.get(it.id);
+      return (x.parent_id || null) !== it.parent_id || (x.position || 0) !== it.position;
+    });
+  }
+  /* Nach dem Verschieben aus dem Dialog: Baum neu (der Pfad zur Seite aufgeklappt), Brotkrumen und Unterseiten der offenen
+     Seite nachgeführt, Rückmeldung als Toast. */
+  async function nachDemVerschieben(seite, items) {
+    const neu = items.find((it) => it.id === seite.id);
+    if (neu && state.current && state.current.id === seite.id) Object.assign(state.current, neu);
+    await loadTree();
+    ancestors(state.byId.get(seite.id)).forEach((a) => { state.collapsed.delete(a.id); state.collapsed.add(-a.id); });
+    if (state.current && !state.editor) await renderPage();
+    else renderTree();
+    toast(`„${seite.title}“ verschoben`);
+  }
+
+  /* Auswahl „Einsortieren unter“ – beim ZIP-Import und beim Verschieben: jede Seite des Baums, eingerückt nach Ebene;
+     gesperrt(seite) graut eine Zeile aus. Vor den Zeilen steht im Dialog selbst „– oberste Ebene –“. */
+  function zielOptionen(gesperrt) {
+    const zeilen = [];
+    const ablaufen = (pid, tiefe) => children(pid).forEach((k) => {
+      zeilen.push(`<option value="${k.id}"${gesperrt && gesperrt(k) ? " disabled" : ""}>${"\u00a0\u00a0".repeat(tiefe)}${esc(k.title)}</option>`);
+      if (tiefe < 30) ablaufen(k.id, tiefe + 1);
+    });
+    ablaufen(null, 0);
+    return zeilen.join("");
+  }
+  // Wie api_wiki.inherits_public: das Ziel oder ein Vorfahre ist samt Unterseiten freigegeben – bzw. lesebeschränkt.
+  function zielOeffentlich(ziel) { return [ziel, ...ancestors(ziel)].some((x) => x.is_public && x.public_children); }
+  function zielBeschraenkt(ziel) { return [ziel, ...ancestors(ziel)].some((x) => x.read_restricted); }
+
+  /* „Verschieben“ im „⋯“ der Baumzeile und im Seitenmenü (Audit 04.12.2026, B2 – WCAG 2.1.1 und 2.5.7): derselbe Weg wie
+     Ziehen, ohne Ziehen – mit Tastatur, Schalter- oder Sprachsteuerung und am Finger. Angeboten, wo die Zeile auch ziehbar
+     ist (can_delete). Ziel und Stelle wählen zwei Auswahllisten; ausgegraut, was nicht geht: die Seite selbst und ihre
+     Unterseiten, Abschnitte ohne can_create (wie beim Ziehen) und Stellen, an denen fremde Nachbarseiten mitwandern
+     müssten. Es entscheidet weiter der Server (PUT /api/wiki/reorder); sein Fehler steht am Feld „Einsortieren unter“.
+     Danach geht der Fokus auf die Zeile im Baum (zurueck "baum") bzw. auf „⋯“ der Seite (zurueck "seite"). */
+  function verschiebenDialog(seite, zurueck) {
+    const moved = state.byId.get(seite.id);
+    if (!moved) return;
+    const vorher = moved.parent_id || null;
+    const unter = (x) => x.id === moved.id || ancestors(x).some((a) => a.id === moved.id);
+    const zielGesperrt = (x) => unter(x) || (x.id !== vorher && !x.can_create);
+    const obenGesperrt = vorher !== null && !darfAnlegen();
+    const n = children(moved.id).length;
+    dialog(`<h2>Seite „${esc(moved.title)}“ verschieben</h2>
+      ${n ? `<p class="help">${n === 1 ? "Ihre Unterseite kommt" : `Ihre ${n} Unterseiten kommen`} mit.</p>` : ""}
+      <label for="vs-ziel">Einsortieren unter</label>
+      <select id="vs-ziel" autofocus><option value=""${obenGesperrt ? " disabled" : ""}>– oberste Ebene –</option>${zielOptionen(zielGesperrt)}</select>
+      <p class="small" id="vs-freigabe" aria-live="polite"></p>
+      <label for="vs-stelle">Position</label>
+      <select id="vs-stelle" aria-describedby="vs-grund"></select>
+      <p class="small" id="vs-grund"></p>
+      <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button><button class="btn" id="vs-ok" type="button">Verschieben</button></div>`,
+    (dlg, body) => {
+      const ziel = $("#vs-ziel", body), stelle = $("#vs-stelle", body);
+      ziel.value = vorher === null ? "" : String(vorher);
+      const elternVon = () => (ziel.value ? +ziel.value : null);
+      // Die Stellen unter dem gewählten Ziel: vorgewählt die heutige Lage, wenn das Ziel bleibt, sonst „Ans Ende“.
+      const stellenZeigen = () => {
+        const pid = elternVon();
+        const geschw = children(pid).filter((x) => x.id !== moved.id);
+        const wahl = [...(geschw.length ? [["anfang", "An den Anfang"]] : []),
+          ...geschw.map((x) => [String(x.id), `Nach „${x.title}“`]), ["ende", "Ans Ende"]];
+        stelle.innerHTML = wahl.map(([w, text]) =>
+          `<option value="${w}"${stellenPlan(moved, pid, w) ? "" : " disabled"}>${esc(text)}</option>`).join("");
+        let heute = "ende";
+        if (pid === vorher) {
+          const alle = children(pid);
+          const i = alle.findIndex((x) => x.id === moved.id);
+          heute = i > 0 ? String(alle[i - 1].id) : (geschw.length ? "anfang" : "ende");
+        }
+        stelle.value = heute;
+        if (!stelle.selectedOptions.length || stelle.selectedOptions[0].disabled) stelle.value = "ende";
+        // Ausgegraut ist eine Stelle, wenn dafür Seiten anderer mitwandern müssten (ablagePlan: can_delete jeder Seite).
+        $("#vs-grund", body).textContent = stelle.querySelector("option[disabled]")
+          ? "Ausgegraute Stellen schieben Seiten anderer mit – das dürfen nur deren Ersteller und die Wiki-Verwaltung." : "";
+        const z = pid ? state.byId.get(pid) : null;
+        $("#vs-freigabe", body).textContent = !z || pid === vorher ? ""
+          : zielOeffentlich(z) ? "Dieser Abschnitt ist für alle Angemeldeten freigegeben – die Seite ist es dann auch."
+            : zielBeschraenkt(z) ? "Dieser Abschnitt ist lesebeschränkt – die Seite ist es dann auch." : "";
+      };
+      ziel.addEventListener("change", () => { S.feldOk(ziel); S.feldOk(stelle); stellenZeigen(); });
+      stelle.addEventListener("change", () => S.feldOk(ziel));
+      stellenZeigen();
+      $("#vs-ok", body).onclick = async (ev) => {
+        const knopf = ev.currentTarget;
+        const items = stellenPlan(moved, elternVon(), stelle.value);
+        if (!items) { S.feldFehler(stelle, "An diese Stelle kannst du die Seite nicht verschieben."); return; }
+        if (!items.length) { dlg.close(); toast("Die Seite liegt schon dort."); return; }
+        knopf.disabled = true;
+        knopf.textContent = "Wird verschoben …";
+        try {
+          await api("/api/wiki/reorder", { method: "PUT", body: { items } });
+        } catch (e) {
+          knopf.textContent = "Verschieben";
+          S.fehlschlag(knopf, e, ziel);
+          return;
+        }
+        dlg.close();
+        await nachDemVerschieben(moved, items);
+        const fokus = zurueck === "seite" ? $("#pg-more") : treeEl.querySelector(`li[data-id="${moved.id}"] > .row > a`);
+        if (fokus) { fokus.focus({ preventScroll: true }); fokus.scrollIntoView({ block: "nearest" }); }
+      };
+    });
   }
 
   async function toggleFavorite(pid, on) {
@@ -1320,7 +1447,7 @@
     } catch (e) { toast(e.message, true); }
   }
 
-  /* „⋯“ im Seitenkopf: Export, Duplizieren, Vorlage, Papierkorb – am Telefon auch „Teilen“, dessen Knopf
+  /* „⋯“ im Seitenkopf: Export, Verschieben (wie im „⋯“ der Baumzeile), Duplizieren, Vorlage, Papierkorb – am Telefon auch „Teilen“, dessen Knopf
      dort ausgeblendet ist (app.css), damit die Kopfzeile mit 44-px-Knöpfen in eine Zeile passt. */
   function pageMenu(anchor, p) {
     const teilenKnopf = $("#pg-share");
@@ -1337,6 +1464,7 @@
       <button type="button" data-a="exportzip">Abschnitt als ZIP herunterladen</button>
       <button type="button" data-a="print">Drucken / als PDF sichern</button>
       ${p.can_edit ? `<button type="button" data-a="template">${p.is_template ? "Nicht mehr als Vorlage" : "Als Vorlage anbieten"}</button>` : ""}
+      ${p.can_delete && state.byId.has(p.id) ? '<button type="button" data-a="move">Verschieben</button>' : ""}
       ${p.can_duplicate ? '<button type="button" data-a="dup">Duplizieren</button>' : ""}
       ${p.can_delete ? '<button type="button" data-a="del" class="danger">In den Papierkorb</button>' : ""}`;
     // Verhalten wie jedes Menü (common.js: Esc, Pfeiltasten, daneben tippen, Fokus zurück auf „⋯“).
@@ -1363,6 +1491,7 @@
       if (a === "exportzip") { window.location.href = S.ziel(`/api/wiki/pages/${p.id}/export?children=1&stand=${Date.now()}`); return; }
       if (a === "print") { window.print(); return; }
       if (a === "del") return trashPage(p);
+      if (a === "move") return verschiebenDialog(p, "seite");
       try {
         if (a === "template") {
           const r2 = await api(`/api/wiki/pages/${p.id}/options`, { method: "PUT", body: { is_template: !p.is_template } });
@@ -1385,15 +1514,6 @@
      erben Freigabe und Lesebeschränkung des Ziels – der Satz unter der Auswahl sagt das vorher. Das Ergebnis steht im
      selben Dialog. */
   function importDialog() {
-    const zeilen = [];
-    const ablaufen = (pid, tiefe) => children(pid).forEach((k) => {
-      zeilen.push(`<option value="${k.id}">${"\u00a0\u00a0".repeat(tiefe)}${esc(k.title)}</option>`);
-      if (tiefe < 30) ablaufen(k.id, tiefe + 1);
-    });
-    ablaufen(null, 0);
-    // Wie api_wiki.inherits_public: das Ziel oder ein Vorfahre ist samt Unterseiten freigegeben.
-    const oeffentlich = (ziel) => [ziel, ...ancestors(ziel)].some((x) => x.is_public && x.public_children);
-    const beschraenkt = (ziel) => [ziel, ...ancestors(ziel)].some((x) => x.read_restricted);
     dialog(`<h2>Seiten importieren</h2>
       <p class="help">Ein ZIP mit Markdown-Dateien, etwa aus „Abschnitt als ZIP herunterladen“. Unterordner werden Unterseiten,
         Bilder und Dokumente, auf die eine Seite verweist, kommen mit; Videos bitte einzeln hochladen. Vorhandene Seiten
@@ -1402,7 +1522,7 @@
         accept=".zip,application/zip" aria-describedby="im-datei-name"></label>
         <span class="dateiwahl-name" id="im-datei-name" aria-live="polite">keine Datei gewählt</span></div>
       <label for="im-ziel">Einsortieren unter</label>
-      <select id="im-ziel"><option value="">– oberste Ebene –</option>${zeilen.join("")}</select>
+      <select id="im-ziel"><option value="">– oberste Ebene –</option>${zielOptionen()}</select>
       <p class="small" id="im-freigabe" aria-live="polite"></p>
       <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button><button class="btn" id="im-ok" type="button">Importieren</button></div>`,
     (dlg, body) => {
@@ -1418,8 +1538,8 @@
       const satz = () => {
         const ziel = state.byId.get(+wahl.value);
         $("#im-freigabe", body).textContent = !ziel ? ""
-          : oeffentlich(ziel) ? "Dieser Abschnitt ist für alle Angemeldeten freigegeben – die importierten Seiten sind es sofort auch."
-            : beschraenkt(ziel) ? "Dieser Abschnitt ist lesebeschränkt – die importierten Seiten sind dann ebenso beschränkt." : "";
+          : zielOeffentlich(ziel) ? "Dieser Abschnitt ist für alle Angemeldeten freigegeben – die importierten Seiten sind es sofort auch."
+            : zielBeschraenkt(ziel) ? "Dieser Abschnitt ist lesebeschränkt – die importierten Seiten sind dann ebenso beschränkt." : "";
       };
       wahl.addEventListener("change", satz);
       satz();
@@ -3872,6 +3992,10 @@
       huelle.className = "ed-crop";
       const rahmen = document.createElement("div");
       rahmen.className = "ed-crop-rahmen";
+      // Auch ohne Ziehen bedienbar (Audit 04.12.2026, B2): Der Rahmen nimmt den Fokus, Pfeiltasten verschieben ihn.
+      rahmen.tabIndex = 0;
+      rahmen.setAttribute("role", "group");
+      rahmen.setAttribute("aria-label", "Bildausschnitt – Pfeiltasten verschieben, Umschalt + Pfeiltasten ändern die Größe");
       ["lo", "ro", "lu", "ru"].forEach((ecke) => {
         const e = document.createElement("div");
         e.className = "ed-crop-ecke ecke-" + ecke;
@@ -3881,6 +4005,7 @@
       const leiste = document.createElement("div");
       leiste.className = "ed-crop-leiste";
       leiste.innerHTML = `<span class="hinweis">Rahmen ziehen, dann übernehmen</span>
+        <span class="nur-vorlesen" role="status" aria-live="polite"></span>
         <button type="button" class="btn secondary" data-crop="weg">Abbrechen</button>
         <button type="button" class="btn" data-crop="ok">Zuschneiden</button>`;
       huelle.appendChild(rahmen);
@@ -3908,17 +4033,26 @@
         rahmen.style.height = `${a.h * r.height}px`;
         leiste.style.left = `${window.scrollX + Math.max(8, r.left)}px`;
         leiste.style.top = `${window.scrollY + r.bottom + 8}px`;
+        // Rechts 8 px Luft wie links – am Telefon lag die Leiste sonst an der Fensterkante an.
+        leiste.style.maxWidth = `${document.documentElement.clientWidth - Math.max(8, r.left) - 8}px`;
       };
 
-      // Ziehen: an einer Ecke wandert die Ecke, sonst der ganze Rahmen.
+      /* Ziehen: an einer Ecke wandert die Ecke, sonst der ganze Rahmen. Der Zeiger wird am Rahmen festgehalten: Bricht
+         der Browser die Geste ab (pointercancel – etwa eine Systemgeste) oder verliert der Rahmen den Zeiger, endet das
+         Ziehen und der Rahmen steht wieder wie vorher; nichts hängt am Dokument nach, auch wenn Esc mitten im Ziehen
+         schließt. Ein zweiter Finger zieht nicht mit. */
+      let zieht = false;
       const ziehen = (ev) => {
-        if (ev.button != null && ev.button !== 0) return;
+        if (zieht || (ev.button != null && ev.button !== 0)) return;
         const ecke = ev.target.dataset ? ev.target.dataset.ecke : null;
         if (!ecke && ev.target !== rahmen) return;
         ev.preventDefault();
+        zieht = true;
+        try { rahmen.setPointerCapture(ev.pointerId); } catch (e) { /* ohne Festhalten geht es auch */ }
         const r = img.getBoundingClientRect();
         const start = { mx: ev.clientX, my: ev.clientY, ...a };
         const bewegt = (e2) => {
+          if (e2.pointerId !== ev.pointerId) return;
           const dx = (e2.clientX - start.mx) / r.width;
           const dy = (e2.clientY - start.my) / r.height;
           if (!ecke) {
@@ -3942,21 +4076,52 @@
           }
           stelle();
         };
-        const fertig = () => {
-          document.removeEventListener("pointermove", bewegt);
-          document.removeEventListener("pointerup", fertig);
+        const ENDE = ["pointerup", "pointercancel", "lostpointercapture"];
+        const fertig = (e2) => {
+          if (e2.pointerId !== ev.pointerId || !zieht) return;
+          zieht = false;
+          if (e2.type !== "pointerup") { a = { x: start.x, y: start.y, b: start.b, h: start.h }; stelle(); }
+          rahmen.removeEventListener("pointermove", bewegt);
+          ENDE.forEach((n) => rahmen.removeEventListener(n, fertig));
+          try { rahmen.releasePointerCapture(ev.pointerId); } catch (e) { /* schon frei */ }
         };
-        document.addEventListener("pointermove", bewegt);
-        document.addEventListener("pointerup", fertig);
+        rahmen.addEventListener("pointermove", bewegt);
+        ENDE.forEach((n) => rahmen.addEventListener(n, fertig));
       };
       rahmen.addEventListener("pointerdown", ziehen);
 
+      /* Tastatur am Rahmen: Pfeil verschiebt um 1 % des Bildes, mit Strg (oder Alt) um 10 %; mit Umschalt wandern statt
+         des Rahmens seine rechte bzw. untere Kante – zusammen erreicht man jeden Ausschnitt. Grenzen wie beim Ziehen.
+         Was danach gilt, sagt eine Live-Region. Enter übernimmt (außer auf „Abbrechen“), Esc bricht ab. */
+      const PFEILE = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+      const runde = (v) => Math.round(v * 10000) / 10000;
+      const prozent = (v) => `${Math.round(v * 100)} %`;
+      const ansage = leiste.querySelector("[role=status]");
+      const pfeil = (e) => {
+        const [sx, sy] = PFEILE[e.key];
+        const d = e.ctrlKey || e.altKey || e.metaKey ? 0.1 : 0.01;
+        if (e.shiftKey) {
+          a.b = runde(klemm(a.b + sx * d, MIN, 1 - a.x));
+          a.h = runde(klemm(a.h + sy * d, MIN, 1 - a.y));
+        } else {
+          a.x = runde(klemm(a.x + sx * d, 0, 1 - a.b));
+          a.y = runde(klemm(a.y + sy * d, 0, 1 - a.h));
+        }
+        stelle();
+        ansage.textContent = `Ausschnitt ${prozent(a.b)} breit, ${prozent(a.h)} hoch, ${prozent(a.x)} von links, ${prozent(a.y)} von oben`;
+      };
       const taste = (e) => {
         if (e.key === "Escape") { e.preventDefault(); cropWeg(); }
-        else if (e.key === "Enter") { e.preventDefault(); uebernehmen(); }
+        else if (e.key === "Enter") {
+          if (e.target.closest && e.target.closest(".ed-crop-leiste button")) return;   // der Knopf selbst entscheidet
+          e.preventDefault(); uebernehmen();
+        } else if (PFEILE[e.key] && e.target === rahmen && !zieht) { e.preventDefault(); pfeil(e); }
       };
       function cropWeg() {
+        // Hatte der Rahmen oder seine Leiste den Fokus, geht er in den Text zurück statt ins Leere.
+        const fokusHier = huelle.contains(document.activeElement) || leiste.contains(document.activeElement);
         huelle.remove(); leiste.remove();
+        if (fokusHier && pm()) pm().focus({ preventScroll: true });
         window.removeEventListener("scroll", stelle, true);
         window.removeEventListener("resize", stelle);
         document.removeEventListener("keydown", taste, true);
@@ -3984,6 +4149,7 @@
       document.addEventListener("keydown", taste, true);
       cropZu = cropWeg;
       stelle();
+      rahmen.focus({ preventScroll: true });
     };
 
     /* Bild drehen. Wie beim Zuschneiden macht das der Server und legt eine neue Datei an; der
