@@ -50,7 +50,8 @@ def test_import_nur_oben():
     js = lies("app/static/js/wiki.js")
     zeile = js[js.index("function treeRowMenu(anchor, page)"):js.index("function wireTreeDrag()")]
     eintraege = re.findall(r'data-a="(\w+)"', zeile[:zeile.index("S.menueSchwebend")])
-    assert eintraege == ["child", "fav", "icon", "dup", "export", "del"], eintraege
+    # „Verschieben“ (move) seit Maßnahmenplan Phase 5a, B2 – tests/test_plan_p5a_wiki.py.
+    assert eintraege == ["child", "fav", "icon", "move", "dup", "export", "del"], eintraege
     assert "import" not in zeile and "darfImportieren" not in zeile
     oben = js[js.index("function baumMenu(anchor)"):js.index("function treeRowMenu(anchor, page)")]
     assert re.findall(r'data-a="(\w+)"', oben[:oben.index("S.menueSchwebend")]) == ["trash", "import"]
