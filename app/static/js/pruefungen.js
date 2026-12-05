@@ -1051,14 +1051,14 @@
       </details>
       <div class="reiter-kleben">
         <div class="su-banner hidden" id="su-banner"></div>
-        <div class="c-tabs reiter reiter-linie" role="tablist">
-          <button type="button" role="tab" data-reiter="teilnehmer">Teilnehmende<span class="reiter-zahl">${lg.tn_anzahl}</span></button>
-          <button type="button" role="tab" data-reiter="leistungen">Leistungen<span class="reiter-zahl">${lg.leistungen_anzahl}</span></button>
-          <button type="button" role="tab" data-reiter="bewertung">Bewertung</button>
-          <button type="button" role="tab" data-reiter="maengel">Mängel${lg.offene_maengel ? `<span class="reiter-zahl offen" title="offene Mängel">${lg.offene_maengel}</span>` : ""}</button>
+        <div class="c-tabs reiter reiter-linie" role="tablist" aria-label="Bereiche des Lehrgangs">
+          <button type="button" role="tab" id="reiter-teilnehmer" aria-controls="reiter-inhalt" data-reiter="teilnehmer">Teilnehmende<span class="reiter-zahl">${lg.tn_anzahl}</span></button>
+          <button type="button" role="tab" id="reiter-leistungen" aria-controls="reiter-inhalt" data-reiter="leistungen">Leistungen<span class="reiter-zahl">${lg.leistungen_anzahl}</span></button>
+          <button type="button" role="tab" id="reiter-bewertung" aria-controls="reiter-inhalt" data-reiter="bewertung">Bewertung</button>
+          <button type="button" role="tab" id="reiter-maengel" aria-controls="reiter-inhalt" data-reiter="maengel">Mängel${lg.offene_maengel ? `<span class="reiter-zahl offen" title="offene Mängel">${lg.offene_maengel}</span>` : ""}</button>
         </div>
       </div>
-      <div id="reiter-inhalt"></div>`;
+      <div id="reiter-inhalt" role="tabpanel"></div>`;
     reiterObenSetzen();
     renderReiter();
     bannerZeichnen();
@@ -1077,7 +1077,15 @@
     const lg = state.lehrgang;
     const ziel = $("#reiter-inhalt");
     if (!lg || !ziel) return;
-    $$("[data-reiter]", root).forEach((b) => b.classList.toggle("sel", b.dataset.reiter === state.reiter));
+    // Der aktive Reiter steht nicht nur in Farbe (Critique 04.12.2026, F1): aria-selected für Vorlesehilfen, und nur er
+    // liegt in der Tab-Reihenfolge – die übrigen erreicht man mit den Pfeiltasten (Tastatur im tablist, unten).
+    $$("[data-reiter]", root).forEach((b) => {
+      const an = b.dataset.reiter === state.reiter;
+      b.classList.toggle("sel", an);
+      b.setAttribute("aria-selected", String(an));
+      b.tabIndex = an ? 0 : -1;
+    });
+    ziel.setAttribute("aria-labelledby", `reiter-${state.reiter}`);
     if (state.reiter === "teilnehmer") ziel.innerHTML = teilnehmerHtml(lg);
     else if (state.reiter === "leistungen") ziel.innerHTML = leistungenHtml(lg);
     else if (state.reiter === "bewertung") { ziel.innerHTML = bewertungHtml(lg); bewertungBinden(); }
@@ -1961,10 +1969,10 @@
     if (state.bewLeistung == null || !ls.some((l) => l.id === state.bewLeistung)) state.bewLeistung = ls[0].id;
     if (state.bewTn == null || !tns.some((t) => t.id === state.bewTn)) state.bewTn = tns[0].id;
     const umschalter = `<div class="bew-umschalter">
-      <div class="c-tabs" role="tablist">
-        <button type="button" role="tab" data-act="bew-ansicht" data-a="matrix" class="${a === "matrix" ? "sel" : ""}">Matrix</button>
-        <button type="button" role="tab" data-act="bew-ansicht" data-a="leistung" class="${a === "leistung" ? "sel" : ""}">je Leistung</button>
-        <button type="button" role="tab" data-act="bew-ansicht" data-a="tn" class="${a === "tn" ? "sel" : ""}">je Teilnehmende</button>
+      <div class="c-tabs" role="tablist" aria-label="Ansicht der Bewertung">${[["matrix", "Matrix"], ["leistung", "je Leistung"], ["tn", "je Teilnehmende"]]
+        .map(([k, wort]) => `
+        <button type="button" role="tab" id="bew-ansicht-${k}" aria-controls="bew-inhalt" aria-selected="${a === k}" tabindex="${a === k ? 0 : -1}"
+          data-act="bew-ansicht" data-a="${k}" class="${a === k ? "sel" : ""}">${wort}</button>`).join("")}
       </div>
       ${a === "leistung" ? `<select id="bew-sel-leistung" aria-label="Prüfungsleistung">${ls.map((l) => `<option value="${l.id}" ${l.id === state.bewLeistung ? "selected" : ""}>${esc(l.bezeichnung)}${l.zeitansatz_sekunden != null ? ` (Soll ${fmtZeit(l.zeitansatz_sekunden)})` : ""}</option>`).join("")}</select>
         <select id="bew-sort" aria-label="Reihenfolge"><option value="name"${bewSortLesen() === "name" ? " selected" : ""}>Nach Name</option><option value="offen"${bewSortLesen() === "offen" ? " selected" : ""}>Offene zuerst</option></select>` : ""}
@@ -2019,7 +2027,7 @@
           ${zelleHtml(tn, l, { tag: "span", ohneKrit: true })}
         </button>${krit}</li>`; }).join("")}</ul>`;
     }
-    return kopf + umschalter + inhalt;
+    return `${kopf}${umschalter}<div id="bew-inhalt" role="tabpanel" aria-labelledby="bew-ansicht-${a}">${inhalt}</div>`;
   }
 
   /* Freier Kommentar zu einer Person (alle Prüfenden). Bei eingefrorenen Daten nur lesbar. */
@@ -2859,6 +2867,25 @@
 
     schrittDatei();
   }
+
+  /* Reiter und Ansichtsumschalter (role="tablist"): Pfeil links/rechts, Pos1 und Ende wählen den Nachbarn und behalten
+     den Fokus – wie die Reiter der Materialablage (Critique 04.12.2026, F1). Gewählt wird über denselben Klick wie mit
+     Maus oder Finger; der Umschalter der Bewertung wird dabei neu gezeichnet, deshalb den Fokus danach neu setzen. */
+  root.addEventListener("keydown", (e) => {
+    const tab = e.target.closest && e.target.closest('[role="tab"]');
+    const liste = tab && tab.closest('[role="tablist"]');
+    if (!liste || e.altKey || e.ctrlKey || e.metaKey) return;
+    const tabs = $$('[role="tab"]', liste);
+    const i = tabs.indexOf(tab);
+    const ziel = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (ziel === undefined) return;
+    e.preventDefault();
+    const neu = tabs[(ziel + tabs.length) % tabs.length];
+    const wahl = neu.dataset.reiter ? `[role="tab"][data-reiter="${neu.dataset.reiter}"]` : `[role="tab"][data-a="${neu.dataset.a}"]`;
+    neu.click();
+    const nachher = $(wahl, root);
+    if (nachher) nachher.focus();
+  });
 
   /* ==========================================================================================
      Klicks auf der Seite – eine Stelle für alle Knöpfe außerhalb der Dialoge

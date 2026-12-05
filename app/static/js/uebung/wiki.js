@@ -206,8 +206,25 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
     z.fassungen.push({ id: z.naechste++, page_id: p.id, title: p.title, content: p.content, format: "markdown", user_id: ICH,
                        created_at: p.updated_at, sitzung: sitzung || "" });
   }
-  // search(): jedes Wort in Titel oder Inhalt, Treffer im Titel zuerst, Ausschnitt um den ersten Treffer im Text; gesamt und
-  // alle=1 (Trefferseite, 04.12.2026) wie dort.
+  /* Klartext des Ausschnitts wie api_wiki.klartext (Befund F5 der Critique vom 04.12.2026) – gekürzt auf das, was in
+     Übungsseiten vorkommt: Titelzeile, Rauten, Listen- und Zitatmarken, ":::"-Zeilen, Trennlinien, Tabellenstriche, Bilder
+     (ganz weg), Links (ihr Text), fett, kursiv und Code. */
+  function klartext(md) {
+    const zeilen = String(md || "").split("\n");
+    const erste = zeilen.findIndex((l) => l.trim());
+    if (erste >= 0 && /^[ \t]{0,3}#[ \t]+/.test(zeilen[erste])) zeilen.splice(erste, 1);
+    return zeilen.filter((l) => !/^[ \t]{0,3}:::|^[ \t]*\|?[ \t]*:?-{3,}/.test(l))
+      .map((l) => l.replace(/^[ \t]{0,3}(?:>[ \t]?)*/, "").replace(/^#{1,6}[ \t]+/, "")
+        .replace(/^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?/, "")
+        .replace(/^[ \t]*\||\|[ \t]*$/g, "").replace(/\|/g, " "))
+      .join("\n")
+      .replace(/!\[[^\]\n]*\]\([^)\n]*\)/g, " ")
+      .replace(/\[([^\]\n]*)\]\([^)\n]*\)/g, "$1")
+      .replace(/\*\*([^*\n]+)\*\*|__([^_\n]+)__|\*([^*\n]+)\*|`([^`\n]+)`/g, (t, a, b, c, d) => a || b || c || d)
+      .replace(/\s+/g, " ").trim();
+  }
+  // search(): jedes Wort in Titel oder Inhalt, Treffer im Titel zuerst, Ausschnitt um den ersten Treffer im Klartext;
+  // gesamt und alle=1 (Trefferseite, 04.12.2026) wie dort.
   function suche(z, q, alle) {
     const begriff = String(q || "").trim();
     if (begriff.length < 2) return { results: [] };
@@ -217,7 +234,7 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
     const treffer = lebende(z).filter((p) => terms.every((t) => klein(p.title).includes(klein(t)) || klein(p.content).includes(klein(t))))
       .sort((a, b) => imTitel(b) - imTitel(a) || String(b.updated_at).localeCompare(String(a.updated_at)) || a.title.localeCompare(b.title, "de"));
     const results = treffer.map((p) => {
-      const text = String(p.content || "").replace(/\s+/g, " ").trim();
+      const text = klartext(p.content);
       const stellen = terms.map((t) => klein(text).indexOf(klein(t))).filter((i) => i >= 0);
       let snippet = "";
       if (stellen.length) {

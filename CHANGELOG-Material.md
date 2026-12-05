@@ -15021,3 +15021,37 @@ Alle Module; kein Schema. Freigabe des Nutzers 04.12.2026 („Weiter“: Rückfr
 
 **Tests**: neu `tests/test_plan_p5_polish.py`; angepasst `tests/test_material_textbreite.py` (`REGEL_TEXT` mit
 `var(--zeilenbreite)`, keine 100ch-Regel mehr).
+
+## Barrierefreiheit: Maßnahmenplan Phase 5a (Neubewertung 05.12.2026)
+
+Strömipedia und Riegenkarten; kein Schema. Freigabe des Nutzers 05.12.2026 („Phase 5a starten“). B1/B8 (gzip und HSTS)
+richtet der Nutzer selbst im Proxy ein.
+
+- **Strömipedia, Seiten ohne Ziehen verschieben (B2):** Im „⋯“ der Baumzeile und im Seitenmenü steht „Verschieben“ –
+  überall dort, wo die Seite auch ziehbar ist (`can_delete`). Der Dialog „Seite „X“ verschieben“ fragt „Einsortieren
+  unter“ (dieselbe Auswahl wie beim ZIP-Import, jetzt gemeinsam `zielOptionen`) und „Position“ („An den Anfang“,
+  „Nach „…““, „Ans Ende“; vorgewählt die heutige Lage). Ausgegraut ist, was beim Ziehen auch nicht ginge: die Seite
+  selbst und ihre Unterseiten, Abschnitte ohne Anlegerecht und Stellen, an denen Seiten anderer mitwandern müssten
+  (mit Satz darunter). Der Dialog rechnet über dieselbe `ablagePlan` wie das Ziehen und schickt dieselbe Anfrage
+  (`PUT /api/wiki/reorder`), der Server entscheidet unverändert. Danach steht der Fokus auf der Zeile im Baum bzw. auf
+  „⋯“ der Seite. In der Übung antwortet er „In der Übung nicht verfügbar.“
+- **Strömipedia, Zuschneiden (B2):** Der Bildausschnitt nimmt den Fokus; Pfeiltasten verschieben ihn um 1 % (mit Strg
+  10 %), Umschalt + Pfeil ändert die Größe, eine Live-Region sagt den Ausschnitt an. Die Ecken haben unsichtbare
+  Trefferflächen von 24 px (Maus) bzw. 44 px (Finger), der Griff bleibt 16 px. Ziehen hält den Zeiger am Rahmen fest;
+  `pointercancel` setzt den Rahmen auf den Stand vor dem Zug zurück. Mit behoben: Enter auf „Abbrechen“ schnitt zu;
+  die Knöpfe der Zuschneide-Leiste waren am Finger 36 statt 44 px hoch, die Leiste lag am Telefon an der rechten Kante.
+- **Strömipedia, Suchausschnitte als Klartext (F5):** Vorschläge, Trefferseite, Lesemodus und Übung zeigen den lesbaren
+  Text statt Markdown (vorher etwa „# Bewertung Im Reiter \*\*Bewertung\*\* …“ oder Bildadressen). Neu
+  `api_wiki.klartext` (ersetzt `plain_text`): Titelzeile, Rauten, Bilder (die Bildunterschrift bleibt), Linkziele,
+  Auszeichnungen, `:::`-Marken, Listen- und Zitatzeichen, HTML weg; Tabellenzellen mit „ · “ getrennt. Der Alt-Text
+  fällt weg, außer das Suchwort steht nur dort. Der Ausschnitt rückt an die nächste Wortgrenze; steht das Wort nur in
+  Titel, Adresse oder Markdown-Zeichen, zeigt er den Anfang der Seite. Treffer, Rangfolge und Zahlen unverändert; die
+  interne Suche rechnet Ausschnitte erst für die Treffer, die hinausgehen.
+- **Riegenkarten, Reiter mit Auswahlzustand (F1):** Die Reiter des Lehrgangs (Teilnehmende, Leistungen, Bewertung,
+  Mängel) und der Umschalter der Bewertung (Matrix, je Leistung, je Teilnehmende) tragen `aria-selected` und zeigen per
+  `aria-controls` auf ihr `tabpanel`; nur der aktive liegt in der Tab-Reihenfolge, Pfeil links/rechts, Pos1 und Ende
+  wählen den Nachbarn (mit Umlauf) – wie die Reiter der Materialablage. Vorher stand der aktive Reiter nur in Farbe.
+
+**Tests**: neu `tests/test_plan_p5a_wiki.py`, `tests/test_plan_p5a_suche.py`, `tests/test_plan_p5a_reiter.py`;
+angepasst `tests/test_wiki_seitenbaum.py` (Zeilenmenü mit „Verschieben“), `tests/test_wiki_import.py` (Auswahl über
+`zielOptionen`).
