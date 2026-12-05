@@ -1808,6 +1808,8 @@ python tests/test_plan_p4_rest.py           # Plan Phase 4, Paket I: Zeichen je 
 python tests/test_plan_p5_polish.py         # Plan, Feinschliff: Duplizieren mit Titelzeile „# X (Kopie)“, Medien der Riegenkarten
                                              # „Bild n von m“, Zeichen je Zeile der Materialablage vorher/nachher, „alle auswählen“
                                              # und „Sortieren nach“ in einer Zeile (360 Touch), Leiste der Führung, Übungstext (Chromium)
+python tests/test_plan_p5a_reiter.py        # Plan Phase 5a, F1: Reiter und Ansichtsumschalter der Riegenkarten mit aria-selected,
+                                             # aria-controls/tabpanel, ein Tab-Stopp, Pfeile/Pos1/Ende mit Umlauf (Chromium, Tastatur)
 python tests/test_material_untergruppen.py   # Untergruppen (Schema 39): Normalisierung und Reihenfolge-Regel, Schnittstelle, neue Version,
                                              # Kopie, Journal, Export/Import rund (auch alte Datei ohne Feld), Prüfung, Berichtigung, PDF,
                                              # festgeschriebenes Protokoll unverändert, Trigger, Migration frisch und 38 → 39 mit Altbestand;
