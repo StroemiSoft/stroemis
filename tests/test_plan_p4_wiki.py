@@ -363,7 +363,9 @@ def inhalt_f13(s, p, lesemodus=False):
 def tabellen_a12(s, p):
     """A12 am Telefon: die breite Tabelle rollt mit Randhinweis (rechts, nach dem Rollen links, am Ende keiner rechts),
     ihre Wörter bleiben ganz; die schmale passt, weil ihr langes Wort umbricht – „Erklärung“ bricht nicht."""
-    oeffnen(s, f"/stroemipedia/{p['lang']['slug']}", "document.querySelectorAll('.tabelle-rand').length === 2")
+    # Der Randhinweis kommt aus dem ResizeObserver nach dem ersten Layout (Plan Phase 5b, B4) – darauf warten.
+    oeffnen(s, f"/stroemipedia/{p['lang']['slug']}", "document.querySelectorAll('.tabelle-rand').length === 2"
+                                                      " && document.querySelector('.tabelle-rand.mehr-rechts')")
     t = json.loads(s.js("""JSON.stringify([...document.querySelectorAll('.tabelle-rand')].map((r) => {
       const b = r.querySelector('.table-scroll');
       return { cls: r.className, sw: b.scrollWidth, cw: b.clientWidth, randW: r.getBoundingClientRect().width,

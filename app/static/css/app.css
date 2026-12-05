@@ -946,7 +946,9 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
   text-decoration: none; border-radius: var(--radius); font-size: var(--fs-mittel);
   border-left: 3px solid transparent;    /* Platz für die rote Kante des aktiven Eintrags */
 }
-.tree .baum-titel { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* position: relative: Die Vorlesetexte im Titel („(Entwurf)“, „(über „…“ freigegeben)“, .nur-vorlesen) liegen absolut;
+   ohne Bezug hier standen sie hinter dem gekürzten Titel außerhalb der Zeile, und die Leiste rollte seitwärts (Audit B9). */
+.tree .baum-titel { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; position: relative; }
 .tree > ul > li > .row > a { font-weight: 600; color: var(--schwarz); }
 @media (hover: hover) and (pointer: fine) { .tree a:hover { background: var(--weiss); } }
 .tree a.active { background: var(--weiss); border-left: 3px solid var(--rot); font-weight: 600; }

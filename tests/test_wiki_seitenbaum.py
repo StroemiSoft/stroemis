@@ -104,7 +104,8 @@ def test_css_regeln():
         "  border-left: 1px solid var(--linie); }",
         ".tree > ul > li + li { margin-top: 6px; }",
         ".tree > ul > li > .row > a { font-weight: 600; color: var(--schwarz); }",
-        ".tree .baum-titel { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }",
+        # position: relative seit Plan Phase 5b (B9): Bezug der Vorlesetexte im gekürzten Titel.
+        ".tree .baum-titel { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; position: relative; }",
         ".tree a.active { background: var(--weiss); border-left: 3px solid var(--rot); font-weight: 600; }",
         "width: var(--baum-spalte); height: 28px;",
         "width: 14px; height: 14px; display: block; pointer-events: none; transition: transform .15s;",
