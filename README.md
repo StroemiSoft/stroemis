@@ -278,6 +278,13 @@ aktuellen Stempel darf der Browser die Datei ein Jahr behalten (`Cache-Control: 
 und fragt bei einem Seitenwechsel nicht mehr nach. Ändert ein Deploy eine Datei, ändert sich ihre Adresse. Ohne oder mit
 einem anderen Stempel bleibt es beim Nachfragen (`no-cache`). Der Proxy darf diese Kopfzeilen nicht überschreiben.
 
+**Nur über HTTPS (HSTS)** (Audit vom 04.12.2026, B8): Die Anwendung setzt `Strict-Transport-Security` nicht selbst –
+das macht der Proxy, der auch das Zertifikat hält. Caddy: `header Strict-Transport-Security "max-age=31536000"` im
+Block oben. Nginx Proxy Manager: beim Proxy-Host unter „SSL“ „HSTS Enabled“ an, „HSTS Subdomains“ aus (dev.strömis.de
+und andere Unterdomains nicht mitziehen); in nginx/OpenResty sonst
+`add_header Strict-Transport-Security "max-age=31536000" always;`. Prüfen:
+`curl -sI https://xn--strmis-yxa.de/ | grep -i strict-transport` muss die Zeile zeigen.
+
 **Ladegewicht** (Audit vom 04.12.2026, Phase 1 des Maßnahmenplans): Das Abbild `python:3.12-slim` bringt keine
 `mime.types` mit – `.webp`, `.woff2`, `.m4a`, `.docx` und einige Endungen mehr gingen deshalb als
 `application/octet-stream` hinaus. `app/statisch.py` (`MEDIENTYPEN`) trägt sie beim Start nach, für `/static/` und
