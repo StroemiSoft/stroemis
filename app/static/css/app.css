@@ -1543,6 +1543,23 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
 .ed-crop-ecke.ecke-ro { right: -1px; top: -1px; cursor: nesw-resize; }
 .ed-crop-ecke.ecke-lu { left: -1px; bottom: -1px; cursor: nesw-resize; }
 .ed-crop-ecke.ecke-ru { right: -1px; bottom: -1px; cursor: nwse-resize; }
+/* Trefferfläche der Ecken größer als der Griff (Audit 04.12.2026, B2): unsichtbar, vom Rahmeneck nach innen – nach
+   außen schnitte die Hülle sie ab. Mit der Maus 24 px, am Finger 44 px; der Griff selbst bleibt 16 px. */
+.ed-crop-ecke::before { content: ""; position: absolute; width: 24px; height: 24px; }
+.ed-crop-ecke.ecke-lo::before { left: -1px; top: -1px; }
+.ed-crop-ecke.ecke-ro::before { right: -1px; top: -1px; }
+.ed-crop-ecke.ecke-lu::before { left: -1px; bottom: -1px; }
+.ed-crop-ecke.ecke-ru::before { right: -1px; bottom: -1px; }
+/* Die Leiste hängt am Dokument, nicht in main – die allgemeine 44-px-Regel für Knöpfe (Fingerbedienung) greift dort nicht. */
+@media (pointer: coarse) {
+  .ed-crop-ecke::before { width: 44px; height: 44px; }
+  .ed-crop-leiste .btn { min-height: 44px; }
+}
+/* Fokus am Rahmen nach innen: Außen schnitte die Hülle den Ring ab, solange der Rahmen am Bildrand steht. */
+.ed-crop-rahmen:focus-visible {
+  outline: 2px solid var(--anthrazit); outline-offset: -2px;
+  box-shadow: inset 0 0 0 5px var(--fokus-hof), 0 0 0 9999px var(--abdunkeln);
+}
 .ed-crop-leiste {
   position: absolute; z-index: 1301; display: flex; align-items: center; gap: 10px;
   padding: 8px 10px; background: var(--weiss); border: 1px solid var(--linie);
