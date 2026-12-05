@@ -1,5 +1,6 @@
 """Wiki: hierarchische Seiten als Markdown, Versionen, Bearbeitungsfreigaben, Kommentare
 und öffentliche Freigabe."""
+import html
 import io
 import os
 import re
@@ -55,10 +56,6 @@ def unique_slug(title, exclude_id=None):
             return slug
         slug = f"{base}-{n}"
         n += 1
-
-
-def plain_text(content):
-    return re.sub(r"\s+", " ", content or "").strip()
 
 
 # --- Rechte ------------------------------------------------------------------
@@ -679,16 +676,187 @@ def _suchbegriffe(q):
     return [t for t in re.split(r"\s+", q) if t][:6]
 
 
-def _ausschnitt(content, terms):
-    """Kurzer Textausschnitt für Vorschläge und Trefferseite: um den ersten Suchbegriff, der im Text steht – steht er nur
-    im Titel, der Anfang des Texts (bis zum 04.12.2026 blieb der Ausschnitt dann in der Suche des Lesemodus leer)."""
-    text = plain_text(content)
+# --- Klartext für die Ausschnitte der Suche ----------------------------------------------------------------------------
+# Befund F5 der Critique vom 04.12.2026: Die Ausschnitte zeigten Markdown-Rohtext – „![Alt](/media/wiki/….jpg)“,
+# „# Titel“, „**fett**“, Tabellenstriche, „:::“-Marken. klartext() macht aus dem Seiteninhalt den Text, den der Leser im
+# Artikel sieht, nach der Schreibweise, die markdown.js liest und der Editor schreibt. Kein Markdown-Parser: Regeln je
+# Zeile und je Auszeichnung, vorkompiliert; was keine Regel trifft, bleibt als Text stehen.
+_KT_SCHUTZ_RE = re.compile("\ue000(\\d+)\ue001")
+_KT_CODE_RE = re.compile(r"(`{1,20})(?!`)([^\n]{1,1000}?)(?<!`)\1(?!`)")
+_KT_ESCAPE_RE = re.compile(r"\\([!-/:-@\[-`{-~])")
+_KT_MARKE_RE = re.compile(r"^[ \t]{0,3}:::[ \t]*([A-Za-z]*)(.*)$")
+_KT_SPALTEN_RE = re.compile(r"^[ \t]*\|\|\|[ \t]*$")
+_KT_LINIE_RE = re.compile(r"^[ \t]{0,3}([-*_=])(?:[ \t]*\1){2,}[ \t]*$")          # ---, ***, Setext-Unterstrich ===
+_KT_TRENNZEILE_RE = re.compile(r"^[ \t]*\|?(?:[ \t]*:?-+:?[ \t]*\|)+(?:[ \t]*:?-+:?[ \t]*)?$")
+_KT_VERWEISZIEL_RE = re.compile(r"^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*\S")
+_KT_TITEL_RE = re.compile(r"^[ \t]{0,3}#[ \t]+")
+_KT_ZITAT_RE = re.compile(r"^[ \t]{0,3}(?:>[ \t]?)+")
+_KT_HINWEIS_RE = re.compile(r"^\[![A-Za-z]+\][+-]?[ \t]*")                          # „> [!NOTE]“ aus fremden Exporten
+_KT_UEBERSCHRIFT_RE = re.compile(r"^[ \t]{0,3}#{1,6}(?:[ \t]+|$)")
+_KT_RAUTEN_RE = re.compile(r"[ \t]+#+[ \t]*$")
+_KT_LISTE_RE = re.compile(r"^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?")
+_KT_ZELLMARKE_RE = re.compile(r"^[ \t]*@(?:cols|rows)=\d+:")                      # verbundene Zellen
+_KT_AUTOLINK_RE = re.compile(r"<((?:https?|ftp|mailto):[^\s<>]*)>", re.IGNORECASE)
+# Ziel eines Links oder Bildes: Adresse (auch in <…> oder mit einem Klammerpaar darin), dahinter ein Titel.
+_KT_ZIEL = r"\(\s*(?:<[^>\n]*>|[^()\s]*(?:\([^()\s]*\)[^()\s]*)*)(?:\s+(?:\"([^\"\n]*)\"|'([^'\n]*)'))?\s*\)"
+_KT_BILD_RE = re.compile(r"!\[([^\]\n]{0,500})\]" + _KT_ZIEL)
+_KT_LINK_RE = re.compile(r"\[([^\]\n]{0,500})\](?:" + _KT_ZIEL + r"|\[[^\]\n]{0,500}\])")
+_KT_INLINE_CALLOUT_RE = re.compile(r":::[ \t]*(\w{1,20})[ \t]+([^\n]{0,500}?)[ \t]*:::")
+_KT_TAG_RE = re.compile(r"</?([A-Za-z][A-Za-z0-9-]*)(?:\s[^<>]*)?/?>")
+_KT_BLOCKTAGS = {"br", "p", "div", "li", "ul", "ol", "td", "th", "tr", "table", "details", "summary", "hr",
+                 "blockquote", "figure", "figcaption", "h1", "h2", "h3", "h4", "h5", "h6", "pre"}
+_KT_FARBE_RE = re.compile(r"\{\{(?:rot|blau|gruen|grau|gelb):([^}\n]{1,200})\}\}")
+_KT_STATUS_RE = re.compile(r"\{status:([^}\n]{1,40})\}")
+# Auszeichnungen wie im Renderer (markdown.js, MARKS): Inhalt ohne weitere Auszeichnung, ohne Leerraum am Rand.
+# Spannen, die bis zum Zeilenende suchen könnten, sind begrenzt (500 Zeichen) – sonst kostete eine Zeile voller
+# öffnender Zeichen ohne Gegenstück („**“, „[“) quadratisch viel Zeit, und das bei jedem Tastendruck in der Suche.
+_KT_INHALT = r"([^\s=+~^*_`\[\]\n](?:[^=+~^*_`\[\]\n]*[^\s=+~^*_`\[\]\n])?)"
+_KT_AUSZEICHNUNG_RE = [
+    re.compile(r"\*\*(?=\S)([^\n]{1,500}?)(?<=\S)\*\*"),
+    re.compile(r"(?<!\w)__(?=\S)([^\n]{1,500}?)(?<=\S)__(?!\w)"),
+    re.compile(r"~~(?=\S)([^\n]{1,500}?)(?<=\S)~~"),
+    re.compile(r"\+\+" + _KT_INHALT + r"\+\+"),
+    re.compile(r"==" + _KT_INHALT + r"=="),
+    re.compile(r"\*(?=\S)([^\n*]+?)(?<=\S)\*"),
+    re.compile(r"(?<!\w)_(?=\S)([^\n_]+?)(?<=\S)_(?!\w)"),
+    re.compile(r"\^([^\s=+~^*_`\[\]\n]+)\^"),
+    re.compile(r"(?<!~)~([^\s=+~^*_`\[\]\n]+)~(?!~)"),
+]
+_KT_CALLOUTS = {"info", "warning", "success", "danger", "note", "tip"}           # wie CALLOUTS in markdown.js
+
+
+def _ohne_kommentare(text):
+    """HTML-Kommentare entfernen – mit find statt Regex, damit viele „<!--“ ohne Ende nicht quadratisch kosten."""
+    if "<!--" not in text:
+        return text
+    teile, i = [], 0
+    while True:
+        a = text.find("<!--", i)
+        e = text.find("-->", a + 4) if a >= 0 else -1
+        if a < 0 or e < 0:
+            teile.append(text[i:])
+            return " ".join(teile)
+        teile.append(text[i:a])
+        i = e + 3
+
+
+def klartext(content, bildtext=False):
+    """Der lesbare Text eines Seiteninhalts für die Ausschnitte der Suche. Weg fallen die Titelzeile (eine „# …“ als erste
+    Zeile – der Treffer nennt den Titel schon), Überschriftenrauten, Zitat- und Listenmarken samt Kästchen, Tabellenstriche
+    und Trennzeilen (Zellen und Zeilen trennt „ · “), Trennlinien, alle „:::“-Marken (Callouts samt Emoji und Farbe, Spalten mit „|||“, Inhaltsverzeichnis,
+    Unterseiten, Seitenumbruch, Ausrichtung – vom Klappbox-Titel bleibt der Text), Auszeichnungen (** __ * _ ~~ ++ == ^ ~,
+    Code, Farbe {{rot:…}}, Status {status:…} – der Text bleibt), HTML-Tags und -Kommentare, Verweisziele. Links werden zu
+    ihrem Text, Bilder fallen ganz weg (die Bildunterschrift aus dem Titel bleibt, sie steht auch im Artikel) – mit
+    bildtext=True steht ihr Alt-Text an ihrer Stelle. Codeblöcke bleiben Wort für Wort, nur ohne Zaun; ein mit „\\“
+    geschütztes Zeichen bleibt als Zeichen. Leerraum wird zu einem Leerzeichen."""
+    schutz = []
+
+    def schuetzen(text):
+        schutz.append(text)
+        return f"\ue000{len(schutz) - 1}\ue001"
+
+    zeilen, zaun, erste, tabelle = [], None, True, False
+    for z in re.sub("[\ue000\ue001\r]", "", content or "").split("\n"):
+        m = _ZAUN_RE.match(z)
+        if zaun:
+            if m and m.group(1)[0] == zaun[0] and len(m.group(1)) >= len(zaun) and not z.strip()[len(m.group(1)):].strip():
+                zaun = None
+            else:
+                zeilen.append(schuetzen(z))
+            continue
+        if m:
+            zaun = m.group(1)
+            continue
+        if erste and z.strip():
+            erste = False
+            if _KT_TITEL_RE.match(z):
+                continue
+        z = _KT_CODE_RE.sub(lambda c: schuetzen(c.group(2).strip().replace("\\|", "|")), z)
+        z = _KT_ESCAPE_RE.sub(lambda e: schuetzen(e.group(1)), z)
+        marke = _KT_MARKE_RE.match(z)
+        if marke:
+            name, rest = marke.group(1).lower(), marke.group(2).strip()
+            if name in _KT_CALLOUTS and rest.endswith(":::") and len(rest) > 3:
+                z = rest[:-3]                                     # einzeiliger Callout: „:::info Text :::“
+            elif name == "accordion":
+                z = rest                                          # Rauten eines Titels fallen unten mit weg
+            else:
+                continue
+        if (_KT_SPALTEN_RE.match(z) or _KT_LINIE_RE.match(z) or _KT_TRENNZEILE_RE.match(z)
+                or _KT_VERWEISZIEL_RE.match(z)):
+            continue
+        z = _KT_ZITAT_RE.sub("", z)
+        z = _KT_HINWEIS_RE.sub("", z)
+        if _KT_UEBERSCHRIFT_RE.match(z):
+            z = _KT_RAUTEN_RE.sub("", _KT_UEBERSCHRIFT_RE.sub("", z))
+        z = _KT_LISTE_RE.sub("", z)
+        if z.lstrip().startswith("|"):
+            zellen = [_KT_ZELLMARKE_RE.sub("", c).strip() for c in z.strip().strip("|").split("|")]
+            z = ("· " if tabelle else "") + " · ".join(c for c in zellen if c)
+            tabelle = True                                        # die nächste Zeile derselben Tabelle schließt mit „·“ an
+        else:
+            tabelle = False
+        zeilen.append(z.rstrip("\\"))                             # „\“ am Zeilenende: harter Umbruch
+
+    text = _ohne_kommentare("\n".join(zeilen))
+    text = _KT_AUTOLINK_RE.sub(r"\1", text)
+
+    def bild(m):
+        unterschrift = m.group(2) or m.group(3) or ""
+        return " ".join(t for t in ((m.group(1) if bildtext else ""), unterschrift) if t) or " "
+    text = _KT_BILD_RE.sub(bild, text)
+    text = _KT_LINK_RE.sub(r"\1", text)
+    text = _KT_INLINE_CALLOUT_RE.sub(lambda m: m.group(2) if m.group(1).lower() in _KT_CALLOUTS else m.group(0), text)
+    text = _KT_TAG_RE.sub(lambda m: " " if m.group(1).lower() in _KT_BLOCKTAGS else "", text)
+    text = _KT_FARBE_RE.sub(r"\1", text)
+    text = _KT_STATUS_RE.sub(r"\1", text)
+    for muster in _KT_AUSZEICHNUNG_RE:
+        text = muster.sub(r"\1", text)
+    text = html.unescape(text)
+    text = _KT_SCHUTZ_RE.sub(lambda m: schutz[int(m.group(1))] if int(m.group(1)) < len(schutz) else "", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+# Länge eines Ausschnitts: bis zu 60 Zeichen vor dem Suchbegriff, 140 ab ihm – ohne Treffer im Text die ersten 160. Damit
+# er nicht mitten im Wort anfängt oder aufhört, rückt er bis zu 20 Zeichen an die nächste Wortgrenze.
+AUSSCHNITT_VOR, AUSSCHNITT_AB, AUSSCHNITT_ANFANG, AUSSCHNITT_SPIEL = 60, 140, 160, 20
+# Mehr vom Inhalt liest der Ausschnitt nicht: Die Anleitungsartikel haben wenige zehntausend Zeichen; die Grenze hält eine
+# übergroße Seite davon ab, jede Suche auszubremsen, die sie trifft (steht das Wort erst dahinter: der Anfang).
+AUSSCHNITT_LESEN = 200_000
+
+
+def _fundstelle(text, terms):
     low = text.lower()
-    hit = min([i for i in (low.find(t.lower()) for t in terms) if i >= 0], default=-1)
-    if hit >= 0:
-        start = max(0, hit - 60)
-        return ("…" if start else "") + text[start:hit + 140] + ("…" if len(text) > hit + 140 else "")
-    return text[:160] + ("…" if len(text) > 160 else "")
+    return min([i for i in (low.find(t.lower()) for t in terms) if i >= 0], default=-1)
+
+
+def _ausschnitt(content, terms):
+    """Kurzer Textausschnitt für Vorschläge und Trefferseite, aus dem Klartext (klartext): um den ersten Suchbegriff, der
+    im Text steht. Steht er nur im Alt-Text eines Bildes, zählt dieser mit – sonst wäre nicht zu sehen, warum die Seite
+    trifft. Steht er nur im Titel oder in einer Adresse (Bild, Link), der Anfang des Texts (bis zum 04.12.2026 blieb der
+    Ausschnitt dann in der Suche des Lesemodus leer). Gelesen werden höchstens AUSSCHNITT_LESEN Zeichen."""
+    content = (content or "")[:AUSSCHNITT_LESEN]
+    text = klartext(content)
+    hit = _fundstelle(text, terms)
+    if hit < 0 and "![" in content:
+        mit_alt = klartext(content, bildtext=True)
+        if _fundstelle(mit_alt, terms) >= 0:
+            text = mit_alt
+            hit = _fundstelle(text, terms)
+    if hit < 0:
+        start, ende, mindestens = 0, AUSSCHNITT_ANFANG, 0
+    else:
+        start, ende = max(0, hit - AUSSCHNITT_VOR), hit + AUSSCHNITT_AB
+        mindestens = hit + max(len(t) for t in terms)
+        if start and text[start - 1] != " ":
+            leer = text.find(" ", start, min(hit, start + AUSSCHNITT_SPIEL))
+            if leer >= 0:
+                start = leer + 1
+    if ende < len(text) and text[ende] != " ":
+        leer = text.rfind(" ", max(mindestens, ende - AUSSCHNITT_SPIEL), ende)
+        if leer >= 0:
+            ende = leer
+    return ("…" if start else "") + text[start:ende].strip() + ("…" if len(text) > ende else "")
 
 
 @bp.get("/search")
@@ -713,11 +881,14 @@ def search():
         f"WHERE deleted_at IS NULL AND {where} "
         f"ORDER BY ({order}) DESC, updated_at DESC, title COLLATE NOCASE LIMIT {SUCHE_KANDIDATEN}", args)
 
-    results = [{"id": r["id"], "title": r["title"], "slug": r["slug"], "snippet": _ausschnitt(r["content"], terms),
-                "terms": terms} for r in rows]
-    # Erst die Rechte, dann die Grenze: Sonst verdrängten beschränkte Treffer die sichtbaren.
+    results = [{"id": r["id"], "title": r["title"], "slug": r["slug"], "terms": terms} for r in rows]
+    # Erst die Rechte, dann die Grenze: Sonst verdrängten beschränkte Treffer die sichtbaren. Den Ausschnitt bekommen nur
+    # die Treffer, die hinausgehen – der Klartext kostet je Seite einen Lauf über den ganzen Inhalt.
     lesbar = readable(results)
     grenze = SUCHE_SEITE if request.args.get("alle") == "1" else SUCHE_VORSCHLAEGE
+    inhalt = {r["id"]: r["content"] for r in rows}
+    for r in lesbar[:grenze]:
+        r["snippet"] = _ausschnitt(inhalt[r["id"]], terms)
     return jsonify(results=lesbar[:grenze], terms=terms, gesamt=len(lesbar), mehr=len(rows) >= SUCHE_KANDIDATEN)
 
 
