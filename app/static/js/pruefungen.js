@@ -173,6 +173,12 @@
     const a = String((tn && tn.bild_gross) || "");
     return a.startsWith("/media/pruefung/avatar-gross/") ? a : bildAdresse(tn);
   };
+  // Ein Bild ohne große Fassung (hochgeladen vor dem 04.12.2026) gibt es nur als 256-px-Quadrat – groß wäre es pixelig.
+  const bildNurKlein = (tn) => Boolean(bildAdresse(tn)) && !String((tn && tn.bild_gross) || "").startsWith("/media/pruefung/avatar-gross/");
+  const BILD_NUR_KLEIN = "Nur klein gespeichert (vor dem 04.12.2026 hochgeladen). Noch einmal hochgeladen, ist es auch groß scharf.";
+  const tnBildHilfe = (tn) => (!tn.id ? "Ein Profilbild lässt sich hinzufügen, sobald die Person angelegt ist."
+    : bildNurKlein(tn) ? BILD_NUR_KLEIN
+      : "Erscheint rund vor dem Namen in Listen und Matrix und groß unter „je TN“; antippen zeigt das ganze Bild.");
   /* Der runde Kreis vor dem Namen: Profilbild oder Initialen (28 px; im TN-Dialog und unter „je TN“ groß – dann aus
      der großen Fassung, damit es scharf bleibt). */
   function tnBildHtml(tn, klasse) {
@@ -189,10 +195,13 @@
     const a = tn ? bildGrossAdresse(tn) : "";
     if (!a) return;
     state.lb = null;
-    lbBody.innerHTML = `<div class="lb-img lb-profil"><img src="${esc(a)}" alt="${esc(tnName(tn))}"></div>
+    // Nur das kleine Bild: in seiner eigenen Größe statt auf 720 px aufgeblasen, dazu der Grund.
+    const klein = bildNurKlein(tn);
+    lbBody.innerHTML = `<div class="lb-img lb-profil${klein ? " klein" : ""}"><img src="${esc(a)}" alt="${esc(tnName(tn))}"></div>
       <div class="lb-side">${S.schliessenKnopf('id="lb-close"', "close")}
         <h2>${tnNameHtml(tn)}</h2>
-        <div class="lb-meta">${esc(tn.gliederung || "")}${tn.geburtsdatum ? `${tn.gliederung ? "<br>" : ""}geb. ${esc(fmtTag(tn.geburtsdatum))}` : ""}</div></div>`;
+        <div class="lb-meta">${esc(tn.gliederung || "")}${tn.geburtsdatum ? `${tn.gliederung ? "<br>" : ""}geb. ${esc(fmtTag(tn.geburtsdatum))}` : ""}</div>
+        ${klein ? `<p class="help lb-hinweis">${esc(BILD_NUR_KLEIN)}</p>` : ""}</div>`;
     $("#lb-close").onclick = () => lb.close();
     if (!lb.open) { lb.showModal(); S.dialogVerlauf(lb); }
   }
@@ -1216,24 +1225,11 @@
       <div class="dlg-actions"><button class="btn secondary" data-close type="button">Schließen</button></div>`);
   }
 
-  /* Ein Foto vom Telefon hat schnell zehn Megabyte – für einen Kreis von 256 Pixeln. Der Browser
-     rechnet es vorher herunter (wie beim Profilbild der Nutzer); geht das nicht (HEIC, den dieser
-     Browser nicht kennt), wandert die Datei unverändert los und der Server verkleinert. */
-  async function bildKleinRechnen(f) {
-    if (!window.createImageBitmap || !window.HTMLCanvasElement) return f;
-    try {
-      const bild = await createImageBitmap(f, { imageOrientation: "from-image" });
-      const faktor = 1024 / Math.max(bild.width, bild.height);
-      if (faktor >= 1) { bild.close(); return f; }
-      const c = document.createElement("canvas");
-      c.width = Math.max(1, Math.round(bild.width * faktor));
-      c.height = Math.max(1, Math.round(bild.height * faktor));
-      c.getContext("2d").drawImage(bild, 0, 0, c.width, c.height);
-      bild.close();
-      const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.9));
-      return blob && blob.size < f.size ? new File([blob], "profilbild.jpg", { type: "image/jpeg" }) : f;
-    } catch (e) { return f; }
-  }
+  /* Ein Foto vom Telefon hat schnell zehn Megabyte. Der Browser rechnet es vorher auf die große Fassung herunter
+     (längste Kante BILD_GROSS_KANTE = images.AVATAR_GROSS; S.bildVerkleinern, sauber in Stufen); geht das nicht (HEIC,
+     den dieser Browser nicht kennt), wandert die Datei unverändert los und der Server verkleinert. */
+  const BILD_GROSS_KANTE = 1600;
+  const bildKleinRechnen = (f) => S.bildVerkleinern(f, BILD_GROSS_KANTE, "profilbild.jpg");
 
   /* Der Server antwortet auf Bild, Kommentar und Ergebnis mit dem ganzen TN – der ersetzt den
      alten Stand im geladenen Lehrgang, ohne dass alles neu geholt werden muss. */
@@ -1256,7 +1252,7 @@
       <div class="tn-bild-zeile">
         ${tnBildHtml(tn, "gross")}
         <div class="pb-text">
-          <p class="help">${neu ? "Ein Profilbild lässt sich hinzufügen, sobald die Person angelegt ist." : "Quadratisch zugeschnitten, 256 Pixel. Es erscheint vor dem Namen in Listen und Matrix."}</p>
+          <p class="help" id="tn-pb-hilfe">${esc(tnBildHilfe(tn))}</p>
           <div class="btn-row"><button type="button" class="btn secondary small" id="tn-pb-waehlen" ${neu ? "disabled" : ""}>Bild wählen</button>
             <button type="button" class="btn secondary small${bildAdresse(tn) ? "" : " hidden"}" id="tn-pb-weg">Entfernen</button></div>
           <input type="file" id="tn-pb-datei" class="hidden" accept="image/*,.heic,.heif">
@@ -1284,6 +1280,7 @@
           const kreis = $(".tn-bild", body);
           if (kreis) kreis.outerHTML = tnBildHtml(tnNeu, "gross");
           pbWeg.classList.toggle("hidden", !bildAdresse(tnNeu));
+          $("#tn-pb-hilfe", body).textContent = tnBildHilfe(tnNeu);
         };
         pbWaehlen.onclick = () => { if (!neu) pbDatei.click(); };
         pbDatei.onchange = async () => {

@@ -1155,6 +1155,48 @@ window.S = (function () {
      außerhalb der Übung kommt die Adresse unverändert zurück, ebenso fremde Adressen und Seiten anderer Module. Seiten
      ohne Übungszweig (nicht in STROEMIS.einfuehrung.seiten: Meine PSA, Echtheit prüfen, Bericht …) bekommen keine
      Kennung – den Wechsel dorthin hält einfuehrung.js an („In der Übung nicht verfügbar.“), der Server sperrt ihn auch. */
+  /* Ein Foto vor dem Hochladen verkleinern (Profilbilder; „Die TN Bilder sind sehr pixelig“, 05.12.2026). Ein einziges
+     drawImage auf ein Viertel rechnet der Browser mit der Glättung „low“ – praktisch nächster Nachbar: Haare, Stoff und
+     Kanten werden zu Treppen und Moiré (gemessen in Chromium: 8 dB Abstand zu Lanczos statt 21 dB). Deshalb jeder Schritt
+     mit imageSmoothingQuality „high“ und höchstens halbiert, bis die Zielgröße erreicht ist – so bleibt es auch in
+     Browsern ohne „high“ ein sauberer Mittelwert. kante: längste Kante in Pixeln. Geht es nicht (ein HEIC, den dieser
+     Browser nicht kennt), ist das Bild schon klein genug oder wird die Datei nicht kleiner, kommt sie unverändert zurück –
+     dann verkleinert der Server (Lanczos). */
+  async function bildVerkleinern(f, kante, name = "bild.jpg") {
+    if (!window.createImageBitmap || !window.HTMLCanvasElement) return f;
+    let bild = null;
+    try {
+      bild = await createImageBitmap(f, { imageOrientation: "from-image" });
+      const faktor = kante / Math.max(bild.width, bild.height);
+      if (faktor >= 1) return f;
+      const zielB = Math.max(1, Math.round(bild.width * faktor)), zielH = Math.max(1, Math.round(bild.height * faktor));
+      const zeichnen = (quelle, b, h) => {
+        const c = document.createElement("canvas");
+        c.width = b; c.height = h;
+        const g = c.getContext("2d");
+        g.imageSmoothingEnabled = true;
+        g.imageSmoothingQuality = "high";
+        g.drawImage(quelle, 0, 0, b, h);
+        return c;
+      };
+      let c = bild, b = bild.width, h = bild.height;
+      while (b > zielB * 2) {
+        const vorher = c;
+        b = Math.round(b / 2); h = Math.round(h / 2);
+        c = zeichnen(vorher, b, h);
+        if (vorher !== bild) vorher.width = 0;       // Zwischenstufe gleich freigeben (iOS rechnet Canvas-Speicher knapp)
+      }
+      const fertig = zeichnen(c, zielB, zielH);
+      if (c !== bild) c.width = 0;
+      const blob = await new Promise((r) => fertig.toBlob(r, "image/jpeg", 0.9));
+      return blob && blob.size < f.size ? new File([blob], name, { type: "image/jpeg" }) : f;
+    } catch (e) {
+      return f;
+    } finally {
+      if (bild) bild.close();
+    }
+  }
+
   function ziel(url) {
     const e = window.STROEMIS && window.STROEMIS.einfuehrung;
     if (!e || !e.uebung) return url;
@@ -1172,7 +1214,7 @@ window.S = (function () {
   return { esc, api, toast, dialog, confirm, fmtDate, fmtCoord, CAT, titel, info, overlayVerlauf, dialogVerlauf, klassenVerlauf,
            schubladeZustand,
            feldFehler, feldOk, fehlschlag, menue, menueSchwebend, plural, rollen, weich, schliessenKnopf, entfernenKnopf,
-           reihenfolgeKnoepfe, ziel };
+           reihenfolgeKnoepfe, ziel, bildVerkleinern };
 })();
 
 /* Stufen der Rechte-Matrix (Stufe Redakteur, 01.11.2026) – dieselben Zahlen wie app/auth.py (KEIN_ZUGRIFF … VERWALTUNG;

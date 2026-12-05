@@ -652,7 +652,7 @@ def test_statisch():
     # common.js: der Helfer S.ziel (nur Seiten mit Übungszweig bekommen die Kennung), in der Rückgabe von window.S; das
     # Abmelden leert die echte Ablage.
     common = lies("app/static/js/common.js")
-    assert "function ziel(url)" in common and "reihenfolgeKnoepfe, ziel };" in common
+    assert "function ziel(url)" in common and "reihenfolgeKnoepfe, ziel" in common
     assert "(e.seiten || []).some(" in common and "window.S.einfuehrung.echteAblage" in common
     # CSS: Abschnitt „Einführung“ nur mit Tokens, :hover nur mit Maus, 44 px nur am Finger, Bewegung reduzieren.
     css = lies("app/static/css/app.css")
