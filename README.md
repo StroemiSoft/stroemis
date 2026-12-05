@@ -1965,6 +1965,7 @@ tests/
   test_plan_p4_rest.py  Zeilenlänge, „Löschen“ der Leistung im „Mehr“, Alt-Texte, 1970-Präfix, deutsche Kartenknöpfe (F15, F16, A10, A14)
   test_pruefungen_tn_bild_gross.py  Profilbild der Teilnehmenden groß: große Fassung, Leuchtkasten, „je TN“ 200 px
   test_plan_p5_polish.py  Feinschliff: Kopie mit Titelzeile, Medien-Namen, Zeilenbreite der Materialablage, Zeile über den Karten, Führung
+  test_plan_p5a_reiter.py  Riegenkarten: Reiter und Ansichtsumschalter mit aria-selected, tabpanel und Pfeiltasten (F1)
   test_plan_p5a_wiki.py  Strömipedia ohne Ziehen: „Verschieben“ als Dialog, Zuschneiden mit Tasten, Eckenflächen (Audit B2)
   test_plan_p5a_suche.py  Suchausschnitte der Strömipedia als Klartext ohne Markdown (F5): Klartext, Ausschnitt, Schnittstellen, Browser
   test_pruefungen.py  Prüfungsbereich: Rechte, Kataloge, Import, Kopieren, Pflichtkommentar, Nachprüfung, Medien, Mängel

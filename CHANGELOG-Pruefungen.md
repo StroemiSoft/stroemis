@@ -918,3 +918,10 @@ Siehe CHANGELOG-Material.md, „Feinschliff: Maßnahmenplan nach Critique und Au
   braucht das rund 1600 Pixel. Schon gespeicherte große Fassungen bleiben bei 1024.
 - Kein Schema. Test: `tests/test_pruefungen_tn_bild_gross.py` (1600-px-Fassung, Streifentest im Browser, Leuchtkasten
   und TN-Dialog bei einem älteren Bild).
+
+## Nachtrag (05.12.2026): Reiter mit Auswahlzustand (Maßnahmenplan Phase 5a, F1)
+
+- Die Reiter des Lehrgangs und der Umschalter der Bewertung sagen Vorlesehilfen, welcher gewählt ist (`aria-selected`,
+  `aria-controls` auf das `tabpanel`); nur der aktive liegt in der Tab-Reihenfolge, Pfeil links/rechts, Pos1 und Ende
+  wählen den Nachbarn mit Umlauf. Test: `tests/test_plan_p5a_reiter.py`.
+Siehe CHANGELOG-Material.md, „Barrierefreiheit: Maßnahmenplan Phase 5a“.
