@@ -368,6 +368,9 @@ ECKEN = """((rand) => { const h = document.querySelector('.ed-crop').getBounding
     aus[ecke] = { griff: [Math.round(g.width), Math.round(g.height)],
       flaeche: getComputedStyle(el, '::before').width,
       trifft: punkte.every(([dx, dy]) => document.elementFromPoint(x0 + sx * dx, y0 + sy * dy) === el),
+      // Was statt der Ecke getroffen wird – nur zur Fehlersuche in der Meldung.
+      wer: punkte.map(([dx, dy]) => { const t = document.elementFromPoint(x0 + sx * dx, y0 + sy * dy);
+                                      return t === el ? '' : t ? `${t.tagName}.${t.className}` : 'nichts'; }).join(' ').trim(),
       daneben: document.elementFromPoint(x0 + sx * (rand + 2), y0 + sy * (rand + 2)) !== el };
   }
   return aus; })"""
@@ -379,6 +382,9 @@ def zuschneiden_maus(s, u, p):
     assert da(s, "document.activeElement === document.querySelector('.ed-crop-rahmen')"), fokus(s)
     name = s.js("document.querySelector('.ed-crop-rahmen').getAttribute('aria-label')")
     assert name == "Bildausschnitt – Pfeiltasten verschieben, Umschalt + Pfeiltasten ändern die Größe", name
+    # Kurz warten, bis nichts mehr über den Ecken liegt (das Bildmenü und ein Toast des Editors verschwinden mit
+    # Übergang; im CI lag einmal etwas über der Ecke rechts unten).
+    da(s, f"Object.values({ECKEN}(24)).every((e) => e.trifft)", 5)
     ecken = s.js(ECKEN + "(24)")
     assert all(e["griff"] == [16, 16] and e["flaeche"] == "24px" and e["trifft"] and e["daneben"] for e in ecken.values()), ecken
     assert nah(s.js(RAHMEN), {"x": 0, "y": 0, "b": 1, "h": 1})
@@ -451,6 +457,9 @@ def zuschneiden_finger(s, p):
     """360 Touch: Ecken 44 px Trefferfläche (Proben innen an den Kanten und in der Mitte), der Griff bleibt 16 px; Knöpfe der
     Leiste 44 px."""
     editor_bild(s, p, "bild2")
+    # Kurz warten, bis nichts mehr über den Ecken liegt (das Bildmenü und ein Toast des Editors verschwinden mit
+    # Übergang; im CI lag einmal etwas über der Ecke rechts unten).
+    da(s, f"Object.values({ECKEN}(44)).every((e) => e.trifft)", 5)
     ecken = s.js(ECKEN + "(44)")
     assert all(e["griff"] == [16, 16] and e["flaeche"] == "44px" and e["trifft"] and e["daneben"] for e in ecken.values()), ecken
     knoepfe = s.js("[...document.querySelectorAll('.ed-crop-leiste button')].map((k) => { const b = k.getBoundingClientRect();"
