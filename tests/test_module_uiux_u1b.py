@@ -236,7 +236,7 @@ def test_d7_statusmarken():
 
 def test_d8_reiter():
     css, rk = lies(APP_CSS), lies("app/static/js/pruefungen.js")
-    assert '<div class="c-tabs reiter reiter-linie" role="tablist">' in rk
+    assert '<div class="c-tabs reiter reiter-linie" role="tablist" aria-label="Bereiche des Lehrgangs">' in rk
     assert 'Teilnehmende<span class="reiter-zahl">${lg.tn_anzahl}</span>' in rk
     assert '<span class="reiter-zahl offen" title="offene Mängel">' in rk and "badge rot\">${lg.offene_maengel}" not in rk
     assert ".reiter-zahl.offen { background: var(--rot); color: var(--weiss); }" in css
