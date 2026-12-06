@@ -192,12 +192,14 @@
 
   /* Zahlen an den Filtern (Plan Phase 2, F11): Jeder Chip nennt, wie viele Alben er auf der Karte zeigt – Alben mit
      mindestens einem Bild mit Position, bei einer Suche nur die Treffer. Gezählt wird aus den geladenen Daten bei jedem
-     applyFilter, also nach jeder Änderung (Hochladen, Position, Löschen, Suche). Vorgelesen „Seiltechnik, 12 Alben“; der
-     gewählte Filter trägt aria-pressed. */
+     applyFilter, also nach jeder Änderung (Hochladen, Position, Löschen, Suche). Vorgelesen „Seiltechnik, 12 Alben auf
+     der Karte“; der gewählte Filter trägt aria-pressed. Alben ohne Position zählt die Liste dazu („11 Alben · 10 auf
+     der Karte · 1 ohne Position“, listeZeichnen). Die Namen der Arten kommen aus CAT – dieselben Wörter wie die Marke im
+     Album (Plan Phase 5d, F7). */
   const chips = [...document.querySelectorAll(".chip")];
   const filterZeile = $("#karten-filter");          // ihre Zeile (Randhinweis: filterRand)
   chips.forEach((b) => {
-    b.dataset.name = b.textContent.trim();
+    b.dataset.name = (b.dataset.cat && CAT[b.dataset.cat]) || b.textContent.trim();
     b.setAttribute("aria-pressed", String(b.classList.contains("active")));
   });
   function chipZahlen(treffer) {
@@ -209,7 +211,7 @@
     }
     chips.forEach((b) => {
       const n = (alben[b.dataset.cat] || new Set()).size;
-      b.innerHTML = `${esc(b.dataset.name)}<span class="nur-vorlesen">,</span> <span class="chip-zahl">${n}</span><span class="nur-vorlesen"> ${n === 1 ? "Album" : "Alben"}</span>`;
+      b.innerHTML = `${esc(b.dataset.name)}<span class="nur-vorlesen">,</span> <span class="chip-zahl">${n}</span><span class="nur-vorlesen"> ${n === 1 ? "Album" : "Alben"} auf der Karte</span>`;
     });
     requestAnimationFrame(filterRand);    // nach dem Zeichnen messen, nicht mitten darin
   }
@@ -381,8 +383,12 @@
     const knopf = $("#al-standort");
     if (knopf) knopf.onclick = () => standortSuchen(false);
     const gesamt = state.alben.length;
-    $("#al-zahl").textContent = treffer.length === gesamt ? S.plural(gesamt, "Album", "Alben")
-      : `${treffer.length} von ${S.plural(gesamt, "Album", "Alben")}${state.suche ? ` für „${state.suche}“` : ""}`;
+    // Die Liste zählt auch Alben ohne Position, die Filter über der Karte nicht – die Zeile sagt, wie beides zusammenpasst
+    // („11 Alben · 10 auf der Karte · 1 ohne Position“; Plan Phase 5d, F7).
+    const ohnePos = treffer.filter((a) => a.lat == null).length;
+    $("#al-zahl").textContent = (treffer.length === gesamt ? S.plural(gesamt, "Album", "Alben")
+      : `${treffer.length} von ${S.plural(gesamt, "Album", "Alben")}${state.suche ? ` für „${state.suche}“` : ""}`)
+      + (ohnePos ? ` · ${treffer.length - ohnePos} auf der Karte · ${ohnePos} ohne Position` : "");
     ziel.innerHTML = zeilen.length ? zeilen.map(({ a, m }) => `
       <li><button type="button" class="album-wahl" data-id="${a.id}">
         ${a.cover ? `<img src="${esc(a.cover)}" alt="">` : '<span class="noimg"></span>'}
