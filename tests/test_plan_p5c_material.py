@@ -209,13 +209,28 @@ def durchgang_ansicht(u, ids, breite, hoehe, touch, rolle="pruefer"):
 
 
 def festschreiben(s):
+    """Ergebnis „einsatzbereit“ wählen und festschreiben – am Telefon unter Last auf jeden Zustand gewartet: die Wahl ist
+    angekommen, der Knopf frei; öffnet der Dialog nicht, ein zweiter Tipp (der erste kann in eine Speicherung fallen)."""
     if s.js("!!document.querySelector('#pr-nutzung')"):
         assert s.waehlen("#pr-nutzung", "ohne") is None
-    s.js("document.querySelector('.mat-abschluss-ende').scrollIntoView({ block: 'end' })")
-    s.ruhe(0.4)
-    assert s.klick('.mat-ergebnis [data-e="einsatzbereit"]') is None
-    assert s.klick("#pr-ok") is None
-    assert s.warte("!!document.querySelector('dialog[open] #fs-ok')", sek=10), "Festschreib-Dialog fehlt"
+    # Die Leiste klappt beim Hinunterrollen auf – ein Tipp in die Bewegung hält nur den Bildlauf an; dann noch einmal.
+    gewaehlt = "document.querySelector('.mat-ergebnis [data-e=einsatzbereit]').getAttribute('aria-checked') === 'true'"
+    for _ in range(3):
+        s.js("document.querySelector('.mat-abschluss-ende').scrollIntoView({ block: 'end' }); true")
+        s.ruhe(1.0)
+        assert s.klick('.mat-ergebnis [data-e="einsatzbereit"]') is None
+        if s.warte(f"!!({gewaehlt})", sek=5):
+            break
+    assert da(s, f"({gewaehlt}) && !document.querySelector('#pr-ok').hasAttribute('aria-disabled')", 15), ("Ergebnis nicht gewählt", s.js(
+        "[document.querySelector('#pr-ok').outerHTML.slice(0, 200), (document.querySelector('#pr-hinweis') || {}).textContent, scrollY]"))
+    for _ in range(2):
+        s.js("document.querySelector('#pr-ok').scrollIntoView({ block: 'center' }); true")
+        s.ruhe(0.3)
+        assert s.klick("#pr-ok") is None
+        if s.warte("!!document.querySelector('dialog[open] #fs-ok')", sek=15):
+            break
+    else:
+        raise AssertionError("Festschreib-Dialog fehlt")
     assert s.klick("dialog[open] #fs-ok") is None
 
 
