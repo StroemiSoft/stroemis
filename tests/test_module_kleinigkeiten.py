@@ -330,8 +330,11 @@ def test_11_anleitung_als_i_an_der_ueberschrift():
     for pfad in ("app/material/static/material.js", "app/static/js/pruefungen.js", "app/static/js/wiki.js"):
         js = lesen(pfad)
         assert not re.search(r"</h1>\$\{(?:anleitungKopf|S\.anleitung\.kopf)\(", js), pfad
-    # 17 seit dem Formular-Pool (Schritt 38): Seite „Prüfformulare“; 18 seit Schritt 41: „Lebensdauer nach Nutzung“
-    assert mat.count("${anleitungKopf(") == 18 and "anleitungHinweis" not in mat
+    # 17 seit dem Formular-Pool (Schritt 38): Seite „Prüfformulare“; 18 seit Schritt 41: „Lebensdauer nach Nutzung“;
+    # wieder 17 seit Plan Phase 5c (F2): Der offene Prüfdurchgang hat an der Überschrift ein eigenes „i“ mit der
+    # Erklärung und „Mehr dazu“ (const ablauf), nur der beendete das „i“ der Anleitung.
+    assert mat.count("${anleitungKopf(") == 17 and "anleitungHinweis" not in mat
+    assert ': anleitungKopf("durchgang");' in mat and 'mehrDazu("durchgang")}`)' in mat
     assert '<h1>Materialablage${anleitungKopf("uebersicht", ' in mat
     assert '<h1>Riegenkarten${anleitungKopf("uebersicht", ' in lesen("app/static/js/pruefungen.js")
     assert '<h1>Strömipedia${S.anleitung.kopf("uebersicht", { neuerTab: false,' in lesen("app/static/js/wiki.js")

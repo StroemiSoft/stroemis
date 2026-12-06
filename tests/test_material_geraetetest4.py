@@ -62,11 +62,13 @@ def test_w3_durchgang_suche_und_vorgabe():
 
 def test_m3_eine_zaehlweise():
     js = lies(MAT)
-    f = abschnitt(js, "  function fortschritt(z, lang) {", "  /* Artikelliste als Tabelle")
-    assert "`${z.erledigt} erledigt + ${z.ausgenommen} ausgenommen = ${fertig} von ${z.gesamt} fertig`" in f
+    f = abschnitt(js, "  function fortschritt(z, kopf) {", "  /* Artikelliste als Tabelle")
+    assert "`${z.erledigt} erledigt + ${z.ausgenommen} ausgenommen = ${fertig} von ${z.gesamt} fertig`" in f   # Tooltip in Listen
     assert 'const restSatz = (z, und) => [z.offen ? `${z.offen} offen` : "", z.in_pruefung ? `${z.in_pruefung} in Prüfung` : ""]' in f
-    # Kopf lang, Listen kurz; der Grund am ausgegrauten „Durchgang abschließen“ mit denselben Wörtern.
-    assert "<p>${fortschritt(z, true)}</p>" in js and "${fortschritt(r.zaehlung)}" in js
+    # Listen „n von m fertig · k in Prüfung“; im Kopf des Durchgangs seit Plan Phase 5c (F3) nur „n von m fertig“ am
+    # Balken – die Rechnung entfällt, die übrigen Zahlen stehen an den Filtern. Der Grund am ausgegrauten „Durchgang
+    # abschließen“ mit denselben Wörtern.
+    assert '<span class="mat-dg-fortschritt">${fortschritt(z, true)}</span>' in js and "${fortschritt(r.zaehlung)}" in js
     assert 'const rest = restSatz(z, " und ");' in js and "`Noch ${rest}.`" in js
     assert "${fertig}/${z.gesamt}" not in js and "offen oder in Prüfung." not in js
     print("M3 eine Zählweise bestanden.")

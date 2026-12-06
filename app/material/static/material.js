@@ -1477,6 +1477,12 @@
     const kacheln = [["ueberfaellig", "überfällig"], ["neu", "neu (Eingangs\u00adprüfung)"], ["bald_faellig", `bald fällig (${d.schwelle_tage} Tage)`],
       ["gesperrt", "gesperrt"], ["lebensdauer", "Lebensdauer erreicht"], ["einsatzbereit", "einsatzbereit"]];
     const mitZahl = kacheln.filter(([s]) => z[s]), nullen = kacheln.filter(([s]) => !z[s]);
+    /* Am Telefon (Kachelrahmen schmaler als 570 px; Plan Phase 5c, F4) statt der Kacheln eine kompakte Liste „Zahl + Wort“
+       mit denselben Links, nur Status mit Artikeln, das Dringende zuerst und der Bestand zuletzt – vorher standen sieben
+       Kacheln (≈ 380 px, „Artikel im Bestand“ über die volle Breite) vor „Als Nächstes zu prüfen“. Welche von beiden zu
+       sehen ist, entscheidet material.css; die andere ist mit display: none auch für Vorlesehilfen weg. */
+    const DRINGEND = ["ueberfaellig", "gesperrt", "lebensdauer", "neu", "bald_faellig", "einsatzbereit"];
+    const zeilen = DRINGEND.map((s) => mitZahl.find(([k]) => k === s)).filter(Boolean);
     const ausgeblendet = d.ordner_ausgeblendet || [];
     /* Reihenfolge (F5): nach den Kacheln die laufenden Prüfdurchgänge (nur, wenn einer läuft – je Durchgang eine Zeile),
        dann „Als Nächstes zu prüfen“ und zuletzt „Fälligkeiten je Ordner“; ab 1500 px Inhaltsbreite stehen die beiden
@@ -1485,6 +1491,8 @@
         <div class="mat-kachel gesamt"><strong>${d.bestand}</strong><span>Artikel im Bestand</span></div>
         ${mitZahl.map(kachel).join("")}
       </div>
+      <ul class="mat-statuszeilen">${zeilen.map(([s, titel]) => `<li><a class="s-${s}" href="/materialablage/pruefungen?status=${s}#zu-pruefen"><strong>${z[s]}</strong> <span>${esc(titel)}</span></a></li>`).join("")}
+        <li class="gesamt"><strong>${d.bestand}</strong> <span>Artikel im Bestand</span></li></ul>
       ${nullen.length && d.bestand ? `<p class="mat-nullzeile">0 Artikel: ${nullen.map(([, titel]) => esc(titel)).join(" · ")}</p>` : ""}</div>
       <div id="mat-runden"></div>
       <div class="mat-nebeneinander"><section class="section"><h2>Als Nächstes zu prüfen</h2>
@@ -1885,15 +1893,16 @@
   const sammelPdf = (r) => (r.protokoll ? `<a class="mat-pdf" href="${esc(r.protokoll.url)}" target="_blank" rel="noopener" aria-label="Sammelprotokoll ${esc(r.protokoll.id)} (PDF)" title="Sammelprotokoll ${esc(r.protokoll.id)} öffnen">PDF</a>` : "");
   /* Fortschritt eines Prüfdurchgangs – eine Zählweise für Kopf, Filter und Hinweis (Gerätetest M3: „79/231“ stand ohne
      Erklärung neben „erledigt (77)“ und „ausgenommen (2)“): fertig ist, was erledigt oder ausgenommen ist. In Listen
-     kurz „7 von 16 fertig“, im Kopf des Durchgangs (lang) die Rechnung mit denselben Wörtern wie die Filter. */
-  function fortschritt(z, lang) {
+     „7 von 16 fertig · 2 in Prüfung“. Im Kopf des Durchgangs (kopf) nur Balken und „7 von 16 fertig“: Wie viel offen, in
+     Prüfung, erledigt und ausgenommen ist, sagen dort die Filter darunter mit ihrer Zahl – vorher standen dieselben
+     Zahlen viermal da (Satz, Kacheln, Rechnung, Filter; Plan Phase 5c, F3). */
+  function fortschritt(z, kopf) {
     const fertig = z.erledigt + z.ausgenommen;
     const proz = z.gesamt ? Math.round((100 * fertig) / z.gesamt) : 0;
     const rechnung = z.ausgenommen ? `${z.erledigt} erledigt + ${z.ausgenommen} ausgenommen = ${fertig} von ${z.gesamt} fertig`
       : `${fertig} von ${z.gesamt} erledigt`;
-    const rest = [restSatz(z, " · "), z.nicht_geprueft ? `${z.nicht_geprueft} nicht geprüft` : ""].filter(Boolean);
-    return `<span class="mat-fortschritt" title="${esc(rechnung)}"><span style="width:${proz}%"></span></span>
-      <span class="small">${lang ? [rechnung, ...rest].join(" · ") : `${fertig} von ${z.gesamt} fertig${z.in_pruefung ? ` · ${z.in_pruefung} in Prüfung` : ""}`}</span>`;
+    return `<span class="mat-fortschritt"${kopf ? ' aria-hidden="true"' : ` title="${esc(rechnung)}"`}><span style="width:${proz}%"></span></span>
+      <span class="small">${fertig} von ${z.gesamt} fertig${!kopf && z.in_pruefung ? ` · ${z.in_pruefung} in Prüfung` : ""}</span>`;
   }
   // Was einen laufenden Durchgang noch vom Abschluss trennt – mit denselben Wörtern wie die Filter.
   const restSatz = (z, und) => [z.offen ? `${z.offen} offen` : "", z.in_pruefung ? `${z.in_pruefung} in Prüfung` : ""].filter(Boolean).join(und);
@@ -6942,18 +6951,19 @@
      ?durchgang=<id> an, „Prüfung beginnen“ reicht es an die Prüfung weiter. Nach dem Festschreiben (und nach dem
      Verwerfen) geht es dann zurück in die Durchgangsübersicht – nur, wenn die Prüfung in genau diesem Durchgang zählt und
      das Konto ihn sieht; sonst bleibt alles wie ohne. Die Meldung („Festgeschrieben – Protokoll …“) nimmt sessionStorage
-     mit hinüber, die Durchgangsseite zeigt sie einmal. */
+     mit hinüber, die Durchgangsseite zeigt sie einmal – nach dem Festschreiben (artikel: der geprüfte) mit „Nächsten
+     offenen Artikel prüfen“ (Plan Phase 5c, F2), sonst als Toast. */
   const NACH_DURCHGANG = "stroemis-mat-nach-durchgang";
   const ausDurchgang = () => Number(new URLSearchParams(location.search).get("durchgang")) || null;
   const durchgangQuery = (rid) => (rid ? `?durchgang=${rid}` : "");
-  function zumDurchgang(rid, meldung) {
-    try { sessionStorage.setItem(NACH_DURCHGANG, JSON.stringify({ id: rid, meldung })); } catch (e) { /* dann ohne Meldung */ }
+  function zumDurchgang(rid, meldung, artikel) {
+    try { sessionStorage.setItem(NACH_DURCHGANG, JSON.stringify({ id: rid, meldung, artikel: artikel || null })); } catch (e) { /* dann ohne Meldung */ }
     location.href = S.ziel(`/materialablage/durchgang/${rid}`);
   }
   function durchgangMeldung(rid) {
     let m;
     try { m = JSON.parse(sessionStorage.getItem(NACH_DURCHGANG) || "null"); sessionStorage.removeItem(NACH_DURCHGANG); } catch (e) { m = null; }
-    if (m && m.id === rid && m.meldung) toast(String(m.meldung));
+    return m && m.id === rid && m.meldung ? { meldung: String(m.meldung), artikel: Number(m.artikel) || null } : null;
   }
 
   async function pruefungNeu() {
@@ -8065,7 +8075,7 @@
             const meldung = (pr.protokoll ? `Festgeschrieben – Protokoll ${pr.protokoll.id}` : "Festgeschrieben")
               + (aussonderung && aussonderung.protokoll ? `, Aussonderungsprotokoll ${aussonderung.protokoll.id}` : "");
             const rid = zurueckZu();
-            if (rid) { vergessen(); zumDurchgang(rid, `${pr.artikel.inventory_no}: ${meldung}`); return; }
+            if (rid) { vergessen(); zumDurchgang(rid, `${pr.artikel.inventory_no}: ${meldung}`, pr.artikel.id); return; }
             toast(meldung);
             window.scrollTo(0, 0);
             zeichnen();
@@ -8543,27 +8553,57 @@
         };
       });
     }
+    /* Nach dem Festschreiben (Plan Phase 5c, F2): Der Prüfer kommt hierher zurück (zumDurchgang) – oben steht dann, was
+       festgeschrieben ist, und „Nächsten offenen Artikel prüfen“. Der nächste ist der erste offene Artikel, den das
+       Konto prüfen darf, hinter dem eben geprüften in der Reihenfolge der Liste (Vorgabe: Ablage, dann Inventarnummer –
+       wie durchgang.py sortiert; der geprüfte steht jetzt unter „erledigt“, gezählt wird ab seinem alten Platz). Hinter
+       dem letzten geht es vorn weiter – wer einen Artikel übersprungen hat, kommt am Ende wieder zu ihm. In Prüfung bei
+       anderen zählt nicht. */
+    let nachFest = null;               // { meldung, artikel } aus durchgangMeldung
+    const pruefbar = (a) => a.zustand === "offen" && a.sichtbar !== false && a.lock_state !== "ausgesondert" && Boolean((a.darf || {}).pruefen);
+    function naechsterOffener(nach) {
+      const offen = d.artikel.filter(pruefbar);
+      const g = d.artikel.find((a) => a.id === nach);
+      const dahinter = g && offen.find((a) => (a.pfad || "") > (g.pfad || "") || ((a.pfad || "") === (g.pfad || "") && a.inventory_no > g.inventory_no));
+      return dahinter || offen[0] || null;
+    }
+    function weiterHinweis() {
+      if (!nachFest || !d.offen) return "";
+      const n = naechsterOffener(nachFest.artikel);
+      return n ? `<div class="notice mat-dg-weiter" id="dg-weiter" role="status"><span>${esc(nachFest.meldung)}.
+          Als Nächstes offen: <strong class="mat-inv">${esc(n.inventory_no)}</strong> ${esc([n.manufacturer, n.model].filter(Boolean).join(" "))}</span>
+        <a class="btn secondary" href="/materialablage/artikel/${n.id}/pruefung/neu?durchgang=${d.id}">Nächsten offenen Artikel prüfen</a></div>` : "";
+    }
     function zeichnen() {
       leisteMarkieren(d.folder_id);
       const z = d.zaehlung;
       const darf = Boolean(d.darf && (d.darf.verwalten || d.darf.pruefen));
-      // Ausgegrautes „Durchgang abschließen“: der Grund mit Zahl direkt über der Knopfzeile, am Knopf per aria-describedby,
-      // der Knopf bleibt fokussierbar (UI/UX vor dem Merge, B1 – vorher stand der Satz am Telefon 440 px tiefer hinter den
-      // Kacheln). „Durchgang abbrechen“ bleibt daneben ein grauer Knopf: Es ist die einzige weitere Aktion des Kopfs, ein
-      // Menü mit nur ihr wäre wieder ein Knopf (Konfliktregel, B6). Der Grund zählt wie die Filter (M3).
+      /* Ausgegrautes „Durchgang abschließen“: der Grund mit Zahl direkt über der Knopfzeile, am Knopf per aria-describedby,
+         der Knopf bleibt fokussierbar (UI/UX vor dem Merge, B1). Der Grund zählt wie die Filter (M3). „Durchgang
+         abbrechen“ bleibt daneben ein grauer Knopf (einzige weitere Aktion, B6).
+         Wo die beiden stehen (Plan Phase 5c, F2): Lässt sich der Durchgang abschließen, ist das die Arbeit der Seite – die
+         Knöpfe stehen im Kopf. Solange noch etwas offen oder in Prüfung ist, ist die Arbeit die Liste: Dann stehen sie samt
+         Grund am Ende der Seite, und die erste Artikelkarte steht am Telefon im ersten Bild (vorher bei y ≈ 1119 px). */
       const rest = restSatz(z, " und ");
       const abschlussGrund = d.abschliessbar ? "" : rest ? `Noch ${rest}.`
         : "Abschließen geht, sobald jeder Artikel geprüft oder mit Grund ausgenommen ist.";
+      const beenden = d.offen && darf ? `${grundSatz("dg-abschluss", abschlussGrund)}
+            <div class="btn-row"><button class="btn secondary" data-act="abbrechen">Durchgang abbrechen</button>
+            <button class="btn" data-act="schliessen"${knopfAus("dg-abschluss", abschlussGrund)}>Durchgang abschließen</button></div>` : "";
+      /* Wie ein Durchgang abläuft, steht im „i“ an der Überschrift (F2; vorher ein Absatz von vier Zeilen am Telefon über
+         der Liste) – mit dem Link zur Anleitung, falls es sie gibt. */
+      const ablauf = d.offen ? infoKnopf("Prüfdurchgang", `Jeder öffnet seinen Artikel mit „Prüfen“ und reserviert ihn damit – die anderen sehen „in Prüfung bei …“. Abschließen geht, sobald jeder Artikel geprüft oder mit Grund ausgenommen ist. Beim Abschließen entsteht das Sammelprotokoll mit allen Prüfern${d.set_ordner && d.set_ordner.anzahl ? ` – dazu für jedes Set mit geprüften Artikeln ein eigenes Set-Protokoll (hier bis zu ${d.set_ordner.anzahl}; Sets mit Geprüftem bisher: ${d.set_ordner.mit_pruefung})` : ""}.${mehrDazu("durchgang")}`)
+        : anleitungKopf("durchgang");
       seitenTitel(d.titel);
       // Ein beendeter Durchgang steht unter „Abgeschlossene Prüfdurchgänge“ – die Brotkrume führt dorthin zurück.
       inhalt.innerHTML = `<div class="mat-pfad">${pfadHtml(['<a href="/materialablage/pruefungen">Prüfungen</a>', d.offen ? "" : '<a href="/materialablage/durchgaenge">Abgeschlossene Prüfdurchgänge</a>', "<span>Prüfdurchgang</span>"])}</div>
-        <div class="page-head"><h1>${esc(d.titel)} ${d.offen ? '<span class="badge">offen</span>' : `<span class="badge grey">${d.abgebrochen ? "abgebrochen" : "abgeschlossen"}</span>`}${anleitungKopf("durchgang")}</h1>
-          ${d.offen && darf ? `<div class="mat-kopfaktion">${grundSatz("dg-abschluss", abschlussGrund)}
-            <div class="btn-row"><button class="btn secondary" data-act="abbrechen">Durchgang abbrechen</button>
-            <button class="btn" data-act="schliessen"${knopfAus("dg-abschluss", abschlussGrund)}>Durchgang abschließen</button></div></div>` : ""}
+        <div class="page-head"><h1>${esc(d.titel)} ${d.offen ? '<span class="badge">offen</span>' : `<span class="badge grey">${d.abgebrochen ? "abgebrochen" : "abgeschlossen"}</span>`}${ablauf}</h1>
+          ${beenden && d.abschliessbar ? `<div class="mat-kopfaktion">${beenden}</div>` : ""}
             ${!d.offen && (d.set_protokolle || []).length ? `<div class="btn-row"><a class="btn secondary" href="/materialablage/durchgang/${d.id}/protokolle.zip" data-frisch>Alle Protokolle (ZIP)</a></div>` : ""}</div>
+        ${weiterHinweis()}
         <p>Ordner <a href="/materialablage/ordner/${d.folder_id}">${esc(d.ordner)}</a> · eröffnet ${esc(fmtTag(d.eroeffnet_am))} von ${person(d.eroeffnet_von || "–")}
-          ${d.offen ? "" : ` · ${d.abgebrochen ? "abgebrochen" : "abgeschlossen"} ${esc(fmtTag(d.geschlossen_am))} von ${person(d.geschlossen_von || "–")}`}</p>
+          ${d.offen ? "" : ` · ${d.abgebrochen ? "abgebrochen" : "abgeschlossen"} ${esc(fmtTag(d.geschlossen_am))} von ${person(d.geschlossen_von || "–")}`}
+          <span class="mat-dg-fortschritt">${fortschritt(z, true)}</span></p>
         ${d.protokoll ? `<section class="section mat-protokoll"><div class="abschnittskopf"><h2>Sammelprotokoll</h2>
           ${d.offen ? "" : `<a class="btn secondary small" href="${esc(d.protokoll.url)}" target="_blank" rel="noopener" title="Sammelprotokoll ${esc(d.protokoll.id)} öffnen">Protokoll (PDF)</a>`}</div>
           <p class="mat-protokoll-zeile"><strong class="mat-hash">${esc(d.protokoll.id)}</strong> · festgeschrieben ${esc(fmtZeit(d.protokoll.festgeschrieben))}
@@ -8571,9 +8611,6 @@
           <span class="small muted"><span class="mat-nowrap">SHA-256</span> (erste ${esc(d.protokoll.bytes)} Bytes)</span> ${summeKnopf(d.protokoll.sha256)}</p></section>`
           : d.offen ? "" : '<p class="small muted">Vor Einführung des Festschreibens geschlossen – ohne Sammelprotokoll.</p>'}
         ${(d.set_protokolle || []).length ? `<section class="section"><h2>Set-Protokolle</h2>${setProtokolleHtml(d.set_protokolle)}</section>` : ""}
-        <div class="mat-kachelrahmen"><div class="mat-kacheln mat-rundenzahlen">${zustaende().map(([k, t]) => `<div class="mat-kachel z-${k || "gesamt"}"><strong>${z[k || "gesamt"]}</strong><span>${k ? t : "Artikel"}</span></div>`).join("")}</div></div>
-        <p>${fortschritt(z, true)}</p>
-        ${d.offen ? `<p class="help">Jeder öffnet seinen Artikel mit „Prüfen“ und reserviert ihn damit – die anderen sehen „in Prüfung bei …“. Abschließen geht, sobald jeder Artikel geprüft oder mit Grund ausgenommen ist. Beim Abschließen entsteht das Sammelprotokoll mit allen Prüfern${d.set_ordner && d.set_ordner.anzahl ? ` – dazu für jedes Set mit geprüften Artikeln ein eigenes Set-Protokoll (hier bis zu ${d.set_ordner.anzahl}; Sets mit Geprüftem bisher: ${d.set_ordner.mit_pruefung})` : ""}.</p>` : ""}
         ${d.offen && darf && d.aufnehmbar ? `<p class="notice mat-dg-aufnehmen"><span>${plural(d.aufnehmbar, "Artikel liegt", "Artikel liegen")} im Ordner, aber nicht in diesem Prüfdurchgang – etwa später angelegt, importiert oder hineinverschoben.</span>
           <button type="button" class="btn secondary small" data-act="aufnehmen">Artikel aufnehmen</button></p>` : ""}
         <div class="mat-dg-suche" role="search" aria-label="Im Prüfdurchgang">
@@ -8583,7 +8620,8 @@
         <p class="small mat-dg-treffer" id="dg-treffer" aria-live="polite"></p>
         <div class="c-tabs mat-filter mat-dg-filter" role="group" aria-label="Stand">${zustaende().map(([f, t]) => `<button type="button" data-act="filter" data-f="${f}" class="${f === filter ? "sel" : ""}" aria-pressed="${f === filter}">${esc(t)} (${z[f || "gesamt"]})</button>`).join("")}</div>
         <div id="dg-liste"></div>
-        ${d.pruefer.length ? `<section class="section"><h2>Prüfer in diesem Prüfdurchgang</h2><ul>${d.pruefer.map((x) => `<li>${person(x.name)}${x.urkunde ? ` · <span class="mat-ganz">Urkundennummer ${esc(x.urkunde)}</span>` : ""} – ${plural(x.anzahl, "Prüfung", "Prüfungen")}</li>`).join("")}</ul></section>` : ""}`;
+        ${d.pruefer.length ? `<section class="section"><h2>Prüfer in diesem Prüfdurchgang</h2><ul>${d.pruefer.map((x) => `<li>${person(x.name)}${x.urkunde ? ` · <span class="mat-ganz">Urkundennummer ${esc(x.urkunde)}</span>` : ""} – ${plural(x.anzahl, "Prüfung", "Prüfungen")}</li>`).join("")}</ul></section>` : ""}
+        ${beenden && !d.abschliessbar ? `<section class="section mat-dg-ende"><h2>Durchgang beenden</h2>${beenden}</section>` : ""}`;
       const feld = $("#dg-suche", inhalt);
       feld.addEventListener("input", () => { suche = feld.value; listeZeichnen(); });
       feld.addEventListener("focus", () => { if (window.matchMedia("(pointer: coarse)").matches) setTimeout(sucheOben, 300); });
@@ -8668,8 +8706,12 @@
         } catch (e) { S.fehlschlag(b, e); }
       },
     };
+    // Zurück aus einer Prüfung: nach dem Festschreiben der Hinweis mit dem nächsten offenen Artikel – gibt es keinen
+    // (oder wurde verworfen), die Meldung als Toast wie bisher.
+    const zurueck = durchgangMeldung(DATEN.id);
+    if (zurueck && zurueck.artikel) nachFest = zurueck;
     await neu();
-    durchgangMeldung(DATEN.id);
+    if (zurueck && !$("#dg-weiter", inhalt)) toast(zurueck.meldung);
   }
 
   /* --- Produktmeldungen ------------------------------------------------------------------------------

@@ -152,7 +152,8 @@ def test_statisch():
     ansicht = js[js.index("  async function pruefungAnsicht() {"):js.index("  async function durchgangAnsicht() {")]
     # Zurück nur in genau den Durchgang, in dem die Prüfung zählt; eine Berichtigung führt weiter zum Original.
     assert "return rid && pr.durchgang && pr.durchgang.id === rid && pr.durchgang.sichtbar ? rid : null;" in ansicht
-    assert "if (rid) { vergessen(); zumDurchgang(rid, `${pr.artikel.inventory_no}: ${meldung}`); return; }" in ansicht
+    # Seit Plan Phase 5c (F2) mit dem geprüften Artikel – die Durchgangsseite bietet dann den nächsten offenen an.
+    assert "if (rid) { vergessen(); zumDurchgang(rid, `${pr.artikel.inventory_no}: ${meldung}`, pr.artikel.id); return; }" in ansicht
     assert "const rid = b ? null : zurueckZu();" in ansicht
     print("Oberfläche statisch bestanden.")
 

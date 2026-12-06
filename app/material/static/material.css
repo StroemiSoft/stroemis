@@ -710,20 +710,27 @@ tr.mat-entwurf a:not(.btn) { color: var(--rot-auf-flaeche); }
 .mat-fortschritt { display: inline-block; width: 120px; height: 8px; background: var(--grau-hell); border: 1px solid var(--linie);
   vertical-align: middle; margin-right: 6px; }
 .mat-fortschritt > span { display: block; height: 100%; background: var(--ok); }
+/* Prüfdurchgang (Plan Phase 5c, F2/F3): eine Zustandszeile mit Balken und „5 von 14 fertig“ – die übrigen Zahlen stehen
+   nur noch an den Filtern. Nach dem Festschreiben oben der Hinweis mit „Nächsten offenen Artikel prüfen“ (Text links,
+   Knopf rechts, am Telefon darunter); „Durchgang beenden“ am Ende der Seite, solange noch etwas offen ist. */
+.mat-dg-fortschritt { display: block; margin-top: 6px; }   /* eigene Zeile unter „Ordner … · eröffnet …“ */
+.mat-dg-weiter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.mat-dg-weiter > span { flex: 1 1 18em; min-width: 0; }
+.mat-dg-weiter > .btn { flex: none; margin: 0; }
+.mat-dg-ende .btn-row { margin-top: 0; }
+.c-tabs.mat-dg-filter { margin: 0 0 8px; }      /* über ihnen die Trefferzeile, darunter „Sortieren nach“ mit eigenem Abstand */
 /* Suche im Prüfdurchgang (Gerätetest W3): Feld und „QR-Code scannen“ in einer Zeile über den Filtern. */
 .mat-dg-suche { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin: 16px 0 0; }
 .mat-dg-suche input { flex: 1 1 220px; min-width: 0; margin: 0; }
 .mat-dg-suche .mat-dg-scan { flex: none; margin: 0; }
 .mat-dg-treffer { margin: 6px 0 10px; min-height: 1.4em; }
+/* Ohne Suche leer und ohne Höhe (Plan Phase 5c, F2): Die Zeile erscheint erst mit dem Tippen – eine Verschiebung nach
+   einer Eingabe zählt nicht als Layoutsprung. */
+.mat-dg-treffer:empty { min-height: 0; margin: 0 0 10px; }
 /* Artikel aufnehmen (Wunsch vom 29.11.2026): Hinweis über der Suche, Knopf rechts daneben, am Telefon darunter. */
 .mat-dg-aufnehmen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .mat-dg-aufnehmen > span { flex: 1 1 18em; min-width: 0; }
 .mat-dg-aufnehmen > .btn { flex: none; margin: 0; }
-.mat-rundenzahlen .mat-kachel.z-offen { border-top-color: var(--grau); }
-.mat-rundenzahlen .mat-kachel.z-in_pruefung { border-top-color: var(--wasser); }
-.mat-rundenzahlen .mat-kachel.z-erledigt { border-top-color: var(--ok); }
-.mat-rundenzahlen .mat-kachel.z-ausgenommen { border-top-color: var(--gelb-dunkel); }
-.mat-rundenzahlen .mat-kachel.z-nicht_geprueft { border-top-color: var(--rot); }
 .mat-runde .tabelle-aktionen .btn + .btn { margin-left: 4px; }
 .mat-arten { border: 1px solid var(--linie); padding: 10px 14px; margin: 14px 0; }
 .mat-arten legend { font-weight: 700; padding: 0 4px; }
@@ -1623,6 +1630,11 @@ table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info
   .mat-kartenkopf .mat-sortwahl label { flex: 0 10 auto; line-height: 1.2; text-align: right; }   /* gibt zuerst nach */
   .mat-kartenkopf .mat-sortwahl select { flex: 1 1 auto; min-width: 6.5em; }
   .mat-kartenkopf:has(> .mat-alle-feld):has(.mat-sortrichtung) .mat-sortwahl { flex-basis: auto; }
+  /* Sehr große Schrift im Verhältnis zur Breite (Text 200 % am Telefon: 390 px sind dann knapp 12em; Plan Phase 5c, B11):
+     „Sortieren nach“ passt selbst umgebrochen nicht mehr neben die Auswahl, die ragte 2 px über den Rand – dann steht
+     sie unter der Beschriftung. em in der Medienabfrage zählt in der Grundschrift des Browsers; bei normaler Schrift
+     greift das erst unter 320 px Breite. */
+  @media (max-width: 20em) { .mat-kartenkopf .mat-sortwahl-feld { flex-wrap: wrap; justify-content: flex-end; } }
 
   table.list.mat-karten tr { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 12px; padding: 10px 0 12px; }
   table.list.mat-karten td { flex: 0 0 100%; min-width: 0; padding: 0; }
@@ -1676,13 +1688,31 @@ table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info
   .mat-statuskacheln:is([data-n="5"], [data-n="7"]) .mat-kachel.gesamt { grid-column: auto; }
 }
 .mat-nullzeile { margin: 8px 0 0; font-size: var(--fs-klein); color: var(--grau); }
-/* Ebenso die drei bis fünf Zahlen eines Prüfdurchgangs: ab 600 px alle in einer Reihe, darunter zu zweit. */
-.mat-kachelrahmen > .mat-rundenzahlen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.mat-kachelrahmen > .mat-rundenzahlen > .mat-kachel:first-child { grid-column: span 2; }
-@container (min-width: 600px) {
-  .mat-kachelrahmen > .mat-rundenzahlen { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-  .mat-kachelrahmen > .mat-rundenzahlen > .mat-kachel:first-child { grid-column: auto; }
+/* Am Telefon (Rahmen schmaler als 570 px; Plan Phase 5c, F4) statt der Kacheln die Liste .mat-statuszeilen: zwei Spalten
+   „Zahl + Wort“, das Dringende zuerst, der Bestand zuletzt; ohne die Zeile der Nullen (nur Werte über 0). Am linken Rand
+   die Farbe des Status wie oben an der Kachel. Ab 570 px bleiben die Kacheln. */
+.mat-statuszeilen { display: none; }
+@container (width < 570px) {
+  .mat-kachelrahmen > :is(.mat-statuskacheln, .mat-nullzeile) { display: none; }
+  .mat-statuszeilen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; list-style: none; margin: 0; padding: 0; }
+  .mat-statuszeilen > li { display: flex; min-width: 0; }
+  .mat-statuszeilen > li > a, .mat-statuszeilen > li.gesamt { flex: 1 1 auto; display: flex; align-items: baseline; gap: 6px; min-width: 0;
+    padding: 6px 8px; border: 1px solid var(--linie); border-left: 4px solid var(--grau); color: var(--anthrazit); text-decoration: none; }
+  .mat-statuszeilen strong { font-family: var(--font-marke); font-size: 1.15rem; line-height: 1.2; }
+  .mat-statuszeilen span { min-width: 0; font-size: var(--fs-klein); color: var(--grau); overflow-wrap: break-word; }
+  .mat-statuszeilen > li.gesamt { border-left-color: var(--anthrazit); }
+  .mat-statuszeilen .s-einsatzbereit { border-left-color: var(--ok); }
+  .mat-statuszeilen .s-bald_faellig { border-left-color: var(--gelb-dunkel); }
+  .mat-statuszeilen .s-ueberfaellig { border-left-color: var(--rot); }
+  .mat-statuszeilen .s-neu { border-left-color: var(--wasser); }
+  .mat-statuszeilen .s-lebensdauer { border-left-color: var(--mat-lebensdauer); }
+  .mat-statuszeilen .s-gesperrt { border-left-color: var(--mat-gesperrt); }
 }
+@media (pointer: coarse) {
+  .mat-statuszeilen > li > a, .mat-statuszeilen > li.gesamt { min-height: 44px; box-sizing: border-box; align-items: center; }
+}
+@media (hover: hover) and (pointer: fine) { .mat-statuszeilen > li > a:hover { background: var(--grau-hell); } }
+@media (pointer: coarse) { .mat-statuszeilen > li > a:active { background: var(--grau-hell); } }
 
 /* Hilfe- und Erklärtexte ohne Kasten (.help, p.small, p.muted) und die Fußsätze des Jahresberichts: höchstens etwa 70
    Zeichen je Zeile wie außerhalb der Materialablage (--zeilenbreite in app.css, Maßnahmenplan F15, Feinschliff
@@ -2486,18 +2516,6 @@ dialog .mat-knopfgrund { margin: 10px 0 0; }
 @container mat-seite (max-width: 600px) {
   .mat-kopfaktion { align-items: flex-start; }
   .mat-kopfaktion .mat-knopfgrund { text-align: left; }
-}
-/* Prüfdurchgang am Telefon (B13): die drei bis fünf Zahlen als kompakte Zeilen „14 offen“ in drei Spalten statt vier
-   Reihen großer Kacheln (vorher ≈ 260 px vor der Liste). */
-@container (max-width: 599px) {
-  .mat-kachelrahmen > .mat-rundenzahlen { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .mat-kachelrahmen > .mat-rundenzahlen > .mat-kachel:first-child { grid-column: auto; }
-  .mat-rundenzahlen .mat-kachel { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 5px; padding: 6px 8px;
-    border-top-width: 3px; }
-  .mat-rundenzahlen .mat-kachel strong { font-size: 1.15rem; }
-  /* Ein Wort, das nicht in die Spalte passt („ausgenommen“ bei 360 px), wird getrennt statt bis an den Rand zu laufen
-     (Feinschliff 04.12.2026; nur wo der Browser deutsche Trennregeln hat – sonst bleibt es wie bisher). */
-  .mat-rundenzahlen .mat-kachel span { min-width: 0; -webkit-hyphens: auto; hyphens: auto; }
 }
 /* Sprunglink „Zum Abschluss“ über den Prüfpunkten (B11): über dem Fensterrand geparkt wie „Zum Inhalt“ (app.css,
    .sprunglink), bis er den Tastaturfokus hat – dann steht er an seinem Platz über den Prüfpunkten. */
