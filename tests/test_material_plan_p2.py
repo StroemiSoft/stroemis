@@ -118,15 +118,22 @@ def uebersicht(u, breite, hoehe, touch):
         lage = s.js(f"""(() => {{ {SICHTBAR}
           const h2 = [...document.querySelectorAll('#mat-inhalt h2')].map((h) => h.firstChild.textContent.trim());
           const kacheln = [...document.querySelectorAll('.mat-statuskacheln .mat-kachel')].filter(sicht).map((k) => k.innerText.replace(/\\s+/g, ' '));
+          const zeilen = [...document.querySelectorAll('.mat-statuszeilen > li')].filter(sicht).map((k) => k.innerText.replace(/\\s+/g, ' '));
           const null_ = document.querySelector('.mat-nullzeile');
           const runden = document.querySelector('#mat-runden'), naechste = [...document.querySelectorAll('#mat-inhalt h2')].find((h) => h.textContent.startsWith('Als Nächstes'));
-          return {{ h2, kacheln, n: document.querySelector('.mat-statuskacheln').dataset.n, nullzeile: null_ && null_.innerText,
+          return {{ h2, kacheln, zeilen, nullSicht: sicht(null_), n: document.querySelector('.mat-statuskacheln').dataset.n, nullzeile: null_ && null_.textContent,
                    nullLinks: null_ ? null_.querySelectorAll('a').length : -1, alteNull: document.querySelectorAll('.mat-kachel.null').length,
                    rundenVorher: Boolean(runden.compareDocumentPosition(naechste) & Node.DOCUMENT_POSITION_FOLLOWING),
                    seitlich: document.documentElement.scrollWidth - document.documentElement.clientWidth }}; }})()""")
         assert lage["h2"].index("Als Nächstes zu prüfen") < lage["h2"].index("Fälligkeiten je Ordner"), (wo, lage)
         assert lage["rundenVorher"], (wo, lage)
-        assert lage["kacheln"] == ["3 Artikel im Bestand", "3 neu (Eingangs­prüfung)"] and lage["n"] == "2", (wo, lage)
+        # Am Telefon (Plan Phase 5c, F4) statt der Kacheln die Liste: nur Werte über 0, der Bestand zuletzt, ohne Nullzeile.
+        if breite <= 400:
+            assert lage["kacheln"] == [] and lage["zeilen"] == ["3 neu (Eingangs­prüfung)", "3 Artikel im Bestand"], (wo, lage)
+            assert not lage["nullSicht"] and lage["n"] == "2", (wo, lage)
+        else:
+            assert lage["kacheln"] == ["3 Artikel im Bestand", "3 neu (Eingangs­prüfung)"] and lage["n"] == "2", (wo, lage)
+            assert lage["nullSicht"] and not lage["zeilen"], (wo, lage)
         assert lage["nullzeile"].startswith("0 Artikel: überfällig · bald fällig (") and lage["nullzeile"].endswith(
             "· gesperrt · Lebensdauer erreicht · einsatzbereit"), (wo, lage)
         assert lage["nullLinks"] == 0 and lage["alteNull"] == 0, (wo, lage)

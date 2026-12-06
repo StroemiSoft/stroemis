@@ -195,6 +195,7 @@
      applyFilter, also nach jeder Änderung (Hochladen, Position, Löschen, Suche). Vorgelesen „Seiltechnik, 12 Alben“; der
      gewählte Filter trägt aria-pressed. */
   const chips = [...document.querySelectorAll(".chip")];
+  const filterZeile = $("#karten-filter");          // ihre Zeile (Randhinweis: filterRand)
   chips.forEach((b) => {
     b.dataset.name = b.textContent.trim();
     b.setAttribute("aria-pressed", String(b.classList.contains("active")));
@@ -210,6 +211,23 @@
       const n = (alben[b.dataset.cat] || new Set()).size;
       b.innerHTML = `${esc(b.dataset.name)}<span class="nur-vorlesen">,</span> <span class="chip-zahl">${n}</span><span class="nur-vorlesen"> ${n === 1 ? "Album" : "Alben"}</span>`;
     });
+    requestAnimationFrame(filterRand);    // nach dem Zeichnen messen, nicht mitten darin
+  }
+
+  /* Am Telefon rollen die Filter in EINER Zeile seitlich (Plan Phase 5c, F42; app.css .karten-filter): Wie bei den Reitern
+     der Materialablage zeigt ein ausgeblendeter Rand, dass in diese Richtung noch ein Filter kommt. Breiter passt alles,
+     dann trägt die Zeile keine der beiden Klassen. Gemessen wird nach dem Zeichnen der Zahlen, beim Rollen und wenn
+     sich die Breite ändert (Drehen, Schriftgröße). */
+  function filterRand() {
+    if (!filterZeile) return;
+    const links = filterZeile.scrollLeft, rest = filterZeile.scrollWidth - filterZeile.clientWidth;
+    filterZeile.classList.toggle("rollt-links", links > 1);
+    filterZeile.classList.toggle("rollt-rechts", rest - links > 1);
+  }
+  if (filterZeile) {
+    filterZeile.addEventListener("scroll", filterRand, { passive: true });
+    if (window.ResizeObserver) new ResizeObserver(filterRand).observe(filterZeile);
+    else window.addEventListener("resize", filterRand);
   }
 
   chips.forEach((b) => b.addEventListener("click", () => {

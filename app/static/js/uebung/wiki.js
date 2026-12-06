@@ -541,7 +541,7 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
         ziel: () => (aufSeite("Übung: Seite lesen") && $("#toc a") ? $("#toc") : null),
         text: "Die Gliederung springt zu den Abschnitten der Seite." },
       { wenn: () => !gliederungImMenue() && document.body.classList.contains("toc-aus"), ziel: null,
-        text: "Die Gliederung springt zu den Abschnitten der Seite. Bei dir ist sie ausgeblendet – „☰“ oben rechts blendet sie ein." },
+        text: "Die Gliederung springt zu den Abschnitten der Seite. Bei dir ist sie ausgeblendet – „Inhalt“ oben rechts blendet sie ein." },
       // Unter 1024 px steht die Gliederung hinter „Inhalt“ in der Suchzeile (Plan Phase 4, F13), bis 1180 px im Menü „⋯“.
       { wenn: schublade, ziel: aufSeiteZiel("Übung: Seite lesen", "#wiki-inhalt-knopf"),
         text: "Die Gliederung der Seite steckt hinter „Inhalt“. Tippe darauf.", warten: { klick: "#wiki-inhalt-knopf" } },

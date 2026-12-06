@@ -21,9 +21,15 @@
              autocomplete="off" enterkeyhint="search">
       <button class="btn secondary" id="btn-albums" type="button" aria-controls="panel" aria-expanded="false">Alben</button>
     </form>
-    <button class="chip active" data-cat="">Alle</button>
-    <button class="chip seil" data-cat="seil">Seiltechnik</button>
-    <button class="chip wasser" data-cat="wasser">Gewässer</button>
+    {# Filter nach Art: am Telefon EINE Zeile, die seitlich rollt (Plan Phase 5c, F42 – Wischzeile wie die Reiter der
+       Materialablage, Randhinweis aus map.js); vorher brachen sie in eine eigene Zeile und „+ Album“ in eine dritte. #}
+    <div class="karten-filter" id="karten-filter" role="group" aria-label="Alben nach Art filtern">
+      <button class="chip active" type="button" data-cat="">Alle</button>
+      <button class="chip seil" type="button" data-cat="seil">Seiltechnik</button>
+      <button class="chip wasser" type="button" data-cat="wasser">Gewässer</button>
+    </div>
+    {# „+ Album“ steht am Telefon unten links in der Daumenzone über der Karte (app.css, F42); im DOM bleibt er hier, damit
+       Tab ihn wie bisher nach den Filtern erreicht. #}
     {# Alben anlegen ab Redakteur (Stufe Redakteur, 01.11.2026) – ein Mitglied sieht die Spots. #}
     {% if rechte.karte >= stufe.redakteur %}<button class="btn" id="btn-new-album"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Album<span class="k-anlegen"> anlegen</span></span></button>{% endif %}
   </div>

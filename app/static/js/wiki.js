@@ -129,10 +129,11 @@
   /* Kopfzeile wie in Docmost: links der Pfad, rechts Umschalter, Teilen, Kommentare, das
      Inhaltsverzeichnis und ein Menü für alles Weitere. Der Knopf blendet nur die Gliederung
      aus – die rechte Spur behält ihre Breite, damit sich der Text beim Umschalten nicht
-     verschiebt. */
+     verschiebt. Er heißt „Inhalt“ wie der Knopf in der Suchzeile am Telefon (Plan Phase 5c, F11 – vorher „☰“, das
+     sonst nur die Schublade mit dem Seitenbaum öffnet); ob die Gliederung steht, sagt aria-pressed. */
   const TOC_AUS = "stroemis-toc-aus";
   const tocKnopf = () =>
-    '<button class="btn secondary small kopfknopf" id="pg-toc" title="Inhaltsverzeichnis ein- oder ausblenden" aria-label="Inhaltsverzeichnis">☰</button>';
+    '<button class="btn secondary small kopfknopf kopfknopf-wort" id="pg-toc" type="button" title="Inhaltsverzeichnis ein- oder ausblenden">Inhalt</button>';
   const tocStandAnwenden = () => {
     let aus = false;
     try { aus = localStorage.getItem(TOC_AUS) === "1"; } catch (e) { /* egal */ }
@@ -249,6 +250,12 @@
      beim Aufklappen nach unten (app.css); ohne Unterseiten bleibt der Knopf leer und unsichtbar, hält aber die Spalte frei,
      damit alle Titel einer Ebene bündig stehen. */
   const KLAPPZEICHEN = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 3.5L10.5 8 6 12.5"/></svg>';
+  /* Freigabe im Baum als gezeichneter Globus statt „🌐“ (Plan Phase 5c, F10: kein Emoji als Zustandszeichen – je Plattform
+     anders gezeichnet, geerbt nur über Graufilter und Deckkraft unterschieden). Eigene Freigabe: volle blaue Scheibe;
+     über einen Abschnitt darüber geerbt: nur der graue Umriss (app.css) – Form UND Farbe tragen den Unterschied, Tooltip
+     und Vorlesetext nennen ihn. */
+  const GLOBUS = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.4"/>'
+    + '<path d="M8 1.6c-2.5 2.2-2.5 10.6 0 12.8M8 1.6c2.5 2.2 2.5 10.6 0 12.8M1.6 8h12.8"/></svg>';
 
   function branch(pid, depth) {
     const kids = children(pid);
@@ -266,7 +273,7 @@
       return `<li class="${sub ? "" : "leaf"}${collapsed ? " collapsed" : ""}" data-id="${p.id}" data-slug="${esc(p.slug)}">
         <div class="row"${p.can_delete ? ' draggable="true"' : ""}>
           <button class="tg" type="button" ${tg}>${sub ? KLAPPZEICHEN : ""}</button>
-          <a href="/stroemipedia/${esc(p.slug)}" title="${esc(p.title)}${entwurf ? " – Entwurf" : ""}" class="${state.current && state.current.id === p.id ? "active" : ""}">${p.icon ? `<span class="tree-icon" aria-hidden="true">${esc(p.icon)}</span>` : ""}<span class="baum-titel${entwurf ? " entwurf" : ""}">${esc(p.title)}${entwurf ? '<span class="nur-vorlesen"> (Entwurf)</span>' : ""}${p.is_public ? ' <span class="pub" title="für alle Angemeldeten freigegeben">🌐</span>' : ""}${ueber ? ` <span class="pub geerbt" title="über „${esc(ueber.title)}“ für alle Angemeldeten freigegeben">🌐<span class="nur-vorlesen"> (über „${esc(ueber.title)}“ freigegeben)</span></span>` : ""}${p.favorite ? ' <span class="fav" title="auf der Merkliste">★</span>' : ""}</span></a>
+          <a href="/stroemipedia/${esc(p.slug)}" title="${esc(p.title)}${entwurf ? " – Entwurf" : ""}" class="${state.current && state.current.id === p.id ? "active" : ""}">${p.icon ? `<span class="tree-icon" aria-hidden="true">${esc(p.icon)}</span>` : ""}<span class="baum-titel${entwurf ? " entwurf" : ""}">${esc(p.title)}${entwurf ? '<span class="nur-vorlesen"> (Entwurf)</span>' : ""}${p.is_public ? ` <span class="pub" title="für alle Angemeldeten freigegeben">${GLOBUS}<span class="nur-vorlesen"> (für alle Angemeldeten freigegeben)</span></span>` : ""}${ueber ? ` <span class="pub geerbt" title="über „${esc(ueber.title)}“ für alle Angemeldeten freigegeben">${GLOBUS}<span class="nur-vorlesen"> (über „${esc(ueber.title)}“ freigegeben)</span></span>` : ""}${p.favorite ? ' <span class="fav" title="auf der Merkliste">★</span>' : ""}</span></a>
           ${p.can_create ? `<button class="row-add" type="button" title="Unterseite anlegen" aria-label="Unterseite zu ${esc(p.title)} anlegen">+</button>` : ""}
           <button class="row-menu" type="button" title="Mehr" aria-haspopup="menu" aria-label="Weitere Aktionen zu ${esc(p.title)}">⋯</button>
         </div>${sub}</li>`;
@@ -786,7 +793,7 @@
         feld.className = "praesenz";
         reihe.insertBefore(feld, reihe.firstChild);
       }
-      feld.textContent = `✏ ${schreiber.name} bearbeitet`;
+      feld.textContent = `${schreiber.name} bearbeitet`;       // Wort statt ✏ (Plan Phase 5c, F10)
       feld.title = `${schreiber.name} hat diese Seite gerade im Editor offen. Was gespeichert wird, `
         + "erscheint hier von selbst.";
     }
@@ -805,8 +812,10 @@
       ? `${schreiber.name} bearbeitet diese Seite gerade. Sobald die Seite frei ist, lässt sich `
         + "hier wieder bearbeiten."
       : "";
-    /* Am Telefon steht der Schreiber im Knopf selbst („✏ Anna“, gelb) statt in der Marke davor – mit ihr brach „⋯“ in
-       eine zweite Zeile (Rückmeldung vom 12.11.2026). Den ganzen Satz liest die Vorlesehilfe am Knopf. */
+    /* Am Telefon steht der Schreiber im Knopf selbst (gelb, „Anna“ über „bearbeitet“) statt in der Marke davor – mit ihr
+       brach „⋯“ in eine zweite Zeile (Rückmeldung vom 12.11.2026). Das Wort statt „✏“ (Plan Phase 5c, F10: keine Emoji in
+       Knöpfen) steht in einer zweiten Zeile, damit der Knopf nicht breiter wird. Den ganzen Satz liest die Vorlesehilfe am
+       Knopf. */
     let wer = ed.querySelector(".ed-schreiber");
     if (schreiber) {
       if (!wer) {
@@ -814,7 +823,8 @@
         wer.className = "ed-schreiber";
         ed.appendChild(wer);
       }
-      wer.textContent = `✏ ${String(schreiber.name || "").trim().split(/\s+/)[0]}`;
+      wer.innerHTML = `<span class="ed-schreiber-name">${esc(String(schreiber.name || "").trim().split(/\s+/)[0])}</span>`
+        + '<span class="ed-schreiber-wort">bearbeitet</span>';
       ed.setAttribute("aria-label", `Bearbeiten – ${schreiber.name} bearbeitet gerade`);
     } else {
       if (wer) wer.remove();
@@ -4808,7 +4818,7 @@
     const crumbs = isNew ? [] : ancestors(p);
     content.innerHTML = `
       <div class="wiki-head editing-head">
-        <button class="btn secondary small kopfknopf baum-knopf" id="pg-baum" type="button" title="Seiten" aria-label="Seitenbaum" aria-controls="wiki-side" aria-expanded="${side.classList.contains("open")}">☰</button>
+        <button class="btn secondary small kopfknopf baum-knopf" id="pg-baum" type="button" title="Seiten" aria-label="Seiten" aria-controls="wiki-side" aria-expanded="${side.classList.contains("open")}">☰</button>
         ${krumenPfad(crumbs, p, isNew)}
         <div class="btn-row">
           <span class="muted small" id="ed-status" role="status" aria-live="polite"></span>

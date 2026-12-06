@@ -4,10 +4,10 @@ python tests/test_wiki_kopf_schreiber.py  oder  pytest tests/test_wiki_kopf_schr
 
 Hatte jemand anderes die Seite im Editor offen, stand links in der Knopfreihe die gelbe Marke „✏ Name bearbeitet“. Am
 Telefon passten dann Umschalter, 💬 und ⋯ nicht mehr daneben – „⋯“ brach allein in eine zweite Zeile. Jetzt trägt am
-Telefon der gesperrte Knopf selbst den Hinweis (gelb „✏ Vorname“ statt des blassen „Bearbeiten“), die Marke davor
-entfällt, und die Reihe bleibt einzeilig. Am Rechner bleibt es bei Marke und blassem Knopf. Geprüft in der echten App
-(Server im Faden, angemeldet als Wiki-Verwaltung, den Schreibplatz hält ein zweiter Reiter) in Chromium; ohne Chromium
-übersprungen."""
+Telefon der gesperrte Knopf selbst den Hinweis (gelb „✏ Vorname“ statt des blassen „Bearbeiten“; seit Plan Phase 5c, F10,
+ohne Emoji: „Vorname“ über „bearbeitet“), die Marke davor entfällt, und die Reihe bleibt einzeilig. Am Rechner bleibt
+es bei Marke (seit 5c „Name bearbeitet“ ohne ✏) und blassem Knopf. Geprüft in der echten App (Server im Faden, angemeldet
+als Wiki-Verwaltung, den Schreibplatz hält ein zweiter Reiter) in Chromium; ohne Chromium übersprungen."""
 import os
 import sys
 import time
@@ -60,13 +60,13 @@ def _lauf(u):
         # eine Zeile: Umschalter, 💬 und ⋯ auf einer Höhe
         assert max(k["mitten"]) - min(k["mitten"]) <= 2, fall
         # der Knopf sagt, wer schreibt – gelb, gesperrt; die Marke davor ist weg, die Vorlesehilfe hört den ganzen Satz
-        assert k["marke"] is None and k["text"] == f"✏ {vorname}" and k["gesperrt"], fall
+        assert k["marke"] is None and k["text"] == f"{vorname}\nbearbeitet" and k["gesperrt"], fall
         assert k["grund"] == "rgb(255, 237, 0)", fall
         assert k["vorlesen"] == f"Bearbeiten – {name} bearbeitet gerade", fall
     # Am Rechner: Marke wie bisher, der Knopf blass mit „Bearbeiten“
     _puls(u, seite["id"])
     k = _ansehen(u, seite["slug"], 1280, False)
-    assert k["marke"] == f"✏ {name} bearbeitet" and k["text"] == "Bearbeiten" and k["gesperrt"], k
+    assert k["marke"] == f"{name} bearbeitet" and k["text"] == "Bearbeiten" and k["gesperrt"], k
     # Ist die Seite wieder frei, steht am Telefon wieder „Bearbeiten“ im Knopf
     _puls(u, seite["id"])
     s = u.seite("wikiverwaltung", 390, 900, touch=True)

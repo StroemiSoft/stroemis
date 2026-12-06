@@ -15110,3 +15110,55 @@ angepasst `tests/test_module_kleinigkeiten.py`, `tests/test_wiki_seitenbaum.py`,
 `tests/test_material_l5.py`, `tests/test_material_suchzeile.py`, `tests/test_module_geraetetest_t5.py`,
 `tests/test_geraetetest_quer.py`, `tests/test_module_anleitung.py`, `tests/test_plan_p3_ziele.py`,
 `tests/test_pruefungen_matrix.py`.
+
+## Telefon-Dichte und Riegenkarten-Sprache: Maßnahmenplan Phase 5c (Neubewertung 05.12.2026)
+
+Materialablage, Strömipedia, Ankerplätze und Riegenkarten; kein Schema. Freigabe des Nutzers 06.12.2026 („Ja“ auf
+„Soll ich Phase 5c starten?“), Entscheidungen F25 „waagerecht, solange Platz“ und F10 „✓/✗ und Wörter“.
+
+- **Prüfdurchgang ohne Zahlenwand (F2, F3):** Zahlkacheln, Rechnung („4 erledigt + 1 ausgenommen = …“) und der Satz
+  oben sind weg; es zählen nur noch die Filter, dazu ein Balken mit „5 von 14 fertig“ in der Ordnerzeile. Die
+  Erklärung steht im „i“ an der Überschrift. „Durchgang abbrechen/abschließen“ samt Grund steht am Ende der Seite
+  (Abschnitt „Durchgang beenden“), oben erst, sobald der Durchgang abschließbar ist. Nach dem Festschreiben bietet die
+  Durchgangsseite „Nächsten offenen Artikel prüfen“ an (der nächste offene hinter dem geprüften, nach dem letzten
+  wieder vorn). Erste Artikelkarte am Telefon (390 × 844, DEMO) bei y = 835 statt 1256 px.
+- **Übersicht am Telefon (F4):** Unter 570 px eine Liste „Zahl + Wort“ in zwei Spalten statt sieben Kacheln, nur
+  Werte über 0, dringende zuerst; ab Tablet unverändert Kacheln. „Als Nächstes zu prüfen“ bei y = 801 statt 958 px.
+- **„☰“ nur für Schubladen (F11):** Seitenbaum, Ordner und Kategorien behalten „☰“ (sie öffnen eine Schublade); das
+  Inhaltsverzeichnis im Artikelkopf der Strömipedia heißt jetzt überall „Inhalt“ (Textknopf, `aria-pressed`).
+- **Strömipedia ohne Emoji als Bedienzeichen (F10):** Der Bearbeiten-Knopf am Telefon zeigt „Vorname“ über
+  „bearbeitet“ statt „✏ Vorname“, die Marke am Rechner „Name bearbeitet“. Die Freigabe im Seitenbaum ist ein
+  gezeichneter Globus: eigene Freigabe blaue Scheibe, geerbt grauer Umriss (statt 🌐 mit Graufilter und Deckkraft;
+  Kontrast 4,67–5,71 : 1); die eigene Freigabe hat jetzt auch einen Vorlesetext.
+- **Ankerplätze am Telefon (F42, F43):** Die Filter stehen in einer rollenden Zeile mit Randhinweis, „+ Album“ unten
+  links in der Daumenzone; die Werkzeugleiste endet bei 158 statt 208 px. Kategorien in Farben der Callout-Palette
+  statt Rot („Seiltechnik“ Flieder, „Gewässer“ Blau, „Sonstiges“ Grau), der gewählte Filter mit ✓.
+- **Riegenkarten, Rot nur bei Handlungsbedarf (F8, F9):** Rot und fett nur noch am laufenden Lehrgang (Hinweiszeile,
+  Kopf, Reiterzahl, Plaketten); geplante und abgeschlossene Lehrgänge grau. Zeilen und Karten mit offenen
+  Voraussetzungen sind nicht mehr rosa hinterlegt, die Plakette reicht.
+- **Riegenkarten, Reiter als Wischzeile (F12):** eine Zeile, seitlich rollbar mit Randhinweis, der gewählte Reiter rollt
+  ins Bild; Semantik aus Phase 5a unverändert. 360 px: 45 statt 87 px hoch.
+- **Riegenkarten am Tablet (F13, F14):** Der kompakte Kopf greift auch bei ≤ 800 px Fensterhöhe, „Bewertung“ rollt dann
+  bis zu den Reitern – Matrix am 1024 × 768 bei y = 212 statt 453 px. Bis 899 px Inhaltsbreite zeigt die Matrix je Zelle
+  nur Zeichen und Ergebniswort (Rest im Dialog) – am 768 alle fünf Leistungsspalten statt einer ganz im Bild; die
+  Vorgabe bleibt „Matrix“, eine gemerkte Ansicht hat Vorrang.
+- **Riegenkarten, ✓/✗ statt Emoji (F10):** „✓ bestanden“ / „✗ mangelhaft“ bzw. „✗ nicht bestanden“ in Zellen, Listen,
+  Bewertungswahl und Lehrgangsergebnis; gewählt = helle Fläche, kräftiger Rand, fett statt rot gefüllt (Kontrast
+  6,2–6,5 : 1). Kriterien als gezeichnete Kästchen mit Wort, 📎 als „1 Anhang“, „in Arbeit“ als halb gefüllter Kreis,
+  ⚠ in „je Leistung“ entfällt.
+- **Riegenkarten, Spaltenköpfe der Voraussetzungen (F25):** waagerecht, solange jede Spalte rund 7,5 Zeichen breit
+  sein kann, sonst senkrecht wie bisher (gemessen beim Zeichnen und bei jeder Fenstergröße).
+- **Riegenkarten, Linkstil und Wörter (F22–F24):** Lehrgangs- und Katalogtitel im Linkstil der App, „Öffnen“ entfällt;
+  Namen durchgezogen statt gepunktet unterstrichen; ein zurückgenommener Haken trägt „zurück“ in Grau statt eines roten
+  Datums. Initialen wachsen bei großer Schrift mit dem Kreis.
+- **Text 200 % (Rest aus 5b):** Die Adressen im Seitenfuß brechen um statt 1 px überzulaufen; „Sortieren nach“ auf der
+  Ordnerseite bricht um.
+
+**Tests**: neu `tests/test_plan_p5c_material.py`, `tests/test_plan_p5c_navi.py`, `tests/test_plan_p5c_riegen.py`;
+angepasst `tests/test_material_durchgang_aufnehmen.py`, `tests/test_material_geraetetest4.py`,
+`tests/test_material_plan_p2.py`, `tests/test_module_kleinigkeiten.py`, `tests/test_plan_p5_polish.py`,
+`tests/test_wiki_entwurf.py`, `tests/test_wiki_kopf_schreiber.py`, `tests/test_wiki_seitenbaum.py`,
+`tests/test_geraetetest_riegen.py`, `tests/test_geraetetest_quer.py`, `tests/test_module_uiux_u1b.py`,
+`tests/test_material_vor_merge_3.py`, `tests/test_module_nach_merge.py`, `tests/test_pruefungen_matrix.py`,
+`tests/test_plan_p5b_riegen.py`; `tests/test_plan_p5b_wiki.py` wartet nach einem Sprung im Inhaltsverzeichnis, bis die
+Seite ruht (wackelte auch auf main).
