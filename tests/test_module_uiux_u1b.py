@@ -68,7 +68,8 @@ def test_a5_text_auf_hellen_flaechen():
     css, rk, mat = lies(APP_CSS), lies(RK_CSS), lies(MAT_CSS)
     regel = css[css.index("/* Text auf hellen Flächen (UI/UX A5"):]
     regel = regel[:regel.index("{ color: var(--anthrazit); }")]
-    for flaeche in (".notice", ".callout", "table.list tr:hover td", ".zelle.st-mangelhaft", ".tn-karte.offen",
+    # .tn-karte.offen und die roten Zeilen der Teilnehmenden gibt es seit Plan Phase 5c (F9) nicht mehr.
+    for flaeche in (".notice", ".callout", "table.list tr:hover td", ".zelle.st-mangelhaft",
                     ".mat-mangelzeile", ".mat-importhinweis", ".mat-rr-kasten"):
         assert flaeche in regel, flaeche
     assert ":is(a:not(.btn), .lnk) { color: var(--rot-auf-flaeche); }" in regel
@@ -238,7 +239,8 @@ def test_d8_reiter():
     css, rk = lies(APP_CSS), lies("app/static/js/pruefungen.js")
     assert '<div class="c-tabs reiter reiter-linie" role="tablist" aria-label="Bereiche des Lehrgangs">' in rk
     assert 'Teilnehmende<span class="reiter-zahl">${lg.tn_anzahl}</span>' in rk
-    assert '<span class="reiter-zahl offen" title="offene Mängel">' in rk and "badge rot\">${lg.offene_maengel}" not in rk
+    # Rot nur im laufenden Lehrgang (Plan Phase 5c, F8).
+    assert '<span class="reiter-zahl${handeln(lg) ? " offen" : ""}" title="offene Mängel">' in rk and "badge rot\">${lg.offene_maengel}" not in rk
     assert ".reiter-zahl.offen { background: var(--rot); color: var(--weiss); }" in css
     mat = lies("app/material/static/material.js")
     assert mat.count('<div class="c-tabs reiter-linie mat-reiter" role="tablist"') == 2

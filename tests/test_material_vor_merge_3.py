@@ -182,7 +182,9 @@ def test_uebrige_module_statisch():
                    'S.titel("Prüfungsleistungskataloge", "pruefungen");', 'S.titel([], "pruefungen");'):
         assert aufruf in pr, aufruf
     pcss = lies("app/static/css/pruefungen.css")
-    assert ".pruef .table-scroll tr.offen .tn-sub, .tn-karte.offen .muted { color: var(--anthrazit); }" in pcss
+    # Seit Plan Phase 5c (F9) sind Zeilen und Karten mit offenen Voraussetzungen nicht mehr rot hinterlegt – die Regel für
+    # Nebentext auf dem roten Grund ist mit ihnen entfallen.
+    assert "tr.offen" not in pcss and ".tn-karte.offen" not in pcss
     wiki = lies("app/static/js/wiki.js")
     assert wiki.count('document.title = "Seite nicht gefunden – Strömipedia – strömis.de";') == 1
     assert 'if (isNew) document.title = "Neue Seite – Strömipedia – strömis.de";' in wiki

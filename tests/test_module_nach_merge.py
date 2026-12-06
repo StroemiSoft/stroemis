@@ -148,8 +148,9 @@ def test_knopfsprache_alte_module():
         assert "btn ghost" not in text.replace("(btn ghost)", ""), pfad
         # Nicht über ein weiteres „<button“ hinweg (etwa aus einem Kommentar bis zum nächsten echten Knopf).
         for m in re.finditer(r"<button\b([^>]*)>((?:(?!<button\b).)*?)</button>", text, re.S):
-            # Bewusst geblieben (Bericht, „Bitte bestätigen“): Zustandszeichen in den Bewertungszellen, 👍/👎 der großen
-            # Bewertungswahl am Gewässer (immer mit Wort) und das Farbfeld „keine Farbe“ im Callout-Menü.
+            # Bewusst geblieben (Bericht, „Bitte bestätigen“): Zustandszeichen in den Bewertungszellen, ✓/✗ der großen
+            # Bewertungswahl am Gewässer (immer mit Wort; bis Plan Phase 5c 👍/👎) und das Farbfeld „keine Farbe“ im
+            # Callout-Menü.
             if 'data-act="zelle"' in m.group(1) or "data-erg=" in m.group(1) or 'class="farbe' in m.group(1):
                 continue
             innen = re.sub(r"\$\{[^}]*\}", "", m.group(2))
@@ -162,8 +163,9 @@ def test_knopfsprache_alte_module():
         assert "btn danger" not in lies(pfad), pfad
     assert 'class="btn danger small" data-act="reject"' not in lies("app/static/js/admin.js")
     assert 'class="${opt.endgueltig === false ? "btn" : "btn danger"}" id="c-ok" type="button">' in lies("app/static/js/common.js")
-    # Lehrgangs- und Katalogliste: „Öffnen“ grau, Seltenes im Zeilenmenü; je Leistung „Bearbeiten“ + „Mehr“.
-    assert '<a class="btn secondary small" href="/riegenkarten/${lg.id}">Öffnen</a>' in pr
+    # Lehrgangs- und Katalogliste: Seltenes im Zeilenmenü; je Leistung „Bearbeiten“ + „Mehr“. „Öffnen“ ist seit Plan
+    # Phase 5c (F22) entfallen – der Titel ist der Link.
+    assert ">Öffnen</a>" not in pr and '<a class="titel" href="/riegenkarten/${lg.id}">${esc(lg.titel)}</a>' in pr
     assert pr.count("zeilenMenue([") == 3       # seit UI/UX vor dem Merge (A3) über S.menue
     assert 'const zeilenMenue = (eintraege, alsMenue) => S.menue({ art: "zeilenmenue", alsMenue,' in pr   # F16: alsMenue
     # Eine rote Hauptaktion: Mängel-Reiter und Stoppuhr grau, „Bewertung speichern“ rot.
