@@ -763,13 +763,13 @@
   /* Die Prüfformulare haben seit dem 05.11.2026 einen eigenen Reiter (nur die Material-Verwaltung, seite.html): Er ist
      auf der Seite „Prüfformulare“ und auf den Formularseiten markiert; ohne ihn (wer die Seite nicht sieht, liest
      Formulare nur über Produkt und Kategorie) markiert die Formularseite „Katalog“. Lebensdauer und Meine PSA markieren
-     keinen Reiter – sie stehen unter der Übersicht, das sagt ihre Brotkrume „Übersicht / …“ (Plan Phase 5d, F54; vorher
-     war bei der Lebensdauer „Übersicht“ markiert, als wäre man dort). */
+     keinen Reiter (Meine PSA steht gar nicht in NAV) – sie stehen unter der Übersicht, das sagt ihre Brotkrume
+     „Übersicht / …“ (Plan Phase 5d, F54; vorher war bei der Lebensdauer „Übersicht“ markiert, als wäre man dort). */
   const NAV = { dashboard: "dashboard", pruefungen: "pruefungen", bestand: "bestand", ordner: "bestand", artikel: "bestand",
                 artikel_neu: "bestand", katalog: "katalog", produkt: "katalog", formular: DARF.katalog ? "formulare" : "katalog",
                 formulare: "formulare", meldungen: "katalog", suche: "",
                 pruefung: "pruefungen", pruefung_neu: "pruefungen", durchgang: "pruefungen", durchgaenge: "pruefungen",
-                bestandsimport: "bestand", bericht: "bestand", antraege: "bestand", lebensdauer: "", meine_psa: "" };
+                bestandsimport: "bestand", bericht: "bestand", antraege: "bestand", lebensdauer: "" };
   $$(".mat-nav a").forEach((a) => a.classList.toggle("aktiv", a.dataset.nav === NAV[ANSICHT]));
   if (ANSICHT === "suche" && DATEN.q) $(".mat-suche input").value = DATEN.q;
   // Ohne Freigabe im Bestand (Mitglied ohne Freigabe, Prüfer ohne Prüffreigabe) fallen nur „Prüfungen“ und „Bestand“ weg. Die

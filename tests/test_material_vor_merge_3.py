@@ -93,7 +93,8 @@ def test_materialablage_statisch():
     for m in re.finditer(r'<div class="mat-pfad">(.*)', js):
         zeile = m.group(1)
         # Formularseite (Brotkrumen der Prüfformulare, 05.11.2026): poolPfad baut sie ebenso über pfadHtml.
-        assert zeile.startswith("${pfadHtml(") or zeile.startswith("${bc}") or zeile.startswith(("${DARF.katalog ? poolPfad(", "${poolPfad(")), zeile[:80]
+        # Lebensdauer und Meine PSA (Plan Phase 5d, F54): uebersichtPfad baut sie ebenso über pfadHtml.
+        assert zeile.startswith(("${pfadHtml(", "${bc}", "${DARF.katalog ? poolPfad(", "${poolPfad(", "${uebersichtPfad(")), zeile[:80]
     pool_pfad = js[js.index("  function poolPfad("):]
     assert pool_pfad[:pool_pfad.index("\n  }\n")].count("return pfadHtml([") == 1
     assert '.map(pfadGlied).join(" / ")' not in js and "</a> / " not in js

@@ -76,9 +76,9 @@ def test_statisch():
     assert '<span class="mat-pfad-zurueck">' in js and "mat-pfad-luecke" not in js + css
     assert ".mat-nr { white-space: nowrap; }" in css and "SN&nbsp;${nrHtml(a.serial_no)}" in js
     assert '<h2 id="mat-filter-titel"' not in seite and '<p class="mat-side-titel" id="mat-filter-titel" tabindex="-1">Filter</p>' in seite
-    assert '<a class="lnk" href="/materialablage/pruefung/${a.entwurf.id}">ansehen</a>' in js and "#mat-inhalt a.lnk { text-decoration: none; }" in css
+    assert '<a class="lnk" href="/materialablage/pruefung/${a.entwurf.id}">ansehen</a>' in js and "\na.lnk { text-decoration: none; }" in css
     # F54, F55, F56
-    assert 'lebensdauer: "", meine_psa: "" };' in js and 'uebersichtPfad("Lebensdauer")' in js and 'uebersichtPfad("Meine PSA")' in js
+    assert 'antraege: "bestand", lebensdauer: "" };' in js and 'uebersichtPfad("Lebensdauer")' in js and 'uebersichtPfad("Meine PSA")' in js
     ld = js[js.index("  async function lebensdauerSeite() {"):js.index("  async function bericht() {")]
     satz = ld[ld.index('<p class="help">Jede Prüfung nennt'):]
     satz = satz[:satz.index("</p>")]

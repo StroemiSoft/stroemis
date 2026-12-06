@@ -2729,5 +2729,5 @@ table.list.mat-artikel tr.mat-zweig-mehr > td { padding: 10px 8px 14px; }
 /* F40: Seriennummern brechen nicht am Bindestrich um (nrHtml in material.js; die Inventarnummer hat .mat-inv). */
 .mat-nr { white-space: nowrap; }
 /* F53: „ansehen“ und „Reservierung aufheben“ im Artikelkopf in einem Stil – Textknopf (.lnk) auch als Link. */
-#mat-inhalt a.lnk { text-decoration: none; }
-@media (hover: hover) and (pointer: fine) { #mat-inhalt a.lnk:hover { text-decoration: underline; } }
+/* Niedrige Spezifität: Beim Überfahren unterstreicht die Regel .lnk aus app.css wie beim Knopf. */
+a.lnk { text-decoration: none; }

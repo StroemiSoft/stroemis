@@ -280,7 +280,8 @@ def test_willkommen_nach_dem_hinweis_entwicklungsserver():
     teil = js[js.index("(function willkommen() {"):js.index("})();", js.index("(function willkommen() {"))]
     assert 'const dev = document.getElementById("dev-hinweis");' in teil
     assert 'if (dev && dev.open) dev.addEventListener("close", zeigen, { once: true });' in teil
-    assert "S.dialogVerlauf(dlg);" in teil and "los.focus();" in teil
+    # Plan Phase 5d, F58: der Fokus auf „Übung starten“, wenn die Übung angeboten wird, sonst auf „Anleitung lesen“.
+    assert "S.dialogVerlauf(dlg);" in teil and "erstes.focus();" in teil and "let erstes = los;" in teil
 
 
 def test_hinweis_und_links_in_der_oberflaeche():
