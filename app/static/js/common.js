@@ -1227,9 +1227,9 @@ window.S = (function () {
     return u.pathname + u.search + u.hash;
   }
 
-  return { esc, api, toast, dialog, confirm, fmtDate, wann, fmtCoord, CAT, titel, info, overlayVerlauf, dialogVerlauf, klassenVerlauf,
+  return { esc, api, toast, dialog, confirm, fmtDate, fmtCoord, CAT, titel, info, overlayVerlauf, dialogVerlauf, klassenVerlauf,
            schubladeZustand,
-           feldFehler, feldOk, fehlschlag, menue, menueSchwebend, plural, rollen, weich, schliessenKnopf, entfernenKnopf,
+           feldFehler, feldOk, fehlschlag, menue, menueSchwebend, plural, wann, rollen, weich, schliessenKnopf, entfernenKnopf,
            reihenfolgeKnoepfe, ziel, bildVerkleinern };
 })();
 

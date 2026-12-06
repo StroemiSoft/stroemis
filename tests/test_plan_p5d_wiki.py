@@ -62,7 +62,7 @@ def test_statisch():
     assert "const mehrereModule = new Set(zeilen.map((z) => z.modul)).size > 1;" in start_js
     assert "const modul = mitModul && z.modulname ?" in start_js
     # Gemeinsame Zeitangabe der Listen (F51) und gemeinsames Datum im Lesemodus (F52).
-    assert "  function wann(iso) {" in common and "fmtDate, wann, fmtCoord" in common
+    assert "  function wann(iso) {" in common and "plural, wann, rollen," in common
     assert "const wann = S.wann;" in start_js and "function wann(" not in start_js
     assert '<span class="start-meta">${S.wann(meta(r))}</span>' in wiki and 'class="side-title">Zuletzt' not in wiki
     assert "Stand ${datum(p.updated_at)}" in pub and "toLocaleDateString(\"de-DE\")}" not in pub
