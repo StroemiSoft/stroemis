@@ -485,13 +485,14 @@ def test_namenlos_startseite():
         app, k = umgebung(tmp)
         uid = _konto_sql(app, "namenlos@example.org", name="", recht_material=1, recht_wiki=0, recht_karte=0)
         c = anmelden(app, "namenlos@example.org", "passwort1")
+        # Die Strömipedia steht als Abschnitt mit Karten, ohne Kachel (Plan Phase 5d, F48).
         kacheln = lambda: [x["modul"] for x in c.get("/api/start").json["kacheln"]]  # noqa: E731
-        assert c.get("/").status_code == 200 and kacheln() == ["wiki"]
+        assert c.get("/").status_code == 200 and kacheln() == [] and c.get("/api/start").json["abschnitte"] is not None
         assert 'href="/materialablage"' not in c.get("/profil").get_data(as_text=True)
         r = c.get("/materialablage")
         assert r.status_code == 403 and "braucht dein Konto einen Namen" in r.get_data(as_text=True)
         sql(app, "UPDATE users SET name = 'Namenlos Test' WHERE id = ?", (uid,))
-        assert kacheln() == ["wiki", "material"]
+        assert kacheln() == ["material"]
         assert 'href="/materialablage"' in c.get("/profil").get_data(as_text=True)
         assert c.get("/materialablage").status_code == 200
     print("Namenloses Konto: Startseite bestanden.")
