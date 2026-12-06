@@ -402,8 +402,11 @@ def test_ankerplaetze(u):
         assert s.warte("document.querySelectorAll('#al-liste .album-wahl').length === 2", 5)
         z = zustand()
         assert z["live"] is None and z["liveDrin"] == [], z        # nur #al-zahl (role=status) zählt beim Suchen
-        # Ein Album aus der Liste – mit der Maus.
-        assert s.klick("#al-liste .album-wahl") is None
+        # Ein Album aus der Liste – mit der Maus, erst wenn die Leiste ganz hereingeglitten ist (transform .2s): Sonst
+        # landet der Klick, während sie noch gleitet, neben dem Eintrag (CI 06.12.2026).
+        assert s.warte("new DOMMatrix(getComputedStyle(document.getElementById('panel')).transform).m41 === 0", 5)
+        befund = s.klick("#al-liste .album-wahl")
+        assert befund is None, befund
         assert s.warte("/^Album „Platzhalter-Album \\d“ geöffnet$/.test(document.getElementById('panel-ansage').textContent)", 5), zustand()
         assert s.warte("document.activeElement === document.getElementById('panel-title')", 5), zustand()
         # Schließen: zurück auf „Alben“ (von dort kam die Leiste), der Satz ist weg.
