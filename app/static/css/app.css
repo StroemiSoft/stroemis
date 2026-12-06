@@ -1263,11 +1263,16 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 /* Fünfte Ebene: noch eine Stufe tiefer, sonst stünde sie bündig mit der vierten. */
 .toc-list .l4 a { padding-left: 48px; font-size: var(--fs-marke); }
 .seitentitel .pubbadge { background: var(--grau-hell); color: var(--anthrazit); }
-.tree .pub { font-size: .75em; }
-/* Über den Abschnitt darüber freigegeben (freigabeAbschnitt in wiki.js; Wunsch vom 27.11.2026): derselbe Globus, nur
-   grau und blasser – freigegeben wie die Seite mit eigener Freigabe, aber nicht von ihr selbst. Den Abschnitt nennen
-   Tooltip und Vorlesehilfe, die Farbe allein trägt den Unterschied also nicht. */
-.tree .pub.geerbt { filter: grayscale(1); opacity: .6; }
+/* Freigabe im Baum (wiki.js GLOBUS; Plan Phase 5c, F10 – vorher das Emoji „🌐“): ein gezeichneter Globus in Schriftgröße,
+   eigene Freigabe als blaue Scheibe (--wasser: auf Weiß 5,7 : 1, auf dem Hellgrau der Leiste 5,2 : 1). Über den Abschnitt
+   darüber freigegeben (freigabeAbschnitt; Wunsch vom 27.11.2026): nur der Umriss in Grau, ohne Deckkraft (4,7 : 1 auf dem
+   Hellgrau) – freigegeben wie die Seite mit eigener Freigabe, aber nicht von ihr selbst. Den Unterschied tragen Form
+   (Scheibe/Umriss) und Farbe, den Abschnitt nennen Tooltip und Vorlesehilfe. */
+.tree .pub { color: var(--wasser); }
+.tree .pub svg { width: .9em; height: .9em; vertical-align: -.1em; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.tree .pub:not(.geerbt) svg circle { fill: currentColor; }
+.tree .pub:not(.geerbt) svg path { stroke: var(--weiss); stroke-width: 1.3; }
+.tree .pub.geerbt { color: var(--grau); }
 /* Entwürfe (nicht veröffentlichte Seiten, istEntwurf in wiki.js; Wunsch vom 26.11.2026) stehen im Baum grau – auch
    oben, wo die Zeile sonst schwarz ist, und als offene Seite. Grau auf dem Hellgrau der Leiste 4,7 : 1, auf Weiß 5,2 : 1
    (AA). Das Wort „Entwurf“ steht im Tooltip und für Vorlesehilfen in der Zeile, die Marke am Seitentitel. */
@@ -2118,6 +2123,9 @@ body.toc-aus .wiki-rail .toc { display: none; }
   width: 30px; height: 30px; padding: 0; font-size: 15px; line-height: 1;
   display: inline-flex; align-items: center; justify-content: center;
 }
+/* „Inhalt“ (Inhaltsverzeichnis ein- oder ausblenden; Plan Phase 5c, F11 – vorher „☰“): ein Wort statt eines Zeichens,
+   so hoch wie die übrigen Kopfknöpfe, so breit wie das Wort. */
+.wiki-head .kopfknopf.kopfknopf-wort { width: auto; padding: 0 9px; font-size: var(--fs-klein); }
 /* Knöpfe mit gezeichnetem Symbol statt Schriftzeichen – dieselben Regeln wie in den
    schwebenden Leisten: 16er-Raster, currentColor, damit das Symbol die Farbe des Knopfes
    annimmt (auch beim Überfahren). */
@@ -2757,14 +2765,18 @@ dialog.us-dlg { width: min(640px, 96vw); }
 .mode-toggle button:disabled { opacity: .45; cursor: not-allowed; }
 .mode-toggle button:focus-visible { outline-offset: -3px; box-shadow: none; }
 @media (hover: hover) and (pointer: fine) { .mode-toggle button:disabled:hover { background: var(--weiss); color: var(--grau); } }
-/* Am Telefon trägt der gesperrte Knopf selbst den Hinweis: gelb „✏ Anna“ statt des blassen „Bearbeiten“, die Marke
-   davor entfällt. Mit ihr passten Umschalter, 💬 und ⋯ nicht mehr in die Zeile, „⋯“ stand allein in einer zweiten
-   (Rückmeldung vom 12.11.2026). Wer nicht bearbeiten darf, hat keinen Umschalter und behält die Marke. */
+/* Am Telefon trägt der gesperrte Knopf selbst den Hinweis: gelb „Anna“ über „bearbeitet“ statt des blassen „Bearbeiten“,
+   die Marke davor entfällt. Mit ihr passten Umschalter, 💬 und ⋯ nicht mehr in die Zeile, „⋯“ stand allein in einer
+   zweiten (Rückmeldung vom 12.11.2026). Zwei kurze Zeilen statt „✏ Anna“ (Plan Phase 5c, F10: Wort statt Emoji) – der
+   Knopf wird dadurch nicht breiter. Wer nicht bearbeiten darf, hat keinen Umschalter und behält die Marke. */
 #pg-edit .ed-schreiber { display: none; }
 @media (max-width: 640px) {
   .wiki-head .btn-row:has(#pg-edit .ed-schreiber) .praesenz { display: none; }
   #pg-edit:has(.ed-schreiber) .ed-wort { display: none; }
-  #pg-edit .ed-schreiber { display: block; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #pg-edit .ed-schreiber { display: flex; flex-direction: column; align-items: center; max-width: 9em; line-height: 1.1; }
+  #pg-edit .ed-schreiber > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #pg-edit .ed-schreiber-wort { font-size: var(--fs-marke); font-weight: 400; }
+  .wiki-head .mode-toggle #pg-edit:has(.ed-schreiber) { padding-top: 3px; padding-bottom: 3px; }   /* zwei Zeilen in 44 px */
   .mode-toggle #pg-edit:disabled:has(.ed-schreiber) { opacity: 1; background: var(--gelb); color: var(--anthrazit); font-weight: 600; }
 }
 .wiki-editor .toastui-editor-defaultUI { border: 0; }
@@ -2946,6 +2958,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
    Reiter. Nutzerverwaltung: Kopfknöpfe (36 px), Reiter (29 px), die Auswahlfelder der Rechte-Matrix (26–33 px) und die Zeilenknöpfe „Bearbeiten“, „Reset-Mail“, „Löschen“ (28 px). */
 @media (pointer: coarse) {
   .wiki-head .kopfknopf { width: 44px; height: 44px; }
+  .wiki-head .kopfknopf.kopfknopf-wort { width: auto; min-width: 44px; padding: 0 12px; }
   .wiki-head .mode-toggle button { min-height: 44px; min-width: 44px; padding: 9px 12px; }
   .wiki-side .btn-row .btn.small, .wiki-menu-btn { min-height: 44px; min-width: 44px; padding: 9px 12px; }
   .wiki-inhalt-knopf { min-height: 44px; min-width: 44px; padding: 9px 12px; }   /* „Inhalt“ in der Suchzeile (F13) */

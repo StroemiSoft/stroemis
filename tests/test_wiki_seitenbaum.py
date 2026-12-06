@@ -73,13 +73,15 @@ def test_klappknopf_markup():
     # Entwürfe (Wunsch vom 26.11.2026): Titel grau, „(Entwurf)“ für Vorlesehilfen, „ – Entwurf“ im Tooltip.
     assert ('<span class="baum-titel${entwurf ? " entwurf" : ""}">${esc(p.title)}'
             '${entwurf ? \'<span class="nur-vorlesen"> (Entwurf)</span>\' : ""}'
-            '${p.is_public ? \' <span class="pub" title="für alle Angemeldeten freigegeben">🌐</span>\' : ""}'
-            '${ueber ? ` <span class="pub geerbt" title="über „${esc(ueber.title)}“ für alle Angemeldeten freigegeben">🌐'
+            '${p.is_public ? ` <span class="pub" title="für alle Angemeldeten freigegeben">${GLOBUS}'
+            '<span class="nur-vorlesen"> (für alle Angemeldeten freigegeben)</span></span>` : ""}'
+            '${ueber ? ` <span class="pub geerbt" title="über „${esc(ueber.title)}“ für alle Angemeldeten freigegeben">${GLOBUS}'
             '<span class="nur-vorlesen"> (über „${esc(ueber.title)}“ freigegeben)</span></span>` : ""}'
             '${p.favorite ? \' <span class="fav" title="auf der Merkliste">★</span>\' : ""}</span></a>') in zweig
     assert 'title="${esc(p.title)}${entwurf ? " – Entwurf" : ""}"' in zweig
     assert "const entwurf = istEntwurf(p);" in zweig
-    # Über den Abschnitt freigegeben (Wunsch vom 27.11.2026): abgeschwächter Globus nur ohne eigene Freigabe.
+    # Über den Abschnitt freigegeben (Wunsch vom 27.11.2026): Globus als Umriss nur ohne eigene Freigabe. Seit Plan Phase 5c
+    # (F10) gezeichnet statt „🌐“ (tests/test_plan_p5c_navi.py).
     assert "const ueber = p.is_public ? null : freigabeAbschnitt(p);" in zweig
     # Aufklappen schreibt Zustand und Namen nach.
     baum = js[js.index("function renderTree()"):js.index("function baumMenu(anchor)")]
