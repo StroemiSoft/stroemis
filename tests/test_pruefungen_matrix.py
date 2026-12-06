@@ -84,7 +84,8 @@ def _maus(u, lid, vids, tids):
         # Die Abhakzellen etwa 56 px breit
         zellen = s.js("[...document.querySelectorAll('.tn-matrix tbody tr:first-child td + td')].map((t) => t.getBoundingClientRect().width)")
         assert len(zellen) == ZAHL and all(50 <= w <= 60 for w in zellen), zellen
-        # Unter dem Häkchen nur das kurze Datum, Farbe nach Zustand; ohne Stempel leer und ausgegraut
+        # Unter dem Häkchen nur das kurze Datum, Farbe nach Zustand; ohne Stempel ein leeres span statt eines Knopfs
+        # (seit Plan Phase 5b, Audit B10 – vorher ein deaktivierter Knopf ohne Namen)
         z = ZELLE.format(tid=tids[0], vid=vids[0])
         stand = s.js(f"(() => {{ const k = {z}.querySelector('.vk-stand'); return {{ text: k.textContent.trim(), title: k.title,"
                      " name: k.getAttribute('aria-label'), klasse: k.className, act: k.dataset.act, aus: k.disabled }; })()")
@@ -96,8 +97,8 @@ def _maus(u, lid, vids, tids):
                     " return [k.textContent.trim(), k.className, k.title]; })()")
         assert re.fullmatch(r"\d\d\.\d\d\.", nein[0]) and "nein" in nein[1].split() and nein[2].startswith("✗ "), nein
         leer = s.js(f"(() => {{ const k = {ZELLE.format(tid=tids[2], vid=vids[0])}.querySelector('.vk-stand');"
-                    " return [k.textContent.trim(), k.disabled]; })()")
-        assert leer == ["", True], leer
+                    " return [k.textContent.trim(), k.tagName]; })()")
+        assert leer == ["", "SPAN"], leer
         # Köpfe senkrecht, von unten nach oben, höchstens etwa 160 px hoch; der lange Name gekürzt, voll im title
         kopf = s.js("""(() => { const th = document.querySelectorAll('.tn-matrix thead th')[1], t = th.querySelector('.tn-vor-titel');
           const cs = getComputedStyle(t), r = t.getBoundingClientRect();

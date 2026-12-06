@@ -130,19 +130,24 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 /* Zeichen mit Wort („👍 bestanden“, UI/UX D14 – vorher runde Knöpfe nur mit dem Zeichen); in der schmalen Spalte
    untereinander. */
 .erg-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Nicht gesetzt: ein gewöhnlicher Knopf – Anthrazit auf Weiß, grauer Rand, nur das Zeichen grau. Vorher ausgegraut über
+   Deckkraft .65 (3,12 : 1 bei 14 px, Audit B5); gesetzt: ✓, Fläche und fett (Designsprache „Auswahlzustand“). */
 .erg-knopf {
-  min-height: 36px; padding: 4px 10px 4px 8px; border-radius: var(--radius); border: 2px solid var(--linie); background: var(--weiss);
-  font: inherit; font-size: var(--fs-klein); font-weight: 600; color: var(--anthrazit); line-height: 1.2; cursor: pointer;
+  min-height: 36px; padding: 4px 10px 4px 8px; border-radius: var(--radius); border: 2px solid var(--grau); background: var(--weiss);
+  font: inherit; font-size: var(--fs-klein); font-weight: 400; color: var(--anthrazit); line-height: 1.2; cursor: pointer;
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
-  filter: grayscale(1); opacity: .65; transition: transform .1s ease;
+  transition: transform .1s ease;
 }
 .erg-knopf .sym { font-size: 1.1rem; line-height: 1; }
+.erg-knopf:not(.sel) .sym { filter: grayscale(1); }
+.erg-knopf .haken { font-weight: 700; margin-right: -2px; }
 @media (hover: hover) and (pointer: fine) {
-  .erg-knopf:hover { filter: none; opacity: 1; transform: scale(1.06); }
+  .erg-knopf:hover { transform: scale(1.06); }
+  .erg-knopf:hover .sym { filter: none; }
   .erg-knopf.ja:hover { border-color: var(--ok); }
   .erg-knopf.nein:hover { border-color: var(--rot); }
 }
-.erg-knopf.sel { filter: none; opacity: 1; color: var(--weiss); }
+.erg-knopf.sel { font-weight: 700; color: var(--weiss); }
 .erg-knopf.ja.sel { background: var(--ok); border-color: var(--ok); }
 .erg-knopf.nein.sel { background: var(--rot); border-color: var(--rot); }
 .erg-knopf:disabled { cursor: progress; }
@@ -157,15 +162,20 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 @media (hover: hover) and (pointer: fine) { .komm-zelle:hover { border-color: var(--anthrazit); } }
 .komm-zelle:not(.leer) { border-style: solid; }
 .komm-zelle.leer { color: var(--grau); }
-/* Eingefroren: Zellen, Kästen und Kommentar gedämpft – ansehen ja, ändern nein. */
-.zelle.gesperrt, .komm-zelle.gesperrt { opacity: .7; cursor: default; }
+/* Eingefroren: Zellen, Kästen und Kommentar gedämpft – ansehen ja, ändern nein. Gedämpft heißt grau statt farbig
+   (Graustufen behalten die Helligkeit, also den Kontrast); über Deckkraft .7 bzw. .55 erreichten die Zellen nur 2,1–2,9 : 1,
+   obwohl sie sich weiter öffnen lassen (Audit B5, Plan Phase 5b). */
+.zelle.gesperrt, .komm-zelle.gesperrt { cursor: default; }
+.zelle.gesperrt { filter: grayscale(1); }
 @media (hover: hover) and (pointer: fine) { .zelle.gesperrt:hover, .komm-zelle.gesperrt:hover { border-color: var(--linie); } }
-.komm-zelle.gesperrt { border-style: solid; }
-.zelle-zeile.gesperrt .zelle { opacity: .55; }
+.komm-zelle.gesperrt { border-style: solid; color: var(--grau); }
+.zelle-zeile.gesperrt .zelle { filter: grayscale(1); }
 .pruef .table-scroll tr.gesperrt td { background: var(--grau-hell); }
 .pruef .table-scroll tr.gesperrt.offen td { background: var(--rot-hell); }
 .tn-karte.gesperrt { background: var(--grau-hell); }
-.tn-karte.gesperrt .vk-zeile { opacity: .7; }
+/* Beschriftung eingefrorener Karten grau (vorher Deckkraft .7: 3,2 : 1, B5) – auf dem Rot offener Karten erreichte Grau nur
+   4,48 : 1, dort bleibt sie Anthrazit (die ausgegrauten Kästen zeigen den Zustand). */
+.tn-karte.gesperrt:not(.offen) .vk-zeile .vk-text { color: var(--grau); }
 .vk input[type=checkbox]:disabled, .vk-zeile input[type=checkbox]:disabled { cursor: not-allowed; opacity: .6; }
 /* „je TN“: Block über der Liste mit Bild, Name, Kommentar und Ergebnis. */
 .tn-block { border: 1px solid var(--linie); border-left: 4px solid var(--anthrazit); border-radius: var(--radius); padding: 10px 12px; margin: 0 0 12px; }
@@ -244,7 +254,7 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 @media (hover: hover) and (pointer: fine) { .vk-stempel:hover { color: var(--rot); text-decoration: underline; } }
 .vk-stempel.ja { color: var(--ok); }
 .vk-stempel.nein { color: var(--rot); }
-.vk-stempel:disabled { cursor: default; text-decoration: none; }
+span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: kein Knopf (B10) */
 /* Keine Antwort nach zehn Sekunden: kurz „wartet“ in Rot, der volle Satz im title und in der Live-Region. */
 .vk-stempel.haengt { color: var(--rot); }
 /* Rot auf den roten Zeilen offener und den grauen eingefrorener Personen in der dunklen Fassung – das helle Rot erreichte
@@ -252,7 +262,7 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pruef .table-scroll tr:is(.offen, .gesperrt) .vk-stempel:is(.nein, .haengt) { color: var(--rot-auf-flaeche); }
 /* Mit der Maus mindestens 24 × 24 px (WCAG 2.2, 2.5.8; Audit A4, vorher 38 × 18 px): Polster bis 24 px Höhe; die
    negativen Ränder nehmen es wieder heraus – oben bis an den Kasten, unten ins Polster der Zelle –, Datum und Zeile
-   stehen wie vorher. Ohne Stempel bleibt der Knopf leer, ausgegraut und ohne Fläche. Am Finger 44 × 44 px (unten). */
+   stehen wie vorher. Ohne Stempel steht dort ein leeres span ohne Fläche (B10). Am Finger 44 × 44 px (unten). */
 @media not (pointer: coarse) {
   .vk .vk-stempel:not(:empty) { display: inline-flex; align-items: flex-start; justify-content: center; min-width: 24px; min-height: 24px;
     padding-top: 2px; margin: -2px 0 -4.5px; }
@@ -293,16 +303,18 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .tn-karte details.vor-klapp[open] > summary { margin-bottom: 4px; }
 .vor-klapp-zahl { font-weight: 400; font-size: var(--fs-mittel); color: var(--grau); }
 .vor-klapp-zahl.offen { color: var(--rot-auf-flaeche); font-weight: 700; }
-.vk-zeile { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 0 8px; padding: 4px 0; border-top: 1px solid var(--linie); min-height: 48px; }
-.vk-zeile input[type=checkbox] { width: 30px; height: 30px; margin: 0 auto; accent-color: var(--ok); }
-.vk-zeile .vk-text { font-size: var(--fs-mittel); cursor: pointer; padding: 8px 0; }
+/* Kasten (in 44 px), Beschriftung, „Verlauf“ in einer Zeile; reicht der Platz nicht (Text 200 %, Audit B11), rückt
+   „Verlauf“ rechtsbündig in eine eigene Zeile, statt die Karte seitwärts rollen zu lassen. Vorher ein Raster 44px 1fr auto. */
+.vk-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding: 4px 0; border-top: 1px solid var(--linie); min-height: 48px; }
+.vk-zeile input[type=checkbox] { flex: none; width: 30px; height: 30px; margin: 0 7px; accent-color: var(--ok); }
+.vk-zeile .vk-text { flex: 1 1 8em; min-width: 0; overflow-wrap: break-word; font-size: var(--fs-mittel); cursor: pointer; padding: 8px 0; }
 .vk-zeile .vk-text small { display: block; font-size: var(--fs-mittel); color: var(--grau); }   /* W2: 14 px statt 12 px */
 .vk-zeile .vk-text small:empty { display: none; }
 /* W1: Solange die Antwort fehlt, steht „Wird gespeichert …“ unter dem Kasten. */
 .vk-stand.speichert { color: var(--anthrazit); font-style: italic; }
 .vk-zeile .vk-text small.ja { color: var(--ok); }
 .vk-zeile .vk-text small.nein { color: var(--rot); }
-.vk-zeile .vk-verlauf { min-height: 44px; }   /* Text statt „🕓“ (Knopfregel, nach_merge_liste Punkt 13) */
+.vk-zeile .vk-verlauf { min-height: 44px; margin-left: auto; }   /* Text statt „🕓“ (Knopfregel, nach_merge_liste Punkt 13) */
 
 /* Verwalten-Dialog der Voraussetzungen: eine Zeile je Eintrag, „Hoch“, „Runter“ und „Löschen“ rechts. */
 .vor-liste { margin: 8px 0; padding: 0; list-style: none; }
@@ -336,7 +348,8 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
 /* --- Bewertungsmatrix ------------------------------------------------------------------- */
 .bew-umschalter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
-.bew-umschalter .c-tabs { margin: 0; flex: 1 1 260px; max-width: 420px; }
+/* Passen die drei Ansichten nicht nebeneinander (Text 200 % am Telefon, Audit B11), brechen sie in eine zweite Zeile um. */
+.bew-umschalter .c-tabs { margin: 0; flex: 1 1 260px; max-width: 420px; flex-wrap: wrap; }
 .bew-umschalter .c-tabs button { padding: 9px 6px; font-size: var(--fs-mittel); }
 .bew-umschalter select { width: auto; flex: 1 1 200px; max-width: 100%; }
 .bew-umschalter #bew-sort { flex: 0 1 auto; }
@@ -367,7 +380,7 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .zellen-liste { list-style: none; margin: 0; padding: 0; }
 .zellen-liste li { border-bottom: 1px solid var(--linie); }
 .zelle-zeile {
-  display: grid; grid-template-columns: minmax(0, 1fr) 128px; align-items: center; gap: 10px;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(128px, min-content); align-items: center; gap: 10px;
   width: 100%; min-height: 60px; padding: 6px 4px; background: none; border: 0; font: inherit; color: var(--anthrazit);
   cursor: pointer; text-align: left;
 }
@@ -519,8 +532,10 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
 .maengel-filter select { width: 100%; }
 .maengel-filter .knoepfe { grid-column: 1 / -1; }
 .tn-gruppe { margin: 0 0 18px; }
-.tn-gruppe h3 { border-bottom: 1px solid var(--linie); padding-bottom: 4px; margin: 0 0 8px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.tn-gruppe h3 .badge { vertical-align: baseline; }
+/* In der Druckansicht ist der Kopf der Person eine h2 (unter der h1, Audit B10) – er sieht aus wie die h3 im Reiter. */
+.tn-gruppe :is(h2, h3) { border-bottom: 1px solid var(--linie); padding-bottom: 4px; margin: 0 0 8px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.tn-gruppe h2 { font-size: 1.05rem; }
+.tn-gruppe :is(h2, h3) .badge { vertical-align: baseline; }
 .mangel-karte { border: 1px solid var(--linie); border-left: 5px solid var(--rot); border-radius: var(--radius); padding: 8px 12px; margin: 0 0 8px; }
 .mangel-karte.gut { border-left-color: var(--ok); }
 .mangel-karte .mk-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
@@ -628,6 +643,9 @@ body:has(.pruef.druck) #toast { top: 12px; }
   .pruef[data-ansicht=lehrgang] .page-head .btn-row { width: auto; flex: none; margin-left: auto; }
   .pruef .abschnittskopf .btn-row { margin-left: 0; width: 100%; }
   .pruef .abschnittskopf .btn-row .btn { flex: 1 1 auto; justify-content: center; }
+  /* Volle Breite und Umbruch statt Überstand: „Voraussetzungen verwalten“ ragte bei Text 200 % 16 px aus dem Bild,
+     „Nachprüfung durchführen“ (Mängel) 12 px (B11). */
+  .pruef :is(.abschnittskopf, .mangel-karte) .btn-row .btn { white-space: normal; text-align: center; }
   .tn-desktop { display: none; }
   .tn-mobil { display: block; }
   .leistung-karte { grid-template-columns: 1fr; }
@@ -650,7 +668,8 @@ body:has(.pruef.druck) #toast { top: 12px; }
   .import-spalten td { border: 0; padding: 2px 0; }
   .import-spalten td.titel { font-weight: 600; }
   .import-lehrgang .field-row { grid-template-columns: 1fr; }
-  .zelle-zeile { grid-template-columns: minmax(0, 1fr) 112px; }
+  /* Die Statusspalte ist 112 px breit – breiter nur, wenn ein Wort nicht hineinpasst (Text 200 %, Audit B11). */
+  .zelle-zeile { grid-template-columns: minmax(0, 1fr) minmax(112px, min-content); }
   .stoppuhr .su-anzeige { font-size: 2.2rem; }
   .pruef-dlg .zeitfeld { max-width: 140px; }
   .bew-wahl { gap: 8px; }
@@ -704,6 +723,19 @@ body:has(.pruef.druck) #toast { top: 12px; }
   /* Kommentarzelle und Ergebnisknöpfe sind Ziele wie die Bewertungszellen. */
   .komm-zelle { min-height: 56px; }
   .erg-knopf { min-height: 44px; }
+  /* Profilbild vor dem Namen (28 px) am Finger 44 × 44 px, unsichtbar und ohne das Layout zu ändern (Audit B-Z2/B10,
+     Plan Phase 5b; vorher 28 × 28 px): je 8 px nach oben und unten, 10 px nach links, nach rechts nur der Abstand von
+     6 px bis zum Namen – der Name (Knopf zum Bearbeiten) bleibt ganz frei. Das Bild ist dafür selbst rund, statt dass der
+     Kreis abschneidet. */
+  .tn-bild.klick:not(.gross) { position: relative; overflow: visible; }
+  .tn-bild.klick:not(.gross) img { border-radius: 50%; }
+  .tn-bild.klick:not(.gross)::after { content: ""; position: absolute; left: -10px; top: 50%; width: 44px; height: 44px; transform: translateY(-50%); }
+  /* In „je Leistung“ steht das Bild 6 px unter dem oberen Rand seiner Zeile (selbst ein Knopf) – dort reicht die Fläche
+     nur 6 px nach oben und 10 px nach unten, statt in die Zeile darüber zu ragen. */
+  .zelle-zeile .tn-bild.klick:not(.gross)::after { top: -6px; transform: none; }
+  /* Die rollenden Tabellen schneiden ab, was über ihren Rand ragt: Die Namensspalte ist dort 10 px eingerückt (vorher 8 px,
+     in der Matrix 3 px), damit die Fläche links ganz bleibt. */
+  .pruef .table-scroll :is(th, td):first-child { padding-left: 10px; }
 }
 
 /* --- Diktat: Mikrofon-Knopf neben Textfeldern (diktat.js) ------------------------------------
@@ -741,11 +773,10 @@ body:has(.pruef.druck) #toast { top: 12px; }
   /* Kein Doppeltipp-Zoom: Zwei schnelle Tipps (Start → Stopp, zwei Haken) zoomten sonst hinein. */
   .pruef button, .pruef .btn, .pruef input[type=checkbox], #dlg button, #dlg .btn, .zelle, .zelle-zeile, .vk-zeile, .c-tabs button { touch-action: manipulation; }
 }
-/* Ohne Maus gibt es kein Überfahren: Die Ergebnisknöpfe sahen dauerhaft ausgegraut aus, und
-   Namen, die eine Bearbeitung öffnen, wirkten wie Text. */
+/* Ohne Maus gibt es kein Überfahren: Namen, die eine Bearbeitung öffnen, wirkten wie Text. (Die Ergebnisknöpfe hatten
+   hier eine Ausnahme von ihrer Dämpfung – seit Plan Phase 5b, B5, sind sie überall in voller Farbe.) */
 @media (hover: none), (pointer: coarse) {
-  .erg-knopf { filter: none; opacity: .9; }
-  .linkbtn, .vk-stempel { text-decoration: underline dotted; text-underline-offset: 3px; }
+  .linkbtn, button.vk-stempel { text-decoration: underline dotted; text-underline-offset: 3px; }
 }
 .tn-bild.klick { cursor: pointer; }
 /* Querformat mit Kerbe: Inhalt nicht unter Notch oder Dynamic Island. */
@@ -781,5 +812,5 @@ body:has(.pruef.druck) #toast { top: 12px; }
 @media (max-height: 500px) and (pointer: coarse) {
   .bew-matrix .zelle { min-height: 44px; }
   .bew-matrix .linkbtn { min-height: 0; position: relative; }
-  .bew-matrix .linkbtn::after { content: ""; position: absolute; inset: -12px -4px; }
+  .bew-matrix .linkbtn::after { content: ""; position: absolute; inset: -12px -4px -12px 0; }   /* links das Profilbild (B-Z2) */
 }

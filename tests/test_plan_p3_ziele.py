@@ -136,7 +136,8 @@ def test_leitstelle_scope():
 # --- 2. Browser --------------------------------------------------------------------------------------------------------
 
 ZIELE = [".tree .tg", ".tree .row-add", ".tree .row-menu", ".th-sort", ".info-knopf", ".rundknopf", ".mat-sort",
-         ".mat-ue-klapp", ".vk-stempel"]
+         ".mat-ue-klapp", "button.vk-stempel"]
+# Nur der Stempel als Knopf: ohne Stempel steht seit Plan Phase 5b (B10) ein leeres span da – kein Ziel.
 # Nur mit unsichtbar vergrößerter Fläche (::before) – gemessen über elementFromPoint, nicht über das Rechteck.
 NUR_FLAECHE = {".rundknopf"}
 
@@ -300,7 +301,7 @@ def maus(u, liste):
 # Am Finger: (Selektor, Mindestbreite, Mindesthöhe) – der Seitenbaum der Strömipedia hat 36 px hohe Zeilen (Ausnahme der
 # Designsprache), sonst 44 × 44 px.
 FINGER = {".tree .tg": (44, 36), ".tree .row-add": (44, 36), ".tree .row-menu": (44, 36), ".th-sort": (44, 44),
-          ".info-knopf": (44, 44), ".rundknopf": (44, 44), ".mat-sort": (44, 44), ".mat-ue-klapp": (44, 44), ".vk-stempel": (44, 44),
+          ".info-knopf": (44, 44), ".rundknopf": (44, 44), ".mat-sort": (44, 44), ".mat-ue-klapp": (44, 44), "button.vk-stempel": (44, 44),
           ".vk-verlauf": (44, 44)}
 
 
