@@ -918,27 +918,163 @@ window.MD = (function () {
   }
 
   /* Bild im Vollbild – ein einziges Overlay für alle Seiten. Zurück schließt es wie Esc (S.overlayVerlauf, nur wo
-     common.js geladen ist – nicht auf den öffentlichen Seiten). Schließen mit ✕ wie überall (UI/UX vor dem Merge, D3). */
+     common.js geladen ist – nicht auf den öffentlichen Seiten). Schließen mit ✕ wie überall (UI/UX vor dem Merge, D3).
+     Zoom (Plan Phase 5d, F17 – die Bilder der Anleitungen sind oft ganze Rechnerseiten, am Telefon war darin nichts zu
+     lesen): Doppeltipp bzw. Doppelklick vergrößert an der Stelle auf die volle Auflösung des Bildes (mindestens ZOOM_SCHRITT,
+     höchstens ZOOM_MAX) und wieder zurück; zwei Finger zoomen frei um ihre Mitte; vergrößert verschiebt ein Finger bzw.
+     die Maus das Bild, nie über seinen Rand hinaus. Tastatur: + und − zoomen um die Mitte, 0 setzt zurück, Pfeiltasten
+     verschieben. Ein knapper Hinweis unten sagt, wie es geht; vergrößert tritt er zurück. Ein Tipp neben das Bild schließt
+     – nicht, wenn eben verschoben wurde. Der Browser zoomt dabei nicht mit (touch-action: none). */
+  const ZOOM_SCHRITT = 2.5, ZOOM_MAX = 6;
   function openLightbox(src, alt) {
     if (!src) return;
     const box = document.createElement("div");
     box.className = "md-lightbox";
-    box.innerHTML = `<button type="button" class="md-lightbox-close" aria-label="Schließen" title="Schließen">✕</button>`;
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    box.tabIndex = -1;                   // ein Tipp aufs Bild lässt den Fokus im Kasten, nicht auf der Seite dahinter
+    box.setAttribute("aria-label", alt ? `Bild: ${alt}` : "Bild");
+    const finger = window.matchMedia("(pointer: coarse)").matches;
+    box.innerHTML = `<button type="button" class="md-lightbox-close" aria-label="Schließen" title="Schließen">✕</button>
+      <p class="md-lightbox-hinweis" id="md-lightbox-hinweis">${finger ? "Zum Vergrößern doppelt tippen oder mit zwei Fingern ziehen"
+        : "Zum Vergrößern doppelklicken oder + drücken"}</p>`;
+    box.setAttribute("aria-describedby", "md-lightbox-hinweis");
     const img = document.createElement("img");
     img.src = src.replace(/#w=[^#]*$/, "");
     img.alt = alt || "";
-    box.appendChild(img);
+    img.draggable = false;
+    box.insertBefore(img, box.lastElementChild);
+    const vorher = document.activeElement;
     let verlauf = null;
+    // Lage: Verschiebung (x, y) und Faktor (z) um die Mitte des Bildes, so wie es ohne Zoom dasteht.
+    let z = 1, x = 0, y = 0;
+    const grenzen = () => {
+      const w = img.offsetWidth * z, h = img.offsetHeight * z;
+      const bx = Math.max(0, (w - window.innerWidth) / 2), by = Math.max(0, (h - window.innerHeight) / 2);
+      x = Math.min(bx, Math.max(-bx, x));
+      y = Math.min(by, Math.max(-by, y));
+    };
+    const zeichnen = (weich) => {
+      grenzen();
+      img.classList.toggle("weich", !!weich);
+      img.style.transform = z === 1 && !x && !y ? "" : `translate(${x}px, ${y}px) scale(${z})`;
+      box.classList.toggle("gross", z > 1.01);
+    };
+    // Mitte des Bildes ohne Verschiebung und Zoom (das Bild steht mittig im Kasten).
+    const mitte = () => { const r = box.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+    // Auf Faktor neu zoomen und dabei den Punkt (px, py) des Bildschirms festhalten.
+    const zoomen = (neu, px, py, weich) => {
+      neu = Math.min(ZOOM_MAX, Math.max(1, neu));
+      const [mx, my] = mitte();
+      x = px - mx - (neu / z) * (px - mx - x);
+      y = py - my - (neu / z) * (py - my - y);
+      z = neu;
+      if (z === 1) { x = 0; y = 0; }
+      zeichnen(weich);
+    };
+    // Doppeltipp/Doppelklick: auf die volle Auflösung (mindestens ZOOM_SCHRITT) und wieder zurück.
+    const umschalten = (px, py) => {
+      if (z > 1.01) return zoomen(1, px, py, true);
+      const voll = img.naturalWidth && img.offsetWidth ? img.naturalWidth / img.offsetWidth : 1;
+      return zoomen(Math.max(ZOOM_SCHRITT, Math.min(voll, ZOOM_MAX)), px, py, true);
+    };
     const close = () => {
       if (!box.isConnected) return;
       box.remove();
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", beiGroesse);
       if (verlauf) verlauf.zu();
+      if (vorher && vorher.focus && vorher.isConnected) { try { vorher.focus({ preventScroll: true }); } catch (e) { /* egal */ } }
     };
-    const onKey = (e) => { if (e.key === "Escape") close(); };
-    box.addEventListener("click", (e) => { if (e.target !== img) close(); });
+    const onKey = (e) => {
+      if (e.key === "Escape") { close(); return; }
+      // Einziges Bedienelement ist „✕“ – Tab bleibt im Kasten (aria-modal).
+      if (e.key === "Tab") { e.preventDefault(); box.querySelector(".md-lightbox-close").focus(); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const [mx, my] = mitte();
+      const schritt = 60;
+      if (e.key === "+" || e.key === "=") zoomen(z * 1.5, mx, my, true);
+      else if (e.key === "-" || e.key === "−") zoomen(z / 1.5, mx, my, true);
+      else if (e.key === "0") zoomen(1, mx, my, true);
+      else if (z > 1.01 && e.key === "ArrowLeft") { x += schritt; zeichnen(true); }
+      else if (z > 1.01 && e.key === "ArrowRight") { x -= schritt; zeichnen(true); }
+      else if (z > 1.01 && e.key === "ArrowUp") { y += schritt; zeichnen(true); }
+      else if (z > 1.01 && e.key === "ArrowDown") { y -= schritt; zeichnen(true); }
+      else return;
+      e.preventDefault();
+    };
+    const beiGroesse = () => zeichnen(false);
+
+    /* Zeiger: ein Finger (oder die Maus) verschiebt, zwei zoomen um ihre Mitte. Wer verschoben oder gezoomt hat, schließt
+       mit dem Loslassen nicht (bewegt). Doppeltipp erkennen wir selbst – der Browser meldet ihn am Finger nicht verlässlich. */
+    const zeiger = new Map();
+    let start = null, bewegt = false, letzterTipp = null, art = "";
+    const neuBeginnen = () => {
+      const p = [...zeiger.values()];
+      if (p.length >= 2) {
+        start = { abstand: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) || 1, z, x, y,
+                  mx: (p[0].x + p[1].x) / 2, my: (p[0].y + p[1].y) / 2 };
+      } else if (p.length === 1) {
+        start = { px: p[0].x, py: p[0].y, x, y };
+      } else start = null;
+    };
+    box.addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".md-lightbox-close")) { bewegt = false; return; }
+      zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      art = e.pointerType;
+      if (zeiger.size === 1) bewegt = false;
+      if (e.target === img) { try { img.setPointerCapture(e.pointerId); } catch (err) { /* egal */ } }
+      neuBeginnen();
+    });
+    box.addEventListener("pointermove", (e) => {
+      if (!zeiger.has(e.pointerId) || !start) return;
+      zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const p = [...zeiger.values()];
+      if (p.length >= 2 && start.abstand) {
+        const abstand = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+        const mx = (p[0].x + p[1].x) / 2, my = (p[0].y + p[1].y) / 2;
+        // Der Punkt unter der Mitte der Finger zu Beginn wandert mit ihr – Zoomen und Verschieben in einem.
+        z = start.z; x = start.x; y = start.y;
+        const [cx, cy] = mitte();
+        const neu = Math.min(ZOOM_MAX, Math.max(1, start.z * abstand / start.abstand));
+        x = mx - cx - (neu / z) * (start.mx - cx - x);
+        y = my - cy - (neu / z) * (start.my - cy - y);
+        z = neu;
+        bewegt = true;
+        zeichnen(false);
+      } else if (p.length === 1 && z > 1.01 && start.px !== undefined) {
+        const dx = p[0].x - start.px, dy = p[0].y - start.py;
+        if (Math.abs(dx) + Math.abs(dy) > 4) bewegt = true;
+        x = start.x + dx; y = start.y + dy;
+        zeichnen(false);
+      }
+    });
+    const loslassen = (e) => {
+      if (!zeiger.has(e.pointerId)) return;
+      zeiger.delete(e.pointerId);
+      neuBeginnen();
+      if (e.type !== "pointerup" || zeiger.size || bewegt || e.pointerType === "mouse" || e.target !== img) return;
+      const jetzt = Date.now();
+      if (letzterTipp && jetzt - letzterTipp.t < 350 && Math.hypot(e.clientX - letzterTipp.x, e.clientY - letzterTipp.y) < 30) {
+        letzterTipp = null;
+        umschalten(e.clientX, e.clientY);
+      } else letzterTipp = { t: jetzt, x: e.clientX, y: e.clientY };
+    };
+    box.addEventListener("pointerup", loslassen);
+    box.addEventListener("pointercancel", loslassen);
+    // Doppelklick nur mit der Maus – den Doppeltipp erkennt loslassen (sonst zoomte ein Browser, der ihn auch meldet, zweimal).
+    img.addEventListener("dblclick", (e) => { e.preventDefault(); if (art === "mouse") umschalten(e.clientX, e.clientY); });
+    // Safari zoomt sonst mit zwei Fingern die ganze Seite.
+    box.addEventListener("gesturestart", (e) => e.preventDefault());
+    box.querySelector(".md-lightbox-close").addEventListener("click", close);
+    box.addEventListener("click", (e) => {
+      if (e.target === img || bewegt) { bewegt = false; return; }
+      close();
+    });
     document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", beiGroesse);
     document.body.appendChild(box);
+    box.querySelector(".md-lightbox-close").focus({ preventScroll: true });
     if (window.S && S.overlayVerlauf) verlauf = S.overlayVerlauf(() => { verlauf = null; close(); });
   }
 
@@ -1299,9 +1435,15 @@ window.MD = (function () {
      nach ihrem Schritt zurück im Verlauf (der Browser stellte dabei sonst die alte Bildlaufhöhe wieder her), weich nur
      ohne „Bewegung reduzieren“. Die Überschrift nimmt danach den Fokus (tabindex -1), die Adresse den Anker. Ihr Abstand
      nach oben ist der der Sprungziele (scroll-margin-top, app.css) – abwärts ohne die Suchzeile, die dabei wegrollt
-     (zeileWegrollen); sonst stünde die Überschrift eine Zeilenhöhe tiefer als nötig. */
-  function inhaltEinrichten(shell, knopf, quelle) {
-    if (!shell || !knopf || !quelle) return null;
+     (zeileWegrollen); sonst stünde die Überschrift eine Zeilenhöhe tiefer als nötig.
+     knoepfe: ein Knopf oder eine Liste aus Knöpfen bzw. Selektoren – Selektoren werden jedes Mal neu gesucht, so dürfen
+     Knöpfe mit dem Inhalt neu entstehen (Plan Phase 5d: „Inhalt“ in der Pfadzeile des Lesemodus zwischen 1024 und
+     1180 px, public.js). Alle tragen denselben Zustand; Esc gibt den Fokus an den zurück, der die Schublade geöffnet hat. */
+  function inhaltEinrichten(shell, knoepfe, quelle) {
+    const quellen = (Array.isArray(knoepfe) ? knoepfe : [knoepfe]).filter(Boolean);
+    const alle = () => quellen.flatMap((k) => (typeof k === "string" ? [...document.querySelectorAll(k)] : [k]));
+    if (!shell || !alle().length || !quelle) return null;
+    let knopf = alle()[0];               // der zuletzt benutzte – dorthin kehrt der Fokus zurück
     const lade = document.createElement("nav");
     lade.className = "toc wiki-inhalt";
     lade.id = "wiki-inhalt";
@@ -1311,14 +1453,17 @@ window.MD = (function () {
     const zustand = () => {
       lade.inert = !offen();
       if (offen()) lade.removeAttribute("aria-hidden"); else lade.setAttribute("aria-hidden", "true");
-      knopf.setAttribute("aria-expanded", String(offen()));
+      alle().forEach((k) => k.setAttribute("aria-expanded", String(offen())));
     };
     new MutationObserver(zustand).observe(lade, { attributes: true, attributeFilter: ["class"] });
     zustand();
     if (window.S && S.klassenVerlauf) S.klassenVerlauf(lade, "open", () => lade.classList.remove("open"), () => getComputedStyle(lade).position === "fixed");
     const liste = () => quelle.querySelector(".toc-list");
     const knopfStand = () => {
-      knopf.classList.toggle("hidden", !liste());
+      alle().forEach((k) => {
+        k.classList.toggle("hidden", !liste());
+        k.setAttribute("aria-expanded", String(offen()));
+      });
       if (!liste()) lade.classList.remove("open");
     };
     new MutationObserver(knopfStand).observe(quelle, { childList: true });
@@ -1326,9 +1471,13 @@ window.MD = (function () {
     const schliessen = (fokus) => {
       if (!offen()) return;
       lade.classList.remove("open");
-      if (fokus) knopf.focus();
+      if (fokus) (knopf.isConnected ? knopf : alle()[0] || knopf).focus();
     };
-    knopf.addEventListener("click", () => {
+    const zumKnopf = (ziel) => (ziel ? alle().find((k) => k.contains(ziel)) : null);
+    document.addEventListener("click", (e) => {
+      const k = zumKnopf(e.target);
+      if (!k) return;
+      knopf = k;
       if (offen()) return schliessen(false);
       const l = liste();
       if (!l) return;
@@ -1339,7 +1488,7 @@ window.MD = (function () {
       if (ziel) { ziel.focus({ preventScroll: true }); ziel.scrollIntoView({ block: "nearest" }); }
     });
     document.addEventListener("pointerdown", (e) => {
-      if (offen() && !lade.contains(e.target) && !knopf.contains(e.target)) schliessen(false);
+      if (offen() && !lade.contains(e.target) && !zumKnopf(e.target)) schliessen(false);
     }, true);
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && offen()) { e.preventDefault(); schliessen(true); }

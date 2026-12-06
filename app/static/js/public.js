@@ -27,6 +27,9 @@
     a.setAttribute("href", prefix + a.getAttribute("href").replace(/^\/(?:stroemipedia|wiki)\//, "")));
   const slugAusPfad = () => (location.pathname.startsWith(prefix) ? location.pathname.slice(prefix.length) : "");
   let stopSpy = null;
+  // „Stand 04.12.2026“ wie überall (S.fmtDate, Plan Phase 5d, F52 – vorher „4.12.2026“); public.html lädt common.js nicht.
+  const datum = (iso) => (window.S && S.fmtDate ? S.fmtDate(iso)
+    : new Date(iso).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }));
 
   async function get(path) {
     let r;
@@ -158,10 +161,13 @@
     MD.bildmasse(p.bildmasse);          // Breite und Höhe der Bilder (Audit vom 04.12.2026, A3)
     const html = MD.render(p.content);
     // Derselbe Aufbau wie im angemeldeten Wiki: klebende Pfadzeile, Titel, Autorzeile –
-    // vorher stand der Titel in der klebenden Leiste und darunter zwei dicke Linien.
-    content.innerHTML = `<div class="wiki-head"><nav class="krumen" aria-label="Pfad"><span class="krume" aria-current="page">${esc(p.title)}</span></nav></div>
+    // vorher stand der Titel in der klebenden Leiste und darunter zwei dicke Linien. Der Titel im Pfad steht in
+    // .krume-text, damit er am Telefon mit „…“ endet statt abgeschnitten (Plan Phase 5d, F39). Rechts „Inhalt“ für die
+    // Breiten, in denen die Spur mit der Gliederung fehlt und die Suchzeile noch nicht steht (1024 bis 1180 px, app.css).
+    content.innerHTML = `<div class="wiki-head"><nav class="krumen" aria-label="Pfad"><span class="krume" aria-current="page"><span class="krume-text">${esc(p.title)}</span></span></nav>
+      <button class="btn secondary small kopfknopf kopfknopf-wort lese-inhalt-knopf hidden" type="button" aria-controls="wiki-inhalt" aria-expanded="false">Inhalt</button></div>
       <h1 class="seitentitel">${esc(p.title)}</h1>
-      <div class="autorzeile"><span class="autorname">Stand ${new Date(p.updated_at).toLocaleDateString("de-DE")}</span></div>
+      <div class="autorzeile"><span class="autorname">Stand ${datum(p.updated_at)}</span></div>
       <article class="wiki-content" id="article">${html}</article>`;
     const art = $("#article");
     const first = art.firstElementChild;
@@ -290,8 +296,9 @@
   const zeilenSuche = suchzeile && MD.sucheVerdrahten($("#zeilen-suche"), $("#zeilen-treffer"), { ...artikelsuche, zeile: suchzeile });
   MD.suchzeileEinrichten(shell, suchzeile, zeilenSuche, searchInput);
   // „Inhalt“ in der Suchzeile: das Inhaltsverzeichnis als Schublade von rechts (F13, markdown.js) – im Lesemodus gab es
-  // unter 1180 px vorher keins.
-  MD.inhaltEinrichten(shell, $("#wiki-inhalt-knopf"), tocEl);
+  // unter 1180 px vorher keins. Zwischen 1024 und 1180 px steht die Suchzeile nicht; dort öffnet „Inhalt“ in der
+  // Pfadzeile dieselbe Schublade (Plan Phase 5d, Rückfrage aus 5c – vorher ging es dort gar nicht zur Gliederung).
+  MD.inhaltEinrichten(shell, ["#wiki-inhalt-knopf", ".lese-inhalt-knopf"], tocEl);
 
   $("#wiki-menu").addEventListener("click", () => side.classList.toggle("open"));
   // Tippen daneben oder Escape schließt die Schublade – wie im angemeldeten Wiki.

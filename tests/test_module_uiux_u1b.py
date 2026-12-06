@@ -133,8 +133,9 @@ def test_a8_tippflaechen():
     # Die Übersicht der Strömipedia zeigt seit dem 02.11.2026 Karten statt der Liste (.home-baum) – dieselbe Zeilenhöhe.
     assert ".wiki-karte > :is(h2, h3) > a, .wiki-karte li > a { display: flex; align-items: center; min-height: 44px; }" in touch
     assert ".fav-list a { min-height: 44px; padding: 12px 6px; }" in touch
-    assert ".home-cols li > a { display: flex; flex-wrap: wrap; align-items: center; column-gap: .3em; min-height: 44px; }" in touch
-    assert '<span class="muted small"> · ${fmtDate(meta(r), true)}</span></a></li>' in lies("app/static/js/wiki.js")
+    # „Zuletzt …“ der Übersicht seit Plan Phase 5d (F51) in der Form der Startseite (.start-liste, Zeilen 44 px am Finger).
+    assert ".start-liste li > a { align-items: center; min-height: 44px; }" in touch
+    assert '<span class="start-meta">${S.wann(meta(r))}</span></a></li>' in lies("app/static/js/wiki.js")
     assert ".maengel-filter label.inline { min-height: 44px; }" in coarse_bloecke(rk)
     assert ".mat-na-werte > summary { display: flex; align-items: center; min-height: 44px;" in coarse_bloecke(mat)
     print("A8 bestanden.")

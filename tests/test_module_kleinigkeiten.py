@@ -152,7 +152,7 @@ def test_2_herzschlag_unterscheidet_recht_und_schreibplatz():
             "      state.schreibrecht = false;\n      bearbeitungVerweigert(abgewiesen.message);") in puls_js
     assert ('if (d.darf_schreiben === false) bearbeitungVerweigert("Du darfst diese Seite nicht mehr bearbeiten.");\n'
             "      else schreibrechtVerloren(d);") in puls_js
-    weg = js[js.index("  function bearbeitungVerweigert(meldung) {"):js.index("  async function schreibrechtHolen(p) {")]
+    weg = js[js.index("  function bearbeitungVerweigert(meldung) {"):js.index("  async function schreibrechtHolen(p, extra = {}) {")]
     # Derselbe Weg wie beim 403 des Speicherns: nichts mehr speichern, beim Verlassen fragen, Text bleibt.
     assert "state.editorGesperrt = true;\n    state.editorVerweigert = true;" in weg
     assert "Dein Text steht noch im Editor – kopiere ihn, bevor du die Seite verlässt." in weg
@@ -353,9 +353,10 @@ def test_11_anleitung_als_i_an_der_ueberschrift():
 
 
 def test_12_karten_der_stroemipedia_mittig():
+    # Seit Plan Phase 5d (F50) steht eine nicht volle letzte Reihe linksbündig wie die Kacheln der Startseite.
     css = lesen("app/static/css/app.css")
     assert (".wiki-karten { list-style: none; margin: 0 0 8px; padding: 0; container: karten / inline-size;\n"
-            "  display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }") in css
+            "  display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 12px; }") in css
     assert ".wiki-karte { --spalten: 1; flex: 0 0 calc((100% - (var(--spalten) - 1) * 12px) / var(--spalten));" in css
     for breite, n in ((492, 2), (744, 3), (996, 4), (1248, 5)):
         assert f"@container karten (min-width: {breite}px) {{ .wiki-karte {{ --spalten: {n}; }} }}" in css

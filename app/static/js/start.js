@@ -1,24 +1,41 @@
 /* Startseite über alle Module (Wunsch vom 02.11.2026; Server: app/start.py, Vorlage start.html).
    Holt alles aus GET /api/start – der Server liefert nur Module, Zahlen, Titel und Links, die das Konto sehen darf – und
-   zeichnet: oben „Zu erledigen“ (die Zeilen aller Module, die Handeln verlangen, nach Dringlichkeit, je mit ihrem Modul –
-   sonst ein ruhiger Satz; Critique vom 04.12.2026, F2), darunter je Modul mit weiteren Zahlen eine Kachel (jede Zeile ein
-   Link auf die passende Ansicht, unter dem Kopf die Beschreibung des Moduls), die übrigen Module kompakt als Link mit
-   Beschreibung (F4), dann „Zuletzt besucht“ und „Neu und geändert“ über die Module (lange Titel einzeilig mit „…“, F10) und
-   die obersten Abschnitte der Strömipedia als Karten. Danach merkt POST /api/start/besuch den Besuch – der Vergleichspunkt für „seit deinem letzten Besuch“.
+   zeichnet: oben „Zu erledigen“ (die Zeilen aller Module, die Handeln verlangen, nach Dringlichkeit – je mit ihrem Modul,
+   wenn sie aus mehreren Modulen kommen (Plan Phase 5d, F49) –, sonst ein ruhiger Satz; Critique vom 04.12.2026, F2),
+   darunter je Modul mit weiteren Zahlen eine Kachel (jede Zeile ein Link auf die passende Ansicht, unter dem Kopf die
+   Beschreibung des Moduls), die übrigen Module kompakt als Link mit Beschreibung (F4), dann „Zuletzt besucht“ und „Neu und
+   geändert“ über die Module (lange Titel einzeilig mit „…“, F10) und die obersten Abschnitte der Strömipedia als Karten –
+   die Strömipedia hat keine Kachel (F48). Danach merkt POST /api/start/besuch den Besuch – der Vergleichspunkt für „seit deinem letzten Besuch“.
    Alle Texte aus Eingaben (Titel, Namen) gehen durch esc. */
 (function () {
   const { esc, api } = S;
   const ziel = document.getElementById("start-inhalt");
   if (!ziel) return;
 
+  /* Platzhalter des Suchfelds (Plan Phase 5d, am 04.12.2026 entschieden): Passt „Strömipedia durchsuchen …“ nicht ganz
+     ins Feld (Telefon), steht dort der kurze aus data-platzhalter-kurz („Strömipedia“) – vorher endete er abgeschnitten.
+     Der Name des Felds für die Vorlesehilfe bleibt „Strömipedia durchsuchen“. Gemessen wird bei jeder Größenänderung
+     des Felds und noch einmal, wenn die Schrift geladen ist. */
+  const suchfeld = document.querySelector(".start-suche input[data-platzhalter-kurz]");
+  if (suchfeld && window.ResizeObserver) {
+    const lang = suchfeld.placeholder, kurz = suchfeld.dataset.platzhalterKurz;
+    const mass = document.createElement("canvas").getContext("2d");
+    const platzhalterAnpassen = () => {
+      const st = getComputedStyle(suchfeld);
+      if (!suchfeld.clientWidth || !mass) return;
+      mass.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+      const platz = suchfeld.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight);
+      suchfeld.placeholder = mass.measureText(lang).width <= platz ? lang : kurz;
+    };
+    new ResizeObserver(platzhalterAnpassen).observe(suchfeld);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(platzhalterAnpassen);
+  }
+
   /* Die Wörter zu den Zeilen: [Einzahl, Mehrzahl] hinter der Zahl. Arten wie in app/start.py; was dort in ZU_ERLEDIGEN
      steht, erscheint nur unter „Zu erledigen“ (mit dem Modul darunter) – darum ohne „davon“ und mit „Artikel“, wo die Kachel
      es vorher sagte. „dringend“ (vom Server) färbt die Zahl zusätzlich, das Wort sagt es schon. */
   const SEIT = " seit deinem letzten Besuch";
   const ZEILE = {
-    seiten: ["Seite", "Seiten"],
-    seiten_frei: ["freigegebene Seite", "freigegebene Seiten"],
-    wiki_neu: ["neu oder geändert" + SEIT, "neu oder geändert" + SEIT],
     alben: ["Album", "Alben"],
     alben_neu: ["neues Album" + SEIT, "neue Alben" + SEIT],
     bilder_neu: ["neues Bild" + SEIT, "neue Bilder" + SEIT],
@@ -35,23 +52,26 @@
     anfragen: ["offene Kontoanfrage", "offene Kontoanfragen"],
   };
 
-  function zeileHtml(z) {
+  // mitModul: unter „Zu erledigen“ das Modul unter dem Wort – nur, wenn die Zeilen aus mehreren Modulen stammen (F49).
+  function zeileHtml(z, mitModul) {
     const w = ZEILE[z.art] || ["", ""];
     const wort = (z.zahl === 1 ? w[0] : w[1]) + (z.art === "bald_faellig" && z.tage != null ? ` (${Number(z.tage)} Tage)` : "");
-    const modul = z.modulname ? `<span class="start-modul">${esc(z.modulname)}</span>` : "";
+    const modul = mitModul && z.modulname ? `<span class="start-modul">${esc(z.modulname)}</span>` : "";
     return `<li><a class="start-zeile${z.dringend ? " dringend" : ""}" href="${esc(z.href)}"><strong>${Number(z.zahl)}</strong>
       <span>${esc(wort)}${modul}</span></a></li>`;
   }
 
-  /* „Zu erledigen“: eine Liste über alle Module in der Reihenfolge des Servers (dringendes zuerst). Nichts zu tun: ein
-     ruhiger Satz statt des Abschnitts. Die Zahlen stehen rechtsbündig untereinander wie in den Kacheln (--ziffern,
+  /* „Zu erledigen“: eine Liste über alle Module in der Reihenfolge des Servers (dringendes zuerst). Unter jeder Zeile steht
+     ihr Modul, sobald die Zeilen aus mehr als einem Modul kommen (Plan Phase 5d, F49 – vorher viermal „Materialablage“ beim
+     Materialwart). Nichts zu tun: ein ruhiger Satz statt des Abschnitts. Die Zahlen stehen rechtsbündig untereinander wie in den Kacheln (--ziffern,
      Feinschliff 04.12.2026 – vorher begann das Wort hinter „10“ weiter rechts als hinter „7“). */
   const ziffernStil = (zeilen) => (zeilen.length > 1
     ? ` style="--ziffern: ${Math.max(1, ...zeilen.map((z) => String(Number(z.zahl)).length))}"` : "");
   function erledigenHtml(zeilen) {
     if (!zeilen.length) return `<p class="start-ruhig start-erledigt">Gerade ist nichts zu erledigen.</p>`;
+    const mehrereModule = new Set(zeilen.map((z) => z.modul)).size > 1;
     return `<section class="start-erledigen" aria-labelledby="start-erledigen-titel"><h2 id="start-erledigen-titel">Zu erledigen</h2>
-      <ul class="start-zeilen"${ziffernStil(zeilen)}>${zeilen.map(zeileHtml).join("")}</ul></section>`;
+      <ul class="start-zeilen"${ziffernStil(zeilen)}>${zeilen.map((z) => zeileHtml(z, mehrereModule)).join("")}</ul></section>`;
   }
 
   /* Eine Kachel mit Zahlen. Hinter jeder Zahl steht das Wort im selben Abstand (vorher „1     laufender Lehrgang“); hat die
@@ -61,7 +81,7 @@
     const id = `start-k-${esc(k.modul)}`;
     return `<li><section class="start-kachel" aria-labelledby="${id}"><h2 id="${id}"><a href="${esc(k.pfad)}">${esc(k.name)}</a></h2>
       <p class="start-beschreibung">${esc(k.beschreibung)}</p>
-      <ul class="start-zeilen"${ziffernStil(k.zeilen)}>${k.zeilen.map(zeileHtml).join("")}</ul></section></li>`;
+      <ul class="start-zeilen"${ziffernStil(k.zeilen)}>${k.zeilen.map((z) => zeileHtml(z, false)).join("")}</ul></section></li>`;
   }
 
   /* Ein Modul ohne weitere Zahlen: kompakt, der Name als Link und darunter, was das Modul ist – in derselben Reihe wie die
@@ -69,20 +89,9 @@
   const kompaktHtml = (k) => `<li class="start-kompakt"><a href="${esc(k.pfad)}">
       <span class="start-modulname">${esc(k.name)}</span><span class="start-beschreibung">${esc(k.beschreibung)}</span></a></li>`;
 
-  /* Zeitangabe der Listen: heute die Uhrzeit, gestern „gestern“, sonst Tag und Monat (Jahr nur, wenn es nicht dieses ist);
-     die volle Angabe im title. */
-  function wann(iso) {
-    const d = new Date(iso);
-    if (!iso || isNaN(d)) return "";
-    const jetzt = new Date();
-    const gestern = new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate() - 1);
-    let text;
-    if (d.toDateString() === jetzt.toDateString()) text = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-    else if (d.toDateString() === gestern.toDateString()) text = "gestern";
-    else text = d.toLocaleDateString("de-DE", d.getFullYear() === jetzt.getFullYear()
-      ? { day: "2-digit", month: "2-digit" } : { day: "2-digit", month: "2-digit", year: "numeric" });
-    return `<time datetime="${esc(iso)}" title="${esc(S.fmtDate(iso, true))}">${esc(text)}</time>`;
-  }
+  // Zeitangabe der Listen (heute die Uhrzeit, gestern „gestern“, sonst Tag und Monat): S.wann, wie „Zuletzt …“ auf der
+  // Übersicht der Strömipedia (F51).
+  const wann = S.wann;
 
   function listeHtml(titel, id, eintraege, leer) {
     // Einzeilig: ein langer Titel endet mit „…“ (CSS), der volle Titel steht im title; Modul und Zeit bleiben sichtbar.

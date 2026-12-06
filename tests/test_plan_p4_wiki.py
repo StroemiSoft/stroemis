@@ -59,12 +59,13 @@ def test_statisch():
         assert '<html lang="de">' in (html if "<html" in html else lies("app/templates/base.html")), vorlage
     md = lies("app/static/js/markdown.js")
     wiki, pub = lies("app/static/js/wiki.js"), lies("app/static/js/public.js")
-    for quelle in (wiki, pub):
-        assert 'MD.inhaltEinrichten(shell, $("#wiki-inhalt-knopf"), tocEl);' in quelle
-    inhalt = abschnitt(md, "  function inhaltEinrichten(shell, knopf, quelle) {", "\n  }\n")
-    for teil in ('lade.className = "toc wiki-inhalt";', "lade.inert = !offen();", 'knopf.setAttribute("aria-expanded"',
-                 'S.klassenVerlauf(lade, "open"', 'e.key === "Escape" && offen()', "if (fokus) knopf.focus();",
-                 'window.addEventListener("popstate", bei, true);', 'knopf.classList.toggle("hidden", !liste());',
+    # Seit Plan Phase 5d im Lesemodus dazu „Inhalt“ in der Pfadzeile (1024–1180 px) – dieselbe Schublade.
+    assert 'MD.inhaltEinrichten(shell, $("#wiki-inhalt-knopf"), tocEl);' in wiki
+    assert 'MD.inhaltEinrichten(shell, ["#wiki-inhalt-knopf", ".lese-inhalt-knopf"], tocEl);' in pub
+    inhalt = abschnitt(md, "  function inhaltEinrichten(shell, knoepfe, quelle) {", "\n  }\n")
+    for teil in ('lade.className = "toc wiki-inhalt";', "lade.inert = !offen();", 'k.setAttribute("aria-expanded"',
+                 'S.klassenVerlauf(lade, "open"', 'e.key === "Escape" && offen()', "if (fokus) (knopf.isConnected ? knopf",
+                 'window.addEventListener("popstate", bei, true);', 'k.classList.toggle("hidden", !liste());',
                  '"(prefers-reduced-motion: reduce)"'):
         assert teil in inhalt, teil
     # Das „⋯“-Menü führt das Verzeichnis nur noch, wenn „Inhalt“ nicht zu sehen ist (Editor, 1024–1180 px).

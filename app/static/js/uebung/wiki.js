@@ -510,12 +510,15 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
      noch hereingleitet, wartet die Führung selbst ab (einfuehrung.js, beruhigen) – hier steht nur, wann ein Ziel zur
      richtigen Seite gehört. */
   const aufSeiteZiel = (titel, sel) => () => (aufSeite(titel) ? finde(sel) : null);
-  // „Teilen“ steht als Knopf im Seitenkopf – am Telefon und in schmalen Köpfen am Finger im Menü „⋯“ (app.css, pageMenu).
+  // „Teilen“ steht als Knopf im Seitenkopf – am Telefon und in schmalen Köpfen am Finger im Menü „Mehr“/„⋯“ (app.css, pageMenu).
   const teilenAlsKnopf = () => {
     const k = $("#pg-share");
     if (k && $("#pg-more")) return sichtbar(k);
     return !passt("(pointer: coarse) and (max-width: 640px)");
   };
+  /* Das Menü der Seite heißt, wie es dasteht: „Mehr“, wo die Kopfzeile Platz für Wörter hat, sonst „⋯“ (Plan Phase 5d,
+     F18; wiki.js kopfInhalt). Die Texte unten lesen es mit einem Getter erst, wenn der Schritt gezeigt wird. */
+  const mehrWort = () => (sichtbar($("#pg-more .kopf-wort")) ? "Mehr" : "⋯");
   const EDITOR = ".toastui-editor-ww-container .ProseMirror";
   const MENUE = (a) => `.menue-schwebend button[data-a="${a}"]`;
   const SEITENTITEL = "#wiki-content h1.seitentitel";
@@ -527,7 +530,7 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
   const baumAuf = (text) => ({ wenn: schublade, ziel: "#wiki-menu", text, warten: { klick: "#wiki-menu" } });
   const teilenSchritte = (titel) => [
     { wenn: teilenAlsKnopf, ziel: aufSeiteZiel(titel, "#pg-share"), text: "Tippe auf „Teilen“.", warten: { klick: "#pg-share" } },
-    { wenn: () => !teilenAlsKnopf(), ziel: aufSeiteZiel(titel, "#pg-more"), text: "„Teilen“ steckt hier im Menü „⋯“. Tippe darauf.",
+    { wenn: () => !teilenAlsKnopf(), ziel: aufSeiteZiel(titel, "#pg-more"), get text() { return `„Teilen“ steckt hier im Menü „${mehrWort()}“. Tippe darauf.`; },
       warten: { klick: "#pg-more" } },
     { wenn: () => !teilenAlsKnopf(), ziel: MENUE("share"), text: "Tippe auf „Teilen“.", warten: { klick: MENUE("share") } },
   ];
@@ -542,14 +545,14 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
         text: "Die Gliederung springt zu den Abschnitten der Seite." },
       { wenn: () => !gliederungImMenue() && document.body.classList.contains("toc-aus"), ziel: null,
         text: "Die Gliederung springt zu den Abschnitten der Seite. Bei dir ist sie ausgeblendet – „Inhalt“ oben rechts blendet sie ein." },
-      // Unter 1024 px steht die Gliederung hinter „Inhalt“ in der Suchzeile (Plan Phase 4, F13), bis 1180 px im Menü „⋯“.
+      // Unter 1024 px steht die Gliederung hinter „Inhalt“ in der Suchzeile (Plan Phase 4, F13), bis 1180 px im Menü „Mehr“.
       { wenn: schublade, ziel: aufSeiteZiel("Übung: Seite lesen", "#wiki-inhalt-knopf"),
         text: "Die Gliederung der Seite steckt hinter „Inhalt“. Tippe darauf.", warten: { klick: "#wiki-inhalt-knopf" } },
       { wenn: schublade, ziel: "#wiki-inhalt.open .toc-list",
         text: "Die Gliederung springt zu den Abschnitten der Seite. Tippe auf einen Abschnitt.",
         warten: { klick: "#wiki-inhalt a" }, probe: { klick: "#wiki-inhalt a" } },
       { wenn: () => gliederungImMenue() && !schublade(), ziel: aufSeiteZiel("Übung: Seite lesen", "#pg-more"),
-        text: "Die Gliederung der Seite steckt hier im Menü „⋯“. Tippe darauf.", warten: { klick: "#pg-more" } },
+        get text() { return `Die Gliederung der Seite steckt hier im Menü „${mehrWort()}“. Tippe darauf.`; }, warten: { klick: "#pg-more" } },
       { wenn: () => gliederungImMenue() && !schublade(), ziel: MENUE("toc"), text: "Tippe auf „Inhaltsverzeichnis“.",
         warten: { klick: MENUE("toc") } },
       { wenn: () => gliederungImMenue() && !schublade(), ziel: "dialog[open] nav.toc",
@@ -624,7 +627,7 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
         text: "Übungsperson A darf die Seite jetzt bearbeiten. Zurücknehmen geht ebenso über „Teilen“." },
     ] },
     { titel: "Verlauf", start: "/stroemipedia/uebung-zweite-seite", schritte: [
-      { ziel: aufSeiteZiel("Übung: Zweite Seite", "#pg-more"), text: "Im Menü „⋯“ steht der Verlauf der Seite. Tippe darauf.",
+      { ziel: aufSeiteZiel("Übung: Zweite Seite", "#pg-more"), get text() { return `Im Menü „${mehrWort()}“ steht der Verlauf der Seite. Tippe darauf.`; },
         warten: { klick: "#pg-more" } },
       { ziel: MENUE("history"), text: "Tippe auf „Verlauf“.", warten: { klick: MENUE("history") } },
       { ziel: ".rev-list [data-restore]", text: "Jede gespeicherte Fassung bleibt im Verlauf. Hol die ältere Fassung zurück.",
