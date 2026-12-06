@@ -246,7 +246,8 @@
     const b = e.target.closest("button[data-act]");
     if (!b) return;
     const id = +b.closest(".request").dataset.id;
-    const u = users.find((x) => x.id === id);
+    // Die Anfragen stehen schon im HTML (admin.html) – auch bevor die Nutzerliste geladen ist, hat jede ihren Namen.
+    const u = users.find((x) => x.id === id) || { name: b.closest(".request").querySelector("strong").textContent };
     try {
       if (b.dataset.act === "approve") {
         const r = await S.api(`/api/admin/users/${id}/approve`, { method: "POST", body: {} });

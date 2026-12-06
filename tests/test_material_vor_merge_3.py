@@ -75,7 +75,8 @@ def test_seitentitel_vom_server():
         assert "ghost" not in leit
         # V8: „☰“ nur zum Ansehen – Materialablage und Strömipedia.
         mat = c.get("/materialablage/katalog").text
-        assert '<span aria-hidden="true">☰</span><span class="mat-side-auf-text"> Ordner</span>' in mat
+        # Im Katalog heißt die Leiste seit Plan Phase 5b (B3) schon im HTML „Kategorien“ (vorher setzte es material.js).
+        assert '<span aria-hidden="true">☰</span><span class="mat-side-auf-text"> Kategorien</span>' in mat
         wiki = k["adm"].get("/stroemipedia").text
         # Seit der Suchzeile (02.11.2026) nur „☰“ zu sehen, „Seiten“ zum Vorlesen (test_wiki_suchzeile.py).
         assert '<span aria-hidden="true">☰</span><span class="nur-vorlesen">Seiten</span>' in wiki and ">☰ Seiten<" not in wiki
@@ -130,7 +131,8 @@ def test_materialablage_statisch():
     assert 'window.addEventListener("pagehide", () => leisteZu());' in js
     assert "while (geladen < Math.min(zurueck.geladen || 0, gesamt, PRO_SEITE * 20))" in js
     # V8
-    assert '$("#mat-side-zu").setAttribute("aria-label", "Kategorien schließen");' in js
+    # Seit Plan Phase 5b (B3) steht die Beschriftung schon im HTML (seite.html, leiste_katalog).
+    assert "aria-label=\"{{ 'Kategorien schließen' if leiste_katalog else 'Ordnerleiste schließen' }}\"" in seite
     # V9/V11: Die klebende Reiterregel gilt nur den Reitern im Dialog; quer klebt sie nicht.
     assert ".c-tabs.mat-reiter { position: sticky; top: -18px;" in css
     assert not re.search(r"^\.mat-reiter \{ position: sticky", css, re.M)

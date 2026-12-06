@@ -33,7 +33,9 @@ def test_seiten_tragen_stempel():
         # Jede über url_for gebaute Adresse in /static/ trägt einen Stempel (Bibliotheken unter vendor/ fehlen
         # außerhalb des Docker-Abbilds – ihre Adresse bleibt dann ohne).
         for url in re.findall(r'(?:src|href)="(/static/[^"]+)"', html):
-            if not url.startswith("/static/vendor/"):
+            # Die Schriften lädt app.css ohne Stempel; ihr Vorladen in base.html (Plan Phase 5b, B3) muss genau dieselbe
+            # Adresse nennen, sonst holt der Browser sie zweimal.
+            if not url.startswith(("/static/vendor/", "/static/fonts/")):
                 assert re.search(r"\?v=[0-9a-f]{10}$", url), url
         with app.test_request_context():
             from flask import url_for

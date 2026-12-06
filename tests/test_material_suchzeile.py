@@ -147,7 +147,7 @@ def test_katalog_unveraendert():
     assert JS.index('mat-suchzeile-kopf"><input type="search" id="kat-q"') < JS.index('<div class="page-head"><h1>Katalog${anleitungKopf("katalog")}</h1>')
     assert 'inhalt.innerHTML = `<div class="mat-suchzeile mat-suchzeile-kopf mat-pool-suche"><input type="search" id="pool-q"' in JS
     assert ".mat-suchzeile-kopf { margin: -8px 0 10px; }" in CSS
-    assert JS.index('<div id="kat-liste"></div>`;') < JS.index("leisteKnopfSetzen();             //")
+    assert JS.index('<div id="kat-liste"><p class="help mat-laedt">Wird geladen …</p></div>`;') < JS.index("leisteKnopfSetzen();             //")
     seite = _lesen("app/material/templates/material/seite.html")
     # Nur mit Modulzugang (innerhalb von „if not nur_psa“, wie die Navigation).
     assert '{% if ansicht not in katalog_gruppe and ansicht != "pruefung" %}' + ZEILE + "{% endif %}{% endif %}" in seite
