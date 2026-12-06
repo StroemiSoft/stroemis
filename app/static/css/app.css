@@ -407,9 +407,13 @@ input[type=radio], input[type=checkbox] { accent-color: var(--anthrazit); }
 .badge.blau { background: var(--co-info-fl); color: var(--wasser); box-shadow: inset 0 0 0 1px var(--wasser); }
 .status-warn { background: var(--gelb); color: var(--anthrazit); }
 .badge.grey, .status-grau { background: var(--grau-hell); color: var(--grau); box-shadow: inset 0 0 0 1px var(--linie); }
-.cat { color: var(--weiss); background: var(--grau); }
-.cat.seil { background: var(--rot); }
-.cat.wasser { background: var(--wasser); }
+/* Art eines Albums (Ankerplätze; Plan Phase 5c, F43 – vorher kräftig gefüllt, „Seiltechnik“ in --rot, das app-weit Alarm
+   heißt): helle Fläche mit Kante aus der Callout-Palette, Schrift Schwarz (auf allen drei Flächen ≥ 9 : 1). Seiltechnik
+   Flieder, Gewässer Blau (Info), Sonstiges Grau. Dieselben Farben tragen die Filter über der Karte und der Rahmen der
+   Bilder auf der Karte (unten, .chip und .thumb-marker). */
+.cat { color: var(--schwarz); background: var(--co-note-fl); box-shadow: inset 0 0 0 1px var(--co-note-ka); }
+.cat.seil { background: var(--co-flieder-fl); box-shadow: inset 0 0 0 1px var(--co-flieder-ka); }
+.cat.wasser { background: var(--co-info-fl); box-shadow: inset 0 0 0 1px var(--co-info-ka); }
 
 /* Feste Aufteilung: Die Spalten bekommen ihre Breite aus dem colgroup der Seite, nicht aus dem
    längsten Wort darin. Damit passt die Tabelle immer in die Seite – vorher schob die letzte
@@ -700,8 +704,15 @@ html.tastatur dialog[open] .dlg-body { max-height: calc(var(--vv-h, 100dvh) - 22
 }
 @media (hover: hover) and (pointer: fine) { .chip:hover { background: var(--grau-hell); } }
 .chip.active { background: var(--anthrazit); color: var(--weiss); border-color: var(--anthrazit); }
-.chip.active.seil { background: var(--rot); border-color: var(--rot); }
-.chip.active.wasser { background: var(--wasser); border-color: var(--wasser); }
+/* Gewählte Art in ihrer Farbe wie die Marke im Album (F43): helle Fläche, Kante 2 px, Schrift Schwarz – dazu wie jeder
+   Auswahlzustand ein „✓“ (designsprache.md), denn die helle Fläche allein hebt sich über dem Luftbild kaum von den
+   übrigen Filtern ab. Vorgelesen wird es nicht (aria-pressed sagt dasselbe). */
+.chip.active::before { content: "✓ "; content: "✓ " / ""; }
+.chip.active.seil, .chip.active.wasser { color: var(--schwarz); }
+.chip.active.seil { background: var(--co-flieder-fl); border-color: var(--co-flieder-ka); box-shadow: inset 0 0 0 1px var(--co-flieder-ka), var(--schatten-karte); }
+.chip.active.wasser { background: var(--co-info-fl); border-color: var(--co-info-ka); box-shadow: inset 0 0 0 1px var(--co-info-ka), var(--schatten-karte); }
+/* Die Filter als Gruppe (index.html): am Rechner in der Zeile wie bisher, am Telefon eine Wischzeile (unten). */
+.karten-filter { display: flex; gap: 6px; }
 /* Zahl der Alben, die der Filter zeigt (map.js, chipZahlen; Plan Phase 2, F11): leiser als der Name. */
 .chip-zahl { font-weight: 400; font-variant-numeric: tabular-nums; }
 
@@ -761,7 +772,7 @@ html.tastatur dialog[open] .dlg-body { max-height: calc(var(--vv-h, 100dvh) - 22
 }
 .thumb-marker.hi .tm { transform: scale(1.12); z-index: 5; }
 @media (hover: hover) and (pointer: fine) { .thumb-marker:hover .tm { transform: scale(1.12); z-index: 5; } }
-.thumb-marker .tm.seil { border-color: var(--weiss); box-shadow: 0 0 0 2px var(--rot), var(--schatten-karte); }
+.thumb-marker .tm.seil { box-shadow: 0 0 0 2px var(--co-flieder-ka), var(--schatten-karte); }   /* wie .cat.seil (F43) */
 .thumb-marker .tm.wasser { box-shadow: 0 0 0 2px var(--wasser), var(--schatten-karte); }
 .thumb-marker .tm.temp { box-shadow: 0 0 0 3px var(--gelb), var(--schatten-karte); }
 /* Cluster: gestapelte Bilder + gelbe Anzahl als Hinweis, dass zusammengefasst wurde */
@@ -2838,9 +2849,23 @@ dialog.us-dlg { width: min(640px, 96vw); }
   .share-link input { flex: 1 1 100%; }
   .wiki-head #ed-status { flex: 0 1 auto; min-width: 0; max-width: 38vw; overflow: hidden; text-overflow: ellipsis; }
   /* Kartenwerkzeuge: Sie rollten in einer Zeile seitlich – „Neues Album“ stand dann rechts abgeschnitten, nur „N“ war zu
-     sehen (Browserprüfung vor dem Merge, V6). Jetzt brechen sie um; „Album anlegen“ heißt am Telefon „+ Album“. */
+     sehen (Browserprüfung vor dem Merge, V6). Dann brachen sie um, in drei Zeilen bis 208 px – ein Fünftel der Karte.
+     Seit Plan Phase 5c (F42): oben Suche und „Alben“, darunter die Filter als EINE Zeile, die seitlich rollt (Randhinweis
+     wie bei den Reitern der Materialablage, map.js filterRand; Polster für den Schatten der Chips); „+ Album“ (heißt am
+     Telefon so) steht unten links in der Daumenzone über der Karte, frei von den Kartenknöpfen rechts und über dem
+     Rechtehinweis. Die offene Leiste (z-index 1000) liegt darüber. */
   .map-tools { right: 12px; max-width: none; }
   .map-tools .btn, .map-tools .chip { flex: none; }
+  .karten-filter { flex: 1 1 100%; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+    padding: 0 4px 6px; margin: 0 -4px -6px; }
+  .karten-filter::-webkit-scrollbar { display: none; }
+  .karten-filter.rollt-rechts { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
+  .karten-filter.rollt-links { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
+  .karten-filter.rollt-links.rollt-rechts {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+  .map-tools #btn-new-album { position: fixed; left: calc(12px + var(--sicher-links)); bottom: calc(28px + var(--sicher-unten)); }
+  html.fuehrung-leiste .map-tools #btn-new-album { bottom: calc(28px + var(--sicher-unten) + var(--fuehrung-hoehe, 0px)); }
   /* Positionieren: Banner über die volle Breite; die Zoomknöpfe weichen ihm. */
   .locate-banner { left: 8px; right: 8px; transform: none; bottom: 8px; max-width: none; }
   .locate-banner .loc-suche { flex: 1 1 100%; }
