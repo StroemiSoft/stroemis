@@ -132,7 +132,9 @@ def test_ft10_sprung_zum_fehlenden_schritt():
     assert 'knopf.dataset.sprung = "input[data-mangel]:not(:checked)";' in js
     assert '#fs-maengel-hilfe.betont { color: var(--rot-auf-flaeche); font-weight: 700; }' in css
     # Fehlt ein Befund, Foto oder eine Bemerkung: zum Prüfpunkt rollen.
-    assert "const zuPunkt = (x, feld) =>" in js and "zuPunkt(h.offen[0]); return;" in js and "zuPunkt(h.ohneFoto[0]); return;" in js
+    # Seit Plan Phase 5d (F29) beim fehlenden Foto mit dem Fokus auf „Foto“ dieses Punkts.
+    assert "const zuPunkt = (x, feld) =>" in js and "zuPunkt(h.offen[0]); return;" in js
+    assert "zuPunkt(h.ohneFoto[0], $(`#pp-${h.ohneFoto[0].id} input[data-foto][capture]`)); return;" in js
     print("FT10 bestanden.")
 
 

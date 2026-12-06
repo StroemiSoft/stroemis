@@ -1309,7 +1309,8 @@ def test_oberflaeche_statisch():
     fs = js[js.index("async function festschreibDialog("):]
     assert 'data-mangel="${Number(m.id)}"' in fs and "Gemeldeten Mangel vom" in fs
     # Ausgegraut, aber fokussierbar (aria-disabled, UI/UX vor dem Merge B1).
-    assert "daten.maengel_gesehen = haken.filter((h) => h.checked)" in fs
+    # Seit Plan Phase 5d (F30) in eigener Anfrage statt in „daten“ (Ergebnis, Grund und Datum kommen aus dem Entwurf).
+    assert "body.maengel_gesehen = haken.filter((h) => h.checked)" in fs
     # Gerätetest FT10 (01.11.2026): solange gesperrt, führt ein Tipp zum ersten nicht abgehakten Häkchen (data-sprung).
     assert 'if (alleAbgehakt()) { knopf.removeAttribute("aria-disabled"); knopf.removeAttribute("data-sprung"); }' in fs
     assert 'else { knopf.setAttribute("aria-disabled", "true"); knopf.dataset.sprung = "input[data-mangel]:not(:checked)"; }' in fs
