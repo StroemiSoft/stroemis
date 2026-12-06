@@ -76,7 +76,7 @@ def test_statisch():
     assert "ellipsis" not in finger[:finger.index("\n}\n")]
     # F11: Zahlen an den Chips, vorlesbar, aria-pressed.
     assert "function chipZahlen(treffer)" in karte and "chipZahlen(treffer);" in karte
-    assert '<span class="nur-vorlesen">,</span> <span class="chip-zahl">${n}</span><span class="nur-vorlesen"> ${n === 1 ? "Album" : "Alben"}</span>' in karte
+    assert '<span class="nur-vorlesen">,</span> <span class="chip-zahl">${n}</span><span class="nur-vorlesen"> ${n === 1 ? "Album" : "Alben"} auf der Karte</span>' in karte
     assert 'b.setAttribute("aria-pressed", "true");' in karte
     assert ".chip-zahl { font-weight: 400; font-variant-numeric: tabular-nums; }" in app_css
     print("Statisch bestanden.")
@@ -270,21 +270,23 @@ def chips(u, breite, hoehe, touch):
         s.oeffnen("/ankerplaetze", warten=0.3)
         assert da(s, "document.querySelector('.map-tools .chip .chip-zahl')"), wo
         z = s.js(lesen)
-        assert [x[:3] for x in z] == [["Alle, 3 Alben", "3", "true"], ["Seiltechnik, 2 Alben", "2", "false"],
-                                      ["Gewässer, 1 Album", "1", "false"]], (wo, z)
+        # Seit Plan Phase 5d (F7): vier Filter, „Übungsgewässer“ wie die Marke, vorgelesen „… auf der Karte“.
+        assert [x[:3] for x in z] == [["Alle, 3 Alben auf der Karte", "3", "true"], ["Seiltechnik, 2 Alben auf der Karte", "2", "false"],
+                                      ["Übungsgewässer, 1 Album auf der Karte", "1", "false"],
+                                      ["Sonstiges, 0 Alben auf der Karte", "0", "false"]], (wo, z)
         if touch:
             assert all(x[3] >= 44 for x in z), (wo, z)
         ohne_angebot(s)
         assert s.klick('.map-tools .chip[data-cat="wasser"]') is None, wo
         assert da(s, "document.querySelector('.chip[data-cat=\"wasser\"]').getAttribute('aria-pressed') === 'true'"), wo
         z = s.js(lesen)
-        assert [x[2] for x in z] == ["false", "false", "true"] and z[2][1] == "1", (wo, z)
+        assert [x[2] for x in z] == ["false", "false", "true", "false"] and z[2][1] == "1", (wo, z)
         # Eine Suche zieht die Zahlen nach (je Art, unabhängig vom gewählten Filter).
         assert s.tippen("#alben-suche", "Wehr") is None
         s.js("document.querySelector('#alben-suche').dispatchEvent(new Event('input', { bubbles: true })); true")
         assert da(s, "document.querySelector('.chip[data-cat=\"\"] .chip-zahl').innerText === '1'"), (wo, s.js(lesen))
         z = s.js(lesen)
-        assert [x[1] for x in z] == ["1", "1", "0"] and z[2][0] == "Gewässer, 0 Alben", (wo, z)
+        assert [x[1] for x in z] == ["1", "1", "0", "0"] and z[2][0] == "Übungsgewässer, 0 Alben auf der Karte", (wo, z)
         assert s.js("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), wo
         s.sammeln()
         assert not s.fehler, (wo, s.fehler)

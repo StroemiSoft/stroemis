@@ -179,10 +179,13 @@ def test_sichtbar_geblieben():
 
 def test_marken_je_liste():
     rk, mat, html = lies(RK), lies(MAT), lies(ADMIN_HTML)
-    # Riegenkarten: Schloss „eingefroren“ – title je Zeile bleibt, ein „i“ an „Teilnehmende“ und „Bewertung“.
-    assert 'title="${esc(EINGEFROREN)}">🔒</span>' in rk
-    assert 'const eingefrorenInfo = (tns) => (tns.some((t) => t.eingefroren) ? info("eingefroren", `Eingefroren (Schloss am Namen): ${esc(EINGEFROREN)}${mehrDazu("eingefroren")}`) : "");' in rk   # ohne Emoji (UI/UX D14)
-    assert '<h2>Teilnehmende${eingefrorenInfo(tns)}</h2>' in rk and '<h2>Bewertung${eingefrorenInfo(tns)}</h2>' in rk
+    # Riegenkarten: „eingefroren“ – title je Zeile bleibt, ein „i“ an „Teilnehmende“ und „Bewertung“. Seit Plan Phase 5d
+    # eine graue Plakette „eingefroren“ statt des Schlosses 🔒; an „Bewertung“ steht die Legende (bewertungInfo) mit NP,
+    # „Vorauss. offen“ und „eingefroren“.
+    assert '<span class="badge grey frost" title="${esc(EINGEFROREN)}">eingefroren</span>' in rk
+    assert 'const EINGEFROREN_INFO = `„eingefroren“ am Namen: ${esc(EINGEFROREN)}`;' in rk
+    assert 'const eingefrorenInfo = (tns) => (tns.some((t) => t.eingefroren) ? info("eingefroren", `${EINGEFROREN_INFO}${mehrDazu("eingefroren")}`) : "");' in rk   # ohne Emoji (UI/UX D14)
+    assert '<h2>Teilnehmende${eingefrorenInfo(tns)}</h2>' in rk and '<h2>Bewertung${bewertungInfo(tns)}</h2>' in rk
     assert 'title="Lehrgangsleitung: darf' not in rk                                           # R1: das title je Zeile entfällt
     # Prüfung: Das „i“ „kritisch“ an den Befunden ist mit der Funktion am 03.11.2026 entfallen (keine Marke, kein title).
     assert '<h2>Befunde</h2>' in mat and 'infoKnopf("kritisch"' not in mat and 'mehrDazu("kritisch")' not in mat
