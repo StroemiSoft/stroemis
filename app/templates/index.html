@@ -32,8 +32,11 @@
   <div id="map" role="region" aria-roledescription="Karte" aria-label="Karte der {{ modul.name.karte }}" aria-describedby="map-tasten"></div>
   <p class="nur-vorlesen" id="map-tasten">Mit den Pfeiltasten verschiebst du die Karte, mit Plus und Minus vergrößerst und verkleinerst du sie.</p>
   <div class="locate-banner hidden" id="locate-banner"></div>
-  <aside class="panel" id="panel" aria-live="polite">
-    <div class="panel-head"><h2 id="panel-title"></h2><button type="button" class="close" id="panel-close" aria-label="Schließen" title="Schließen">✕</button></div>
+  {# Die Leiste ist keine Live-Region mehr (Critique F45, Plan Phase 5b) – Vorlesehilfen lasen beim Öffnen eines Albums den
+     ganzen Inhalt vor. Angesagt wird nur ein kurzer Satz (#panel-ansage, map.js), der Fokus springt auf die Überschrift. #}
+  <p class="nur-vorlesen" id="panel-ansage" role="status" aria-live="polite"></p>
+  <aside class="panel" id="panel">
+    <div class="panel-head"><h2 id="panel-title" tabindex="-1"></h2><button type="button" class="close" id="panel-close" aria-label="Schließen" title="Schließen">✕</button></div>
     <div class="panel-body" id="panel-body"></div>
   </aside>
 </main>

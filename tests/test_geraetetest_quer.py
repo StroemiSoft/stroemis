@@ -64,7 +64,9 @@ def test_b4_hover_nur_mit_maus():
     assert ".nav a:active, .nav button:active" in finger and ".chip:active" in finger
     # Was am Rechner erst beim Überfahren erscheint, steht ohne feinen Zeiger immer da.
     assert "@media (hover: none), (pointer: coarse) {\n  .tree .row-add, .tree .row-menu, .code-copy { opacity: 1; }" in app
-    assert "@media (hover: none), (pointer: coarse) {\n  .erg-knopf" in lies(RK)
+    # Die Ergebnisknöpfe brauchen dort keine Ausnahme mehr: seit Plan Phase 5b (B5) überall ohne Dämpfung.
+    assert "@media (hover: none), (pointer: coarse) {\n  .linkbtn, button.vk-stempel" in lies(RK)
+    assert "opacity: .65" not in lies(RK) and "opacity: .9" not in lies(RK)
     assert "@media (hover: none) { table.list.mat-tabelle tr:hover td" not in lies(MAT)
 
 
@@ -121,7 +123,8 @@ def test_q3_matrix_bei_wenig_hoehe():
     assert "@media (max-height: 500px) {" in teil
     assert "@media (max-height: 500px) and (pointer: coarse) {\n  .bew-matrix .zelle { min-height: 44px; }" in teil
     assert ".pruef .bew-matrix .tn-sub, .bew-matrix .zelle .sub { display: none; }" in teil
-    assert '.bew-matrix .linkbtn::after { content: ""; position: absolute; inset: -12px -4px; }' in teil
+    # Links nicht mehr in den Abstand zum Profilbild (dessen Fläche, Plan Phase 5b B-Z2).
+    assert '.bew-matrix .linkbtn::after { content: ""; position: absolute; inset: -12px -4px -12px 0; }' in teil
 
 
 if __name__ == "__main__":

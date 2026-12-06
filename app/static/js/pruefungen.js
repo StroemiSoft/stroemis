@@ -183,9 +183,10 @@
      der großen Fassung, damit es scharf bleibt). */
   function tnBildHtml(tn, klasse) {
     const a = klasse && klasse.includes("gross") ? bildGrossAdresse(tn) : bildAdresse(tn);
-    // Ein echtes Bild lässt sich antippen und groß ansehen (Leuchtkasten); Initialen nicht.
-    const klick = a ? ` klick" data-act="tn-bild" data-tid="${tn.id}" role="button" tabindex="0" title="Profilbild vergrößern` : `" aria-hidden="true`;
-    return `<span class="tn-bild${a ? " mit" : ""}${klasse ? ` ${klasse}` : ""}${klick}">${a ? `<img src="${esc(a)}" alt="${esc(tnName(tn))}" loading="lazy">` : esc(initialen(tn))}</span>`;
+    /* Ein echtes Bild lässt sich antippen und groß ansehen (Leuchtkasten); Initialen nicht. Der Knopf heißt nach seiner
+       Handlung, nicht wie die Person (Audit B10, Plan Phase 5b) – das Bild darin bleibt ohne eigenen Namen. */
+    const klick = a ? ` klick" data-act="tn-bild" data-tid="${tn.id}" role="button" tabindex="0" title="Profilbild vergrößern" aria-label="Profilbild von ${esc(tnName(tn))} vergrößern` : `" aria-hidden="true`;
+    return `<span class="tn-bild${a ? " mit" : ""}${klasse ? ` ${klasse}` : ""}${klick}">${a ? `<img src="${esc(a)}" alt="" loading="lazy">` : esc(initialen(tn))}</span>`;
   }
 
   /* Profilbild groß: im Leuchtkasten, der über jedem offenen Dialog liegt – so bleibt ein
@@ -229,16 +230,17 @@
     return `<span class="tn-kopfzeile${ergKlasse(tn)}">${tnBildHtml(tn)}${schlossHtml(tn)}${nameHtml != null ? nameHtml : tnNameHtml(tn)}</span>`;
   }
   const ergebnisVonHtml = (tn) => (tn.ergebnis ? `<span class="erg-von">von ${esc(kurzName(tn.ergebnis_von_name))} am ${esc(fmtDate(tn.ergebnis_am, true))}</span>` : "");
-  /* Spalte „Lehrgang“: Die Leitung sieht „👍 bestanden“/„👎 nicht bestanden“ (der gesetzte ist hervorgehoben), alle
+  /* Spalte „Lehrgang“: Die Leitung sieht „👍 bestanden“/„👎 nicht bestanden“ (der gesetzte mit ✓, Fläche und fett), alle
      anderen nur die Marke. Darunter klein, wer das Ergebnis wann vermerkt hat. Das Zeichen steht wie in der großen
-     Bewertungswahl immer mit dem Wort (UI/UX vor dem Merge D14 – vorher nur 👍/👎). */
+     Bewertungswahl immer mit dem Wort (UI/UX vor dem Merge D14 – vorher nur 👍/👎). Der nicht gesetzte ist ein normaler
+     Knopf in voller Farbe – ausgegraut (Deckkraft .65) sah er nicht bedienbar aus (Audit B5, Plan Phase 5b). */
   function ergebnisHtml(tn) {
     if (!darfLeiten()) {
       const e = ERGEBNIS[tn.ergebnis];
       return `<div class="erg-block">${e ? `<span class="erg-wort${ergKlasse(tn)}">${e[0]}</span>` : '<span class="muted erg-leer">–</span>'}${ergebnisVonHtml(tn)}</div>`;
     }
     const knopf = (erg, sym, wort, kl) => `<button type="button" class="erg-knopf ${kl}${tn.ergebnis === erg ? " sel" : ""}" data-act="tn-ergebnis" data-tid="${tn.id}" data-erg="${erg}"
-        aria-pressed="${tn.ergebnis === erg}" aria-label="Lehrgang ${wort}" title="Lehrgang ${wort}${tn.ergebnis === erg ? " – antippen zum Aufheben" : ""}"><span class="sym" aria-hidden="true">${sym}</span> ${wort}</button>`;
+        aria-pressed="${tn.ergebnis === erg}" aria-label="Lehrgang ${wort}" title="Lehrgang ${wort}${tn.ergebnis === erg ? " – antippen zum Aufheben" : ""}">${tn.ergebnis === erg ? '<span class="haken" aria-hidden="true">✓</span>' : ""}<span class="sym" aria-hidden="true">${sym}</span> ${wort}</button>`;
     return `<div class="erg-block"><div class="erg-knoepfe">${knopf("bestanden", "👍", "bestanden", "ja")}${knopf("nicht_bestanden", "👎", "nicht bestanden", "nein")}</div>${ergebnisVonHtml(tn)}</div>`;
   }
   /* Spalte „Kommentar“: die Zelle selbst öffnet den Dialog; gekürzt auf rund 60 Zeichen. */
@@ -1102,7 +1104,8 @@
   const stempelHtml = (st) => esc(stempelText(st));
   /* Audit vom 04.12.2026, F12: In der Tabelle steht unter dem Häkchen nur noch der Tag („03.11.“) – der volle Stempel
      machte jede Spalte über 110 px breit (19 Voraussetzungen: 5615 px, ein Tablet zeigte keine zwei Spalten). Wer, wann
-     mit Uhrzeit und „importiert“ stehen im title und im Namen des Knopfs; ein Tipp aufs Datum öffnet den Verlauf. */
+     mit Uhrzeit und „importiert“ stehen im title und im Namen des Knopfs; ein Tipp aufs Datum öffnet den Verlauf. Ohne
+     Stempel steht dort ein leeres span statt eines deaktivierten Knopfs ohne Namen (Audit B10, Plan Phase 5b). */
   function stempelKurz(st) {
     const d = st && st.gesetzt_am ? new Date(st.gesetzt_am) : null;
     return d && !isNaN(d) ? d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) : "";
@@ -1137,7 +1140,8 @@
           const st = tn.voraussetzungen[String(v.id)];
           return `<td><div class="vk">
             <input type="checkbox" data-vk data-tid="${tn.id}" data-vid="${v.id}" ${st && st.erfuellt ? "checked" : ""} ${tn.eingefroren ? "disabled" : ""} aria-label="${esc(v.bezeichnung)} – ${esc(tnName(tn))}">
-            <button type="button" class="vk-stempel vk-stand ${st ? (st.erfuellt ? "ja" : "nein") : ""}" data-act="vk-verlauf" data-tid="${tn.id}" data-vid="${v.id}" ${st ? `title="${esc(stempelText(st))}" aria-label="${esc(stempelName(st))}"` : "disabled"}>${st ? esc(stempelKurz(st)) : ""}</button>
+            ${st ? `<button type="button" class="vk-stempel vk-stand ${st.erfuellt ? "ja" : "nein"}" data-act="vk-verlauf" data-tid="${tn.id}" data-vid="${v.id}" title="${esc(stempelText(st))}" aria-label="${esc(stempelName(st))}">${esc(stempelKurz(st))}</button>`
+              : `<span class="vk-stempel vk-stand" data-tid="${tn.id}" data-vid="${v.id}"></span>`}
           </div></td>`;
         }).join("")}
       </tr>`).join("")}</tbody></table>
@@ -2594,8 +2598,10 @@
       if (!g) { g = { tn: m.teilnehmer, eintraege: [] }; gruppen.push(g); }
       g.eintraege.push(m);
     }
+    // In der Druckansicht folgt die Person direkt auf die h1 – dort h2, im Reiter „Mängel“ (unter seiner h2) h3 (Audit B10).
+    const h = opts.druck ? "h2" : "h3";
     return gruppen.map((g) => `<section class="tn-gruppe">
-      <h3>${tnKopfHtml(tnVoll(g.tn))}${g.tn.gliederung ? ` <span class="muted">· ${esc(g.tn.gliederung)}</span>` : ""} <span class="badge grey">${g.eintraege.length}</span></h3>
+      <${h}>${tnKopfHtml(tnVoll(g.tn))}${g.tn.gliederung ? ` <span class="muted">· ${esc(g.tn.gliederung)}</span>` : ""} <span class="badge grey">${g.eintraege.length}</span></${h}>
       ${g.eintraege.map((m) => mangelKarteHtml(m, opts)).join("")}</section>`).join("");
   }
 

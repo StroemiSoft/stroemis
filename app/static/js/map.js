@@ -229,10 +229,30 @@
   }
 
   /* --- Seitenleiste ------------------------------------------------------ */
+  /* Ansage und Fokus (Critique F45, Plan Phase 5b): Die Leiste war als Ganzes Live-Region – Vorlesehilfen lasen beim Öffnen
+     eines Albums oder der Liste alles vor. Jetzt sagt #panel-ansage (index.html) nur einen kurzen Satz, und der Fokus
+     springt auf die Überschrift, sobald die Leiste etwas Neues zeigt (inhalt.schluessel: „liste“ oder „album:<id>“).
+     Dasselbe Album neu gezeichnet (nach dem Speichern, nach der Großansicht) sagt nichts an; verschwand dabei das
+     Element mit dem Fokus, geht er auf die Überschrift. inhalt.fokus = false: Fokus bleibt (Tippen im Suchfeld),
+     inhalt.ansage = false: kein Satz (Aufruf der Seite mit #album=). Beim Schließen bekommt das Element den Fokus zurück,
+     von dem aus die Leiste geöffnet wurde (Marker, „Alben“, Suchfeld) – ist es weg, die Karte bzw. „Alben“. */
+  const panelAnsage = $("#panel-ansage");
+  let panelInhalt = "", panelAusloeser = null, ansageTakt;
+  const fokusSichtbar = (el) => !!(el && el.isConnected && el.getClientRects().length && !el.closest("[inert]"));
+  function ansagen(satz) {
+    // Erst leeren, dann setzen: Derselbe Satz noch einmal (zweimal dasselbe Album) wird sonst nicht wieder angesagt.
+    panelAnsage.textContent = "";
+    clearTimeout(ansageTakt);
+    ansageTakt = setTimeout(() => { panelAnsage.textContent = satz; }, 60);
+  }
   /* thema: Anleitung in der Strömipedia als „i“ am Titel der Leiste (Nachtrag vom 01.11.2026, S.anleitung; seit dem
      02.11.2026 „i“ statt Textlink; nur, wenn das Konto die Seite lesen darf) – die Liste der Alben führt zum Artikel „Ankerplätze“, ein Album zu „Alben“. Die
      Karte selbst hat keinen Seitenkopf: In der Werkzeugleiste ist am Telefon kein Platz, und „Alben“ ist ein Tipp. */
-  function openPanel(title, html, liste, thema) {
+  function openPanel(title, html, liste, thema, inhalt) {
+    const neu = !panel.classList.contains("open") || inhalt.schluessel !== panelInhalt;
+    const aktiv = document.activeElement;
+    const fokusDrin = panel.contains(aktiv);
+    if (neu && !fokusDrin) panelAusloeser = aktiv && aktiv !== document.body ? aktiv : null;
     panelTitle.textContent = title;
     const link = thema ? S.anleitung.kopf(thema) : "";
     if (link) panelTitle.insertAdjacentHTML("beforeend", link);
@@ -245,14 +265,28 @@
     state.liste = !!liste;
     listeKnopf.setAttribute("aria-expanded", String(state.liste));
     S.titel(title, "karte");          // Reiter des Browsers: „Album … – Ankerplätze – strömis.de“ (V2)
+    panelInhalt = inhalt.schluessel;
+    if (neu && inhalt.ansage !== false) ansagen(inhalt.satz);
+    if (neu ? inhalt.fokus !== false : fokusDrin && !panel.contains(document.activeElement)) panelTitle.focus({ preventScroll: true });
   }
   function closePanel() {
+    const zurueck = panel.contains(document.activeElement) || document.activeElement === document.body;
+    const ausloeser = panelAusloeser;
+    panelAusloeser = null;
+    panelInhalt = "";
+    clearTimeout(ansageTakt);
+    panelAnsage.textContent = "";     // kein veralteter Satz, den die Vorlesehilfe beim Lesen der Seite noch fände
     panel.classList.remove("open");
     S.titel([], "karte");
     state.album = null;
     state.liste = false;
     listeKnopf.setAttribute("aria-expanded", "false");
     if (location.hash.startsWith("#album=")) history.replaceState(null, "", location.pathname);
+    if (zurueck) {
+      const ziel = fokusSichtbar(ausloeser) ? ausloeser
+        : ausloeser && ausloeser.closest && ausloeser.closest("#map") ? state.map.getContainer() : listeKnopf;
+      ziel.focus({ preventScroll: true });
+    }
   }
   $("#panel-close").addEventListener("click", closePanel);
   // Zurück schließt die Seitenleiste (Alben, Album) wie „✕“ (UI/UX vor dem Merge, A1).
@@ -295,20 +329,21 @@
     if (state.liste && panel.classList.contains("open")) closePanel();
     else showAlbums();
   });
-  async function showAlbums() {
+  // opts: fokus/ansage wie bei openPanel (inhalt).
+  const LISTE = (opts) => Object.assign({ schluessel: "liste", satz: "Liste der Alben" }, opts);
+  async function showAlbums(opts = {}) {
     if (!(await albenLaden())) return;
     state.album = null;
     if (location.hash.startsWith("#album=")) history.replaceState(null, "", location.pathname);
     if (!state.alben.length) {
       return openPanel("Alben", `<div class="leerzustand"><strong>Noch keine Alben</strong>${darfAnlegen
         ? "Lege ein Album an und lade Bilder hoch – Bilder mit Geotag erscheinen sofort auf der Karte."
-        : "Sobald jemand ein Album anlegt, steht es hier."}</div>`, true, "uebersicht");
+        : "Sobald jemand ein Album anlegt, steht es hier."}</div>`, true, "uebersicht", LISTE(opts));
     }
-    // Die Zahl der Treffer ist die einzige Ansage (role=status); die Liste selbst liest die Leiste nicht bei jedem
-    // Tastendruck vor (aria-live="off" in der Leiste, die sonst „polite“ ist).
+    // Die Zahl der Treffer ist beim Suchen die einzige Ansage (role=status); die Liste selbst wird nicht vorgelesen.
     openPanel("Alben", `<p class="help alben-sortierung" id="al-sortierung"></p>
       <p class="meta" id="al-zahl" role="status"></p>
-      <ul class="album-list" id="al-liste" aria-live="off"></ul>`, true, "uebersicht");
+      <ul class="album-list" id="al-liste"></ul>`, true, "uebersicht", LISTE(opts));
     listeZeichnen();
     // Hat der Browser den Standort schon freigegeben, sortiert die Liste gleich nach Entfernung – ohne Rückfrage.
     if (!state.standort && (await ortungsRecht()) === "granted") standortSuchen(false);
@@ -350,7 +385,7 @@
     if (!state.alben && !(await albenLaden())) return;
     applyFilter();
     if (state.liste) listeZeichnen();
-    else if (state.suche) showAlbums();          // die Treffer stehen in der Liste
+    else if (state.suche) showAlbums({ fokus: false });   // die Treffer stehen in der Liste; der Fokus bleibt im Feld
   }
   sucheFeld.addEventListener("input", () => { clearTimeout(sucheTakt); sucheTakt = setTimeout(suchen, 200); });
   // Enter: ein Treffer öffnet sein Album und zeigt es auf der Karte; mehrere rückt die Karte ins Bild.
@@ -413,7 +448,8 @@
       : "Dieser Browser gibt keinen Standort heraus.", true);
   }
 
-  async function openAlbum(id, highlightId, openBig) {
+  // opts: fokus/ansage wie bei openPanel (inhalt).
+  async function openAlbum(id, highlightId, openBig, opts = {}) {
     let d;
     try { d = await api(`/api/albums/${id}`); } catch (e) { return toast(e.message, true); }
     const a = d.album;
@@ -451,7 +487,7 @@
         </button>`).join("")}</div>`
         : `<div class="leerzustand"><strong>Noch keine Bilder</strong>${a.can_edit ? "Lade Bilder hoch – Geotags werden automatisch ausgelesen." : ""}</div>`}
       <div class="meta abgesetzt">Angelegt von ${esc(a.owner_name || "")}${a.owner_gliederung ? " (" + esc(a.owner_gliederung) + ")" : ""}, zuletzt geändert ${fmtDate(a.updated_at, true)}</div>
-    `, false, "album");
+    `, false, "album", Object.assign({ schluessel: `album:${a.id}`, satz: `Album „${a.title}“ geöffnet` }, opts));
     panelBody.querySelectorAll(".photo-grid button").forEach((b) => b.addEventListener("click", () => openLightbox(+b.dataset.i)));
     const hi = panelBody.querySelector(".photo-grid .hi");
     if (hi) hi.scrollIntoView({ block: "center" });
@@ -1105,8 +1141,9 @@
   initMap();
   loadMap().then(() => {
     const m = location.hash.match(/^#album=(\d+)/);
-    if (m) openAlbum(+m[1]);
-    else if (!state.photos.length) showAlbums();
+    // Beim Aufruf der Seite weder Ansage noch Fokussprung – der Seitentitel nennt das Album schon.
+    if (m) openAlbum(+m[1], undefined, false, { fokus: false, ansage: false });
+    else if (!state.photos.length) showAlbums({ fokus: false, ansage: false });
     else state.cluster.getBounds().isValid() && state.map.fitBounds(state.cluster.getBounds(), { padding: [40, 40], maxZoom: 14 });
   }).catch((e) => toast(e.message, true));
 })();
