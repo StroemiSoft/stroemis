@@ -15055,3 +15055,58 @@ richtet der Nutzer selbst im Proxy ein.
 **Tests**: neu `tests/test_plan_p5a_wiki.py`, `tests/test_plan_p5a_suche.py`, `tests/test_plan_p5a_reiter.py`;
 angepasst `tests/test_wiki_seitenbaum.py` (Zeilenmenü mit „Verschieben“), `tests/test_wiki_import.py` (Auswahl über
 `zielOptionen`).
+
+## Robustheit und Ladeverhalten: Maßnahmenplan Phase 5b (Neubewertung 05.12.2026)
+
+Materialablage, Leitstelle, Strömipedia, Riegenkarten und Ankerplätze; kein Schema. Freigabe des Nutzers 05.12.2026
+(„Ja“ auf „Soll ich Phase 5b starten?“).
+
+- **Materialablage ohne Layoutsprünge beim Laden (B3):** Die Kategorien-/Ordnerleiste steht schon im HTML
+  (`routes._mit_leiste`, dieselbe Regel wie vorher in `material.js`; im Katalog gleich mit „Kategorien“ beschriftet),
+  „Wird geladen …“ hält eine Fensterhöhe frei, Übersicht und „Prüfungen“ zeichnen erst, wenn alle Teile da sind
+  (`Promise.all`), „☰ Kategorien“ erscheint am Telefon erst mit der Suchzeile. Univers Regular und Bold werden app-weit
+  vorgeladen (`base.html`), damit Überschriften nach dem ersten Bild nicht neu umbrechen. CLS vorher bis 0,29
+  (Prüfungen), 0,28 (Übersicht am Telefon), 0,24 (Ordner am Telefon mit Latenz) – jetzt in allen Lagen höchstens 0,007.
+- **Leitstelle ohne Layoutsprünge (B3):** Offene Kontoanfragen und die Kontenzahl rendert der Server (gleiches Markup
+  wie `admin.js`, Zeit deutsch über `_zeit_de`); der Rahmen der Nutzerliste hält bis zum Laden Platz. „Freigeben“ und
+  „Ablehnen“ wirken auch vor dem Laden der Liste. CLS vorher 0,64, jetzt höchstens 0,007.
+- **Frei stehende Links am Finger 44 px (B7):** Bestandsbaum, „Nr. …“ im Journal, Stammdaten „Gliederung“,
+  Herstellerdokumente, „Gilt für“, „Alle n anzeigen →“, das Produkt im Artikelkopf und die Wege auf den Fehlerseiten
+  (`.fehler-weg`) sind unter `pointer: coarse` 44 px hoch (vorher 16–20 px) – als echte Höhe, damit sich Nachbarn nicht
+  überdecken; der Bestandsbaum wird am Telefon dadurch länger. Links im Satz bleiben, wie sie sind.
+- **Strömipedia, lange Artikel ohne erzwungene Layouts (B4):** Der Randhinweis der Tabellen misst gebündelt im
+  ResizeObserver (`randMessen`, `breiteWaehlen` entfällt), das Inhaltsverzeichnis markiert über einen
+  IntersectionObserver statt eines Rollhorchers. „Rechtesystem“ am Telefon mit vierfach gedrosselter CPU: längste
+  Aufgabe beim Öffnen 193 statt 507 ms (Median), Layouts 15 statt 26. Verhalten von Randhinweis und Verzeichnis
+  unverändert.
+- **Farbe statt Deckkraft (B5):** Seitensymbol „＋“, „#“ am Finger und Sortierzeichen ⇅ stehen in `--grau` statt
+  halbdurchsichtig (Kontrast vorher 1,96–2,77, jetzt 4,67–6,35 : 1), Name und „strömis.de“ in der Kopfleiste und auf der
+  Anmeldeseite ohne Deckkraft (4,88 : 1). Ein gewähltes Seiten-Emoji steht jetzt in voller Farbe. Riegenkarten siehe
+  unten.
+- **Sortierknöpfe mit Namen (B6):** Der Knopf heißt „Nach „Spalte“ sortieren“, das Zeichen ist für Vorlesehilfen
+  verborgen; die sortierte Kopfzelle trägt `aria-sort`, eine Statuszeile sagt „Nach „Spalte“ aufsteigend sortiert“ an.
+- **Seitenbaum ohne Seitwärtsrollen (B9):** Die Vorlesetexte „(Entwurf)“ und „(über „…“ freigegeben)“ liegen im
+  gekürzten Titel (`.tree .baum-titel { position: relative }`); der Baum rollte vorher bei 1024/1280/1920 seitwärts.
+- **Riegenkarten, Profilbild am Finger (B-Z2, B10):** Das 28-px-Bild hat unter `pointer: coarse` eine unsichtbare
+  Trefferfläche von 44 × 44 px (vorher 28 × 28), dafür ist die Namensspalte der Tabellen am Finger links 10 px
+  eingerückt. Der Knopf heißt „Profilbild von <Name> vergrößern“, das Bild darin `alt=""`.
+- **Riegenkarten, Semantik (B10):** Ohne Stempel steht unter dem Häkchen ein leeres `span` statt eines deaktivierten,
+  namenlosen Knopfs; die Druckansicht der Mängel hat je Person `h2` statt `h3` (Druckbild unverändert).
+- **Riegenkarten, Text 200 % am Telefon (B11):** Knöpfe in Abschnittskopf und Mängelkarten umbrechen, der
+  Ansichtsumschalter der Bewertung läuft in zwei Zeilen, „Verlauf“ der Voraussetzungen rückt in eine eigene Zeile, die
+  Statusspalte wächst bei Bedarf. Überbreite bei 390 px und 32 px Grundschrift vorher bis 59 px, jetzt 0 (Seitenfuß
+  1 px, offen). Materialablage: Überschriften brechen lange Wörter um (Artikelseite vorher 39 px).
+- **Riegenkarten, Ergebnisknöpfe ohne Deckkraft (B5):** Nicht gesetzt in voller Farbe mit grauem Rand (Kontrast 7,23
+  statt 3,12 : 1), gesetzt mit ✓ und fett; eingefrorene Zellen grau (`grayscale`) statt durchscheinend (4,67 statt
+  2,08–2,69 : 1).
+- **Ankerplätze, Leiste ohne Live-Region (F45):** Die Leiste ist nicht mehr `aria-live`; beim Öffnen sagt ein kurzer
+  Satz „Liste der Alben“ bzw. „Album „X“ geöffnet“ an und der Fokus springt auf die Überschrift, beim Schließen zurück
+  auf das auslösende Element.
+
+**Tests**: neu `tests/test_plan_p5b_wiki.py`, `tests/test_plan_p5b_material.py`, `tests/test_plan_p5b_riegen.py`;
+angepasst `tests/test_module_kleinigkeiten.py`, `tests/test_wiki_seitenbaum.py`, `tests/test_plan_p4_wiki.py`,
+`tests/test_statisch.py`, `tests/test_material_bestand_zweig.py`, `tests/test_material_mangel.py`,
+`tests/test_material_vor_merge_3.py`, `tests/test_material_plan_p2.py`, `tests/test_material_dg_archiv.py`,
+`tests/test_material_l5.py`, `tests/test_material_suchzeile.py`, `tests/test_module_geraetetest_t5.py`,
+`tests/test_geraetetest_quer.py`, `tests/test_module_anleitung.py`, `tests/test_plan_p3_ziele.py`,
+`tests/test_pruefungen_matrix.py`.

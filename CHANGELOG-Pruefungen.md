@@ -925,3 +925,14 @@ Siehe CHANGELOG-Material.md, „Feinschliff: Maßnahmenplan nach Critique und Au
   `aria-controls` auf das `tabpanel`); nur der aktive liegt in der Tab-Reihenfolge, Pfeil links/rechts, Pos1 und Ende
   wählen den Nachbarn mit Umlauf. Test: `tests/test_plan_p5a_reiter.py`.
 Siehe CHANGELOG-Material.md, „Barrierefreiheit: Maßnahmenplan Phase 5a“.
+
+## Nachtrag (06.12.2026): Profilbild am Finger, Ergebnisknöpfe, große Schrift (Maßnahmenplan Phase 5b)
+
+- Das Profilbild ist am Finger über 44 × 44 px tippbar (Namensspalte dafür 10 px eingerückt) und heißt für
+  Vorlesehilfen „Profilbild von <Name> vergrößern“.
+- Ergebnisknöpfe: nicht gesetzt in voller Farbe mit grauem Rand, gesetzt mit ✓ und fett (`.erg-knopf`); eingefrorene
+  Zellen grau statt durchscheinend.
+- Ohne Stempel kein leerer, namenloser Knopf mehr; Mängel-Druck mit `h2` je Person.
+- Bei Text 200 % am Telefon rollen Teilnehmende, Bewertung und Mängel nicht mehr seitwärts.
+- Test: `tests/test_plan_p5b_riegen.py`.
+Siehe CHANGELOG-Material.md, „Robustheit und Ladeverhalten: Maßnahmenplan Phase 5b“.
