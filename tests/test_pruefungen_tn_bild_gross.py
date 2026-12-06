@@ -44,9 +44,10 @@ def test_statisch():
     assert "const a = tn ? bildGrossAdresse(tn) : \"\";" in js
     css = lies("app/static/css/pruefungen.css")
     assert ".lb-profil img { width: min(100%, 720px); height: auto; object-fit: contain;" in css
-    assert ".pruef:not(.druck) .tn-block-kopf .tn-bild.gross { width: 200px; height: 200px;" in css
-    assert ".pruef:not(.druck) .tn-block-kopf .tn-bild.gross { width: 140px; height: 140px;" in css
-    assert ".tn-block-kopf .tn-bild.gross { width: 104px; height: 104px;" in css
+    # Seit Plan Phase 5c wachsen die Kreise mit großer Schrift mit (max(px, rem)) – bei 16 px Grundschrift dieselben Maße.
+    assert ".pruef:not(.druck) .tn-block-kopf .tn-bild.gross { width: max(200px, 12.5rem); height: max(200px, 12.5rem);" in css
+    assert ".pruef:not(.druck) .tn-block-kopf .tn-bild.gross { width: max(140px, 8.75rem); height: max(140px, 8.75rem);" in css
+    assert ".tn-block-kopf .tn-bild.gross { width: max(104px, 6.5rem); height: max(104px, 6.5rem);" in css
     assert '"avatar", "avatar-gross"' in lies("app/__init__.py")
     # Scharf (05.12.2026): Browser und Server rechnen auf dasselbe Maß, sauber in Stufen.
     from app import images

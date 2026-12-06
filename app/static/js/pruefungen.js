@@ -87,6 +87,10 @@
   };
   const STATUS = { geplant: ["geplant", "grey"], laufend: ["laufend", "blau"], abgeschlossen: ["abgeschlossen", "gruen"] };
   const statusMarke = (s) => { const [t, c] = STATUS[s] || STATUS.geplant; return `<span class="badge ${c}">${t}</span>`; };
+  /* Rot nur für Handlungsbedarf im laufenden Lehrgang (Critique 04.12.2026, F8): Vor Beginn sind offene Voraussetzungen
+     normal, im abgeschlossenen ist ein offener Mangel Geschichte – dort stehen Hinweise, Plaketten und Zähler grau. Vorher
+     trug jede Zeile der Lehrgangsliste rote Warnzeilen, und Rot verlor seinen Signalwert. */
+  const handeln = (lg) => !!lg && lg.status === "laufend";
   const ZELLE = {
     offen: { sym: "–", txt: "offen" },
     bestanden: { sym: "👍", txt: "bestanden" },
@@ -94,10 +98,12 @@
     nachpruefung_bestanden: { sym: "👍", txt: "bestanden", np: true },
     nachpruefung_mangelhaft: { sym: "👎", txt: "mangelhaft", np: true },
     // Versuch ohne Bewertung (14.11.2026): Kriterien, Zeit oder Kommentar stehen schon, bestanden/mangelhaft noch nicht.
-    in_arbeit: { sym: "✎", txt: "in Arbeit" },
-    nachpruefung_in_arbeit: { sym: "✎", txt: "in Arbeit", np: true },
+    // Statt des Stifts „✎“ eine gezeichnete Form – ein halb gefüllter Kreis (Critique 04.12.2026, F10: keine Emoji und
+    // Bildzeichen als Bedien- und Zustandszeichen; pruefungen.css .form-arbeit).
+    in_arbeit: { sym: "", form: "form-arbeit", txt: "in Arbeit" },
+    nachpruefung_in_arbeit: { sym: "", form: "form-arbeit", txt: "in Arbeit", np: true },
   };
-  const ERG_TEXT = { bestanden: "👍 bestanden", mangelhaft: "👎 mangelhaft", "": "✎ in Arbeit" };
+  const ERG_TEXT = { bestanden: "👍 bestanden", mangelhaft: "👎 mangelhaft", "": "in Arbeit" };
   // Der erste Versuch heißt „Versuch 1“, alles danach sind Nachprüfungen (so legt es der Server an).
   const versuchTitel = (v) => (v.ist_nachpruefung ? `Nachprüfung ${Math.max(1, v.versuch_nr - 1)}` : `Versuch ${v.versuch_nr}`);
   // Gerenderte Beschreibungen tragen keine id-Attribute: Ein <div id="bw-wahl"> im Text stünde
@@ -267,15 +273,16 @@
     const ges = lg.zellen_gesamt || 0, ab = lg.zellen_abgenommen || 0;
     const pct = ges ? Math.round((ab / ges) * 100) : 0;
     const offen = lg.offene_maengel || 0;
+    const kl = `maengel${handeln(lg) ? " handeln" : ""}`;
     return `<div class="fortschritt"><span>${ab}/${ges} Leistungen abgenommen</span>
       <div class="balken"><span class="${ges && ab === ges ? "voll" : ""}" style="width:${pct}%"></span></div>
-      ${opts.ohneHinweise ? "" : `${offen ? `<span class="maengel">${plural(offen, "offener Mangel", "offene Mängel")}</span>` : '<span class="muted">keine offenen Mängel</span>'}
-      ${lg.voraussetzungen_offen ? `<span class="maengel"> · ${lg.voraussetzungen_offen} Teilnehmende mit offenen Voraussetzungen</span>` : ""}`}</div>`;
+      ${opts.ohneHinweise ? "" : `${offen ? `<span class="${kl}">${plural(offen, "offener Mangel", "offene Mängel")}</span>` : '<span class="muted">keine offenen Mängel</span>'}
+      ${lg.voraussetzungen_offen ? `<span class="${kl}"> · ${lg.voraussetzungen_offen} Teilnehmende mit offenen Voraussetzungen</span>` : ""}`}</div>`;
   }
   const lgHinweisHtml = (lg) => {
     const t = [lg.offene_maengel ? plural(lg.offene_maengel, "offener Mangel", "offene Mängel") : "",
       lg.voraussetzungen_offen ? `${lg.voraussetzungen_offen} Teilnehmende mit offenen Voraussetzungen` : ""].filter(Boolean);
-    return t.length ? `<div class="lg-hinweis">${t.join(" · ")}</div>` : "";
+    return t.length ? `<div class="lg-hinweis${handeln(lg) ? " handeln" : ""}">${t.join(" · ")}</div>` : "";
   };
 
   /* Name eines Mediums für Alternativtext und Titel: „Bild n von m“ bzw. „Video n von m“ – nie der Dateiname, der beim
@@ -711,9 +718,12 @@
     // Die Statusspalte hat eine feste Breite für „abgeschlossen“ in einer Zeile (Gerätetest F2: bei 883 px 84 px breit,
     // die Marke brach zu „abgeschlo/ssen“). Ab 760 px Inhalt ist die Liste eine Tabelle (Teil X, F1): „Teilnehmende“ mit
     // weicher Trennstelle und 13 % breit, sonst lief der Kopf bei 800 px über seine Spalte.
+    // Der Titel ist der Link im Linkstil der App (wie die Namen in der Materialablage); „Öffnen“ daneben ist entfallen
+    // (Critique 04.12.2026, F22) – die letzte Spalte trägt nur noch das Menü der Leitung und fehlt ohne sie.
+    const menues = state.liste.some((lg) => lg.darf_leiten);
     ziel.innerHTML = `<table class="list" id="lg-tabelle">
-      <colgroup><col style="width:28%"><col style="width:15%"><col class="lg-status-spalte"><col style="width:13%"><col style="width:18%"><col style="width:16%"></colgroup>
-      <thead><tr><th scope="col">Lehrgang</th><th scope="col">Datum</th><th scope="col">Status</th><th scope="col">Teil&shy;nehmende</th><th scope="col">Fortschritt</th><th scope="col"></th></tr></thead>
+      <colgroup><col style="width:28%"><col style="width:15%"><col class="lg-status-spalte"><col style="width:13%"><col style="width:18%">${menues ? '<col style="width:16%">' : ""}</colgroup>
+      <thead><tr><th scope="col">Lehrgang</th><th scope="col">Datum</th><th scope="col">Status</th><th scope="col">Teil&shy;nehmende</th><th scope="col">Fortschritt</th>${menues ? '<th scope="col"><span class="nur-vorlesen">Aktionen</span></th>' : ""}</tr></thead>
       <tbody>${state.liste.map((lg) => `<tr data-id="${lg.id}">
         <td data-l="Lehrgang"><a class="titel" href="/riegenkarten/${lg.id}">${esc(lg.titel)}</a>
           ${lg.nummer ? `<div class="nummer">Nr. ${esc(lg.nummer)}</div>` : ""}${lg.ort ? `<div class="small muted">${esc(lg.ort)}</div>` : ""}${lgHinweisHtml(lg)}</td>
@@ -721,12 +731,9 @@
         <td data-l="Status">${statusMarke(lg.status)}</td>
         <td data-l="Teilnehmende">${lg.tn_anzahl}</td>
         <td data-l="Fortschritt">${fortschrittHtml(lg, { ohneHinweise: true })}</td>
-        <td class="tabelle-aktionen"><div class="btn-row">
-          <a class="btn secondary small" href="/riegenkarten/${lg.id}">Öffnen</a>
-          ${lg.darf_leiten ? zeilenMenue([["Bearbeiten", `data-act="lg-edit" data-id="${lg.id}"`],
+        ${menues ? `<td class="tabelle-aktionen">${lg.darf_leiten ? `<div class="btn-row">${zeilenMenue([["Bearbeiten", `data-act="lg-edit" data-id="${lg.id}"`],
             ...(lg.darf_kopieren ? [["Kopieren", `data-act="lg-kopie" data-id="${lg.id}"`]] : []),
-            ["Löschen", `data-act="lg-del" data-id="${lg.id}"`]]) : ""}
-        </div></td></tr>`).join("")}</tbody></table>`;
+            ["Löschen", `data-act="lg-del" data-id="${lg.id}"`]])}</div>` : ""}</td>` : ""}</tr>`).join("")}</tbody></table>`;
   }
 
   /* ==========================================================================================
@@ -755,17 +762,16 @@
       ziel.innerHTML = '<div class="leerzustand"><strong>Noch keine Kataloge</strong>Lege einen an, um Prüfungsleistungen als Vorlage bereitzustellen.</div>';
       return;
     }
+    // Wie die Lehrgangsliste (F22): der Titel ist der Link, kein „Öffnen“ daneben; die Spalte nur mit Menü.
+    const menues = kataloge.some((k) => k.darf_bearbeiten);
     ziel.innerHTML = `<table class="list">
-      <colgroup><col style="width:32%"><col style="width:38%"><col style="width:10%"><col style="width:20%"></colgroup>
-      <thead><tr><th scope="col">Katalog</th><th scope="col">Beschreibung</th><th scope="col">Leistungen</th><th scope="col"></th></tr></thead>
+      <colgroup><col style="width:32%"><col style="width:38%"><col style="width:10%">${menues ? '<col style="width:20%">' : ""}</colgroup>
+      <thead><tr><th scope="col">Katalog</th><th scope="col">Beschreibung</th><th scope="col">Leistungen</th>${menues ? '<th scope="col"><span class="nur-vorlesen">Aktionen</span></th>' : ""}</tr></thead>
       <tbody>${kataloge.map((k) => `<tr data-id="${k.id}">
         <td data-l="Katalog"><a class="titel" href="/riegenkarten/kataloge/${k.id}">${esc(k.titel)}</a></td>
         <td data-l="Beschreibung">${k.beschreibung ? esc(kuerzen(k.beschreibung, 140)) : '<span class="muted">–</span>'}</td>
         <td data-l="Leistungen">${k.leistungen_anzahl}</td>
-        <td class="tabelle-aktionen"><div class="btn-row">
-          <a class="btn secondary small" href="/riegenkarten/kataloge/${k.id}">Öffnen</a>
-          ${k.darf_bearbeiten ? zeilenMenue([["Bearbeiten", `data-act="kat-edit" data-id="${k.id}"`], ["Löschen", `data-act="kat-del" data-id="${k.id}"`]]) : ""}
-        </div></td></tr>`).join("")}</tbody></table>`;
+        ${menues ? `<td class="tabelle-aktionen">${k.darf_bearbeiten ? `<div class="btn-row">${zeilenMenue([["Bearbeiten", `data-act="kat-edit" data-id="${k.id}"`], ["Löschen", `data-act="kat-del" data-id="${k.id}"`]])}</div>` : ""}</td>` : ""}</tr>`).join("")}</tbody></table>`;
   }
 
   function katalogDialog(k) {
@@ -1000,11 +1006,13 @@
   /* Kopf des Lehrgangs (Gerätetest B3/Q3): Bis zu den Reitern war fast eine Bildschirmhöhe zu rollen, im Querformat
      füllte der Kopf den ganzen ersten Bildschirm. Jetzt
      - kleben die Reiter unter der Kopfleiste (.reiter-kleben) – Wechsel zwischen Bewertung und Mängeln ohne Hochrollen;
-     - stehen Status, Nummer, Datum, Ort, Leitung, Beschreibung und Fortschritt am Telefon (≤ 760 px) und bei weniger als
-       600 px Höhe in der zugeklappten Zeile „Angaben zum Lehrgang“ (Status, Datum und Stand stehen auch zugeklappt
-       darin); breit und hoch genug ist sie immer offen und ohne Zeile darüber;
+     - stehen Status, Nummer, Datum, Ort, Leitung, Beschreibung und Fortschritt am Telefon (≤ 760 px) und bis 800 px Höhe
+       in der zugeklappten Zeile „Angaben zum Lehrgang“ (Status, Datum und Stand stehen auch zugeklappt darin); breit und
+       hoch genug ist sie immer offen und ohne Zeile darüber. Bis zum Maßnahmenplan Phase 5c (Critique 04.12.2026, F13)
+       galt das erst unter 600 px Höhe – das Tablet quer (1024 × 768) der Lehrgangsleitung am Gewässer fiel durch, die
+       Matrix begann bei y ≈ 534;
      - stehen „Bearbeiten“ und „Import“ (nur die Leitung) im Menü „Mehr“ der Seite wie auf der Katalogseite. */
-  const kompaktMq = window.matchMedia("(max-width: 760px), (max-height: 599px)");
+  const kompaktMq = window.matchMedia("(max-width: 760px), (max-height: 800px)");
   const kopfOffen = () => !kompaktMq.matches || state.kopfOffen === true;
   kompaktMq.addEventListener("change", () => { const d = $("details.lg-kopf", root); if (d) d.open = kopfOffen(); });
   /* Wie weit oben die Reiter kleben: unter der Kopfleiste, solange sie selbst klebt – rollt sie mit (wenig Höhe, offene
@@ -1014,7 +1022,32 @@
     const pos = k ? getComputedStyle(k).position : "";
     root.style.setProperty("--reiter-oben", `${pos === "sticky" || pos === "fixed" ? Math.round(k.getBoundingClientRect().height) : 0}px`);
   }
+  /* Die Reiter als Wischzeile (Critique 04.12.2026, F12; wie die Reiter der Materialablage, material.js navAnordnen und
+     rollHinweis): eine Zeile, die seitlich rollt, statt am Telefon in eine zweite umzubrechen; der aktive Reiter wird ins
+     Bild gerollt, ein ausgeblendeter Rand (rollt-links/rollt-rechts, pruefungen.css) zeigt, dass noch einer kommt. */
+  function reiterRollen(aktivZeigen) {
+    const leiste = $(".c-tabs.reiter", root);
+    if (!leiste) return;
+    const aktiv = $('[role="tab"][aria-selected="true"]', leiste);
+    if (aktivZeigen && aktiv && leiste.scrollWidth > leiste.clientWidth) {
+      const r = leiste.getBoundingClientRect(), a = aktiv.getBoundingClientRect();
+      if (a.right > r.right - 24) leiste.scrollLeft += a.right - r.right + 32;
+      else if (a.left < r.left + 24) leiste.scrollLeft -= r.left - a.left + 32;
+    }
+    leiste.classList.toggle("rollt-links", leiste.scrollLeft > 2);
+    leiste.classList.toggle("rollt-rechts", leiste.scrollWidth - leiste.clientWidth - leiste.scrollLeft > 2);
+  }
+  /* Im Reiter „Bewertung“ bei kompaktem Kopf (Telefon, Tablet quer; F13): Die Seite rollt so weit, dass die Reiter oben
+     kleben – Titel und Angaben rollen weg, die Matrix beginnt im oberen Drittel statt in der unteren Hälfte. Hochrollen
+     zeigt sie wieder; wer schon weiter unten ist, bleibt, wo er ist. */
+  function bewertungNachOben() {
+    const leiste = $(".reiter-kleben", root);
+    if (state.reiter !== "bewertung" || !kompaktMq.matches || !leiste) return;
+    const ziel = Math.round(window.scrollY + leiste.getBoundingClientRect().top - (parseFloat(getComputedStyle(leiste).top) || 0));
+    if (ziel > window.scrollY + 1) window.scrollTo({ top: ziel });
+  }
   if (ANSICHT === "lehrgang") {
+    window.addEventListener("resize", () => reiterRollen(true));
     window.addEventListener("resize", reiterObenSetzen);
     if (window.visualViewport) window.visualViewport.addEventListener("resize", reiterObenSetzen);
     new MutationObserver(reiterObenSetzen).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
@@ -1057,10 +1090,11 @@
           <button type="button" role="tab" id="reiter-teilnehmer" aria-controls="reiter-inhalt" data-reiter="teilnehmer">Teilnehmende<span class="reiter-zahl">${lg.tn_anzahl}</span></button>
           <button type="button" role="tab" id="reiter-leistungen" aria-controls="reiter-inhalt" data-reiter="leistungen">Leistungen<span class="reiter-zahl">${lg.leistungen_anzahl}</span></button>
           <button type="button" role="tab" id="reiter-bewertung" aria-controls="reiter-inhalt" data-reiter="bewertung">Bewertung</button>
-          <button type="button" role="tab" id="reiter-maengel" aria-controls="reiter-inhalt" data-reiter="maengel">Mängel${lg.offene_maengel ? `<span class="reiter-zahl offen" title="offene Mängel">${lg.offene_maengel}</span>` : ""}</button>
+          <button type="button" role="tab" id="reiter-maengel" aria-controls="reiter-inhalt" data-reiter="maengel">Mängel${lg.offene_maengel ? `<span class="reiter-zahl${handeln(lg) ? " offen" : ""}" title="offene Mängel">${lg.offene_maengel}</span>` : ""}</button>
         </div>
       </div>
       <div id="reiter-inhalt" role="tabpanel"></div>`;
+    $(".c-tabs.reiter", root).addEventListener("scroll", () => reiterRollen(false), { passive: true });
     reiterObenSetzen();
     renderReiter();
     bannerZeichnen();
@@ -1088,6 +1122,7 @@
       b.tabIndex = an ? 0 : -1;
     });
     ziel.setAttribute("aria-labelledby", `reiter-${state.reiter}`);
+    reiterRollen(true);
     if (state.reiter === "teilnehmer") ziel.innerHTML = teilnehmerHtml(lg);
     else if (state.reiter === "leistungen") ziel.innerHTML = leistungenHtml(lg);
     else if (state.reiter === "bewertung") { ziel.innerHTML = bewertungHtml(lg); bewertungBinden(); }
@@ -1095,11 +1130,14 @@
   }
 
   /* --- Reiter Teilnehmende: Voraussetzungen abhaken -------------------------------------- */
+  /* Ein Haken, der gesetzt und wieder genommen wurde, steht als „zurückgenommen“ da – vorher nur als rotes Datum unter
+     dem leeren Kasten, das wie eine Frist oder ein Fehler aussah (Critique 04.12.2026, F24). Der Import setzt nur Haken,
+     nimmt keine zurück (api_pruefungen) – „nicht erfüllt“ mit Stempel heißt also immer: von Hand zurückgenommen. */
   function stempelText(st) {
     if (!st) return "";
     const wer = kurzName(st.gesetzt_von_name), wann = fmtDate(st.gesetzt_am, true);
     const quelle = st.quelle === "import" ? " · importiert" : "";
-    return `${st.erfuellt ? "✓" : "✗"} ${wer} · ${wann}${quelle}`;
+    return `${st.erfuellt ? "✓" : "✗ zurückgenommen ·"} ${wer} · ${wann}${quelle}`;
   }
   const stempelHtml = (st) => esc(stempelText(st));
   /* Audit vom 04.12.2026, F12: In der Tabelle steht unter dem Häkchen nur noch der Tag („03.11.“) – der volle Stempel
@@ -1110,7 +1148,9 @@
     const d = st && st.gesetzt_am ? new Date(st.gesetzt_am) : null;
     return d && !isNaN(d) ? d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) : "";
   }
-  const stempelName = (st) => `Verlauf: ${st.erfuellt ? "erfüllt" : "nicht erfüllt"}, ${kurzName(st.gesetzt_von_name)}, `
+  // Zurückgenommen: das Wort über dem Tag, grau statt rot (F24) – die Zelle bleibt 56 px breit.
+  const stempelKurzHtml = (st) => `${st.erfuellt ? "" : '<span class="vk-wort">zurück</span>'}${esc(stempelKurz(st))}`;
+  const stempelName = (st) => `Verlauf: ${st.erfuellt ? "erfüllt" : "zurückgenommen"}, ${kurzName(st.gesetzt_von_name)}, `
     + `${fmtDate(st.gesetzt_am, true)}${st.quelle === "import" ? ", importiert" : ""}`;
 
   function teilnehmerHtml(lg) {
@@ -1130,17 +1170,22 @@
       ? `<button type="button" class="linkbtn tn-name" data-act="tn-edit" data-tid="${tn.id}" title="Bearbeiten">${esc(tnName(tn))}${ergVorlesen(tn)}</button>`
       : tnNameHtml(tn));
     // Desktop: Tabelle TN × Voraussetzungen, erste Spalte klebt.
+    /* Offene Voraussetzungen zeigt die Plakette „n offen“ – die Zeile bzw. Karte ist nicht mehr zusätzlich rosa hinterlegt
+       (Critique 04.12.2026, F9: im DEMO-Lehrgang war die ganze Tabelle rosa). Grau hinterlegt bleiben eingefrorene Personen.
+       Rot ist die Plakette nur im laufenden Lehrgang (F8). */
+    const offenMarke = (tn) => (tn.voraussetzungen_offen ? `<span class="badge ${handeln(lg) ? "rot" : "grey"}">${tn.voraussetzungen_offen} offen</span>`
+      : (vor.length ? '<span class="badge gruen">alle erfüllt</span>' : ""));
     const tabelle = `<div class="table-scroll tn-desktop"><table class="tn-matrix">
       <thead><tr><th scope="col">Name</th>${vor.map((v) => `<th scope="col" title="${esc(v.bezeichnung)}"><span class="tn-vor-titel">${esc(v.bezeichnung)}</span></th>`).join("")}</tr></thead>
-      <tbody>${tns.map((tn) => `<tr class="${tn.voraussetzungen_offen ? "offen" : ""}${tn.eingefroren ? " gesperrt" : ""}" data-tid="${tn.id}">
+      <tbody>${tns.map((tn) => `<tr class="${tn.eingefroren ? "gesperrt" : ""}" data-tid="${tn.id}">
         <td>${tnKopfHtml(tn, nameHtml(tn))}
           <span class="tn-sub">${esc(tn.gliederung || "")}${tn.geburtsdatum ? `${tn.gliederung ? " · " : ""}geb. ${esc(fmtTag(tn.geburtsdatum))}` : ""}</span>
-          ${tn.voraussetzungen_offen ? `<span class="badge rot">${tn.voraussetzungen_offen} offen</span>` : (vor.length ? '<span class="badge gruen">alle erfüllt</span>' : "")}</td>
+          ${offenMarke(tn)}</td>
         ${vor.map((v) => {
           const st = tn.voraussetzungen[String(v.id)];
           return `<td><div class="vk">
             <input type="checkbox" data-vk data-tid="${tn.id}" data-vid="${v.id}" ${st && st.erfuellt ? "checked" : ""} ${tn.eingefroren ? "disabled" : ""} aria-label="${esc(v.bezeichnung)} – ${esc(tnName(tn))}">
-            ${st ? `<button type="button" class="vk-stempel vk-stand ${st.erfuellt ? "ja" : "nein"}" data-act="vk-verlauf" data-tid="${tn.id}" data-vid="${v.id}" title="${esc(stempelText(st))}" aria-label="${esc(stempelName(st))}">${esc(stempelKurz(st))}</button>`
+            ${st ? `<button type="button" class="vk-stempel vk-stand ${st.erfuellt ? "ja" : "nein"}" data-act="vk-verlauf" data-tid="${tn.id}" data-vid="${v.id}" title="${esc(stempelText(st))}" aria-label="${esc(stempelName(st))}">${stempelKurzHtml(st)}</button>`
               : `<span class="vk-stempel vk-stand" data-tid="${tn.id}" data-vid="${v.id}"></span>`}
           </div></td>`;
         }).join("")}
@@ -1150,13 +1195,13 @@
        Rahmen, „4 von 6 erfüllt“) und bei offenen Voraussetzungen aufgeklappt – zugeklappt sah der Bereich leer aus
        (Gerätetest B2). Wer sie selbst auf- oder zuklappt oder darin abhakt, behält den Zustand (state.vorKlapp). */
     const vorAuf = (tn) => (state.vorKlapp[tn.id] != null ? state.vorKlapp[tn.id] : tn.voraussetzungen_offen > 0);
-    const karten = `<div class="tn-mobil">${tns.map((tn) => `<div class="tn-karte ${tn.voraussetzungen_offen ? "offen" : ""}${tn.eingefroren ? " gesperrt" : ""}">
+    const karten = `<div class="tn-mobil">${tns.map((tn) => `<div class="tn-karte${tn.eingefroren ? " gesperrt" : ""}">
       <div class="tn-kopf">${tnKopfHtml(tn, leitung ? `<button type="button" class="linkbtn" data-act="tn-edit" data-tid="${tn.id}">${esc(tnName(tn))}${ergVorlesen(tn)}</button>` : null)}
-        ${tn.voraussetzungen_offen ? `<span class="badge rot">${tn.voraussetzungen_offen} offen</span>` : (vor.length ? '<span class="badge gruen">alle erfüllt</span>' : "")}</div>
+        ${offenMarke(tn)}</div>
       ${tn.gliederung || tn.geburtsdatum ? `<div class="small muted">${esc(tn.gliederung || "")}${tn.geburtsdatum ? `${tn.gliederung ? " · " : ""}geb. ${esc(fmtTag(tn.geburtsdatum))}` : ""}</div>` : ""}
       ${vor.length ? `<details class="vor-klapp" data-tid="${tn.id}"${vorAuf(tn) ? " open" : ""}>
         <summary><span class="vor-klapp-titel">Voraussetzungen</span>
-          <span class="vor-klapp-zahl${tn.voraussetzungen_offen ? " offen" : ""}">${vor.length - (tn.voraussetzungen_offen || 0)} von ${vor.length} erfüllt</span></summary>
+          <span class="vor-klapp-zahl${tn.voraussetzungen_offen && handeln(lg) ? " offen" : ""}">${vor.length - (tn.voraussetzungen_offen || 0)} von ${vor.length} erfüllt</span></summary>
         ${vor.map((v) => {
           const st = tn.voraussetzungen[String(v.id)];
           const id = `vk-${tn.id}-${v.id}`;
@@ -1749,7 +1794,7 @@
       ${fest ? `<div class="md pl-fest">${l.beschreibung_md ? md(l.beschreibung_md) : '<p class="leerzustand">Keine Beschreibung.</p>'}</div>`
         : '<div id="pl-editor"></div>'}
       <label>Kriterienliste (optional)${info("Kriterienliste", `${KRITERIEN_INFO} Im Bewertungsdialog lässt sich jeder Punkt antippen –
-        nicht bewertet, ✅ erfüllt, ❌ nicht erfüllt.${mehrDazu("kriterienliste")}`)}</label>
+        nicht bewertet, erfüllt, nicht erfüllt.${mehrDazu("kriterienliste")}`)}</label>
       ${neu ? '<div id="krit-wrap"></div>' : kriterienListeHtml(l, fest)}
       ${fest ? `<p class="help knopfgrund" id="pl-grund" aria-live="polite">${esc(LEISTUNG_EINGEFROREN)}</p>` : ""}
       <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button>
@@ -1946,10 +1991,9 @@
     const klasse = `zelle st-${status}${gesperrt ? " gesperrt" : ""}`;
     const auf = alsSpan ? `<span class="${klasse}" title="${esc(titel)}">`
       : `<button type="button" class="${klasse}" data-act="zelle" data-tid="${tn.id}" data-lid="${l.id}" title="${esc(titel)}">`;
-    // Büroklammer, wenn zu der Zelle Bilder oder Videos hinterlegt sind – mit Anzahl ab zwei.
-    const anhang = z && z.medien_anzahl
-      ? `<span class="anhang" role="img" aria-label="${z.medien_anzahl} ${z.medien_anzahl === 1 ? "Anhang" : "Anhänge"}" title="${z.medien_anzahl} ${z.medien_anzahl === 1 ? "Anhang" : "Anhänge"}">📎${z.medien_anzahl > 1 ? z.medien_anzahl : ""}</span>`
-      : "";
+    // Anhänge, wenn zu der Zelle Bilder oder Videos hinterlegt sind – als Wort mit Anzahl („1 Anhang“, „2 Anhänge“) statt der
+    // Büroklammer „📎“ (Critique 04.12.2026, F10), wie daneben „Kriterien 2/3“.
+    const anhang = z && z.medien_anzahl ? `<span class="anhang">${plural(z.medien_anzahl, "Anhang", "Anhänge")}</span>` : "";
     // Hat die Leistung eine Kriterienliste und gibt es schon einen Versuch: X/Y erfüllt als
     // schneller Indikator, ohne dafür die Zelle öffnen zu müssen. In "je TN" steht stattdessen
     // die volle Liste darunter (siehe bewertungHtml) – dort unterbleibt das Kürzel (opts.ohneKrit).
@@ -1957,7 +2001,7 @@
       ? `<span class="krit-stand" role="img" aria-label="${z.kriterien_erfuellt} von ${l.kriterien.length} Kriterien erfüllt" title="${z.kriterien_erfuellt} von ${l.kriterien.length} Kriterien erfüllt">Kriterien ${z.kriterien_erfuellt}/${l.kriterien.length}</span>`
       : "";
     return `${auf}
-      <span class="sym" aria-hidden="true">${def.sym}</span>
+      <span class="sym${def.form ? ` ${def.form}` : ""}" aria-hidden="true">${def.sym}</span>
       <span class="txt">${def.txt}${def.np ? '<span class="badge np">NP</span>' : ""}${anhang}${krit}</span>
       ${opts.ohneSub ? "" : `<span class="sub">${sub}</span>`}${alsSpan ? "</span>" : "</button>"}`;
   }
@@ -1992,12 +2036,12 @@
         <thead><tr><th scope="col" class="tn-kopf">Teilnehmende</th>${ls.map((l) => `<th scope="col" title="${esc(l.bezeichnung)}">${esc(l.bezeichnung)}${l.zeitansatz_sekunden != null ? `<br><span class="muted">Soll ${fmtZeit(l.zeitansatz_sekunden)}</span>` : ""}</th>`).join("")}</tr></thead>
         <tbody>${tns.map((tn) => `<tr class="${tn.eingefroren ? "gesperrt" : ""}">
           <td>${tnKopfHtml(tn, `<button type="button" class="linkbtn" data-act="bew-zu-tn" data-tid="${tn.id}" title="Ansicht „je Teilnehmende“ für ${esc(tnName(tn))} öffnen">${esc(tnName(tn))}${ergVorlesen(tn)}</button>`)}<span class="tn-sub">${esc(tn.gliederung || "")}</span>
-            ${tn.voraussetzungen_offen ? `<span class="badge rot" title="Voraussetzungen nicht vollständig">${tn.voraussetzungen_offen} Vorauss. offen</span>` : ""}</td>
+            ${tn.voraussetzungen_offen ? `<span class="badge ${handeln(lg) ? "rot" : "grey"}" title="Voraussetzungen nicht vollständig">${tn.voraussetzungen_offen} Vorauss. offen</span>` : ""}</td>
           ${ls.map((l) => `<td>${zelleHtml(tn, l)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
     } else if (a === "leistung") {
       const l = ls.find((x) => x.id === state.bewLeistung);
       inhalt = `${l.beschreibung_md ? `<details class="beschreibung-kopf"><summary>Prüfungsbeschreibung</summary><div class="md">${md(l.beschreibung_md)}</div></details>` : ""}
-        <ul class="zellen-liste">${leistungReihenfolge(tns, l.id, bewSortLesen()).map((tn) => `<li><button type="button" class="zelle-zeile ${tn.voraussetzungen_offen ? "offen-vor" : ""}${tn.eingefroren ? " gesperrt" : ""}" data-act="zelle" data-tid="${tn.id}" data-lid="${l.id}">
+        <ul class="zellen-liste">${leistungReihenfolge(tns, l.id, bewSortLesen()).map((tn) => `<li><button type="button" class="zelle-zeile${tn.eingefroren ? " gesperrt" : ""}" data-act="zelle" data-tid="${tn.id}" data-lid="${l.id}">
           <span class="name">${tnKopfHtml(tn)}<small>${esc(tn.gliederung || "")}${tn.voraussetzungen_offen ? `${tn.gliederung ? " · " : ""}${S.plural(tn.voraussetzungen_offen, "Voraussetzung", "Voraussetzungen")} offen` : ""}</small></span>
           ${zelleHtml(tn, l, { tag: "span" })}
         </button></li>`).join("")}</ul>`;
@@ -2097,8 +2141,10 @@
   /* ==========================================================================================
      Bewertungsdialog
      ========================================================================================== */
-  // Drei Zustände je Kriterium: nicht bewertet → erfüllt → nicht erfüllt → nicht bewertet.
-  const KRIT_SYM = { leer: "⬜", ja: "✅", nein: "❌" };
+  // Drei Zustände je Kriterium: nicht bewertet → erfüllt → nicht erfüllt → nicht bewertet. Das Zeichen steht in einem
+  // gezeichneten Kästchen – leer, grün mit ✓, rot umrandet mit ✗ – statt der Emoji ⬜/✅/❌ (Critique 04.12.2026, F10;
+  // ✓/✗ wie in der Materialablage), daneben das Wort.
+  const KRIT_SYM = { leer: "", ja: "✓", nein: "✗" };
   // Der Zustand steht im Namen des Knopfs – aria-pressed kennt nur zwei, „nicht erfüllt“ klang wie „nicht bewertet“
   // (Gerätetest W4); ein Wechsel wird zusätzlich angesagt (#bw-krit-ansage).
   const KRIT_TEXT = { leer: "nicht bewertet", ja: "erfüllt", nein: "nicht erfüllt" };
@@ -2117,7 +2163,7 @@
     if (!eintraege.length) return "";
     return `<ul class="kriterien-ergebnis">${eintraege.map((k) => {
       const ok = stand[String(k.id)];
-      return `<li class="${ok ? "ja" : "nein"}">${ok ? "✅" : "❌"} ${esc(k.bezeichnung)}</li>`;
+      return `<li class="${ok ? "ja" : "nein"}"><span aria-hidden="true">${ok ? "✓" : "✗"}</span> ${esc(k.bezeichnung)}<span class="nur-vorlesen">: ${ok ? "erfüllt" : "nicht erfüllt"}</span></li>`;
     }).join("")}</ul>`;
   }
 
@@ -2163,10 +2209,10 @@
         const stand = v.kriterien || {};
         const z = stand[String(k.id)] === true ? "ja" : stand[String(k.id)] === false ? "nein" : "leer";
         return `<button type="button" class="krit-zeile ${z}" data-kid="${k.id}" data-stand="${z}" aria-label="${esc(k.bezeichnung)}: ${KRIT_TEXT[z]}">
-          <span class="krit-sym" aria-hidden="true">${KRIT_SYM[z]}</span><span class="krit-text">${esc(k.bezeichnung)}</span></button>`;
+          <span class="krit-sym" aria-hidden="true">${KRIT_SYM[z]}</span><span class="krit-text">${esc(k.bezeichnung)}</span><span class="krit-wort" aria-hidden="true">${z === "leer" ? "" : KRIT_TEXT[z]}</span></button>`;
       }).join("")}</div>
       <span class="nur-vorlesen" id="bw-krit-ansage" aria-live="polite"></span>
-      <div class="help">Antippen wechselt zwischen nicht bewertet, ✅ erfüllt und ❌ nicht erfüllt.</div>` : ""}
+      <div class="help">Antippen wechselt zwischen nicht bewertet, erfüllt und nicht erfüllt.</div>` : ""}
       <label id="bw-wahl-label">Bewertung</label>
       <div class="bew-wahl" id="bw-wahl" role="group" aria-labelledby="bw-wahl-label" tabindex="-1">
         <button type="button" data-erg="bestanden" class="${v.ergebnis === "bestanden" ? "sel" : ""}" aria-pressed="${v.ergebnis === "bestanden"}"><span class="sym" aria-hidden="true">👍</span> bestanden</button>
@@ -2511,6 +2557,7 @@
         btn.dataset.stand = naechster;
         btn.className = `krit-zeile ${naechster}`;
         btn.querySelector(".krit-sym").textContent = KRIT_SYM[naechster];
+        btn.querySelector(".krit-wort").textContent = naechster === "leer" ? "" : KRIT_TEXT[naechster];
         const name = `${btn.querySelector(".krit-text").textContent}: ${KRIT_TEXT[naechster]}`;
         btn.setAttribute("aria-label", name);
         $("#bw-krit-ansage", form).textContent = name;
@@ -2910,6 +2957,7 @@
         renderReiter();
         const unterLeiste = parseFloat(getComputedStyle(leiste).top) + leiste.offsetHeight + 8;
         if (klebt) window.scrollTo({ top: Math.max(0, window.scrollY + $("#reiter-inhalt").getBoundingClientRect().top - unterLeiste) });
+        else bewertungNachOben();
       }
       return;
     }
@@ -3012,6 +3060,7 @@
       return;
     }
     renderLehrgangSeite();
+    bewertungNachOben();
   }
   start().catch((e) => toast(e.message, true));
 })();

@@ -47,9 +47,9 @@
 .pruef details:is(.vor-klapp, .lg-kopf, .beschreibung-kopf, .staende)[open] > summary::before,
 #dlg details:is(.beschreibung, .beschreibung-kopf, .staende)[open] > summary::before { transform: translateY(-70%) rotate(45deg); }
 
-/* Kopf des Lehrgangs (B3/Q3): Angaben am Telefon und bei weniger als 600 px Höhe zugeklappt in einer Zeile, sonst offen
-   ohne die Zeile; die Reiter kleben unter der Kopfleiste (--reiter-oben misst pruefungen.js – 0, wenn die Kopfleiste
-   mitrollt). */
+/* Kopf des Lehrgangs (B3/Q3): Angaben am Telefon und bis 800 px Höhe zugeklappt in einer Zeile (seit Plan Phase 5c,
+   F13 – vorher unter 600 px, das Tablet quer fiel durch), sonst offen ohne die Zeile; die Reiter kleben unter der
+   Kopfleiste (--reiter-oben misst pruefungen.js – 0, wenn die Kopfleiste mitrollt). */
 .pruef details.lg-kopf { margin: 6px 0 0; }
 .pruef details.lg-kopf > summary {
   display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px; padding: 6px 10px 6px 28px;
@@ -60,7 +60,7 @@
 .pruef details.lg-kopf[open] > summary .lg-kopf-kurz { display: none; }   /* aufgeklappt steht alles darunter */
 .pruef .lg-kopf-titel { font-weight: 700; }
 .pruef .lg-kopf-kurz { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; color: var(--grau); }
-@media (min-width: 761px) and (min-height: 600px) {
+@media (min-width: 761px) and (min-height: 801px) {
   .pruef details.lg-kopf > summary { display: none; }
 }
 .pruef .reiter-kleben { position: sticky; top: var(--reiter-oben, var(--topbar)); z-index: 30; background: var(--weiss); margin: 8px 0 16px; padding-top: 6px; }
@@ -78,9 +78,13 @@
    und Kriterienstand um, sobald die Zeile nicht reicht. */
 .zelle .txt > :is(.anhang, .krit-stand) { display: inline-block; }
 
-/* Ein Knopf, der wie ein Verweis aussieht – für Namen, die eine Bearbeitung öffnen. */
-.linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--anthrazit); font-weight: 600; cursor: pointer; text-align: left; }
-@media (hover: hover) and (pointer: fine) { .linkbtn:hover { color: var(--rot); text-decoration: underline; } }
+/* Ein Knopf, der wie ein Verweis aussieht – für Namen, die eine Bearbeitung öffnen. Unterstrichen wie Links im Text der
+   App (Brotkrumen, Strömipedia); die Farbe bleibt die des Namens, die das Lehrgangsergebnis trägt (grün/rot). Vorher
+   gepunktet unterstrichen – die Optik für Abkürzungen und Tooltips (Critique 04.12.2026, F23) – und mit der Maus erst
+   beim Überfahren. */
+.linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--anthrazit); font-weight: 600; cursor: pointer; text-align: left;
+  text-decoration: underline; text-underline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .linkbtn:hover { color: var(--rot); } }
 
 /* --- Teilnehmende: Profilbild, Schloss, Lehrgangsergebnis ---------------------------------
    Der Kreis vor dem Namen: Profilbild oder Initialen, 28 px, rund – dieselbe Form wie die
@@ -88,15 +92,17 @@
 .tn-kopfzeile { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; vertical-align: middle; }
 /* Namen brechen an Leerzeichen und Bindestrichen, im Wort nur, wenn ein Teil allein nicht passt (UI/UX D10). */
 .tn-kopfzeile .tn-name, .tn-kopfzeile .linkbtn { min-width: 0; overflow-wrap: break-word; }
+/* Mit großer Schrift wächst der Kreis mit (1.75rem = 28 px bei 16 px Grundschrift): Bei Text 200 % liefen die Initialen
+   aus dem 28-px-Kreis (Rest aus Plan Phase 5b, B11). */
 .tn-bild {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
-  width: 28px; height: 28px; border-radius: 50%; overflow: hidden;
+  width: max(28px, 1.75rem); height: max(28px, 1.75rem); border-radius: 50%; overflow: hidden;
   background: var(--rot-hell); color: var(--rot-auf-flaeche); font-size: var(--fs-marke); font-weight: 700; letter-spacing: .02em; line-height: 1;
 }
 .tn-bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tn-bild.mit { background: var(--grau-hell); }
 /* Groß im Dialog der Person – wie .pb-vorschau auf der Profilseite. */
-.tn-bild.gross { width: 76px; height: 76px; font-size: 1.7rem; }
+.tn-bild.gross { width: max(76px, 4.75rem); height: max(76px, 4.75rem); font-size: 1.7rem; }
 /* Ein echtes Bild ist antippbar (Leuchtkasten); der Rahmen zeigt es beim Überfahren und im Fokus. */
 .tn-bild.klick { cursor: zoom-in; }
 .tn-bild.klick:focus-visible { outline: 2px solid var(--rot); outline-offset: 1px; }
@@ -114,7 +120,7 @@
 .tn-bild-zeile .pb-text .help { margin: 0 0 8px; }
 .schloss { flex: none; font-size: .95rem; line-height: 1; cursor: help; }
 h2.dlg-tn .tn-kopfzeile { gap: 8px; }
-h2.dlg-tn .tn-bild { width: 32px; height: 32px; font-size: var(--fs-klein); }
+h2.dlg-tn .tn-bild { width: max(32px, 2rem); height: max(32px, 2rem); font-size: var(--fs-klein); }
 p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 /* Zähler im Kopf: „3 bestanden · 1 nicht bestanden“ */
 .erg-zaehler .ja { color: var(--ok); }
@@ -171,11 +177,9 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .komm-zelle.gesperrt { border-style: solid; color: var(--grau); }
 .zelle-zeile.gesperrt .zelle { filter: grayscale(1); }
 .pruef .table-scroll tr.gesperrt td { background: var(--grau-hell); }
-.pruef .table-scroll tr.gesperrt.offen td { background: var(--rot-hell); }
 .tn-karte.gesperrt { background: var(--grau-hell); }
-/* Beschriftung eingefrorener Karten grau (vorher Deckkraft .7: 3,2 : 1, B5) – auf dem Rot offener Karten erreichte Grau nur
-   4,48 : 1, dort bleibt sie Anthrazit (die ausgegrauten Kästen zeigen den Zustand). */
-.tn-karte.gesperrt:not(.offen) .vk-zeile .vk-text { color: var(--grau); }
+/* Beschriftung eingefrorener Karten grau (vorher Deckkraft .7: 3,2 : 1, B5). */
+.tn-karte.gesperrt .vk-zeile .vk-text { color: var(--grau); }
 .vk input[type=checkbox]:disabled, .vk-zeile input[type=checkbox]:disabled { cursor: not-allowed; opacity: .6; }
 /* „je TN“: Block über der Liste mit Bild, Name, Kommentar und Ergebnis. */
 .tn-block { border: 1px solid var(--linie); border-left: 4px solid var(--anthrazit); border-radius: var(--radius); padding: 10px 12px; margin: 0 0 12px; }
@@ -183,12 +187,12 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 /* Größeres Bild links, Name und Gliederung gestapelt rechts daneben – füllt die Höhe des
    größeren Bildes sinnvoll, statt daneben Leerraum zu lassen. */
 .tn-block-kopf { display: flex; align-items: center; gap: 12px; font-size: 1.05rem; font-weight: 600; margin-bottom: 8px; }
-.tn-block-kopf .tn-bild.gross { width: 104px; height: 104px; font-size: 2.3rem; }
+.tn-block-kopf .tn-bild.gross { width: max(104px, 6.5rem); height: max(104px, 6.5rem); font-size: 2.3rem; }
 /* Auf dem Bildschirm unter „je TN“ deutlich größer (Wunsch des Nutzers, 04.12.2026: 104 → 200 px, am Telefon 140 px),
    aus der großen Fassung, damit es scharf bleibt; die Druckansicht behält 104 px. */
-.pruef:not(.druck) .tn-block-kopf .tn-bild.gross { width: 200px; height: 200px; font-size: 4rem; }
+.pruef:not(.druck) .tn-block-kopf .tn-bild.gross { width: max(200px, 12.5rem); height: max(200px, 12.5rem); font-size: 4rem; }
 @media (max-width: 600px) {
-  .pruef:not(.druck) .tn-block-kopf .tn-bild.gross { width: 140px; height: 140px; font-size: 3rem; }
+  .pruef:not(.druck) .tn-block-kopf .tn-bild.gross { width: max(140px, 8.75rem); height: max(140px, 8.75rem); font-size: 3rem; }
 }
 .tn-block-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tn-name-zeile { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
@@ -204,23 +208,43 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .fortschritt .balken { height: 8px; background: var(--grau-hell); border-radius: var(--radius-pille); overflow: hidden; margin: 3px 0; }
 .fortschritt .balken > span { display: block; height: 100%; background: var(--anthrazit); border-radius: var(--radius-pille); }
 .fortschritt .balken > span.voll { background: var(--ok); }
-.fortschritt .maengel { color: var(--rot); font-weight: 700; }
+/* Offene Mängel und Voraussetzungen: rot und fett nur im laufenden Lehrgang (.handeln, pruefungen.js handeln – F8), sonst
+   grau wie der übrige Nebentext. */
+.fortschritt .maengel { color: var(--grau); }
+.fortschritt .maengel.handeln { color: var(--rot); font-weight: 700; }
 
 /* --- Lehrgangsliste -------------------------------------------------------------------- */
 .pruef .filter { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 0 14px; }
 .pruef .filter input[type=search] { flex: 1 1 220px; width: auto; }
 .pruef .filter select { width: auto; flex: 0 0 auto; }
-.pruef table.list td .titel { font-weight: 700; font-size: 1rem; text-decoration: none; color: var(--anthrazit); overflow-wrap: anywhere; }
-@media (hover: hover) and (pointer: fine) { .pruef table.list td .titel:hover { color: var(--rot); } }
+/* Der Titel ist der Link der Zeile – im Linkstil der App (rot, unterstrichen, wie die Inventarnummer in der
+   Materialablage), nicht mehr als fetter anthrazitfarbener Text mit „Öffnen“ daneben (Critique 04.12.2026, F22). */
+.pruef table.list td .titel { font-weight: 700; font-size: 1rem; overflow-wrap: anywhere; }
 .pruef table.list td .nummer { color: var(--grau); font-size: var(--fs-klein); }
 /* Gerätetest F2: Status in einer Zeile (feste Spalte für „abgeschlossen“), offene Mängel und Voraussetzungen unter dem
    Titel statt in der schmalen Fortschrittsspalte. */
 #lg-tabelle col.lg-status-spalte { width: 9.5em; }
 #lg-tabelle td[data-l=Status] .badge { white-space: nowrap; overflow-wrap: normal; }
-.pruef .lg-hinweis { color: var(--rot); font-weight: 700; font-size: var(--fs-klein); margin-top: 2px; }
+.pruef .lg-hinweis { color: var(--grau); font-size: var(--fs-klein); margin-top: 2px; }
+.pruef .lg-hinweis.handeln { color: var(--rot); font-weight: 700; }   /* nur im laufenden Lehrgang (F8) */
 
 /* --- Reiter des Lehrgangs --------------------------------------------------------------- */
-/* Aussehen der Reiter: Linie (app.css, .reiter-linie); Abstand und Kleben: .reiter-kleben oben. */
+/* Aussehen der Reiter: Linie (app.css, .reiter-linie); Abstand und Kleben: .reiter-kleben oben.
+   Wischzeile wie die Reiter der Materialablage (Critique 04.12.2026, F12; material.css .mat-reiter): eine Zeile, die
+   seitlich rollt, statt umzubrechen – vorher standen die vier Reiter am Telefon ohne Abstand („Teilnehmende 8 Leistungen 5
+   Bewertung Mängel 14“), und bei 360 px rutschte „Mängel“ in eine zweite Zeile unter den Unterstrich. Die Linie unter
+   den Reitern ist ein Schatten innen, damit der rote Unterstrich des gewählten Reiters beim Rollen nicht abgeschnitten
+   wird; der Fokusring liegt innen. pruefungen.js (reiterRollen) rollt den gewählten ins Bild und setzt den Randhinweis. */
+.pruef .c-tabs.reiter { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain;
+  border-bottom: 0; box-shadow: inset 0 -1px 0 var(--linie); }
+.pruef .c-tabs.reiter::-webkit-scrollbar { display: none; }
+.pruef .c-tabs.reiter button { margin-bottom: 0; }
+.pruef .c-tabs.reiter button:focus-visible { outline-offset: -3px; box-shadow: none; }
+.pruef .c-tabs.reiter.rollt-rechts { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
+.pruef .c-tabs.reiter.rollt-links { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
+.pruef .c-tabs.reiter.rollt-links.rollt-rechts {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 .pruef .abschnittskopf { margin-bottom: 12px; }   /* Abschnittskopf: app.css (UI/UX D5) */
 .pruef .abschnittskopf .btn-row { margin-left: auto; }
 
@@ -235,12 +259,8 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   position: sticky; left: 0; z-index: 2; min-width: 160px; max-width: 220px;
   box-shadow: 2px 0 0 var(--linie);
 }
-.pruef .table-scroll tr.offen td { background: var(--rot-hell); }
 .pruef .table-scroll .tn-name { display: block; font-weight: 600; overflow-wrap: break-word; }
 .pruef .table-scroll .tn-sub { display: block; color: var(--grau); font-size: var(--fs-klein); }
-/* Auf dem roten Grund offener Zeilen und Karten reichte das Grau des Nebentexts (Gliederung, Geburtsdatum) nicht:
-   4,48 : 1 statt 4,5 : 1 (Browserprüfung vor dem Merge, V13) – dort in Anthrazit. */
-.pruef .table-scroll tr.offen .tn-sub, .tn-karte.offen .muted { color: var(--anthrazit); }
 
 /* --- Voraussetzungs-Häkchen: Kasten, darunter klein der Tag ----------------------------------
    Audit vom 04.12.2026, F12: Unter dem Kasten stand der volle Stempel („✓ M. Müller · 03.11.2026 14:22 · importiert“),
@@ -253,13 +273,16 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .vk-stempel { background: none; border: 0; padding: 0; font: inherit; font-size: var(--fs-klein); line-height: 1.25; color: var(--grau); text-align: center; cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media (hover: hover) and (pointer: fine) { .vk-stempel:hover { color: var(--rot); text-decoration: underline; } }
 .vk-stempel.ja { color: var(--ok); }
-.vk-stempel.nein { color: var(--rot); }
+/* Zurückgenommen: grau mit dem Wort „zurück“ über dem Tag statt eines roten Datums (Critique 04.12.2026, F24). */
+.vk-stempel.nein { color: var(--grau); }
+.vk-stempel .vk-wort { display: block; }
 span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: kein Knopf (B10) */
+.vk .vk-stempel.nein { flex-direction: column; align-items: center; }   /* „zurück“ über dem Tag (F24) */
 /* Keine Antwort nach zehn Sekunden: kurz „wartet“ in Rot, der volle Satz im title und in der Live-Region. */
 .vk-stempel.haengt { color: var(--rot); }
-/* Rot auf den roten Zeilen offener und den grauen eingefrorener Personen in der dunklen Fassung – das helle Rot erreichte
-   dort nur 4,2 : 1 bzw. 4,4 : 1 (Text 14 px). */
-.pruef .table-scroll tr:is(.offen, .gesperrt) .vk-stempel:is(.nein, .haengt) { color: var(--rot-auf-flaeche); }
+/* „wartet“ auf den grauen Zeilen eingefrorener Personen in der dunklen Fassung – das helle Rot erreichte dort nur
+   4,4 : 1 (Text 14 px). */
+.pruef .table-scroll tr.gesperrt .vk-stempel.haengt { color: var(--rot-auf-flaeche); }
 /* Mit der Maus mindestens 24 × 24 px (WCAG 2.2, 2.5.8; Audit A4, vorher 38 × 18 px): Polster bis 24 px Höhe; die
    negativen Ränder nehmen es wieder heraus – oben bis an den Kasten, unten ins Polster der Zelle –, Datum und Zeile
    stehen wie vorher. Ohne Stempel steht dort ein leeres span ohne Fläche (B10). Am Finger 44 × 44 px (unten). */
@@ -284,7 +307,6 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 /* Telefon: eine Karte je Teilnehmer:in, die Voraussetzungen als Zeilen mit großem Kasten. */
 .tn-mobil { display: none; }
 .tn-karte { border: 1px solid var(--linie); border-radius: var(--radius); margin: 0 0 10px; padding: 10px 12px; }
-.tn-karte.offen { border-left: 4px solid var(--rot); background: var(--rot-hell); }
 .tn-karte .tn-kopf { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
 .tn-karte .tn-kopf .linkbtn { font-size: 1rem; flex: 1 1 auto; }
 @media (pointer: coarse) { .tn-karte .tn-kopf .linkbtn { min-height: 44px; } }   /* Tippfläche nur am Finger (UI/UX A15) */
@@ -313,7 +335,7 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 /* W1: Solange die Antwort fehlt, steht „Wird gespeichert …“ unter dem Kasten. */
 .vk-stand.speichert { color: var(--anthrazit); font-style: italic; }
 .vk-zeile .vk-text small.ja { color: var(--ok); }
-.vk-zeile .vk-text small.nein { color: var(--rot); }
+.vk-zeile .vk-text small.nein { color: var(--grau); }   /* zurückgenommen (F24) */
 .vk-zeile .vk-verlauf { min-height: 44px; margin-left: auto; }   /* Text statt „🕓“ (Knopfregel, nach_merge_liste Punkt 13) */
 
 /* Verwalten-Dialog der Voraussetzungen: eine Zeile je Eintrag, „Hoch“, „Runter“ und „Löschen“ rechts. */
@@ -388,7 +410,20 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 .zelle-zeile .name { font-weight: 600; font-size: 1rem; overflow-wrap: break-word; }
 .zelle-zeile .name small { display: block; font-weight: 400; color: var(--grau); font-size: var(--fs-klein); }
 .zelle-zeile .zelle { min-height: 48px; }
-.zelle-zeile.offen-vor .name::after { content: " ⚠"; color: var(--rot); }
+/* Dichte Zellen am Tablet hochkant (Critique 04.12.2026, F14): Bis rund 900 px Inhaltsbreite zeigt die Matrix je Zelle
+   nur Zeichen und Ergebniswort (dazu „NP“) – wer, wann, Zeit, Kriterienstand und Anhänge stehen im Dialog, in „je
+   Leistung“ und „je Teilnehmende“. Vorher war jede Zelle 236–276 px breit, bei 768 px war eine von fünf Leistungsspalten
+   ganz zu sehen. Die gewohnte Vorgabe „Matrix“ bleibt (die Alternative, unter 900 px mit „je Leistung“ zu beginnen,
+   steht im Bericht als Frage an den Nutzer). */
+@container liste (max-width: 899px) {
+  .bew-matrix .zelle :is(.sub, .anhang, .krit-stand) { display: none; }
+  .bew-matrix .zelle { min-width: 100px; }
+  .pruef .bew-matrix th + th { min-width: 0; width: 100px; }   /* Breite nach der Zelle, nicht nach der Überschrift in einer Zeile */
+  .pruef .bew-matrix :is(th, td):first-child { min-width: 132px; max-width: 176px; }
+}
+/* „in Arbeit“: ein halb gefüllter Kreis statt des Stifts „✎“ (F10) – gezeichnet, auf jedem Gerät gleich. */
+.zelle .sym.form-arbeit { display: block; width: 1rem; height: 1rem; margin: .1rem 0 .15rem; border: 2px solid var(--anthrazit); border-radius: 50%;
+  background: linear-gradient(90deg, var(--anthrazit) 50%, transparent 50%); }
 /* "je TN": der Leistungstitel selbst färbt sich mit dem Ergebnis – "offen" bleibt ohne Regel neutral. */
 .leist-titel.st-bestanden, .leist-titel.st-nachpruefung_bestanden { color: var(--ok); }
 .leist-titel.st-mangelhaft, .leist-titel.st-nachpruefung_mangelhaft { color: var(--rot); }
@@ -492,10 +527,19 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
   border: 1px solid var(--linie); border-radius: var(--radius); background: var(--weiss);
   font: inherit; font-size: var(--fs-mittel); text-align: left; color: var(--anthrazit); cursor: pointer;
 }
-.krit-zeile .krit-sym { font-size: 1.15rem; line-height: 1; flex: none; }
+/* Das Zeichen als gezeichnetes Kästchen statt ⬜/✅/❌ (Critique 04.12.2026, F10): leer mit grauem Rand, erfüllt grün mit
+   weißem ✓, nicht erfüllt dunkelrot umrandet mit ✗; rechts das Wort. Zustand also über Form, Zeichen, Wort und Fläche. */
+.krit-zeile .krit-sym { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.4rem; height: 1.4rem;
+  border: 2px solid var(--grau); border-radius: var(--radius); background: var(--weiss); font-weight: 700; line-height: 1; }
 .krit-zeile .krit-text { flex: 1 1 auto; overflow-wrap: anywhere; }
+.krit-zeile .krit-wort { flex: none; font-size: var(--fs-klein); font-weight: 700; white-space: nowrap; }
+.krit-zeile .krit-wort:empty { display: none; }
 .krit-zeile.ja { border-color: var(--co-success-ka); background: var(--co-success-fl); }
+.krit-zeile.ja .krit-sym { background: var(--ok); border-color: var(--ok); color: var(--weiss); }
+.krit-zeile.ja .krit-wort { color: var(--ok); }
 .krit-zeile.nein { border-color: var(--co-danger-ka); background: var(--co-danger-fl); }
+.krit-zeile.nein .krit-sym { border-color: var(--rot-dunkel); color: var(--rot-auf-flaeche); }
+.krit-zeile.nein .krit-wort { color: var(--rot-auf-flaeche); }
 /* Lese-Ansicht (Bisherige Versuche, Alle Bewertungen, Mängel, Druck „je TN“): kompakte Marken
    statt der großen Knöpfe – hier wird nichts mehr angetippt. */
 .kriterien-ergebnis { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-klein); }
@@ -676,16 +720,13 @@ body:has(.pruef.druck) #toast { top: 12px; }
   .bew-wahl button { font-size: .95rem; gap: 6px; }
   .bew-wahl button .sym { font-size: 1.4rem; }
   .su-banner { top: calc(var(--topbar) + 4px); }
-  /* Vier Reiter in einer Zeile ab 375 px; schmaler bricht die Zeile um (A9). Seit --fs-klein 14 px groß ist (Gerätetest
-     B12) mit 1 px weniger Polster je Seite – sonst fehlten bei 375 px 11 px, und die klebende Leiste wurde zweizeilig. */
-  .pruef .c-tabs.reiter { gap: 0; }
-  .pruef .c-tabs.reiter button { padding: 10px 2px; font-size: var(--fs-klein); }
-  .pruef .c-tabs.reiter .reiter-zahl { margin-left: 2px; padding: 0 3px; }
+  /* Reiter: seit Plan Phase 5c eine Wischzeile (oben, F12) mit dem Polster wie am Rechner – vorher hier 2 px Polster und
+     14 px Schrift, damit vier Reiter ab 375 px gerade in eine Zeile passten. */
+  .pruef .c-tabs.reiter button { padding: 10px 10px; }
   /* Matrix: Die klebende Namensspalte ließ neben sich keine ganze Zelle mehr frei (160 + 128 px
      bei 336 px). Schmaler, Zellen ohne die Nebenzeile – die steht in „je Leistung“ und „je TN“. */
   .pruef .bew-matrix th:first-child, .pruef .bew-matrix td:first-child { min-width: 108px; max-width: 132px; }
   .bew-matrix .zelle { min-width: 92px; }
-  .bew-matrix .zelle .sub { display: none; }
   .tn-block-felder { grid-template-columns: 1fr; }
   /* Voraussetzungen verwalten: das Textfeld über die ganze Breite, die drei Knöpfe darunter –
      nebeneinander blieben dem Text nur 160 px, und „Mindestalter 16 Jahre“ war abgeschnitten. */
@@ -773,10 +814,10 @@ body:has(.pruef.druck) #toast { top: 12px; }
   /* Kein Doppeltipp-Zoom: Zwei schnelle Tipps (Start → Stopp, zwei Haken) zoomten sonst hinein. */
   .pruef button, .pruef .btn, .pruef input[type=checkbox], #dlg button, #dlg .btn, .zelle, .zelle-zeile, .vk-zeile, .c-tabs button { touch-action: manipulation; }
 }
-/* Ohne Maus gibt es kein Überfahren: Namen, die eine Bearbeitung öffnen, wirkten wie Text. (Die Ergebnisknöpfe hatten
-   hier eine Ausnahme von ihrer Dämpfung – seit Plan Phase 5b, B5, sind sie überall in voller Farbe.) */
+/* Ohne Maus gibt es kein Überfahren: Das Datum unter dem Häkchen öffnet den Verlauf und ist deshalb unterstrichen –
+   durchgezogen wie ein Link, nicht gepunktet (Critique 04.12.2026, F23). Namen sind es überall (.linkbtn oben). */
 @media (hover: none), (pointer: coarse) {
-  .linkbtn, button.vk-stempel { text-decoration: underline dotted; text-underline-offset: 3px; }
+  button.vk-stempel { text-decoration: underline; text-underline-offset: 3px; }
 }
 .tn-bild.klick { cursor: pointer; }
 /* Querformat mit Kerbe: Inhalt nicht unter Notch oder Dynamic Island. */

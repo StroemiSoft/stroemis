@@ -50,7 +50,8 @@ def test_b2_voraussetzungen_aufklapper():
 
 def test_b3_q3_kopf_und_reiter():
     rk, css = lies(RK), lies(PCSS)
-    assert 'const kompaktMq = window.matchMedia("(max-width: 760px), (max-height: 599px)");' in rk
+    # Seit Plan Phase 5c (F13) bis 800 px Höhe (vorher unter 600 px).
+    assert 'const kompaktMq = window.matchMedia("(max-width: 760px), (max-height: 800px)");' in rk
     assert "const kopfOffen = () => !kompaktMq.matches || state.kopfOffen === true;" in rk
     kopf = abschnitt(rk, "function renderLehrgangSeite() {", "function renderReiter() {")
     assert '<details class="lg-kopf"${kopfOffen() ? " open" : ""}>' in kopf
@@ -65,7 +66,7 @@ def test_b3_q3_kopf_und_reiter():
     # Reiterwechsel unten: der neue Reiter beginnt unter der Leiste.
     assert "if (klebt) window.scrollTo({ top: Math.max(0, window.scrollY + $(\"#reiter-inhalt\").getBoundingClientRect().top - unterLeiste) });" in rk
     assert ".pruef .reiter-kleben { position: sticky; top: var(--reiter-oben, var(--topbar)); z-index: 30; background: var(--weiss);" in css
-    assert "@media (min-width: 761px) and (min-height: 600px) {\n  .pruef details.lg-kopf > summary { display: none; }\n}" in css
+    assert "@media (min-width: 761px) and (min-height: 801px) {\n  .pruef details.lg-kopf > summary { display: none; }\n}" in css
     assert ".pruef[data-ansicht=lehrgang] .page-head { flex-wrap: nowrap; align-items: flex-start; }" in css
     assert ".pruef details.lg-kopf[open] > summary .lg-kopf-kurz { display: none; }" in css
     assert ".pruef .c-tabs.reiter { margin: 14px 0 16px; }" not in css

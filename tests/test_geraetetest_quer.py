@@ -65,7 +65,8 @@ def test_b4_hover_nur_mit_maus():
     # Was am Rechner erst beim Überfahren erscheint, steht ohne feinen Zeiger immer da.
     assert "@media (hover: none), (pointer: coarse) {\n  .tree .row-add, .tree .row-menu, .code-copy { opacity: 1; }" in app
     # Die Ergebnisknöpfe brauchen dort keine Ausnahme mehr: seit Plan Phase 5b (B5) überall ohne Dämpfung.
-    assert "@media (hover: none), (pointer: coarse) {\n  .linkbtn, button.vk-stempel" in lies(RK)
+    # Namen sind seit Plan Phase 5c (F23) überall durchgezogen unterstrichen, das Datum unter dem Häkchen am Finger.
+    assert "@media (hover: none), (pointer: coarse) {\n  button.vk-stempel { text-decoration: underline; text-underline-offset: 3px; }" in lies(RK)
     assert "opacity: .65" not in lies(RK) and "opacity: .9" not in lies(RK)
     assert "@media (hover: none) { table.list.mat-tabelle tr:hover td" not in lies(MAT)
 
@@ -84,7 +85,8 @@ def test_b12_schriftgroessen():
     assert ".mat-side-kopf a { font-weight: 700; color: var(--anthrazit); text-decoration: none; font-size: var(--fs-klein);" in mat
     rk = lies(RK)
     assert ".vk-stempel { background: none; border: 0; padding: 0; font: inherit; font-size: var(--fs-klein);" in rk
-    assert ".pruef .c-tabs.reiter button { padding: 10px 2px; font-size: var(--fs-klein); }" in rk
+    # Seit Plan Phase 5c (F12) rollen die Reiter als Wischzeile – mit Polster wie am Rechner statt 2 px und 14 px Schrift.
+    assert ".pruef .c-tabs.reiter button { padding: 10px 10px; }" in rk and "padding: 10px 2px; font-size: var(--fs-klein)" not in rk
 
 
 def test_gliederung_am_finger():

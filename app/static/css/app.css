@@ -380,11 +380,11 @@ input[type=radio], input[type=checkbox] { accent-color: var(--anthrazit); }
    Neue helle Flächen mit Links oder Nebentext gehören in diese Listen. */
 :is(.notice, .note-box, .mail-bericht, .inline-toc, .callout, .wiki-content blockquote, .c-quote, .diff,
     .wiki-editor .toastui-editor-contents > :is([class^="co-"], [class*=" co-"], [class*="coz-"]),
-    .zelle.st-mangelhaft, .zelle.st-nachpruefung_mangelhaft, .tn-karte.offen, .pruef .table-scroll tr.offen td,
+    .zelle.st-mangelhaft, .zelle.st-nachpruefung_mangelhaft,
     .mat-mangelzeile, .mat-punkt.mangel, .mat-fs-warnung, .mat-pruefergebnis.bad, .mat-austausch-liste.fehler,
     .mat-importhinweis, .mat-mangel-warnung, .mat-fs-maengel, .mat-rr-kasten) :is(a:not(.btn), .lnk) { color: var(--rot-auf-flaeche); }
 @media (hover: hover) and (pointer: fine) { table.list tr:hover td :is(a:not(.btn), .lnk) { color: var(--rot-auf-flaeche); } }
-:is(.callout, .zelle.st-mangelhaft, .zelle.st-nachpruefung_mangelhaft, .tn-karte.offen, .pruef .table-scroll tr.offen td,
+:is(.callout, .zelle.st-mangelhaft, .zelle.st-nachpruefung_mangelhaft,
     .mat-mangelzeile, .mat-punkt.mangel, .mat-fs-warnung, .mat-pruefergebnis.bad, .mat-austausch-liste.fehler,
     .mat-importhinweis.bad, .mat-mangel-warnung, .mat-fs-maengel) :is(.muted, .help, .sub, small) { color: var(--anthrazit); }
 

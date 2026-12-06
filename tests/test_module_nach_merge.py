@@ -162,8 +162,9 @@ def test_knopfsprache_alte_module():
         assert "btn danger" not in lies(pfad), pfad
     assert 'class="btn danger small" data-act="reject"' not in lies("app/static/js/admin.js")
     assert 'class="${opt.endgueltig === false ? "btn" : "btn danger"}" id="c-ok" type="button">' in lies("app/static/js/common.js")
-    # Lehrgangs- und Katalogliste: „Öffnen“ grau, Seltenes im Zeilenmenü; je Leistung „Bearbeiten“ + „Mehr“.
-    assert '<a class="btn secondary small" href="/riegenkarten/${lg.id}">Öffnen</a>' in pr
+    # Lehrgangs- und Katalogliste: Seltenes im Zeilenmenü; je Leistung „Bearbeiten“ + „Mehr“. „Öffnen“ ist seit Plan
+    # Phase 5c (F22) entfallen – der Titel ist der Link.
+    assert ">Öffnen</a>" not in pr and '<a class="titel" href="/riegenkarten/${lg.id}">${esc(lg.titel)}</a>' in pr
     assert pr.count("zeilenMenue([") == 3       # seit UI/UX vor dem Merge (A3) über S.menue
     assert 'const zeilenMenue = (eintraege, alsMenue) => S.menue({ art: "zeilenmenue", alsMenue,' in pr   # F16: alsMenue
     # Eine rote Hauptaktion: Mängel-Reiter und Stoppuhr grau, „Bewertung speichern“ rot.

@@ -95,7 +95,8 @@ def _maus(u, lid, vids, tids):
         assert " ja" in f" {stand['klasse']}" and stand["act"] == "vk-verlauf" and not stand["aus"], stand
         nein = s.js(f"(() => {{ const k = {ZELLE.format(tid=tids[0], vid=vids[1])}.querySelector('.vk-stand');"
                     " return [k.textContent.trim(), k.className, k.title]; })()")
-        assert re.fullmatch(r"\d\d\.\d\d\.", nein[0]) and "nein" in nein[1].split() and nein[2].startswith("✗ "), nein
+        # Zurückgenommen: das Wort über dem Tag, grau (Plan Phase 5c, F24 – vorher nur das rote Datum).
+        assert re.fullmatch(r"zurück\d\d\.\d\d\.", nein[0]) and "nein" in nein[1].split() and nein[2].startswith("✗ zurückgenommen · "), nein
         leer = s.js(f"(() => {{ const k = {ZELLE.format(tid=tids[2], vid=vids[0])}.querySelector('.vk-stand');"
                     " return [k.textContent.trim(), k.tagName]; })()")
         assert leer == ["", "SPAN"], leer
