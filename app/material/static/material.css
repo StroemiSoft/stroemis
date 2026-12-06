@@ -2707,12 +2707,13 @@ table.list.mat-artikel tr.mat-zweig-mehr > td { padding: 10px 8px 14px; }
 .mat-suchzeile.ohne-feld { position: static; }
 /* F34: „in Prüfung bei dir – weiter“ in Listen ohne Spalte „Prüfen“ (Übersicht „Als Nächstes zu prüfen“). */
 @media (pointer: coarse) { #mat-inhalt .mat-weiter > a { display: inline-flex; align-items: center; min-height: 44px; } }
-/* F33: Prüfdurchgang – „Prüfen“ vorn, „Ausnehmen“ als Textknopf daneben; in der Karte füllt „Prüfen“ die Zeile. */
-.mat-runde .tabelle-aktionen .mat-dg-ausnehmen { margin-left: 12px; vertical-align: middle; }
+/* F33: Prüfdurchgang – „Prüfen“ vorn, „Ausnehmen“ als Textknopf; in der Tabelle darunter, in der Karte daneben, dort
+   füllt „Prüfen“ die Zeile. */
+.mat-runde .tabelle-aktionen .mat-dg-ausnehmen { display: block; margin: 6px 0 0; }
 @container mat-seite (max-width: 600px) {
   table.list.mat-karten.mat-runde td.tabelle-aktionen:has(.mat-dg-pruefen) { flex: 1 1 100%; display: flex; align-items: center; }
   table.list.mat-karten.mat-runde td.tabelle-aktionen .mat-dg-pruefen { flex: 1 1 auto; justify-content: center; }
-  table.list.mat-karten.mat-runde td.tabelle-aktionen .mat-dg-ausnehmen { flex: none; margin-left: 16px; }
+  table.list.mat-karten.mat-runde td.tabelle-aktionen .mat-dg-ausnehmen { flex: none; margin: 0 0 0 16px; }
 }
 @media (pointer: coarse) {
   table.list.mat-karten.mat-runde td.tabelle-aktionen .mat-dg-ausnehmen { min-height: 44px; padding: 0 4px; margin-top: 0; margin-bottom: 0; }

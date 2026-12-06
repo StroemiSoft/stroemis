@@ -88,7 +88,8 @@ def test_markup_je_ansicht():
                     # Zwischen Navigation und Inhalt – oben im Inhalt, unter den Reitern.
                     assert html.index("</nav>") < html.index(ZEILE) < html.index('<div id="mat-inhalt">'), (konto, pfad)
                     # Ein Wortlaut in Zeile und Navigation (Gerätetest T2, 01.11.2026) – vorher „Nummer suchen“ breit.
-                    assert 'placeholder="Inventar-, Serien-, Herstellernr."' in mnav, (konto, pfad)
+                    # (Seit Plan Phase 5d, F21, hat die Zeile auf Katalogseiten ohne Suche nur „☰“.)
+                    assert ('placeholder="Inventar-, Serien-, Herstellernr."' in mnav) is mit_suche, (konto, pfad)
         # Jede Seite ist mindestens einmal wirklich gezeichnet worden (die Prüfung als Prüfer, der sie begonnen hat).
         assert len(gesehen) == len(_seiten(k, ids, gid, a["id"], pruefung, durchgang)), gesehen
     print("Markup je Ansicht bestanden.")
