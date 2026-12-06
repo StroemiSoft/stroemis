@@ -362,8 +362,8 @@ Feldnamen folgen dem Konzept vom 16.10.2026 (englisch, wie dort festgelegt). Abw
     „Einführung“ nur bei geändertem Datum; ein zweiter Lauf ändert nichts). Rückweg nur über die Sicherung vor dem Deploy:
     Ein älterer Stand übergeht Tabelle und Spalten und rechnete beim Bearbeiten wieder nur mit der Herstellergrenze.
   - Schritt 42 (Ergebnis des Entwurfs am Server, Maßnahmenplan Phase 5d, F30; Entscheidung 3 des Nutzers vom
-    06.12.2026): mat_inspection.draft_result (eines der wählbaren Ergebnisse oder NULL) und draft_next_due_on (ISO-Datum
-    oder NULL) – das in der Abschlussleiste gewählte Ergebnis und die „Nächste Prüfung“ aus dem Dialog „Prüfung
+    06.12.2026): mat_inspection.draft_result (eines der wählbaren Ergebnisse oder NULL; geprüft vom Dienst, ohne CHECK)
+    und draft_next_due_on (ISO-Datum oder NULL) – das in der Abschlussleiste gewählte Ergebnis und die „Nächste Prüfung“ aus dem Dialog „Prüfung
     festschreiben“, gespeichert wie die übrigen Felder des Entwurfs (der Grund steht schon in reason). Vorher lebten sie
     bis zum Festschreiben nur im Fenster (sessionStorage). Das Festschreiben nimmt sie, wenn die Anfrage sie nicht nennt,
     und leert beide in derselben Anweisung, die completed_at setzt; danach schützt sie mat_inspection_entwurf_fest (eigener
@@ -3706,8 +3706,10 @@ def _schritt_41(conn):
 
 
 # --- Schritt 42: Ergebnis und „Nächste Prüfung“ des Entwurfs am Server (Maßnahmenplan Phase 5d, F30) -------------------
+# Ohne CHECK: Die wählbaren Werte prüft der Dienst (kopf_setzen, abschliessen), und ein CHECK mit „'aussondern_empfohlen'“
+# hielte _schritt_28 für erledigt, wenn die Spalte (Tests mit älterem Stand, bis_schritt) vor ihm nachgerüstet ist.
 SPALTEN_42 = (
-    ("mat_inspection", "draft_result", "TEXT CHECK (draft_result IN " + _in(WAEHLBARE_ERGEBNISSE) + ")"),
+    ("mat_inspection", "draft_result", "TEXT"),
     ("mat_inspection", "draft_next_due_on", "TEXT"),
 )
 TRIGGER_42 = [

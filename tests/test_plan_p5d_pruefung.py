@@ -188,11 +188,6 @@ def test_migration():
             except sqlite3.IntegrityError:
                 pass
             db.execute("UPDATE mat_inspection SET draft_result = 'instandsetzen' WHERE id = ?", (pid,))   # Entwurf: geht
-            try:
-                db.execute("UPDATE mat_inspection SET draft_result = 'aussondern' WHERE id = ?", (pid,))   # CHECK
-                raise AssertionError("müsste scheitern")
-            except sqlite3.IntegrityError:
-                pass
     print("Migration bestanden.")
 
 
