@@ -477,10 +477,11 @@ def petzl_vorlage(vorlagen, name):
 
 
 def petzl_titel(kategorie, v):
-    """„DEMO – Prüfformular nach Petzl-Prüfbericht (<Bezugsprodukt>) – <Kategorie>“, bei einer nächstliegenden Vorlage mit
-    Zusatz; passt das nicht in die 160 Zeichen des Titels, ohne das Bezugsprodukt."""
+    """„DEMO – Prüfformular nach Petzl-Prüfbericht für <Bezugsprodukt> – <Kategorie>“, bei einer nächstliegenden Vorlage
+    mit Zusatz; passt das nicht in die 160 Zeichen des Titels, ohne das Bezugsprodukt. Das Bezugsprodukt steht seit Plan
+    Phase 5d (F31) nicht mehr in Klammern – es trägt oft selbst welche („… (Verbindungselemente, Karabiner))“)."""
     zusatz = " (nächstliegende Petzl-Vorlage)" if v.get("nächstliegend") else ""
-    titel = f"DEMO – Prüfformular nach Petzl-Prüfbericht ({v['bezugsprodukt']}) – {kategorie}{zusatz}"
+    titel = f"DEMO – Prüfformular nach Petzl-Prüfbericht für {v['bezugsprodukt']} – {kategorie}{zusatz}"
     return titel if len(titel) <= 160 else f"DEMO – Prüfformular nach Petzl-Prüfbericht – {kategorie}{zusatz}"
 
 

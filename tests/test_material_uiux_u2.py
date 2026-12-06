@@ -88,7 +88,8 @@ def test_b2_abschlussleiste():
     fs = abschnitt(js, "async function festschreibDialog(", "aktionen = {")
     assert 'id="fs-grund"' in fs and 'datumFeld("fs-due"' in fs
     assert "S.feldFehler(grundFeld, `Ohne Mangel braucht" in fs and "S.feldFehler(dueFeld, " in fs
-    assert "const abschlussEntwurf = { grund: pr.grund || \"\", faellig: \"\" };" in js
+    # Seit Plan Phase 5d (F30, Schema 42) Felder des Entwurfs am Server statt eines Zwischenstands im Fenster.
+    assert "abschlussEntwurf" not in js and 'value="${esc(eintrag("grund").wert)}"' in fs
     assert "instand&shy;setzen" in js
     css = lies(CSS)
     # Gewählt: nicht gefüllt (kein --ok/--rot als Fläche), Rand + fett.
@@ -198,7 +199,8 @@ def test_b13_kleinigkeiten():
     assert ">Anlegen und nächsten Artikel</button>" in js
     # seit dem Formular-Pool (Schritt 38) kein Ziel mehr an der Version: Titel und Version
     assert 'seitenTitel(`${f.titel || "Prüfformular"} v${f.version}`' in js
-    assert '<span class="mat-ganz">(Urkundennummer ${esc(pr.urkunde)})</span>' in js
+    # Seit Plan Phase 5d (F31) ohne Klammern – in den Angaben zur Prüfung mit „·“ wie der Rest der Zeile.
+    assert '` · <span class="mat-ganz">Urkundennummer ${esc(pr.urkunde)}</span>`' in js
     assert "Ihre Befunde" not in js and "Die Seiten der Anhänge zählen nicht" in lies("app/material/templates/material/pdf/pruefprotokoll.html")
     assert 'pr.art === "aussonderung" ? "" : ergebnisMarke(pr.ergebnis)' in js
     assert '>Protokoll (PDF)</a></li>' in js and '>Bericht (PDF)</a>' in js

@@ -71,6 +71,11 @@ def formular(c, kategorie, titel="Platzhalter Gruppe n. z."):
     return f["id"]
 
 
+# Der sichtbare Text eines Knopfs (ohne das, was nur Bildschirmleser hören – „n. z.“ bzw. „nicht zutreffend“, F27).
+SICHTBAR = ("((b) => [...b.querySelectorAll('span')].filter((x) => x.getBoundingClientRect().width > 1)"
+            ".map((x) => x.textContent).join('') || b.textContent.trim())(")
+
+
 def ids_von(pr):
     return {x["text"]: x["id"] for x in pr["punkte"]}
 
@@ -323,10 +328,13 @@ def ablauf(u, ids, gid, breite, hoehe, touch):
         knoepfe = s.js("""[...document.querySelectorAll('.mat-gruppenkopf')].map((k) => [k.querySelector('h3, h4').tagName,
           k.querySelector('h3, h4').textContent.trim(), (k.querySelector('.mat-alle-nz') || {}).className || '',
           k.querySelector('.mat-alle-nz') ? [k.querySelector('.mat-alle-nz').getAttribute('aria-label'),
-          k.querySelector('.mat-alle-nz').textContent.trim(), k.querySelector('.mat-alle-nz').tabIndex] : null])""")
+          sichtbarerText(k.querySelector('.mat-alle-nz')), k.querySelector('.mat-alle-nz').tabIndex] : null])""".replace(
+            "sichtbarerText(", SICHTBAR))
         assert [x[:2] for x in knoepfe] == [["H3", GA], ["H4", UK], ["H4", US], ["H3", GB], ["H3", GV]], knoepfe
+        # Seit Plan Phase 5d (F27) ausgeschrieben, wo Platz ist; im schmalen Inhalt (bis 600 px) „n. z.“.
+        wort = "n. z." if s.js("document.getElementById('mat-inhalt').getBoundingClientRect().width") <= 600 else "nicht zutreffend"
         for _, name, klasse, knopf in knoepfe:
-            assert klasse == "btn secondary small mat-alle-nz" and knopf == [f"{name}: alle Punkte nicht zutreffend", "n. z.", 0], knoepfe
+            assert klasse == "btn secondary small mat-alle-nz" and knopf == [f"{name}: alle Punkte nicht zutreffend", wort, 0], knoepfe
         rechts(s, breite)
         assert trenner(s) == [["H3", False], ["H4", False], ["H4", False], ["H3", True], ["H3", True]], trenner(s)
         # Optionale Antwortpunkte: nur das Feld bzw. Ja/Nein – kein Befund, keine Bemerkung, kein Foto.
@@ -377,7 +385,7 @@ def ablauf(u, ids, gid, breite, hoehe, touch):
           return [b.className, b.type, b.getAttribute('aria-label'), b.title, b.tabIndex, c.cursor, c.borderTopWidth === '0px' || c.borderTopColor === 'rgba(0, 0, 0, 0)',
                   (() => {{ const p = document.createElement('div'); p.style.color = 'var(--grau-hell)'; document.body.append(p);
                             const f = getComputedStyle(p).color; p.remove(); return c.backgroundColor === f; }})()]; }})()""") == [
-            "mat-befund b-nicht_zutreffend mat-nz-pille", "button", f"{UK}: nicht zutreffend – aufheben", "n. z. aufheben", 0,
+            "mat-befund b-nicht_zutreffend mat-nz-pille", "button", f"{UK}: nicht zutreffend – aufheben", "„nicht zutreffend“ aufheben", 0,
             "pointer", True, True]
         assert not s.js("!!document.querySelector('.mat-nz-auf')")
         assert s.js(f"(() => {{ const b = document.querySelector({json.dumps(pille)}); return document.getElementById(b.getAttribute('aria-describedby')).textContent; }})()") == "3 Punkte ausgeblendet"
@@ -402,7 +410,7 @@ def ablauf(u, ids, gid, breite, hoehe, touch):
         assert s.warte("!!document.querySelector('dialog[open] #c-titel')")
         frage = s.js("[document.querySelector('dialog[open] #c-titel').textContent, document.querySelector('dialog[open] .dlg-body p').textContent,"
                      " document.querySelector('dialog[open] #c-ok').className, document.querySelector('dialog[open] #c-ok').textContent]")
-        assert frage[0] == f"„{GA}“: alle Punkte nicht zutreffend?" and frage[2:] == ["btn", "Alle n. z."], frage
+        assert frage[0] == f"„{GA}“: alle Punkte nicht zutreffend?" and frage[2:] == ["btn", "Alle nicht zutreffend"], frage
         assert frage[1].startswith("Bei 1 von 2 Punkten ist schon etwas eingetragen: 1 Mangel."), frage
         if touch:
             for sel in ("dialog[open] #c-ok", "dialog[open] #c-no"):
@@ -561,20 +569,20 @@ def test_statisch():
     with open(os.path.join(WURZEL, "app/material/static/material.css"), encoding="utf-8") as fh:
         css = fh.read()
     kopf = js[js.index("    function kopfInnen("):js.index("    const kopfHtml")]
-    assert 'class="btn secondary small mat-alle-nz"' in kopf and ': alle Punkte nicht zutreffend">n. z.</button>' in kopf
+    assert 'class="btn secondary small mat-alle-nz"' in kopf and ': alle Punkte nicht zutreffend">${NZ_TEXT}</button>' in kopf
     assert "alle n. z.</button>" not in js and kopf.count('<div class="mat-kopf-knoepfe">') == 2
     assert '<div class="mat-pliste">${html}</div>' in js
     # Seit 09.11.2026 kein „n Punkte zeigen“ mehr: weder Link noch Handler, Zustand „auf“ oder Regel.
     for rest in ("mat-nz-zeigen", "nz-zeigen", "Punkte zeigen", "Punkt zeigen", "Punkte ausblenden", "aufgeklappt.", 'zustand: auf'):
         assert rest not in js, rest
     assert "mat-nz-zeigen" not in css and 'data-zustand="auf"' not in css
-    assert 'tabindex="-1" aria-describedby="${id}-nz ${id}-zahl"' in kopf and 'aria-describedby="${id}-zahl" title="n. z. aufheben"' in kopf
+    assert 'tabindex="-1" aria-describedby="${id}-nz ${id}-zahl"' in kopf and 'aria-describedby="${id}-zahl" title="„nicht zutreffend“ aufheben"' in kopf
     assert '<span id="${id}-nz" hidden>nicht zutreffend,</span><span id="${id}-zahl" hidden>${plural(z.teil.length, "Punkt", "Punkte")} ausgeblendet</span>' in kopf
     zeichnen = js[js.index("    function bloeckeZeichnen("):js.index("    function punkteHtml(")]
     assert '$(":scope > :is(h3, h4)", ziel)' in zeichnen
     assert "mat-nz-auf" not in js and "n. z. aufheben</button>" not in js and "mat-nz-auf" not in css
     assert ('<button type="button" class="mat-befund b-nicht_zutreffend mat-nz-pille" data-act="nz-aufheben"' in kopf
-            and ': nicht zutreffend – aufheben" aria-describedby="${id}-zahl" title="n. z. aufheben">nicht zutreffend</button>' in kopf)
+            and ': nicht zutreffend – aufheben" aria-describedby="${id}-zahl" title="„nicht zutreffend“ aufheben">nicht zutreffend</button>' in kopf)
     aktion = js[js.index('"alle-nz": async'):js.index('"pnotiz-auf":')]
     assert "endgueltig: false" in aktion and "btn ghost" not in aktion and "nzFaehig(x)" in aktion
     assert "const nzFaehig = (x) => !nurAntwort(x)" in js

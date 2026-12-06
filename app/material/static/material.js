@@ -7016,6 +7016,11 @@
      Server – der Entwurf ist immer gespeichert. Prüfen und Anzeigen übernimmt der Server; hier wird nur
      vorab gezeigt, was er sagen würde (fehlendes Foto, erreichtes Lebensende). */
   const befundMarke = (b) => (b ? `<span class="mat-befund b-${esc(b)}">${esc(BEFUND[b] || b)}</span>` : '<span class="muted">–</span>');
+  /* „n. z.“ ausgeschrieben, wo Platz ist (Plan Phase 5d, F27): „nicht zutreffend“; im schmalen Inhalt (Container mat-seite
+     bis 600 px, material.css) „n. z.“ – erklärt im „i“ an „Prüfpunkte“ (NZ_INFO). Bildschirmleser hören immer „nicht
+     zutreffend“ (der kurze Text ist aria-hidden, der lange dort nur unsichtbar). */
+  const NZ_TEXT = '<span class="mat-nz-lang">nicht zutreffend</span><span class="mat-nz-kurz" aria-hidden="true">n. z.</span>';
+  const NZ_INFO = "„n. z.“ heißt „nicht zutreffend“: Der Prüfpunkt betrifft diesen Artikel nicht. An einer Überschrift setzt „n. z.“ alle Punkte darunter.";
   /* Optionale Ja/Nein-, Text-, Zahl- und Datumspunkte (Wünsche vom 05.11.2026) nehmen nur ihre Antwort auf: kein
      „in Ordnung/Mangel/n. z.“, keine Bemerkung, kein Foto – „Nein“ gegen das Soll ist kein Mangel. Der Server speichert
      „in Ordnung“ (pruefung.nur_antwort); Protokoll und Ansicht nennen als Befund „optional“. istMangel: Was ein Entwurf
@@ -7059,11 +7064,10 @@
     let pr = (await Promise.all([api(`${API}/pruefungen/${DATEN.id}`), ordnerBaum().catch(() => null)]))[0].pruefung;
     // Aus dem Durchgang begonnen? Zurück nur in genau den, in dem die Prüfung zählt (siehe NACH_DURCHGANG).
     const zurueckZu = () => { const rid = ausDurchgang(); return rid && pr.durchgang && pr.durchgang.id === rid && pr.durchgang.sichtbar ? rid : null; };
+    // Das gewählte Ergebnis der Abschlussleiste. Grund und „Nächste Prüfung“ fragt seit UI/UX vor dem Merge (B2) der
+    // Dialog „Prüfung festschreiben“ – die Leiste wuchs mit ihnen am iPhone SE auf ein Drittel des Bildschirms. Alle drei
+    // sind seit Schritt 42 Felder des Entwurfs am Server wie die übrigen (ABSCHLUSS_FELDER).
     let ergebnis = null;
-    // Grund und „Nächste Prüfung“ fragt seit UI/UX vor dem Merge (B2) der Dialog „Prüfung festschreiben“ – die Leiste
-    // wuchs mit ihnen am iPhone SE auf ein Drittel des Bildschirms. Bis zum Festschreiben stehen sie hier (faellig ISO)
-    // und im Fenster (abschlussMerken).
-    const abschlussEntwurf = { grund: pr.grund || "", faellig: "" };
     let seiten = [];                 // Dateien für den nächsten Anhang (Scan: eine Seite je Foto)
     let hochladen = false;           // ein Anhang ist unterwegs – der Knopf bleibt so lange gesperrt
     let gebunden = false;
@@ -7088,8 +7092,14 @@
        ein älterer Stand nach einem neueren an, und derselbe Stand geht nicht zweimal. Die Anfragen tragen keepalive
        und kommen auch an, wenn die Seite gerade geht; wer die Seite verlässt oder wegschaltet, schickt Ausstehendes
        sofort. Bis der Server es bestätigt, liegt es außerdem in diesem Fenster (sessionStorage) und wird beim nächsten
-       Laden nachgetragen – aber nur, wenn am Server noch der Stand von vorher steht. */
+       Laden nachgetragen – aber nur, wenn am Server noch der Stand von vorher steht.
+       Ergebnis, Grund und „Nächste Prüfung“ (Schritt 42; Maßnahmenplan Phase 5d, F30) gehen denselben Weg als Felder
+       „ergebnis“, „grund“ und „faellig“ (ISO), aber nicht ins Fenster: Am Server überleben sie Gerätewechsel und
+       geschlossene Tabs, und beim Festschreiben gilt der Stand dort. Bis dahin lebten sie nur im Fenster. */
     const TIPP_MS = 800;
+    // Feld → Name in der Anfrage (PUT …/pruefungen/<id>) und in der Antwort (pruefung_json).
+    const ABSCHLUSS_FELDER = { ergebnis: ["ergebnis", "entwurf_ergebnis"], grund: ["grund", "grund"], faellig: ["next_due_on", "entwurf_naechste"] };
+    const abschlussFeld = (k) => Object.prototype.hasOwnProperty.call(ABSCHLUSS_FELDER, k);
     /* „stroemis-“: Abmelden räumt es weg (common.js). Die Kontokennung gehört in den Schlüssel: Läuft die Sitzung ab und
        meldet sich im selben Fenster ein anderes Konto an, trägt es den Stand des ersten nicht nach (Sicherheitshinweis der
        zweiten Durchsicht vor dem Merge). Ein Stand unter dem alten Schlüssel ohne Konto wird nicht mehr gelesen (das
@@ -7106,10 +7116,14 @@
       catch (err) { el.classList.add("ungueltig"); if (laut) toast(err.message, true); return null; }
     }
     const anzeige = (el, wert) => (el.classList.contains("mat-datum") ? datumAnzeige(wert, "tag") : wert);
+    // Grund und Datum stehen nur im Dialog – ist er zu, steht der Fokus beim Ergebnis.
+    const ergebnisKnopf = () => $('.mat-ergebnis [role="radio"][tabindex="0"]', abschlussBox());
     const feldVon = (k) => (k === "bem" ? bemFeld()
-      : $(`#pp-${k.split(":")[0]} ${k.endsWith(":notiz") ? ".mat-pnotiz" : ".mat-pwert"}`));
+      : abschlussFeld(k) ? (k !== "ergebnis" && $(k === "grund" ? "#fs-grund" : "#fs-due")) || ergebnisKnopf()
+        : $(`#pp-${k.split(":")[0]} ${k.endsWith(":notiz") ? ".mat-pnotiz" : ".mat-pwert"}`));
     function serverWert(k) {
       if (k === "bem") return pr.bemerkung || "";
+      if (abschlussFeld(k)) return pr[ABSCHLUSS_FELDER[k][1]] || "";
       const [rid, feld] = k.split(":");
       const x = punkt(+rid);
       return (x && x[feld]) || "";
@@ -7133,6 +7147,7 @@
 
     function anfrage(k, wert) {
       if (k === "bem") return api(`${API}/pruefungen/${pr.id}`, { method: "PUT", body: { bemerkung: wert }, keepalive: true });
+      if (abschlussFeld(k)) return api(`${API}/pruefungen/${pr.id}`, { method: "PUT", body: { [ABSCHLUSS_FELDER[k][0]]: k === "grund" ? wert : wert || null }, keepalive: true });
       const [rid, feld] = k.split(":");
       return punktAnfrage(rid, () => api(`${API}/pruefungen/${pr.id}/punkte/${rid}`, { method: "PUT", body: { [feld]: wert }, keepalive: true }));
     }
@@ -7167,6 +7182,9 @@
         fehler = err;
         e.fehler = err.message;
         if (mitToast) toast(err.message, true);
+        // Ein Ergebnis, das nicht ankam, nimmt die Anzeige zurück (Designsprache „Ohne Netz“, wie die Nutzung) – eine
+        // Wahl ist schnell wiederholt, und kein Fenster hält sie mehr fest.
+        if (k === "ergebnis") { e.wert = e.bestaetigt; ergebnis = e.wert || null; abschlussAktualisieren(); }
       }).then(() => {
         e.unterwegs = null;
         ablegen();
@@ -7183,6 +7201,7 @@
     // nur der Stand, der Hinweis „Bemerkung ist Pflicht“ und die Leiste folgen.
     function uebernehmen(k, antwort) {
       if (k === "bem") { pr.bemerkung = antwort.pruefung.bemerkung; return; }
+      if (abschlussFeld(k)) { const n = ABSCHLUSS_FELDER[k][1]; pr[n] = antwort.pruefung[n]; return; }
       const neu = antwort.punkt;
       if (feldVon(k) === document.activeElement) {
         pr.punkte = pr.punkte.map((x) => (x.id === neu.id ? neu : x));
@@ -7207,7 +7226,7 @@
 
     function ablegen() {
       const daten = {};
-      felder.forEach((e, k) => { if (offen(e)) daten[k] = { wert: e.wert, basis: e.bestaetigt }; });
+      felder.forEach((e, k) => { if (offen(e) && !abschlussFeld(k)) daten[k] = { wert: e.wert, basis: e.bestaetigt }; });
       try {
         if (Object.keys(daten).length) sessionStorage.setItem(ABLAGE, JSON.stringify(daten));
         else sessionStorage.removeItem(ABLAGE);
@@ -7240,42 +7259,29 @@
     function vergessen() {
       felder.forEach((e) => clearTimeout(e.timer));
       felder.clear();
-      try { sessionStorage.removeItem(ABLAGE); sessionStorage.removeItem(ABSCHLUSS); } catch (err) { /* egal */ }
+      try { sessionStorage.removeItem(ABLAGE); } catch (err) { /* egal */ }
     }
 
-    /* Ergebnis, Grund und „Nächste Prüfung“ der Abschlussleiste gehen erst mit dem Festschreiben an den Server. Bis dahin
-       merkt sie sich dieses Fenster (sessionStorage wie oben) und setzt sie beim Laden wieder ein – Neuladen, die
-       Zurück-Geste oder ein im Hintergrund verworfener Tab nahmen sie sonst mit, obwohl „Alles ist gespeichert“ dastand.
-       Die Statuszeile sagt, dass sie nur hier liegen (standZeigen). */
-    const ABSCHLUSS = `${ABLAGE}-abschluss`;
-    // Ohne gewähltes Ergebnis gibt es nichts zu merken – Grund und Datum gehören zu ihm.
-    // „Nächste Prüfung“ ist ein deutsches Textfeld (TT.MM.JJJJ, C2 in P4-L1); gemerkt und gesendet wird ISO. Ungültig
-    // Getipptes zählt hier als leer – beim Festschreiben gibt es dafür den Toast (dueWert).
+    // „Nächste Prüfung“ ist ein deutsches Textfeld (TT.MM.JJJJ, C2 in P4-L1); gespeichert wird ISO. Ungültig Getipptes
+    // zählt hier als leer – beim Festschreiben steht dafür die Meldung am Feld.
     function dueIso(due) {
       try { return datumWert(due, "Nächste Prüfung"); } catch (e) { return ""; }
     }
-    function abschlussStand() {
-      return { ergebnis, grund: abschlussEntwurf.grund, faellig: abschlussEntwurf.faellig, leer: !ergebnis };
+    const faelligGilt = (iso) => iso >= isoHeute(1) && (!pr.vorschlag_naechste || iso <= pr.vorschlag_naechste);
+    // Ein Ergebnis wählen oder zurücknehmen (null): sofort an den Server.
+    function ergebnisSetzen(neu) {
+      ergebnis = neu || null;
+      eintrag("ergebnis").wert = ergebnis || "";
+      senden("ergebnis", true);
     }
-    function abschlussMerken() {
-      const d = abschlussStand();
-      try {
-        if (d.leer) sessionStorage.removeItem(ABSCHLUSS);
-        else sessionStorage.setItem(ABSCHLUSS, JSON.stringify({ ergebnis: d.ergebnis, grund: d.grund, faellig: d.faellig }));
-      } catch (err) { /* kein Speicher (privater Modus) – dann bleibt es bis zum Festschreiben im Fenster */ }
-      standZeigen();
-    }
-    function abschlussZurueck() {
-      let alt;
-      try { alt = JSON.parse(sessionStorage.getItem(ABSCHLUSS) || "null"); } catch (err) { alt = null; }
-      if (alt && typeof alt === "object") {
-        if (WAEHLBAR.includes(alt.ergebnis)) ergebnis = alt.ergebnis;
-        if (typeof alt.grund === "string") abschlussEntwurf.grund = alt.grund.slice(0, 300);
-        if (typeof alt.faellig === "string" && /^\d{4}-\d{2}-\d{2}$/.test(alt.faellig)
-          && alt.faellig >= isoHeute(1) && (!pr.vorschlag_naechste || alt.faellig <= pr.vorschlag_naechste)) abschlussEntwurf.faellig = alt.faellig;
-        abschlussAktualisieren();
-      }
-      abschlussMerken();             // was nicht mehr gilt (etwa „einsatzbereit“ nach erreichtem Lebensende), fällt weg
+    // Beim Zeichnen: der Stand des Entwurfs (nach einem Neuladen des Entwurfs frisch vom Server, was nicht unterwegs ist).
+    // Was nicht mehr gilt, fällt weg – auch am Server: ein Datum, das inzwischen vorbei ist oder hinter der spätesten
+    // Fälligkeit liegt; „einsatzbereit“ nach erreichtem Lebensende nimmt abschlussAktualisieren zurück.
+    function abschlussLaden() {
+      Object.keys(ABSCHLUSS_FELDER).forEach((k) => { const e = felder.get(k); if (e && !offen(e)) felder.delete(k); });
+      ergebnis = WAEHLBAR.includes(eintrag("ergebnis").wert) ? eintrag("ergebnis").wert : null;
+      const f = eintrag("faellig");
+      if (f.wert && !faelligGilt(f.wert)) { f.wert = ""; senden("faellig"); }
     }
 
     // „Alles ist gespeichert“ nur, wenn es stimmt.
@@ -7287,7 +7293,6 @@
       felder.forEach((e) => { if (offen(e)) { ausstehend = true; if (e.fehler && !e.unterwegs) fehler = e.fehler; } });
       el.textContent = fehler ? `Noch nicht gespeichert (${fehler}). Was du getippt hast, bleibt in diesem Fenster und geht erneut, sobald du das Feld verlässt.`
         : ausstehend ? "Wird gespeichert …"
-        : !abschlussStand().leer ? "Alles außer dem Ergebnis ist gespeichert – du kannst die Prüfung jederzeit unterbrechen und später fortsetzen. Das Ergebnis samt Grund bzw. nächster Prüfung merkt sich bis zum Festschreiben nur dieses Fenster."
         : "Alles ist gespeichert – du kannst die Prüfung jederzeit unterbrechen und später fortsetzen.";
       el.classList.toggle("mat-warn", Boolean(fehler));
     }
@@ -7370,6 +7375,18 @@
       leisteMessen();
     });
 
+    // Angaben zur Prüfung (angabenHtml): offen, wenn der Inhalt breiter als 600 px ist oder sie am Telefon aufgeklappt wurden.
+    let angabenAuf = null;
+    const schmal = () => inhalt.getBoundingClientRect().width <= 600;
+    const angabenOffen = () => !schmal() || angabenAuf === true;
+    inhalt.addEventListener("toggle", (e) => {
+      if (e.target.matches && e.target.matches("details.mat-pr-angaben") && schmal()) angabenAuf = e.target.open;
+    }, true);
+    window.addEventListener("resize", () => {
+      const d = $("details.mat-pr-angaben", inhalt);
+      if (d && d.open !== angabenOffen()) d.open = angabenOffen();
+    });
+
     // Berichtigen darf nur, wer die Prüfung gemacht hat; ob es gerade geht, sagt der Server (berichtigbar). Eine
     // Aussonderung (auch „aussondern“ als Ergebnis) ist nie berichtigbar – dort gibt es den Knopf gar nicht.
     const darfBerichtigen = () => !pr.entwurf && pr.eigen && darfHier("pruefen") && pr.berichtigbar && pr.art !== "aussonderung"
@@ -7392,9 +7409,23 @@
           ${knoepfe.length ? `<div class="mat-kopfaktion">${berGrund ? grundSatz("pr-ber-grund", berGrund) : ""}<div class="btn-row">${knoepfe.join("")}</div></div>` : ""}</div>
         ${berichtigungHinweis()}
         <p class="mat-produktzeile"><strong>${nameHtml(pr.produkt)}</strong>${zusatzHtml(pr.produkt)}${artNrHtml(pr.produkt.article_no)} · ${nummerHtml("Seriennummer", a.serial_no)} ${statusMarke(a.status)}</p>
-        <p class="small muted">${pr.formular ? `Formular ${esc(pr.formular.titel || "ohne Titel")}, Version ${pr.formular.version} · ` : ""}${pr.art === "aussonderung" ? "Ausgeführt von" : "Prüfer"} ${person(pr.pruefer || "–")}${pr.urkunde ? ` <span class="mat-ganz">(Urkundennummer ${esc(pr.urkunde)})</span>` : ""}
-          · ${pr.entwurf && !pr.berichtigt ? `begonnen ${esc(fmtZeit(pr.begonnen_am))}` : `Prüftag ${esc(fmtTag(pr.datum))}`}
-          ${pr.durchgang ? ` · Prüfdurchgang ${pr.durchgang.sichtbar ? `<a href="/materialablage/durchgang/${pr.durchgang.id}">${esc(pr.durchgang.titel)}</a>` : `„${esc(pr.durchgang.titel)}“`}` : ""}</p>`;
+        ${angabenHtml()}`;
+    }
+
+    /* Formular, Prüfer, Urkundennummer, Beginn bzw. Prüftag und Durchgang (Plan Phase 5d, F31): Am Telefon standen sie in
+       sechs Zeilen vor dem ersten Prüfpunkt – im schmalen Inhalt (bis 600 px) jetzt zugeklappt unter „Angaben zur
+       Prüfung“ (Muster: „Angaben zum Lehrgang“ der Riegenkarten), zugeklappt mit dem Tag; breiter immer offen und ohne
+       die Zeile (material.css). Wer sie am Telefon aufklappt, behält sie offen, solange die Seite offen ist (angabenAuf).
+       Der Formulartitel steht in Anführungszeichen, die Urkundennummer nicht mehr in Klammern – endete der Titel selbst mit
+       einer Klammer, standen dort zwei. */
+    function angabenHtml() {
+      const begonnen = pr.entwurf && !pr.berichtigt;
+      const kurz = begonnen ? `begonnen ${esc(S.fmtDate(pr.begonnen_am))}` : `Prüftag ${esc(fmtTag(pr.datum))}`;
+      return `<details class="mat-pr-angaben"${angabenOffen() ? " open" : ""}><summary><span class="mat-pr-angaben-titel">Angaben zur Prüfung</span>
+          <span class="mat-pr-angaben-kurz">${kurz}</span></summary>
+        <p class="small muted mat-pr-meta">${pr.formular ? `Formular „${esc(pr.formular.titel || "ohne Titel")}“, Version ${pr.formular.version} · ` : ""}${pr.art === "aussonderung" ? "Ausgeführt von" : "Prüfer"} ${person(pr.pruefer || "–")}${pr.urkunde ? ` · <span class="mat-ganz">Urkundennummer ${esc(pr.urkunde)}</span>` : ""}
+          · ${begonnen ? `begonnen ${esc(fmtZeit(pr.begonnen_am))}` : `Prüftag ${esc(fmtTag(pr.datum))}`}
+          ${pr.durchgang ? ` · Prüfdurchgang ${pr.durchgang.sichtbar ? `<a href="/materialablage/durchgang/${pr.durchgang.id}">${esc(pr.durchgang.titel)}</a>` : `„${esc(pr.durchgang.titel)}“`}` : ""}</p></details>`;
     }
 
     /* Berichtigung: Die Berichtigung verweist auf ihr Original, das Original auf seine Berichtigung. */
@@ -7441,14 +7472,14 @@
         const keiner = !["ja", "nein", "nz"].some(gewaehlt);
         steuer = `<div class="mat-wahl3" role="radiogroup" aria-label="${antwort ? "Antwort" : "Befund"} zu ${esc(x.text)}">
           ${["ja", "nein"].map((w, i) => `<button type="button" data-act="pwert" data-rid="${x.id}" data-wert="${w}" class="${antwort ? "" : w === x.soll ? "soll" : "abw"}"${radioAttrs(gewaehlt(w), keiner && !i)}>${wort[w]}</button>`).join("")}
-          ${antwort ? "" : `<button type="button" data-act="pbefund" data-rid="${x.id}" data-befund="nicht_zutreffend"${radioAttrs(nz, false)} title="nicht zutreffend">n. z.</button>`}</div>`;
+          ${antwort ? "" : `<button type="button" data-act="pbefund" data-rid="${x.id}" data-befund="nicht_zutreffend"${radioAttrs(nz, false)}>${NZ_TEXT}</button>`}</div>`;
       } else if (x.art === "signature") {
         // Unterschriftsfeld: gezeichnet im Pad (unterschrift.js); „n. z.“ nimmt es heraus. Kein Foto.
         steuer = `<div class="mat-us-feld">
           ${x.unterschrift ? `<img class="mat-us-bild" src="${esc(x.unterschrift)}" alt="Unterschrift: ${esc(x.text)}">` : ""}
           <div class="btn-row">${nz ? "" : `<button type="button" class="btn secondary small" data-act="punterschrift" data-rid="${x.id}">${x.unterschrift ? "Neu unterschreiben" : "Unterschreiben"}</button>`}
             ${x.unterschrift ? `<button type="button" class="btn secondary small" data-act="punterschrift-weg" data-rid="${x.id}">Entfernen</button>` : ""}
-            <button type="button" class="btn secondary small mat-nz-knopf" data-act="pbefund" data-rid="${x.id}" data-befund="nicht_zutreffend" aria-pressed="${nz}" title="nicht zutreffend">n. z.</button></div></div>`;
+            <button type="button" class="btn secondary small mat-nz-knopf" data-act="pbefund" data-rid="${x.id}" data-befund="nicht_zutreffend" aria-pressed="${nz}">${NZ_TEXT}</button></div></div>`;
       } else {
         const feld = x.art === "photo" ? ""
           : x.art === "date" ? `<input type="text" class="mat-pwert mat-datum" data-art="tag" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="TT.MM.JJJJ" data-rid="${x.id}" value="${esc(datumAnzeige(x.wert, "tag"))}" aria-label="${esc(x.text)}">`
@@ -7458,11 +7489,11 @@
             ? `<input type="text" inputmode="decimal" class="mat-pwert mat-laenge-feld" data-rid="${x.id}" value="${esc(x.wert || "")}" placeholder="Länge in m" autocomplete="off" maxlength="10" aria-label="${esc(x.text)}">`
             : `<p class="help mat-laenge-hinweis">Für Artikel dieser Kategorie ist keine Länge vorgesehen – der Punkt gilt als nicht zutreffend.</p>`)
           : `<textarea class="mat-pwert" data-rid="${x.id}" rows="2" maxlength="1000" aria-label="${esc(x.text)}" placeholder="${esc(x.soll || "")}">${esc(x.wert || "")}</textarea>`;
-        const wahl = [["ok", "in Ordnung", "soll"], ["mangel", "Mangel", "abw"], ["nicht_zutreffend", "n. z.", ""]]
+        const wahl = [["ok", "in Ordnung", "soll"], ["mangel", "Mangel", "abw"], ["nicht_zutreffend", NZ_TEXT, ""]]
           .filter(([b]) => x.art !== "laenge" || laengeMoeglich || b === "nicht_zutreffend");
         const keiner = !wahl.some(([b]) => x.befund === b);
         steuer = antwort ? feld : `${feld}<div class="mat-wahl3" role="radiogroup" aria-label="Befund zu ${esc(x.text)}">
-          ${wahl.map(([b, t, k], i) => `<button type="button" data-act="pbefund" data-rid="${x.id}" data-befund="${b}" class="${k}"${radioAttrs(x.befund === b, keiner && !i)}${b === "nicht_zutreffend" ? ' title="nicht zutreffend"' : ""}>${t}</button>`).join("")}</div>`;
+          ${wahl.map(([b, t, k], i) => `<button type="button" data-act="pbefund" data-rid="${x.id}" data-befund="${b}" class="${k}"${radioAttrs(x.befund === b, keiner && !i)}>${t}</button>`).join("")}</div>`;
       }
       const fotoPflicht = mangel || (x.art === "photo" && x.pflicht && !nz);
       // Zwei Wege zum Foto: „Foto“ öffnet am Telefon gleich die Kamera (capture), „Galerie“ nimmt ein schon
@@ -7546,12 +7577,12 @@
       if (z.zustand !== "zu") {
         const titel = `<${ebene} class="${klasse}">${esc(name)}</${ebene}>`;
         if (z.zustand === "schlicht") return { html: titel, zustand: "schlicht" };
-        return { html: titel + (z.faehig.length ? `<div class="mat-kopf-knoepfe"><button type="button" class="btn secondary small mat-alle-nz" data-act="alle-nz" data-g="${g}" data-u="${u}" aria-label="${esc(name)}: alle Punkte nicht zutreffend">n. z.</button></div>` : ""), zustand: "normal" };
+        return { html: titel + (z.faehig.length ? `<div class="mat-kopf-knoepfe"><button type="button" class="btn secondary small mat-alle-nz" data-act="alle-nz" data-g="${g}" data-u="${u}" aria-label="${esc(name)}: alle Punkte nicht zutreffend">${NZ_TEXT}</button></div>` : ""), zustand: "normal" };
       }
       // Zugeklappt: Die Überschrift nimmt den Fokus, wenn der Block unter dem Fokus zuklappt (tabindex -1, bloeckeZeichnen).
       const id = `nz-${g}-${u}`;
       return { zustand: "zu",
-        html: `<${ebene} class="${klasse}" tabindex="-1" aria-describedby="${id}-nz ${id}-zahl">${esc(name)}</${ebene}><div class="mat-kopf-knoepfe"><button type="button" class="mat-befund b-nicht_zutreffend mat-nz-pille" data-act="nz-aufheben" data-g="${g}" data-u="${u}" aria-label="${esc(name)}: nicht zutreffend – aufheben" aria-describedby="${id}-zahl" title="n. z. aufheben">nicht zutreffend</button>
+        html: `<${ebene} class="${klasse}" tabindex="-1" aria-describedby="${id}-nz ${id}-zahl">${esc(name)}</${ebene}><div class="mat-kopf-knoepfe"><button type="button" class="mat-befund b-nicht_zutreffend mat-nz-pille" data-act="nz-aufheben" data-g="${g}" data-u="${u}" aria-label="${esc(name)}: nicht zutreffend – aufheben" aria-describedby="${id}-zahl" title="„nicht zutreffend“ aufheben">nicht zutreffend</button>
           <span id="${id}-nz" hidden>nicht zutreffend,</span><span id="${id}-zahl" hidden>${plural(z.teil.length, "Punkt", "Punkte")} ausgeblendet</span></div>` };
     }
     const kopfHtml = (bloecke, g, u) => {
@@ -7606,7 +7637,7 @@
         if (neuU) html += kopfHtml(bloecke, g, u);
         html += u >= 0 ? `<div class="mat-in-ug">${punktHtml(x)}</div>` : punktHtml(x);
       });
-      return `<section class="section mat-punkte"><h2>Prüfpunkte</h2>
+      return `<section class="section mat-punkte"><h2>Prüfpunkte<span class="mat-nz-info">${infoKnopf("n. z.", esc(NZ_INFO))}</span></h2>
         <p class="help">Vorbelegt mit dem Sollwert – ändere nur, was abweicht. Ein Mangel braucht ein Foto und eine Bemerkung.${pr.punkte.some(nurAntwort) ? " Optionale Punkte nehmen nur ihre Antwort auf." : ""}</p>${nutzungHtml(pr.nutzung)}<div class="mat-pliste">${html}</div></section>`;
     }
 
@@ -7678,7 +7709,9 @@
     function abschlussAktualisieren() {
       bloeckeZeichnen();
       const h = offeneHinweise();
-      if (ergebnis === "einsatzbereit" && h.einsatzSperre) { ergebnis = null; abschlussMerken(); }
+      // Lebensende erreicht: „einsatzbereit“ fällt weg, auch am Server – nach einem Fehler nur hier (sonst kreiste es ohne
+      // Netz zwischen Zurücknehmen und Wiederherstellen).
+      if (ergebnis === "einsatzbereit" && h.einsatzSperre) { if (eintrag("ergebnis").fehler) ergebnis = null; else ergebnisSetzen(null); }
       const box = abschlussBox();
       $$("[data-act=ergebnis]", box).forEach((b) => {
         b.setAttribute("aria-checked", String(b.dataset.e === ergebnis));
@@ -7810,7 +7843,7 @@
       if (leisteBeobachter) leisteBeobachter.disconnect();
       if (endeBeobachter) endeBeobachter.disconnect();
       if (bearbeitbar()) {
-        binden(); abschlussAktualisieren(); abschlussZurueck(); seitenZeichnen(); tipptPruefen(false);
+        binden(); abschlussLaden(); abschlussAktualisieren(); seitenZeichnen(); tipptPruefen(false);
         if (leisteBeobachter) leisteBeobachter.observe(abschlussBox());
         if (endeBeobachter) endeBeobachter.observe($(".mat-abschluss-ende", inhalt));
       } else {
@@ -7997,7 +8030,6 @@
          „Festschreiben“ frei, und nur die abgehakten gehen als maengel_gesehen mit. Eine Berichtigung gibt bei offener
          Meldung ohnehin nicht frei (der Server sagt es); „instandsetzen“ und „aussondern empfohlen“ brauchen kein Häkchen. */
       const zuHaken = daten.ergebnis === "einsatzbereit" && !pr.berichtigt ? (pr.maengel || []) : [];
-      delete daten.maengel_gesehen;
       const grundPflicht = daten.ergebnis !== "einsatzbereit" && !maengel;
       // Was das gewählte Ergebnis bewirkt – stand bis UI/UX vor dem Merge (B2) in der Hinweiszeile der Leiste.
       const folge = daten.ergebnis === "einsatzbereit" ? (pr.freipruefung ? "Freiprüfung: Der Artikel kehrt in seinen Herkunftsordner zurück." : "")
@@ -8013,10 +8045,10 @@
           <dt>Unterschrift</dt><dd id="fs-us">${usZeile(bild)}</dd>
         </dl>
         ${daten.ergebnis === "einsatzbereit" && nutzungVorschau() && nutzungVorschau().vor_faelligkeit ? `<p class="notice">${nutzungVorFaellig(nutzungVorschau())}</p>` : ""}
-        ${daten.ergebnis === "einsatzbereit" ? `<label for="fs-due">Nächste Prüfung</label>${datumFeld("fs-due", abschlussEntwurf.faellig || pr.vorschlag_naechste || "", "tag")}
+        ${daten.ergebnis === "einsatzbereit" ? `<label for="fs-due">Nächste Prüfung</label>${datumFeld("fs-due", eintrag("faellig").wert || pr.vorschlag_naechste || "", "tag")}
           <p class="help" id="fs-due-hilfe">Frühestens ${esc(fmtTag(isoHeute(1)))}${pr.vorschlag_naechste ? `, spätestens ${esc(fmtTag(pr.vorschlag_naechste))}` : ""} – vorziehen geht, verschieben nicht.</p>`
           : `<label for="fs-grund">Grund${grundPflicht ? " (Pflicht – ohne Mangel)" : " (freiwillig – die Mängel stehen im Protokoll)"}</label>
-          <input type="text" id="fs-grund" maxlength="300" value="${esc(abschlussEntwurf.grund)}"${grundPflicht ? ' aria-required="true"' : ""}>`}
+          <input type="text" id="fs-grund" maxlength="300" value="${esc(eintrag("grund").wert)}"${grundPflicht ? ' aria-required="true"' : ""}>`}
         ${folge ? `<p>${esc(folge)}</p>` : ""}
         ${zuHaken.length ? `<fieldset class="mat-fs-maengel"><legend>Gemeldete Mängel</legend>
           ${zuHaken.map((m) => `<div class="mat-fs-mangel"><label class="inline"><input type="checkbox" data-mangel="${Number(m.id)}">
@@ -8040,8 +8072,9 @@
         haken.forEach((h) => h.addEventListener("change", knopfFrei));
         knopfFrei();
         const grundFeld = $("#fs-grund", body), dueFeld = $("#fs-due", body);
-        if (grundFeld) grundFeld.addEventListener("input", () => { abschlussEntwurf.grund = grundFeld.value; abschlussMerken(); });
-        if (dueFeld) dueFeld.addEventListener("change", () => { abschlussEntwurf.faellig = dueIso(dueFeld); abschlussMerken(); });
+        // Grund beim Tippen, das Datum mit „change“ an den Server (wie die Felder der Prüfung).
+        if (grundFeld) grundFeld.addEventListener("input", () => vormerken("grund", grundFeld.value));
+        if (dueFeld) dueFeld.addEventListener("change", () => { eintrag("faellig").wert = dueIso(dueFeld); senden("faellig"); });
         fokus(grundFeld && grundPflicht && !grundFeld.value.trim() ? grundFeld : haken.length ? haken[0] : knopf);
         let erneut = false;          // nach einem 403 wegen fehlender Unterschrift genau einmal von selbst weiter
         async function festschreiben() {
@@ -8052,9 +8085,11 @@
           }
           if (!alleAbgehakt()) { toast("Freigeben kannst du erst, wenn du jeden gemeldeten Mangel geprüft hast.", true); return; }
           // Grund bzw. „Nächste Prüfung“ (vorher in der Leiste): ein Tippfehler im Datum bricht ab (vorher wurde daraus
-          // still „spätestens“ – S20); die Grenzen prüft der Server noch einmal.
-          daten.grund = grundFeld ? grundFeld.value.trim() : "";
-          if (grundFeld && grundPflicht && !daten.grund) { S.feldFehler(grundFeld, `Ohne Mangel braucht „${ERGEBNIS[daten.ergebnis]}“ einen Grund.`); return; }
+          // still „spätestens“ – S20); die Grenzen prüft der Server noch einmal. Beide gehen als Felder des Entwurfs an
+          // den Server (Schritt 42), nicht mit der Anfrage – festgeschrieben wird der Stand dort.
+          const grund = grundFeld ? grundFeld.value.trim() : "";
+          if (grundFeld && grundPflicht && !grund) { S.feldFehler(grundFeld, `Ohne Mangel braucht „${ERGEBNIS[daten.ergebnis]}“ einen Grund.`); return; }
+          if (grundFeld) eintrag("grund").wert = grund;
           if (dueFeld) {
             let due;
             try { due = datumWert(dueFeld, "Nächste Prüfung") || null; }
@@ -8063,13 +8098,22 @@
               S.feldFehler(dueFeld, `„Nächste Prüfung“: frühestens ${fmtTag(isoHeute(1))}${pr.vorschlag_naechste ? `, spätestens ${fmtTag(pr.vorschlag_naechste)}` : ""} – vorziehen geht, verschieben nicht.`);
               return;
             }
-            daten.next_due_on = due;
+            eintrag("faellig").wert = due || "";
           }
-          if (haken.length) daten.maengel_gesehen = haken.filter((h) => h.checked).map((h) => +h.dataset.mangel);
+          const body = { bemerkung: daten.bemerkung };
+          if (haken.length) body.maengel_gesehen = haken.filter((h) => h.checked).map((h) => +h.dataset.mangel);
           knopf.disabled = true;
           knopf.textContent = "Wird festgeschrieben …";
+          const ungespeichert = await allesGesendet();
+          if (ungespeichert.length) {
+            knopfFrei();
+            knopf.textContent = "Festschreiben";
+            const fehler = felder.get(ungespeichert[0]).fehler;
+            toast(`Noch nicht gespeichert${fehler ? ` (${fehler})` : ""} – bitte prüfen und noch einmal festschreiben.`, true);
+            return;
+          }
           try {
-            pr = (await api(`${API}/pruefungen/${pr.id}/festschreiben`, { method: "POST", body: daten })).pruefung;
+            pr = (await api(`${API}/pruefungen/${pr.id}/festschreiben`, { method: "POST", body })).pruefung;
             await aussonderungLaden();
             dlg.close();
             const meldung = (pr.protokoll ? `Festgeschrieben – Protokoll ${pr.protokoll.id}` : "Festgeschrieben")
@@ -8177,7 +8221,7 @@
             mitUs && plural(mitUs, "Unterschrift", "Unterschriften")].filter(Boolean);
           const folge = `Ihr Befund wird „nicht zutreffend“${mitFoto || mitNotiz ? "; Fotos und Bemerkungen bleiben am Punkt" : ""}${mitUs ? "; Unterschriften werden entfernt" : ""}. Zurücknehmen kannst du es je Punkt.`;
           const ja = await confirm(`Bei ${betroffen} von ${plural(liste.length, "Punkt", "Punkten")} ist schon etwas eingetragen: ${teile.join(", ")}. ${folge}`,
-            "Alle n. z.", "", { endgueltig: false, titel: `„${name}“: alle Punkte nicht zutreffend?` });
+            "Alle nicht zutreffend", "", { endgueltig: false, titel: `„${name}“: alle Punkte nicht zutreffend?` });
           if (!ja) return;
         }
         await befundFuerAlle(b, name, liste, "nicht_zutreffend", "nicht zutreffend");
@@ -8245,9 +8289,9 @@
       ergebnis: (b) => {
         if (b.disabled) return;
         // Pfeiltasten wählen (radioWahl), ein Klick auf das gewählte Ergebnis nimmt es wie bisher zurück.
-        ergebnis = ergebnis === b.dataset.e && !b.dataset.pfeil ? null : b.dataset.e;
+        ergebnisSetzen(ergebnis === b.dataset.e && !b.dataset.pfeil ? null : b.dataset.e);
         delete b.dataset.pfeil;
-        abschlussAktualisieren(); abschlussMerken();
+        abschlussAktualisieren();
       },
       festschreiben: async (b) => {
         if (offeneHinweise().nutzungFehlt) {
@@ -8266,10 +8310,20 @@
           return;
         }
         const h = offeneHinweise();
-        // Zum ersten Prüfpunkt, an dem es hängt (FT10) – am Telefon ohne Fokus ins Feld (keine Tastatur ungefragt).
-        const zuPunkt = (x, feld) => { const k = $(`#pp-${x.id}`); if (k) k.scrollIntoView({ block: "center" }); fokus(feld || (k && $("button", k))); };
+        // Zum ersten Prüfpunkt, an dem es hängt (FT10), der Fokus auf das, was fehlt (Plan Phase 5d, F29): ein Knopf bzw.
+        // „Foto“ auch am Finger (es öffnet nichts von selbst), ein Textfeld nur mit der Maus (keine Tastatur ungefragt).
+        const zuPunkt = (x, feld) => {
+          const k = $(`#pp-${x.id}`);
+          if (k) k.scrollIntoView({ block: "center" });
+          const ziel = feld || (k && $("button", k));
+          if (ziel && ziel.matches(TIPPFELD)) fokus(ziel);
+          else if (ziel) ziel.focus({ preventScroll: true });
+        };
         if (h.offen.length) { toast("Noch ohne Befund: " + h.offen.slice(0, 5).map((x) => x.text).join("; "), true); zuPunkt(h.offen[0]); return; }
-        if (h.ohneFoto.length) { toast("Jeder Mangel braucht ein Foto – es fehlt bei: " + h.ohneFoto.slice(0, 5).map((x) => x.text).join("; "), true); zuPunkt(h.ohneFoto[0]); return; }
+        if (h.ohneFoto.length) {
+          toast("Jeder Mangel braucht ein Foto – es fehlt bei: " + h.ohneFoto.slice(0, 5).map((x) => x.text).join("; "), true);
+          zuPunkt(h.ohneFoto[0], $(`#pp-${h.ohneFoto[0].id} input[data-foto][capture]`)); return;
+        }
         if (h.ohneNotiz.length) {
           toast("Jeder Mangel braucht eine Bemerkung – sie fehlt bei: " + h.ohneNotiz.slice(0, 5).map((x) => x.text).join("; "), true);
           zuPunkt(h.ohneNotiz[0], $(`#pp-${h.ohneNotiz[0].id} .mat-pnotiz`)); return;

@@ -505,6 +505,7 @@
       eigen: x.pruefer_id === ich().id, durchgang: null, einsatzbereit_gesperrt: [], freipruefung: x.entwurf && a.lock_state !== "frei",
       grund_berichtigung: "", intervall: intervall(p), laenge: { moeglich: false, text: "", wert: null }, lebensdauer: null,
       maengel: kopie(a.maengel.filter((m) => m.offen)), prueftag: x.datum,
+      entwurf_ergebnis: x.entwurf_ergebnis || null, entwurf_naechste: x.entwurf_naechste || null,
       vorschlag_naechste: p.intervall.monate ? plusMonate(x.datum, p.intervall.monate) : null,
       nutzung: nutzungJson(z, a, p, x, p.intervall.monate ? plusMonate(x.datum, p.intervall.monate) : null),
       unterschrift: x.entwurf ? null : UNTERSCHRIFT, berichtigbar: { ok: false, grund: "In der Übung wird nichts berichtigt." },
@@ -770,6 +771,10 @@
       if (body && typeof body.bemerkung === "string") x.bemerkung = body.bemerkung;
       if (body && typeof body.art === "string") x.art = body.art;
       if (body && "nutzung" in body) x.nutzung = NUTZUNG.some((k) => k.code === body.nutzung) ? body.nutzung : null;
+      // Ergebnis, Grund und „Nächste Prüfung“ des Entwurfs (wie pruefung.kopf_setzen seit Schritt 42).
+      if (body && "ergebnis" in body) x.entwurf_ergebnis = body.ergebnis || null;
+      if (body && typeof body.grund === "string") x.grund = body.grund;
+      if (body && "next_due_on" in body) x.entwurf_naechste = body.next_due_on || null;
       return { pruefung: pruefungVoll(z, x) };
     }],
     ["PUT", /^\/api\/material\/pruefungen\/(\d+)\/punkte\/(\d+)$/, (m, body, z) => {
@@ -791,9 +796,12 @@
       // Wie pruefung.abschliessen (Schritt 41): ohne eigene Wahl gilt die vorausgewählte Nutzung (Vorgabe 3–5x).
       if (hatLebensdauer(produktVon(z, a.product_id)) && !x.nutzung) x.nutzung = VORGABE.code;
       const wann = jetzt();
-      const d = body || {};
-      Object.assign(x, { entwurf: false, ergebnis: d.ergebnis, bemerkung: d.bemerkung || "", grund: d.grund || "",
-                         naechste: d.next_due_on || null, abgeschlossen_am: wann, protokoll: protokoll(x.id, wann, "") });
+      // Was die Anfrage nicht nennt, gilt aus dem Entwurf (wie pruefung.abschliessen seit Schritt 42).
+      const d = Object.assign({ ergebnis: x.entwurf_ergebnis, grund: x.grund, next_due_on: x.entwurf_naechste }, body || {});
+      if (!d.ergebnis) return { status: 400, error: "„Ergebnis“ fehlt." };
+      Object.assign(x, { entwurf: false, ergebnis: d.ergebnis, bemerkung: d.bemerkung || "", grund: d.ergebnis === "einsatzbereit" ? "" : d.grund || "",
+                         naechste: d.ergebnis === "einsatzbereit" ? d.next_due_on || null : null, abgeschlossen_am: wann,
+                         protokoll: protokoll(x.id, wann, ""), entwurf_ergebnis: null, entwurf_naechste: null });
       a.last_inspected_on = tag(0);
       lebensendeNachziehen(z, a);
       if (d.ergebnis === "einsatzbereit") {
