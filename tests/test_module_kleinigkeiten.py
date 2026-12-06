@@ -104,8 +104,10 @@ def test_1_anker_haelt_bis_die_bilder_geladen_sind():
 def test_1_gliederung_markiert_den_angesprungenen_abschnitt():
     js = lesen("app/static/js/markdown.js")
     spy = js[js.index("  function tocScrollspy(root, tocEl) {"):js.index("  function scrollToHash(root) {")]
-    assert "const grenze = Math.max(120, (parseFloat(getComputedStyle(sichtbar[0]).scrollMarginTop) || 0) + 8);" in spy
-    assert "if (h.getBoundingClientRect().top <= grenze) active = h; else break;" in spy
+    # Seit Plan Phase 5b (B4) meldet ein IntersectionObserver die Lagen; die Grenze ist dieselbe.
+    assert "const grenzeLesen = () => Math.max(120, (parseFloat(getComputedStyle(heads[0]).scrollMarginTop) || 0) + 8);" in spy
+    assert "if (r.top <= grenze) erreicht.add(e.target); else erreicht.delete(e.target);" in spy
+    assert "if (erreicht.has(h)) active = h; else break;" in spy
     assert "<= 120)" not in spy
     # Die Grenze liegt über dem Sprungabstand der Überschriften (Kopfleiste 52 + 72 = 124 px).
     css = lesen("app/static/css/app.css")

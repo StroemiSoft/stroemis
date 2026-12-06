@@ -730,7 +730,9 @@ window.MD = (function () {
     /* Breite Tabellen rollen in ihrem Rahmen (.table-scroll). Am Telefon rollten 32 Seiten so seitwärts, ohne dass man es
        sah (Audit vom 04.12.2026, A12): Der äußere Rand (.tabelle-rand) zeigt an der Kante einen Schatten, solange seitlich
        noch etwas kommt, und Zellen mit einem langen Wort (.lang-wort, ab LANG_WORT Zeichen ohne Leerzeichen oder
-       Bindestrich) dürfen es umbrechen, statt die Tabelle zu verbreitern (app.css) – siehe randhinweis. */
+       Bindestrich) dürfen es umbrechen, statt die Tabelle zu verbreitern (app.css) – siehe randhinweis. Gemessen wird erst,
+       wenn alle Tabellen umgebaut sind (Audit B4). */
+    const rahmen = [];
     wurzel.querySelectorAll("table").forEach((t) => {
       if (t.parentElement && t.parentElement.classList.contains("table-scroll")) return;
       t.querySelectorAll("th, td").forEach((z) => { if (LANG_WORT.test(z.textContent)) z.classList.add("lang-wort"); });
@@ -741,8 +743,9 @@ window.MD = (function () {
       t.replaceWith(rand);
       rand.appendChild(box);
       box.appendChild(t);
-      randhinweis(box);
+      rahmen.push(box);
     });
+    randhinweis(rahmen);
 
     wurzel.querySelectorAll("pre").forEach((pre) => {
       if (pre.parentElement && pre.parentElement.classList.contains("code-block")) return;
@@ -776,18 +779,38 @@ window.MD = (function () {
       // Sind Zellen zusammengefasst, gehört eine Spalte nicht mehr zu genau einer Zelle je
       // Zeile – sortieren würde die Tabelle auseinanderreißen.
       if (t.querySelector("[colspan], [rowspan]")) return;
+      /* Der Knopf heißt nach seiner Spalte, das Zeichen ist nur zu sehen: Mit „⇅“ als Inhalt hieß er „⇅“ und jede
+         Kopfzelle „Stufe ⇅“ (Audit B6). Die Kopfzelle behält ihren Text als Namen – sonst nähme sie den Namen des Knopfs
+         mit („Stufe Nach „Stufe“ sortieren“ bei jeder Zelle). Die Richtung steht als aria-sort an der Kopfzelle, nach
+         dem Sortieren sagt eine Statuszeile am Rand der Tabelle, wonach sortiert ist. */
+      const rand = t.closest(".tabelle-rand");
+      let status = rand && rand.querySelector(":scope > .th-sort-status");
+      if (rand && !status) {
+        status = document.createElement("span");
+        status.className = "th-sort-status nur-vorlesen";
+        status.setAttribute("role", "status");
+        rand.appendChild(status);
+      }
       Array.from(head.cells).forEach((th, col) => {
         if (th.querySelector(".th-sort")) return;
+        const spalte = th.textContent.replace(/\s+/g, " ").trim();
+        if (spalte) th.setAttribute("aria-label", spalte);
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "th-sort";
-        btn.title = "Nach dieser Spalte sortieren";
-        btn.textContent = "⇅";
+        btn.title = spalte ? `Nach „${spalte}“ sortieren` : "Nach dieser Spalte sortieren";
+        btn.setAttribute("aria-label", btn.title);
+        btn.innerHTML = '<span aria-hidden="true">⇅</span>';
         let dir = 0;
         btn.addEventListener("click", () => {
           dir = dir === 1 ? -1 : 1;
-          head.querySelectorAll(".th-sort").forEach((x) => { if (x !== btn) x.textContent = "⇅"; });
-          btn.textContent = dir === 1 ? "↑" : "↓";
+          head.querySelectorAll(".th-sort").forEach((x) => { if (x !== btn) x.firstChild.textContent = "⇅"; });
+          Array.from(head.cells).forEach((c) => { if (c !== th) c.removeAttribute("aria-sort"); });
+          btn.firstChild.textContent = dir === 1 ? "↑" : "↓";
+          th.setAttribute("aria-sort", dir === 1 ? "ascending" : "descending");
+          if (status) {
+            status.textContent = `${spalte ? `Nach „${spalte}“` : "Nach dieser Spalte"} ${dir === 1 ? "aufsteigend" : "absteigend"} sortiert`;
+          }
           const rows = Array.from(body.rows);
           const val = (r) => (r.cells[col] ? r.cells[col].textContent.trim() : "");
           const num = (v) => { const n = parseFloat(v.replace(/\./g, "").replace(",", ".")); return isNaN(n) ? null : n; };
@@ -826,34 +849,51 @@ window.MD = (function () {
      Spiel: Rundungen beim Zoomen ließen sonst am Ende einen Schatten stehen.
      Lange Wörter brechen nur, wenn die Tabelle dadurch in die Spalte passt: Rollt sie auch so seitwärts (viele Spalten),
      bleiben die Wörter ganz (.ganz) – sonst stünde „Strömungsrettungsausbildung“ in Stücken von fünf Buchstaben in einer
-     Tabelle, die ohnehin rollt. Neu gewählt wird, wenn sich die Breite des Rahmens ändert (nicht bei jeder Höhe). */
+     Tabelle, die ohnehin rollt. Neu gewählt wird, wenn sich die Breite des Rahmens ändert (nicht bei jeder Höhe).
+     Gemessen wird nur im ResizeObserver, der nach dem Layout meldet – beim ersten Zeichnen für jeden Rahmen –, und für
+     alle gemeldeten Rahmen auf einmal: erst lesen, dann schreiben. Vorher maß jede Tabelle gleich nach ihrem Umbau, und
+     jede Messung erzwang ein neues Layout des ganzen Artikels („Rechtesystem“ am Telefon gedrosselt: längste Aufgabe
+     rund 0,8 s; Audit B4). */
   const LANG_WORT = /[^\s\-‐–—/]{16,}/u;
-  function breiteWaehlen(box) {
+  const randVon = (box) => {
     const rand = box.parentElement;
-    if (!rand || !rand.classList.contains("tabelle-rand") || !box.querySelector(".lang-wort")) return;
-    const breite = String(box.clientWidth);
-    if (rand.dataset.breite === breite) return;
-    rand.dataset.breite = breite;
-    rand.classList.remove("ganz");
-    if (box.scrollWidth - box.clientWidth > 1) rand.classList.add("ganz");
-  }
+    return rand && rand.classList.contains("tabelle-rand") ? rand : null;
+  };
   function randSetzen(box) {
-    const rand = box.parentElement;
-    if (!rand || !rand.classList.contains("tabelle-rand")) return;
+    const rand = randVon(box);
+    if (!rand) return;
     rand.classList.toggle("mehr-links", box.scrollLeft > 1);
     rand.classList.toggle("mehr-rechts", box.scrollWidth - box.clientWidth - box.scrollLeft > 1);
   }
+  function randMessen(boxen) {
+    // 1. Lesen: Welche Rahmen mit langen Wörtern haben eine neue Breite?
+    const neu = boxen.map((box) => [box, randVon(box), String(box.clientWidth)])
+      .filter(([box, rand, breite]) => rand && rand.dataset.breite !== breite && box.querySelector(".lang-wort"));
+    // 2. Schreiben: Wörter umbrechen lassen, dann 3. einmal lesen, ob die Tabelle so passt, und 4. schreiben.
+    neu.forEach(([, rand, breite]) => { rand.dataset.breite = breite; rand.classList.remove("ganz"); });
+    neu.map(([box]) => box.scrollWidth - box.clientWidth > 1)
+      .forEach((rollt, i) => { if (rollt) neu[i][1].classList.add("ganz"); });
+    // 5. Randhinweis: alle Maße lesen, dann die Klassen setzen.
+    boxen.map((box) => [box, box.scrollLeft, box.scrollWidth - box.clientWidth])
+      .forEach(([box, links, rest]) => {
+        const rand = randVon(box);
+        if (!rand) return;
+        rand.classList.toggle("mehr-links", links > 1);
+        rand.classList.toggle("mehr-rechts", rest - links > 1);
+      });
+  }
   const randBeobachter = window.ResizeObserver
-    ? new ResizeObserver((eintraege) => eintraege.forEach((e) => {
-      const box = e.target.closest(".table-scroll") || e.target;
-      breiteWaehlen(box);
-      randSetzen(box);
-    })) : null;
-  function randhinweis(box) {
-    box.addEventListener("scroll", () => randSetzen(box), { passive: true });
-    if (randBeobachter) { randBeobachter.observe(box); if (box.firstElementChild) randBeobachter.observe(box.firstElementChild); }
-    if (box.isConnected) breiteWaehlen(box);
-    randSetzen(box);
+    ? new ResizeObserver((eintraege) => {
+      const boxen = new Set(eintraege.map((e) => e.target.closest(".table-scroll") || e.target));
+      randMessen([...boxen]);
+    }) : null;
+  function randhinweis(boxen) {
+    boxen.forEach((box) => {
+      box.addEventListener("scroll", () => randSetzen(box), { passive: true });
+      if (randBeobachter) { randBeobachter.observe(box); if (box.firstElementChild) randBeobachter.observe(box.firstElementChild); }
+    });
+    // Ohne ResizeObserver (sehr alte Browser) einmal gleich messen – auch dann gebündelt.
+    if (!randBeobachter) randMessen(boxen.filter((box) => box.isConnected));
   }
 
   function enhance(root, opts) {
@@ -902,33 +942,69 @@ window.MD = (function () {
     if (window.S && S.overlayVerlauf) verlauf = S.overlayVerlauf(() => { verlauf = null; close(); });
   }
 
-  /* Aktiven Abschnitt im Inhaltsverzeichnis mitführen. */
+  /* Aktiven Abschnitt im Inhaltsverzeichnis mitführen: der letzte Abschnitt, dessen Überschrift oben die Grenze erreicht
+     hat, sonst der erste. Die Grenze folgt dem Abstand, mit dem ein Sprung die Überschrift oben ablegt (scroll-margin-top,
+     app.css: Kopfleiste + 72 px = 124 px). Mit fest 120 px galt die eben angesprungene Überschrift noch nicht als erreicht,
+     markiert war der Abschnitt davor (Kleinigkeiten 02.11.2026). Ohne Kopfleiste (wenig Höhe) bleibt es bei 120.
+     Ein IntersectionObserver meldet, wenn eine Oberkante die Grenze überquert – nach dem Layout, ohne dass beim Öffnen und
+     bei jedem Rollen jede Überschrift gemessen wird (Audit B4: 209 ms beim Öffnen von „Rechtesystem“, Telefon gedrosselt).
+     Seine Fläche reicht von der Grenze weit nach unten: Unterhalb ganz drin (Anteil 1), über die Grenze ragend weniger,
+     darüber nichts – jeder Wechsel löst eine Meldung aus, auch ein Sprung über viele Abschnitte. */
   function tocScrollspy(root, tocEl) {
-    if (!root || !tocEl) return () => {};
+    if (!root || !tocEl || !window.IntersectionObserver) return () => {};
     const heads = Array.from(root.querySelectorAll("h1[id], h2[id], h3[id], h4[id], h5[id]"));
     if (!heads.length) return () => {};
     const links = new Map(Array.from(tocEl.querySelectorAll("a[href^='#']"))
       .map((a) => [entziffern(a.getAttribute("href").slice(1)), a]));
-    const onScroll = () => {
-      // Eine Überschrift in einem zugeklappten Akkordeon wird nicht gezeichnet; ihr Rechteck
-      // liegt bei 0 und galt damit immer als „gerade gelesen“.
-      const sichtbar = heads.filter((h) => h.getClientRects().length);
+    const erreicht = new Set();
+    // Eine Überschrift in einem zugeklappten Akkordeon wird nicht gezeichnet; ihr Rechteck liegt bei 0 und galt damit
+    // immer als „gerade gelesen“.
+    const versteckt = new Set();
+    let grenze = 0, beobachter = null;
+    // Im Rückruf des Beobachters ist der Stil frisch – das Lesen kostet dort nichts.
+    const grenzeLesen = () => Math.max(120, (parseFloat(getComputedStyle(heads[0]).scrollMarginTop) || 0) + 8);
+    const markieren = () => {
+      const sichtbar = heads.filter((h) => !versteckt.has(h));
       if (!sichtbar.length) return;
-      // Die Grenze folgt dem Abstand, mit dem ein Sprung die Überschrift oben ablegt (scroll-margin-top, app.css:
-      // Kopfleiste + 72 px = 124 px). Mit fest 120 px galt die eben angesprungene Überschrift noch nicht als erreicht,
-      // markiert war der Abschnitt davor (Kleinigkeiten 02.11.2026). Ohne Kopfleiste (wenig Höhe) bleibt es bei 120.
-      const grenze = Math.max(120, (parseFloat(getComputedStyle(sichtbar[0]).scrollMarginTop) || 0) + 8);
       let active = sichtbar[0];
       for (const h of sichtbar) {
-        if (h.getBoundingClientRect().top <= grenze) active = h; else break;
+        if (erreicht.has(h)) active = h; else break;
       }
       links.forEach((a) => a.classList.remove("active"));
       const hit = links.get(active.id);
       if (hit) hit.classList.add("active");
     };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
-    return () => window.removeEventListener("scroll", onScroll);
+    const melden = (eintraege) => {
+      const g = grenzeLesen();
+      if (g !== grenze) { beobachten(g); return; }
+      eintraege.forEach((e) => {
+        const r = e.boundingClientRect;
+        if (!r.width && !r.height) { versteckt.add(e.target); erreicht.delete(e.target); return; }
+        versteckt.delete(e.target);
+        if (r.top <= grenze) erreicht.add(e.target); else erreicht.delete(e.target);
+      });
+      markieren();
+    };
+    // Neu beobachten, wenn sich die Grenze ändert (Kopfleiste weg bei wenig Höhe); die erste Meldung bringt alle Lagen.
+    function beobachten(g) {
+      grenze = g;
+      if (beobachter) beobachter.disconnect();
+      beobachter = new IntersectionObserver(melden,
+        { rootMargin: `-${grenze}px 1000000px 1000000px 1000000px`, threshold: [0, 1] });
+      heads.forEach((h) => beobachter.observe(h));
+    }
+    const groesse = () => { const g = grenzeLesen(); if (g !== grenze) beobachten(g); };
+    // Eine aufgeklappte Überschrift über der Grenze wechselte von „nicht gezeichnet“ zu „nicht in der Fläche“ – das
+    // meldet der Beobachter nicht. Darum nach jedem Auf- und Zuklappen alle Lagen neu.
+    const geklappt = () => beobachten(grenze);
+    beobachten(120);
+    window.addEventListener("resize", groesse, { passive: true });
+    root.addEventListener("toggle", geklappt, true);
+    return () => {
+      beobachter.disconnect();
+      window.removeEventListener("resize", groesse);
+      root.removeEventListener("toggle", geklappt, true);
+    };
   }
 
   /* Beim Laden mit #anker: der Artikel steht erst nach dem Rendern, darum hier nachziehen. */
