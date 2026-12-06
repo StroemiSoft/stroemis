@@ -57,7 +57,9 @@ def test_b8_suche_und_liste():
     assert 'Ohne deinen Standort alphabetisch sortiert. <button type="button" class="lnk" id="al-standort">Standort verwenden</button>' in m
     # Liste als Knöpfe (Tastatur), Zahl als einzige Ansage, Leerzustand bei keinem Treffer.
     assert '<button type="button" class="album-wahl" data-id="${a.id}">' in m
-    assert '<p class="meta" id="al-zahl" role="status"></p>' in m and 'id="al-liste" aria-live="off"' in m
+    assert '<p class="meta" id="al-zahl" role="status"></p>' in m and '<ul class="album-list" id="al-liste"></ul>' in m
+    # Die Leiste ist seit Plan Phase 5b (F45) keine Live-Region mehr – „aria-live=off“ an der Liste ist entfallen.
+    assert 'aria-live="off"' not in m
     assert "<strong>Kein Album passt" in m
     # Zweiter Tipp auf „Alben“ schließt die Liste; mit freigegebenem Standort sortiert sie ohne Rückfrage.
     assert "if (state.liste && panel.classList.contains(\"open\")) closePanel();" in m
