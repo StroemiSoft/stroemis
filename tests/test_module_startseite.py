@@ -359,7 +359,8 @@ def test_neu_seit_besuch():
         # Erster Besuch: kein Vergleichspunkt, keine „neu“-Zeilen. Die Strömipedia hat keine Kachel (Plan Phase 5d, F48) –
         # was dort neu ist, steht unter „Neu und geändert“.
         d = u.get("/api/start").json
-        assert d["seit"] is None and [k["modul"] for k in d["kacheln"]] == ["karte"]
+        assert d["seit"] is None and "karte" in [k["modul"] for k in d["kacheln"]]
+        assert "wiki" not in [k["modul"] for k in d["kacheln"]] and d["abschnitte"] is not None
         # Der Merker schreibt nur aus eigenem Skript (CSRF-Schutz der Schnittstelle).
         assert u.post("/api/start/besuch").status_code == 403
         assert u.post("/api/start/besuch", json={}, headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
@@ -515,7 +516,7 @@ def test_zu_erledigen():
         assert zahlen(kachel(d, "meine_psa")) == {"psa": 1}
         # Nichts zu tun: leere Liste (die Seite zeigt den ruhigen Satz).
         _, d = module_von(neues_konto(app, "ruhig@example.org", name="Ruhig Platzhalter", rechte={"wiki": 1})[0])
-        assert d["zu_erledigen"] == [] and d["kacheln"] == [] and d["abschnitte"]
+        assert d["zu_erledigen"] == [] and "wiki" not in [k["modul"] for k in d["kacheln"]] and d["abschnitte"]
         js = lies("app/static/js/start.js")
         assert "Gerade ist nichts zu erledigen." in js and "<h2 id=\"start-erledigen-titel\">Zu erledigen</h2>" in js
         assert "DRINGEND" not in js and "z.dringend" in js

@@ -75,7 +75,8 @@ def test_statisch():
     # F10: kein ✏ und kein 🌐 mehr im Markup der Strömipedia.
     code = ohne_kommentare(wiki)
     assert "✏" not in code and "🌐" not in code
-    assert "feld.textContent = `${schreiber.name} bearbeitet`;" in wiki
+    # Seit Plan Phase 5d (F59) mit „du“, wenn die eigene Person auf einem anderen Gerät schreibt.
+    assert 'feld.textContent = schreiber.eigen ? "Du bearbeitest auf einem anderen Gerät" : `${schreiber.name} bearbeitet`;' in wiki
     assert '+ \'<span class="ed-schreiber-wort">bearbeitet</span>\';' in wiki
     assert '<span class="ed-schreiber-name">${esc(String(schreiber.name || "").trim().split(/\\s+/)[0])}</span>' in wiki
     assert "const GLOBUS = '<svg viewBox=\"0 0 16 16\" aria-hidden=\"true\" focusable=\"false\">" in wiki
