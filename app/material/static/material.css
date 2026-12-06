@@ -2675,13 +2675,14 @@ table.list.mat-artikel tr.mat-zweig-mehr > td { padding: 10px 8px 14px; }
 /* Plan Phase 5b (B7): frei stehende Links am Finger 44 px hoch – eine Regel für alle, die allein in ihrer Zeile, Zelle
    oder Liste stehen (nicht für Links mitten im Satz): die Ordner im Bestandsbaum (vorher 17 px bei rund 25 px Zeilenraster,
    Fehlgriffe zwischen Nachbarordnern), „Nr. …“ im Journal, Werte der Stammdaten („Gliederung“, „Gilt für“), die
-   Herstellerdokumente, das Produkt im Artikelkopf und „Alle n anzeigen →“. Echte Höhe statt unsichtbarer Vergrößerung:
+   Herstellerdokumente, das Produkt im Artikelkopf und „Alle n anzeigen →“ – kurze wie „Nr. 4“ auch 44 px breit (der Text
+   bleibt links). Echte Höhe statt unsichtbarer Vergrößerung:
    So überdeckt keine Trefferfläche ihren Nachbarn; die Zeilen werden dafür höher. Neue Listen mit frei stehenden Links
    nehmen ihren Selektor hier auf. */
 @media (pointer: coarse) {
   #mat-inhalt .mat-baum li { padding: 0; }
   #mat-inhalt :is(.mat-baum .mat-knoten-name, table.mat-diff td, dl.mat-daten > dd, ul.mat-doks > li, p.mat-alle,
-    p.mat-produktzeile) > a:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; }
+    p.mat-produktzeile) > a:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
 }
 
 /* Plan Phase 5b (B11, nebenbei): Bei großer Schrift (Text 200 % am Telefon) passte „Herstellerdokumente“ nicht in die

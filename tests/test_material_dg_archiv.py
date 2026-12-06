@@ -264,7 +264,8 @@ def test_oberflaeche_statisch():
     assert "k-anlegen" not in pruef and 'class="btn"' not in pruef
     # Neue Ansicht.
     assert "durchgaenge: durchgaengeArchiv," in js and 'durchgaenge: "pruefungen"' in js
-    assert '"durchgang", "durchgaenge", "katalog"' in js
+    # Die Leiste links steht seit Plan Phase 5b (B3) in der Route fest (routes.MIT_LEISTE), nicht mehr in material.js.
+    assert '"durchgang", "durchgaenge", "bestandsimport"' in lies("app/material/routes.py")
     teil = js[js.index("async function durchgaengeArchiv() {"):js.index("/* --- Bestand ---")]
     for stelle in ('seitenTitel("Abgeschlossene Prüfdurchgänge");', "abgeschlossen: \"1\"", 'p.set("jahr", String(jahr))',
                    'p.set("ordner", String(ordner))', 'p.set("q", q)', "history.state.durchgaenge", "history.replaceState(",

@@ -63,7 +63,7 @@ def test_statisch():
     assert regel.startswith("/* Plan Phase 5b (B7)") and "@media (pointer: coarse) {" in regel
     assert "  #mat-inhalt .mat-baum li { padding: 0; }" in regel
     assert ("  #mat-inhalt :is(.mat-baum .mat-knoten-name, table.mat-diff td, dl.mat-daten > dd, ul.mat-doks > li, p.mat-alle,\n"
-            "    p.mat-produktzeile) > a:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; }") in regel
+            "    p.mat-produktzeile) > a:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }") in regel
     assert '<p class="mat-alle"><a href="/materialablage/pruefungen">Alle ${d.faellig_gesamt} anzeigen →</a></p>' in js
     app_css = lies("app/static/css/app.css")
     assert "@media (pointer: coarse) { .fehler-weg > a { display: inline-flex; align-items: center; min-height: 44px; } }" in app_css
@@ -253,7 +253,7 @@ FLAECHEN = r"""((sel) => [...document.querySelectorAll(sel)].filter((a) => a.get
   let o = 0, n = 0;
   while (o < 60 && trifft(y - o - 1)) o++;
   while (n < 60 && trifft(y + n + 1)) n++;
-  return { text: a.textContent.trim().slice(0, 40), h: o + n + 1, oben: Math.round(y - o + scrollY), unten: Math.round(y + n + scrollY),
+  return { text: a.textContent.trim().slice(0, 40), h: o + n + 1, w: Math.round(r.width), oben: Math.round(y - o + scrollY), unten: Math.round(y + n + scrollY),
            mitte: trifft(y) };
 }))"""
 
@@ -275,7 +275,7 @@ def tippflaechen(u, ids):
             flaechen = s.js(f"({FLAECHEN})({json.dumps(sel)})")
             assert len(flaechen) >= mindestens, (pfad, flaechen)
             for f in flaechen:
-                assert f["mitte"] and f["h"] >= 44, (pfad, f)
+                assert f["mitte"] and f["h"] >= 44 and f["w"] >= 44, (pfad, f)
             # Keine Trefferfläche reicht in die des Nachbarn (Baum: untereinander).
             lagen = sorted((f["oben"], f["unten"], f["text"]) for f in flaechen)
             for a, b in zip(lagen, lagen[1:]):
