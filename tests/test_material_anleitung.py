@@ -236,8 +236,11 @@ def test_willkommen_genau_einmal_je_konto():
         assert seite.count('id="mat-willkommen"') == 1
         for teil in ('<h2 id="mat-willkommen-titel">Willkommen in der Materialablage</h2>',
                      f'<a class="btn" id="mat-willkommen-los" href="/stroemipedia/{p["wurzel"]["slug"]}" target="_blank" '
-                     'rel="noopener">Zur Anleitung</a>',
-                     '<button class="btn secondary" type="button" id="mat-willkommen-spaeter">Später</button>'):
+                     'rel="noopener">Anleitung lesen</a>',
+                     '<button class="btn secondary" type="button" id="mat-willkommen-spaeter">Später</button>',
+                     # Plan Phase 5d, F58: Platz für die Übung – material.js füllt Satz und Knopf, wenn sie angeboten wird.
+                     '<p id="mat-willkommen-uebung" hidden></p>',
+                     '<button class="btn" type="button" id="mat-willkommen-uebung-los" hidden>Übung starten</button>'):
             assert teil in seite, teil
         # Danach nie wieder – auch nicht in einer neuen Sitzung; andere Seiten zeigen es nie.
         assert willkommen(leser) == 0

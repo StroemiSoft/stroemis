@@ -1724,7 +1724,9 @@ def formular_info(pf, geltend=None):
 def pool(kategorie_id=None):
     """Für die Seite „Prüfformulare“ (nur Material-Verwaltung, Entscheidung O6): alle Kategorien in Baumreihenfolge – mit
     kategorie_id nur deren Teilbaum –, je Kategorie ihr Standard (eigener oder geerbt, S1) und die Formulare ihres Pools:
-    Titel, aktive und neueste Version, Versionen, Standard für, zugewiesen an, für wie viele Produkte es gilt."""
+    Titel, aktive und neueste Version, Versionen, Standard für, zugewiesen an, für wie viele Produkte es gilt. Je
+    Kategorie „standard_n“: für wie viele Produkte ihr eigener Standard gilt (ihre und die der Unterkategorien ohne eigenes
+    Formular und ohne eigenen Standard)."""
     kats = db.query("SELECT id, parent_id, name, demo FROM mat_category ORDER BY position, name COLLATE NOCASE, id")
     nach_id = {k["id"]: k for k in kats}
     kinder = {}
@@ -1748,8 +1750,11 @@ def pool(kategorie_id=None):
         else:
             zugewiesen.setdefault(z["formular_id"], []).append(_kurz(dict(z, id=z["pid"], category_id=z["pkat"])))
     wirksam = {}
-    for _v, pf, _k in _geltend().values():
+    ueber_standard = {}                            # Kategorie → Produkte, für die ihr Standard gilt (Plan Phase 5d, F16)
+    for _v, pf, std in _geltend().values():
         wirksam[pf] = wirksam.get(pf, 0) + 1
+        if std is not None:
+            ueber_standard[std] = ueber_standard.get(std, 0) + 1
     formulare = {}
     for r in db.query("SELECT * FROM mat_formular ORDER BY id"):
         formulare.setdefault(r["category_id"], []).append(r)
@@ -1791,6 +1796,7 @@ def pool(kategorie_id=None):
                     "geerbt_von": None} if aktiv else geerbt)
             out.append({"id": k["id"], "parent_id": k["parent_id"], "name": k["name"], "pfad": pfad(k["id"]),
                         "tiefe": tiefe, "demo": bool(k["demo"]), "standard": std,
+                        "standard_n": ueber_standard.get(k["id"], 0),
                         "formulare": [eintrag(r) for r in formulare.get(k["id"], [])]})
             baum(k["id"], tiefe + 1, dict(std, geerbt_von={"id": k["id"], "name": k["name"]}) if aktiv else geerbt)
 

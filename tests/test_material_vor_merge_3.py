@@ -89,7 +89,7 @@ def test_materialablage_statisch():
     seite = lies("app/material/templates/material/seite.html")
     # B-1: Brotkrumen nur noch über pfadHtml – keine Glieder mehr mit „ / “ aneinandergehängt.
     # Seit den Resten vor dem finalen Test (2) steht auch das erste Glied in einem .mat-pfad-glied (test_material_reste).
-    assert 'const html = glieder.filter(Boolean).map((g, i) => `<span class="mat-pfad-glied">${i ? "/ " : ""}${g}</span>`);' in js
+    assert 'return liste.map((g, i) => `<span class="mat-pfad-glied">${i ? "/ " : ""}${g}</span>`).join(" ") + zurueck;' in js        # Plan Phase 5d, F38: dazu „← Elternordner“
     for m in re.finditer(r'<div class="mat-pfad">(.*)', js):
         zeile = m.group(1)
         # Formularseite (Brotkrumen der Prüfformulare, 05.11.2026): poolPfad baut sie ebenso über pfadHtml.

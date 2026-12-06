@@ -66,30 +66,22 @@ def test_mangeltext_weiterlesen():
 
 
 def test_brotkrumen_eine_zeile():
-    """2: Jedes Glied in .mat-pfad-glied, ab vier Gliedern die Lücke „…“; am Telefon eine Zeile mit Kürzung."""
+    """2: Jedes Glied in .mat-pfad-glied. Am Telefon seit Plan Phase 5d (F38) statt des gekürzten Pfads mit Lücke „…“
+    nur „← Elternordner“ (das letzte verlinkte Glied) – die Lücke, ihr Knopf und ihre Regeln sind ausgebaut."""
     js, css = lies("app/material/static/material.js"), lies("app/material/static/material.css")
     pfad = _block(js, "  function pfadHtml(glieder) {")
-    assert 'const html = glieder.filter(Boolean).map((g, i) => `<span class="mat-pfad-glied">${i ? "/ " : ""}${g}</span>`);' in pfad
-    assert ('if (html.length > 3) html.splice(1, 0, \'<span class="mat-pfad-glied mat-pfad-luecke">/ <button type="button" '
-            'class="mat-pfad-mehr" aria-label="Ganzen Pfad zeigen">…</button></span>\');') in pfad
-    klick = js[js.index("  // „…“ in gekürzten Brotkrumen (pfadHtml)"):]
-    klick = klick[:klick.index("  });\n") + 6]
-    assert 'pfad.classList.add("offen");' in klick and 'pfad.querySelector(".mat-pfad-luecke ~ .mat-pfad-glied a")' in klick
-    # Am Rechner und über 600 px bleibt alles wie bisher: die Lücke gibt es dort nicht.
-    assert "\n.mat-pfad-luecke { display: none; }\n" in css
-    block = css[css.index("/* Brotkrumen am Telefon (Reste vor dem finalen Test, 2)"):]
-    block = block[:block.index("\n  }\n}\n")]
-    assert "@media (pointer: coarse) {\n  @container mat-seite (max-width: 600px) {" in block
-    for regel in (".mat-pfad:not(.offen) { flex-wrap: nowrap; }",
-                  ".mat-pfad:not(.offen) > .mat-pfad-glied { flex: 0 1 auto; min-width: calc(44px + 1em); }",
-                  ".mat-pfad:not(.offen) > .mat-pfad-glied:first-child { min-width: 44px; }",
-                  ".mat-pfad:not(.offen) > .mat-pfad-glied:not(:first-child, :last-child) { flex-shrink: 1000; }",
-                  ".mat-pfad:not(.offen) > .mat-pfad-glied:last-child:not(:nth-child(2)) { flex-shrink: 0; max-width: 50%; }",
-                  ".mat-pfad:not(.offen) > .mat-pfad-glied:first-child:nth-last-child(2) { flex-shrink: 0; max-width: calc(100% - 44px - 2em); }",
-                  "min-width: 44px; line-height: 44px; overflow: hidden;", "text-overflow: ellipsis;",
-                  ".mat-pfad:not(.offen) > .mat-pfad-luecke { display: inline-flex; }",
-                  ".mat-pfad:not(.offen) > .mat-pfad-luecke ~ .mat-pfad-glied:not(:last-child) { display: none; }",
-                  ".mat-pfad-mehr { min-width: 44px; min-height: 44px;"):
+    assert 'return liste.map((g, i) => `<span class="mat-pfad-glied">${i ? "/ " : ""}${g}</span>`).join(" ") + zurueck;' in pfad
+    assert "const eltern = [...liste].reverse().find((g) => /^<a\\s/.test(g));" in pfad
+    assert '<span class="mat-pfad-zurueck">${eltern.replace(/^(<a\\b[^>]*>)/, \'$1<span aria-hidden="true">← </span>\')}</span>' in pfad
+    for weg in ("mat-pfad-luecke", "mat-pfad-mehr", 'pfad.classList.add("offen")'):
+        assert weg not in js and weg not in css, weg
+    assert ".mat-pfad:not(.offen)" not in css
+    assert "\n.mat-pfad-zurueck { display: none; }\n" in css
+    block = css[css.index("/* Brotkrumen am Telefon (Plan Phase 5d, F38)"):]
+    block = block[:block.index("/* Zweite Nachbesserung")]
+    for regel in (".mat-pfad:has(> .mat-pfad-zurueck) > .mat-pfad-glied { display: none; }",
+                  ".mat-pfad > .mat-pfad-zurueck { display: block; flex: 1 1 auto; min-width: 0; }",
+                  "white-space: nowrap; text-overflow: ellipsis;", ".mat-pfad-zurueck > a { display: block; min-height: 44px; line-height: 44px; }"):
         assert regel in block, regel
     # Die Prüfseite (Vorlage) hat ihre zwei Glieder ebenfalls je in einem .mat-pfad-glied.
     pruefen = lies("app/material/templates/material/pruefen.html")

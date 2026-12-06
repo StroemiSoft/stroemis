@@ -612,8 +612,10 @@
         const f = z.formulare.find((x) => x.zuweisung.kategorien.includes(weg[i].id));
         if (f) std = { formular_id: f.pool, titel: f.titel, version: f.version, version_id: f.id, geerbt_von: i === weg.length - 1 ? null : weg[i] };
       }
+      // standard_n wie katalog.pool (Plan Phase 5d, F16): Produkte, für die der Standard genau dieser Kategorie gilt.
+      const standardN = z.produkte.filter((p) => { const g = geltend(z, p); return g && g.art === "standard" && g.von.id === k.id; }).length;
       return { id: k.id, parent_id: k.parent_id, name: k.name, pfad: weg.map((x) => x.name), tiefe: weg.length - 1, demo: false, standard: std,
-               formulare: z.formulare.filter((f) => f.heimat === k.id).map((f) => Object.assign(poolInfo(z, f), {
+               standard_n: standardN, formulare: z.formulare.filter((f) => f.heimat === k.id).map((f) => Object.assign(poolInfo(z, f), {
                  neueste_version: { id: f.id, version: f.version, entwurf: false }, link: f.id, versionen: 1 })) };
     }), formulare: z.formulare.length };
   }

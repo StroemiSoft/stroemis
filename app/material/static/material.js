@@ -131,6 +131,10 @@
      Bindestrich zu brechen („Art.-“ / „Nr. …“). Nur was breiter ist als eine ganze Zeile, bricht darin um. html: die
      Nummer schon maskiert, etwa mit markiertem Suchtext (suche.js); sonst wird nr maskiert. */
   const nummerHtml = (label, nr, html) => `<span class="mat-ganz">${label} ${html === undefined ? esc(nr) : html}</span>`;
+  /* Inventar- und Seriennummern brechen in Tabellen, Karten und Köpfen nicht am Bindestrich um („DEMO-FL-“ / „0032“; Plan
+     Phase 5d, F40; die Inventarnummer hat dafür .mat-inv). Nur ungewöhnlich lange (über 24 Zeichen) dürfen es – sonst
+     ragten sie aus ihrer Spalte. */
+  const nrHtml = (nr) => (String(nr || "").length <= 24 ? `<span class="mat-nr">${esc(nr)}</span>` : esc(nr));
   // Der Trennpunkt gehört zum Stück – sonst blieb er beim Umbruch allein am Zeilenende stehen (Meine PSA am Telefon).
   const artNrHtml = (nr, html) => (nr ? ` ${nummerHtml("· Art.-Nr.", nr, html)}` : "");
   // Die Artikelnummer allein, leise hinter dem Namen (Listen, Treffer, Meldungen): ebenfalls als ein Stück – „GS-S“
@@ -174,19 +178,46 @@
   window.MatAnleitung = { url: anleitungUrl, mehrDazu };
 
   /* Willkommen beim allerersten Besuch der Übersicht (seite.html setzt den Dialog nur dann in die Seite): mittig und
-     modal wie der Hinweis „Entwicklungsserver“ – Zurück schließt ihn, Esc und „Später“ auch, der Fokus steht auf „Zur
-     Anleitung“. Ist der Hinweis „Entwicklungsserver“ noch offen (erste Anmeldung auf dev), kommt das Willkommen erst
-     nach seinem „Verstanden“ – nie zwei Dialoge übereinander. */
+     modal wie der Hinweis „Entwicklungsserver“ – Zurück schließt ihn, Esc und „Später“ auch. Ist der Hinweis
+     „Entwicklungsserver“ noch offen (erste Anmeldung auf dev), kommt das Willkommen erst nach seinem „Verstanden“ – nie
+     zwei Dialoge übereinander.
+     Plan Phase 5d, F58: Wird die Übung angeboten, nimmt das Willkommen das Angebot auf – „Übung starten“ ist dann die
+     Hauptaktion (Fokus), „Anleitung lesen“ grau, und es folgt keine Übungskarte. Wer den Dialog anders schließt
+     („Später“, „Anleitung lesen“, Esc, Zurück), lehnt die Übung ab wie mit „Nicht jetzt“ – sie steht im Profil unter
+     „Einführungen“, das sagt der letzte Satz. Ohne Angebot bleibt „Anleitung lesen“ die Hauptaktion. */
   (function willkommen() {
     const dlg = document.getElementById("mat-willkommen");
     if (!dlg || typeof dlg.showModal !== "function") return;
     const los = $("#mat-willkommen-los", dlg);
+    const an = S.einfuehrung && S.einfuehrung.angebotUebernehmen ? S.einfuehrung.angebotUebernehmen() : null;
+    let erstes = los;
+    if (an) {
+      const satz = $("#mat-willkommen-uebung", dlg);
+      const uebung = $("#mat-willkommen-uebung-los", dlg);
+      satz.textContent = an.text;
+      satz.hidden = false;
+      uebung.textContent = an.knopf;
+      uebung.hidden = false;
+      los.className = "btn secondary";
+      $("#mat-willkommen-wieder", dlg).textContent = "Beides findest du jederzeit wieder: die Übung im Profil unter „Einführungen“, die Anleitung im „i“ an der Überschrift der Übersicht.";
+      let gestartet = false;
+      uebung.addEventListener("click", async () => {
+        uebung.disabled = true;
+        gestartet = true;
+        if (await an.starten()) return;
+        gestartet = false;
+        uebung.disabled = false;
+        S.fehlschlag(uebung, "Die Übung ließ sich gerade nicht starten. Versuch es gleich noch einmal.");
+      });
+      dlg.addEventListener("close", () => { if (!gestartet) an.ablehnen(); });
+      erstes = uebung;
+    }
     $("#mat-willkommen-spaeter", dlg).addEventListener("click", () => dlg.close());
     los.addEventListener("click", () => dlg.close());     // der Link öffnet die Anleitung im neuen Tab
     const zeigen = () => {
       dlg.showModal();
       S.dialogVerlauf(dlg);
-      los.focus();
+      erstes.focus();
     };
     const dev = document.getElementById("dev-hinweis");
     if (dev && dev.open) dev.addEventListener("close", zeigen, { once: true });
@@ -685,16 +716,20 @@
   const pfadKnoten = (name) => `<span class="mat-pfadknoten" title="${esc(OHNE_FREIGABE)}">${esc(name)}</span>`;
   // Ein Glied eines Pfads ({id, name}): verlinkt – oder grau, wenn es nur ein Pfad-Knoten ist.
   const pfadGlied = (o) => (offenbar(o.id) ? `<a href="/materialablage/ordner/${o.id}">${esc(o.name)}</a>` : pfadKnoten(o.name));
-  /* Brotkrumen (.mat-pfad) aus fertigen Gliedern (HTML): Der Schrägstrich hängt am folgenden Glied – am Telefon blieb er
-     sonst allein am Ende der Zeile stehen, und das letzte Glied („Gurte“) stand mit seiner Wortbreite allein darunter
-     (Browserprüfung vor dem Merge, B-1; material.css). Auch das erste Glied steht in einem .mat-pfad-glied: Am Telefon
-     bleiben die Brotkrumen eine Zeile, ein langes Glied endet mit „…“ (Reste vor dem finalen Test, 2). Ab vier Gliedern
-     stehen dort nur das erste und das letzte, dazwischen der Knopf „…“ (.mat-pfad-luecke) – er zeigt den ganzen Pfad. */
+  /* Brotkrumen (.mat-pfad) aus fertigen Gliedern (HTML): Der Schrägstrich hängt am folgenden Glied – sonst blieb er
+     allein am Ende der Zeile stehen, und das letzte Glied („Gurte“) stand mit seiner Wortbreite allein darunter
+     (Browserprüfung vor dem Merge, B-1; material.css). Am Telefon (Inhalt bis 600 px) steht statt des Pfads nur
+     „← Elternordner“: das letzte verlinkte Glied – der Ordner über dem Ordner, der Ordner des Artikels, der Artikel der
+     Prüfung (Plan Phase 5d, F38; vorher ein bis zur Unkenntlichkeit gekürzter Pfad „DEMO-Kreisver… / … / …“ mit einem
+     Knopf „…“ für den ganzen). Den ganzen Weg zeigt dort die Leiste hinter „☰“. Ohne verlinktes Glied bleibt der Pfad. */
   function pfadHtml(glieder) {
-    const html = glieder.filter(Boolean).map((g, i) => `<span class="mat-pfad-glied">${i ? "/ " : ""}${g}</span>`);
-    if (html.length > 3) html.splice(1, 0, '<span class="mat-pfad-glied mat-pfad-luecke">/ <button type="button" class="mat-pfad-mehr" aria-label="Ganzen Pfad zeigen">…</button></span>');
-    return html.join(" ");
+    const liste = glieder.filter(Boolean);
+    const eltern = [...liste].reverse().find((g) => /^<a\s/.test(g));
+    const zurueck = eltern ? `<span class="mat-pfad-zurueck">${eltern.replace(/^(<a\b[^>]*>)/, '$1<span aria-hidden="true">← </span>')}</span>` : "";
+    return liste.map((g, i) => `<span class="mat-pfad-glied">${i ? "/ " : ""}${g}</span>`).join(" ") + zurueck;
   }
+  // Seiten unter der Übersicht ohne eigenen Reiter (Lebensdauer, Meine PSA): Brotkrume „Übersicht / …“ (Plan Phase 5d, F54).
+  const uebersichtPfad = (name) => pfadHtml(['<a href="/materialablage">Übersicht</a>', `<span>${esc(name)}</span>`]);
   /* Brotkrumen der Prüfformulare (Wunsch vom 05.11.2026): „Prüfformulare / Kategorie / Unterkategorie“, jedes Glied führt
      zu den Formularen dieser Ebene – statt „Katalog / Prüfformulare“. Auf der Seite selbst ist das letzte Glied die
      gewählte Ebene (ohne Link); auf einer Formularseite (alleVerlinkt) ist auch die Heimat ein Link. */
@@ -727,12 +762,14 @@
   /* --- Gerüst -------------------------------------------------------------------------------- */
   /* Die Prüfformulare haben seit dem 05.11.2026 einen eigenen Reiter (nur die Material-Verwaltung, seite.html): Er ist
      auf der Seite „Prüfformulare“ und auf den Formularseiten markiert; ohne ihn (wer die Seite nicht sieht, liest
-     Formulare nur über Produkt und Kategorie) markiert die Formularseite „Katalog“. */
+     Formulare nur über Produkt und Kategorie) markiert die Formularseite „Katalog“. Lebensdauer und Meine PSA markieren
+     keinen Reiter – sie stehen unter der Übersicht, das sagt ihre Brotkrume „Übersicht / …“ (Plan Phase 5d, F54; vorher
+     war bei der Lebensdauer „Übersicht“ markiert, als wäre man dort). */
   const NAV = { dashboard: "dashboard", pruefungen: "pruefungen", bestand: "bestand", ordner: "bestand", artikel: "bestand",
                 artikel_neu: "bestand", katalog: "katalog", produkt: "katalog", formular: DARF.katalog ? "formulare" : "katalog",
                 formulare: "formulare", meldungen: "katalog", suche: "",
                 pruefung: "pruefungen", pruefung_neu: "pruefungen", durchgang: "pruefungen", durchgaenge: "pruefungen",
-                bestandsimport: "bestand", bericht: "bestand", antraege: "bestand", lebensdauer: "dashboard" };
+                bestandsimport: "bestand", bericht: "bestand", antraege: "bestand", lebensdauer: "", meine_psa: "" };
   $$(".mat-nav a").forEach((a) => a.classList.toggle("aktiv", a.dataset.nav === NAV[ANSICHT]));
   if (ANSICHT === "suche" && DATEN.q) $(".mat-suche input").value = DATEN.q;
   // Ohne Freigabe im Bestand (Mitglied ohne Freigabe, Prüfer ohne Prüffreigabe) fallen nur „Prüfungen“ und „Bestand“ weg. Die
@@ -875,22 +912,74 @@
       .replace('<details class="menue mat-menue">', '<details class="menue mat-menue mat-kopf-mehr">')
       .replace('aria-haspopup="menu">', 'aria-haspopup="menu" aria-label="Mehr: weitere Aktionen dieser Seite">'));
   }
+  /* „Sortieren nach“ über einer Tabelle (Plan Phase 5d, F35): Wo Spaltenköpfe sortieren, bietet die Auswahl nur noch, was
+     keinen eigenen Kopf hat – die zusammengelegten Angaben der engen Tabelle (Kategorie, Seriennummer, Ablage …) –, dazu
+     die Vorgabe und die gewählte Spalte; vorher standen am Rechner zwei Wege für dieselbe Sortierung nebeneinander. Gibt
+     es keine solche Angabe, fehlt die Auswahl. Über den Karten (ohne Tabellenkopf) bleibt alles. Gerechnet wird nach
+     jedem Zeichnen und wenn sich die Breite des Inhalts ändert (die Köpfe hängen an Container-Abfragen); neu gebaut nur,
+     wenn sich die Köpfe geändert haben. */
+  function sortwahlAbgleichen() {
+    $$(".mat-kartenkopf select[data-sortwahl]", inhalt).forEach((sel) => {
+      const tabelle = sel.closest(".mat-kartenkopf").nextElementSibling;
+      const mitKopf = tabelle && tabelle.matches("table")
+        ? $$("thead button.mat-sort", tabelle).filter((b) => b.getClientRects().length).map((b) => b.dataset.feld) : [];
+      const stand = mitKopf.join(" ");
+      if (sel.dataset.alle !== undefined && sel.dataset.stand === stand) return;
+      if (sel.dataset.alle === undefined) sel.dataset.alle = sel.innerHTML;
+      sel.dataset.stand = stand;
+      const vorlage = document.createElement("template");
+      vorlage.innerHTML = `<select>${sel.dataset.alle}</select>`;
+      const alle = [...vorlage.content.firstChild.options];
+      const frei = alle.filter((o) => o.value && !mitKopf.includes(o.value));
+      const wert = sel.value;
+      sel.replaceChildren(...alle.filter((o) => !o.value || o.defaultSelected || frei.includes(o)));
+      sel.value = wert;                   // eingefügte Optionen setzen die Wahl sonst auf die letzte
+      sel.closest(".mat-sortwahl").hidden = !frei.length;
+    });
+  }
+  /* Platzhalter, die nicht ins Feld passen (Plan Phase 5d, Befund 1; am 04.12.2026 entschieden: kürzerer Platzhalter bei
+     schmalem Feld): Ein Feld mit data-kurz hat kürzere Fassungen (mit „|“ getrennt, die längere zuerst); es zeigt die
+     längste, die in seine Breite passt – gemessen in der Schrift des Felds, sobald es sichtbar wird und wenn sich seine
+     Breite ändert (auch im Dialog, wenn die Produktwahl aufklappt). Vorher brach z. B. „Formular, Kategorie oder Produkt
+     suchen“ am Telefon nach „Produkt“ ab; im Katalog wechselte er fest bei 640 px. Den vollen Text tragen title bzw.
+     aria-label, wo es sie gibt. */
+  const messer = document.createElement("canvas").getContext("2d");
+  function platzhalterAnpassen(f) {
+    if (!f.isConnected || !f.getClientRects().length) return;
+    if (f.dataset.lang === undefined) f.dataset.lang = f.placeholder;
+    const st = getComputedStyle(f);
+    messer.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+    const platz = f.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight);
+    const fassungen = [f.dataset.lang, ...f.dataset.kurz.split("|")];
+    const text = fassungen.find((t) => messer.measureText(t).width <= platz) || fassungen[fassungen.length - 1];
+    if (f.placeholder !== text) f.placeholder = text;
+  }
+  const kurzGesehen = new WeakSet();
+  const kurzBeobachter = window.ResizeObserver ? new ResizeObserver((liste) => liste.forEach((e) => platzhalterAnpassen(e.target))) : null;
+  function platzhalterSuchen() {
+    $$("input[data-kurz]").forEach((f) => {
+      if (kurzGesehen.has(f)) return;
+      kurzGesehen.add(f);
+      if (kurzBeobachter) kurzBeobachter.observe(f); else platzhalterAnpassen(f);
+    });
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => $$("input[data-kurz]").forEach(platzhalterAnpassen));
+  if (dlgEl) new MutationObserver(platzhalterSuchen).observe(dlgEl, { childList: true, subtree: true });
   let kopfGeplant = false;
   new MutationObserver(() => {
     if (kopfGeplant) return;
     kopfGeplant = true;
-    requestAnimationFrame(() => { kopfGeplant = false; kopfMehr(); });
+    requestAnimationFrame(() => { kopfGeplant = false; kopfMehr(); sortwahlAbgleichen(); platzhalterSuchen(); });
   }).observe(inhalt, { childList: true, subtree: true });
+  if (window.ResizeObserver) {
+    let inhaltBreite = -1;
+    new ResizeObserver(() => {
+      if (inhalt.clientWidth === inhaltBreite) return;
+      inhaltBreite = inhalt.clientWidth;
+      sortwahlAbgleichen();
+    }).observe(inhalt);
+  }
 
-  // „…“ in gekürzten Brotkrumen (pfadHtml): den ganzen Pfad zeigen, der Fokus geht auf das erste Glied, das dazukam.
-  inhalt.addEventListener("click", (e) => {
-    const k = e.target.closest(".mat-pfad-mehr");
-    if (!k || !inhalt.contains(k)) return;
-    const pfad = k.closest(".mat-pfad");
-    pfad.classList.add("offen");
-    const ziel = pfad.querySelector(".mat-pfad-luecke ~ .mat-pfad-glied a");
-    if (ziel) ziel.focus();
-  });
   // „Sortieren nach“ über den Karten (kartenKopf): dieselbe Aktion wie ein Klick auf den Spaltenkopf.
   inhalt.addEventListener("change", (e) => {
     const s = e.target.closest("select[data-sortwahl]");
@@ -1012,8 +1101,8 @@
   const sucheZeileOben = $("#mat-suchzeile");
   /* Ein Wortlaut in Suchzeile und Navigation (Gerätetest T2: „Artikel: Inv.-, …“ in der Zeile, „Nummer suchen“ am
      Rechner – wer das Tablet drehte, wusste nicht, ob beide dasselbe tun): Platzhalter, Name und title stehen seitdem in
-     seite.html und wandern mit dem Feld; der Platzhalter ist die kürzeste Fassung, die überall passt (219 px am
-     360-px-Telefon, 205 px im Feld der Navigation). */
+     seite.html und wandern mit dem Feld; der Platzhalter passt ab dem 360-px-Telefon (219 px), am zugeklappten Fold
+     (344 px) steht die kürzere Fassung aus data-kurz (platzhalterAnpassen, Plan Phase 5d). */
   function sucheInZeile() { return Boolean(sucheForm && sucheForm.closest(".mat-suchzeile")); }
   // el nach ziel umhängen (vorn oder hinten), ohne den Fokus zu verlieren – auch nicht aus dem Suchfeld.
   function umhaengen(el, ziel, vorn) {
@@ -1036,6 +1125,10 @@
     else umhaengen(zeile, matNav, false);
     return zeile;
   }
+  /* Seiten ohne Nummernsuche (Produkt, Prüfformular, Produktmeldungen) und die Prüfung (dort bleibt die Suche hinter der
+     Lupe) bekommen dieselbe Zeile mit „☰“ allein (Plan Phase 5d, F21): „☰“ steht so auf jeder Seite links unter den
+     Reitern – vorher dort allein in einer Zeile über ihnen. Ohne Feld klebt die Zeile nicht (.ohne-feld, material.css);
+     ohne Leiste und ohne Feld bleibt sie verborgen. */
   function leisteKnopfSetzen() {
     if (!matNav) return;
     const schmal = alsSchublade();
@@ -1043,8 +1136,10 @@
     const zeile = !schmal ? null : eigene || sucheZeileOben;
     if (leiste) umhaengen(leisteAuf, zeile || matNav, true);
     if (sucheZeileOben) {
-      umhaengen(sucheForm, zeile || matNav, false);
-      sucheZeileOben.hidden = !zeile;
+      if (ANSICHT !== "pruefung") umhaengen(sucheForm, zeile || matNav, false);
+      const mitFeld = Boolean(sucheForm && sucheZeileOben.contains(sucheForm));
+      sucheZeileOben.hidden = !zeile || (!mitFeld && !leisteDa());
+      sucheZeileOben.classList.toggle("ohne-feld", !mitFeld);
     }
     navAnordnen();                     // ohne Knopf und Feld hat die Navigation mehr Platz
   }
@@ -1165,7 +1260,7 @@
     // Zurück schließt die offene Schublade („☰ Ordner“, Filter, Katalog „☰“) wie Esc (UI/UX vor dem Merge, A1).
     S.klassenVerlauf(leiste, "open", () => leisteZu(true), alsSchublade);
   }
-  if (sucheZeileOben) leisteKnopfSetzen();           // gleich in die Suchzeile (Telefon, Tablet; nicht Katalog/Prüfung)
+  if (sucheZeileOben) leisteKnopfSetzen();           // gleich in die Suchzeile (Telefon, Tablet; nicht Katalog/Prüfformulare)
 
   /* Kein Netz oder Serverfehler (Status 0 oder ab 500; UI/UX vor dem Merge, B12): Die Überschrift der Ansicht bleibt
      stehen (schon gezeichnet, sonst ihr Name wie im Seitentitel), darunter EIN Kasten mit dem Satz und „Neu laden“ –
@@ -1470,13 +1565,22 @@
       api(`${API}/freigaben/meine`).catch(() => null), baustein("MatFreigaben")]);
     const z = d.zaehlung;
     /* Plan Phase 2, F5 (04.12.2026): Nur Status mit Artikeln sind Kacheln; die Nullen stehen in jeder Breite als eine
-       ruhige Zeile darunter („0 Artikel: gesperrt · Lebensdauer erreicht“; ohne Bestand keine) – ohne Links, die
-       führten nur zu leeren Listen. Vorher waren sie eigene Kacheln (am Telefon je eine Zeile) hinten im Raster.
+       ruhige Zeile darunter (seit Plan Phase 5d ein Satz: „Nichts gesperrt oder am Ende der Lebensdauer.“; ohne Bestand
+       keine) – ohne Links, die führten nur zu leeren Listen. Vorher waren sie eigene Kacheln (am Telefon je eine Zeile)
+       hinten im Raster.
        data-n (Zahl der Kacheln samt „Artikel im Bestand“) wählt das Raster, damit die Reihen aufgehen (material.css). */
     const kachel = ([s, titel]) => `<a class="mat-kachel s-${s}" href="/materialablage/pruefungen?status=${s}#zu-pruefen"><strong>${z[s]}</strong><span>${esc(titel)}</span></a>`;
     const kacheln = [["ueberfaellig", "überfällig"], ["neu", "neu (Eingangs\u00adprüfung)"], ["bald_faellig", `bald fällig (${d.schwelle_tage} Tage)`],
       ["gesperrt", "gesperrt"], ["lebensdauer", "Lebensdauer erreicht"], ["einsatzbereit", "einsatzbereit"]];
     const mitZahl = kacheln.filter(([s]) => z[s]), nullen = kacheln.filter(([s]) => !z[s]);
+    /* Die Nullen als Satz (Plan Phase 5d, F56): „Nichts überfällig, neu, bald fällig oder gesperrt.“ – vorher „0 Artikel:
+       überfällig · neu (Eingangsprüfung) · …“, das sich las wie eine Liste von Zuständen dieser 0 Artikel. */
+    const NULL_WORT = { ueberfaellig: "überfällig", neu: "neu", bald_faellig: "bald fällig", gesperrt: "gesperrt",
+                        lebensdauer: "am Ende der Lebensdauer", einsatzbereit: "einsatzbereit" };
+    const nullSatz = (liste) => {
+      const w = liste.map((x) => NULL_WORT[x]);
+      return `Nichts ${w.length > 1 ? `${w.slice(0, -1).join(", ")} oder ${w[w.length - 1]}` : w[0]}.`;
+    };
     /* Am Telefon (Kachelrahmen schmaler als 570 px; Plan Phase 5c, F4) statt der Kacheln eine kompakte Liste „Zahl + Wort“
        mit denselben Links, nur Status mit Artikeln, das Dringende zuerst und der Bestand zuletzt – vorher standen sieben
        Kacheln (≈ 380 px, „Artikel im Bestand“ über die volle Breite) vor „Als Nächstes zu prüfen“. Welche von beiden zu
@@ -1493,7 +1597,7 @@
       </div>
       <ul class="mat-statuszeilen">${zeilen.map(([s, titel]) => `<li><a class="s-${s}" href="/materialablage/pruefungen?status=${s}#zu-pruefen"><strong>${z[s]}</strong> <span>${esc(titel)}</span></a></li>`).join("")}
         <li class="gesamt"><strong>${d.bestand}</strong> <span>Artikel im Bestand</span></li></ul>
-      ${nullen.length && d.bestand ? `<p class="mat-nullzeile">0 Artikel: ${nullen.map(([, titel]) => esc(titel)).join(" · ")}</p>` : ""}</div>
+      ${nullen.length && d.bestand ? `<p class="mat-nullzeile">${esc(nullSatz(nullen.map(([s]) => s)))}</p>` : ""}</div>
       <div id="mat-runden"></div>
       <div class="mat-nebeneinander"><section class="section"><h2>Als Nächstes zu prüfen</h2>
         ${d.naechste.length ? artikelTabelle(d.naechste, { pfad: true }) + (d.faellig_gesamt > d.naechste.length ? `<p class="mat-alle"><a href="/materialablage/pruefungen">Alle ${d.faellig_gesamt} anzeigen →</a></p>` : "")
@@ -1934,14 +2038,21 @@
      bei Mehrfachauswahl das Kästchen für alle. In der engen Tabelle steht nur „Sortieren nach“ (für die Spalten ohne
      eigenen Kopf, F6), breiter ist sie unsichtbar (material.css). */
   // vorn: ein Knopf vor „alle auswählen“ und „Sortieren nach“ – „Filter (n)“ auf „Prüfungen“ (Plan Phase 4, F18).
-  function kartenKopf(felder, sort, auswahl, vorn) {
+  /* vorgabe (Plan Phase 5d, F35): wonach die Liste ohne gewählte Sortierung steht – vorher hieß das nur „Vorgabe“. Ein
+     Feld aus felder („inventar“, „hersteller“), wenn die Liste ohne Wahl genau danach aufsteigend steht: Dann steht es
+     gewählt da (die Richtung erscheint, wie bisher, erst nach einer Wahl). Sonst ein Wort für den ersten Eintrag
+     („Dringlichkeit“). */
+  function kartenKopf(felder, sort, auswahl, vorn, vorgabe) {
     if (!sort && !auswahl) return "";
+    const vorgabeFeld = felder.some(([, f]) => f === vorgabe) ? vorgabe : "";
+    const feld = (sort && sort.feld) || vorgabeFeld;
     const richtung = sort && sort.feld ? `<button type="button" class="btn secondary small mat-sortrichtung" data-act="sortieren" data-feld="${esc(sort.feld)}"
       aria-label="Reihenfolge umkehren">${sort.richtung === "ab" ? "▼ absteigend" : "▲ aufsteigend"}</button>` : "";
+    const erste = vorgabeFeld ? "" : `<option value="">${esc(vorgabe)}</option>`;
     return `<div class="mat-kartenkopf">${vorn || ""}
       ${auswahl ? '<label class="mat-wahl-feld mat-alle-feld"><input type="checkbox" class="mat-alle" aria-label="alle auswählen"><span>alle auswählen</span></label>' : ""}
       ${sort ? `<div class="mat-sortwahl"><span class="mat-sortwahl-feld"><label for="mat-sortwahl">Sortieren nach</label>
-        <select id="mat-sortwahl" data-sortwahl><option value="">Vorgabe</option>${felder.map(([t, f]) => `<option value="${f}" ${sort.feld === f ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></span>${richtung}</div>` : ""}
+        <select id="mat-sortwahl" data-sortwahl>${erste}${felder.map(([t, f]) => `<option value="${f}" ${feld === f ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></span>${richtung}</div>` : ""}
     </div>`;
   }
   const ARTIKEL_SORT = [["Inventar-Nr.", "inventar"], ["Hersteller", "hersteller"], ["Produkt", "produkt"], ["Seriennummer", "serie"],
@@ -1968,7 +2079,7 @@
     const s = opts.sort || null;
     const gesperrte = opts.auswahl && liste.some((a) => a.lock_state !== "frei");
     const kat = Boolean(opts.kategorie);
-    return `${kartenKopf(kat ? ARTIKEL_SORT_KAT : ARTIKEL_SORT, s, opts.auswahl, opts.kopfVorn)}<table class="list mat-tabelle mat-karten mat-artikel${kat ? " mat-mit-kategorie" : ""}">
+    return `${kartenKopf(kat ? ARTIKEL_SORT_KAT : ARTIKEL_SORT, s, opts.auswahl, opts.kopfVorn, opts.sortVorgabe)}<table class="list mat-tabelle mat-karten mat-artikel${kat ? " mat-mit-kategorie" : ""}">
       <thead><tr>${opts.auswahl ? '<th scope="col" class="mat-wahlspalte"><label class="mat-wahl-feld"><input type="checkbox" id="mat-alle" class="mat-alle" aria-label="alle auswählen"></label></th>' : ""}
         ${kat ? sortKopf("Kategorie", "kategorie", s, { klasse: "mat-schmal-weg mat-kategorie" }) : ""}${sortKopf("Inventar-Nr.", "inventar", s, { nach: kopfZusatz("Seriennummer", "schmal") })}${sortKopf("Hersteller", "hersteller", s, { klasse: "mat-schmal-weg", vor: kat ? kopfZusatz("Kategorie", "kat") : "" })}${sortKopf("Produkt", "produkt", s, { vor: `${kat ? kopfZusatz("Kategorie", "schmal") : ""}${kopfZusatz("Hersteller", "schmal")}`, nach: opts.person ? kopfZusatz("Person", "eng") : "" })}${sortKopf("Serien\u00adnummer", "serie", s, { klasse: "mat-schmal-weg" })}
         ${opts.person ? '<th scope="col" class="mat-eng-weg">Person</th>' : ""}${opts.pfad ? '<th scope="col">Ablage</th>' : ""}${sortKopf("Nächste Prüfung", "faellig", s, { klasse: "mat-schmal-weg" })}${sortKopf("Lebens\u00addauer", "lebensdauer", s, { klasse: "mat-schmal-weg mat-ld-spalte" })}${sortKopf("Status", "status", s, { nach: kopfZusatz("Nächste Prüfung", "schmal") + kopfZusatz("Lebensdauer", "ld") })}${opts.pruefen ? '<th scope="col"></th>' : ""}</tr></thead>
@@ -1988,16 +2099,25 @@
         ${opts.auswahl ? `<td class="mat-wahlspalte mat-k-wahl">${wahlFeld(a)}</td>` : ""}
         ${kat ? `<td data-l="Kategorie" class="mat-schmal-weg mat-kategorie">${a.kategorie ? esc(a.kategorie.name) : ""}</td>` : ""}
         <td data-l="Inventar-Nr." class="mat-k-titel"><a class="mat-inv" href="/materialablage/artikel/${a.id}"><strong>${esc(a.inventory_no)}</strong></a>
-          <div class="mat-schmal-zusatz small muted">SN ${esc(a.serial_no)}${a.serial_generated ? " (System)" : ""}</div></td>
+          <div class="mat-schmal-zusatz small muted">SN&nbsp;${nrHtml(a.serial_no)}${a.serial_generated ? " (System)" : ""}</div></td>
         <td data-l="Hersteller" class="mat-schmal-weg">${kat && a.kategorie ? `<div class="mat-kat-zusatz small muted">${esc(a.kategorie.name)}</div>` : ""}${esc(a.manufacturer || "")}</td>
         <td data-l="Produkt" class="mat-k-ohne">${kat && a.kategorie ? `<div class="mat-schmal-zusatz small muted">${esc(a.kategorie.name)}</div>` : ""}${a.manufacturer ? `<div class="mat-schmal-zusatz small muted">${esc(a.manufacturer)}</div>` : ""}${produktZelle(a)}${opts.person && a.zugeordnet_name ? `<div class="mat-eng-zusatz small muted">${esc(a.zugeordnet_name)}</div>` : ""}</td>
-        <td data-l="Seriennummer" class="mat-schmal-weg">${esc(a.serial_no)}${a.serial_generated ? ' <span class="muted" title="vom System vergeben">(System)</span>' : ""}</td>
+        <td data-l="Seriennummer" class="mat-schmal-weg">${nrHtml(a.serial_no)}${a.serial_generated ? ' <span class="muted" title="vom System vergeben">(System)</span>' : ""}</td>
         ${opts.person ? `<td data-l="Person" class="mat-eng-weg mat-k-halb">${a.zugeordnet_name ? person(a.zugeordnet_name) : ""}</td>` : ""}
         ${opts.pfad ? `<td data-l="Ablage">${esc(a.pfad || "")}</td>` : ""}
         <td data-l="Nächste Prüfung" class="mat-schmal-weg">${naechste(a) && a.status !== "neu" ? esc(naechste(a)) : `<span class="muted">${esc(naechste(a) || "–")}</span>`}</td>
         <td data-l="Lebensdauer" class="mat-schmal-weg mat-ld-spalte mat-be-zahl">${ldProz(a)}</td>
-        <td data-l="Status" class="mat-k-marke">${statusMarke(a.status)}${empfohlenMarke(a.aussonderung_empfohlen)}${a.rueckruf ? ` <span class="mat-rr-marke" title="Rückruf: ${esc(a.rueckruf)}">Rückruf</span>` : ""}${mangelMarke(a.mangel)}${a.entwurf ? `<div class="small muted">in Prüfung bei ${esc(a.entwurf.pruefer || "?")}</div>` : ""}${naechste(a) ? `<div class="mat-schmal-zusatz small${a.status === "neu" ? " muted" : ""}">${a.status === "neu" ? "" : "fällig "}${esc(naechste(a))}</div>` : ""}${a.lebensdauer_proz !== null && a.lebensdauer_proz !== undefined ? `<div class="mat-ld-zusatz small">Lebensdauer ${a.lebensdauer_proz} %</div>` : ""}</td>
+        <td data-l="Status" class="mat-k-marke">${statusMarke(a.status)}${empfohlenMarke(a.aussonderung_empfohlen)}${a.rueckruf ? ` <span class="mat-rr-marke" title="Rückruf: ${esc(a.rueckruf)}">Rückruf</span>` : ""}${mangelMarke(a.mangel)}${a.entwurf ? reserviertHtml(a, opts) : ""}${naechste(a) ? `<div class="mat-schmal-zusatz small${a.status === "neu" ? " muted" : ""}">${a.status === "neu" ? "" : "fällig "}${esc(naechste(a))}</div>` : ""}${a.lebensdauer_proz !== null && a.lebensdauer_proz !== undefined ? `<div class="mat-ld-zusatz small">Lebensdauer ${a.lebensdauer_proz} %</div>` : ""}</td>
         ${opts.pruefen ? `<td class="tabelle-aktionen">${pruefKnopf(a)}</td>` : ""}</tr>`).join("");
+  }
+  /* Reserviert durch eine offene Prüfung: „in Prüfung bei …“. Die eigene heißt „in Prüfung bei dir – weiter“ und führt in
+     die offene Prüfung (Plan Phase 5d, F34) – in Listen mit Spalte „Prüfen“ steht dort schon „Weiter prüfen“, dann nur
+     der Text. */
+  function reserviertHtml(a, opts) {
+    const eigen = a.entwurf.pruefer_id && a.entwurf.pruefer_id === DARF.uid;
+    if (!eigen) return `<div class="small muted">in Prüfung bei ${esc(a.entwurf.pruefer || "?")}</div>`;
+    return opts.pruefen || !a.entwurf.id ? '<div class="small muted">in Prüfung bei dir</div>'
+      : `<div class="small mat-weiter"><a href="/materialablage/pruefung/${a.entwurf.id}">in Prüfung bei dir – weiter</a></div>`;
   }
   // So viele Spalten hat die Artikelliste mit diesen opts (Überschriften und „weitere anzeigen“ über die ganze Breite).
   const artikelSpalten = (opts) => 7 + [opts.auswahl, opts.kategorie, opts.person, opts.pfad, opts.pruefen].filter(Boolean).length;
@@ -2086,7 +2206,7 @@
         <div class="c-tabs mat-filter" role="group" aria-label="Status" id="pr-filter">${FILTER.map(([f, t]) => `<button type="button" data-act="filter" data-f="${f}" class="${f === filter ? "sel" : ""}" aria-pressed="${f === filter}">${esc(t)}</button>`).join("")}</div></div>`;
       $("#pr-liste").innerHTML = `${ordnerZeile}${personZeile}
         ${d.artikel.length ? `${filterHtml}${artikelTabelle(d.artikel, { pfad: true, pruefen: d.artikel.some((a) => a.darf && a.darf.pruefen), sort,
-            kopfVorn: filterKnopf })}` : `<div class="mat-filterklappe-kopf">${filterKnopf}</div>${filterHtml}${leer("Keine Artikel in dieser Auswahl.")}`}
+            sortVorgabe: "Dringlichkeit", kopfVorn: filterKnopf })}` : `<div class="mat-filterklappe-kopf">${filterKnopf}</div>${filterHtml}${leer("Keine Artikel in dieser Auswahl.")}`}
         ${seitenleiste(d.gesamt, seite, 50)}`;
     }
     async function offene() {
@@ -2110,16 +2230,25 @@
         href: `/materialablage/durchgaenge${DATEN.ordner ? `?ordner=${Number(DATEN.ordner)}` : ""}` }] });
     /* Warum hier (noch) nicht geprüft werden kann – nur für wen es etwas zu tun gibt (UI/UX vor dem Merge, B9; wie die
        Artikelseite): Prüfer mit Häkchen oder Urkundennummer bekommen den fehlenden Schritt; wer Ordner verwaltet
-       (Materialwart, Material-Verwaltung), den Weg zu den Prüffreigaben; wer nur liest, nichts. */
-    const prueferHinweisSeite = () => (DARF.pruefen ? ""
+       (Materialwart, Material-Verwaltung), den Weg zu den Prüffreigaben; wer nur liest, nichts. Den Weg als Link „Freigaben
+       vergeben“ (Plan Phase 5d, F32 – vorher der Satz „… unter Ordner → Bearbeiten → Freigaben“): Er öffnet den obersten
+       Ordner, den das Konto verwaltet, gleich im Reiter „Freigaben“ mit der Rolle „Prüfer“; ohne Baum der Bestand. */
+    const freigabenZiel = (liste) => {
+      const index = {};
+      (liste || []).forEach((o) => { index[o.id] = o; });
+      const oben = (liste || []).find((o) => !o.nur_pfad && !o.system_kind && verwaltet(o) && !verwaltet(index[o.parent_id]));
+      return oben ? `/materialablage/ordner/${oben.id}?freigaben=pruefer` : "/materialablage/bestand";
+    };
+    const prueferHinweisSeite = (ziel) => (DARF.pruefen ? ""
       : DARF.qualifiziert || DARF.pruefer_haekchen ? `<p class="notice">${pruefHinweis()}</p>`
-        : DARF.verwalten ? '<p class="help">Prüffreigaben für deine Ordner vergibst du unter Ordner → Bearbeiten → Freigaben.</p>' : "");
+        : DARF.verwalten ? `<p class="help mat-freigaben-weg"><a href="${esc(ziel)}">Freigaben vergeben</a> – wer in deinen Ordnern prüfen darf.</p>` : "");
     async function zeichnen() {
       seitenTitel("Prüfungen");
+      const ziel = !DARF.pruefen && DARF.verwalten ? freigabenZiel(await ordnerBaum().catch(() => null)) : "";
       inhalt.innerHTML = `<div class="page-head"><h1>Prüfungen${anleitungKopf("pruefungen")}</h1>
           <div class="btn-row"><a class="btn secondary" href="/materialablage/pruefen" title="Ist ein Protokoll oder Lebenslauf (PDF) unverändert?">Echtheit prüfen</a>
             ${rundenMenue()}</div></div>
-        ${prueferHinweisSeite()}
+        ${prueferHinweisSeite(ziel)}
         <p class="help mat-laedt" id="pr-laedt">Wird geladen …</p>
         <div id="pr-teile" hidden><div id="pr-runden"></div><div id="pr-offen"></div>
         <section class="section" id="zu-pruefen"><h2 id="pr-zu-titel" tabindex="-1">Zu prüfen<span id="pr-zu-info"></span></h2><div id="pr-liste"></div></section></div>`;
@@ -2536,9 +2665,6 @@
   // Im Telefon passte der volle Platzhalter nicht ins Feld (abgeschnitten) – dort ein kürzerer, der volle als Beschriftung.
   const KAT_SUCHE = "Produkte suchen: Hersteller, Modell, Bemerkung, Artikelnummer, Norm";
   // Welcher Platzhalter passt, entscheidet die Fensterbreite – auch nach dem Drehen des Geräts, nicht nur beim Zeichnen.
-  const KAT_SCHMAL = matchMedia("(max-width: 640px)");
-  const katPlatzhalter = () => (KAT_SCHMAL.matches ? "Hersteller, Modell, Art.-Nr., Norm" : KAT_SUCHE);
-  KAT_SCHMAL.addEventListener("change", () => { const feld = document.getElementById("kat-q"); if (feld) feld.placeholder = katPlatzhalter(); });
   const TASTATUR_ADRESSE = 'inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"';
 
   /* Hinweise, die nur im title stehen, sieht ohne Maus niemand. Dort zeigt ein Tipp auf ein nicht bedienbares Element
@@ -2874,9 +3000,9 @@
         .concat(!ausgesondertHier && (d.zahlen.ausgesondert || filter === "ausgesondert") ? ["ausgesondert"] : [])
         .concat(d.empfohlen || filter === EMPFOHLEN ? [EMPFOHLEN] : [])
         .concat(d.lebensende_12 || filter === LEBENSENDE_12 ? [LEBENSENDE_12] : []);
-      const filterMenue = `<div class="mat-filtergruppe" role="group" aria-labelledby="mat-fg-status"><h3 id="mat-fg-status">Status</h3>
+      const filterMenue = `<div class="mat-filtergruppe" role="group" aria-labelledby="mat-fg-status"><p class="mat-filtergruppe-titel" id="mat-fg-status">Status</p>
           <ul class="mat-filterliste">${statusListe.map((st) => wahlKnopf("filter", "data-f", st, st === filter, st ? esc(statusName(st)) : "alle", statusZahl(st))).join("")}</ul></div>
-        ${kats.length ? `<div class="mat-filtergruppe" role="group" aria-labelledby="mat-fg-kat"><h3 id="mat-fg-kat">Kategorie</h3>
+        ${kats.length ? `<div class="mat-filtergruppe" role="group" aria-labelledby="mat-fg-kat"><p class="mat-filtergruppe-titel" id="mat-fg-kat">Kategorie</p>
           <ul class="mat-filterliste">${wahlKnopf("kategorie", "data-k", "", !kategorie, "alle", kats.reduce((n, k) => n + k.n, 0))}${kats.map((k) => wahlKnopf("kategorie", "data-k", String(k.id), String(k.id) === kategorie, esc(katText(k)), k.n, k.pfad)).join("")}</ul></div>` : ""}
         ${personWahl ? `<div class="mat-filtergruppe mat-filter-person">${personWahl}</div>` : ""}`;
       const personName = person && personen ? ((personen.find((p) => String(p.id) === person) || {}).name || "") : "";
@@ -2893,7 +3019,7 @@
         filterBox.hidden = !zeigeFilter;
         $("#mat-filter-inhalt", filterBox).innerHTML = zeigeFilter ? filterMenue : "";
       }
-      tabelle = { auswahl: darfPflegen, pruefen: pruefbar, person: darf.grund, sort, kategorie: true, gruppen: d.gruppen,
+      tabelle = { auswahl: darfPflegen, pruefen: pruefbar, person: darf.grund, sort, sortVorgabe: "inventar", kategorie: true, gruppen: d.gruppen,
                   proGruppe: d.pro_gruppe };
       const systemText = d.system_kind === "gesperrt"
         ? "Hierher verschiebt eine Sperre die Artikel der Gliederung. Zurück in ihren Herkunftsordner bringt sie nur eine Freiprüfung."
@@ -3248,9 +3374,9 @@
       ${v.gliederungen.map((x) => vorschauZeile(x, `${esc(x.name)}${demoMarke(x.demo)}`)).join("")}
       ${v.gliederungen.length > 1 ? vorschauZeile(v.gesamt, "gesamt", "mat-ld-gesamt") : ""}</tbody></table></div>` : leer("Noch keine Gliederung angelegt."));
     function zeichnen() {
-      inhalt.innerHTML = `<div class="mat-ld-seite"><div class="page-head"><h1>Lebensdauer nach Nutzung${anleitungKopf("lebensdauer", "Wie die Lebensdauer aus der Nutzung seit jeder Prüfung gerechnet wird, erklärt die Anleitung in der Strömipedia.")}</h1>
+      inhalt.innerHTML = `<div class="mat-ld-seite"><div class="mat-pfad">${uebersichtPfad("Lebensdauer")}</div><div class="page-head"><h1>Lebensdauer nach Nutzung${anleitungKopf("lebensdauer", "Wie die Lebensdauer aus der Nutzung seit jeder Prüfung gerechnet wird, erklärt die Anleitung in der Strömipedia.")}</h1>
           ${d.darf_aendern ? '<div class="btn-row"><button class="btn" type="button" data-act="neu-berechnen">Lebensdauer neu berechnen</button></div>' : ""}</div>
-        <p class="help">Jede Prüfung nennt die Nutzung seit der letzten Prüfung. Jeder Zeitraum verbraucht Tage ÷ (Jahre der Klasse × 365,25); der Rest wird mit der zuletzt angegebenen Nutzung fortgeschrieben. Maßgeblich ist das frühere Datum aus Nutzung und Herstellerangabe – ein von Hand vorgezogenes Lebensende geht vor. Zeit ohne Angabe rechnet mit der Startklasse des Ordners, ohne Startklasse mit der Vorgabe 3–5x jährlich.</p>
+        <p class="help">Jede Prüfung nennt, wie oft der Artikel seit der letzten Prüfung genutzt wurde. Jede Nutzungsklasse hat eine eigene Lebensdauer (Wertetabelle unten) – je häufiger die Nutzung, desto schneller ist sie verbraucht.${infoKnopf("Rechenweg", "Jeder Zeitraum zwischen zwei Prüfungen verbraucht Tage ÷ (Jahre der Klasse × 365,25) der Lebensdauer – ein Jahr in einer Klasse mit 5 Jahren also ein Fünftel. Die Summe ab der Herstellung ist der Verbrauch." + mehrDazu("lebensdauer"))} Seit der letzten Prüfung rechnet strömis.de mit der zuletzt angegebenen Nutzung weiter. Es gilt das frühere Datum aus Nutzung und Herstellerangabe; ein von Hand vorgezogenes Lebensende geht vor. Zeit ohne Angabe zählt mit der Startklasse des Ordners, ohne Startklasse mit der Vorgabe 3–5x jährlich.</p>
         <section class="section"><div class="abschnittskopf"><h2>Wertetabelle</h2>${d.darf_aendern ? '<button class="btn secondary small" type="button" data-act="tabelle">Wertetabelle ändern</button>' : ""}</div>
           <table class="list mat-tabelle mat-karten mat-ld-klassen"><thead><tr><th scope="col">Nutzung seit der letzten Prüfung</th><th scope="col" class="mat-be-zahl">Lebensdauer</th><th scope="col" class="mat-be-zahl">Verbrauch je Jahr</th><th scope="col">im Prüfformular</th></tr></thead><tbody>
             ${d.klassen.map((k) => `<tr><td data-l="Nutzung" class="mat-k-titel">${esc(k.label)}</td><td data-l="Lebensdauer" class="mat-be-zahl">${plural(k.jahre, "Jahr", "Jahre")}</td><td data-l="Verbrauch je Jahr" class="mat-be-zahl">${jeJahr(k.jahre)}</td><td data-l="im Prüfformular">${k.aktiv ? "wählbar" : '<span class="muted">nicht wählbar</span>'}</td></tr>`).join("")}</tbody></table>
@@ -3549,12 +3675,12 @@
       ${a.status === "neu" ? '<p class="mat-banner s-neu">NEU – die Eingangsprüfung steht aus. Bis dahin nicht einsetzen.</p>' : ""}
       ${rueckrufBanner(a)}
       <div class="mat-pfad">${bc}</div>
-      <div class="mat-artikelkopf">
+      <div class="mat-artikelkopf mat-kopf-artikel">
         ${p.bild ? bildLink(p.bild, p.original, `Produktbild ${produktName(p)}`, null, `<img class="mat-produktbild" src="${esc(p.bild_mittel || p.bild)}" alt="Produktbild ${esc(produktName(p))}">`) : '<div class="mat-produktbild leer" aria-hidden="true">kein Produktbild</div>'}
         <div class="mat-artikeltitel">
           <h1><span class="mat-inv">${esc(a.inventory_no)}</span> ${verloren ? '<span class="mat-status s-gesperrt gross">verloren</span>' : statusMarke(a.status, true)}${anleitungKopf("artikel")}</h1>
           <p class="mat-produktzeile"><a href="/materialablage/katalog/produkt/${p.id}">${nameHtml(p)}</a>${zusatzHtml(p)}${artNrHtml(p.article_no)}</p>
-          <p>Seriennummer <strong>${esc(a.serial_no)}</strong>${a.serial_generated ? ' <span class="badge grey">vom System vergeben</span><span class="help mat-sn-hinweis">Der Hersteller vergibt keine Seriennummer – diese Nummer bitte dauerhaft am Artikel anbringen.</span>' : ""}</p>
+          <p>Seriennummer <strong>${nrHtml(a.serial_no)}</strong>${a.serial_generated ? ' <span class="badge grey">vom System vergeben</span><span class="help mat-sn-hinweis">Der Hersteller vergibt keine Seriennummer – diese Nummer bitte dauerhaft am Artikel anbringen.</span>' : ""}</p>
           ${aus || darf.pruefen ? "" : DARF.qualifiziert || DARF.pruefer_haekchen ? `<p class="notice small">${pruefHinweis(a)}</p>` : ""}
           ${schonGemeldet ? `<p class="help mat-schon-gemeldet" id="mat-schon-gemeldet">Du hast am ${esc(S.fmtDate(a.mangel_eigen_offen))} schon gemeldet – ein Prüfer sieht es sich an.${darf.verwalten ? "" : " Ergänzungen bitte direkt an den Materialwart."}</p>` : ""}
           ${aussondernNein ? `<p class="help mat-aussondern-hilfe" id="mat-aussondern-hilfe">${esc(aussondernNein)}</p>` : ""}
@@ -3563,7 +3689,7 @@
             ${darfMelden && !pruefKnopf ? `<button class="btn secondary small" type="button"${schonGemeldet ? ' disabled aria-describedby="mat-schon-gemeldet"' : ' data-act="mangel"'}>Mangel melden</button>` : ""}
             ${aussonderKnopf ? `<button class="btn secondary small" type="button"${aussondernNein ? ' disabled aria-describedby="mat-aussondern-hilfe"' : ' data-act="aussondern"'}>Aussondern</button>` : ""}</div>
           ${a.entwurf ? `<p class="small">In Prüfung bei <strong>${person(a.entwurf.pruefer)}</strong> seit ${esc(fmtZeit(a.entwurf.seit))}
-            ${fremderEntwurf ? ` <span class="mat-nowrap">· <a href="/materialablage/pruefung/${a.entwurf.id}">ansehen</a></span>` : ""}
+            ${fremderEntwurf ? ` <span class="mat-nowrap">· <a class="lnk" href="/materialablage/pruefung/${a.entwurf.id}">ansehen</a></span>` : ""}
             ${fremderEntwurf && darf.verwalten ? ' <span class="mat-nowrap">· <button class="lnk" type="button" data-act="freigeben">Reservierung aufheben</button></span>' : ""}</p>` : ""}
           ${a.durchgang ? `<p class="small">Steht im Prüfdurchgang ${a.durchgang.sichtbar ? `<a href="/materialablage/durchgang/${a.durchgang.id}">${esc(a.durchgang.titel)}</a>` : `„${esc(a.durchgang.titel)}“`}.</p>` : ""}
           <div class="btn-row">${darfDirekt ? '<button class="btn secondary small" data-act="bearbeiten">Bearbeiten</button>' : ""}${artikelMehr(a, [
@@ -3941,7 +4067,7 @@
     const mitProdukt = !gesperrt && !!a.produkt_aenderbar;
     const produktFeldHtml = mitProdukt ? `<div class="mat-ad-produkt"><label for="ad-q">Produkt</label>
         <div id="ad-produkt" class="mat-gewaehlt">${produktGewaehltHtml(a.produkt)}${a.entwurf ? "" : ' <button class="lnk" type="button" id="ad-anders">anderes Produkt</button>'}</div>
-        ${a.entwurf ? "" : `<div class="mat-produktwahl" id="ad-wahl" hidden><input type="search" id="ad-q" placeholder="Hersteller, Modell, Bemerkung, Artikelnummer …" autocomplete="off" ${TASTATUR_SUCHE}>
+        ${a.entwurf ? "" : `<div class="mat-produktwahl" id="ad-wahl" hidden><input type="search" id="ad-q" placeholder="Hersteller, Modell, Bemerkung, Artikelnummer …" data-kurz="Hersteller, Modell, Bemerkung …|Hersteller, Modell, Art.-Nr. …" autocomplete="off" ${TASTATUR_SUCHE}>
           <div id="ad-treffer" class="mat-treffer"></div></div>`}
         <div class="help" id="ad-produkt-hilfe">${a.entwurf ? esc(PRODUKT_ENTWURF) : "Bis zur ersten Prüfung änderbar – danach per Änderungsantrag."}</div>
         <p class="error" id="ad-produkt-fehler" hidden></p>
@@ -4114,7 +4240,7 @@
       <p class="help">${a.stammdaten_fest ? "Seit der ersten Prüfung stehen die Stammdaten fest. " : "Der Artikel ist noch nicht geprüft – seine Stammdaten ändert der Materialwart. "}Ändere, was nicht stimmt – ein Materialwart des Ordners bestätigt oder lehnt ab, du bekommst Bescheid.${a.stammdaten_fest ? " Festgeschriebene Protokolle behalten die alten Angaben." : ""}</p>
       ${mitProdukt ? `<div class="mat-ad-produkt"><label for="aa-q">Produkt</label>
         <div id="aa-produkt" class="mat-gewaehlt">${produktGewaehltHtml(a.produkt)} <button class="lnk" type="button" id="aa-anders">anderes Produkt</button></div>
-        <div class="mat-produktwahl" id="aa-wahl" hidden><input type="search" id="aa-q" placeholder="Hersteller, Modell, Bemerkung, Artikelnummer …" autocomplete="off" ${TASTATUR_SUCHE}>
+        <div class="mat-produktwahl" id="aa-wahl" hidden><input type="search" id="aa-q" placeholder="Hersteller, Modell, Bemerkung, Artikelnummer …" data-kurz="Hersteller, Modell, Bemerkung …|Hersteller, Modell, Art.-Nr. …" autocomplete="off" ${TASTATUR_SUCHE}>
           <div id="aa-treffer" class="mat-treffer"></div></div>
         <p class="error" id="aa-produkt-fehler" hidden></p>
         <div class="notice small" id="aa-folgen" hidden></div></div>`
@@ -4224,13 +4350,13 @@
     inhalt.innerHTML = `<div class="page-head"><h1>Artikel anlegen${infoKnopf("Artikel anlegen", "Neu angelegte Artikel stehen auf <strong>neu</strong>, bis ein Prüfer die Eingangsprüfung gemacht hat – erst sie gibt sie frei und setzt die erste Fälligkeit." + mehrDazu("artikel_neu"))}</h1></div>
       <div class="mat-formular">
         <label for="an-q">Produkt aus dem Katalog</label>
-        <div class="mat-produktwahl"><input type="search" id="an-q" placeholder="Hersteller, Modell, Bemerkung, Artikelnummer …" autocomplete="off" ${TASTATUR_SUCHE}>
+        <div class="mat-produktwahl"><input type="search" id="an-q" placeholder="Hersteller, Modell, Bemerkung, Artikelnummer …" data-kurz="Hersteller, Modell, Bemerkung …|Hersteller, Modell, Art.-Nr. …" autocomplete="off" ${TASTATUR_SUCHE}>
           <div id="an-treffer" class="mat-treffer"></div></div>
         <div id="an-produkt" class="mat-gewaehlt" hidden></div>
         <p class="help">Fehlt das Produkt im Katalog? <button type="button" class="lnk" data-act="melden">Fehlendes Produkt melden</button>
           – die Material-Verwaltung nimmt es auf, du bekommst Bescheid.</p>
         <label for="an-ordner">Ordner</label><select id="an-ordner">${wahl.html}</select>
-        <label for="an-sn">Seriennummer des Herstellers${infoKnopf("Seriennummer des Herstellers", "Ohne Herstellernummer vergibt das System eine eindeutige (STR-…), die dann am Artikel angebracht wird. Die Inventarnummer vergibt immer das System." + mehrDazu("nummern"))}</label><input type="text" id="an-sn" maxlength="80" placeholder="leer lassen, wenn der Hersteller keine vergibt" ${TASTATUR_NUMMER}>
+        <label for="an-sn">Seriennummer des Herstellers${infoKnopf("Seriennummer des Herstellers", "Ohne Herstellernummer vergibt das System eine eindeutige (STR-…), die dann am Artikel angebracht wird. Die Inventarnummer vergibt immer das System." + mehrDazu("nummern"))}</label><input type="text" id="an-sn" maxlength="80" placeholder="leer lassen, wenn der Hersteller keine vergibt" data-kurz="leer lassen, wenn keine vergeben" ${TASTATUR_NUMMER}>
         <div class="field-row"><div><label for="an-herst">Herstellung (Monat)</label>${datumFeld("an-herst", "", "monat")}</div>
           <div><label for="an-kauf">Kauf (Monat)</label>${datumFeld("an-kauf", "", "monat")}</div></div>
         <div class="field-row"><div><label for="an-erst">Erstgebrauch (Monat)</label>${datumFeld("an-erst", "", "monat")}</div>
@@ -4437,7 +4563,7 @@
       if (meinLauf !== lauf) return;
       const s = sort;
       const ziel = $("#kat-liste");
-      ziel.innerHTML = d.produkte.length ? `${kartenKopf(KATALOG_SORT, s)}<table class="list mat-tabelle mat-karten mat-katalogliste"><thead><tr>${sortKopf("Hersteller", "hersteller", s, { klasse: "mat-schmal-weg" })}${sortKopf("Produkt", "produkt", s, { vor: kopfZusatz("Hersteller", "schmal"), nach: kopfZusatz("Kategorie", "eng") })}${sortKopf("Kategorie", "kategorie", s, { klasse: "mat-eng-weg" })}${sortKopf("Materialart", "materialart", s)}${sortKopf("Intervall", "intervall", s)}${sortKopf("Lebensdauer", "lebensdauer", s)}${sortKopf("Bestand", "bestand", s)}</tr></thead>
+      ziel.innerHTML = d.produkte.length ? `${kartenKopf(KATALOG_SORT, s, false, "", "hersteller")}<table class="list mat-tabelle mat-karten mat-katalogliste"><thead><tr>${sortKopf("Hersteller", "hersteller", s, { klasse: "mat-schmal-weg" })}${sortKopf("Produkt", "produkt", s, { vor: kopfZusatz("Hersteller", "schmal"), nach: kopfZusatz("Kategorie", "eng") })}${sortKopf("Kategorie", "kategorie", s, { klasse: "mat-eng-weg" })}${sortKopf("Materialart", "materialart", s)}${sortKopf("Intervall", "intervall", s)}${sortKopf("Lebensdauer", "lebensdauer", s)}${sortKopf("Bestand", "bestand", s)}</tr></thead>
         <tbody>${d.produkte.map(produktZeile).join("")}</tbody></table><p class="help mat-endlos" id="kat-mehr"></p>`
         : leer(q || kategorie ? "Kein Produkt in dieser Auswahl." : "Der Katalog ist noch leer.");
       const such = $(".mat-suchzeile");
@@ -4529,7 +4655,7 @@
         ? ` · <a href="/materialablage/katalog/formulare?kategorie=${k.id}">Prüfformulare (${k.formulare || 0})</a>` : ""}`;
       // Suchzeile ganz oben über der Überschrift wie auf den übrigen Seiten des Moduls (Wunsch vom 04.11.2026; vorher unter
       // Kopf und Kategorie über der Liste).
-      inhalt.innerHTML = `<div class="mat-suchzeile mat-suchzeile-kopf"><input type="search" id="kat-q" placeholder="${katPlatzhalter()}"
+      inhalt.innerHTML = `<div class="mat-suchzeile mat-suchzeile-kopf"><input type="search" id="kat-q" placeholder="${KAT_SUCHE}" data-kurz="Hersteller, Modell, Art.-Nr., Norm|Hersteller, Modell, Art.-Nr."
           aria-label="${KAT_SUCHE}" title="${KAT_SUCHE}" value="${esc(q)}" autocomplete="off" ${TASTATUR_SUCHE}></div>
         <div class="page-head"><h1>Katalog${anleitungKopf("katalog")}</h1>
           <div class="btn-row">${DARF.katalog ? '<button class="btn secondary" data-act="kat-neu"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Kategorie<span class="k-anlegen"> anlegen</span></span></button><button class="btn secondary" data-act="produkt-neu"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Produkt<span class="k-anlegen"> anlegen</span></span></button>' : ""}
@@ -6751,6 +6877,12 @@
     let q = "";
     const alle = d.kategorien.reduce((n, k) => n + k.formulare.length, 0);
     const kurz = (name) => name.split(" / ").pop();
+    /* Plan Phase 5d, F16/F36: Der Standard einer Kategorie steht nur noch in der Zeile seines Formulars („Standard für alle
+       Produkte der Kategorie ohne eigenes Formular (n)“) – vorher stand sein Titel zweimal (im Kopf und als Zeile) und
+       darunter „gilt für kein Produkt“, was sich las, als gelte er für nichts. Im Kopf steht der Standard nur, wenn er
+       nicht aus der Liste darunter kommt: geerbt, aus dem Pool einer Oberkategorie oder keiner. „gilt für n Produkte“
+       steht nur noch bei Formularen, die Produkten zugewiesen sind. */
+    const eigenerStandard = (k) => Boolean(k.standard && !k.standard.geerbt_von && k.formulare.some((x) => x.id === k.standard.formular_id));
     const standardHtml = (k) => (!k.standard ? '<span class="muted">kein Standard</span>'
       : `Standard: <a href="/materialablage/katalog/formular/${k.standard.version_id}">„${esc(k.standard.titel || "ohne Titel")}“</a> · Version ${k.standard.version}${k.standard.geerbt_von ? ` <span class="muted">– geerbt von „${esc(k.standard.geerbt_von.name)}“</span>` : ""}`);
     const statusHtml = (x) => {
@@ -6760,17 +6892,16 @@
     };
     const giltHtml = (x, k) => {
       const teile = [];
-      if (x.standard_fuer.length) {
-        teile.push(x.standard_fuer.length === 1 && x.standard_fuer[0].id === k.id ? "Standard"
-          : `Standard für ${x.standard_fuer.map((s) => `„${esc(kurz(s.name))}“`).join(", ")}`);
-      }
+      const hier = x.standard_fuer.some((s) => s.id === k.id);
+      if (hier) teile.push(`Standard für alle Produkte der Kategorie ohne eigenes Formular (${k.standard_n || 0})`);
+      const andere = x.standard_fuer.filter((s) => s.id !== k.id);
+      if (andere.length) teile.push(`Standard für ${andere.map((s) => `„${esc(kurz(s.name))}“`).join(", ")}`);
       if (x.zugewiesen.length) {
         teile.push(x.zugewiesen.length <= 3 ? `zugewiesen: ${x.zugewiesen.map((p) => `<a class="mat-produktname" href="/materialablage/katalog/produkt/${p.id}">${nameHtml(p)}</a>${zusatzHtml(p)}`).join(", ")}`
           : `${plural(x.zugewiesen.length, "Produkt", "Produkten")} zugewiesen`);
       }
-      const gilt = x.wirksam_n && x.link ? `<details class="mat-wirksam" data-version="${x.link}"><summary>gilt für ${plural(x.wirksam_n, "Produkt", "Produkte")}</summary><div class="mat-wirksam-liste"></div></details>`
-        : '<div class="muted">gilt für kein Produkt</div>';
-      return `${teile.length ? `<div>${teile.join(" · ")}</div>` : ""}${gilt}`;
+      const gilt = x.zugewiesen.length && x.wirksam_n && x.link ? `<details class="mat-wirksam" data-version="${x.link}"><summary>gilt für ${plural(x.wirksam_n, "Produkt", "Produkte")}</summary><div class="mat-wirksam-liste"></div></details>` : "";
+      return `${teile.map((t) => `<div>${t}</div>`).join("")}${gilt}${teile.length ? "" : '<div class="muted">nicht zugewiesen</div>'}`;
     };
     const zeile = (x, k) => `<li class="mat-pool-zeile" data-such="${esc([x.titel, x.herkunft, ...x.standard_fuer.map((s) => s.name),
       ...x.zugewiesen.map((p) => `${produktName(p)} ${p.article_no || ""}`)].join(" ").toLowerCase())}">
@@ -6783,10 +6914,10 @@
           aktivieren: x.neueste_version ? ` data-id="${x.id}" data-version="${x.neueste_version.id}" aria-label="${esc(`„${x.titel || "ohne Titel"}“ Version ${x.neueste_version.version} aktivieren`)}"` : " hidden" })}</div></li>`;
     const gruppe = (k) => `<section class="mat-pool-gruppe" data-such="${esc(k.pfad.join(" ").toLowerCase())}">
         <div class="mat-pool-kopf"><h2><a href="/materialablage/katalog?kategorie=${k.id}">${k.pfad.map(esc).join(" › ")}</a> ${demoMarke(k.demo)}</h2>
-          <p class="small mat-pool-standard">${standardHtml(k)}</p></div>
+          ${eigenerStandard(k) ? "" : `<p class="small mat-pool-standard">${standardHtml(k)}</p>`}</div>
         ${k.formulare.length ? `<ul class="mat-pool-liste">${k.formulare.map((x) => zeile(x, k)).join("")}</ul>` : ""}</section>`;
     const pfadNur = kategorie && d.kategorien.length ? d.kategorien[0].pfad.join(" › ") : "";
-    inhalt.innerHTML = `<div class="mat-suchzeile mat-suchzeile-kopf mat-pool-suche"><input type="search" id="pool-q" placeholder="Formular, Kategorie oder Produkt suchen" aria-label="Prüfformulare durchsuchen: Titel, Kategorie oder Produkt" autocomplete="off" ${TASTATUR_SUCHE}></div>
+    inhalt.innerHTML = `<div class="mat-suchzeile mat-suchzeile-kopf mat-pool-suche"><input type="search" id="pool-q" placeholder="Formular, Kategorie oder Produkt suchen" data-kurz="Formular, Kategorie, Produkt|Formular oder Produkt" aria-label="Prüfformulare durchsuchen: Titel, Kategorie oder Produkt" autocomplete="off" ${TASTATUR_SUCHE}></div>
       ${kategorie && (d.auswahl || []).length ? `<div class="mat-pfad">${poolPfad(d.auswahl)}</div>` : ""}
       <div class="page-head"><h1>Prüfformulare${anleitungKopf("formulare")}</h1>
         <div class="btn-row"><button class="btn secondary" type="button" data-act="anlegen"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Prüfformular<span class="k-anlegen"> anlegen</span></span></button></div></div>
@@ -6856,7 +6987,7 @@
       const d = await api(`${API}/suche?${p}`);
       seitenTitel(`Suche „${q}“`);
       inhalt.innerHTML = `<div class="page-head"><h1>Suche „${esc(q)}“${anleitungKopf("suche")}</h1></div>
-        ${d.treffer.length ? artikelTabelle(d.treffer, { pfad: true, sort }) : leer("Kein Artikel in deinem Bereich gefunden.")}${seitenleiste(d.gesamt, seite, 50)}
+        ${d.treffer.length ? artikelTabelle(d.treffer, { pfad: true, sort, sortVorgabe: "beste Treffer" }) : leer("Kein Artikel in deinem Bereich gefunden.")}${seitenleiste(d.gesamt, seite, 50)}
         ${d.global_angebot ? '<div id="mat-global-angebot"></div>' : ""}`;
       // Unter der eigenen Liste das Angebot, auch außerhalb des eigenen Bereichs zu suchen (global.js – mit Rückfrage
       // und Protokoll); nach der Suche stehen dort die fremden Treffer, deutlich abgesetzt.
@@ -8373,40 +8504,49 @@
     }
     /* Eine Zeile je Artikel. Knöpfe nach dem, was das Konto am Durchgang (d.darf) und am Artikel (a.darf) darf. Einen
        Artikel, der aus dem Bereich des Durchgangs verschoben wurde und den das Konto nicht sieht („sichtbar“: false),
-       zeigt die Liste ohne Link und ohne Knöpfe – mit Nummer, Produkt, Stand und dem Grund der Ausnahme. */
-    function zeile(a) {
+       zeigt die Liste ohne Link und ohne Knöpfe – mit Nummer, Produkt, Stand und dem Grund der Ausnahme.
+       Plan Phase 5d, F33: „Prüfen“ steht vorn (am Telefon breit), „Ausnehmen“ daneben als Textknopf – vorher zwei gleich
+       große Knöpfe, bei denen man sich leicht vertippte. Das Wort des Stands („offen“, „in Prüfung“ …) steht nur unter dem
+       Filter „alle“; unter einem Filter wiederholte es ihn nur – dort bleibt, was dazukommt (Ergebnis, Prüfer, Grund). */
+    function standHtml(a) {
+      const wort = !filter;
+      if (a.zustand === "erledigt") {
+        const wann = `${esc(fmtTag(a.pruefung.datum))}, ${person(a.pruefung.pruefer)}`;
+        return `${ergebnisMarke(a.pruefung.ergebnis)} ${a.pruefung.id ? `<a class="small" href="/materialablage/pruefung/${a.pruefung.id}">${wann}</a>` : `<span class="small">${wann}</span>`}`;
+      }
+      if (a.zustand === "ausgenommen") {
+        return `${wort ? '<span class="badge grey">ausgenommen</span> ' : ""}<span class="small">${esc(a.ausnahme.grund)}</span> <span class="muted small">(${esc(a.ausnahme.von || "")})</span>`;
+      }
+      if (a.zustand === "nicht_geprueft") return wort ? '<span class="badge grey">nicht geprüft</span>' : "";
+      if (a.zustand === "in_pruefung") {
+        return `${wort ? '<span class="badge">in Prüfung</span> ' : ""}${a.entwurf ? `<span class="small">bei ${person(a.entwurf.pruefer)} seit ${esc(fmtZeit(a.entwurf.seit))}</span>` : ""}`;
+      }
+      return wort ? '<span class="muted">offen</span>' : "";
+    }
+    function zeile(a, mitStand) {
       const darf = d.offen && Boolean(d.darf && (d.darf.verwalten || d.darf.pruefen));
       const ad = a.darf || {};
       const sichtbar = a.sichtbar !== false;
-      let zustand;
       let knopf = "";
-      if (a.zustand === "erledigt") {
-        const wann = `${esc(fmtTag(a.pruefung.datum))}, ${person(a.pruefung.pruefer)}`;
-        zustand = `${ergebnisMarke(a.pruefung.ergebnis)} ${a.pruefung.id ? `<a class="small" href="/materialablage/pruefung/${a.pruefung.id}">${wann}</a>` : `<span class="small">${wann}</span>`}`;
-      } else if (a.zustand === "ausgenommen") {
-        zustand = `<span class="badge grey">ausgenommen</span> <span class="small">${esc(a.ausnahme.grund)}</span> <span class="muted small">(${esc(a.ausnahme.von || "")})</span>`;
+      if (a.zustand === "ausgenommen") {
         if (darf && sichtbar && a.lock_state !== "ausgesondert" && imZweig(a)) knopf = `<button type="button" class="btn secondary small" data-act="einbeziehen" data-id="${a.id}" data-nr="${esc(a.inventory_no)}">Einbeziehen</button>`;
-      } else if (a.zustand === "nicht_geprueft") {
-        zustand = '<span class="badge grey">nicht geprüft</span>';
       } else if (a.zustand === "in_pruefung") {
-        zustand = `<span class="badge">in Prüfung</span>${a.entwurf ? ` <span class="small">bei ${person(a.entwurf.pruefer)} seit ${esc(fmtZeit(a.entwurf.seit))}</span>` : ""}`;
         if (a.entwurf && a.entwurf.eigen && ad.pruefen) knopf = `<a class="btn secondary small" href="/materialablage/pruefung/${a.entwurf.id}?durchgang=${d.id}">Weiter prüfen</a>`;
         else if (a.entwurf && ad.verwalten && d.offen) knopf = `<button type="button" class="btn secondary small" data-act="freigeben" data-id="${a.entwurf.id}" data-wer="${esc(a.entwurf.pruefer)}">Reservierung aufheben</button>`;
-      } else {
-        zustand = '<span class="muted">offen</span>';
+      } else if (a.zustand !== "erledigt" && a.zustand !== "nicht_geprueft") {
         if (sichtbar && d.offen && ad.pruefen && a.lock_state !== "ausgesondert") {
-          knopf = `<a class="btn secondary small" href="/materialablage/artikel/${a.id}/pruefung/neu?durchgang=${d.id}">Prüfen</a>`;
+          knopf = `<a class="btn secondary small mat-dg-pruefen" href="/materialablage/artikel/${a.id}/pruefung/neu?durchgang=${d.id}">Prüfen</a>`;
         }
-        if (sichtbar && darf) knopf += `<button type="button" class="btn secondary small" data-act="ausnehmen" data-id="${a.id}" data-nr="${esc(a.inventory_no)}">Ausnehmen</button>`;
+        if (sichtbar && darf) knopf += `<button type="button" class="lnk mat-dg-ausnehmen" data-act="ausnehmen" data-id="${a.id}" data-nr="${esc(a.inventory_no)}">Ausnehmen</button>`;
       }
       const nummer = sichtbar ? `<a class="mat-inv" href="/materialablage/artikel/${a.id}"><strong>${esc(a.inventory_no)}</strong></a>`
         : `<strong class="mat-inv">${esc(a.inventory_no)}</strong><div class="small muted">nicht in deinem Bereich</div>`;
       // Enge Tabelle: Hersteller und Ablage stehen klein beim Produkt; Karte: Inventar-Nr. und Status oben (Lieferung 5).
       return `<tr class="z-${a.zustand}${sichtbar ? "" : " mat-fremd"}"><td data-l="Inventar-Nr." class="mat-k-titel">${nummer}</td>
         <td data-l="Hersteller" class="mat-schmal-weg">${esc(a.manufacturer || "")}</td>
-        <td data-l="Produkt" class="mat-k-ohne">${a.manufacturer ? `<div class="mat-schmal-zusatz small muted">${esc(a.manufacturer)}</div>` : ""}${produktZelle(a, sichtbar)}${a.serial_no ? `<div class="small muted">SN ${esc(a.serial_no)}</div>` : ""}
+        <td data-l="Produkt" class="mat-k-ohne">${a.manufacturer ? `<div class="mat-schmal-zusatz small muted">${esc(a.manufacturer)}</div>` : ""}${produktZelle(a, sichtbar)}${a.serial_no ? `<div class="small muted">SN&nbsp;${nrHtml(a.serial_no)}</div>` : ""}
           <div class="mat-eng-zusatz small muted" title="${esc(a.pfad)}">${esc(letztesGlied(a.pfad))}</div></td>
-        <td data-l="Ablage" class="mat-eng-weg" title="${esc(a.pfad)}">${esc(letztesGlied(a.pfad))}</td><td data-l="Stand">${zustand}</td><td data-l="Status" class="mat-k-marke">${a.status ? statusMarke(a.status) : '<span class="muted">–</span>'}${empfohlenMarke(a.aussonderung_empfohlen)}</td>
+        <td data-l="Ablage" class="mat-eng-weg" title="${esc(a.pfad)}">${esc(letztesGlied(a.pfad))}</td>${mitStand ? `<td data-l="Stand">${standHtml(a)}</td>` : ""}<td data-l="Status" class="mat-k-marke">${a.status ? statusMarke(a.status) : '<span class="muted">–</span>'}${empfohlenMarke(a.aussonderung_empfohlen)}</td>
         <td class="tabelle-aktionen">${knopf}</td></tr>`;
     }
     /* Suche in der Liste (Gerätetest W3 – der Durchgang hatte am Telefon über 60 Bildschirmhöhen und kein Suchfeld):
@@ -8436,7 +8576,9 @@
       $("#dg-treffer", inhalt).innerHTML = !woerter.length ? ""
         : `${plural(liste.length, "Treffer", "Treffer")} für „${esc(suche.trim())}“${wahl}${!liste.length && gefunden.length
           ? ` – ${plural(gefunden.length, "Treffer", "Treffer")} unter „alle“. <button type="button" class="lnk" data-act="filter" data-f="">Alle zeigen</button>` : ""}`;
-      box.innerHTML = liste.length ? `${kartenKopf(DURCHGANG_SORT, s)}<table class="list mat-tabelle mat-karten mat-runde"><thead><tr>${sortKopf("Inventar-Nr.", "inventar", s)}${sortKopf("Hersteller", "hersteller", s, { klasse: "mat-schmal-weg" })}${sortKopf("Produkt", "produkt", s, { vor: kopfZusatz("Hersteller", "schmal"), nach: kopfZusatz("Ablage", "eng") })}${sortKopf("Ablage", "ablage", s, { klasse: "mat-eng-weg" })}${sortKopf("Stand", "stand", s)}${sortKopf("Status", "status", s)}<th scope="col"></th></tr></thead><tbody>${liste.map(zeile).join("")}</tbody></table>`
+      // Ohne Wort und ohne Angaben (Filter „offen“, „nicht geprüft“) bliebe die Spalte „Stand“ leer – dann fehlt sie.
+      const mitStand = liste.some((a) => standHtml(a));
+      box.innerHTML = liste.length ? `${kartenKopf(mitStand || s.feld === "stand" ? DURCHGANG_SORT : DURCHGANG_SORT.filter(([, f]) => f !== "stand"), s, false, "", "Stand und Ablage")}<table class="list mat-tabelle mat-karten mat-runde"><thead><tr>${sortKopf("Inventar-Nr.", "inventar", s)}${sortKopf("Hersteller", "hersteller", s, { klasse: "mat-schmal-weg" })}${sortKopf("Produkt", "produkt", s, { vor: kopfZusatz("Hersteller", "schmal"), nach: kopfZusatz("Ablage", "eng") })}${sortKopf("Ablage", "ablage", s, { klasse: "mat-eng-weg" })}${mitStand ? sortKopf("Stand", "stand", s) : ""}${sortKopf("Status", "status", s)}<th scope="col"></th></tr></thead><tbody>${liste.map((a) => zeile(a, mitStand)).join("")}</tbody></table>`
         : leer(woerter.length && !gefunden.length ? `Kein Artikel in diesem Prüfdurchgang passt zu „${esc(suche.trim())}“.` : "Keine Artikel in dieser Auswahl.");
     }
     function filterSetzen(f) {
@@ -10008,7 +10150,7 @@
       ${r.aktiv ? `<p>${OHNE_BESTAND() ? RR_OHNE_BESTAND : `${plural(r.betroffen, "Artikel", "Artikel")} ${DARF.alles ? "im Bestand" : "in deinem Bereich"} betroffen${r.betroffen ? ` · ${r.offen ? `<strong class="mat-warn">${r.offen} offen</strong>` : "alle erledigt"}` : ""}`}</p>
         ${artikel.length ? `<table class="list mat-tabelle mat-karten mat-rr-artikel"><thead><tr><th scope="col">Inventar-Nr.</th><th scope="col">Seriennummer</th><th scope="col">Ablage</th><th scope="col">Zustand</th></tr></thead><tbody>
           ${artikel.map((x) => `<tr><td data-l="Inventar-Nr." class="mat-k-titel"><a class="mat-inv" href="/materialablage/artikel/${x.id}"><strong>${esc(x.inventory_no)}</strong></a></td>
-            <td data-l="Seriennummer">${esc(x.serial_no)}${x.serial_generated ? ' <span class="muted">(System)</span>' : ""}</td>
+            <td data-l="Seriennummer">${nrHtml(x.serial_no)}${x.serial_generated ? ' <span class="muted">(System)</span>' : ""}</td>
             <td data-l="Ablage">${esc(x.pfad || "")}</td><td data-l="Zustand" class="mat-k-marke">${rrZustand(x.zustand, x.grund)}</td></tr>`).join("")}</tbody></table>` : ""}
         ${(r.nicht_gefunden || []).length ? `<p class="small">Ohne Artikel im Bestand: ${r.nicht_gefunden.map(esc).join(", ")}</p>` : ""}` : ""}
       ${!r.aktiv && r.close_note ? `<p><strong>Vermerk:</strong> <span class="mat-text">${esc(r.close_note)}</span></p>` : ""}
@@ -11044,7 +11186,7 @@
         <div class="mat-psa-titel">
           <h2 id="psa-${Number(k.id)}">${inv} ${k.verloren ? '<span class="mat-status s-gesperrt">verloren</span>' : statusMarke(k.status)}</h2>
           <p class="mat-produktzeile"><strong>${nameHtml(p)}</strong>${zusatzHtml(p)}${artNrHtml(p.article_no)}</p>
-          <p class="small">${nummerHtml("Seriennummer", k.serial_no)}${k.serial_generated ? ' <span class="muted">(vom System)</span>' : ""}</p>
+          <p class="small">${nummerHtml("Seriennummer", k.serial_no, nrHtml(k.serial_no))}${k.serial_generated ? ' <span class="muted">(vom System)</span>' : ""}</p>
         </div>
       </div>
       <dl class="mat-daten mat-psa-daten">
@@ -11075,7 +11217,8 @@
     const d = await api(`${API}/meine-psa`);
     const einzeln = Boolean(DATEN.id);
     const karten = einzeln ? d.artikel.filter((k) => k.id === DATEN.id) : d.artikel;
-    const kopf = `${einzeln ? '<p class="mat-psa-zurueck"><a href="/materialablage/meine-psa">← Alle meine PSA</a></p>' : ""}
+    // Mit Modulzugang (Reiter da) die Brotkrume „Übersicht / Meine PSA“ (Plan Phase 5d, F54); ohne gibt es keine Übersicht.
+    const kopf = `${$(".mat-nav") && !einzeln ? `<div class="mat-pfad">${uebersichtPfad("Meine PSA")}</div>` : ""}${einzeln ? '<p class="mat-psa-zurueck"><a href="/materialablage/meine-psa">← Alle meine PSA</a></p>' : ""}
       <div class="page-head"><h1>Meine PSA${anleitungKopf("meine_psa")}</h1></div>
       <p class="help">Ausrüstung, die dir persönlich zugeordnet ist. Vor jedem Gebrauch ansehen; was dir auffällt, meldest du hier – und gibst sie deinem Materialwart.</p>`;
     const liste = karten.length ? `<div class="mat-psa-liste${einzeln ? " einzeln" : ""}">${karten.map((k) => psaKarte(k, einzeln)).join("")}</div>`

@@ -1288,10 +1288,10 @@ button.mat-ue-klapp:focus-visible { outline: 3px solid var(--gelb); outline-offs
    der Baum, die gewählte markiert wie der aktive Ordner (weiß mit roter Kante, aria-pressed), die Zahl grau rechts.
    Über der Liste ein Satz „Gefiltert: …“; „Filter (n)“ davor nur, solange die Leiste eine Schublade ist. */
 .mat-side-filter { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--linie); }
-.mat-side-filter .mat-side-kopf h2 { margin: 0; font-weight: 700; color: var(--anthrazit); font-size: var(--fs-klein);
+.mat-side-filter .mat-side-kopf .mat-side-titel { margin: 0; font-weight: 700; color: var(--anthrazit); font-size: var(--fs-klein);
   text-transform: uppercase; letter-spacing: .05em; }
 .mat-filtergruppe { margin: 0 0 12px; }
-.mat-filtergruppe h3, .mat-filter-person label { margin: 6px 6px 4px; font-size: var(--fs-klein); font-weight: 600; color: var(--grau); }
+.mat-filtergruppe-titel, .mat-filter-person label { margin: 6px 6px 4px; font-size: var(--fs-klein); font-weight: 600; color: var(--grau); }
 .mat-filterliste { list-style: none; margin: 0; padding: 0; }
 .mat-filterliste li { margin: 1px 0; }
 .mat-filterwahl { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 6px;
@@ -1389,10 +1389,10 @@ table.list.mat-tabelle :is(td.mat-kategorie, .mat-kat-zusatz) { overflow-wrap: b
 /* Wer mit der Tastatur rückwärts geht, landete hinter der klebenden Kopfleiste (im Katalog hinter Kopfleiste und
    Suchzeile) – der Fokus war nicht zu sehen. Gerollt wird jetzt so, dass das Ziel darunter steht. */
 html:has(.mat-shell) { scroll-padding-top: calc(var(--topbar) + 12px); }
-html:has(.mat-suchzeile:not([hidden])) { scroll-padding-top: calc(var(--topbar) + 74px); }
+html:has(.mat-suchzeile:not([hidden], .ohne-feld)) { scroll-padding-top: calc(var(--topbar) + 74px); }
 @media (max-height: 500px) and (pointer: coarse) {
   html:has(.mat-shell) { scroll-padding-top: 12px; }
-  html:has(.mat-suchzeile:not([hidden])) { scroll-padding-top: 68px; }
+  html:has(.mat-suchzeile:not([hidden], .ohne-feld)) { scroll-padding-top: 68px; }
 }
 
 /* Feste und klebende Leisten halten Kerbe und Wischleiste frei (Variablen aus app.css :root; die Pfeile der
@@ -1567,6 +1567,7 @@ dialog.mat-lightbox::backdrop { background: transparent; }
 .mat-schmal-zusatz, .mat-eng-zusatz, .mat-kartenkopf, .mat-wahl-text { display: none; }
 .mat-kopf-zusatz { font-weight: 400; }               /* der Kopf der zusammengelegten Spalte, leiser als der eigene */
 .mat-sortwahl { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; margin-left: auto; }
+.mat-sortwahl[hidden] { display: none; }
 .mat-sortwahl-feld { display: flex; align-items: center; gap: 8px; min-width: 0; }   /* „Sortieren nach“ mit Auswahl */
 .mat-sortwahl label { margin: 0; font-size: var(--fs-klein); font-weight: 400; color: var(--grau); }
 .mat-sortwahl select { width: auto; max-width: 100%; }
@@ -1601,13 +1602,14 @@ table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info
   /* Marken dürfen hier umbrechen („Lebensdauer erreicht“): Mit dem kleineren Radius sieht eine einzeilige Marke weiter
      wie eine Pille aus, eine zweizeilige wie ein Kästchen. */
   table.list.mat-tabelle :is(.mat-status, .mat-rr-marke, .mat-ergebnis-marke, .mat-empfohlen-marke) { white-space: normal; border-radius: var(--radius-gross); line-height: 1.3; }
-  /* „Sortieren nach“ rechts über der engen Tabelle – „alle auswählen“ steht hier im Tabellenkopf (F6). */
-  .mat-kartenkopf:has(.mat-sortwahl) { display: flex; margin: 6px 0 4px; }
+  /* „Sortieren nach“ rechts über der engen Tabelle – „alle auswählen“ steht hier im Tabellenkopf (F6). Bietet die Auswahl
+     nichts, was nicht schon ein Spaltenkopf sortiert, fehlt sie samt Zeile (Plan Phase 5d, F35; sortwahlAbgleichen). */
+  .mat-kartenkopf:has(.mat-sortwahl:not([hidden])) { display: flex; margin: 6px 0 4px; }
   .mat-kartenkopf .mat-alle-feld { display: none; }
 }
 /* Mit Spalte „Kategorie“ bleibt die Tabelle bis 979 px zusammengelegt (oben, .mat-mit-kategorie) – so lange auch hier. */
 @container mat-seite (min-width: 821px) and (max-width: 979px) {
-  .mat-kartenkopf:has(.mat-sortwahl):has(+ table.mat-mit-kategorie) { display: flex; margin: 6px 0 4px; }
+  .mat-kartenkopf:has(.mat-sortwahl:not([hidden])):has(+ table.mat-mit-kategorie) { display: flex; margin: 6px 0 4px; }
   .mat-kartenkopf .mat-alle-feld { display: none; }
 }
 
@@ -2149,28 +2151,19 @@ table.list.mat-na-zeilen tr:has(.mat-na-wahl:checked) { background: var(--co-inf
   #kat-q { min-height: 44px; }
   .mat-side-kopf a { display: inline-flex; align-items: center; min-height: 44px; }
 }
-/* Brotkrumen am Telefon (Reste vor dem finalen Test, 2): Umgebrochen stand am 344-px-Fold jedes Glied in einer eigenen
-   44-px-Zeile (rund 190 px, Browserprüfung Runde 3, Verbesserung 8). Bis 600 px Inhaltsbreite bleiben sie eine Zeile:
-   Ab vier Gliedern stehen nur das erste und das letzte da, dazwischen „…“ (.mat-pfad-luecke, pfadHtml in material.js) –
-   der Knopf setzt .offen, dann bricht der ganze Pfad wie bisher um. Ein langes Glied endet mit „…“: zuerst ein mittleres,
-   dann das erste; das letzte (das nächste zur Seite) erst über der halben Breite, bei nur zwei Gliedern zuerst das
-   zweite („alle Kategorien / …“). Jedes Glied bleibt mindestens 44 × 44 px tippbar, der Linktext bleibt vollständig
-   (Vorlesehilfe). Am Rechner und ab 601 px bleibt alles wie bisher. */
-.mat-pfad-luecke { display: none; }
+/* Brotkrumen am Telefon (Plan Phase 5d, F38): Bis 600 px Inhaltsbreite steht statt des Pfads nur „← Elternordner“ – das
+   letzte verlinkte Glied (.mat-pfad-zurueck, pfadHtml in material.js), eine Zeile, ein langer Name endet mit „…“, am
+   Finger 44 px hoch. Vorher stand ein bis zur Unkenntlichkeit gekürzter Pfad da („DEMO-Kreisver… / … / …“, mit Knopf „…“
+   für den ganzen); den ganzen Weg zeigt die Leiste hinter „☰“. Ab 601 px bleibt der Pfad wie bisher. */
+.mat-pfad-zurueck { display: none; }
+@container mat-seite (max-width: 600px) {
+  .mat-pfad:has(> .mat-pfad-zurueck) > .mat-pfad-glied { display: none; }
+  .mat-pfad > .mat-pfad-zurueck { display: block; flex: 1 1 auto; min-width: 0; }
+  .mat-pfad-zurueck > a { display: block; max-width: max-content; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}
 @media (pointer: coarse) {
   @container mat-seite (max-width: 600px) {
-    .mat-pfad:not(.offen) { flex-wrap: nowrap; }
-    .mat-pfad:not(.offen) > .mat-pfad-glied { flex: 0 1 auto; min-width: calc(44px + 1em); }
-    .mat-pfad:not(.offen) > .mat-pfad-glied:first-child { min-width: 44px; }
-    .mat-pfad:not(.offen) > .mat-pfad-glied:not(:first-child, :last-child) { flex-shrink: 1000; }
-    .mat-pfad:not(.offen) > .mat-pfad-glied:last-child:not(:nth-child(2)) { flex-shrink: 0; max-width: 50%; }
-    .mat-pfad:not(.offen) > .mat-pfad-glied:first-child:nth-last-child(2) { flex-shrink: 0; max-width: calc(100% - 44px - 2em); }
-    .mat-pfad:not(.offen) > .mat-pfad-glied > :is(a, span) { display: block; min-width: 44px; line-height: 44px; overflow: hidden;
-      white-space: nowrap; text-overflow: ellipsis; text-align: center; }
-    .mat-pfad:not(.offen) > .mat-pfad-luecke { display: inline-flex; }
-    .mat-pfad:not(.offen) > .mat-pfad-luecke ~ .mat-pfad-glied:not(:last-child) { display: none; }
-    .mat-pfad-mehr { min-width: 44px; min-height: 44px; padding: 0 2px; border: 0; background: none; color: var(--grau);
-      font: inherit; text-decoration: underline; cursor: pointer; }
+    .mat-pfad-zurueck > a { display: block; min-height: 44px; line-height: 44px; }
   }
 }
 /* Zweite Nachbesserung nach der Geräte-Prüfung vom 22.10.2026 (Prüfbericht zu f085f12): Trefferflächen per
@@ -2707,3 +2700,33 @@ table.list.mat-artikel tr.mat-zweig-mehr > td { padding: 10px 8px 14px; }
    Spalte und die Artikelseite rollte 39 px seitwärts. Ein Wort, das allein nicht in die Zeile passt, bricht jetzt um;
    alles andere bricht wie bisher an Wortgrenzen. */
 #mat-inhalt :is(h2, h3) { overflow-wrap: break-word; }
+
+/* --- Plan Phase 5d (Paket „seiten“, 06.12.2026) ------------------------------------------------------------------- */
+/* F21: Seiten ohne Suche (Produkt, Prüfformular, Produktmeldungen, Prüfung) haben die Suchzeile mit „☰“ allein – an
+   derselben Stelle wie überall; sie klebt nicht (ein einzelner Knopf wäre beim Rollen nur ein Streifen über dem Inhalt). */
+.mat-suchzeile.ohne-feld { position: static; }
+/* F34: „in Prüfung bei dir – weiter“ in Listen ohne Spalte „Prüfen“ (Übersicht „Als Nächstes zu prüfen“). */
+@media (pointer: coarse) { #mat-inhalt .mat-weiter > a { display: inline-flex; align-items: center; min-height: 44px; } }
+/* F33: Prüfdurchgang – „Prüfen“ vorn, „Ausnehmen“ als Textknopf daneben; in der Karte füllt „Prüfen“ die Zeile. */
+.mat-runde .tabelle-aktionen .mat-dg-ausnehmen { margin-left: 12px; vertical-align: middle; }
+@container mat-seite (max-width: 600px) {
+  table.list.mat-karten.mat-runde td.tabelle-aktionen:has(.mat-dg-pruefen) { flex: 1 1 100%; display: flex; align-items: center; }
+  table.list.mat-karten.mat-runde td.tabelle-aktionen .mat-dg-pruefen { flex: 1 1 auto; justify-content: center; }
+  table.list.mat-karten.mat-runde td.tabelle-aktionen .mat-dg-ausnehmen { flex: none; margin-left: 16px; }
+}
+@media (pointer: coarse) {
+  table.list.mat-karten.mat-runde td.tabelle-aktionen .mat-dg-ausnehmen { min-height: 44px; padding: 0 4px; margin-top: 0; margin-bottom: 0; }
+}
+/* F37: Artikelseite am Telefon – das Produktbild klein rechts neben Inventarnummer und Produkt (wie das Bild in der
+   Liste) statt 200 px hoch über ihnen; Status und Hauptaktion stehen so im ersten Blick. */
+@media (max-width: 560px) {
+  .mat-artikelkopf.mat-kopf-artikel { display: block; position: relative; }
+  .mat-kopf-artikel > .mat-bildlink { position: absolute; top: 0; right: 0; }
+  .mat-kopf-artikel .mat-produktbild { width: 64px; height: 64px; }
+  .mat-kopf-artikel:has(> .mat-bildlink) .mat-artikeltitel > :is(h1, .mat-produktzeile) { padding-right: 76px; }
+}
+/* F40: Seriennummern brechen nicht am Bindestrich um (nrHtml in material.js; die Inventarnummer hat .mat-inv). */
+.mat-nr { white-space: nowrap; }
+/* F53: „ansehen“ und „Reservierung aufheben“ im Artikelkopf in einem Stil – Textknopf (.lnk) auch als Link. */
+#mat-inhalt a.lnk { text-decoration: none; }
+@media (hover: hover) and (pointer: fine) { #mat-inhalt a.lnk:hover { text-decoration: underline; } }

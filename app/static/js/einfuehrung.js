@@ -3,7 +3,9 @@
 
    Läuft auf jeder Seite mit Konto – nach common.js und vor den Skripten der Seite (base.html):
    - Ohne Übung räumt es Übungsreste aus der Ablage dieses Reiters und zeigt auf Seiten eines Moduls das Angebot
-     (schwebende Karte unten rechts, am Telefon als Leiste unten; nicht modal, erst nach offenen Dialogen).
+     (schwebende Karte unten rechts, am Telefon als Leiste unten; nicht modal, erst nach offenen Dialogen). Hat die Seite
+     ein eigenes Willkommen (Materialablage beim ersten Besuch), übernimmt es das Angebot (angebotUebernehmen) – dann
+     kommt keine Karte.
    - Im Übungsmodus (?uebung=<teil>, vom Server bestätigt: STROEMIS.einfuehrung.uebung) legt es eine Schicht um alle
      Wege, auf denen die Seite Daten holt oder schreibt (fetch, XMLHttpRequest, sendBeacon, window.open, Datei-Links,
      GET-Formulare, Verlauf): Anfragen an /api/ und /media/ beantwortet die Übungsdatei des Moduls
@@ -33,7 +35,8 @@
    ein Ziel als Funktion. „Tippe“ in Texten sagt die Blase ohne Touch-Zeiger als „Klicke“ (wortlaut).
    Anlegen-Knöpfe nennt ein Text mit S.einfuehrung.anlegen("Album") – „+ Album“ bis 600 px, sonst „Album anlegen“ – in
    einem Getter (gelesen, wenn die Blase zeichnet).
-   Testschnittstelle (nur lesend): S.einfuehrung.zustand(), S.einfuehrung.teile(modul). */
+   Testschnittstelle (nur lesend): S.einfuehrung.zustand(), S.einfuehrung.teile(modul).
+   Für ein Willkommen der Seite: S.einfuehrung.angebotUebernehmen() → null oder { text, knopf, starten(), ablehnen() }. */
 (function () {
   const S = window.S;
   const E = (window.STROEMIS && window.STROEMIS.einfuehrung) || null;
@@ -189,6 +192,18 @@
                leiste: Boolean(blase && blase.classList.contains("als-leiste")) };
     },
     teile(modul) { return beschreiben(registriert[modul || (E && E.modul)]); },
+    /* Ein Willkommen der Seite nimmt das Angebot auf (Plan Phase 5d, F58: beim ersten Besuch der Materialablage EIN
+       Dialog mit „Übung starten · Anleitung lesen · Später“ statt Willkommen, danach Karte, danach Toast). Gibt es ein
+       Angebot, kommt danach keine Karte mehr; das Willkommen zeigt text und knopf, starten() beginnt die Übung (false,
+       wenn sich der Merker nicht setzen ließ), ablehnen() merkt „abgelehnt“ wie „Nicht jetzt“ – ohne Toast, den Weg ins
+       Profil sagt das Willkommen selbst. Ohne Angebot: null. */
+    angebotUebernehmen() {
+      if (!angebotDa()) return null;
+      angebotWeg = true;
+      const an = E.angebot;
+      const t = angebotText(an);
+      return { text: t.text, knopf: t.knopf, starten: () => angebotStarten(t), ablehnen: () => angebotAblehnen(an) };
+    },
     // Anlegen-Knöpfe heißen bis 600 px Breite „+ XY“, sonst „XY anlegen“ (app.css, .k-plus/.k-anlegen) – der Text der
     // Blase nennt, was dasteht, in Anführung („+“ und Wort bleiben zusammen; Befunde der Prüfung vom 10.11.2026).
     anlegen(wort) { return window.matchMedia("(max-width: 600px)").matches ? `„+\u00a0${wort}“` : `„${wort} anlegen“`; },
@@ -1370,6 +1385,20 @@
      Angebot beim Betreten (Bauvorlage 2.6) – nur auf Seiten eines Moduls ohne Übung
      ================================================================================================================ */
   const liste = (namen) => (namen.length < 2 ? namen.join("") : `${namen.slice(0, -1).join(", ")} und ${namen[namen.length - 1]}`);
+  const angebotDa = () => Boolean(!UEBUNG && E && Array.isArray(E.angebot) && E.angebot.length && !ruhe().includes(E.modul));
+  let angebotWeg = false;                     // ein Willkommen der Seite hat das Angebot übernommen
+  // „Übung starten“ (Karte und Willkommen): Merker „unterbrochen“ beim ersten bzw. gemerkten Ablauf, dann in die Übung.
+  async function angebotStarten(t) {
+    const ok = await merken(E.modul, t.start.teil, "unterbrochen", t.start.zustand === "unterbrochen" ? t.start.ablauf : 0);
+    if (!ok) return false;
+    sitzung.weg(ZUSTAND);
+    location.href = t.start.adresse;
+    return true;
+  }
+  // „Nicht jetzt“ bzw. „Später“: jeder angebotene Teil „abgelehnt“ – das Angebot kommt nicht wieder (Profil: „Einführungen“).
+  async function angebotAblehnen(an) {
+    for (const x of an) await merken(E.modul, x.teil, "abgelehnt", x.ablauf);
+  }
   function angebotText(an) {
     const minuten = an.reduce((n, t) => n + (t.minuten || 0), 0);
     const unterbrochen = an.find((t) => t.zustand === "unterbrochen");
@@ -1421,17 +1450,14 @@
     anpassen();
     karte.querySelector("#einf-nicht-jetzt").addEventListener("click", async (e) => {
       e.currentTarget.disabled = true;
-      for (const x of an) await merken(E.modul, x.teil, "abgelehnt", x.ablauf);
+      await angebotAblehnen(an);
       weg();
       S.toast("Die Übung findest du jederzeit im Profil unter „Einführungen“.");
     });
     karte.querySelector("#einf-starten").addEventListener("click", async (e) => {
       const knopf = e.currentTarget;
       knopf.disabled = true;
-      const ok = await merken(E.modul, t.start.teil, "unterbrochen", t.start.zustand === "unterbrochen" ? t.start.ablauf : 0);
-      if (!ok) { S.fehlschlag(knopf, "Die Übung ließ sich gerade nicht starten. Versuch es gleich noch einmal."); return; }
-      sitzung.weg(ZUSTAND);
-      location.href = t.start.adresse;
+      if (!(await angebotStarten(t))) S.fehlschlag(knopf, "Die Übung ließ sich gerade nicht starten. Versuch es gleich noch einmal.");
     });
   }
   // Erst, wenn kein Dialog mehr offen ist – auch keiner, der noch kommt (Hinweis „Entwicklungsserver“, Willkommen der
@@ -1444,11 +1470,11 @@
     let gezeigt = false;
     let takt = null;
     function pruefen() {
-      if (gezeigt) return;
+      if (gezeigt || angebotWeg) return;
       if (document.querySelector("dialog[open]") || wartend.size) return;
       clearTimeout(takt);
       takt = setTimeout(() => {
-        if (gezeigt || document.querySelector("dialog[open]") || wartend.size) return;
+        if (gezeigt || angebotWeg || document.querySelector("dialog[open]") || wartend.size) return;
         gezeigt = true;
         mo.disconnect();
         angebotZeigen();
@@ -1458,7 +1484,7 @@
     mo.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["open"], childList: true });
     pruefen();
   }
-  if (!UEBUNG && E && Array.isArray(E.angebot) && E.angebot.length && !ruhe().includes(E.modul)) {
+  if (angebotDa()) {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", angebotPlanen, { once: true });
     else angebotPlanen();
   }
