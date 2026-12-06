@@ -461,8 +461,9 @@ KRUMEN = """(() => { const n = document.querySelector('.wiki-head .krumen');
 
 
 def krumen_f22(u, p):
-    """F22: Am Tablet quer (1024 px, Touch) kürzt sich die mittlere Ebene („…“ am Ende), die erste und die Seite stehen
-    ganz; mit der Maus bei 1280 px (enger: Baum und Spur daneben) weicht der Mittelteil, die erste Ebene bleibt ganz."""
+    """F22: Die erste Ebene bleibt immer ganz. Seit Plan Phase 5d (F18) tragen die Kopfknöpfe ab 560 px Kopfbreite ihr
+    Wort und nehmen dem Pfad Platz: Am Tablet quer (1024 px, Touch) weicht der Mittelteil „…“ (vorher kürzte er sich nur),
+    mit der Maus bei 1280 px (Baum und Spur daneben) bleibt nur die erste Ebene (.nur-erste)."""
     for breite in (1024, 1280):
         s = u.seite("wikiverwaltung", breite, 900, breite == 1024)
         try:
@@ -471,11 +472,11 @@ def krumen_f22(u, p):
             k = s.js(KRUMEN)
             erste = k["glieder"][0]
             assert erste["text"] == A and not erste["gekuerzt"], (breite, k)
+            nur_erste = s.js("document.querySelector('.wiki-head .krumen').classList.contains('nur-erste')")
             if breite == 1024:
-                assert not k["kurz"] and [g["mitte"] for g in k["glieder"]] == [False, True, False], k
-                assert k["glieder"][1]["gekuerzt"] and not k["glieder"][2]["gekuerzt"], k
+                assert k["kurz"] and not nur_erste and [g["mitte"] for g in k["glieder"]] == [False, False], k
             else:
-                assert k["kurz"] and len(k["glieder"]) == 2, k
+                assert nur_erste and len(k["glieder"]) == 1, k
             # Am Rechner keine Suchzeile und kein „Inhalt“.
             assert s.js("document.getElementById('wiki-inhalt-knopf').getBoundingClientRect().width") == 0
             fehlerfrei(s, f"F22 {breite}")
