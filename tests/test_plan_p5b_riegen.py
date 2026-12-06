@@ -267,7 +267,8 @@ def test_semantik(u, lid, tids, vids):
 
 UEBERLAUF = """JSON.stringify((() => { const W = document.documentElement.clientWidth, zu = [];
   for (const el of document.querySelectorAll('#pruef *')) {
-    if (!el.getClientRects().length || el.closest('.table-scroll')) continue;
+    // Tabellen rollen in ihrem Rahmen, die Reiter seit Plan Phase 5c (F12) als Wischzeile.
+    if (!el.getClientRects().length || el.closest('.table-scroll, .c-tabs.reiter')) continue;
     const r = el.getBoundingClientRect();
     if (r.right > W + 0.5) zu.push(`${el.tagName}.${el.className} +${Math.round(r.right - W)}`);
   }

@@ -102,7 +102,9 @@
 .tn-bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tn-bild.mit { background: var(--grau-hell); }
 /* Groß im Dialog der Person – wie .pb-vorschau auf der Profilseite. */
-.tn-bild.gross { width: max(76px, 4.75rem); height: max(76px, 4.75rem); font-size: 1.7rem; }
+/* Große Kreise behalten ihre Größe (ein Foto); die Initialen darin werden bei großer Schrift nicht größer, als der Kreis
+   fasst (min(…rem, …px) – bei 16 px Grundschrift unverändert). */
+.tn-bild.gross { width: 76px; height: 76px; font-size: min(1.7rem, 30px); }
 /* Ein echtes Bild ist antippbar (Leuchtkasten); der Rahmen zeigt es beim Überfahren und im Fokus. */
 .tn-bild.klick { cursor: zoom-in; }
 .tn-bild.klick:focus-visible { outline: 2px solid var(--rot); outline-offset: 1px; }
@@ -187,12 +189,12 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 /* Größeres Bild links, Name und Gliederung gestapelt rechts daneben – füllt die Höhe des
    größeren Bildes sinnvoll, statt daneben Leerraum zu lassen. */
 .tn-block-kopf { display: flex; align-items: center; gap: 12px; font-size: 1.05rem; font-weight: 600; margin-bottom: 8px; }
-.tn-block-kopf .tn-bild.gross { width: max(104px, 6.5rem); height: max(104px, 6.5rem); font-size: 2.3rem; }
+.tn-block-kopf .tn-bild.gross { width: 104px; height: 104px; font-size: min(2.3rem, 40px); }
 /* Auf dem Bildschirm unter „je TN“ deutlich größer (Wunsch des Nutzers, 04.12.2026: 104 → 200 px, am Telefon 140 px),
    aus der großen Fassung, damit es scharf bleibt; die Druckansicht behält 104 px. */
-.pruef:not(.druck) .tn-block-kopf .tn-bild.gross { width: max(200px, 12.5rem); height: max(200px, 12.5rem); font-size: 4rem; }
+.pruef:not(.druck) .tn-block-kopf .tn-bild.gross { width: 200px; height: 200px; font-size: min(4rem, 80px); }
 @media (max-width: 600px) {
-  .pruef:not(.druck) .tn-block-kopf .tn-bild.gross { width: max(140px, 8.75rem); height: max(140px, 8.75rem); font-size: 3rem; }
+  .pruef:not(.druck) .tn-block-kopf .tn-bild.gross { width: 140px; height: 140px; font-size: min(3rem, 56px); }
 }
 .tn-block-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tn-name-zeile { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
@@ -289,6 +291,9 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 @media not (pointer: coarse) {
   .vk .vk-stempel:not(:empty) { display: inline-flex; align-items: flex-start; justify-content: center; min-width: 24px; min-height: 24px;
     padding-top: 2px; margin: -2px 0 -4.5px; }
+  /* „zurück“ über dem Tag ist zwei Zeilen und damit ohnehin höher als 24 px – unten kein Ausgleich (die Zeile bliebe sonst
+     4,5 px niedriger als ohne die Fläche). */
+  .vk .vk-stempel.nein { margin-bottom: 0; }
 }
 /* Die allgemeine Regel der Matrizen (Köpfe 120–200 px, oben) gilt hier nicht: Die Köpfe stehen senkrecht, von unten nach
    oben zu lesen, höchstens 160 px hoch; längere Namen enden mit „…“, der volle Name steht im title des Kopfs. Die

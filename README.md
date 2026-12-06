@@ -134,7 +134,8 @@ die Anmeldung JavaScript (`POST /api/auth/logout`).
   gezeichneten halben Kreis statt „✎“, das „⚠“ hinter Personen mit offenen Voraussetzungen in „je Leistung“ ist entfallen
   (die Zeile nennt sie als Text). Namen, die etwas öffnen (Bearbeiten, „je Teilnehmende“), sind durchgezogen
   unterstrichen statt gepunktet und behalten die Farbe des Lehrgangsergebnisses. Die Initialen im Kreis (Personen ohne
-  Bild) wachsen mit großer Schrift mit (bei 16 px Grundschrift 28 px wie bisher).
+  Bild) bleiben bei großer Schrift im Kreis: Der kleine Kreis wächst mit (bei 16 px Grundschrift 28 px wie bisher), in
+  den großen Kreisen (Dialog, „je Teilnehmende“) wird die Schrift nicht größer, als der Kreis fasst.
 - **Profilbild groß** (04.12.2026): Ein Tipp auf das Profilbild einer Person öffnet es im Leuchtkasten bis 720 px breit
   (am Telefon über die ganze Breite), als ganzes Bild ohne runden Zuschnitt. Dafür legt der Upload neben dem runden
   256-px-Bild eine große Fassung ab (längste Kante höchstens 1600 px, bis 05.12.2026 1024 px,

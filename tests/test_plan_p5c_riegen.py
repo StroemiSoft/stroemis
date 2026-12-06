@@ -13,7 +13,8 @@
    mit ✓/✗ und Wort bei den Kriterien, gezeichneter Kreis für „in Arbeit“. (👍/👎 warten auf die Entscheidung des Nutzers.)
 7. F22/F23/F24: Lehrgangstitel im Linkstil (rot, unterstrichen), kein „Öffnen“ daneben; Namen durchgezogen statt gepunktet
    unterstrichen; ein zurückgenommener Haken heißt „zurück“ und ist grau statt rot.
-8. Rest aus Phase 5b: Initialen im Kreis bleiben bei 32 px Grundschrift im Kreis (der Kreis wächst mit), bei 16 px 28 px.
+8. Rest aus Phase 5b: Initialen im Kreis bleiben bei 32 px Grundschrift im Kreis (der kleine Kreis wächst mit, bei 16 px
+   28 px; in den großen Kreisen wird die Schrift nicht größer, als der Kreis fasst).
 
 Alles Platzhalter. Aufruf: python tests/test_plan_p5c_riegen.py
 """
@@ -82,6 +83,7 @@ def test_statisch():
     assert ".vk-stempel.nein { color: var(--grau); }" in css and ".vk-stempel.nein { color: var(--rot); }" not in css
     # Initialen
     assert "width: max(28px, 1.75rem); height: max(28px, 1.75rem);" in css
+    assert ".pruef:not(.druck) .tn-block-kopf .tn-bild.gross { width: 140px; height: 140px; font-size: min(3rem, 56px); }" in css
     print("Statisch bestanden.")
 
 
@@ -424,7 +426,7 @@ UEBERLAUF = """JSON.stringify((() => { const W = document.documentElement.client
   return { mehr: document.documentElement.scrollWidth - W, zu: zu.slice(0, 5) }; })())"""
 INITIALEN = """JSON.stringify([...document.querySelectorAll('#pruef .tn-bild:not(.mit)')].filter((b) => b.getClientRects().length).map((b) => {
   const r = b.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(b); const t = rg.getBoundingClientRect();
-  return { breite: Math.round(r.width), hoehe: Math.round(r.height), drin: t.left >= r.left - 0.5 && t.right <= r.right + 0.5
+  return { gross: b.classList.contains('gross'), breite: Math.round(r.width), hoehe: Math.round(r.height), drin: t.left >= r.left - 0.5 && t.right <= r.right + 0.5
     && t.top >= r.top - 0.5 && t.bottom <= r.bottom + 0.5, text: b.textContent }; }))"""
 
 
@@ -441,7 +443,7 @@ def test_initialen_und_text_200(u, laufend):
             angebot_weg(s)
             # Der Seitenfuß ist app-weit (bei 32 px 1 px zu breit, Plan Phase 5b) – nicht Teil dieses Pakets.
             s.js("(() => { const st = document.createElement('style'); st.textContent = '.seitenfuss { display: none !important; }'; document.head.append(st); return true; })()")
-            for teil, ansichten in (("teilnehmer", [None]), ("bewertung", ["matrix", "leistung"]), ("maengel", [None])):
+            for teil, ansichten in (("teilnehmer", [None]), ("bewertung", ["matrix", "leistung", "tn"]), ("maengel", [None])):
                 s.js(f"document.querySelector('[data-reiter={teil}]').click(); true")
                 assert s.warte(f"!!document.querySelector('#reiter-{teil}[aria-selected=true]') && !!document.querySelector('#reiter-inhalt .abschnittskopf')", 10), teil
                 for a in ansichten:
@@ -452,7 +454,9 @@ def test_initialen_und_text_200(u, laufend):
                     for b in json.loads(s.js(INITIALEN)):
                         gesehen += 1
                         assert b["drin"], (schrift, teil, a, b)
-                        assert b["breite"] == b["hoehe"] and (b["breite"] == 28 if schrift == 16 else b["breite"] >= 50), (schrift, teil, a, b)
+                        # Der kleine Kreis wächst mit; der große unter „je Teilnehmende“ (ein Foto) bleibt 140 px am Telefon.
+                        groesse = 140 if b["gross"] else (28 if schrift == 16 else 56)
+                        assert b["breite"] == b["hoehe"] == groesse, (schrift, teil, a, b)
                     m = json.loads(s.js(UEBERLAUF))
                     assert m["mehr"] <= 0 and not m["zu"], (schrift, teil, a, m)
             assert gesehen >= 6, gesehen
