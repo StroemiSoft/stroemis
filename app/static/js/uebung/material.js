@@ -955,7 +955,8 @@
     { titel: "Zurechtfinden", start: "/materialablage", schritte: [
       // Ein Konto ohne Freigabe sieht auf der echten Seite nur Übersicht und Katalog (Verbesserung V6).
       { ziel: ".mat-reiter", text: "Das ist die Materialablage, hier mit Freigabe im Bestand. Oben wechselst du zwischen Übersicht, Prüfungen, Bestand und Katalog." },
-      { ziel: ".mat-kachel", text: "Die Übersicht zeigt, was ansteht: fällige Prüfungen, offene Mängel und deine eigene PSA." },
+      // Der Rahmen der Zahlen: Kacheln, am Telefon die Liste „Zahl + Wort“ (Plan Phase 5c, F4) – beide liegen darin.
+      { ziel: ".mat-kachelrahmen", text: "Die Übersicht zeigt, was ansteht: fällige Prüfungen, offene Mängel und deine eigene PSA." },
       { ziel: "#mat-side-auf", wenn: () => sichtbar("#mat-side-auf"), text: "Tippe auf „☰“, um die Ordner zu sehen.",
         warten: { klick: "#mat-side-auf" } },
       { ziel: imBaum, text: "Links stehen die Ordner deines Bereichs: Lager, Fahrzeuge, Gruppen. Öffne „Übung – Fahrzeug 1“.",
@@ -1058,7 +1059,8 @@
         warten: { klick: "#pr-runden [data-act=runde]" } },
       { ziel: "#rd-titel", text: "Gib dem Durchgang einen Titel und wähle den Ordner – alle Artikel darin kommen auf eine Liste." },
       { ziel: "#rd-ok", text: "Leg den Prüfdurchgang an.", warten: { anfrage: `POST ${API}/durchgaenge` }, probe: { klick: "#rd-ok" } },
-      { ziel: "#dg-liste", text: "Mehrere Prüfer arbeiten diese Liste ab; abgeschlossen wird ganz oben über der Liste mit „Durchgang abschließen“. Kommen später Artikel in den Ordner, nimmst du sie mit „Artikel aufnehmen“ dazu." },
+      // „Durchgang abschließen“ steht am Ende der Seite, solange noch etwas offen ist, danach im Kopf (Plan Phase 5c, F2).
+      { ziel: "#dg-liste", text: "Mehrere Prüfer arbeiten diese Liste ab. „Durchgang abschließen“ steht am Ende der Seite – oben, sobald alles geprüft oder ausgenommen ist. Kommen später Artikel in den Ordner, nimmst du sie mit „Artikel aufnehmen“ dazu." },
     ] },
   ] };
 

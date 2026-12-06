@@ -76,10 +76,11 @@ def test_statisch():
     # 6: die Übung nennt das Menü, das dasteht.
     ue = lies("app/static/js/uebung/material.js")
     assert 'steht dasselbe im Menü ${sichtbar(".page-head .mat-kopf-mehr") ? "„Mehr“" : "„Prüfdurchgänge“"}.' in ue
-    # Durchgang: „Zu erledigen“ mit derselben Zahlenspalte wie die Kacheln; Zahlen im Prüfdurchgang am Telefon trennen.
+    # Durchgang: „Zu erledigen“ mit derselben Zahlenspalte wie die Kacheln. Die Zahlkacheln im Prüfdurchgang (hier
+    # getrennt) gibt es seit Plan Phase 5c (F3) nicht mehr – die Zahlen stehen nur an den Filtern.
     st = lies("app/static/js/start.js")
     assert st.count("${ziffernStil(") == 2 and '<ul class="start-zeilen">' not in st, "Zahlenspalte"
-    assert ".mat-rundenzahlen .mat-kachel span { min-width: 0; -webkit-hyphens: auto; hyphens: auto; }" in css
+    assert ".mat-rundenzahlen" not in css
     app_css = lies("app/static/css/app.css")
     assert ".seitenfuss.im-panel .fuss-punkt { display: none; }" in app_css
     print("Statisch bestanden.")
