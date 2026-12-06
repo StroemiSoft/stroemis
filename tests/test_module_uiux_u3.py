@@ -274,7 +274,8 @@ def test_riegenkarten_a10_c6_c7_c11_d13_d14_d15():
     # D14: Knöpfe mit Wort, Marken ohne ⏱/📋, kein Emoji in Toast und „i“.
     assert "⏱" not in rk and "📋" not in rk
     assert '<span class="sym" aria-hidden="true">${sym}</span> ${wort}</button>' in rk
-    assert 'knopf("nicht_bestanden", "👎", "nicht bestanden", "nein")' in rk
+    # Seit Plan Phase 5c (F10, Entscheidung des Nutzers vom 06.12.2026) ✓/✗ statt 👍/👎.
+    assert 'knopf("nicht_bestanden", "✗", "nicht bestanden", "nein")' in rk
     # Seit dem Gerätetest (FT7) als Fehler am Feld statt als Toast; seit dem automatischen Speichern (14.11.2026) ist die
     # Bewertung keine Pflicht mehr (Versuch in Arbeit) – der Fehler steht am Pflichtkommentar bei „mangelhaft“.
     assert 'S.feldFehler(wahl, "Bitte „bestanden“ oder „mangelhaft“ wählen.")' not in rk

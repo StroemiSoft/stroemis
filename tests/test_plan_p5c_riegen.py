@@ -9,8 +9,12 @@
    bis zu den klebenden Reitern – am Tablet quer (1024 × 768) beginnt die Matrix im oberen Drittel (vorher y ≈ 453–534).
 5. F14: Am Tablet hochkant (768 px) dichte Zellen (Zeichen und Ergebniswort, der Rest im Dialog): alle fünf
    Leistungsspalten im Bild (vorher eine ganz). Die Vorgabe bleibt „Matrix“; eine gemerkte Ansicht hat Vorrang.
-6. F10 (Teil): kein 📎, ⬜/✅/❌, ✎ oder ⚠ mehr als Bedien- oder Zustandszeichen – Wort „1 Anhang“, gezeichnetes Kästchen
-   mit ✓/✗ und Wort bei den Kriterien, gezeichneter Kreis für „in Arbeit“. (👍/👎 warten auf die Entscheidung des Nutzers.)
+6. F10: kein 👍/👎, 📎, ⬜/✅/❌, ✎ oder ⚠ mehr als Bedien- oder Zustandszeichen – ✓/✗ mit Wort in Zellen, Bewertungswahl
+   und Lehrgangsergebnis (Entscheidung des Nutzers vom 06.12.2026), Wort „1 Anhang“, gezeichnetes Kästchen mit ✓/✗ und Wort
+   bei den Kriterien, gezeichneter Kreis für „in Arbeit“. Gewählt heißt helle Fläche, kräftiger Rand, fett – nicht rot
+   gefüllt mit weißer Schrift (Kontrast gemessen).
+9. F25: Die Spaltenköpfe der Voraussetzungen stehen waagerecht, solange die Spalten passen (drei bei 1280 px), und erst
+   senkrecht, wenn nicht (zwölf bei 1024 px).
 7. F22/F23/F24: Lehrgangstitel im Linkstil (rot, unterstrichen), kein „Öffnen“ daneben; Namen durchgezogen statt gepunktet
    unterstrichen; ein zurückgenommener Haken heißt „zurück“ und ist grau statt rot.
 8. Rest aus Phase 5b: Initialen im Kreis bleiben bei 32 px Grundschrift im Kreis (der kleine Kreis wächst mit, bei 16 px
@@ -70,9 +74,18 @@ def test_statisch():
     # F14
     assert "@container liste (max-width: 899px) {\n  .bew-matrix .zelle :is(.sub, .anhang, .krit-stand) { display: none; }" in css
     # F10 (Teil)
-    for zeichen in ("📎", "✅", "❌", "⬜", "✎", "⚠"):
+    for zeichen in ("👍", "👎", "📎", "✅", "❌", "⬜", "✎", "⚠"):
         assert zeichen not in code and zeichen not in ohne_kommentare(css), zeichen
     assert 'const KRIT_SYM = { leer: "", ja: "✓", nein: "✗" };' in js
+    assert 'bestanden: { sym: "✓", txt: "bestanden" },' in js and 'mangelhaft: { sym: "✗", txt: "mangelhaft" },' in js
+    assert 'knopf("bestanden", "✓", "bestanden", "ja")}${knopf("nicht_bestanden", "✗", "nicht bestanden", "nein")}' in js
+    assert ".erg-knopf.nein.sel { background: var(--rot-hell); border-color: var(--rot-dunkel);" in css
+    assert ".bew-wahl button[data-erg=mangelhaft].sel { background: var(--rot-hell); border-color: var(--rot-dunkel);" in css
+    for alt in ("background: var(--rot); border-color: var(--rot); color: var(--weiss)", ".erg-knopf.nein.sel { background: var(--rot);"):
+        assert alt not in css, alt
+    # F25
+    assert "function vorKoepfeSetzen() {" in js and 'ziel.innerHTML = teilnehmerHtml(lg); vorKoepfeSetzen();' in js
+    assert ".tn-matrix.waagerecht .tn-vor-titel {" in css
     assert 'in_arbeit: { sym: "", form: "form-arbeit", txt: "in Arbeit" },' in js
     assert '`<span class="anhang">${plural(z.medien_anzahl, "Anhang", "Anhänge")}</span>`' in js
     # F22/F23/F24
@@ -94,7 +107,7 @@ def jpeg():
     return buf
 
 
-def lehrgang(u, c, titel, status, n_tn=3, n_leistungen=5, bewerten=True):
+def lehrgang(u, c, titel, status, n_tn=3, n_leistungen=5, bewerten=True, n_vor=3):
     r = u.adm.post("/api/pruefungen/lehrgaenge", json={"titel": titel, "status": status, "ausbilder": [
         {"user_id": u.ids["redakteur"], "funktion": "Leitung", "ist_leitung": True}]})
     assert r.status_code == 201, r.get_json()
@@ -106,7 +119,7 @@ def lehrgang(u, c, titel, status, n_tn=3, n_leistungen=5, bewerten=True):
         assert r.status_code == 201, r.get_json()
         tids.append(r.json["teilnehmer"]["id"])
     vids = [c.post(f"/api/pruefungen/lehrgaenge/{lid}/voraussetzungen", json={"bezeichnung": f"Platzhalter-Voraussetzung {k}"}).json["voraussetzung"]["id"]
-            for k in (1, 2, 3)]
+            for k in range(1, n_vor + 1)]
     # Person 1: Voraussetzung 1 erfüllt, Voraussetzung 2 gesetzt und zurückgenommen; die übrigen offen.
     assert c.put(f"/api/pruefungen/teilnehmer/{tids[0]}/voraussetzungen/{vids[0]}", json={"erfuellt": True}).status_code == 200
     assert c.put(f"/api/pruefungen/teilnehmer/{tids[0]}/voraussetzungen/{vids[1]}", json={"erfuellt": True}).status_code == 200
@@ -140,7 +153,8 @@ def daten(u):
     # Acht Personen im laufenden Lehrgang: Erst eine Matrix, die länger ist als das Fenster, lässt die Seite bis zu den
     # Reitern rollen (F13) – mit drei Zeilen steht ohnehin alles im Bild.
     laufend = lehrgang(u, c, "Platzhalter laufend", "laufend", n_tn=8)
-    geplant = lehrgang(u, c, "Platzhalter geplant", "geplant", bewerten=False)
+    # Zwölf Voraussetzungen: zu viele für waagerechte Köpfe (F25).
+    geplant = lehrgang(u, c, "Platzhalter geplant", "geplant", bewerten=False, n_vor=12)
     fertig = lehrgang(u, c, "Platzhalter abgeschlossen", "abgeschlossen")
     return laufend, geplant, fertig
 
@@ -171,10 +185,9 @@ def uebersprungen():
     return False
 
 
-# Emoji und Bildzeichen in sichtbarem Text, Namen und title der Seite und offener Dialoge – ohne 👍/👎 (Entscheidung des
-# Nutzers steht aus), ohne das Schloss 🔒 eingefrorener Personen (Zustandsbild mit Namen, nicht Teil von F10) und ohne
-# ✓ ✗ ✕ (Bedienzeichen der App).
-EMOJI = r"""(() => { const re = /[\u{1F300}-\u{1F43F}\u{1F450}-\u{1F511}\u{1F513}-\u{1FAFF}☀-⛿✀-✒✔✖✘-➿⬛-⬜]/u;
+# Emoji und Bildzeichen in sichtbarem Text, Namen und title der Seite und offener Dialoge – ohne das Schloss 🔒
+# eingefrorener Personen (Zustandsbild mit Namen, nicht Teil von F10) und ohne ✓ ✗ ✕ (Bedienzeichen der App).
+EMOJI = r"""(() => { const re = /[\u{1F300}-\u{1F511}\u{1F513}-\u{1FAFF}☀-⛿✀-✒✔✖✘-➿⬛-⬜]/u;
   const funde = [];
   for (const wurzel of document.querySelectorAll('#pruef, dialog[open]')) {
     const w = document.createTreeWalker(wurzel, NodeFilter.SHOW_TEXT);
@@ -465,6 +478,72 @@ def test_initialen_und_text_200(u, laufend):
     print("Initialen und Text 200 % bestanden.")
 
 
+KOEPFE = """JSON.stringify((() => { const t = document.querySelector('.tn-matrix'), sc = t.closest('.table-scroll');
+  const k = t.querySelector('thead th + th .tn-vor-titel');
+  return { waagerecht: t.classList.contains('waagerecht'), modus: getComputedStyle(k).writingMode,
+           rollt: sc.scrollWidth > sc.clientWidth + 1, kopf: Math.round(t.querySelector('thead tr').getBoundingClientRect().height) }; })())"""
+AUSWAHL = """(sel) => JSON.stringify([...document.querySelectorAll(sel)].map((b) => { const c = getComputedStyle(b);
+  return { an: b.classList.contains('sel'), gedrueckt: b.getAttribute('aria-pressed'), zeichen: b.querySelector('.sym').textContent,
+           flaeche: c.backgroundColor, farbe: c.color, fett: +c.fontWeight, schatten: c.boxShadow }; }))"""
+
+
+def test_f25_und_auswahl(u, laufend, geplant):
+    if uebersprungen():
+        return
+    from test_plan_p5b_riegen import KONTRAST
+    lid, tids, _, lls = laufend
+    s = u.seite("redakteur", 1280, 900, False)
+    try:
+        # F25: drei Voraussetzungen bei 1280 px waagerecht, ohne Rollen; ein schmales Fenster dreht sie (Messung bei resize).
+        s.oeffnen(f"/riegenkarten/{lid}#teilnehmer", warten=0.5)
+        angebot_weg(s)
+        assert s.warte("!!document.querySelector('.tn-matrix')", 10)
+        k = json.loads(s.js(KOEPFE))
+        assert k["waagerecht"] and k["modus"] == "horizontal-tb" and not k["rollt"] and k["kopf"] < 100, k
+        s.b.rufen("Emulation.setDeviceMetricsOverride", width=600, height=900, deviceScaleFactor=1, mobile=False)
+        assert s.warte("!document.querySelector('.tn-matrix').classList.contains('waagerecht') || !document.querySelector('.tn-desktop').clientWidth", 5)
+        s.b.rufen("Emulation.setDeviceMetricsOverride", width=1280, height=900, deviceScaleFactor=1, mobile=False)
+        assert s.warte("document.querySelector('.tn-matrix').classList.contains('waagerecht')", 5)
+        # Zwölf Voraussetzungen: senkrecht.
+        s.oeffnen(f"/riegenkarten/{geplant[0]}#teilnehmer", warten=0.5)
+        assert s.warte("!!document.querySelector('.tn-matrix')", 10)
+        k = json.loads(s.js(KOEPFE))
+        assert not k["waagerecht"] and k["modus"] == "vertical-rl", k
+        # Lehrgangsergebnis: Person 7 bestanden, Person 8 nicht bestanden – gesetzt hell mit kräftigem Rand, Kontrast ≥ 4,5.
+        c = u._anmelden("uebung-redakteur@example.invalid", "passwort1")
+        for tid, erg in ((tids[6], "bestanden"), (tids[7], "nicht_bestanden")):
+            assert c.put(f"/api/pruefungen/teilnehmer/{tid}/ergebnis", json={"ergebnis": erg}).status_code == 200
+        s.oeffnen(f"/riegenkarten/{lid}#bewertung", warten=0.5)
+        assert s.warte("!!document.querySelector('#bew-inhalt')", 10)
+        ansicht(s, "tn")
+        for tid, gesetzt in ((tids[6], "ja"), (tids[7], "nein"), (tids[0], None)):
+            s.waehlen("#bew-sel-tn", str(tid))
+            assert s.warte(f"!!document.querySelector('.erg-knopf[data-tid=\"{tid}\"]')", 5), tid
+            assert s.js(f"({KONTRAST})('.erg-knopf, .erg-knopf *')") >= 4.5, tid
+            for b, kl in zip(json.loads(s.js(f"({AUSWAHL})('.erg-knopf')")), ("ja", "nein")):
+                assert b["zeichen"] == ("✓" if kl == "ja" else "✗") and b["an"] == (kl == gesetzt), (tid, b)
+                assert b["flaeche"] not in (ROT, "rgb(46, 125, 50)") and b["farbe"] != "rgb(255, 255, 255)", (tid, b)
+                assert (b["fett"] >= 700 and "inset" in b["schatten"]) if b["an"] else (b["fett"] <= 400 and b["flaeche"] == "rgb(255, 255, 255)"), (tid, b)
+        # Bewertungswahl im Dialog: Versuch 1 von Person 1 (mangelhaft) bearbeiten.
+        s.js("document.querySelector('[data-act=bew-ansicht][data-a=matrix]').click(); true")
+        assert s.warte(f"!!document.querySelector('.zelle[data-tid=\"{tids[0]}\"][data-lid=\"{lls[0]}\"]')", 5)
+        s.js(f"document.querySelector('.zelle[data-tid=\"{tids[0]}\"][data-lid=\"{lls[0]}\"]').click(); true")
+        assert s.warte("!!document.querySelector('dialog[open] [data-v-edit]')", 10)
+        s.js("document.querySelector('dialog[open] [data-v-edit]').click(); true")
+        assert s.warte("!!document.querySelector('#bw-wahl button.sel')", 10)
+        w = json.loads(s.js(f"({AUSWAHL})('#bw-wahl button')"))
+        assert [x["zeichen"] for x in w] == ["✓", "✗"] and [x["an"] for x in w] == [False, True], w
+        assert w[1]["flaeche"] != ROT and w[1]["farbe"] != "rgb(255, 255, 255)" and w[1]["fett"] >= 700 and "inset" in w[1]["schatten"], w
+        assert w[0]["fett"] <= 400 and w[0]["flaeche"] == "rgb(255, 255, 255)", w
+        assert s.js(f"({KONTRAST})('#bw-wahl button, #bw-wahl button *')") >= 4.5
+        assert json.loads(s.js(EMOJI)) == [], s.js(EMOJI)
+        s.sammeln()
+        assert not s.fehler, s.fehler
+    finally:
+        s.schliessen()
+    print("F25 und Auswahlzustand bestanden.")
+
+
 if __name__ == "__main__":
     test_statisch()
     from einfuehrung_browser import Umgebung
@@ -475,3 +554,4 @@ if __name__ == "__main__":
         test_tablet(u, laufend)
         test_zeichen(u, laufend)
         test_initialen_und_text_200(u, laufend)
+        test_f25_und_auswahl(u, laufend, geplant)

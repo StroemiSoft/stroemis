@@ -135,29 +135,30 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .erg-wort { font-weight: 600; }
 /* Spalte „Lehrgang“: zwei runde Knöpfe (Leitung) oder das Ergebnis als Wort; darunter wer und wann. */
 .erg-block { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 104px; }
-/* Zeichen mit Wort („👍 bestanden“, UI/UX D14 – vorher runde Knöpfe nur mit dem Zeichen); in der schmalen Spalte
-   untereinander. */
+/* Zeichen mit Wort („✓ bestanden“, UI/UX D14 – vorher runde Knöpfe nur mit dem Zeichen; bis Plan Phase 5c 👍/👎); in der
+   schmalen Spalte untereinander. */
 .erg-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; }
-/* Nicht gesetzt: ein gewöhnlicher Knopf – Anthrazit auf Weiß, grauer Rand, nur das Zeichen grau. Vorher ausgegraut über
-   Deckkraft .65 (3,12 : 1 bei 14 px, Audit B5); gesetzt: ✓, Fläche und fett (Designsprache „Auswahlzustand“). */
+/* Nicht gesetzt: ein gewöhnlicher Knopf – Anthrazit auf Weiß, grauer Rand, das Zeichen ✓ grün bzw. ✗ dunkelrot. Vorher
+   ausgegraut über Deckkraft .65 (3,12 : 1 bei 14 px, Audit B5). Gesetzt (Designsprache „Auswahlzustand“, Plan Phase 5c):
+   helle Fläche, kräftiger Rand (2 px + 1 px innen) und fett wie „einsatzbereit“/„aussondern“ in der Materialablage – nicht
+   mehr grün bzw. rot gefüllt mit weißer Schrift; Rot als Fläche bleibt dem Handlungsbedarf und der Hauptaktion (F8). */
 .erg-knopf {
   min-height: 36px; padding: 4px 10px 4px 8px; border-radius: var(--radius); border: 2px solid var(--grau); background: var(--weiss);
   font: inherit; font-size: var(--fs-klein); font-weight: 400; color: var(--anthrazit); line-height: 1.2; cursor: pointer;
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
   transition: transform .1s ease;
 }
-.erg-knopf .sym { font-size: 1.1rem; line-height: 1; }
-.erg-knopf:not(.sel) .sym { filter: grayscale(1); }
-.erg-knopf .haken { font-weight: 700; margin-right: -2px; }
+.erg-knopf .sym { font-size: 1.1rem; line-height: 1; font-weight: 700; }
+.erg-knopf.ja .sym { color: var(--ok); }
+.erg-knopf.nein .sym { color: var(--rot-auf-flaeche); }
 @media (hover: hover) and (pointer: fine) {
   .erg-knopf:hover { transform: scale(1.06); }
-  .erg-knopf:hover .sym { filter: none; }
   .erg-knopf.ja:hover { border-color: var(--ok); }
-  .erg-knopf.nein:hover { border-color: var(--rot); }
+  .erg-knopf.nein:hover { border-color: var(--rot-dunkel); }
 }
-.erg-knopf.sel { font-weight: 700; color: var(--weiss); }
-.erg-knopf.ja.sel { background: var(--ok); border-color: var(--ok); }
-.erg-knopf.nein.sel { background: var(--rot); border-color: var(--rot); }
+.erg-knopf.sel { font-weight: 700; }
+.erg-knopf.ja.sel { background: var(--co-success-fl); border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); }
+.erg-knopf.nein.sel { background: var(--rot-hell); border-color: var(--rot-dunkel); box-shadow: inset 0 0 0 1px var(--rot-dunkel); color: var(--rot-auf-flaeche); }
 .erg-knopf:disabled { cursor: progress; }
 .erg-von, .erg-leer { font-size: var(--fs-marke); color: var(--grau); }
 /* Spalte „Kommentar“: die Zelle ist der Knopf zum Dialog; leer steht „+ Kommentar“. */
@@ -308,6 +309,13 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
   display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); max-height: 160px;
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.25; text-align: left;
 }
+/* Waagerecht, solange die Spalten passen (Plan Phase 5c, F25; pruefungen.js vorKoepfeSetzen): höchstens drei Zeilen, ein
+   längerer Name endet mit „…“ (voll im title); die Spalten teilen sich die Breite, Kasten und Datum mittig. */
+.pruef .tn-matrix.waagerecht th + th { width: 7.5em; padding: 6px 6px; }   /* Breite vorgeben, sonst stünde der Name in einer Zeile */
+.tn-matrix.waagerecht .tn-vor-titel {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; writing-mode: horizontal-tb;
+  transform: none; max-height: none; white-space: normal; overflow-wrap: anywhere; text-align: center;
+}
 
 /* Telefon: eine Karte je Teilnehmer:in, die Voraussetzungen als Zeilen mit großem Kasten. */
 .tn-mobil { display: none; }
@@ -393,6 +401,9 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 }
 @media (hover: hover) and (pointer: fine) { .zelle:hover { border-color: var(--anthrazit); } }
 .zelle .sym { font-size: 1.35rem; line-height: 1; }
+/* ✓ grün, ✗ dunkelrot (seit Plan Phase 5c statt 👍/👎) – dieselben Farben wie das Wort darunter. */
+.zelle:is(.st-bestanden, .st-nachpruefung_bestanden) .sym { color: var(--ok); font-weight: 700; }
+.zelle:is(.st-mangelhaft, .st-nachpruefung_mangelhaft) .sym { color: var(--rot-auf-flaeche); font-weight: 700; }
 .zelle .txt { font-size: var(--fs-klein); font-weight: 700; }
 .zelle .sub { font-size: var(--fs-marke); color: var(--grau); overflow-wrap: anywhere; }
 .zelle.st-offen { background: var(--grau-hell); color: var(--grau); }
@@ -509,20 +520,25 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
 /* Bewertung: zwei große Knöpfe, halbe Breite, grün und rot – das Wichtigste am Dialog. */
 .bew-wahl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 6px; }
 .bew-wahl button {
-  min-height: 60px; border: 2px solid var(--linie); border-radius: var(--radius); background: var(--weiss);
-  font: inherit; font-size: 1.05rem; font-weight: 700; color: var(--anthrazit); cursor: pointer;
+  min-height: 60px; border: 2px solid var(--grau); border-radius: var(--radius); background: var(--weiss);
+  font: inherit; font-size: 1.05rem; font-weight: 400; color: var(--anthrazit); cursor: pointer;
   display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 4px;
   /* Der Dialog erlaubt auf dem Telefon Umbrüche im Wort (overflow-wrap: anywhere in app.css) –
      „mangelhaft“ darf aber nicht als „mangelhaf-t“ auf zwei Zeilen landen. */
   overflow-wrap: normal; word-break: keep-all; white-space: nowrap;
 }
-.bew-wahl button .sym { font-size: 1.6rem; }
+.bew-wahl button .sym { font-size: 1.6rem; line-height: 1; }
+.bew-wahl button[data-erg=bestanden] .sym { color: var(--ok); }
+.bew-wahl button[data-erg=mangelhaft] .sym { color: var(--rot-auf-flaeche); }
 @media (hover: hover) and (pointer: fine) {
   .bew-wahl button[data-erg=bestanden]:hover { border-color: var(--ok); }
-  .bew-wahl button[data-erg=mangelhaft]:hover { border-color: var(--rot); }
+  .bew-wahl button[data-erg=mangelhaft]:hover { border-color: var(--rot-dunkel); }
 }
-.bew-wahl button[data-erg=bestanden].sel { background: var(--ok); border-color: var(--ok); color: var(--weiss); }
-.bew-wahl button[data-erg=mangelhaft].sel { background: var(--rot); border-color: var(--rot); color: var(--weiss); }
+/* Gewählt: helle Fläche, kräftiger Rand, fett – wie die Ergebnisknöpfe oben (Designsprache „Auswahlzustand“, Plan Phase
+   5c; vorher grün bzw. rot gefüllt mit weißer Schrift, und das gefüllte Rot stand neben keiner roten Hauptaktion). */
+.bew-wahl button.sel { font-weight: 700; }
+.bew-wahl button[data-erg=bestanden].sel { background: var(--co-success-fl); border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); }
+.bew-wahl button[data-erg=mangelhaft].sel { background: var(--rot-hell); border-color: var(--rot-dunkel); box-shadow: inset 0 0 0 1px var(--rot-dunkel); color: var(--rot-auf-flaeche); }
 
 /* Kriterienliste im Bewertungsdialog: eine Zeile je Punkt, durch Antippen zyklisch nicht bewertet
    → erfüllt → nicht erfüllt. Dieselben Flächen/Kanten wie die Hinweiskisten in app.css. */

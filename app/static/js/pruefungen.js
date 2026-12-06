@@ -93,17 +93,19 @@
   const handeln = (lg) => !!lg && lg.status === "laufend";
   const ZELLE = {
     offen: { sym: "–", txt: "offen" },
-    bestanden: { sym: "👍", txt: "bestanden" },
-    mangelhaft: { sym: "👎", txt: "mangelhaft" },
-    nachpruefung_bestanden: { sym: "👍", txt: "bestanden", np: true },
-    nachpruefung_mangelhaft: { sym: "👎", txt: "mangelhaft", np: true },
+    // ✓/✗ mit Wort statt 👍/👎 (Entscheidung des Nutzers vom 06.12.2026, Plan Phase 5c, F10) – wie Kriterien und
+    // Materialablage, auf jedem Gerät gleich gezeichnet und auch in der Sonne unterscheidbar.
+    bestanden: { sym: "✓", txt: "bestanden" },
+    mangelhaft: { sym: "✗", txt: "mangelhaft" },
+    nachpruefung_bestanden: { sym: "✓", txt: "bestanden", np: true },
+    nachpruefung_mangelhaft: { sym: "✗", txt: "mangelhaft", np: true },
     // Versuch ohne Bewertung (14.11.2026): Kriterien, Zeit oder Kommentar stehen schon, bestanden/mangelhaft noch nicht.
     // Statt des Stifts „✎“ eine gezeichnete Form – ein halb gefüllter Kreis (Critique 04.12.2026, F10: keine Emoji und
     // Bildzeichen als Bedien- und Zustandszeichen; pruefungen.css .form-arbeit).
     in_arbeit: { sym: "", form: "form-arbeit", txt: "in Arbeit" },
     nachpruefung_in_arbeit: { sym: "", form: "form-arbeit", txt: "in Arbeit", np: true },
   };
-  const ERG_TEXT = { bestanden: "👍 bestanden", mangelhaft: "👎 mangelhaft", "": "in Arbeit" };
+  const ERG_TEXT = { bestanden: "✓ bestanden", mangelhaft: "✗ mangelhaft", "": "in Arbeit" };
   // Der erste Versuch heißt „Versuch 1“, alles danach sind Nachprüfungen (so legt es der Server an).
   const versuchTitel = (v) => (v.ist_nachpruefung ? `Nachprüfung ${Math.max(1, v.versuch_nr - 1)}` : `Versuch ${v.versuch_nr}`);
   // Gerenderte Beschreibungen tragen keine id-Attribute: Ein <div id="bw-wahl"> im Text stünde
@@ -236,18 +238,20 @@
     return `<span class="tn-kopfzeile${ergKlasse(tn)}">${tnBildHtml(tn)}${schlossHtml(tn)}${nameHtml != null ? nameHtml : tnNameHtml(tn)}</span>`;
   }
   const ergebnisVonHtml = (tn) => (tn.ergebnis ? `<span class="erg-von">von ${esc(kurzName(tn.ergebnis_von_name))} am ${esc(fmtDate(tn.ergebnis_am, true))}</span>` : "");
-  /* Spalte „Lehrgang“: Die Leitung sieht „👍 bestanden“/„👎 nicht bestanden“ (der gesetzte mit ✓, Fläche und fett), alle
-     anderen nur die Marke. Darunter klein, wer das Ergebnis wann vermerkt hat. Das Zeichen steht wie in der großen
-     Bewertungswahl immer mit dem Wort (UI/UX vor dem Merge D14 – vorher nur 👍/👎). Der nicht gesetzte ist ein normaler
-     Knopf in voller Farbe – ausgegraut (Deckkraft .65) sah er nicht bedienbar aus (Audit B5, Plan Phase 5b). */
+  /* Spalte „Lehrgang“: Die Leitung sieht „✓ bestanden“/„✗ nicht bestanden“, alle anderen nur das Wort. Darunter klein,
+     wer das Ergebnis wann vermerkt hat. Das Zeichen steht wie in der großen Bewertungswahl immer mit dem Wort (UI/UX vor
+     dem Merge D14). Der nicht gesetzte ist ein normaler Knopf in voller Farbe – ausgegraut (Deckkraft .65) sah er nicht
+     bedienbar aus (Audit B5, Plan Phase 5b). Gesetzt: helle Fläche, kräftiger Rand, fett (Designsprache
+     „Auswahlzustand“) statt rot bzw. grün gefüllt mit weißer Schrift; einen eigenen Haken davor gibt es seit Plan Phase 5c
+     nicht mehr – das Zeichen ist schon ✓ bzw. ✗ („✓ ✓ bestanden“ wäre doppelt). Zeichen bis 06.12.2026: 👍/👎. */
   function ergebnisHtml(tn) {
     if (!darfLeiten()) {
       const e = ERGEBNIS[tn.ergebnis];
       return `<div class="erg-block">${e ? `<span class="erg-wort${ergKlasse(tn)}">${e[0]}</span>` : '<span class="muted erg-leer">–</span>'}${ergebnisVonHtml(tn)}</div>`;
     }
     const knopf = (erg, sym, wort, kl) => `<button type="button" class="erg-knopf ${kl}${tn.ergebnis === erg ? " sel" : ""}" data-act="tn-ergebnis" data-tid="${tn.id}" data-erg="${erg}"
-        aria-pressed="${tn.ergebnis === erg}" aria-label="Lehrgang ${wort}" title="Lehrgang ${wort}${tn.ergebnis === erg ? " – antippen zum Aufheben" : ""}">${tn.ergebnis === erg ? '<span class="haken" aria-hidden="true">✓</span>' : ""}<span class="sym" aria-hidden="true">${sym}</span> ${wort}</button>`;
-    return `<div class="erg-block"><div class="erg-knoepfe">${knopf("bestanden", "👍", "bestanden", "ja")}${knopf("nicht_bestanden", "👎", "nicht bestanden", "nein")}</div>${ergebnisVonHtml(tn)}</div>`;
+        aria-pressed="${tn.ergebnis === erg}" aria-label="Lehrgang ${wort}" title="Lehrgang ${wort}${tn.ergebnis === erg ? " – antippen zum Aufheben" : ""}"><span class="sym" aria-hidden="true">${sym}</span> ${wort}</button>`;
+    return `<div class="erg-block"><div class="erg-knoepfe">${knopf("bestanden", "✓", "bestanden", "ja")}${knopf("nicht_bestanden", "✗", "nicht bestanden", "nein")}</div>${ergebnisVonHtml(tn)}</div>`;
   }
   /* Spalte „Kommentar“: die Zelle selbst öffnet den Dialog; gekürzt auf rund 60 Zeichen. */
   function kommentarZelleHtml(tn, opts = {}) {
@@ -1046,8 +1050,20 @@
     const ziel = Math.round(window.scrollY + leiste.getBoundingClientRect().top - (parseFloat(getComputedStyle(leiste).top) || 0));
     if (ziel > window.scrollY + 1) window.scrollTo({ top: ziel });
   }
+  /* Spaltenköpfe der Voraussetzungen (Entscheidung des Nutzers vom 06.12.2026, Plan Phase 5c, F25): waagerecht, solange
+     jede Abhakspalte neben der Namensspalte etwa 7,5 Zeichenbreiten (rund 110 px) bekommt – bei drei Voraussetzungen fast
+     immer; erst darüber senkrecht wie bisher (Audit F12, 56 px je Spalte). Gemessen beim Zeichnen und bei jeder neuen
+     Fenstergröße; die Breite hängt an der Schriftgröße, damit große Schrift früher dreht. Vorher immer senkrecht. */
+  function vorKoepfeSetzen() {
+    const t = $(".tn-matrix", root), rahmen = t && t.closest(".table-scroll");
+    if (!t || !rahmen.clientWidth) return;
+    const koepfe = $$("thead th", t);
+    const spalte = 7.5 * parseFloat(getComputedStyle(koepfe[0]).fontSize) + 8;
+    const frei = rahmen.clientWidth - koepfe[0].getBoundingClientRect().width;
+    t.classList.toggle("waagerecht", koepfe.length > 1 && frei >= (koepfe.length - 1) * spalte);
+  }
   if (ANSICHT === "lehrgang") {
-    window.addEventListener("resize", () => reiterRollen(true));
+    window.addEventListener("resize", () => { reiterRollen(true); vorKoepfeSetzen(); });
     window.addEventListener("resize", reiterObenSetzen);
     if (window.visualViewport) window.visualViewport.addEventListener("resize", reiterObenSetzen);
     new MutationObserver(reiterObenSetzen).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
@@ -1123,7 +1139,7 @@
     });
     ziel.setAttribute("aria-labelledby", `reiter-${state.reiter}`);
     reiterRollen(true);
-    if (state.reiter === "teilnehmer") ziel.innerHTML = teilnehmerHtml(lg);
+    if (state.reiter === "teilnehmer") { ziel.innerHTML = teilnehmerHtml(lg); vorKoepfeSetzen(); }
     else if (state.reiter === "leistungen") ziel.innerHTML = leistungenHtml(lg);
     else if (state.reiter === "bewertung") { ziel.innerHTML = bewertungHtml(lg); bewertungBinden(); }
     else if (state.reiter === "maengel") { ziel.innerHTML = maengelHtml(lg); maengelBinden(); maengelLaden(); }
@@ -2215,8 +2231,8 @@
       <div class="help">Antippen wechselt zwischen nicht bewertet, erfüllt und nicht erfüllt.</div>` : ""}
       <label id="bw-wahl-label">Bewertung</label>
       <div class="bew-wahl" id="bw-wahl" role="group" aria-labelledby="bw-wahl-label" tabindex="-1">
-        <button type="button" data-erg="bestanden" class="${v.ergebnis === "bestanden" ? "sel" : ""}" aria-pressed="${v.ergebnis === "bestanden"}"><span class="sym" aria-hidden="true">👍</span> bestanden</button>
-        <button type="button" data-erg="mangelhaft" class="${v.ergebnis === "mangelhaft" ? "sel" : ""}" aria-pressed="${v.ergebnis === "mangelhaft"}"><span class="sym" aria-hidden="true">👎</span> mangelhaft</button>
+        <button type="button" data-erg="bestanden" class="${v.ergebnis === "bestanden" ? "sel" : ""}" aria-pressed="${v.ergebnis === "bestanden"}"><span class="sym" aria-hidden="true">✓</span> bestanden</button>
+        <button type="button" data-erg="mangelhaft" class="${v.ergebnis === "mangelhaft" ? "sel" : ""}" aria-pressed="${v.ergebnis === "mangelhaft"}"><span class="sym" aria-hidden="true">✗</span> mangelhaft</button>
       </div>
       <div class="feld-kopf"><label for="bw-komm" id="bw-komm-label">${v.ergebnis === "mangelhaft" ? "Kommentar (Pflicht bei mangelhaft)" : "Kommentar"}</label>${diktatKnopf("bw-komm")}</div>
       <textarea id="bw-komm" placeholder="Was war gut, was hat gefehlt? Bei mangelhaft: die Fehler für das Feedbackgespräch.">${esc(v.kommentar)}</textarea>

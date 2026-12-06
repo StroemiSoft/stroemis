@@ -148,8 +148,9 @@ def test_knopfsprache_alte_module():
         assert "btn ghost" not in text.replace("(btn ghost)", ""), pfad
         # Nicht über ein weiteres „<button“ hinweg (etwa aus einem Kommentar bis zum nächsten echten Knopf).
         for m in re.finditer(r"<button\b([^>]*)>((?:(?!<button\b).)*?)</button>", text, re.S):
-            # Bewusst geblieben (Bericht, „Bitte bestätigen“): Zustandszeichen in den Bewertungszellen, 👍/👎 der großen
-            # Bewertungswahl am Gewässer (immer mit Wort) und das Farbfeld „keine Farbe“ im Callout-Menü.
+            # Bewusst geblieben (Bericht, „Bitte bestätigen“): Zustandszeichen in den Bewertungszellen, ✓/✗ der großen
+            # Bewertungswahl am Gewässer (immer mit Wort; bis Plan Phase 5c 👍/👎) und das Farbfeld „keine Farbe“ im
+            # Callout-Menü.
             if 'data-act="zelle"' in m.group(1) or "data-erg=" in m.group(1) or 'class="farbe' in m.group(1):
                 continue
             innen = re.sub(r"\$\{[^}]*\}", "", m.group(2))

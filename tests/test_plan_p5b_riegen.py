@@ -53,8 +53,10 @@ def test_statisch():
     assert ".tn-gruppe h2 { font-size: 1.05rem; }" in css
     # 4. Ergebnisknöpfe und eingefrorene Zellen ohne Deckkraft.
     assert "opacity: .65" not in css and "opacity: .55" not in css and ".zelle.gesperrt { filter: grayscale(1); }" in css
-    assert '<span class="haken" aria-hidden="true">✓</span>' in js
-    assert ".erg-knopf.sel { font-weight: 700; color: var(--weiss); }" in css
+    # Seit Plan Phase 5c (F10): Zeichen ✓/✗ statt 👍/👎, gesetzt helle Fläche, kräftiger Rand, fett – ohne eigenen Haken
+    # davor (er wäre neben dem ✓ doppelt) und nicht mehr weiß auf Grün bzw. Rot.
+    assert '<span class="haken" aria-hidden="true">✓</span>' not in js
+    assert ".erg-knopf.sel { font-weight: 700; }" in css and ".erg-knopf.sel { font-weight: 700; color: var(--weiss); }" not in css
     # 5. Ankerplätze.
     idx = lies("app/templates/index.html")
     assert '<aside class="panel" id="panel">' in idx and 'aria-live="polite">\n    <div class="panel-head">' not in idx
@@ -343,12 +345,12 @@ def test_kontrast(u, lid, tids):
             k = s.js(f"({KONTRAST})('.erg-knopf, .erg-knopf *')")
             assert k is not None and k >= 4.5, ("Ergebnisknopf", tid, k)
             knoepfe = json.loads(s.js("""JSON.stringify([...document.querySelectorAll('.erg-knopf')].map((b) => ({ erg: b.dataset.erg,
-              gedrueckt: b.getAttribute('aria-pressed'), haken: !!b.querySelector('.haken'), fett: +getComputedStyle(b).fontWeight,
+              gedrueckt: b.getAttribute('aria-pressed'), zeichen: b.querySelector('.sym').textContent, fett: +getComputedStyle(b).fontWeight,
               deck: getComputedStyle(b).opacity, filter: getComputedStyle(b).filter })))"""))
             for b in knoepfe:
                 an = b["erg"] == gesetzt
                 assert b["deck"] == "1" and b["filter"] == "none", b
-                assert b["gedrueckt"] == ("true" if an else "false") and b["haken"] == an, b
+                assert b["gedrueckt"] == ("true" if an else "false") and b["zeichen"] == ("✓" if b["erg"] == "bestanden" else "✗"), b
                 assert (b["fett"] >= 700) if an else (b["fett"] <= 400), b
             if gesetzt:
                 k = s.js(f"({KONTRAST})('.komm-zelle.gesperrt, .komm-zelle.gesperrt *')")
