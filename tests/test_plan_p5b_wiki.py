@@ -273,6 +273,21 @@ def rand_pruefen(s, wo, breite_rollt=True):
 
 
 TOC_AKTIV = "(document.querySelector('#toc a.active') || {}).textContent"
+# Ob ein Sprung aus dem Inhaltsverzeichnis angekommen ist: Die Seite rollt seit drei Abfragen (0,3 s) nicht mehr. (Wo die
+# Überschrift dann steht, hängt von der Ansicht ab – im Lesemodus rückt der Kopf nach dem Sprung noch nach.)
+RUHT = """(() => {
+  const w = window.__ruht || (window.__ruht = { y: -1, n: 0 });
+  w.n = w.y === scrollY ? w.n + 1 : 0;
+  w.y = scrollY;
+  return w.n >= 3;
+})()"""
+RUHT_WO = """(() => {
+  const a = [...document.querySelectorAll('#toc a')].find((x) => x.textContent === ZIEL);
+  const roh = a.getAttribute('href').slice(1);
+  const t = document.getElementById(roh) || document.getElementById(decodeURIComponent(roh));
+  return { roh, gefunden: !!t, top: t && t.getBoundingClientRect().top, rand: t && getComputedStyle(t).scrollMarginTop,
+           y: scrollY, hoehe: document.documentElement.scrollHeight, fenster: innerHeight, hash: location.hash };
+})()"""
 
 
 def toc_pruefen(s, wo):
@@ -281,7 +296,11 @@ def toc_pruefen(s, wo):
     s.js("window.scrollTo(0, 0); true")
     assert da(s, f"{TOC_AKTIV} === 'Abschnitt Eins'"), (wo, s.js(TOC_AKTIV))
     for ziel in ("Abschnitt Drei", "Überschrift im Kasten", "Abschnitt Zwei"):
-        s.js(f"[...document.querySelectorAll('#toc a')].find((a) => a.textContent === {json.dumps(ziel)}).click(); true")
+        s.js(f"window.__ruht = null; [...document.querySelectorAll('#toc a')].find((a) => a.textContent === {json.dumps(ziel)}).click(); true")
+        # Der Sprung rollt weich (S.rollen). Erst wenn er am Ziel steht, geht es weiter – sonst überholt die nächste
+        # Rollbewegung die noch laufende, und die Markierung folgt der falschen (wackelte, CI und lokal, 06.12.2026).
+        assert da(s, RUHT.replace("ZIEL", json.dumps(ziel))), (wo, ziel, "Sprung kam nicht an",
+                                                              s.js(RUHT_WO.replace("ZIEL", json.dumps(ziel))))
         assert da(s, f"{TOC_AKTIV} === {json.dumps(ziel)}"), (wo, ziel, s.js(TOC_AKTIV))
     # Von Hand gerollt: die Überschrift „Abschnitt Vier“ knapp unter der Grenze – noch „Abschnitt Drei“ bzw. der
     # Kasten; knapp darüber „Abschnitt Vier“.
