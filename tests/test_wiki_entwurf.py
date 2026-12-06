@@ -9,8 +9,8 @@ Tooltip und für Vorlesehilfen. Lesebeschränkte Seiten zählen als Entwurf, Vor
 (Server im Faden) in Chromium für die Wiki-Verwaltung und ein Mitglied, dazu einmal Freigeben über „Teilen“: Danach
 verschwindet die Marke sofort. Nachtrag vom 27.11.2026 („Bei Artikeln, die über ihren Überartikel freigegeben sind, soll
 das auch durch ein Symbol indiziert werden, das sich aber leicht unterscheidet“): Solche Seiten tragen im Baum den Globus
-grau und blasser (Klasse „pub geerbt“), Tooltip und Vorlesehilfe nennen den nächsten freigegebenen Abschnitt darüber. Ohne
-Chromium übersprungen."""
+grau (Klasse „pub geerbt“; seit Plan Phase 5c gezeichnet, als Umriss statt Scheibe, ohne Deckkraft), Tooltip und
+Vorlesehilfe nennen den nächsten freigegebenen Abschnitt darüber. Ohne Chromium übersprungen."""
 import os
 import sys
 
@@ -75,12 +75,13 @@ def _globus_pruefen(name, z, globus):
     if globus is None:
         assert z["globus"] == [], (name, z)
     elif globus == "eigen":
-        assert z["globus"] == [{"geerbt": False, "tooltip": "für alle Angemeldeten freigegeben", "vorlesen": "",
-                                "filter": "none", "deckkraft": "1"}], (name, z)
+        assert z["globus"] == [{"geerbt": False, "tooltip": "für alle Angemeldeten freigegeben",
+                                "vorlesen": " (für alle Angemeldeten freigegeben)", "filter": "none", "deckkraft": "1"}], (name, z)
     else:
+        # Seit Plan Phase 5c (F10): gezeichneter Globus als grauer Umriss statt Graufilter und Deckkraft .6.
         assert z["globus"] == [{"geerbt": True, "tooltip": f"über „{globus}“ für alle Angemeldeten freigegeben",
-                                "vorlesen": f" (über „{globus}“ freigegeben)", "filter": "grayscale(1)",
-                                "deckkraft": "0.6"}], (name, z)
+                                "vorlesen": f" (über „{globus}“ freigegeben)", "filter": "none",
+                                "deckkraft": "1"}], (name, z)
 
 
 def _pruefen(s, seiten, entwuerfe, frei, globen):
