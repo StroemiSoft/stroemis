@@ -663,7 +663,7 @@ def test_beispielbestand():
 
 def test_formulare():
     """Formulare für echte Kategorien ohne wirksamen Standard: nach dem Petzl-Prüfbericht, wo die Datei die Kategorie
-    nach ihrem Namen kennt – genau ihre Punkte (Text wörtlich, Gruppe, Art, Pflicht, Soll; „kritisch“ der Datei nicht
+    nach ihrem Namen kennt – genau ihre Punkte (Text in der neutralen Fassung, Gruppe, Art, Pflicht, Soll; „kritisch“ der Datei nicht
     mehr, seit 03.11.2026), DEMO-Kennzeichen, aktiv, Standard der Kategorie –, sonst ein Platzhalter an der obersten
     Kategorie ohne Standard. Echte Formulare (aktiv und inaktiv) bleiben, der Export enthält die aktiven – seit dem
     04.11.2026 auch die DEMO-Formulare (der Import nimmt „DEMO“ aus dem Titel), nie die inaktiven –, ein zweiter Lauf

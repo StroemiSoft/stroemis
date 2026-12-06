@@ -535,7 +535,9 @@ den VPS unten) gilt ohne Frage die Vorgabe 800.
   DEMO-gekennzeichnet und aktiv (seit dem 05.11.2026 nimmt der Katalog-Export jedes aktive Formular einer echten Kategorie
   mit, also auch diese; der Import nimmt „DEMO“ vorn aus dem Titel und kein Kennzeichen): nach den **Petzl-Prüfberichten**, wo
   `scripts/beispielbestand_petzl_punkte.json` die Kategorie nach ihrem Namen kennt (13 Kategorien – „Schlingen“
-  auch unter den früheren Namen „Textilmaterial“ und „Bandmaterial“ –, Punkte wörtlich mit Gruppe und Soll – das Feld „kritisch“ der Datei
+  auch unter den früheren Namen „Textilmaterial“ und „Bandmaterial“ –, Punkte seit dem 06.12.2026 als neutrale Frage ohne Anrede
+  („Seriennummer und CE-Kennzeichnung vorhanden und lesbar?“; der Herstellerwortlaut bleibt je Punkt im Feld „wortlaut“
+  der Datei) mit Gruppe und Soll – das Feld „kritisch“ der Datei
   bleibt seit dem 03.11.2026 ungenutzt; Fundstelle je Punkt in der Datei, Quellen mit Version im Bericht – Petzl, „Überprüfung von PSA – Prüfbericht/Vorgehensweise bei der
   Überprüfung“ je Produktgruppe, z. B. Gurte 110526, Karabiner 260625, Seile 071215; Abseilachten und Kantenschutz mit
   der nächstliegenden Vorlage), sonst ein Platzhalter (Ja/Nein, Text, Zahl, bei Artikellänge „Länge (m)“) an der
