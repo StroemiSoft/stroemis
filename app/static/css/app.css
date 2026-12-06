@@ -176,7 +176,8 @@ h3.abgesetzt { margin-top: 18px; }
 .maskottchen img { height: 44px; width: auto; display: block; }
 .trenner { width: 2px; height: 30px; background: var(--gelb); opacity: .9; flex: none; }
 .funktion { display: flex; flex-direction: column; line-height: 1.15; font-weight: 600; font-size: 1.02rem; }
-.funktion small { font-weight: 400; font-size: var(--fs-marke); opacity: .9; }
+/* Ohne Deckkraft: 90 % Weiß auf Rot kam nur auf 4,1 : 1, volles Weiß auf 4,9 : 1 (Audit B5). */
+.funktion small { font-weight: 400; font-size: var(--fs-marke); }
 /* min-width: 0 und Rollen statt Drücken: Sonst schiebt die Navigation die ganze Bauchbinde
    über den Fensterrand hinaus, und beim Herauszoomen endet der rote Balken mitten im Bild. */
 .nav { display: flex; align-items: stretch; margin-left: auto; min-width: 0; overflow-x: auto;
@@ -190,11 +191,12 @@ h3.abgesetzt { margin-top: 18px; }
 }
 @media (hover: hover) and (pointer: fine) { .nav a:hover { background: rgba(255,255,255,.12); color: var(--weiss); } }
 .nav a.active { border-bottom-color: var(--gelb); }
-/* 85 % Weiß auf Rot ergab nur 3,8:1 – der eigene Name stand blasser da als jede Schaltfläche. */
+/* 85 % Weiß auf Rot ergab nur 3,8:1 – der eigene Name stand blasser da als jede Schaltfläche; auch 95 % blieben mit
+   4,48 : 1 knapp darunter, jetzt volles Weiß (4,9 : 1; Audit B5). */
 /* Abstand zu „Profil“ als Rand (das Leerzeichen am Ende des Namens fällt im Flex-Element weg, trennt aber beim
    Vorlesen): Steht „Profil“ ohne Namen im Menü „Mehr“, rückte ein festes Leerzeichen davor es sonst ein. Der Name
    steht so kräftig wie „Profil“ dahinter – ein Link, eine Schriftstärke (Geräte-Prüfung vom 21.10.2026). */
-.nav .user { color: var(--weiss); font-weight: inherit; opacity: .95; margin-right: .278em; }
+.nav .user { color: var(--weiss); font-weight: inherit; margin-right: .278em; }
 .nav button {
   background: none; border: 0; color: var(--weiss); font: inherit; font-weight: 600;
   padding: 0 12px; cursor: pointer;
@@ -478,6 +480,9 @@ fieldset.mat-rollen .mat-pruef-hinweis { margin: 4px 0 0 26px; }
 .nutzer-filter input[type=search] { flex: 1 1 240px; width: auto; max-width: 440px; }
 .nutzer-filter select { flex: 0 1 auto; width: auto; max-width: 100%; }
 #u-zahl { margin: 0 0 6px; }
+/* Plan Phase 5b (B3): Bis admin.js die Nutzerliste gezeichnet hat, hält ihr Rahmen eine Fensterhöhe frei – sonst rutschten
+   „Globale Suchen“ und der Seitenfuß beim Laden nach unten. Kontoanfragen und Kontenzahl stehen schon im HTML. */
+main.leitstelle .nutzer-rahmen:has(> table > tbody:empty) { min-height: 100vh; }
 /* Zugeklappte Karten (B6): In der Tabelle steht der Name als Text; Aufklapper und Rollenmarken gibt es nur in der
    Kartenansicht (Containerabfrage „liste“ wie die Karten selbst, unten bei D13). Zugeklappt zeigt die Karte Name,
    Gliederung und Rollen – Auswahlfelder und Knöpfe erst offen; ein Tipp beim Rollen trifft so kein sofort speicherndes
@@ -944,7 +949,9 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
   text-decoration: none; border-radius: var(--radius); font-size: var(--fs-mittel);
   border-left: 3px solid transparent;    /* Platz für die rote Kante des aktiven Eintrags */
 }
-.tree .baum-titel { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* position: relative: Die Vorlesetexte im Titel („(Entwurf)“, „(über „…“ freigegeben)“, .nur-vorlesen) liegen absolut;
+   ohne Bezug hier standen sie hinter dem gekürzten Titel außerhalb der Zeile, und die Leiste rollte seitwärts (Audit B9). */
+.tree .baum-titel { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; position: relative; }
 .tree > ul > li > .row > a { font-weight: 600; color: var(--schwarz); }
 @media (hover: hover) and (pointer: fine) { .tree a:hover { background: var(--weiss); } }
 .tree a.active { background: var(--weiss); border-left: 3px solid var(--rot); font-weight: 600; }
@@ -1059,11 +1066,11 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 }
 @media (hover: hover) and (pointer: fine) { .h-anchor:hover { color: var(--rot); } }
 /* Ohne Maus gibt es kein Darüberfahren – auf dem Telefon stünde das Zeichen sonst nie da
-   und niemand fände den Link zum Abschnitt. Dort bleibt es blass sichtbar. */
+   und niemand fände den Link zum Abschnitt. Dort steht es immer da, leise durch das Grau und die normale Schriftstärke:
+   Das Zeichen gehört nicht zur Überschrift. Halb durchsichtig kam es auf 2 : 1, im Hinweiskasten (dunkles Rot wie jeder
+   Link dort) auf 2,8 : 1; jetzt 5,2 : 1 bzw. über 6 : 1 (Audit B5). */
 @media (hover: none), (pointer: coarse) {
-  /* Ohne Maus gibt es kein Darüberfahren – sichtbar ja, aber leise: Das Zeichen gehört nicht
-     zur Überschrift. */
-  .h-anchor { opacity: .5; }
+  .h-anchor { opacity: 1; }
 }
 /* Seitenauswahl im Link-Dialog */
 .link-pages { list-style: none; padding: 0; margin: 6px 0 0; max-height: 168px; overflow: auto; border: 1px solid var(--linie); }
@@ -1360,7 +1367,7 @@ body.public .wiki-shell { grid-template-columns: 250px minmax(0, 1fr) 240px; }
 /* Anmeldeseite: Slideshow aus den Spots */
 .login-side { position: relative; overflow: hidden; }
 .login-side-text { position: relative; z-index: 2; }
-.login-side .login-marke .funktion small { font-weight: 400; font-size: var(--fs-klein); opacity: .9; }
+.login-side .login-marke .funktion small { font-weight: 400; font-size: var(--fs-klein); }
 .slideshow { position: absolute; inset: 0; z-index: 0; opacity: 0; transition: opacity 1.2s; }
 .slideshow.on { opacity: 1; }
 .slideshow .slide { position: absolute; inset: -6%; background-size: cover; background-position: center; opacity: 0; transition: opacity 2.5s ease-in-out; }
@@ -1682,13 +1689,14 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
 /* Die ganze Zeile („Titel · Datum“) ist der Link; unterstrichen erst beim Überfahren wie in der Übersicht. */
 .home-cols li > a { text-decoration: none; }
 @media (hover: hover) and (pointer: fine) { .home-cols li > a:hover { text-decoration: underline; } }
-/* Seitensymbol im Kopf und Papierkorb-Liste */
+/* Seitensymbol im Kopf und Papierkorb-Liste. Grau statt halb durchsichtig: „＋“ kam so auf 2 : 1, in Grau auf 5,2 : 1
+   (Audit B5); ein gewähltes Symbol steht in seinen eigenen Farben. */
 .page-icon {
   background: none; border: 0; padding: 0 6px 0 0; font: inherit; font-size: 1em;
-  line-height: 1; cursor: pointer; color: var(--grau); opacity: .5;
+  line-height: 1; cursor: pointer; color: var(--grau);
 }
-.page-icon:focus-visible { color: var(--rot); opacity: 1; }
-@media (hover: hover) and (pointer: fine) { .page-icon:hover { color: var(--rot); opacity: 1; } }
+.page-icon:focus-visible { color: var(--rot); }
+@media (hover: hover) and (pointer: fine) { .page-icon:hover { color: var(--rot); } }
 .trash-list { list-style: none; padding: 0; margin: 12px 0 0; }
 .trash-list li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--linie); }
 .trash-list li:last-child { border-bottom: 0; }
@@ -1917,9 +1925,9 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
    Inhalt machte er die Spalte um gut zwanzig Pixel breiter als dieselbe Tabelle im Editor,
    wo es ihn nicht gibt – die Spaltengrenzen sprangen beim Umschalten. */
 .wiki-content th { position: relative; }
+/* Grau ohne Deckkraft: halb durchsichtig kam „⇅“ auf dem Hellgrau der Kopfzelle auf 2 : 1, so auf 4,7 : 1 (Audit B5). */
 .th-sort { position: absolute; right: 1px; top: 50%; transform: translateY(-50%);
-  padding: 0 2px; background: none; border: 0; color: var(--grau); font: inherit; font-size: .8em; cursor: pointer; opacity: .5; }
-.th-sort:focus-visible { opacity: 1; }
+  padding: 0 2px; background: none; border: 0; color: var(--grau); font: inherit; font-size: .8em; cursor: pointer; }
 /* Mit der Maus eine 24 × 24 px große Fläche (Audit A4; vorher 13 × 17 px): Das Zeichen bleibt rechts an seinem Platz, die
    Fläche reicht nach links durchsichtig über den Rand der Kopfzelle – sie liegt neben dem Text, die Spalte bleibt so
    breit wie im Editor. */
@@ -1927,7 +1935,6 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
   .th-sort { display: inline-flex; align-items: center; justify-content: flex-end; width: 24px; height: 24px; }
 }
 @media (hover: hover) and (pointer: fine) {
-  .wiki-content th:hover .th-sort { opacity: 1; }
   .th-sort:hover { color: var(--rot); }
 }
 .columns.cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -2779,7 +2786,6 @@ dialog.us-dlg { width: min(640px, 96vw); }
   .ed-farben { grid-template-columns: repeat(3, 40px); }
   .ed-farben .farbe { width: 40px; height: 40px; }
   .page-icon { padding: 6px 8px 6px 0; }
-  .th-sort { opacity: 1; }
   .locate-banner .loc-treffer button { min-height: 44px; }
   /* Tippflächen der Ankerplätze und des Profils mindestens 44 px (Browserprüfung der Umbenennung, Verbesserung 7):
      Zoom und „◎“ auch ohne .leaflet-touch (Leaflet erkennt Touch nicht in jedem Browser), Filter-Chips, „Alben“,
@@ -3279,6 +3285,9 @@ main.start { container: start / inline-size; }
 /* Seite nicht gefunden (F8): Suchfeld und „Zuletzt besucht“ in der schmalen Spalte der Fehlerseite, linksbündig. */
 .fehler-suche { max-width: 420px; margin: 18px 0 0; }
 .fehler-zuletzt { margin-top: 22px; }
+/* Plan Phase 5b (B7): Der Weg zurück („Zur Startseite“, „Zur Übersicht der Materialablage“ …) steht allein in seiner
+   Zeile – am Finger 44 px hoch wie jedes Ziel (vorher 18 px). */
+@media (pointer: coarse) { .fehler-weg > a { display: inline-flex; align-items: center; min-height: 44px; } }
 @media (hover: hover) and (pointer: fine) { .start-liste li > a:hover .start-titel { text-decoration: underline; } }
 .start-wiki .abschnittskopf > .start-alle { text-decoration: none; padding: 0 2px; }
 @media (hover: hover) and (pointer: fine) { .start-wiki .abschnittskopf > .start-alle:hover { text-decoration: underline; } }

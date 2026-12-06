@@ -1666,11 +1666,11 @@
     // Angabe im Editor immer null.
     const quelle = $("#article") || document.querySelector(".toastui-editor-ww-container .ProseMirror");
     // Gezählt wird der Artikel, nicht die Bedienung: „Kopieren“ am Codeblock, das „#“ hinter
-    // jeder Überschrift und die Sortierpfeile der Tabellen sind kein Text der Seite.
+    // jeder Überschrift, die Sortierpfeile der Tabellen und ihre Statuszeile sind kein Text der Seite.
     let text = "";
     if (quelle) {
       const abschrift = quelle.cloneNode(true);
-      abschrift.querySelectorAll(".code-copy, .h-anchor, .th-sort, .cbadge, .ed-nichtinhalt").forEach((el) => el.remove());
+      abschrift.querySelectorAll(".code-copy, .h-anchor, .th-sort, .th-sort-status, .cbadge, .ed-nichtinhalt").forEach((el) => el.remove());
       text = abschrift.textContent.replace(/\s+/g, " ").trim();
     }
     const woerter = text ? text.split(" ").length : 0;

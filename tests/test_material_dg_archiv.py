@@ -252,7 +252,7 @@ def test_oberflaeche_statisch():
     js, css = lies("app/material/static/material.js"), lies("app/material/static/material.css")
     # Prüfungen: keine zugeklappte Liste mehr, laufende mit Leertext; das Menü mit zwei bzw. einem Eintrag.
     assert "mat-runden-alt" not in js and "pr-runden-alt" not in js and "mat-runden-alt" not in css
-    assert 'rundenKasten($("#pr-runden"), true)' in js and 'rundenKasten($("#mat-runden"));' in js
+    assert 'rundenKasten($("#pr-runden"), true)' in js and 'rundenKasten($("#mat-runden"), false, runden);' in js
     assert 'leer("Gerade läuft kein Prüfdurchgang.")' in js and "durchgaenge?offen=1" in js
     # Seit dem gemeinsamen Menübaustein (UI/UX vor dem Merge, A3): S.menue – ohne Recht zum Anlegen ein Knopf.
     menue = js[js.index("const rundenMenue = () =>"):js.index("] });", js.index("const rundenMenue = () =>"))]
@@ -264,7 +264,8 @@ def test_oberflaeche_statisch():
     assert "k-anlegen" not in pruef and 'class="btn"' not in pruef
     # Neue Ansicht.
     assert "durchgaenge: durchgaengeArchiv," in js and 'durchgaenge: "pruefungen"' in js
-    assert '"durchgang", "durchgaenge", "katalog"' in js
+    # Die Leiste links steht seit Plan Phase 5b (B3) in der Route fest (routes.MIT_LEISTE), nicht mehr in material.js.
+    assert '"durchgang", "durchgaenge", "bestandsimport"' in lies("app/material/routes.py")
     teil = js[js.index("async function durchgaengeArchiv() {"):js.index("/* --- Bestand ---")]
     for stelle in ('seitenTitel("Abgeschlossene Prüfdurchgänge");', "abgeschlossen: \"1\"", 'p.set("jahr", String(jahr))',
                    'p.set("ordner", String(ordner))', 'p.set("q", q)', "history.state.durchgaenge", "history.replaceState(",

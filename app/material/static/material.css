@@ -2661,3 +2661,31 @@ table.list.mat-artikel tr.mat-zweig-mehr > td { padding: 10px 8px 14px; }
   .mat-nutzung select { min-height: 44px; }
   .mat-ld-verlauf > summary { display: flex; align-items: center; min-height: 44px; }
 }
+
+/* Plan Phase 5b (B3): „Wird geladen …“ hält eine Fensterhöhe frei – der Seitenfuß stand sonst im ersten Bild und rutschte
+   weg, sobald die Ansicht kam (CLS). Raster und Leiste setzt die Route schon im HTML (mit-leiste), Übersicht und
+   „Prüfungen“ zeichnen ihre Teile in einem Zug. */
+#mat-inhalt .mat-laedt { min-height: 100vh; margin: 0; }
+/* Katalog und Prüfformulare (Schublade): „☰ Kategorien“ gehört in die eigene Suchzeile der Ansicht, die erst mit dem
+   Inhalt kommt – bis dahin nicht in der Reiterzeile, die sonst zweizeilig begänne und danach um eine Zeile schrumpfte. */
+@media (max-width: 1023px) {
+  :is(#mat[data-ansicht="katalog"], #mat[data-ansicht="formulare"]) > .mat-nav > .mat-side-auf { display: none; }
+}
+
+/* Plan Phase 5b (B7): frei stehende Links am Finger 44 px hoch – eine Regel für alle, die allein in ihrer Zeile, Zelle
+   oder Liste stehen (nicht für Links mitten im Satz): die Ordner im Bestandsbaum (vorher 17 px bei rund 25 px Zeilenraster,
+   Fehlgriffe zwischen Nachbarordnern), „Nr. …“ im Journal, Werte der Stammdaten („Gliederung“, „Gilt für“), die
+   Herstellerdokumente, das Produkt im Artikelkopf und „Alle n anzeigen →“ – kurze wie „Nr. 4“ auch 44 px breit (der Text
+   bleibt links). Echte Höhe statt unsichtbarer Vergrößerung:
+   So überdeckt keine Trefferfläche ihren Nachbarn; die Zeilen werden dafür höher. Neue Listen mit frei stehenden Links
+   nehmen ihren Selektor hier auf. */
+@media (pointer: coarse) {
+  #mat-inhalt .mat-baum li { padding: 0; }
+  #mat-inhalt :is(.mat-baum .mat-knoten-name, table.mat-diff td, dl.mat-daten > dd, ul.mat-doks > li, p.mat-alle,
+    p.mat-produktzeile) > a:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+}
+
+/* Plan Phase 5b (B11, nebenbei): Bei großer Schrift (Text 200 % am Telefon) passte „Herstellerdokumente“ nicht in die
+   Spalte und die Artikelseite rollte 39 px seitwärts. Ein Wort, das allein nicht in die Zeile passt, bricht jetzt um;
+   alles andere bricht wie bisher an Wortgrenzen. */
+#mat-inhalt :is(h2, h3) { overflow-wrap: break-word; }

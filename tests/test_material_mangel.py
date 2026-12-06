@@ -1334,8 +1334,10 @@ def test_oberflaeche_statisch():
     assert "aussondernNein ? ' disabled aria-describedby=\"mat-aussondern-hilfe\"'" in js
     # Meine PSA: eigene Ansicht ohne Reiter, kommt ohne Modulnavigation und Ordnerleiste aus.
     assert "meine_psa: meinePsa" in js and "meine_psa" not in js[js.index("const NAV = {"):js.index("};", js.index("const NAV = {"))]
-    assert "meine_psa" not in js[js.index("const MIT_LEISTE"):js.index("]);", js.index("const MIT_LEISTE"))]
-    assert "if (!matNav || !reiter) return;" in js and "const leisteDa = () => Boolean(leiste) && MIT_LEISTE.has(ANSICHT)" in js
+    # Welche Ansichten die Leiste haben, sagt seit Plan Phase 5b (B3) die Route (routes.MIT_LEISTE).
+    routen = lesen("app/material/routes.py")
+    assert "meine_psa" not in routen[routen.index("MIT_LEISTE = frozenset("):routen.index("| KATALOG_ANSICHTEN", routen.index("MIT_LEISTE = frozenset("))]
+    assert "if (!matNav || !reiter) return;" in js and 'const leisteDa = () => Boolean(leiste) && !leiste.hidden' in js
     seite = lesen("app/material/templates/material/seite.html")
     assert seite.count("{% if not nur_psa %}") == 2
     assert "{% block title %}{% if nur_psa %}Meine PSA{% else %}{% with teil = " in seite        # Ansicht vorn: test_material_vor_merge_3

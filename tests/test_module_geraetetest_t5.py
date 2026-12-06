@@ -57,7 +57,9 @@ def test_b8_suche_und_liste():
     assert 'Ohne deinen Standort alphabetisch sortiert. <button type="button" class="lnk" id="al-standort">Standort verwenden</button>' in m
     # Liste als Knöpfe (Tastatur), Zahl als einzige Ansage, Leerzustand bei keinem Treffer.
     assert '<button type="button" class="album-wahl" data-id="${a.id}">' in m
-    assert '<p class="meta" id="al-zahl" role="status"></p>' in m and 'id="al-liste" aria-live="off"' in m
+    assert '<p class="meta" id="al-zahl" role="status"></p>' in m and '<ul class="album-list" id="al-liste"></ul>' in m
+    # Die Leiste ist seit Plan Phase 5b (F45) keine Live-Region mehr – „aria-live=off“ an der Liste ist entfallen.
+    assert 'aria-live="off"' not in m
     assert "<strong>Kein Album passt" in m
     # Zweiter Tipp auf „Alben“ schließt die Liste; mit freigegebenem Standort sortiert sie ohne Rückfrage.
     assert "if (state.liste && panel.classList.contains(\"open\")) closePanel();" in m
@@ -120,7 +122,8 @@ def test_leitstelle_b6_q2_m4():
     a, html, css = lies(ADM), lies("app/templates/admin.html"), lies(CSS)
     assert '<input type="search" id="u-suche" placeholder="Name, E-Mail oder Gliederung"' in html
     assert '<select id="u-rolle" aria-label="Nach Rolle filtern"><option value="">Alle Rollen</option></select>' in html
-    assert '<p class="meta" id="u-zahl" role="status"></p>' in html and 'id="u-leer"' in html
+    # Die Zahl steht seit Plan Phase 5b (B3) schon im HTML – admin.js schreibt sie beim Filtern neu.
+    assert '<p class="meta" id="u-zahl" role="status">{{ konten }} {{ "Konto" if konten == 1 else "Konten" }}</p>' in html and 'id="u-leer"' in html
     # Gefiltert wird im Browser über alle geladenen Konten – nichts seitenweise.
     assert "const text = grund([u.name, u.email, u.gliederung].join(\" \"));" in a
     assert 'tr.classList.toggle("hidden", !zeigen);' in a

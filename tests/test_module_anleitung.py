@@ -91,7 +91,8 @@ def test_oberflaeche_fragt_nur_nach_themen_der_tabelle():
     for modul, (_, themen) in anleitung.TABELLEN.items():
         js = lesen(JS[modul])
         benutzt = set(re.findall(r'(?:mehrDazu|anleitungKopf|anleitungUrl|S\.anleitung\.(?:kopf|mehrDazu|url))\("([a-z_]+)"', js))
-        benutzt |= set(re.findall(r', (?:true|false), "([a-z_]+)"\);', js))                       # map.js openPanel
+        # map.js openPanel(…, liste, thema[, inhalt]) – seit Plan Phase 5b mit Ansage und Fokus als fünftem Argument
+        benutzt |= set(re.findall(r', (?:true|false), "([a-z_]+)"(?:\)|, )', js))
         benutzt |= {x for t in re.findall(r'mehrDazu\(isNew \? "([a-z_]+)" : "([a-z_]+)"\)', js) for x in t}
         assert benutzt <= set(themen), (modul, benutzt - set(themen))
         assert set(themen) <= benutzt, (modul, set(themen) - benutzt)

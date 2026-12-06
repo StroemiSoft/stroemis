@@ -17,7 +17,7 @@
                                              Verlängern) – die Ordneransicht lädt nach dem Schließen neu
                                   dort(id)   „Dort öffnen“ an einer geerbten Zeile; ohne: zur Ordneransicht mit
                                              ?freigaben (öffnet dort „Ordner bearbeiten“ auf diesem Reiter)
-     hinweis(element)           „Meine Freigaben“ auf der Übersicht – eigene Freigaben, gelb, was bald abläuft
+     hinweis(element, vorab?)   „Meine Freigaben“ auf der Übersicht – eigene Freigaben, gelb, was bald abläuft
      kopfhinweis(element, ordner, verlaengern?)  „n Freigaben laufen in den nächsten 30 Tagen ab“ im Ordnerkopf (nur
                                 für Verwalter); der Knopf „Verlängern“ ruft verlaengern() – ohne gibt es ihn nicht
    material.js ruft sie auf. Der Server prüft jede Regel selbst (services/freigaben.py); ausgeblendet wird hier nur,
@@ -1009,11 +1009,14 @@
 
   /* --- „Meine Freigaben“ (Übersicht) --------------------------------------------------------------------------
      Jeder Angemeldete, auch ohne Freigabe: Wer keine hat, liest, wer sie vergibt. Gelb, was in 30 Tagen abläuft; bei
-     Ablauf steht dabei, wer verlängern kann. */
-  async function hinweis(el) {
+     Ablauf steht dabei, wer verlängern kann. vorab: die Antwort von /freigaben/meine, wenn die Übersicht sie schon
+     zusammen mit ihren Daten geladen hat (Plan Phase 5b, B3) – dann steht der Hinweis ohne Warten da. */
+  async function hinweis(el, vorab) {
     if (!el) return;
-    let d;
-    try { d = await api(`${API}/freigaben/meine`); } catch (e) { el.innerHTML = ""; return; }
+    let d = vorab;
+    if (!d) {
+      try { d = await api(`${API}/freigaben/meine`); } catch (e) { el.innerHTML = ""; return; }
+    }
     if (!d.freigaben.length) {
       el.innerHTML = d.alles
         ? (d.qualifiziert ? '<p class="help mf-meine-leer">Prüfen kannst du auch als Material-Verwaltung nur mit eigener Prüffreigabe – die gibst du dir am Ordner unter „Bearbeiten“ → „Freigaben“.</p>' : "")
