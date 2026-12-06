@@ -1771,7 +1771,11 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
   border-top: 1px solid var(--linie); color: var(--grau); font-size: var(--fs-klein); line-height: 1.4; text-align: center; }
 .seitenfuss a { color: var(--grau); }
 @media (hover: hover) and (pointer: fine) { .seitenfuss a:hover { color: var(--rot-dunkel); } }
-.fuss-teil { white-space: nowrap; }
+/* Je Angabe eine Einheit („Fragen: adresse“): Die Zeilen bricht der Fuß zwischen den Angaben (flex-wrap nach ihrer ganzen
+   Breite). Passt eine allein nicht in die Zeile (Telefon mit großer Grundschrift: bei 390 px und 32 px ragte die Adresse
+   1 px über den Rand, Plan Phase 5b B11, behoben in 5c), bricht sie erst nach dem Doppelpunkt und dann in der Adresse –
+   vorher hielt white-space: nowrap sie zusammen. Bei normaler Schrift passt jede Angabe, es bleibt alles, wie es war. */
+.fuss-teil { overflow-wrap: anywhere; }
 @media (max-width: 420px) {
   .seitenfuss { column-gap: 1.2em; }
   .fuss-punkt { display: none; }
