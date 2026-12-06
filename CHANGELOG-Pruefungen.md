@@ -936,3 +936,14 @@ Siehe CHANGELOG-Material.md, „Barrierefreiheit: Maßnahmenplan Phase 5a“.
 - Bei Text 200 % am Telefon rollen Teilnehmende, Bewertung und Mängel nicht mehr seitwärts.
 - Test: `tests/test_plan_p5b_riegen.py`.
 Siehe CHANGELOG-Material.md, „Robustheit und Ladeverhalten: Maßnahmenplan Phase 5b“.
+
+## Nachtrag (06.12.2026): Rot nur bei Handlungsbedarf, ✓/✗ statt Emoji, Tablet (Maßnahmenplan Phase 5c)
+
+- Rot und fett nur noch am laufenden Lehrgang; Zeilen mit offenen Voraussetzungen ohne rosa Fläche, die Plakette reicht.
+- Reiter als Wischzeile am Telefon; kompakter Kopf auch bei geringer Fensterhöhe, Matrix am Tablet mit dichten Zellen.
+- „✓ bestanden“ / „✗ mangelhaft“ statt 👍/👎, gewählt hell mit kräftigem Rand statt rot gefüllt; Kriterien als
+  gezeichnete Kästchen mit Wort, „1 Anhang“ statt 📎.
+- Spaltenköpfe der Voraussetzungen waagerecht, solange Platz ist (Entscheidung des Nutzers vom 06.12.2026).
+- Titel im Linkstil ohne „Öffnen“, Namen durchgezogen unterstrichen, „zurück“ am zurückgenommenen Haken.
+- Test: `tests/test_plan_p5c_riegen.py`.
+Siehe CHANGELOG-Material.md, „Telefon-Dichte und Riegenkarten-Sprache: Maßnahmenplan Phase 5c“.
