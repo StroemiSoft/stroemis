@@ -1909,6 +1909,9 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
 .einst-gruppe { margin: 0 0 10px; }
 .einst-gruppe > summary .einst-zahl { margin-left: 10px; font-weight: 400; font-size: var(--fs-klein); color: var(--grau); }
 .einst-feld { margin: 12px 0; }
+/* Probemail am Ende der Gruppe „E-Mail“ (Plan Phase 5d, F47): abgesetzt von den Feldern darüber. */
+.einst-testmail { margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid var(--linie); }
+.einst-testmail .help { margin: 0 0 8px; }
 .einst-feld input[type=text], .einst-feld input[type=password], .einst-feld input[type=number], .einst-feld textarea { width: 100%; }
 .einst-feld textarea { resize: vertical; }
 .einst-feld .help { margin-top: 2px; }

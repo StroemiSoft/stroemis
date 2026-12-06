@@ -71,7 +71,7 @@ def versand(to, subject, body):
     """Verschickt eine Mail und berichtet, was dabei herauskam: (ok, Meldung).
 
     Wirft nicht. Die Meldung ist das, was der Mailserver gesagt hat – sie steht im Log und
-    hinter „Testmail senden“ in der Nutzerverwaltung. Ohne sie war eine Ablehnung nicht zu
+    hinter „Testmail senden“ in der Leitstelle (Einstellungen → E-Mail). Ohne sie war eine Ablehnung nicht zu
     erkennen: Ein abgewiesener Empfänger kommt nicht als Ausnahme, sondern als Rückgabewert
     von send_message, und der wurde früher weggeworfen. Eine Fehlermeldung beginnt mit dem
     Text ihrer Klasse (ANFANG, klasse())."""

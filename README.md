@@ -1047,7 +1047,7 @@ DNS der Absenderdomain. Empfänger prüfen drei Dinge:
 
 Die Anwendung tut, was von ihrer Seite möglich ist: `Message-ID` und `Auto-Submitted` in jeder
 Mail, der Anzeigename als ein sauber kodiertes Wort, und die Antwort des Mailservers landet im
-Log statt im Nichts. **Testmail senden** in der Verwaltung verschickt eine Probemail und
+Log statt im Nichts. **Testmail senden** in der Leitstelle (Reiter „Einstellungen“, Gruppe „E-Mail“) verschickt eine Probemail und
 zeigt wörtlich, was der Mailserver dazu sagt – Verbindung, Anmeldung, abgewiesener Empfänger.
 
 ### Wenn Mails trotzdem im Spam landen

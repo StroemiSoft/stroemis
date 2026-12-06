@@ -193,8 +193,9 @@
 
   /* Probemail: Kommt bei jemandem nichts an, sagt der Mailserver hier wörtlich, woran es liegt –
      keine Verbindung, Anmeldung abgelehnt, Empfänger abgewiesen. Die Antwort steht im Dialog
-     und nicht in einem Kurzhinweis: Sie ist zum Lesen und Weitergeben da. */
-  document.getElementById("btn-testmail").addEventListener("click", () => {
+     und nicht in einem Kurzhinweis: Sie ist zum Lesen und Weitergeben da. Der Knopf steht in den Einstellungen unter
+     „E-Mail“ (zeichneEinstellungen; Plan Phase 5d, F47 – vorher dauerhaft im Seitenkopf). */
+  function testmailDialog() {
     S.dialog(`<h2>Testmail senden</h2>
       <p class="help">Verschickt eine Probemail über den eingerichteten Mailserver und zeigt, was er
         dazu sagt.${S.info("SPF, DKIM, DMARC", "Kommt sie an, funktioniert der Weg bis zu diesem Postfach; landet sie im Spam oder gar nicht, liegt es meist an SPF, DKIM oder DMARC der Absenderdomain.")}</p>
@@ -224,7 +225,7 @@
           knopf.disabled = false;
         };
       });
-  });
+  }
 
   /* Videopflege: Bestandsvideos werden nach dem Start im Hintergrund gewandelt. Die Zeile
      erscheint nur, solange etwas läuft oder etwas zu berichten ist – sonst bleibt die Seite
@@ -253,7 +254,7 @@
         const r = await S.api(`/api/admin/users/${id}/approve`, { method: "POST", body: {} });
         // Ohne Mailserver geht keine Mail, mit einem kann der Versand scheitern – beides ist mailed: false (Rechte-Hinweis H6).
         S.toast(r.mailed ? `${u.name} freigegeben – E-Mail verschickt`
-          : r.mailserver ? `${u.name} freigegeben – die E-Mail ließ sich nicht verschicken („Testmail senden“ zeigt, woran es liegt)`
+          : r.mailserver ? `${u.name} freigegeben – die E-Mail ließ sich nicht verschicken („Testmail senden“ unter Einstellungen → E-Mail zeigt, woran es liegt)`
             : `${u.name} freigegeben (keine E-Mail: kein Mailserver eingerichtet)`, !r.mailed && !!r.mailserver);
       } else {
         if (!(await S.confirm(`Anfrage von ${u.name} ablehnen und löschen?`, "Ablehnen"))) return;
@@ -413,24 +414,83 @@
      entzieht), bleibt der alte Stand und das Feld springt zurück. Material auf „–“ beim einzigen
      Materialwart einer Gliederung erst nach der Rückfrage (materialwartBleibt) – Abbrechen ebenso.
      Gesperrt und neu gezeichnet verliert die Auswahl den Fokus, und die Rückfrage findet beim Schließen
-     nicht zu ihr zurück – die neue Auswahl des Moduls bekommt ihn, solange er nicht woanders steht. */
-  tbody.addEventListener("change", async (e) => {
-    const sel = e.target.closest("select[data-modul]");
-    if (!sel) return;
+     nicht zu ihr zurück – die neue Auswahl des Moduls bekommt ihn, solange er nicht woanders steht.
+     Plan Phase 5d (Critique F15): Die Meldung nennt Konto, Modul und Stufe („DEMO-Prüfer: Materialablage → Verwaltung“)
+     und bietet „Rückgängig“ – das stellt die Rechte der Zeile wieder her, wie sie vorher waren. Vor dem Hochstufen auf
+     Verwaltung und vor dem Entzug der Leitstelle fragt die Leitstelle nach. Mit der Tastatur gewählt (Pfeiltasten,
+     Buchstaben – Chrome unter Windows meldet die Änderung eines geschlossenen Auswahlfelds sofort, beim Durchgehen der
+     Stufen wurde jede gespeichert) gilt die Stufe erst beim Verlassen des Felds oder mit Enter; Esc nimmt sie zurück. */
+  const stufeWort = (v) => (v ? STUFE_TEXT[v] : "kein Zugriff");
+  const kontoName = (u) => u.name || u.email;
+  // Der Satz zur Stufe Verwaltung aus der Hilfe des Moduls („Verwaltung: alle Alben.“).
+  const verwaltungSatz = (m) => { const t = /Verwaltung: (.*?\.)(?:\s|$)/.exec(m.hilfe || ""); return t ? t[1] : ""; };
+  async function rechtRueckfrage(u, m, wert) {
+    const vorher = (u.rechte || {})[m.k] | 0, name = S.esc(kontoName(u));
+    if (wert === ST.verwaltung && vorher !== ST.verwaltung) {
+      return m.k === "verwaltung"
+        ? rueckfrage(`${kontoName(u)} die ${m.t} geben?`, `<p>Mit der ${S.esc(m.t)} hat <strong>${name}</strong> die Verwaltung in
+            allen Modulen: Nutzer, Rechte und Einstellungen und alle Inhalte.</p>`, `${m.t} geben`)
+        : rueckfrage(`${kontoName(u)}: ${m.t} auf Verwaltung setzen?`, `<p>Verwaltung darf im Modul alles – ${S.esc(verwaltungSatz(m))}</p>`,
+          "Auf Verwaltung setzen");
+    }
+    if (m.k === "verwaltung" && vorher === ST.verwaltung && wert !== ST.verwaltung) {
+      return rueckfrage(`${kontoName(u)} die ${m.t} entziehen?`, `<p><strong>${name}</strong> verliert Nutzer, Rechte und
+          Einstellungen. In den anderen Modulen bleibt zunächst die Stufe Verwaltung stehen – die stellst du danach in der
+          Zeile einzeln zurück.</p>`, "Entziehen");
+    }
+    return true;
+  }
+  const zeileVon = (u) => tbody.querySelector(`tr[data-id="${u.id}"]`);
+  async function rechteZurueck(u, vorher) {
+    try {
+      const r = await S.api(`/api/admin/users/${u.id}`, { method: "PUT", body: { rechte: vorher } });
+      u.rechte = (r.user && r.user.rechte) || vorher;
+      S.toast(`${kontoName(u)}: Rechte wie vorher`);
+    } catch (err) { S.toast(err.message, true); }
+    const tr = zeileVon(u);
+    if (tr) zeichneRechte(tr, u);
+  }
+  async function rechtUebernehmen(sel) {
+    delete sel.dataset.wartet;
     const tr = sel.closest("tr");
     const u = users.find((x) => x.id === +tr.dataset.id);
-    if (!u) return;
+    const m = MODULE.find((x) => x.k === sel.dataset.modul);
+    if (!u || !m) return;
+    const wert = +sel.value, vorher = Object.assign({}, u.rechte);
+    if (wert === ((u.rechte || {})[m.k] | 0)) return;
     sel.disabled = true;      // kein zweiter Wechsel, solange der erste unterwegs ist
     try {
-      if (sel.dataset.modul !== "material" || await materialwartBleibt(u, +sel.value)) {
-        const r = await S.api(`/api/admin/users/${u.id}`, { method: "PUT", body: { rechte: { [sel.dataset.modul]: +sel.value } } });
-        u.rechte = (r.user && r.user.rechte) || Object.assign({}, u.rechte, { [sel.dataset.modul]: +sel.value });
-        S.toast("Gespeichert");
+      if (await rechtRueckfrage(u, m, wert) && (m.k !== "material" || await materialwartBleibt(u, wert))) {
+        const r = await S.api(`/api/admin/users/${u.id}`, { method: "PUT", body: { rechte: { [m.k]: wert } } });
+        u.rechte = (r.user && r.user.rechte) || Object.assign({}, u.rechte, { [m.k]: wert });
+        S.toast(`${kontoName(u)}: ${m.t} → ${stufeWort(wert)}`, false, { aktion: "Rückgängig", tun: () => rechteZurueck(u, vorher) });
       }
     } catch (err) { S.toast(err.message, true); }
     zeichneRechte(tr, u);
-    const neu = tr.querySelector(`select[data-modul="${sel.dataset.modul}"]`);
+    const neu = tr.querySelector(`select[data-modul="${m.k}"]`);
     if (neu && (!document.activeElement || document.activeElement === document.body)) neu.focus();
+  }
+  const rechtWahl = (e) => (e.target.closest ? e.target.closest("select[data-modul]") : null);
+  tbody.addEventListener("keydown", (e) => {
+    const sel = rechtWahl(e);
+    if (!sel) return;
+    if (sel.dataset.wartet && e.key === "Enter") { e.preventDefault(); rechtUebernehmen(sel); return; }
+    if (sel.dataset.wartet && e.key === "Escape") {
+      e.preventDefault();
+      delete sel.dataset.wartet;
+      const alt = [...sel.options].find((o) => o.defaultSelected);
+      if (alt) sel.value = alt.value;
+      return;
+    }
+    if (!["Tab", "Enter", "Escape", "Shift", "Control", "Alt", "Meta"].includes(e.key)) sel.dataset.taste = "1";
+  });
+  tbody.addEventListener("keyup", (e) => { const sel = rechtWahl(e); if (sel) delete sel.dataset.taste; });
+  tbody.addEventListener("focusout", (e) => { const sel = rechtWahl(e); if (sel && sel.dataset.wartet) rechtUebernehmen(sel); });
+  tbody.addEventListener("change", (e) => {
+    const sel = rechtWahl(e);
+    if (!sel) return;
+    if (sel.dataset.taste) { sel.dataset.wartet = "1"; return; }   // mit Tasten: erst beim Verlassen oder mit Enter
+    rechtUebernehmen(sel);
   });
 
   tbody.addEventListener("click", async (e) => {
@@ -663,8 +723,7 @@
     document.getElementById("bereich-einstellungen").classList.toggle("hidden", name === "nutzer");
     // Die Überschrift bleibt „Leitstelle“ (C5); der Reiter des Browsers nennt den Reiter vorn (V2).
     S.titel(name === "nutzer" ? "Nutzer" : "Einstellungen", "verwaltung");
-    // „Nutzer anlegen“ gehört zur Liste. Die Probemail bleibt auf beiden Reitern stehen: Sie ist
-    // die Gegenprobe zu den Mail-Einstellungen und gerade dort am nötigsten.
+    // „Nutzer anlegen“ gehört zur Liste. Die Probemail steht bei den Mail-Einstellungen (F47).
     document.getElementById("btn-new-user").classList.toggle("hidden", name !== "nutzer");
     if (name !== "nutzer" && !felder.length) ladeEinstellungen();
     // Der Reiter gehört in die Adresse: Wer die Einstellungen offen hatte und neu lädt, landet
@@ -693,6 +752,11 @@
   };
   const offeneGruppen = new Set();
 
+  // Die Gegenprobe zu den Mail-Einstellungen am Ende ihrer Gruppe (F47); der Satz steht über dem Knopf (Knopfsprache).
+  const TESTMAIL = `<div class="einst-testmail"><p class="help">Ob der Mailserver Mails annimmt, zeigt eine Probemail – sie
+      geht mit den gespeicherten Einstellungen hinaus.</p>
+    <button type="button" class="btn secondary" data-testmail>Testmail senden</button></div>`;
+
   /* Gegliedert und kurz (C4): je Gruppe ein zugeklappter Abschnitt – vorher standen 37 Felder untereinander (rund 3 900 px).
      Im Kopf steht, wie viele Werte hier gesetzt sind; was offen war, bleibt nach dem Speichern offen. */
   function zeichneEinstellungen() {
@@ -701,7 +765,7 @@
       const gesetzt = meine.filter((f) => f.quelle === "gespeichert").length;
       return `<details class="accordion einst-gruppe" data-gruppe="${S.esc(g)}"${offeneGruppen.has(g) ? " open" : ""}>
         <summary>${S.esc(g)}<span class="einst-zahl">${S.plural(meine.length, "Feld", "Felder")}${gesetzt ? `, ${gesetzt} hier gesetzt` : ""}</span></summary>
-        <div class="accordion-body">${meine.map(feldHtml).join("")}</div></details>`;
+        <div class="accordion-body">${meine.map(feldHtml).join("")}${g === "E-Mail" ? TESTMAIL : ""}</div></details>`;
     }).join("") + `<div class="btn-row einst-aktionen">
         <button class="btn" type="submit">Speichern</button>
         <span class="help" id="einst-stand"></span></div>`;
@@ -786,6 +850,7 @@
   });
 
   form.addEventListener("click", async (e) => {
+    if (e.target.closest("[data-testmail]")) { e.preventDefault(); testmailDialog(); return; }
     const b = e.target.closest("[data-zurueck]");
     if (!b) return;
     e.preventDefault();
