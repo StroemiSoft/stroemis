@@ -190,7 +190,17 @@ def tipp(s, sel, sek=5):
 def oeffnen(s, pfad, warten="document.querySelector('.wiki-head') && document.querySelector('#tree li')"):
     s.oeffnen(pfad, warten=0.5)
     assert da(s, warten, 15), pfad
-    s.js("document.querySelectorAll('.einfuehrung-angebot').forEach((e) => e.remove()); true")
+    angebot_aus(s)
+
+
+def angebot_aus(s):
+    """Das Angebot der Einführung erscheint für neue Konten – manchmal erst nach dem Laden und dann als Leiste über den
+    unteren Einträgen eines Menüs bzw. einer Ecke des Zuschnitts (CI 07.12.2026). Für die Tests ausblenden, auch wenn
+    es später kommt."""
+    s.js("(() => { if (!document.getElementById('test-ohne-angebot')) { const st = document.createElement('style');"
+         " st.id = 'test-ohne-angebot'; st.textContent = '.einfuehrung-angebot { display: none !important; }';"
+         " document.head.append(st); } document.querySelectorAll('.einfuehrung-angebot').forEach((e) => e.remove());"
+         " return true; })()")
 
 
 def taste(s, key, code, vk, mod=0, text=None):
@@ -418,9 +428,6 @@ def zuschneiden_maus(s, u, p):
     assert name == "Bildausschnitt – Pfeiltasten verschieben, Umschalt + Pfeiltasten ändern die Größe", name
     # Kurz warten, bis nichts mehr über den Ecken liegt (das Bildmenü und ein Toast des Editors verschwinden mit
     # Übergang; im CI lag einmal etwas über der Ecke rechts unten).
-    # Das Angebot der Einführung kann nach dem Öffnen noch erscheinen und lag in der CI (07.12.2026) über der Ecke
-    # rechts unten – vor dem Messen ein zweites Mal entfernen.
-    s.js("document.querySelectorAll('.einfuehrung-angebot').forEach((e) => e.remove()); true")
     da(s, f"Object.values({ECKEN}(24)).every((e) => e.trifft)", 5)
     ecken = s.js(ECKEN + "(24)")
     assert all(e["griff"] == [16, 16] and e["flaeche"] == "24px" and e["trifft"] and e["daneben"] for e in ecken.values()), ecken
