@@ -203,6 +203,14 @@ window.MD = (function () {
     renderer(token) { return calloutHtml(token.kind, token.emoji, this.parser.parseInline(token.tokens), token.farbe); },
   };
 
+  /* Schmuckbild (Audit vom 07.12.2026, A17): Ein Bild, das nichts zeigt, was der Text nicht sagt, trägt als Beschreibung
+     genau dieses Wort – ![Schmuckbild](bild.jpg). Ausgegeben wird es mit leerem alt (Vorleseprogramme übergehen es), in
+     der Liste „Bilder ohne Beschreibung“ fehlt es. So unterscheidet es sich von einem Bild, das noch niemand beschrieben
+     hat (leeres alt im Text). Die Marke steht im Alternativtext, weil der alles übersteht, was mit dem Text geschieht:
+     Editor, „Als Markdown kopieren“, Export und Import (api_wiki.py SCHMUCKBILD – dieselbe Regel). */
+  const SCHMUCKBILD = "Schmuckbild";
+  const istSchmuckbild = (alt) => String(alt || "").trim().toLowerCase() === SCHMUCKBILD.toLowerCase();
+
   /* Bildbreite steckt als Fragment in der Adresse: ![Alt](bild.jpg#w=60%)
      Der WYSIWYG-Editor schreibt Adressen beim Speichern prozentkodiert zurück ("%" wird "%25").
      Beide Schreibweisen werden gelesen, sonst ginge die Breite beim ersten Speichern verloren. */
@@ -429,7 +437,7 @@ window.MD = (function () {
         const name = href.replace(/^\/media\/wiki\//, "").replace(/#.*$/, "");
         return `<span class="html-embed-platz" data-src="${esc(href)}" data-titel="${esc(text || "")}">HTML-Baustein: ${esc(name)}</span>`;
       }
-      const img = `<img src="${esc(href)}" alt="${esc(text || "")}"${bildGroesse(href)} loading="lazy">`;
+      const img = `<img src="${esc(href)}" alt="${esc(istSchmuckbild(text) ? "" : text || "")}"${bildGroesse(href)} loading="lazy">`;
       // Der Titel eines Bildes ist die Bildunterschrift: ![Alt](bild.jpg "Unterschrift")
       return title ? `<figure>${img}<figcaption>${esc(title)}</figcaption></figure>` : img;
     },
@@ -667,6 +675,7 @@ window.MD = (function () {
 
     // Bilder und Videos im Vollbild ansehen
     wurzel.querySelectorAll("img").forEach((img) => {
+      if (istSchmuckbild(img.getAttribute("alt"))) img.setAttribute("alt", "");     // rohes <img alt="Schmuckbild"> (Import)
       if (img.closest("a")) return;                     // verlinkte Bilder behalten ihren Link
       // Ein zweiter Lauf über denselben Baum hinge einen zweiten Rückruf an – und ein Klick
       // öffnete das Vollbild doppelt.
@@ -1657,6 +1666,7 @@ window.MD = (function () {
   }
 
   return { render, bildmasse, reinigen, entziffern, klappTitel, buildToc, tocHtml, enhance, scrollToHash, tocScrollspy, istInhaltsbild, istInhaltsmedium,
+           SCHMUCKBILD, istSchmuckbild,
            sucheVerdrahten, suchzeileEinrichten, inhaltEinrichten, titelZusaetze, mitZusatz, trefferseite, markieren,
            CALLOUTS, CALLOUT_FARBEN, ALIGNS, MARKERS, COLOR_NAMES, VIDEO_RE, AUDIO_RE, esc, allEmojis,
            fenceMask, imageWidth, embedMasse, istBaustein, bausteinElement, bausteinMasse,
