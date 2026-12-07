@@ -347,6 +347,30 @@ html.tastatur .bauchbinde { position: relative; z-index: 1080; }
    wie die Tabellenzeile – Klick- und Hover-Fläche endeten dann sichtbar vor dem Zeilenende. */
 .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
+/* Auswahlzustand der Umschalter und Filter-Kästen – EINE Regel für alle Module (Neubewertung 07.12.2026, F16;
+   designsprache.md „Auswahlzustand = Rand + ✓ + fett“). Vorher sah „gewählt“ je Stelle anders aus: „Alle“ der
+   Ankerplätze anthrazit gefüllt, die gewählte Art pastell getönt, „Matrix“ der Riegenkarten rot getönt, Ergebnisse grün
+   bzw. rot getönt, „n. z.“ anthrazit gefüllt. Jetzt überall: weiße Fläche, kräftiger Rand in Anthrazit, „✓“ und fett.
+   Die Regel hängt am Zustand für Vorlesehilfen (aria-pressed, aria-checked, aria-selected) – was gewählt aussieht, ist
+   auch so ausgezeichnet. Stellschrauben je Stelle (dort, wo der Knopf steht): --auswahl-farbe (Statusfarbe des Rands,
+   wo die Wahl selbst einen Status trägt), --auswahl-schrift, --auswahl-breite (Rand als Schatten nach innen – nichts
+   springt), --auswahl-grund (ein Schatten, den der Knopf ohnehin trägt), --auswahl-hof (Hof des Tastaturfokus; nach
+   innen, wo Knöpfe aneinanderstoßen). Seitenreiter (.c-tabs.reiter-linie, .mat-reiter) bleiben Linien. Das „✓“ wird
+   nicht vorgelesen (der Zustand sagt dasselbe). */
+:is(.karten-filter, .c-tabs:not(.reiter-linie), .mode-toggle, .callout-art, .mat-wahl3, .mat-ergebnis, .bew-wahl) :is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]),
+:is(.mat-nz-knopf, .erg-knopf)[aria-pressed="true"] {
+  background: var(--weiss); color: var(--auswahl-schrift, var(--schwarz)); font-weight: 700; border-color: var(--auswahl-farbe, var(--anthrazit));
+  box-shadow: inset 0 0 0 var(--auswahl-breite, 1px) var(--auswahl-farbe, var(--anthrazit)), var(--auswahl-grund, 0 0 0 0 transparent);
+}
+:is(.karten-filter, .c-tabs:not(.reiter-linie), .mode-toggle, .callout-art, .mat-wahl3, .mat-ergebnis, .bew-wahl) :is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"])::before,
+:is(.mat-nz-knopf, .erg-knopf)[aria-pressed="true"]::before { content: "✓ "; content: "✓ " / ""; }
+/* Auswahl und Tastaturfokus zusammen: Der Rand der Auswahl bleibt, der Ring der App (oben, :focus-visible) kommt dazu –
+   samt gelbem Hof, den der Schatten der Auswahl sonst ersetzt hätte. */
+:is(.karten-filter, .c-tabs:not(.reiter-linie), .mode-toggle, .callout-art, .mat-wahl3, .mat-ergebnis, .bew-wahl) :is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]):focus-visible,
+:is(.mat-nz-knopf, .erg-knopf)[aria-pressed="true"]:focus-visible {
+  box-shadow: inset 0 0 0 var(--auswahl-breite, 1px) var(--auswahl-farbe, var(--anthrazit)), var(--auswahl-hof, 0 0 0 5px var(--fokus-hof)), var(--auswahl-grund, 0 0 0 0 transparent);
+}
+
 label { display: block; font-weight: 600; font-size: var(--fs-mittel); margin: 12px 0 4px; }
 label.inline { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; margin: 6px 0; }
 /* Mausziele mindestens 24 px hoch bzw. 24 px auseinander (WCAG 2.5.8; Neubewertung 07.12.2026, B10): Kästchenzeilen und
@@ -739,15 +763,14 @@ html.tastatur dialog[open] .dlg-body { max-height: calc(var(--vv-h, 100dvh) - 22
   border-radius: var(--radius); padding: 7px 11px; font: inherit; font-weight: 600; cursor: pointer; font-size: var(--fs-mittel);
 }
 @media (hover: hover) and (pointer: fine) { .chip:hover { background: var(--grau-hell); } }
-.chip.active { background: var(--anthrazit); color: var(--weiss); border-color: var(--anthrazit); }
-/* Gewählte Art in ihrer Farbe wie die Marke im Album (F43): helle Fläche, Kante 2 px, Schrift Schwarz – dazu wie jeder
-   Auswahlzustand ein „✓“ (designsprache.md), denn die helle Fläche allein hebt sich über dem Luftbild kaum von den
-   übrigen Filtern ab. Vorgelesen wird es nicht (aria-pressed sagt dasselbe). */
-.chip.active::before { content: "✓ "; content: "✓ " / ""; }
-.chip.active:is(.seil, .wasser, .sonstiges) { color: var(--schwarz); }
-.chip.active.seil { background: var(--co-flieder-fl); border-color: var(--co-flieder-ka); box-shadow: inset 0 0 0 1px var(--co-flieder-ka), var(--schatten-karte); }
-.chip.active.wasser { background: var(--co-info-fl); border-color: var(--co-info-ka); box-shadow: inset 0 0 0 1px var(--co-info-ka), var(--schatten-karte); }
-.chip.active.sonstiges { background: var(--co-note-fl); border-color: var(--co-note-ka); box-shadow: inset 0 0 0 1px var(--co-note-ka), var(--schatten-karte); }
+/* Gewählter Filter: die gemeinsame Auswahlregel (oben bei den Bausteinen, F16) – weiß, Rand in Anthrazit, „✓“, fett.
+   Vorher „Alle“ anthrazit gefüllt und die gewählte Art in ihrer Pastellfarbe (F43). Die Farbe der Art bleibt als
+   Kennzeichen: ein Punkt vor dem Namen (map.js, chipZahlen), gewählt wie nicht gewählt – in der Farbe des Rings um die
+   Bilder dieser Art auf der Karte (.thumb-marker unten) bzw. der Kante der Marke im Album (.cat). */
+.chip { --auswahl-grund: var(--schatten-karte); }
+.chip-punkt { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: var(--co-note-ka); }
+.chip.seil .chip-punkt { background: var(--co-flieder-ka); }
+.chip.wasser .chip-punkt { background: var(--wasser); }
 /* Die Filter als Gruppe (index.html): am Rechner in der Zeile wie bisher, am Telefon und neben der offenen Leiste eine
    Wischzeile (unten). Rollt sie, blendet ihr Rand aus (map.js filterRand setzt die Klassen – in jeder Breite). */
 .karten-filter { display: flex; gap: 6px; }
@@ -1471,9 +1494,8 @@ mark.cq { background: var(--markierung); padding: 0 1px; cursor: pointer; border
 .wiki-editor .toastui-editor-defaultUI { border-radius: var(--radius); font-family: var(--font); }
 .wiki-editor .toastui-editor-contents { font-family: var(--font); font-size: 1rem; color: var(--anthrazit); }
 .callout-pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
-/* Gewählte Art eines Callouts: Rand, Häkchen und fett statt rot gefüllt – rot bleibt die Hauptaktion des Dialogs (UI/UX C2). */
-.callout-art .btn[aria-pressed="true"] { border-color: var(--anthrazit); box-shadow: inset 0 0 0 1px var(--anthrazit); font-weight: 700; }
-.callout-art .btn[aria-pressed="true"]::before { content: "✓"; }
+/* Gewählte Art eines Callouts: Rand, Häkchen und fett statt rot gefüllt – rot bleibt die Hauptaktion des Dialogs (UI/UX
+   C2); seit F16 über die gemeinsame Auswahlregel bei den Bausteinen (.callout-art steht dort in der Liste). */
 /* Emoji-Raster der Callout-Dialoge erst auf Wunsch (D15): bis dahin nur der Knopf, ohne Rahmen. */
 .em-grid.em-zu { border: 0; padding: 0; max-height: none; }
 
@@ -1937,7 +1959,9 @@ main.map-shell ~ .seitenfuss { display: none; }
   flex: 1; padding: 4px 6px; background: none; border: 1px solid var(--linie);
   border-radius: var(--radius); font: inherit; font-size: var(--fs-klein); color: var(--grau); cursor: pointer;
 }
-.c-tabs button.sel { background: var(--rot-hell); border-color: var(--rot); color: var(--rot-auf-flaeche); font-weight: 700; }
+/* Filter-Umschalter (Kästen): nicht gewählt grau umrandet wie ein Standardknopf, gewählt nach der gemeinsamen
+   Auswahlregel (F16; vorher rot getönt mit rotem Rand, nicht gewählt mit Schrift und Rand in Hellgrau). */
+.c-tabs:not(.reiter-linie) > button { background: var(--weiss); border-color: var(--grau); color: var(--anthrazit); }
 /* Seitenreiter als Linie – app-weit (Leitstelle, Riegenkarten-Lehrgang, Reiter in Dialogen der Materialablage; UI/UX D8):
    der gewählte rot unterstrichen wie die Reiter der Materialablage, nicht rot hinterlegt – rot gefüllt ist allein die
    Hauptaktion. Filter-Umschalter (Matrix/je Leistung, offen/erledigt) bleiben Kästen (.c-tabs ohne reiter-linie). Passt
@@ -2958,11 +2982,11 @@ dialog.us-dlg { width: min(640px, 96vw); }
 .mode-toggle button + button { border-left: 1px solid var(--linie); }
 @media (hover: hover) and (pointer: fine) { .mode-toggle button:hover { background: var(--grau-hell); color: var(--schwarz); } }
 /* Die gewählte Ansicht ist ein Zustand, keine Aktion (Plan Phase 5d, F20 – vorher rot gefüllt neben der roten
-   Hauptaktion „Neue Seite“, die dafür im Editor grau wurde): Auswahlregel der Designsprache – dunkler Rand und fette
-   Schrift auf Weiß. Die Breite hält ::after mit dem fetten Wort (data-wort), damit der Umschalter beim Wechsel nicht
-   springt. */
-.mode-toggle button.on { background: var(--weiss); color: var(--schwarz); font-weight: 700; box-shadow: inset 0 0 0 2px var(--anthrazit); cursor: default; }
-@media (hover: hover) and (pointer: fine) { .mode-toggle button.on:hover { background: var(--weiss); color: var(--schwarz); } }
+   Hauptaktion „Neue Seite“, die dafür im Editor grau wurde): die gemeinsame Auswahlregel (bei den Bausteinen, F16) –
+   dunkler Rand, „✓“ und fette Schrift auf Weiß; der Rand 2 px nach innen, weil die Knöpfe selbst keinen haben. Die
+   Breite hält ::after mit dem fetten Wort (data-wort), damit der Umschalter beim Wechsel nicht springt. */
+.mode-toggle button { --auswahl-breite: 2px; --auswahl-hof: inset 0 0 0 7px var(--fokus-hof); }
+.mode-toggle button[aria-pressed="true"] { cursor: default; }
 .mode-toggle button[data-wort]::after { content: attr(data-wort); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 700; }
 /* Bearbeiten ist gesperrt, solange jemand anderes die Seite offen hat. Der Knopf bleibt stehen
    und wird blass – verschwände er, sähe die Seite aus, als dürfte man sie überhaupt nicht

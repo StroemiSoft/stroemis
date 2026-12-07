@@ -157,9 +157,13 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .erg-knopf.ja:hover { border-color: var(--ok); }
   .erg-knopf.nein:hover { border-color: var(--rot-dunkel); }
 }
-.erg-knopf.sel { font-weight: 700; }
-.erg-knopf.ja.sel { background: var(--co-success-fl); border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); }
-.erg-knopf.nein.sel { background: var(--rot-hell); border-color: var(--rot-dunkel); box-shadow: inset 0 0 0 1px var(--rot-dunkel); color: var(--rot-auf-flaeche); }
+/* Gewählt: die gemeinsame Auswahlregel in app.css (Neubewertung 07.12.2026, F16) – weiße Fläche, fett, kräftiger Rand
+   in der Farbe des Ergebnisses (vorher dazu die Fläche getönt). Kein zusätzliches „✓“: Der Knopf trägt schon das Zeichen
+   seines Ergebnisses (✓ bestanden, ✗ nicht bestanden) – ein zweites Häkchen stünde vor dem „✗“. */
+.erg-knopf, .bew-wahl button { --auswahl-breite: 2px; }
+.erg-knopf.ja, .bew-wahl button[data-erg=bestanden] { --auswahl-farbe: var(--ok); }
+.erg-knopf.nein, .bew-wahl button[data-erg=mangelhaft] { --auswahl-farbe: var(--rot-dunkel); --auswahl-schrift: var(--rot-auf-flaeche); }
+.erg-knopf[aria-pressed="true"]::before, .bew-wahl button[data-erg][aria-pressed="true"]::before { content: none; }
 .erg-knopf:disabled { cursor: progress; }
 .erg-von, .erg-leer { font-size: var(--fs-marke); color: var(--grau); }
 /* Spalte „Kommentar“: die Zelle ist der Knopf zum Dialog; leer steht „+ Kommentar“. */
@@ -606,11 +610,8 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
   .bew-wahl button[data-erg=bestanden]:hover { border-color: var(--ok); }
   .bew-wahl button[data-erg=mangelhaft]:hover { border-color: var(--rot-dunkel); }
 }
-/* Gewählt: helle Fläche, kräftiger Rand, fett – wie die Ergebnisknöpfe oben (Designsprache „Auswahlzustand“, Plan Phase
-   5c; vorher grün bzw. rot gefüllt mit weißer Schrift, und das gefüllte Rot stand neben keiner roten Hauptaktion). */
-.bew-wahl button.sel { font-weight: 700; }
-.bew-wahl button[data-erg=bestanden].sel { background: var(--co-success-fl); border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); }
-.bew-wahl button[data-erg=mangelhaft].sel { background: var(--rot-hell); border-color: var(--rot-dunkel); box-shadow: inset 0 0 0 1px var(--rot-dunkel); color: var(--rot-auf-flaeche); }
+/* Gewählt: wie die Ergebnisknöpfe oben (.erg-knopf) über die gemeinsame Auswahlregel in app.css (F16) – weiß, fett,
+   kräftiger Rand in der Farbe des Ergebnisses, ohne zweites Häkchen. */
 
 /* Kriterienliste im Bewertungsdialog: eine Zeile je Punkt, durch Antippen zyklisch nicht bewertet
    → erfüllt → nicht erfüllt. Dieselben Flächen/Kanten wie die Hinweiskisten in app.css. */

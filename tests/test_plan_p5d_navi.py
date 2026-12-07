@@ -65,14 +65,16 @@ def schrift_ohne_leerzeichen_kern():
 def test_statisch():
     idx = lies("app/templates/index.html")
     for cat, wort in (("seil", "Seiltechnik"), ("wasser", "Übungsgewässer"), ("sonstiges", "Sonstiges")):
-        assert f'<button class="chip {cat}" type="button" data-cat="{cat}">{wort}</button>' in idx, cat
+        # seit Phase 6 (F16) mit aria-pressed schon in der Vorlage
+        assert f'<button class="chip {cat}" type="button" data-cat="{cat}" aria-pressed="false">{wort}</button>' in idx, cat
     assert 'const CAT = { seil: "Seiltechnik", wasser: "Übungsgewässer", sonstiges: "Sonstiges" };' in lies("app/static/js/common.js")
     karte = lies("app/static/js/map.js")
     assert 'b.dataset.name = (b.dataset.cat && CAT[b.dataset.cat]) || b.textContent.trim();' in karte
     assert "auf der Karte · ${ohnePos} ohne Position" in karte
     assert "Tippe auf „Übungsgewässer“." in lies("app/static/js/uebung/karte.js")
     css = lies("app/static/css/app.css")
-    assert ".chip.active.sonstiges { background: var(--co-note-fl);" in css
+    # Seit Phase 6 (F16): die Farbe der Art als Punkt im Filter, nicht mehr als Fläche des gewählten.
+    assert ".chip-punkt { display: inline-block;" in css and "background: var(--co-note-ka); }" in css
     assert re.search(r"\.contact \{[^}]*align-items: baseline;", css)
     assert "word-spacing" not in css and re.search(r"(?m)^h1, h2, h3, h4 \{[^}]*font-family: var\(--font-marke\)", css)
     schrift_ohne_leerzeichen_kern()
@@ -183,8 +185,9 @@ def karte(u):
                      " && document.querySelectorAll('#panel .album-wahl').length === 2")
         assert s.js("document.getElementById('al-zahl').textContent") == "2 von 4 Alben · 1 auf der Karte · 1 ohne Position"
         chip = s.js("(() => { const c = document.querySelector('.chip[data-cat=sonstiges]'); return [getComputedStyle(c).backgroundColor,"
-                    " getComputedStyle(c, '::before').content, getComputedStyle(document.querySelector('#panel .cat.sonstiges')).backgroundColor]; })()")
-        assert chip[0] == chip[2] and "✓" in chip[1], chip
+                    " getComputedStyle(c, '::before').content, getComputedStyle(c.querySelector('.chip-punkt')).backgroundColor]; })()")
+        # Seit Phase 6 (F16): gewählt = weiß mit „✓“; die Farbe der Art steht als Punkt davor (Sonstiges: --grau).
+        assert chip[0] == "rgb(255, 255, 255)" and chip[2] == "rgb(109, 109, 108)" and "✓" in chip[1], chip
         s.js("document.querySelector('.chip[data-cat=seil]').click(); true")
         assert da(s, "document.querySelectorAll('#panel .album-wahl').length === 1")
         assert s.js("document.getElementById('al-zahl').textContent") == "1 von 4 Alben"

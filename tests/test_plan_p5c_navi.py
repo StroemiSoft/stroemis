@@ -85,15 +85,17 @@ def test_statisch():
         assert "opacity" not in regel(css, sel) and "filter" not in regel(css, sel), sel
     assert "color: var(--grau);" in regel(css, ".tree .pub.geerbt") and "color: var(--wasser);" in regel(css, ".tree .pub")
     # F43: Kategorien ohne --rot; Marke, gewählter Filter und Bildrahmen in derselben Farbe.
-    for sel in (".cat", ".cat.seil", ".cat.wasser", ".chip.active.seil", ".thumb-marker .tm.seil"):
+    # Seit Phase 6 (F16) trägt der Filter die Farbe der Art als Punkt (.chip-punkt), nicht mehr als Fläche des gewählten.
+    for sel in (".cat", ".cat.seil", ".cat.wasser", ".chip.seil .chip-punkt", ".thumb-marker .tm.seil"):
         assert "--rot" not in regel(css, sel), sel
-    assert "var(--co-flieder-fl)" in regel(css, ".cat.seil") and "var(--co-flieder-fl)" in regel(css, ".chip.active.seil")
+    assert "var(--co-flieder-fl)" in regel(css, ".cat.seil") and "var(--co-flieder-ka)" in regel(css, ".chip.seil .chip-punkt")
     assert "var(--co-flieder-ka)" in regel(css, ".thumb-marker .tm.seil")
     # F42: Filter als Gruppe; „+ Album“ bleibt im DOM nach den Filtern (Tab-Reihenfolge).
     idx = lies("app/templates/index.html")
     gruppe = idx[idx.index('<div class="karten-filter" id="karten-filter" role="group" aria-label="Alben nach Art filtern">'):]
     # Seit Plan Phase 5d (F7) heißt der Filter wie die Marke („Übungsgewässer“), und „Sonstiges“ kam dazu.
-    assert gruppe.index('data-cat="sonstiges">Sonstiges</button>') < gruppe.index("</div>") < gruppe.index('id="btn-new-album"')
+    # Seit Phase 6 (F16) trägt jeder Filter aria-pressed schon in der Vorlage.
+    assert gruppe.index('data-cat="sonstiges" aria-pressed="false">Sonstiges</button>') < gruppe.index("</div>") < gruppe.index('id="btn-new-album"')
     karte = lies("app/static/js/map.js")
     assert 'filterZeile.classList.toggle("rollt-rechts", rest - links > 1);' in karte
     # B11: Die Angaben im Fuß dürfen in sich umbrechen.
@@ -401,8 +403,10 @@ def karte_farben(u):
             s.js(f"document.querySelector('.chip[data-cat={art}]').click(); true")
             assert da(s, f"document.querySelector('.chip[data-cat={art}]').getAttribute('aria-pressed') === 'true'")
             chip = s.js(f"(() => {{ const c = document.querySelector('.chip[data-cat={art}]'); return [getComputedStyle(c).backgroundColor,"
-                        " getComputedStyle(c, '::before').content, getComputedStyle(c).borderTopColor]; })()")
-            assert chip[0] == marken[art] and chip[0] != ROT and chip[2] != ROT and "✓" in chip[1], (art, chip, marken)
+                        " getComputedStyle(c, '::before').content, getComputedStyle(c).borderTopColor,"
+                        " getComputedStyle(c.querySelector('.chip-punkt')).backgroundColor]; })()")
+            # Seit Phase 6 (F16): gewählt weiß mit „✓“ und Rand in Anthrazit; die Farbe der Art als Punkt, nie rot.
+            assert chip[0] == "rgb(255, 255, 255)" and chip[2] == "rgb(87, 87, 86)" and chip[3] != ROT and "✓" in chip[1], (art, chip, marken)
             assert kontrast(s, f".chip[data-cat={art}]")["k"] >= 4.5
         # Bildrahmen auf der Karte in derselben Farbe wie die Kante der Marke
         rahmen = s.js("getComputedStyle(document.querySelector('.thumb-marker .tm.seil') || document.body).boxShadow")
