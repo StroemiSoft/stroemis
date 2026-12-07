@@ -1006,6 +1006,9 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 .search-results a { font-weight: 600; text-decoration: none; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-results .snip { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .search-results .snip { color: var(--grau); font-size: var(--fs-klein); }
+/* Über dem Seitenbaum stehen die Vorschläge auf der grauen Seitenleiste: Hausrot käme dort nur auf 4,4 : 1 – wie überall
+   auf --grau-hell im dunklen Rot (Neubewertung vom 07.12.2026, C5). In der Suchzeile unter 1024 px liegen sie auf Weiß. */
+.wiki-side .search-results a { color: var(--rot-auf-flaeche); }
 /* Trefferseite der Suche im Inhalt (markdown.js trefferseite; Befund F1 der Critique vom 04.12.2026): „Alle Treffer
    zeigen“ schließt die Vorschläge ab – ohne Fettschrift, es ist kein Artikel. Auf der Seite je Treffer Titel, Pfad und
    Ausschnitt, die Suchwörter markiert wie Hervorhebungen im Text. Die Überschrift nimmt beim Öffnen den Fokus (zum
@@ -1820,6 +1823,10 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
   .md-lightbox-close { top: calc(8px + var(--sicher-oben)); right: calc(12px + var(--sicher-rechts)); width: 44px; height: 44px; }
 }
 .toc-list a.active { color: var(--rot); font-weight: 700; }
+/* Als Schublade (unter 1181 px, „Inhalt“) liegt das Verzeichnis auf Grau – der gerade gelesene und der überfahrene
+   Abschnitt dort im dunklen Rot (Neubewertung vom 07.12.2026, B8: 4,4 : 1). */
+.toc.wiki-inhalt .toc-list a.active { color: var(--rot-auf-flaeche); }
+@media (hover: hover) and (pointer: fine) { .toc.wiki-inhalt .toc-list a:hover { color: var(--rot-auf-flaeche); } }
 
 /* --- Druckansicht ----------------------------------------------------------------- */
 @media print {
@@ -1956,6 +1963,10 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
 :is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste, .menue-schwebend, .tree-menu) span { display: block; margin-top: 2px;
   font-size: var(--fs-klein); font-weight: 400; color: var(--grau); line-height: 1.35; }
 :is(.menue-trenner, .mat-menue-trenner) { border: 0; border-top: 2px solid var(--linie); margin: 0; }
+/* Schwebende Menüs der Strömipedia („Mehr“ am Artikel, „⋯“ der Baumzeile) stehen in Gruppen (Neubewertung vom
+   07.12.2026, F7): Der Strich bekommt Luft – so liest man drei, vier Blöcke statt einer Liste aus elf gleichen Zeilen,
+   und „In den Papierkorb“ steht abgesetzt am Ende. */
+.menue-schwebend > .menue-trenner { margin: 6px 0; }
 @media (pointer: coarse) {
   :is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste, .menue-schwebend, .tree-menu) > :is(a, button) { min-height: 44px; }
 }

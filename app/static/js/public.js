@@ -110,7 +110,7 @@
         const geschlossen = sub && !weg.has(r.id) && (zu.has(r.id) || (tiefe >= 1 && !zu.has(-r.id)));
         const tg = sub ? `aria-label="${esc(r.title)} ${geschlossen ? "aufklappen" : "zuklappen"}" aria-expanded="${!geschlossen}"`
           : 'aria-hidden="true" tabindex="-1"';
-        return `<li class="${sub ? "" : "leaf"}${geschlossen ? " collapsed" : ""}" data-id="${r.id}"><div class="row"><button class="tg" type="button" ${tg}>${sub ? KLAPPZEICHEN : ""}</button><a href="${prefix}${esc(r.slug)}" title="${esc(r.title)}" class="${r.slug === current ? "active" : ""}">${r.icon ? `<span class="tree-icon" aria-hidden="true">${esc(r.icon)}</span>` : ""}<span class="baum-titel">${esc(r.title)}</span></a></div>${sub}</li>`;
+        return `<li class="${sub ? "" : "leaf"}${geschlossen ? " collapsed" : ""}" data-id="${r.id}"><div class="row"><button class="tg" type="button" ${tg}>${sub ? KLAPPZEICHEN : ""}</button><a href="${prefix}${esc(r.slug)}" title="${esc(r.title)}" class="${r.slug === current ? "active" : ""}"${r.slug === current ? ' aria-current="page"' : ""}>${r.icon ? `<span class="tree-icon" aria-hidden="true">${esc(r.icon)}</span>` : ""}<span class="baum-titel">${esc(r.title)}</span></a></div>${sub}</li>`;
       }).join("")}</ul>` : "";
     };
     treeEl.innerHTML = branch(null, 0);
@@ -144,7 +144,7 @@
       tocEl.innerHTML = "";
       if (stopSpy) { stopSpy(); stopSpy = null; }
       document.title = "Seite nicht gefunden – Strömipedia – strömis.de";
-      treeEl.querySelectorAll("a.active").forEach((a) => a.classList.remove("active"));
+      treeEl.querySelectorAll("a.active").forEach((a) => { a.classList.remove("active"); a.removeAttribute("aria-current"); });
       // Direkt aufgerufen stand der Baum sonst leer da: dann der ganze Baum ohne offene Seite. Nach dem Laden noch
       // einmal nachsehen – ist inzwischen eine andere Seite offen, hat sie den Baum schon gezeichnet.
       if (lesemodus && !treeEl.children.length) {
