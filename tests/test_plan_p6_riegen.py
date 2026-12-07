@@ -11,9 +11,22 @@
    rund 60 px statt 153 px).
 4. F4: Die Nebenzeile der Zelle („wer · wann · Zeit“) in 14 px; am Telefon nur Tag mit Uhrzeit und die Zeit, ohne
    Namen; dazu B13: kein Trennpunkt am Zeilenanfang.
+5. F15: In den Dialogen der Riegenkarten klebt die Knopfzeile auch mit der Maus am unteren Rand („Lehrgang anlegen“,
+   Bewertungsdialog – dort ist sie das letzte Kind des Dialogs).
+6. C12 (deckt F14 „Lehrgang anlegen“): „Titel / Lehrgangsbezeichnung (Pflicht)“, aria-required; leer abgeschickt steht
+   der Satz am Feld. F29: Der Leerzustand der Lehrgangssuche nennt den nächsten Schritt, „Suche leeren“ setzt zurück.
+7. F20: Lehrgänge als Karten am Telefon ohne Feld-Etiketten – Titel mit „Mehr“ daneben, Datum, Status und „n
+   Teilnehmende“ in einer Zeile.
+8. F30: Im Kopf je Person (Mängel, Druckansicht) stehen Name und Gliederung auf einer Linie – auch mit Profilbild.
+   F32: Unter einer zurückgenommenen Voraussetzung steht „zurückgenommen“ (vorher „zurück“), in seiner Zelle.
+9. C9: Die Großansicht hat einen Namen (aria-labelledby auf ihren Titel). B8: Platzhalter des Beschreibungsfelds in
+   --grau. B13: „je Teilnehmende“ einzeilig, die Auswahl „Teilnehmende“ passt in ihr Feld, der Name ragt nicht aus der
+   klebenden Spalte, die Überschrift der Kataloge trennt an den Wortfugen, der Stempel der Karten bricht ohne Trennpunkt
+   am Zeilenanfang um.
 
 Alles Platzhalter. Aufruf: python tests/test_plan_p6_riegen.py
 """
+import io
 import json
 import os
 import sys
@@ -21,7 +34,10 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from PIL import Image  # noqa: E402
+
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+GRAU = "rgb(109, 109, 108)"
 
 
 def lies(pfad):
@@ -52,6 +68,25 @@ def test_statisch():
     assert ".zelle-zeile .sub :is(.sub-wer, .sub-jahr) { display: none; }" in css
     assert '.punkt-zeile > span + span::before { content: " · "; }' in css
     assert '<span class="sub punkt-zeile">${sub}</span>' in js and '<span class="sub-wer">' in js
+    # F15: Knopfzeile klebt in allen Dialogen der Seite, im Bewertungsdialog als letztes Kind des Dialogs.
+    assert ":where(#dlg) .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-index: 2;" in css
+    assert ".pruef-dlg .abschluss .dlg-actions" not in css and "const formularFussHtml = (modus) =>" in js
+    # C12, F29
+    assert '<label for="lg-titel">Titel / Lehrgangsbezeichnung (Pflicht)</label>' in js and 'required aria-required="true">' in js
+    assert 'data-act="lg-suche-leeren">Suche leeren</button>' in js and 'case "lg-suche-leeren":' in js
+    # F20, F30, F32
+    assert "@container liste (max-width: 759px) {\n  #lg-tabelle tr { display: flex; flex-wrap: wrap;" in css
+    assert "#lg-tabelle td[data-l]::before { content: none; }" in css
+    assert "margin: 0 0 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }" in css
+    assert """'<span class="vk-wort">zurück&shy;genommen</span>'""" in js and ".vk-stempel .vk-wort { display: block; max-width: 5em;" in css
+    # C9, B8, B13
+    assert '<dialog id="lightbox" class="lightbox" aria-labelledby="lb-titel">' in lies("app/templates/pruefungen.html")
+    assert js.count('<h2 id="lb-titel">') == 2
+    assert ".md-editor .ProseMirror .placeholder { color: var(--grau); }" in css
+    assert "<h1>Prüfungs&shy;leistungs&shy;kataloge${info(" in js and 'S.titel("Prüfungsleistungskataloge", "pruefungen");' in js
+    assert ".bew-matrix .linkbtn { display: inline-block; hyphens: auto; }" in css
+    assert ".punkt-zeile.umbruch { display: flex; flex-wrap: wrap; margin-left: -1em; clip-path: inset(0 0 0 1em); }" in css
+    assert '<span class="punkt-zeile umbruch">' in js
     print("Statisch bestanden.")
 
 
@@ -91,10 +126,29 @@ def lehrgang(u, c, titel, n_tn, n_leistungen):
     return lid, tids, lls
 
 
+def jpeg():
+    buf = io.BytesIO()
+    Image.new("RGB", (300, 300), (30, 120, 200)).save(buf, "JPEG")
+    buf.seek(0)
+    return buf
+
+
 def daten(u):
     c = u._anmelden("uebung-redakteur@example.invalid", "passwort1")
-    return {"fuenf": lehrgang(u, c, "Platzhalter fünf Leistungen", 8, 5), "breit": lehrgang(u, c, "Platzhalter zwölf Leistungen", 4, 12),
-            "zwei": lehrgang(u, c, "Platzhalter zwei Leistungen", 3, 2)}
+    d = {"fuenf": lehrgang(u, c, "Platzhalter fünf Leistungen", 8, 5), "breit": lehrgang(u, c, "Platzhalter zwölf Leistungen", 4, 12),
+         "zwei": lehrgang(u, c, "Platzhalter zwei Leistungen", 3, 2)}
+    # Lehrgang „fünf“: drei Voraussetzungen – Person 1 erfüllt die erste und hat die zweite gesetzt und zurückgenommen –,
+    # dazu ein Profilbild für Person 1 (F30: die Zeile mit Bild).
+    lid, tids, _ = d["fuenf"]
+    vids = [c.post(f"/api/pruefungen/lehrgaenge/{lid}/voraussetzungen", json={"bezeichnung": f"Platzhalter-Voraussetzung {k}"}).json["voraussetzung"]["id"]
+            for k in (1, 2, 3)]
+    for vid, werte in ((vids[0], (True,)), (vids[1], (True, False))):
+        for wert in werte:
+            assert c.put(f"/api/pruefungen/teilnehmer/{tids[0]}/voraussetzungen/{vid}", json={"erfuellt": wert}).status_code == 200
+    r = c.post(f"/api/pruefungen/teilnehmer/{tids[0]}/bild", data={"file": (jpeg(), "platzhalter.jpg")},
+               headers={"X-Requested-With": "XMLHttpRequest"}, content_type="multipart/form-data")
+    assert r.status_code in (200, 201), r.get_json()
+    return d
 
 
 def uebersprungen():
@@ -323,6 +377,198 @@ def test_f3_f4_listen(u, d):
     print("F3 und F4 bestanden.")
 
 
+# --- F15, C12, F29 ---------------------------------------------------------------------------------------------------
+# Die Knopfzeile des offenen Dialogs: klebt sie, liegt sie ganz im Dialog, rollt der Inhalt darüber?
+KNOPFZEILE = """JSON.stringify((() => { const d = document.querySelector('#dlg'), bd = d.querySelector('.dlg-body'), a = bd.lastElementChild;
+  const dr = d.getBoundingClientRect(), ar = a.getBoundingClientRect();
+  return { zeile: a.classList.contains('dlg-actions'), klebt: getComputedStyle(a).position, rollt: bd.scrollHeight - bd.clientHeight, oben: bd.scrollTop,
+    imDialog: ar.top >= dr.top - 1 && ar.bottom <= dr.bottom + 1, knoepfe: [...a.querySelectorAll('button')].map((b) => b.textContent.trim()) }; })())"""
+
+
+def test_dialoge(u, d):
+    if uebersprungen():
+        return
+    lid, tids, lls = d["fuenf"]
+    # 1280 × 640 px mit der Maus: Die Dialoge sind höher als das Fenster hergibt, ihr Inhalt rollt.
+    s = u.seite("redakteur", 1280, 640, False)
+    try:
+        s.oeffnen("/riegenkarten", warten=0.5)
+        angebot_weg(s)
+        assert s.warte("!!document.querySelector('[data-act=lg-neu]') && !!document.querySelector('#lg-tabelle')", 10)
+        s.js("document.querySelector('[data-act=lg-neu]').click(); true")
+        assert s.warte("!!document.querySelector('#dlg[open] #lg-save')", 10)
+        k = json.loads(s.js(KNOPFZEILE))
+        assert k["zeile"] and k["klebt"] == "sticky" and k["rollt"] > 20 and k["oben"] == 0 and k["imDialog"], k        # F15
+        assert k["knoepfe"] == ["Abbrechen", "Lehrgang anlegen"], k
+        f = json.loads(s.js("""JSON.stringify((() => { const f = document.querySelector('#lg-titel');
+          return { label: document.querySelector('label[for=lg-titel]').textContent, pflicht: f.required, aria: f.getAttribute('aria-required') }; })())"""))
+        assert f == {"label": "Titel / Lehrgangsbezeichnung (Pflicht)", "pflicht": True, "aria": "true"}, f              # C12
+        # Leer abgeschickt: der Satz am Feld, Fokus im Feld – keine Sprechblase des Browsers, kein Toast.
+        s.js("document.querySelector('#lg-save').click(); true")
+        assert s.warte("document.querySelector('#lg-titel').getAttribute('aria-invalid') === 'true'", 5)
+        f = json.loads(s.js("""JSON.stringify((() => { const p = document.getElementById('lg-titel-fehler');
+          return { satz: p && !p.hidden ? p.textContent : null, rolle: p && p.getAttribute('role'), fokus: document.activeElement.id }; })())"""))
+        assert f == {"satz": "Bitte einen Titel angeben.", "rolle": "alert", "fokus": "lg-titel"}, f
+        s.js("document.querySelector('#dlg [data-close]').click(); true")
+        assert s.warte("!document.querySelector('#dlg[open]')", 5)
+        # F29: Suche ohne Treffer nennt den nächsten Schritt; „Suche leeren“ bringt die Liste zurück.
+        s.js("(() => { const f = document.querySelector('#lg-suche'); f.value = 'gibtesnicht'; f.dispatchEvent(new Event('input', { bubbles: true })); return true; })()")
+        assert s.warte("!!document.querySelector('#lg-liste .leerzustand [data-act=lg-suche-leeren]')", 10)
+        text = s.js("document.querySelector('#lg-liste .leerzustand').innerText")
+        assert "Kein Lehrgang passt zur Suche." in text and "Prüf die Schreibweise" in text and "Titel, Ort und Nummer" in text, text
+        s.js("document.querySelector('[data-act=lg-suche-leeren]').click(); true")
+        assert s.warte("document.querySelectorAll('#lg-tabelle tbody tr').length >= 3 && document.querySelector('#lg-suche').value === ''", 10)
+        assert s.js("document.activeElement.id") == "lg-suche"
+        # Bewertungsdialog einer mangelhaften Zelle (Person 1, Leistung 1): Übersicht – die Knopfzeile ist das letzte Kind
+        # des Dialogs, mit „Nachprüfung durchführen“; im Formular („Bearbeiten“) klebt sie über dem rollenden Inhalt.
+        bewertung(s, lid, "matrix")
+        s.js(f"document.querySelector('.zelle[data-tid=\"{tids[0]}\"][data-lid=\"{lls[0]}\"]').click(); true")
+        assert s.warte("!!document.querySelector('#dlg[open] #bw-np')", 10)
+        k = json.loads(s.js(KNOPFZEILE))
+        assert k["zeile"] and k["klebt"] == "sticky" and k["imDialog"] and k["knoepfe"] == ["Schließen", "Nachprüfung durchführen"], k
+        s.js("document.querySelector('#dlg[open] [data-v-edit]').click(); true")
+        assert s.warte("!!document.querySelector('#dlg[open] #bw-schliessen') && !!document.querySelector('#dlg[open] #bw-wahl')", 10)
+        # Der Dialog rollt beim Öffnen zum Formular – am Anfang wie am Ende des Inhalts steht die Knopfzeile im Dialog.
+        for wohin in ("0", "document.querySelector('#dlg .dlg-body').scrollHeight"):
+            s.js(f"document.querySelector('#dlg .dlg-body').scrollTop = {wohin}; true")
+            k = json.loads(s.js(KNOPFZEILE))
+            assert k["zeile"] and k["klebt"] == "sticky" and k["rollt"] > 20 and k["imDialog"] and k["knoepfe"] == ["Schließen"], (wohin, k)
+        assert s.js("!!document.querySelector('#dlg .dlg-body > .dlg-actions.bw-fuss #bw-stand')")
+        s.js("document.querySelector('#bw-schliessen').click(); true")
+        assert s.warte("!document.querySelector('#dlg[open]')", 5)
+        s.sammeln()
+        assert not s.fehler, s.fehler
+    finally:
+        s.schliessen()
+    print("F15, C12 und F29 bestanden.")
+
+
+# --- F30, F32, C9, B8 (Rechner) -------------------------------------------------------------------------------------
+# Kopf je Person: Oberkante der Schrift von Name und Gliederung, und ob ein Profilbild davorsteht.
+KOEPFE = """JSON.stringify([...document.querySelectorAll('.tn-gruppe > :is(h2, h3)')].map((h) => {
+  const oben = (x) => { const r = document.createRange(); r.selectNodeContents(x); return Math.round(r.getClientRects()[0].top * 10) / 10; };
+  return { bild: !!h.querySelector('.tn-bild img'), name: oben(h.querySelector('.tn-name')), gliederung: oben(h.querySelector('.muted')) }; }))"""
+
+
+def test_teilnehmende_maengel(u, d):
+    if uebersprungen():
+        return
+    lid, tids, _ = d["fuenf"]
+    s = u.seite("redakteur", 1280, 900, False)
+    try:
+        # F32: „zurückgenommen“ über dem Tag, grau, in seiner Zelle; der volle Stempel bleibt in Name und title.
+        s.oeffnen(f"/riegenkarten/{lid}#teilnehmer", warten=0.5)
+        angebot_weg(s)
+        assert s.warte("!!document.querySelector('.tn-matrix button.vk-stempel.nein')", 10)
+        z = json.loads(s.js("""JSON.stringify((() => { const b = document.querySelector('.tn-matrix button.vk-stempel.nein'), td = b.closest('td');
+          const r = b.getBoundingClientRect(), tr = td.getBoundingClientRect(), w = b.querySelector('.vk-wort');
+          return { wort: w.textContent.replace(/\u00ad/g, ''), tag: b.textContent.replace(w.textContent, '').trim(), farbe: getComputedStyle(b).color,
+            inZelle: r.left >= tr.left - 0.5 && r.right <= tr.right + 0.5, name: b.getAttribute('aria-label'), titel: b.title,
+            polster: parseFloat(getComputedStyle(td.closest('.table-scroll')).scrollPaddingLeft) || 0 }; })())"""))
+        assert z["wort"] == "zurückgenommen" and len(z["tag"]) == 6 and z["farbe"] == GRAU and z["inZelle"], z
+        assert z["name"].startswith("Verlauf: zurückgenommen,") and "zurückgenommen" in z["titel"], z
+        assert z["polster"] > 100, z                                       # C3: auch der Rahmen der Voraussetzungen kennt seine Namensspalte
+        # C9: Die Großansicht des Profilbilds heißt nach ihrem Titel.
+        s.js("document.querySelector('.tn-matrix .tn-bild.klick').click(); true")
+        assert s.warte("!!document.querySelector('dialog#lightbox[open] #lb-titel')", 10)
+        g = json.loads(s.js("""JSON.stringify((() => { const l = document.querySelector('dialog#lightbox');
+          return { verweis: l.getAttribute('aria-labelledby'), titel: document.getElementById('lb-titel').textContent.trim() }; })())"""))
+        assert g["verweis"] == "lb-titel" and g["titel"].startswith("Platzhalter Person 1"), g
+        s.js("document.querySelector('#lb-close').click(); true")
+        assert s.warte("!document.querySelector('dialog#lightbox[open]')", 5)
+        # F30: Mängel – Name und Gliederung auf einer Linie, mit und ohne Profilbild; ebenso in der Druckansicht.
+        s.js("document.querySelector('[data-reiter=maengel]').click(); true")
+        assert s.warte("document.querySelectorAll('.tn-gruppe > h3').length >= 3", 10)
+        k = json.loads(s.js(KOEPFE))
+        assert any(x["bild"] for x in k) and any(not x["bild"] for x in k), k
+        assert all(abs(x["name"] - x["gliederung"]) <= 1 for x in k), k           # vorher 8 px Versatz in der Zeile mit Bild
+        s.oeffnen(f"/riegenkarten/{lid}/druck", warten=0.5)
+        assert s.warte("document.querySelectorAll('.tn-gruppe > h2').length >= 3", 10)
+        k = json.loads(s.js(KOEPFE))
+        assert any(x["bild"] for x in k) and all(abs(x["name"] - x["gliederung"]) <= 1 for x in k), k
+        # B8: Platzhalter des Beschreibungsfelds („Prüfungsleistung anlegen“) in --grau statt #999.
+        s.oeffnen(f"/riegenkarten/{lid}#leistungen", warten=0.5)
+        assert s.warte("!!document.querySelector('[data-act=pl-neu]')", 10)
+        s.js("document.querySelector('[data-act=pl-neu]').click(); true")
+        assert s.warte("!!document.querySelector('#dlg[open] .ProseMirror .placeholder')", 30), "Editor der Beschreibung lädt nicht"
+        assert s.js("getComputedStyle(document.querySelector('#dlg .ProseMirror .placeholder')).color") == GRAU
+        s.sammeln()
+        assert not s.fehler, s.fehler
+    finally:
+        s.schliessen()
+    print("F30, F32, C9 und B8 bestanden.")
+
+
+# --- F20, B13 (Telefon) ----------------------------------------------------------------------------------------------
+KARTEN = """JSON.stringify([...document.querySelectorAll('#lg-tabelle tbody tr')].map((tr) => {
+  const td = (l) => tr.querySelector('td[data-l=' + l + ']'), r = (e) => e.getBoundingClientRect(), mitte = (e) => Math.round(r(e).top + r(e).height / 2);
+  const mehr = tr.querySelector('td.tabelle-aktionen summary, td.tabelle-aktionen button'), titel = tr.querySelector('a.titel');
+  return { hoehe: Math.round(r(tr).height), etiketten: [...tr.querySelectorAll('td[data-l]')].map((x) => getComputedStyle(x, '::before').content).filter((c) => c !== 'none' && c !== 'normal'),
+    eineZeile: new Set(['Datum', 'Status', 'Teilnehmende'].map((l) => mitte(td(l)))).size === 1 || Math.max(...['Datum', 'Status', 'Teilnehmende'].map((l) => mitte(td(l)))) - Math.min(...['Datum', 'Status', 'Teilnehmende'].map((l) => mitte(td(l)))) <= 4,
+    tn: getComputedStyle(td('Teilnehmende'), '::after').content, mehrNebenTitel: !!mehr && r(mehr).left >= r(titel).right && r(mehr).top < r(titel).bottom && r(mehr).bottom > r(titel).top,
+    mehrHoehe: mehr ? Math.round(r(mehr).height) : 0, unterTitel: r(td('Datum')).top >= r(titel).bottom }; }))"""
+# Stempel der Karten: Stücke, die eine neue Zeile beginnen, stehen am abgeschnittenen linken Rand (ihr Punkt ist nicht zu sehen).
+STEMPEL = """JSON.stringify([...document.querySelectorAll('.tn-mobil small.vk-stand .punkt-zeile')].filter((p) => p.getClientRects().length).map((p) => {
+  const st = [...p.children], pl = p.getBoundingClientRect().left, tops = st.map((x) => Math.round(x.getBoundingClientRect().top));
+  return { text: st.map((x) => x.textContent), beschnitten: getComputedStyle(p).clipPath !== 'none',
+    punktVorn: st.filter((x, i) => i > 0 && tops[i] > tops[i - 1] + 4 && x.getBoundingClientRect().left > pl + 1).length,
+    umbrueche: st.filter((x, i) => i > 0 && tops[i] > tops[i - 1] + 4).length }; }))"""
+
+
+def test_telefon(u, d):
+    if uebersprungen():
+        return
+    lid, tids, _ = d["fuenf"]
+    s = u.seite("redakteur", 360, 780, True)
+    try:
+        # F20: Karten der Lehrgangsliste.
+        s.oeffnen("/riegenkarten", warten=0.5)
+        angebot_weg(s)
+        assert s.warte("document.querySelectorAll('#lg-tabelle tbody tr').length >= 3", 10)
+        karten = json.loads(s.js(KARTEN))
+        for k in karten:
+            assert k["etiketten"] == [] and k["hoehe"] <= 240, k                    # vorher 301–344 px mit fünf Etiketten
+            assert k["eineZeile"] and k["unterTitel"] and "Teilnehmende" in k["tn"], k
+            assert k["mehrNebenTitel"] and k["mehrHoehe"] >= 44, k
+        assert s.js("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
+        # B13: Überschrift der Kataloge trennt an den Wortfugen (weiche Trennstellen), der Seitentitel bleibt ohne.
+        s.oeffnen("/riegenkarten/kataloge", warten=0.5)
+        assert s.warte("!!document.querySelector('.page-head h1')", 10)
+        h = json.loads(s.js("JSON.stringify({ h1: document.querySelector('.page-head h1').firstChild.data, titel: document.title })"))
+        assert h["h1"] == "Prüfungs\u00adleistungs\u00adkataloge" and "\u00ad" not in h["titel"] and "Prüfungsleistungskataloge" in h["titel"], h
+        # B13: Umschalter einzeilig, Auswahl „Teilnehmende“ passt in ihr Feld (ohne Gliederung in Klammern).
+        bewertung(s, lid, "tn")
+        b = json.loads(s.js("""JSON.stringify((() => { const s = document.querySelector('#bew-sel-tn'), c = getComputedStyle(s);
+          const m = document.createElement('span'); m.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:' + c.font;
+          m.textContent = s.selectedOptions[0].text; document.body.append(m); const breite = m.getBoundingClientRect().width; m.remove();
+          const tabs = [...document.querySelectorAll('.bew-umschalter [role=tab]')].map((t) => t.getBoundingClientRect());
+          return { text: s.selectedOptions[0].text, breite: Math.round(breite), platz: Math.round(s.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - 24),
+            hoehen: tabs.map((r) => Math.round(r.height)), zeilen: new Set(tabs.map((r) => Math.round(r.top))).size,
+            mehr: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })())"""))
+        assert b["text"] == "Platzhalter Person 1" and b["breite"] <= b["platz"], b
+        assert b["zeilen"] == 1 and all(44 <= h <= 48 for h in b["hoehen"]) and b["mehr"] <= 0, b      # vorher 62 px („je / Teilnehmende“)
+        # B13: Matrix – der Name bleibt in der klebenden Spalte.
+        s.js("document.querySelector('#bew-ansicht-matrix').click(); true")
+        assert s.warte("!!document.querySelector('.table-scroll .bew-matrix')", 5)
+        raus = json.loads(s.js("""JSON.stringify([...document.querySelectorAll('.bew-matrix tbody td:first-child')].map((td) => { const r = document.createRange();
+          r.selectNodeContents(td.querySelector('.linkbtn')); return Math.round(Math.max(...[...r.getClientRects()].map((q) => q.right)) - td.getBoundingClientRect().right); }))"""))
+        assert raus and all(x <= 0 for x in raus), raus
+        # B13: Stempel in den Karten der Teilnehmenden – Umbruch ohne Trennpunkt am Zeilenanfang; „zurückgenommen“ steht da.
+        s.oeffnen(f"/riegenkarten/{lid}#teilnehmer", warten=0.5)
+        assert s.warte("!!document.querySelector('.tn-mobil .tn-karte')", 10)
+        s.js("document.querySelectorAll('.tn-karte details').forEach((x) => { x.open = true; }); true")
+        assert s.warte("document.querySelectorAll('.tn-mobil small.vk-stand .punkt-zeile').length >= 2", 5)
+        st = json.loads(s.js(STEMPEL))
+        assert len(st) >= 2 and all(x["beschnitten"] and x["punktVorn"] == 0 for x in st), st
+        assert any(x["umbrueche"] for x in st), st                                    # bei 360 px bricht der Stempel um
+        assert any(x["text"][0] == "✗ zurückgenommen" for x in st) and all(len(x["text"]) >= 2 for x in st), st
+        s.sammeln()
+        assert not s.fehler, s.fehler
+    finally:
+        s.schliessen()
+    print("F20 und B13 bestanden.")
+
+
 if __name__ == "__main__":
     test_statisch()
     from einfuehrung_browser import Umgebung
@@ -331,3 +577,6 @@ if __name__ == "__main__":
         test_c3_fokus(u, d)
         test_f2_matrix(u, d)
         test_f3_f4_listen(u, d)
+        test_dialoge(u, d)
+        test_teilnehmende_maengel(u, d)
+        test_telefon(u, d)

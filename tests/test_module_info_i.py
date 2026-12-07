@@ -69,7 +69,7 @@ STELLEN = [
      "Freigaben an Oberordnern gelten"),
     ("R1", RK, '<label>Lehrgangsleitung und Referierende${info("Lehrgangsleitung und Referierende", `Mehrere Personen', "Mehrere Personen können"),
     ("R2", RK, 'aus Katalog übernehmen${ohneLeer ? "" : " (optional)"}${info("Prüfungsleistungen aus Katalog", `Die Leistungen werden einmalig', "Die Leistungen werden einmalig"),
-    ("R3", RK, '<h1>Prüfungsleistungskataloge${info("Prüfungsleistungskataloge", `Ein Katalog ist eine Vorlage', "Ein Katalog ist eine Vorlage"),
+    ("R3", RK, '<h1>Prüfungs&shy;leistungs&shy;kataloge${info("Prüfungsleistungskataloge", `Ein Katalog ist eine Vorlage', "Ein Katalog ist eine Vorlage"),
     ("R4", RK, '<label for="kl-zeit">Zeitansatz${info("Zeitansatz", ZEITANSATZ_INFO + mehrDazu("zeitansatz"))}', "Mit Zeitansatz zeigt"),
     ("R5", RK, '<label for="pl-zeit">Zeitansatz${info("Zeitansatz", ZEITANSATZ_INFO + mehrDazu("zeitansatz"))}', "Mit Zeitansatz zeigt"),
     ("R6", RK, '${info("Kriterienliste", `${KRITERIEN_INFO} Wird beim Anlegen', "!Zusätzlich zur Beschreibung: einzeln abhakbare Punkte. Wird"),

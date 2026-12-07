@@ -15,7 +15,9 @@
   <p class="help" id="pruef-laden">Wird geladen …</p>
 </main>
 <dialog id="dlg"><div class="dlg-body" id="dlg-body"></div></dialog>
-<dialog id="lightbox" class="lightbox"><div class="lb" id="lb-body"></div></dialog>
+{# Die Großansicht heißt nach ihrem Titel (h2#lb-titel, pruefungen.js: „Bild 2 von 3“ bzw. der Name zum Profilbild) –
+   vorher ein Dialog ohne Namen (Neubewertung 07.12.2026, C9; WCAG 4.1.2). #}
+<dialog id="lightbox" class="lightbox" aria-labelledby="lb-titel"><div class="lb" id="lb-body"></div></dialog>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='vendor/marked/marked.min.js') }}"></script>

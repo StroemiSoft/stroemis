@@ -167,7 +167,7 @@
   const LEISTUNG_EINGEFROREN = "Zu dieser Leistung gibt es Bewertungen von Personen mit vermerktem Lehrgangsergebnis – deren Prüfungsdaten sind eingefroren, deshalb lassen sich Bezeichnung, Zeitansatz, Beschreibung und Kriterien nicht mehr ändern. Die Lehrgangsleitung kann das Ergebnis aufheben.";
   const EINGEFROREN_INFO = `„eingefroren“ am Namen: ${esc(EINGEFROREN)}`;
   const eingefrorenInfo = (tns) => (tns.some((t) => t.eingefroren) ? info("eingefroren", `${EINGEFROREN_INFO}${mehrDazu("eingefroren")}`) : "");
-  /* Legende der Bewertung (Plan Phase 5d, Critique F27): Wo die Matrix dicht steht (unter 900 px Inhaltsbreite), heißen
+  /* Legende der Bewertung (Plan Phase 5d, Critique F27): Wo die Matrix dicht steht (die Spalten passen in voller Form nicht alle), heißen
      Nachprüfung und offene Voraussetzungen kurz „NP“ bzw. „Vorauss. offen“ – das „i“ an der Überschrift erklärt beides
      (und „eingefroren“), sobald es im Lehrgang vorkommt. Breiter stehen die Wörter ausgeschrieben (wortHtml). */
   function bewertungInfo(tns) {
@@ -223,7 +223,7 @@
     const klein = bildNurKlein(tn);
     lbBody.innerHTML = `<div class="lb-img lb-profil${klein ? " klein" : ""}"><img src="${esc(a)}" alt="${esc(tnName(tn))}"></div>
       <div class="lb-side">${S.schliessenKnopf('id="lb-close"', "close")}
-        <h2>${tnNameHtml(tn)}</h2>
+        <h2 id="lb-titel">${tnNameHtml(tn)}</h2>
         <div class="lb-meta">${esc(tn.gliederung || "")}${tn.geburtsdatum ? `${tn.gliederung ? "<br>" : ""}geb. ${esc(fmtTag(tn.geburtsdatum))}` : ""}</div>
         ${klein ? `<p class="help lb-hinweis">${esc(BILD_NUR_KLEIN)}</p>` : ""}</div>`;
     $("#lb-close").onclick = () => lb.close();
@@ -344,7 +344,7 @@
         ${medien.length > 1 ? '<button class="lb-nav prev" id="lb-prev" aria-label="Vorheriges">‹</button><button class="lb-nav next" id="lb-next" aria-label="Nächstes">›</button>' : ""}
       </div>
       <div class="lb-side">${S.schliessenKnopf('id="lb-close"', "close")}
-        <h2>${esc(medienName(m, i, medien.length))}</h2>
+        <h2 id="lb-titel">${esc(medienName(m, i, medien.length))}</h2>
         <div class="lb-meta"><strong>${esc(m.original_name || "")}</strong>
           hochgeladen von ${esc(m.hochgeladen_von_name || "")} am ${esc(fmtDate(m.hochgeladen_am, true))}
           ${m.width ? `<br>${m.width} × ${m.height} px` : ""}</div>
@@ -569,8 +569,8 @@
     // schon laufender Lehrgang hat längst eigene (siehe kataloge-Abschnitt weiter unten).
     const kataloge = neu ? await katalogeLaden() : [];
     dialogOeffnen(`<h2>${neu ? "Lehrgang anlegen" : "Lehrgang bearbeiten"}</h2>
-      <label for="lg-titel">Titel / Lehrgangsbezeichnung</label>
-      <input type="text" id="lg-titel" value="${esc(lg.titel)}" placeholder="z. B. Strömungsretter 1 (SR1)" required>
+      <label for="lg-titel">Titel / Lehrgangsbezeichnung (Pflicht)</label>
+      <input type="text" id="lg-titel" value="${esc(lg.titel)}" placeholder="z. B. Strömungsretter 1 (SR1)" required aria-required="true">
       <div class="field-row">
         <div><label for="lg-nummer">Lehrgangsnummer</label><input type="text" id="lg-nummer" value="${esc(lg.nummer)}" placeholder="z. B. 2026-0008"></div>
         <div><label for="lg-ort">Ort</label><input type="text" id="lg-ort" value="${esc(lg.ort)}"></div>
@@ -722,8 +722,12 @@
       sel.value = jahr;
     }
     if (!state.liste.length) {
+      // Passt nichts zur Suche, nennt der Leerzustand den nächsten Schritt (Neubewertung 07.12.2026, F29) – Schreibweise
+      // prüfen, Jahr auf „Alle Jahre“ – und „Suche leeren“ setzt beides zurück (wie in der Materialablage).
+      const weg = q.trim() && jahr ? "Prüf die Schreibweise oder stell das Jahr auf „Alle Jahre“."
+        : jahr ? "Stell das Jahr auf „Alle Jahre“." : "Prüf die Schreibweise – gesucht wird in Titel, Ort und Nummer.";
       ziel.innerHTML = `<div class="leerzustand"><strong>${q || jahr ? "Kein Lehrgang passt zur Suche." : "Noch keine Lehrgänge"}</strong>
-        ${q || jahr ? "" : darfAnlegen() ? "Lege einen Lehrgang an oder importiere eine Excel-Teilnehmerliste."
+        ${q || jahr ? `${weg} <button type="button" class="lnk" data-act="lg-suche-leeren">Suche leeren</button>` : darfAnlegen() ? "Lege einen Lehrgang an oder importiere eine Excel-Teilnehmerliste."
           : "Hier stehen die Lehrgänge, in denen du als Ausbilder eingetragen bist."}</div>`;
       return;
     }
@@ -763,7 +767,7 @@
   async function renderKataloge() {
     S.titel("Prüfungsleistungskataloge", "pruefungen");
     root.innerHTML = `<a class="zurueck" href="/riegenkarten">← Alle Lehrgänge</a>
-      <div class="page-head"><h1>Prüfungsleistungskataloge${info("Prüfungsleistungskataloge", `Ein Katalog ist eine Vorlage: Seine Prüfungsleistungen lassen sich beim Anlegen eines Lehrgangs
+      <div class="page-head"><h1>Prüfungs&shy;leistungs&shy;kataloge${info("Prüfungsleistungskataloge", `Ein Katalog ist eine Vorlage: Seine Prüfungsleistungen lassen sich beim Anlegen eines Lehrgangs
         einmalig übernehmen. Spätere Änderungen am Katalog wirken sich nicht mehr auf schon angelegte Lehrgänge aus.${mehrDazu("kataloge_info")}`)}</h1>
         ${darfAnlegen() ? '<div class="btn-row"><button class="btn" data-act="kat-neu"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Katalog<span class="k-anlegen"> anlegen</span></span></button></div>' : ""}</div>
       <div id="kat-liste"><p class="help">Wird geladen …</p></div>`;
@@ -1207,7 +1211,8 @@
     const quelle = st.quelle === "import" ? " · importiert" : "";
     return `${st.erfuellt ? "✓" : "✗ zurückgenommen ·"} ${wer} · ${wann}${quelle}`;
   }
-  const stempelHtml = (st) => esc(stempelText(st));
+  // In den Karten am Telefon in Stücken: Bricht die Zeile um, steht kein Trennpunkt am Zeilenanfang (B13; .punkt-zeile.umbruch).
+  const stempelHtml = (st) => (st ? `<span class="punkt-zeile umbruch">${stempelText(st).split(" · ").map((s) => `<span>${esc(s)}</span>`).join("")}</span>` : "");
   /* Audit vom 04.12.2026, F12: In der Tabelle steht unter dem Häkchen nur noch der Tag („03.11.“) – der volle Stempel
      machte jede Spalte über 110 px breit (19 Voraussetzungen: 5615 px, ein Tablet zeigte keine zwei Spalten). Wer, wann
      mit Uhrzeit und „importiert“ stehen im title und im Namen des Knopfs; ein Tipp aufs Datum öffnet den Verlauf. Ohne
@@ -1216,8 +1221,9 @@
     const d = st && st.gesetzt_am ? new Date(st.gesetzt_am) : null;
     return d && !isNaN(d) ? d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) : "";
   }
-  // Zurückgenommen: das Wort über dem Tag, grau statt rot (F24) – die Zelle bleibt 56 px breit.
-  const stempelKurzHtml = (st) => `${st.erfuellt ? "" : '<span class="vk-wort">zurück</span>'}${esc(stempelKurz(st))}`;
+  // Zurückgenommen: das Wort über dem Tag, grau statt rot (F24) – ausgeschrieben wie in den Karten am Telefon (Neubewertung
+  // 07.12.2026, F32; vorher „zurück“), mit weicher Trennstelle: in der schmalen Spalte „zurück-/genommen“.
+  const stempelKurzHtml = (st) => `${st.erfuellt ? "" : '<span class="vk-wort">zurück&shy;genommen</span>'}${esc(stempelKurz(st))}`;
   const stempelName = (st) => `Verlauf: ${st.erfuellt ? "erfüllt" : "zurückgenommen"}, ${kurzName(st.gesetzt_von_name)}, `
     + `${fmtDate(st.gesetzt_am, true)}${st.quelle === "import" ? ", importiert" : ""}`;
 
@@ -2088,6 +2094,10 @@
     }
     if (state.bewLeistung == null || !ls.some((l) => l.id === state.bewLeistung)) state.bewLeistung = ls[0].id;
     if (state.bewTn == null || !tns.some((t) => t.id === state.bewTn)) state.bewTn = tns[0].id;
+    // Auswahl „Teilnehmende“ am Telefon ohne die Gliederung in Klammern – „Name (Gliederung)“ war dort breiter als das Feld
+    // und stand abgeschnitten da (B13: 388 px Text in 294 px); sie steht im Kasten direkt darunter. Tragen zwei Personen
+    // denselben Namen, bleibt sie zur Unterscheidung.
+    const mitGliederung = (t) => !schmal() || tns.some((x) => x.id !== t.id && tnName(x) === tnName(t));
     const umschalter = `<div class="bew-umschalter">
       <div class="c-tabs" role="tablist" aria-label="Ansicht der Bewertung">${[["matrix", "Matrix"], ["leistung", "je Leistung"], ["tn", "je Teilnehmende"]]
         .map(([k, wort]) => `
@@ -2096,7 +2106,7 @@
       </div>
       ${a === "leistung" ? `<select id="bew-sel-leistung" aria-label="Prüfungsleistung">${ls.map((l) => `<option value="${l.id}" ${l.id === state.bewLeistung ? "selected" : ""}>${esc(l.bezeichnung)}${l.zeitansatz_sekunden != null ? ` (Soll ${fmtZeit(l.zeitansatz_sekunden)})` : ""}</option>`).join("")}</select>
         <select id="bew-sort" aria-label="Reihenfolge"><option value="name"${bewSortLesen() === "name" ? " selected" : ""}>Nach Name</option><option value="offen"${bewSortLesen() === "offen" ? " selected" : ""}>Offene zuerst</option></select>` : ""}
-      ${a === "tn" ? `<select id="bew-sel-tn" aria-label="Teilnehmende">${tns.map((t) => `<option value="${t.id}" ${t.id === state.bewTn ? "selected" : ""}>${esc(tnName(t))}${t.gliederung ? ` (${esc(t.gliederung)})` : ""}</option>`).join("")}</select>
+      ${a === "tn" ? `<select id="bew-sel-tn" aria-label="Teilnehmende">${tns.map((t) => `<option value="${t.id}" ${t.id === state.bewTn ? "selected" : ""}>${esc(tnName(t))}${t.gliederung && mitGliederung(t) ? ` (${esc(t.gliederung)})` : ""}</option>`).join("")}</select>
         <button type="button" class="btn secondary small" data-act="bew-tn-druck" title="Alle Leistungen dieser Person mit Kommentaren und Bildern drucken oder als PDF speichern">Druckansicht</button>` : ""}
     </div>`;
     let inhalt;
@@ -2298,10 +2308,12 @@
       <input type="file" id="bw-dateien" class="hidden" accept="image/*,video/*,.heic,.heif,.mp4,.mov,.m4v,.webm" multiple>
       ${v.medien && v.medien.length && !v.ergebnis ? `<div id="bw-medien-da">${medienGridHtml(v.medien, { onDelete: modus.onMedienWeg })}</div>` : ""}
       <div class="help">Bilder (auch HEIC) und Videos bis ${STROEMIS.maxUploadMb >= 1024 ? `${(STROEMIS.maxUploadMb / 1024).toFixed(STROEMIS.maxUploadMb % 1024 ? 1 : 0).replace(".", ",")} GB` : `${STROEMIS.maxUploadMb} MB`} je Hochladevorgang.</div>
-      <div class="up-stand hidden" id="bw-up"><span class="up-text small muted"></span><progress max="100" value="0"></progress></div>
-      <div class="dlg-actions bw-fuss"><span class="bw-stand" id="bw-stand" role="status">${modus.versuch ? "Gespeichert" : "Wird beim Eintragen gespeichert"}</span>
-        <button class="btn secondary" id="bw-schliessen" type="button">Schließen</button></div>`;
+      <div class="up-stand hidden" id="bw-up"><span class="up-text small muted"></span><progress max="100" value="0"></progress></div>`;
   }
+  // Die Knopfzeile des Formulars: der Speicherstand links, „Schließen“ rechts. Sie steht hinter dem Formular als letztes
+  // Kind des Dialogs, damit sie unten klebt (bewertungsDialog, Neubewertung 07.12.2026, F15).
+  const formularFussHtml = (modus) => `<div class="dlg-actions bw-fuss"><span class="bw-stand" id="bw-stand" role="status">${modus.versuch ? "Gespeichert" : "Wird beim Eintragen gespeichert"}</span>
+        <button class="btn secondary" id="bw-schliessen" type="button">Schließen</button></div>`;
 
   /* Standbild aus einem Video ziehen (Canvas) – wie posterFor in map.js: Der Server nimmt es als
      Vorschaubild, wenn ffmpeg fehlt oder das Format nicht lesen kann. */
@@ -2465,13 +2477,14 @@
       ${karten.length ? `<h3>Bisherige Versuche</h3>${karten.map((v) => versuchKarteHtml(v, v === letzter, { soll: l.zeitansatz_sekunden, knoepfe: !gesperrt, onMedienWeg })).join("")}` : ""}
       <div class="abschluss">
       ${modus ? formularHtml(modus, l)
-        : gesperrt ? `<p class="help">${versuche.length ? "Die Bewertungen sind eingefroren." : "Diese Leistung wurde nicht abgenommen; neue Bewertungen sind eingefroren."}</p>
-          <div class="dlg-actions"><button class="btn secondary" data-close type="button">Schließen</button></div>`
-        : npMoeglich ? `<p class="help">Die letzte Bewertung ist mangelhaft. Eine Nachprüfung ist ein eigener, zusätzlicher Versuch – die Erstprüfung bleibt erhalten.</p>
-          <div class="dlg-actions"><button class="btn secondary" data-close type="button">Schließen</button><button class="btn" id="bw-np" type="button">Nachprüfung durchführen</button></div>`
-        : `<p class="help">Bestanden. Über „Bearbeiten“ lässt sich die Bewertung ändern – der bisherige Stand bleibt im Verlauf.</p>
-          <div class="dlg-actions"><button class="btn secondary" data-close type="button">Schließen</button></div>`}
-      </div>`;
+        : gesperrt ? `<p class="help">${versuche.length ? "Die Bewertungen sind eingefroren." : "Diese Leistung wurde nicht abgenommen; neue Bewertungen sind eingefroren."}</p>`
+        : npMoeglich ? '<p class="help">Die letzte Bewertung ist mangelhaft. Eine Nachprüfung ist ein eigener, zusätzlicher Versuch – die Erstprüfung bleibt erhalten.</p>'
+        : '<p class="help">Bestanden. Über „Bearbeiten“ lässt sich die Bewertung ändern – der bisherige Stand bleibt im Verlauf.</p>'}
+      </div>
+      ${/* Die Knopfzeile ist das letzte Kind des Dialogs, nicht des Abschnitts darüber: So klebt sie am unteren Rand, auch
+           wenn darüber drei Versuche mit Medien stehen (F15 – „Schließen“ lag bei 1280 × 900 px bei y = 1 099 px). */ ""}
+      ${modus ? formularFussHtml(modus) : `<div class="dlg-actions"><button class="btn secondary" data-close type="button">Schließen</button>${npMoeglich
+        ? '<button class="btn" id="bw-np" type="button">Nachprüfung durchführen</button>' : ""}</div>`}`;
 
     dialogOeffnen(html, (dlg, body) => {
       const urls = [];
@@ -2525,7 +2538,7 @@
       let versuchId = modus.versuch ? modus.versuch.id : null;
       let gespeichertErg = modus.versuch ? modus.versuch.ergebnis : "";
       let kette = Promise.resolve(), takt = null, schmutzig = false, veraendert = false;
-      const standEl = $("#bw-stand", form);
+      const standEl = $("#bw-stand", body);
       const stand = (art, text) => { standEl.className = `bw-stand${art ? ` ${art}` : ""}`; standEl.textContent = text; };
       const kriterienLesen = () => {
         const k = {};
@@ -2657,7 +2670,7 @@
         finally { medienKnopf.disabled = false; }
       };
 
-      $("#bw-schliessen", form).onclick = () => dlg.close();
+      $("#bw-schliessen", body).onclick = () => dlg.close();
       if (modus.art === "np" || modus.art === "edit") $("#bw-form-titel", form).scrollIntoView({ block: "start" });
     }, ["pruef-dlg"]);
   }
@@ -3043,6 +3056,7 @@
         // „Lehrgang angelegt“ überlebt den Seitenwechsel.
         case "lg-neu": return lehrgangDialog(null, (lg) => { meldungMerken("Lehrgang angelegt"); location.href = S.ziel(`/riegenkarten/${lg.id}#teilnehmer`); });
         case "lg-import": return importDialog(null);
+        case "lg-suche-leeren": { const f = $("#lg-suche"); f.value = ""; $("#lg-jahr").value = ""; f.focus(); return listeLaden(); }
         case "lg-edit": {
           // In der Liste fehlen Referierende und Beschreibung – dafür das Detail holen.
           const lg = ANSICHT === "liste" ? (await api(`${API}/lehrgaenge/${id}`)).lehrgang : state.lehrgang;

@@ -93,7 +93,8 @@ def test_statisch():
     assert ">Öffnen</a>" not in js
     assert ".pruef table.list td .titel { font-weight: 700; font-size: 1rem; overflow-wrap: anywhere; }" in css
     assert "underline dotted" not in css and "text-decoration: underline; text-underline-offset: 3px; }" in css
-    assert """const stempelKurzHtml = (st) => `${st.erfuellt ? "" : '<span class="vk-wort">zurück</span>'}${esc(stempelKurz(st))}`;""" in js
+    # Seit Phase 6 (Neubewertung 07.12.2026, F32) ausgeschrieben wie in den Karten: „zurückgenommen“ mit weicher Trennstelle.
+    assert """const stempelKurzHtml = (st) => `${st.erfuellt ? "" : '<span class="vk-wort">zurück&shy;genommen</span>'}${esc(stempelKurz(st))}`;""" in js
     assert ".vk-stempel.nein { color: var(--grau); }" in css and ".vk-stempel.nein { color: var(--rot); }" not in css
     # Initialen
     assert "width: max(28px, 1.75rem); height: max(28px, 1.75rem);" in css
@@ -241,7 +242,8 @@ def test_liste_und_teilnehmende(u, laufend, geplant, fertig):
             assert all((p[1] == ROT) == rot for p in offen), (lid, t)
             assert t["name"] == ["underline", "solid"], t
             z = t["zurueck"]
-            assert z and z["text"].split("\n")[0] == "zurück" and z["farbe"] == GRAU, z
+            wort = "".join(z["text"].split("\n")[:-1]).replace("\u00ad", "").replace("-", "") if z else ""
+            assert wort == "zurückgenommen" and z["farbe"] == GRAU, z            # F32: ausgeschrieben, über dem Tag
             assert z["name"].startswith("Verlauf: zurückgenommen,") and "zurückgenommen" in z["titel"], z
             assert all(f == (ROT if rot else GRAU) for f in t["kopf"]) and t["kopf"], (lid, t)
             if t["mangelZahl"]:
