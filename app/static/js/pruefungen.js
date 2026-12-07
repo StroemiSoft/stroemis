@@ -167,9 +167,10 @@
   const LEISTUNG_EINGEFROREN = "Zu dieser Leistung gibt es Bewertungen von Personen mit vermerktem Lehrgangsergebnis – deren Prüfungsdaten sind eingefroren, deshalb lassen sich Bezeichnung, Zeitansatz, Beschreibung und Kriterien nicht mehr ändern. Die Lehrgangsleitung kann das Ergebnis aufheben.";
   const EINGEFROREN_INFO = `„eingefroren“ am Namen: ${esc(EINGEFROREN)}`;
   const eingefrorenInfo = (tns) => (tns.some((t) => t.eingefroren) ? info("eingefroren", `${EINGEFROREN_INFO}${mehrDazu("eingefroren")}`) : "");
-  /* Legende der Bewertung (Plan Phase 5d, Critique F27): Wo die Matrix dicht steht (die Spalten passen in voller Form nicht alle), heißen
-     Nachprüfung und offene Voraussetzungen kurz „NP“ bzw. „Vorauss. offen“ – das „i“ an der Überschrift erklärt beides
-     (und „eingefroren“), sobald es im Lehrgang vorkommt. Breiter stehen die Wörter ausgeschrieben (wortHtml). */
+  /* Legende der Bewertung (Plan Phase 5d, Critique F27): Wo die Matrix dicht steht (die Spalten passen in voller Form
+     nicht alle in den Rahmen, rahmenSetzen), heißen Nachprüfung und offene Voraussetzungen kurz „NP“ bzw. „Vorauss.
+     offen“ – das „i“ an der Überschrift erklärt beides (und „eingefroren“), sobald es im Lehrgang vorkommt. Sonst stehen
+     die Wörter ausgeschrieben (wortHtml). */
   function bewertungInfo(tns) {
     const np = tns.some((tn) => Object.values(tn.leistungen || {}).some((z) => z && /^nachpruefung_/.test(z.status)));
     const frost = tns.some((tn) => tn.eingefroren);
@@ -2471,6 +2472,10 @@
     // Den Versuch in Arbeit zeigt das Formular selbst – nicht noch einmal als Karte darüber.
     const karten = versuche.filter((v) => !(modus && modus.versuch === v && !v.ergebnis));
 
+    // Die Knopfzeile ist das letzte Kind des Dialogs, nicht des Abschnitts „abschluss“ darüber: So klebt sie am unteren
+    // Rand, auch wenn darüber drei Versuche mit Medien stehen (F15 – „Schließen“ lag bei 1280 × 900 px bei y = 1 099 px).
+    const fuss = modus ? formularFussHtml(modus) : `<div class="dlg-actions"><button class="btn secondary" data-close type="button">Schließen</button>${npMoeglich
+      ? '<button class="btn" id="bw-np" type="button">Nachprüfung durchführen</button>' : ""}</div>`;
     const html = `<div class="dlg-kopf"><h2 class="dlg-tn">${tnKopfHtml(tn)}</h2><p class="leistung">${esc(l.bezeichnung)}${l.zeitansatz_sekunden != null ? ` · Sollzeit ${fmtZeit(l.zeitansatz_sekunden)}` : ""}${tn.gliederung ? ` · ${esc(tn.gliederung)}` : ""}${tn.ergebnis ? ` · Lehrgang ${ERGEBNIS[tn.ergebnis][0]}` : ""}</p></div>
       ${gesperrt ? `<p class="notice">${esc(EINGEFROREN)}</p>` : ""}
       ${l.beschreibung_md ? `<details class="beschreibung"><summary>Prüfungsbeschreibung</summary><div class="md">${md(l.beschreibung_md)}</div></details>` : ""}
@@ -2481,10 +2486,7 @@
         : npMoeglich ? '<p class="help">Die letzte Bewertung ist mangelhaft. Eine Nachprüfung ist ein eigener, zusätzlicher Versuch – die Erstprüfung bleibt erhalten.</p>'
         : '<p class="help">Bestanden. Über „Bearbeiten“ lässt sich die Bewertung ändern – der bisherige Stand bleibt im Verlauf.</p>'}
       </div>
-      ${/* Die Knopfzeile ist das letzte Kind des Dialogs, nicht des Abschnitts darüber: So klebt sie am unteren Rand, auch
-           wenn darüber drei Versuche mit Medien stehen (F15 – „Schließen“ lag bei 1280 × 900 px bei y = 1 099 px). */ ""}
-      ${modus ? formularFussHtml(modus) : `<div class="dlg-actions"><button class="btn secondary" data-close type="button">Schließen</button>${npMoeglich
-        ? '<button class="btn" id="bw-np" type="button">Nachprüfung durchführen</button>' : ""}</div>`}`;
+      ${fuss}`;
 
     dialogOeffnen(html, (dlg, body) => {
       const urls = [];
@@ -3056,7 +3058,7 @@
         // „Lehrgang angelegt“ überlebt den Seitenwechsel.
         case "lg-neu": return lehrgangDialog(null, (lg) => { meldungMerken("Lehrgang angelegt"); location.href = S.ziel(`/riegenkarten/${lg.id}#teilnehmer`); });
         case "lg-import": return importDialog(null);
-        case "lg-suche-leeren": { const f = $("#lg-suche"); f.value = ""; $("#lg-jahr").value = ""; f.focus(); return listeLaden(); }
+        case "lg-suche-leeren": { const f = $("#lg-suche"); f.value = ""; $("#lg-jahr").value = ""; fokus(f); return listeLaden(); }
         case "lg-edit": {
           // In der Liste fehlen Referierende und Beschreibung – dafür das Detail holen.
           const lg = ANSICHT === "liste" ? (await api(`${API}/lehrgaenge/${id}`)).lehrgang : state.lehrgang;

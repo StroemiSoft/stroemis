@@ -62,6 +62,7 @@ def test_statisch():
         assert zeile in js, zeile
     # F3
     assert "@container liste (min-width: 700px) {\n  .zelle-zeile { grid-template-columns: minmax(0, min(24rem, 40%)) minmax(0, 1fr);" in css
+    assert ".zelle-zeile .sub:empty { display: none; }" in css
     # F4 + B13
     assert ".zelle .sub { font-size: var(--fs-klein); color: var(--grau); white-space: nowrap; }" in css
     assert ".zelle .sub { font-size: var(--fs-marke);" not in css
@@ -71,6 +72,7 @@ def test_statisch():
     # F15: Knopfzeile klebt in allen Dialogen der Seite, im Bewertungsdialog als letztes Kind des Dialogs.
     assert ":where(#dlg) .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-index: 2;" in css
     assert ".pruef-dlg .abschluss .dlg-actions" not in css and "const formularFussHtml = (modus) =>" in js
+    assert "padding-top: 12px; position: relative; }" in css and ".kriterien-ergebnis li { position: relative; }" in css
     # C12, F29
     assert '<label for="lg-titel">Titel / Lehrgangsbezeichnung (Pflicht)</label>' in js and 'required aria-required="true">' in js
     assert 'data-act="lg-suche-leeren">Suche leeren</button>' in js and 'case "lg-suche-leeren":' in js
@@ -335,6 +337,9 @@ def test_f3_f4_listen(u, d):
                 assert z["hoehe"] <= 80 and z["zelle"][1] <= 44 and z["zelle"][0] >= 250, (a, z)
                 assert z["luecke"] <= 420 and z["rechts"] >= 100, (a, z)
                 assert z["subGroesse"] == "14px" and z["subZeilen"] == 1 and z["wer"] and z["punktVorn"] == 0, (a, z)
+            # Ohne Bewertung („offen“): Zeichen und Wort nebeneinander – die leere Nebenzeile zählt nicht als Stück.
+            offen = [z for z in li["zeilen"] if z["offen"]]
+            assert offen and all(z["zelle"][1] <= 44 and z["hoehe"] <= 80 for z in offen), (a, offen)
         # Leistung 1 trägt die gebrauchte Zeit: drei Stücke – wer, wann (mit Jahr), Zeit.
         bewertung(s, lid, "leistung")
         z = next(z for z in json.loads(s.js(LISTE))["zeilen"] if not z["offen"])
@@ -382,7 +387,8 @@ def test_f3_f4_listen(u, d):
 KNOPFZEILE = """JSON.stringify((() => { const d = document.querySelector('#dlg'), bd = d.querySelector('.dlg-body'), a = bd.lastElementChild;
   const dr = d.getBoundingClientRect(), ar = a.getBoundingClientRect();
   return { zeile: a.classList.contains('dlg-actions'), klebt: getComputedStyle(a).position, rollt: bd.scrollHeight - bd.clientHeight, oben: bd.scrollTop,
-    imDialog: ar.top >= dr.top - 1 && ar.bottom <= dr.bottom + 1, knoepfe: [...a.querySelectorAll('button')].map((b) => b.textContent.trim()) }; })())"""
+    imDialog: ar.top >= dr.top - 1 && ar.bottom <= dr.bottom + 1, dialogRollt: d.scrollHeight - d.clientHeight,
+    knoepfe: [...a.querySelectorAll('button')].map((b) => b.textContent.trim()) }; })())"""
 
 
 def test_dialoge(u, d):
@@ -433,6 +439,9 @@ def test_dialoge(u, d):
             s.js(f"document.querySelector('#dlg .dlg-body').scrollTop = {wohin}; true")
             k = json.loads(s.js(KNOPFZEILE))
             assert k["zeile"] and k["klebt"] == "sticky" and k["rollt"] > 20 and k["imDialog"] and k["knoepfe"] == ["Schließen"], (wohin, k)
+            # Nur der Inhalt rollt, nicht der Dialog selbst (vorher ein zweiter Rollbalken: die unsichtbare Ansage der
+            # Kriterien hing am Dialog) – sonst rollte die klebende Knopfzeile mit dem Dialog aus dem Bild.
+            assert k["dialogRollt"] <= 0, (wohin, k)
         assert s.js("!!document.querySelector('#dlg .dlg-body > .dlg-actions.bw-fuss #bw-stand')")
         s.js("document.querySelector('#bw-schliessen').click(); true")
         assert s.warte("!document.querySelector('#dlg[open]')", 5)
