@@ -2,8 +2,9 @@
 python tests/test_start_browser.py  oder  pytest tests/test_start_browser.py
 
 Geprüft in der echten App (Server im Faden, tests/einfuehrung_browser.Umgebung) in Chromium, als Redakteur der
-Strömipedia, Ankerplätze und Riegenkarten: „Zu erledigen“ steht oben, dringendes zuerst (rot), jede Zeile mit ihrem
-Modul; Kacheln nur für Module mit weiteren Zahlen (mit Beschreibung), die übrigen kompakt als Link mit Beschreibung;
+Strömipedia, Ankerplätze und Riegenkarten: „Zu erledigen“ steht oben, dringendes zuerst (rot), das Modul unter der Zeile
+nur bei mehreren Modulen (seit Plan Phase 5d, F49 – hier eins); Kacheln nur für Module mit weiteren Zahlen (mit
+Beschreibung), die übrigen kompakt als Link mit Beschreibung, die Strömipedia ohne Kachel (F48);
 „Zuletzt besucht“ einzeilig mit „…“ und vollem Titel im title, Modul und Zeit ganz sichtbar; die 404-Seite mit Suchfeld
 und „Zuletzt besucht“. Am Rechner (1280 px, Maus) und am Telefon (360 px, Touch: Tippflächen gemessen, mindestens
 44 px); keine Konsolenfehler, kein seitliches Rollen. Ohne Chromium übersprungen. Alle Inhalte sind Platzhalter."""
@@ -20,7 +21,7 @@ LANG = "Platzhalter mit einem sehr langen Titel, der in keiner Zeile der Liste a
 
 ZU_ERLEDIGEN = """(() => [...document.querySelectorAll('.start-erledigen .start-zeile')].map((a) => ({
   zahl: a.querySelector('strong').textContent, text: a.querySelector('span').firstChild.textContent.trim(),
-  modul: a.querySelector('.start-modul').textContent, dringend: a.classList.contains('dringend'),
+  modul: (a.querySelector('.start-modul') || {}).textContent || null, dringend: a.classList.contains('dringend'),
   rot: getComputedStyle(a.querySelector('strong')).color })))()"""
 
 TITEL = """(() => [...document.querySelectorAll('.start-liste li > a')].map((a) => {
@@ -75,15 +76,16 @@ def _pruefen(u, breite, hoehe, touch):
         assert s.warte("!!document.querySelector('.start-erledigen, .start-erledigt')"), wo
         s.ruhe(1.0)
         z = s.js(ZU_ERLEDIGEN)
+        # Beide Zeilen aus einem Modul: ohne Modulnamen darunter (Plan Phase 5d, F49).
         assert [(x["zahl"], x["text"], x["modul"], x["dringend"]) for x in z] == [
-            ("1", "offener Mangel", "Riegenkarten", True),
-            ("1", "Leistung noch nicht abgenommen", "Riegenkarten", False)], (wo, z)
+            ("1", "offener Mangel", None, True),
+            ("1", "Leistung noch nicht abgenommen", None, False)], (wo, z)
         assert z[0]["rot"] != z[1]["rot"], (wo, z)
         # „Zu erledigen“ steht vor allem anderen, darunter alle Module in einer Liste: erst die Kacheln, dann die kompakten.
         reihe = s.js("[...document.querySelector('#start-inhalt').children].map((e) => e.className)")
         assert reihe[0] == "start-erledigen" and reihe[1] == "start-kacheln" and reihe[2] == "start-listen", (wo, reihe)
         module = s.js("[...document.querySelectorAll('.start-kacheln > li')].map((li) => li.className || 'kachel')")
-        assert module == ["kachel", "kachel", "start-kompakt", "start-kompakt"], (wo, module)
+        assert module == ["kachel", "start-kompakt", "start-kompakt"], (wo, module)        # Strömipedia ohne Kachel (F48)
         # Bündig (Nutzer 04.12.2026): Die Modulreihe ist so breit wie „Zu erledigen“; am Rechner alle vier in einer Reihe,
         # gleich hoch, die Zahlen der Kacheln auf einer Höhe.
         lage = s.js("""(() => { const r = (e) => e.getBoundingClientRect(), e = r(document.querySelector('.start-erledigen')),
@@ -98,8 +100,7 @@ def _pruefen(u, breite, hoehe, touch):
         kacheln = s.js("[...document.querySelectorAll('.start-kachel')].map((k) => [k.querySelector('h2').textContent,"
                        " k.querySelector('.start-beschreibung').textContent,"
                        " [...k.querySelectorAll('.start-zeile')].map((a) => a.textContent.replace(/\\s+/g, ' ').trim())])")
-        assert kacheln == [["Strömipedia", "Gemeinsames Wiki mit Artikeln und Anleitungen", ["1 Seite"]],
-                           ["Riegenkarten", "Lehrgänge, Kataloge und Prüfungen abnehmen", ["1 laufender Lehrgang"]]], (wo, kacheln)
+        assert kacheln == [["Riegenkarten", "Lehrgänge, Kataloge und Prüfungen abnehmen", ["1 laufender Lehrgang"]]], (wo, kacheln)
         kompakt = s.js("[...document.querySelectorAll('.start-kompakt > a')].map((a) => [a.getAttribute('href'),"
                        " a.querySelector('.start-modulname').textContent, a.querySelector('.start-beschreibung').textContent])")
         assert kompakt == [["/ankerplaetze", "Ankerplätze", "Übungsobjekte und Übungsgewässer auf der Karte"],

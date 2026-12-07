@@ -471,6 +471,22 @@ window.S = (function () {
     return d.toLocaleString("de-DE", o);
   }
 
+  /* Zeitangabe in Listen („Zuletzt besucht“, „Neu und geändert“ – Startseite und Übersicht der Strömipedia, Plan Phase 5d,
+     F51): heute die Uhrzeit, gestern „gestern“, sonst Tag und Monat (das Jahr nur, wenn es nicht dieses ist); die volle
+     Angabe im title. Liefert ein <time>-Element als HTML. */
+  function wann(iso) {
+    const d = new Date(iso);
+    if (!iso || isNaN(d)) return "";
+    const jetzt = new Date();
+    const gestern = new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate() - 1);
+    let text;
+    if (d.toDateString() === jetzt.toDateString()) text = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+    else if (d.toDateString() === gestern.toDateString()) text = "gestern";
+    else text = d.toLocaleDateString("de-DE", d.getFullYear() === jetzt.getFullYear()
+      ? { day: "2-digit", month: "2-digit" } : { day: "2-digit", month: "2-digit", year: "numeric" });
+    return `<time datetime="${esc(iso)}" title="${esc(fmtDate(iso, true))}">${esc(text)}</time>`;
+  }
+
   function fmtCoord(lat, lon) {
     if (lat == null || lon == null) return "";
     return `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
@@ -1281,7 +1297,7 @@ window.S = (function () {
 
   return { esc, api, toast, dialog, confirm, fmtDate, fmtCoord, CAT, titel, info, overlayVerlauf, dialogVerlauf, klassenVerlauf,
            schubladeZustand,
-           feldFehler, feldOk, fehlschlag, menue, menueSchwebend, plural, rollen, weich, schliessenKnopf, entfernenKnopf,
+           feldFehler, feldOk, fehlschlag, menue, menueSchwebend, plural, wann, rollen, weich, schliessenKnopf, entfernenKnopf,
            reihenfolgeKnoepfe, ziel, bildVerkleinern };
 })();
 

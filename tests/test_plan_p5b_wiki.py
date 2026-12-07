@@ -397,13 +397,14 @@ def rechner(u, p):
         rand_pruefen(s, "1280")
         sortieren_pruefen(s, "1280")
         toc_pruefen(s, "1280")
-        # B5 mit der Maus (nichts überfahren): „⇅“ auf dem Hellgrau der Kopfzelle, „＋“ vor dem Titel, Kopfleiste.
+        # B5 mit der Maus (nichts überfahren): „⇅“ auf dem Hellgrau der Kopfzelle, Kopfleiste. Das „＋“ vor einem Titel ohne
+        # Symbol gibt es seit Plan Phase 5d (F19) nicht mehr.
         s.b.rufen("Input.dispatchMouseEvent", type="mouseMoved", x=5, y=890)
-        werte = {sel: kontrast(s, sel) for sel in ("#article th .th-sort", "#pg-icon", ".nav .user", ".funktion small")}
+        werte = {sel: kontrast(s, sel) for sel in ("#article th .th-sort", ".nav .user", ".funktion small")}
         assert all(w["k"] >= 4.5 and w["deck"] == 1 for w in werte.values()), werte
         assert werte["#article th .th-sort"]["grund"] == [243, 243, 243], werte
         assert werte[".nav .user"]["grund"] == [227, 6, 19], werte
-        assert s.js("document.getElementById('pg-icon').textContent") == "＋"
+        assert s.js("document.getElementById('pg-icon')") is None
         zeichnen_zaehlen(s, "1280")
         fehlerfrei(s, "1280")
         for breite in (1280, 1024, 1920):
@@ -420,9 +421,9 @@ def telefon(u, p):
     try:
         oeffnen(s, f"/stroemipedia/{p['tab']['slug']}")
         rand_pruefen(s, "360")
-        # B5 am Finger: „#“ sichtbar in Grau, im Hinweiskasten im dunklen Rot der Links dort; „⇅“ und „＋“.
+        # B5 am Finger: „#“ sichtbar in Grau, im Hinweiskasten im dunklen Rot der Links dort; „⇅“ (das „＋“ entfiel mit F19).
         werte = {sel: kontrast(s, sel) for sel in ("#article > h2 .h-anchor", "#article .callout .h-anchor",
-                                                   "#article th .th-sort", "#pg-icon")}
+                                                   "#article th .th-sort")}
         assert all(w["k"] >= 4.5 and w["deck"] == 1 for w in werte.values()), werte
         assert s.js("getComputedStyle(document.querySelector('#article .callout .h-anchor')).color") == "rgb(179, 0, 14)"
         # Tippfläche des Sortierknopfs gemessen, ein Tipp auf die Mitte trifft ihn.

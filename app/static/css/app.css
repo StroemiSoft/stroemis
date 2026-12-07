@@ -106,7 +106,7 @@
      Schublade, mittel hinter Dialogen, stark hinter der Großansicht eines Bildes. */
   --abdunkeln-leicht: rgba(60, 60, 59, .35);
   --abdunkeln: rgba(60, 60, 59, .55);
-  --abdunkeln-stark: rgba(60, 60, 59, .9);
+  --abdunkeln-stark: rgba(60, 60, 59, .96);   /* Plan Phase 5d, F17: vorher .9 – der Text dahinter blieb lesbar */
   --fokus-hof: rgba(255, 237, 0, .6);   /* gelber Hof um den Tastaturfokus */
   --markierung: #fff3a8;                /* markierte Stelle im Text (Kommentar, Hervorhebung) */
   --ok-hell: #dff0e2;                   /* Fläche „hinzugekommen / in Ordnung“ (Versionsvergleich) */
@@ -1230,8 +1230,15 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
     top: calc(var(--topbar) - var(--wiki-suchzeile, 0px) - 8px); visibility: hidden; transition: top .2s ease, visibility 0s .2s;
   }
   body:not(.editing) .wiki-shell.suchzeile-weg .wiki-head { top: var(--topbar); }
-  /* Das Inhaltsverzeichnis als Schublade von rechts (F13, Knopf „Inhalt“ in der Suchzeile, markdown.js inhaltEinrichten):
-     wie der Seitenbaum von links – unter der Kopfleiste bis unten, höchstens 360 px breit, darunter abgedunkelt (oben). */
+}
+/* Das Inhaltsverzeichnis als Schublade von rechts (F13, Knopf „Inhalt“ in der Suchzeile, markdown.js inhaltEinrichten):
+   wie der Seitenbaum von links – unter der Kopfleiste bis unten, höchstens 360 px breit, darunter abgedunkelt. Bis
+   1180 px: Im Lesemodus öffnet sie zwischen 1024 und 1180 px „Inhalt“ in der Pfadzeile (Plan Phase 5d, Rückfrage aus 5c –
+   dort fehlt die Spur mit der Gliederung, und die Suchzeile steht noch nicht). */
+.wiki-inhalt-knopf, .wiki-inhalt { display: none; }
+.wiki-head .kopfknopf.lese-inhalt-knopf { display: none; }   /* stärker als die spätere .wiki-head .kopfknopf */
+@media (max-width: 1180px) {
+  .wiki-inhalt { display: block; }
   .toc.wiki-inhalt {
     position: fixed; right: 0; top: var(--topbar); bottom: 0; width: min(360px, 90vw); margin: 0; z-index: 1100;
     padding: 14px calc(16px + var(--sicher-rechts)) calc(40px + var(--sicher-unten)) 12px; overflow: auto; overscroll-behavior: contain;
@@ -1240,10 +1247,14 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
   }
   .toc.wiki-inhalt.open { transform: translateX(0); visibility: visible; transition: transform .2s; }
 }
-.wiki-inhalt-knopf, .wiki-inhalt { display: none; }
 @media (max-width: 1023px) {
   body:not(.editing) .wiki-suchzeile > .wiki-inhalt-knopf { display: inline-flex; }
-  .wiki-inhalt { display: block; }
+}
+@media (min-width: 1024px) and (max-width: 1180px) {
+  .wiki-shell.lesemodus .wiki-head > .lese-inhalt-knopf:not(.hidden) { display: inline-flex; margin-left: auto; flex: none; }
+  body:has(.wiki-inhalt.open)::after {
+    content: ""; position: fixed; inset: var(--topbar) 0 0 0; background: var(--abdunkeln-leicht); z-index: 1090;
+  }
 }
 .wiki-suchzeile > .zeilen-treffer {
   position: absolute; top: 100%; left: 0; right: 0; margin: 0; max-height: var(--treffer-hoehe, 60vh);
@@ -1690,13 +1701,13 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
   .wiki-shell.uebersicht > .wiki-main { grid-column: 2 / -1; }
   .wiki-shell.uebersicht > .wiki-rail { display: none; }
 }
-/* Eine Regel für alle drei Stellen (Kleinigkeiten 02.11.2026, Nutzer: „Hier die boxen auch zentriert damit es einheitlich
-   ist“): feste Spaltenbreite wie die Kacheln der Startseite, volle Reihen füllen die Breite, eine nicht volle Reihe steht
-   MITTIG (vorher Raster mit auto-fill: der Rest links, rechts leer). Die Spaltenzahl folgt der Breite der Liste selbst
+/* Eine Regel für alle drei Stellen: feste Spaltenbreite, volle Reihen füllen die Breite, eine nicht volle letzte Reihe
+   steht LINKSBÜNDIG (Plan Phase 5d, F50 – wie die Kacheln der Startseite, deren Zentrieren der Nutzer am 04.12.2026
+   zurückgenommen hat; vom 02.11.2026 an stand sie mittig). Die Spaltenzahl folgt der Breite der Liste selbst
    (Container „karten“ – gilt so auf der Übersicht, im Lesemodus und auf der Startseite gleich), mit denselben Grenzen
    wie das frühere auto-fill ab 240 px: 2 Spalten ab 492 px, 3 ab 744, 4 ab 996, 5 ab 1248 (n × 240 + (n − 1) × 12). */
 .wiki-karten { list-style: none; margin: 0 0 8px; padding: 0; container: karten / inline-size;
-  display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+  display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 12px; }
 .wiki-karte { --spalten: 1; flex: 0 0 calc((100% - (var(--spalten) - 1) * 12px) / var(--spalten));
   border: 1px solid var(--linie); padding: 10px 14px 12px; min-width: 0; overflow-wrap: break-word; }
 @container karten (min-width: 492px) { .wiki-karte { --spalten: 2; } }
@@ -1711,16 +1722,14 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
 .wiki-karte li { padding: 2px 0; font-size: var(--fs-mittel); }
 .wiki-karte li.wiki-karte-mehr { font-size: var(--fs-klein); }
 
-.home-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 18px; }
-@media (max-width: 700px) { .home-cols { grid-template-columns: 1fr; } }
-.home-cols ul { list-style: none; padding: 0; margin: 0; }
-.home-cols li { padding: 4px 0; border-bottom: 1px solid var(--linie); }
-.home-cols li:last-child { border-bottom: 0; }
-/* Die ganze Zeile („Titel · Datum“) ist der Link; unterstrichen erst beim Überfahren wie in der Übersicht. */
-.home-cols li > a { text-decoration: none; }
-@media (hover: hover) and (pointer: fine) { .home-cols li > a:hover { text-decoration: underline; } }
+/* „Zuletzt besucht“ und „Zuletzt geändert“ unter den Karten: nebeneinander wie die Listen der Startseite, die Zeilen in
+   deren Form (.start-liste, unten; Plan Phase 5d, F51). */
+.home-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; margin-top: 18px; }
+@media (max-width: 700px) { .home-cols { grid-template-columns: minmax(0, 1fr); } }
+.home-cols > .section { margin-bottom: 0; }
 /* Seitensymbol im Kopf und Papierkorb-Liste. Grau statt halb durchsichtig: „＋“ kam so auf 2 : 1, in Grau auf 5,2 : 1
-   (Audit B5); ein gewähltes Symbol steht in seinen eigenen Farben. */
+   (Audit B5; das „＋“ vor einem Titel ohne Symbol gibt es seit Plan Phase 5d nicht mehr, F19); ein gewähltes Symbol steht
+   in seinen eigenen Farben. */
 .page-icon {
   background: none; border: 0; padding: 0 6px 0 0; font: inherit; font-size: 1em;
   line-height: 1; cursor: pointer; color: var(--grau);
@@ -1743,16 +1752,32 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
 .page-break { border-top: 1px dashed var(--linie); margin: 1.6em 0; }
 
 .wiki-content img.zoomable { cursor: zoom-in; }
+/* Großansicht eines Bildes (markdown.js openLightbox). Seit Plan Phase 5d (F17) mit Zoom: Das Bild bewegt sich per
+   transform im Kasten, der Kasten rollt nicht und der Browser zoomt nicht mit (touch-action); ein Doppeltipp gleitet
+   (.weich), Finger und Maus folgen ohne Verzögerung. Unten ein knapper Hinweis, wie man vergrößert – vergrößert (.gross)
+   tritt er zurück. */
 .md-lightbox {
   position: fixed; inset: 0; z-index: 4000; display: flex; align-items: center; justify-content: center;
-  background: var(--abdunkeln-stark); padding: 24px; cursor: zoom-out;
+  background: var(--abdunkeln-stark); padding: 24px; cursor: zoom-out; overflow: hidden; touch-action: none;
+  user-select: none; -webkit-user-select: none;
 }
-.md-lightbox img { max-width: 96vw; max-height: 92vh; object-fit: contain; cursor: default; }
+.md-lightbox:focus { outline: none; }
+.md-lightbox img { max-width: 96vw; max-height: 92vh; object-fit: contain; cursor: zoom-in; transform-origin: center; }
+.md-lightbox img.weich { transition: transform .2s ease; }
+.md-lightbox.gross img { cursor: grab; }
+.md-lightbox.gross img:active { cursor: grabbing; }
+.md-lightbox-hinweis {
+  position: absolute; left: 50%; bottom: calc(10px + var(--sicher-unten)); transform: translateX(-50%); margin: 0;
+  max-width: calc(100% - 32px); padding: 4px 12px; border-radius: var(--radius-pille); background: var(--anthrazit);
+  color: var(--weiss); font-size: var(--fs-klein); text-align: center; pointer-events: none; transition: opacity .2s; z-index: 1;
+}
+.md-lightbox.gross .md-lightbox-hinweis { opacity: 0; }
 .md-lightbox-close {
   /* Kerbe und Kamera (Telefon quer) bleiben frei. Mit der Maus 36 px wie bisher, am Finger 44 px – das × bleibt dabei
      an derselben Stelle. Gilt auch für die Großansicht in der Materialablage (dialog.mat-lightbox). */
   position: absolute; top: calc(12px + var(--sicher-oben)); right: calc(16px + var(--sicher-rechts)); width: 36px; height: 36px;
   background: none; border: 0; color: var(--weiss); font-size: 2rem; line-height: 1; cursor: pointer;
+  z-index: 1;   /* über dem vergrößerten Bild (transform legt es sonst darüber) */
 }
 @media (pointer: coarse) {
   .md-lightbox-close { top: calc(8px + var(--sicher-oben)); right: calc(12px + var(--sicher-rechts)); width: 44px; height: 44px; }
@@ -2104,6 +2129,9 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
 .krumen.kurz .krumen-mitte { display: none; }
 .krumen.kurz .krume-auslassung { display: contents; }
 .krumen .krume-punkte { flex: none; color: var(--grau); }
+/* Zu wenig Platz auch für den gekürzten Pfad (wiki.js krumenKuerzen, Plan Phase 5d): nur die erste Ebene, notfalls mit „…“. */
+.krumen.nur-erste > :not(:first-child) { display: none; }
+.wiki-head .krumen.nur-erste > .krume:first-child { flex-shrink: 1; }
 /* Der Titel im Glied endet mit „…“ – als Textknoten im inline-flex-Glied wurde er nur abgeschnitten („Allgeme“). */
 .krumen .krume-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wiki-head .wiki-meta {
@@ -2158,6 +2186,19 @@ body.toc-aus .wiki-rail .toc { display: none; }
 /* „Inhalt“ (Inhaltsverzeichnis ein- oder ausblenden; Plan Phase 5c, F11 – vorher „☰“): ein Wort statt eines Zeichens,
    so hoch wie die übrigen Kopfknöpfe, so breit wie das Wort. */
 .wiki-head .kopfknopf.kopfknopf-wort { width: auto; padding: 0 9px; font-size: var(--fs-klein); }
+/* Kommentieren, Teilen und „Mehr“ (Plan Phase 5d, F18; wiki.js kopfInhalt): Wo die Kopfzeile Platz hat (ab 560 px, am
+   Rechner neben Seitenbaum und Spur 593 px bei 1280), steht das Wort wie bei „Inhalt“; schmaler (Telefon, Tablet hochkant
+   mit offener Spur) das Zeichen im Quadrat. Der Pfad links gibt dafür nach (krumenKuerzen). */
+.wiki-head .kopfknopf .kopf-wort { display: none; }
+@container wiki-kopf (min-width: 560px) {
+  .wiki-head .kopfknopf:has(> .kopf-wort) { width: auto; padding: 0 9px; font-size: var(--fs-klein); }
+  .wiki-head .kopfknopf > .kopf-wort { display: inline; }
+  .wiki-head .kopfknopf > .kopf-zeichen { display: none; }
+  /* Steht die Marke „… bearbeitet“ in der Zeile, bleibt es bei den Zeichen – mit ihr passten die Wörter nicht mehr. */
+  .wiki-head:has(.praesenz) .kopfknopf:has(> .kopf-wort) { width: 30px; padding: 0; font-size: 15px; }
+  .wiki-head:has(.praesenz) .kopfknopf > .kopf-wort { display: none; }
+  .wiki-head:has(.praesenz) .kopfknopf > .kopf-zeichen { display: inline; }
+}
 /* Knöpfe mit gezeichnetem Symbol statt Schriftzeichen – dieselben Regeln wie in den
    schwebenden Leisten: 16er-Raster, currentColor, damit das Symbol die Farbe des Knopfes
    annimmt (auch beim Überfahren). */
@@ -2789,8 +2830,13 @@ dialog.us-dlg { width: min(640px, 96vw); }
 }
 .mode-toggle button + button { border-left: 1px solid var(--linie); }
 @media (hover: hover) and (pointer: fine) { .mode-toggle button:hover { background: var(--grau-hell); color: var(--schwarz); } }
-.mode-toggle button.on { background: var(--rot); color: var(--weiss); cursor: default; }
-@media (hover: hover) and (pointer: fine) { .mode-toggle button.on:hover { background: var(--rot); color: var(--weiss); } }
+/* Die gewählte Ansicht ist ein Zustand, keine Aktion (Plan Phase 5d, F20 – vorher rot gefüllt neben der roten
+   Hauptaktion „Neue Seite“, die dafür im Editor grau wurde): Auswahlregel der Designsprache – dunkler Rand und fette
+   Schrift auf Weiß. Die Breite hält ::after mit dem fetten Wort (data-wort), damit der Umschalter beim Wechsel nicht
+   springt. */
+.mode-toggle button.on { background: var(--weiss); color: var(--schwarz); font-weight: 700; box-shadow: inset 0 0 0 2px var(--anthrazit); cursor: default; }
+@media (hover: hover) and (pointer: fine) { .mode-toggle button.on:hover { background: var(--weiss); color: var(--schwarz); } }
+.mode-toggle button[data-wort]::after { content: attr(data-wort); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 700; }
 /* Bearbeiten ist gesperrt, solange jemand anderes die Seite offen hat. Der Knopf bleibt stehen
    und wird blass – verschwände er, sähe die Seite aus, als dürfte man sie überhaupt nicht
    bearbeiten. Warum, sagt der gelbe Hinweis „… bearbeitet“ links daneben. */
@@ -2804,12 +2850,16 @@ dialog.us-dlg { width: min(640px, 96vw); }
 #pg-edit .ed-schreiber { display: none; }
 @media (max-width: 640px) {
   .wiki-head .btn-row:has(#pg-edit .ed-schreiber) .praesenz { display: none; }
+  /* Die eigene Person auf einem anderen Gerät (Plan Phase 5d, F59): Am Telefon sagt es die Rückfrage hinter „Bearbeiten“ –
+     die lange Marke bräche die Kopfzeile um. */
+  .wiki-head .praesenz.eigen { display: none; }
   #pg-edit:has(.ed-schreiber) .ed-wort { display: none; }
   #pg-edit .ed-schreiber { display: flex; flex-direction: column; align-items: center; max-width: 9em; line-height: 1.1; }
   #pg-edit .ed-schreiber > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #pg-edit .ed-schreiber-wort { font-size: var(--fs-marke); font-weight: 400; }
   .wiki-head .mode-toggle #pg-edit:has(.ed-schreiber) { padding-top: 3px; padding-bottom: 3px; }   /* zwei Zeilen in 44 px */
   .mode-toggle #pg-edit:disabled:has(.ed-schreiber) { opacity: 1; background: var(--gelb); color: var(--anthrazit); font-weight: 600; }
+  .mode-toggle #pg-edit:has(.ed-schreiber)::after { content: none; }
 }
 .wiki-editor .toastui-editor-defaultUI { border: 0; }
 .wiki-editor .toastui-editor-ww-container { background: transparent; }
@@ -3007,6 +3057,10 @@ dialog.us-dlg { width: min(640px, 96vw); }
 @media (pointer: coarse) {
   .wiki-head .kopfknopf { width: 44px; height: 44px; }
   .wiki-head .kopfknopf.kopfknopf-wort { width: auto; min-width: 44px; padding: 0 12px; }
+  @container wiki-kopf (min-width: 560px) {
+    .wiki-head .kopfknopf:has(> .kopf-wort) { min-width: 44px; padding: 0 12px; }
+    .wiki-head:has(.praesenz) .kopfknopf:has(> .kopf-wort) { width: 44px; padding: 0; }
+  }
   .wiki-head .mode-toggle button { min-height: 44px; min-width: 44px; padding: 9px 12px; }
   .wiki-side .btn-row .btn.small, .wiki-menu-btn { min-height: 44px; min-width: 44px; padding: 9px 12px; }
   .wiki-inhalt-knopf { min-height: 44px; min-width: 44px; padding: 9px 12px; }   /* „Inhalt“ in der Suchzeile (F13) */
@@ -3174,15 +3228,13 @@ html.tastatur .wiki-head, html.tastatur .wiki-head.editing-head { position: stat
   .map-shell .leaflet-control-layers-selector { width: 20px; height: 20px; margin: 0 8px 0 0; }
   /* Listenlinks am Finger (UI/UX A8): Lehrgangs- und Katalogtitel der Riegenkarten bekommen eine unsichtbare Fläche von
      45 px, ohne dass die Zeilen höher werden (sie stehen weit genug auseinander – Muster der Materialablage, material.css).
-     Die dichten Listen der Strömipedia (Karten der Übersicht, „Zuletzt …“, Merkliste) stehen am Finger wie der Seitenbaum in Zeilen
+     Die dichten Listen (Karten der Übersicht, „Zuletzt …“ und „Neu und geändert“, Merkliste) stehen am Finger wie der Seitenbaum in Zeilen
      von 44 px, die ganze Zeile ist der Link – dort ginge eine Fläche nur auf Kosten der Nachbarzeile. */
   .pruef table.list td a.titel { position: relative; }
   .pruef table.list td a.titel::after { content: ""; position: absolute; inset: -14px -4px; }
   .wiki-karte li { padding: 0; }
   .wiki-karte > :is(h2, h3) > a, .wiki-karte li > a { display: flex; align-items: center; min-height: 44px; }
   .fav-list a { min-height: 44px; padding: 12px 6px; }   /* Block mit „…“ am Ende bleibt */
-  .home-cols li { padding: 0; }
-  .home-cols li > a { display: flex; flex-wrap: wrap; align-items: center; column-gap: .3em; min-height: 44px; }
   /* Alle Dialoge (Ankerplätze „Album anlegen“, Riegenkarten, Kommentar der Strömipedia …): Felder und Knöpfe. */
   dialog input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color]),
   dialog select, dialog .btn { min-height: 44px; }

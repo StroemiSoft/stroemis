@@ -75,7 +75,7 @@
   const state = { pages: [], byId: new Map(), current: null, comments: [], editor: null, dirty: false,
                   collapsed: new Set(), users: null, commentFilter: "open", spy: null, autosave: null,
                   praesenz: null, pulsLauf: 0, pulsToken: 0, ladeLauf: 0, schreibrecht: false,
-                  editorSeite: null, editorNeu: false, editorKonflikt: false, editorVerweigert: false,
+                  editorSeite: null, editorNeu: false, editorKonflikt: false, editorVerweigert: false, uebernahme: false, abgabe: false,
                   zusatz: new Map() };
 
   /* --- Wer ist gerade an der Seite? --------------------------------------------------------
@@ -134,6 +134,11 @@
   const TOC_AUS = "stroemis-toc-aus";
   const tocKnopf = () =>
     '<button class="btn secondary small kopfknopf kopfknopf-wort" id="pg-toc" type="button" title="Inhaltsverzeichnis ein- oder ausblenden">Inhalt</button>';
+  /* Kommentieren, Teilen und „⋯“ tragen ihr Wort, wo die Kopfzeile Platz hat (Plan Phase 5d, F18 – vorher nur das
+     Zeichen, der Name stand nur im Tooltip): „Kommentieren“, „Teilen“, „Mehr“; ist die Zeile schmal (Container
+     wiki-kopf unter 560 px, Telefon), bleibt das Zeichen. Welches steht, entscheidet app.css; der zugängliche Name steht im
+     aria-label und beginnt mit dem sichtbaren Wort. */
+  const kopfInhalt = (zeichen, wort) => `<span class="kopf-zeichen" aria-hidden="true">${zeichen}</span><span class="kopf-wort">${wort}</span>`;
   const tocStandAnwenden = () => {
     let aus = false;
     try { aus = localStorage.getItem(TOC_AUS) === "1"; } catch (e) { /* egal */ }
@@ -680,6 +685,8 @@
     if (!d || state.current !== p) return null;
     state.praesenz = d;
     praesenzAnzeigen();
+    // Dieselbe Person macht auf einem anderen Gerät weiter (F59): sichern, Editor schließen, ins Lesen.
+    if (wunsch === "schreiben" && d.modus === "abgeben") { abgeben(p); return d; }
     if (wunsch === "schreiben" && d.modus !== "schreiben" && state.schreibrecht) {
       state.schreibrecht = false;
       // Zwei Gründe für „lesen“: Das Recht ist weg (darf_schreiben false) – oder jemand anderes hat den Schreibplatz.
@@ -793,9 +800,13 @@
         feld.className = "praesenz";
         reihe.insertBefore(feld, reihe.firstChild);
       }
-      feld.textContent = `${schreiber.name} bearbeitet`;       // Wort statt ✏ (Plan Phase 5c, F10)
-      feld.title = `${schreiber.name} hat diese Seite gerade im Editor offen. Was gespeichert wird, `
-        + "erscheint hier von selbst.";
+      // Wort statt ✏ (Plan Phase 5c, F10); die eigene Person auf einem anderen Gerät mit „du“ (Plan Phase 5d, F59).
+      feld.classList.toggle("eigen", !!schreiber.eigen);
+      feld.textContent = schreiber.eigen ? "Du bearbeitest auf einem anderen Gerät" : `${schreiber.name} bearbeitet`;
+      feld.title = schreiber.eigen
+        ? "Du hast diese Seite auf einem anderen Gerät oder in einem anderen Fenster im Editor offen. „Bearbeiten“ "
+          + "macht hier weiter."
+        : `${schreiber.name} hat diese Seite gerade im Editor offen. Was gespeichert wird, erscheint hier von selbst.`;
     }
     bearbeitenKnopfStand(schreiber);
   }
@@ -807,7 +818,17 @@
   function bearbeitenKnopfStand(schreiber) {
     const ed = $("#pg-edit");
     if (!ed) return;
-    ed.disabled = !!schreiber;
+    /* Ist es die eigene Person auf einem anderen Gerät (F59), bleibt der Knopf frei: Er fragt, ob es hier weitergehen
+       soll, und übernimmt dann (uebernehmen). Während der Übernahme ist er gesperrt. */
+    if (schreiber && schreiber.eigen) {
+      const wer = ed.querySelector(".ed-schreiber");
+      if (wer) wer.remove();
+      ed.disabled = !!state.uebernahme;
+      ed.title = "Du bearbeitest diese Seite auf einem anderen Gerät oder in einem anderen Fenster – hier weitermachen?";
+      ed.setAttribute("aria-label", "Bearbeiten – du bearbeitest auf einem anderen Gerät");
+      return;
+    }
+    ed.disabled = !!schreiber || !!state.uebernahme;
     ed.title = schreiber
       ? `${schreiber.name} bearbeitet diese Seite gerade. Sobald die Seite frei ist, lässt sich `
         + "hier wieder bearbeiten."
@@ -859,11 +880,83 @@
     }
   }
 
-  async function schreibrechtHolen(p) {
+  async function schreibrechtHolen(p, extra = {}) {
     try {
       return await api("/api/wiki/praesenz", { method: "POST",
-        body: { reiter: REITER, page_id: p.id, modus: "schreiben" } });
+        body: { reiter: REITER, page_id: p.id, modus: "schreiben", ...extra } });
     } catch (e) { toast(e.message, true); return null; }
+  }
+
+  /* Dieselbe Person auf zwei Geräten (Plan Phase 5d, F59 – vorher zeigte das Telefon die eigene Person als Schreiber und
+     sperrte sie aus). Ablauf ohne Datenverlust auf dem anderen Gerät:
+     1. Hier „Bearbeiten“ → Rückfrage „Du bearbeitest auf einem anderen Gerät – hier weitermachen?“.
+     2. „Hier weitermachen“ meldet uebernehmen; der Server stellt den schreibenden Reiter auf „abgeben“ (api_wiki.praesenz).
+     3. Dort sagt es sein nächster Herzschlag (spätestens nach PULS_MS): abgeben() sichert den Text, schließt den Editor
+        und meldet sich als Leser. Was sich nicht sichern ließ, bleibt dort als Entwurf im Browser.
+     4. Hier wird so lange nachgefragt (UEBERNAHME_TAKT), bis der Platz frei ist – dann mit der eben gesicherten Fassung in
+        den Editor. Ist das andere Gerät aus oder ohne Netz, wird der Platz nach 45 s ohne Meldung frei wie sonst auch;
+        nach UEBERNAHME_MAX ohne Erfolg bleibt es beim Lesen mit einem Hinweis. */
+  const UEBERNAHME_TAKT = 1500, UEBERNAHME_MAX = 60000;
+  async function uebernehmen(p) {
+    const ja = await S.confirm("Du bearbeitest auf einem anderen Gerät – hier weitermachen?", "Hier weitermachen", "Abbrechen", {
+      endgueltig: false,
+      html: "<p>Die Seite ist auf einem anderen Gerät oder in einem anderen Fenster im Editor offen. Dort wird gespeichert, "
+        + "was dasteht, dann wechselt es ins Lesen – das dauert bis zu einer Viertelminute.</p>" });
+    if (!ja || state.current !== p || state.editor || state.uebernahme) return null;
+    state.uebernahme = true;
+    bearbeitenKnopfStand(state.praesenz && state.praesenz.schreiber);
+    let d;
+    try {
+      toast("Das andere Gerät speichert und gibt die Seite ab …");
+      d = await schreibrechtHolen(p, { uebernehmen: true });
+      const ende = Date.now() + UEBERNAHME_MAX;
+      while (d && d.modus !== "schreiben" && d.uebergabe && Date.now() < ende && state.current === p && !state.editor) {
+        await new Promise((fertig) => setTimeout(fertig, UEBERNAHME_TAKT));
+        d = await schreibrechtHolen(p);
+      }
+    } finally {
+      state.uebernahme = false;
+    }
+    if (state.current !== p || state.editor) return null;
+    if (d && d.modus === "schreiben") {
+      // Die Fassung, die das andere Gerät eben noch gesichert hat – nicht die, mit der diese Ansicht geladen wurde.
+      try {
+        const neu = await api(`/api/wiki/pages/${encodeURIComponent(p.slug)}?leise=1`);
+        if (neu.page && state.current === p) Object.assign(p, neu.page);
+      } catch (e) { /* dann die gezeigte; der Server prüft die Fassung beim Speichern */ }
+      state.schreibrecht = true;
+      state.editorGesperrt = false;
+      modusScrollMerken();
+      return openEditor(p);
+    }
+    if (d) { state.praesenz = d; }
+    praesenzAnzeigen();
+    toast("Das andere Gerät hat die Seite noch nicht abgegeben – versuche es gleich noch einmal.", true);
+    return null;
+  }
+
+  /* Die Gegenseite (Schritt 3 oben): Dieser Editor gibt an ein anderes Gerät derselben Person ab. Erst sichern, dann
+     schließen – leaveEditor fragt nicht, was nicht zu sichern war, bleibt als Entwurf in diesem Browser. */
+  async function abgeben(p) {
+    if (state.abgabe || !state.editor || state.editorSeite !== p.id) return;
+    state.abgabe = true;
+    try {
+      let gesichert = true;
+      if (state.editorAbschluss) {
+        try { gesichert = (await state.editorAbschluss()) !== false; } catch (e) { gesichert = false; }
+      }
+      if (state.current !== p || !state.editor) return;
+      if ((!gesichert || state.dirty) && state.saveDraft) { try { state.saveDraft(); } catch (e) { /* egal */ } }
+      const allesGesichert = gesichert && !state.dirty;
+      modusScrollMerken();
+      destroyEditor();
+      toast(allesGesichert ? "Du machst auf dem anderen Gerät weiter – hier ist alles gespeichert."
+        : "Du machst auf dem anderen Gerät weiter. Die letzten Änderungen ließen sich hier nicht speichern – sie "
+          + "liegen als Entwurf in diesem Browser.", !allesGesichert);
+      await show(p.slug);
+    } finally {
+      state.abgabe = false;
+    }
   }
 
   /* Der Weg in den Editor führt über das Schreibrecht. Der Knopf ist ausgegraut, solange ihn
@@ -879,6 +972,7 @@
       return openEditor(p);
     }
     if (d) { state.praesenz = d; praesenzAnzeigen(); }
+    if (d && d.schreiber && d.schreiber.eigen) return uebernehmen(p);
     const wer = d && d.schreiber ? d.schreiber.name : "Jemand anderes";
     const seit = d && d.schreiber && d.schreiber.seit ? ` (seit ${fmtDate(d.schreiber.seit, true)})` : "";
     toast(`${wer} bearbeitet diese Seite gerade${seit} – solange geht nur Lesen.`, true);
@@ -1046,18 +1140,23 @@
     });
   }
 
+  /* „Zuletzt besucht“ und „Zuletzt geändert“ unter den Karten – in derselben Form wie „Zuletzt besucht“ und „Neu und
+     geändert“ auf der Startseite (Plan Phase 5d, F51; vorher Versal-Zwischentitel wie in den Leisten): Abschnitte mit h2,
+     je Seite eine Zeile, ein langer Titel endet mit „…“ (der volle im title), die Zeit rechts (S.wann wie dort); leer ein
+     Leerzustand mit Satz. */
   async function loadRecent() {
     const box = $("#home-recent");
     if (!box) return;
     let d;
     try { d = await api("/api/wiki/recent"); } catch (e) { return; }
-    const list = (rows, meta) => rows.length
-      ? `<ul>${rows.map((r) => `<li><a href="/stroemipedia/${esc(r.slug)}">${r.icon ? esc(r.icon) + " " : ""}${esc(anzeigeTitel(r))}`
-        + `<span class="muted small"> · ${fmtDate(meta(r), true)}</span></a></li>`).join("")}</ul>`
-      : '<p class="leerzustand">Noch nichts.</p>';
-    box.innerHTML = `
-      <div><div class="side-title">Zuletzt besucht</div>${list(d.seen, (r) => r.seen_at)}</div>
-      <div><div class="side-title">Zuletzt geändert</div>${list(d.changed, (r) => r.updated_at)}</div>`;
+    const liste = (titel, id, rows, meta, leer) => `<section class="section start-liste" aria-labelledby="${id}"><h2 id="${id}">${titel}</h2>
+      ${rows.length ? `<ul>${rows.map((r) => `<li><a href="/stroemipedia/${esc(r.slug)}"><span class="start-titel" title="${esc(anzeigeTitel(r))}">${
+        r.icon ? esc(r.icon) + " " : ""}${esc(anzeigeTitel(r))}</span><span class="start-meta">${S.wann(meta(r))}</span></a></li>`).join("")}</ul>`
+        : `<div class="leerzustand"><strong>${leer[0]}</strong>${leer[1]}</div>`}</section>`;
+    box.innerHTML = liste("Zuletzt besucht", "wiki-zuletzt", d.seen, (r) => r.seen_at,
+      ["Noch nichts besucht", "Was du öffnest, steht hier zum schnellen Wiederfinden."])
+      + liste("Zuletzt geändert", "wiki-geaendert", d.changed, (r) => r.updated_at,
+        ["Noch nichts geändert", "Hier steht, was zuletzt angelegt oder geändert wurde."]);
     wireLinks(box);
   }
 
@@ -1202,21 +1301,30 @@
      Krume gekürzt, während die lange mittlere stand. Erst wenn ein Glied dazwischen schmaler als 6 em würde (MITTE_MIN)
      oder die erste bzw. letzte Ebene nicht mehr ganz passt, weicht der Mittelteil „…“. */
   const MITTE_MIN = 6;
+  /* Seit Plan Phase 5d (F18) tragen die Kopfknöpfe am Rechner ihr Wort – neben Seitenbaum und Spur (1280 px) bleiben dem
+     Pfad dann rund 100 px. Wird die Seite selbst auch nach dem Kürzen schmaler als MITTE_MIN em, bleibt nur die erste
+     Ebene stehen (.nur-erste, wie ein Abschnittsname, notfalls mit „…“) – vorher stand dort „Materialablage /“ und von
+     der Seite nichts. Der volle Weg steht im Seitenbaum daneben und im Tooltip der Ebene. */
   function krumenKuerzen() {
     const nav = content.querySelector(".wiki-head .krumen");
-    if (!nav || !nav.querySelector(".krumen-mitte")) return;
-    nav.classList.remove("kurz");
+    if (!nav) return;
+    nav.classList.remove("kurz", "nur-erste");
     if (!nav.offsetWidth) return;                       // am Telefon steht kein Pfad
-    const eng = [...nav.querySelectorAll(".krume")].some((k) => {
+    const em = (k) => MITTE_MIN * (parseFloat(getComputedStyle(k).fontSize) || 14);
+    const wunschVon = (k) => {
       const stil = getComputedStyle(k);
-      const hoechst = parseFloat(stil.maxWidth) || Infinity;
-      const wunsch = [...k.children].reduce((n, c) => n + c.scrollWidth, 0)
-                     + (parseFloat(stil.columnGap) || 0) * Math.max(0, k.children.length - 1);
-      const genug = k.closest(".krumen-mitte") ? Math.min(wunsch, hoechst, MITTE_MIN * (parseFloat(stil.fontSize) || 14))
-        : Math.min(wunsch, hoechst);
-      return k.clientWidth + 1 < genug;
-    });
-    nav.classList.toggle("kurz", eng);
+      return Math.min(parseFloat(stil.maxWidth) || Infinity, [...k.children].reduce((n, c) => n + c.scrollWidth, 0)
+                      + (parseFloat(stil.columnGap) || 0) * Math.max(0, k.children.length - 1));
+    };
+    if (nav.querySelector(".krumen-mitte")) {
+      const eng = [...nav.querySelectorAll(".krume")].some((k) =>
+        k.clientWidth + 1 < (k.closest(".krumen-mitte") ? Math.min(wunschVon(k), em(k)) : wunschVon(k)));
+      nav.classList.toggle("kurz", eng);
+    }
+    const seite = nav.querySelector(".krume[aria-current]");
+    if (seite && nav.querySelector(".krume:not([aria-current])") && seite.clientWidth + 1 < Math.min(wunschVon(seite), em(seite))) {
+      nav.classList.add("nur-erste");
+    }
   }
   const kopfBeobachter = window.ResizeObserver ? new ResizeObserver(() => krumenKuerzen()) : null;
   function kopfBeobachten() {
@@ -1333,6 +1441,13 @@
     </div>`;
   }
 
+  /* Titelzeile: Symbol und Titel. Ein gewähltes Symbol öffnet für Bearbeitende den Dialog „Symbol der Seite“; ohne Symbol
+     steht nichts vor dem Titel (Plan Phase 5d, F19 – vorher ein großes „＋“, das sich wie „Seite hinzufügen“ las). Ein
+     Symbol wählen oder ändern geht über „Symbol ändern“ im Menü „Mehr“ der Seite und im „⋯“ der Baumzeile. */
+  const titelZeileHtml = (p, marke) => `<div class="seitentitel-zeile">${p.icon ? (p.can_edit
+    ? `<button class="page-icon" id="pg-icon" type="button" title="Symbol der Seite ändern" aria-label="Symbol der Seite ändern">${esc(p.icon)}</button>`
+    : `<span class="page-icon" aria-hidden="true">${esc(p.icon)}</span>`) : ""}<h1 class="seitentitel">${esc(p.title)} ${marke}</h1></div>`;
+
   async function renderPage() {
     // Bei offenem Editor (Merkliste, Symbol, Ersteller aus dem Editor heraus geändert) bleibt der
     // Editor stehen – nur der Baum wird nachgeführt. Sonst stünde die Leseansicht über einem
@@ -1352,17 +1467,16 @@
         ${krumenPfad(crumbs, p)}
         <div class="btn-row">
           ${p.can_edit ? `<div class="mode-toggle" role="group" aria-label="Ansicht wechseln">
-            <button type="button" id="pg-edit" data-mode="bearbeiten" aria-pressed="false"><span class="ed-wort">Bearbeiten</span></button>
-            <button type="button" class="on" data-mode="lesen" aria-pressed="true">Lesen</button>
+            <button type="button" id="pg-edit" data-mode="bearbeiten" data-wort="Bearbeiten" aria-pressed="false"><span class="ed-wort">Bearbeiten</span></button>
+            <button type="button" class="on" data-mode="lesen" data-wort="Lesen" aria-pressed="true">Lesen</button>
           </div>` : ""}
-          <button class="btn secondary small kopfknopf" id="pg-comment" title="Kommentieren – Text markieren oder allgemein zur Seite" aria-label="Kommentieren">${I.kommentar}</button>
-          ${p.can_share || p.can_publish ? `<button class="btn secondary small kopfknopf" id="pg-share" title="Teilen" aria-label="Teilen">${I.teilen}</button>` : ""}
+          <button class="btn secondary small kopfknopf" id="pg-comment" title="Kommentieren – Text markieren oder allgemein zur Seite" aria-label="Kommentieren">${kopfInhalt(I.kommentar, "Kommentieren")}</button>
+          ${p.can_share || p.can_publish ? `<button class="btn secondary small kopfknopf" id="pg-share" title="Teilen" aria-label="Teilen">${kopfInhalt(I.teilen, "Teilen")}</button>` : ""}
           ${tocKnopf()}
-          <button class="btn secondary small kopfknopf" id="pg-more" title="Weitere Aktionen" aria-label="Weitere Aktionen">⋯</button>
+          <button class="btn secondary small kopfknopf" id="pg-more" title="Weitere Aktionen" aria-label="Mehr: weitere Aktionen">${kopfInhalt("⋯", "Mehr")}</button>
         </div>
       </div>
-      <div class="seitentitel-zeile">${p.can_edit ? `<button class="page-icon" id="pg-icon" type="button" title="Symbol der Seite ändern"
-        aria-label="Symbol der Seite ändern">${p.icon ? esc(p.icon) : "＋"}</button>` : (p.icon ? `<span class="page-icon" aria-hidden="true">${esc(p.icon)}</span>` : "")}<h1 class="seitentitel">${esc(p.title)} ${pubBadge}</h1></div>
+      ${titelZeileHtml(p, pubBadge)}
       ${autorZeile(p)}
       <article class="wiki-content" id="article"></article>
       ${kids.length ? `<div class="children-list" id="pg-unterseiten"><strong>Unterseiten</strong><ul>${kids.map((k) => `<li><a href="/stroemipedia/${esc(k.slug)}">${k.icon ? esc(k.icon) + " " : ""}${esc(anzeigeTitel(k))}</a></li>`).join("")}</ul></div>` : ""}
@@ -1457,7 +1571,7 @@
     } catch (e) { toast(e.message, true); }
   }
 
-  /* „⋯“ im Seitenkopf: Export, Verschieben (wie im „⋯“ der Baumzeile), Duplizieren, Vorlage, Papierkorb – am Telefon auch „Teilen“, dessen Knopf
+  /* „Mehr“ (am Telefon „⋯“) im Seitenkopf: Export, Symbol (seit Plan Phase 5d, F19), Verschieben (wie im „⋯“ der Baumzeile), Duplizieren, Vorlage, Papierkorb – am Telefon auch „Teilen“, dessen Knopf
      dort ausgeblendet ist (app.css), damit die Kopfzeile mit 44-px-Knöpfen in eine Zeile passt. */
   function pageMenu(anchor, p) {
     const teilenKnopf = $("#pg-share");
@@ -1473,6 +1587,7 @@
       <button type="button" data-a="export">Als Markdown herunterladen</button>
       <button type="button" data-a="exportzip">Abschnitt als ZIP herunterladen</button>
       <button type="button" data-a="print">Drucken / als PDF sichern</button>
+      ${p.can_edit ? `<button type="button" data-a="icon">Symbol ändern</button>` : ""}
       ${p.can_edit ? `<button type="button" data-a="template">${p.is_template ? "Nicht mehr als Vorlage" : "Als Vorlage anbieten"}</button>` : ""}
       ${p.can_delete && state.byId.has(p.id) ? '<button type="button" data-a="move">Verschieben</button>' : ""}
       ${p.can_duplicate ? '<button type="button" data-a="dup">Duplizieren</button>' : ""}
@@ -1502,6 +1617,7 @@
       if (a === "print") { window.print(); return; }
       if (a === "del") return trashPage(p);
       if (a === "move") return verschiebenDialog(p, "seite");
+      if (a === "icon") return iconDialog(p.id, p.icon || "");
       try {
         if (a === "template") {
           const r2 = await api(`/api/wiki/pages/${p.id}/options`, { method: "PUT", body: { is_template: !p.is_template } });
@@ -4823,13 +4939,13 @@
         <div class="btn-row">
           <span class="muted small" id="ed-status" role="status" aria-live="polite"></span>
           ${isNew ? "" : `<div class="mode-toggle" role="group" aria-label="Ansicht wechseln">
-            <button type="button" class="on" data-mode="bearbeiten" aria-pressed="true">Bearbeiten</button>
-            <button type="button" id="ed-read" data-mode="lesen" aria-pressed="false">Lesen</button>
+            <button type="button" class="on" data-mode="bearbeiten" data-wort="Bearbeiten" aria-pressed="true">Bearbeiten</button>
+            <button type="button" id="ed-read" data-mode="lesen" data-wort="Lesen" aria-pressed="false">Lesen</button>
           </div>`}
           ${isNew ? '<button class="btn secondary small" id="ed-cancel">Verwerfen</button>'
                   + '<button class="btn small" id="ed-save">Anlegen</button>' : ""}
-          <button class="btn secondary small kopfknopf" id="ed-more" type="button" title="Weitere Werkzeuge" aria-label="Weitere Werkzeuge">⋯</button>
           ${tocKnopf()}
+          <button class="btn secondary small kopfknopf" id="ed-more" type="button" title="Weitere Werkzeuge" aria-label="Mehr: weitere Werkzeuge">${kopfInhalt("⋯", "Mehr")}</button>
         </div>
       </div>
       <div class="wiki-editor">
@@ -5600,15 +5716,23 @@
   // (can_create, z. B. nicht im freigegebenen Abschnitt) – sonst auf der obersten Ebene statt einer 403.
   const neueSeiteKnopf = $("#btn-new-page");
   if (neueSeiteKnopf) neueSeiteKnopf.addEventListener("click", () => { side.classList.remove("open"); neueSeite(state.current && state.current.can_create ? state.current.id : null); });
-  /* „Neue Seite“ ist rot, solange in der Textspalte keine andere Hauptaktion steht. Im Editor („Anlegen“, „Entwurf
-     übernehmen“) und auf der leeren Übersicht („Erste Seite anlegen“) wird er grau – je Ansicht ein roter Knopf (UI/UX vor
-     dem Merge C2). Beobachtet werden nur die Klasse am <body> und der Wechsel des Inhalts, nicht jede Eingabe im Editor. */
-  const neueSeiteFarbe = () => neueSeiteKnopf.classList.toggle("secondary",
-    document.body.classList.contains("editing") || !!content.querySelector("#h-new"));
+  /* „Neue Seite“ ist rot, solange in der Textspalte keine andere Hauptaktion steht – je Ansicht ein roter Knopf (UI/UX vor
+     dem Merge C2). Grau wird er nur neben einem roten Knopf dort: „Anlegen“ im Editor einer neuen Seite, „Entwurf
+     übernehmen“ bzw. „Entwurf anzeigen“ über dem Editor, „Erste Seite anlegen“ auf der leeren Übersicht. Seit Plan
+     Phase 5d (F20) nicht mehr beim Bearbeiten an sich: Der Umschalter Lesen/Bearbeiten zeigt seinen Zustand mit Rand und
+     fetter Schrift statt rot gefüllt, er ist keine Aktion. Beobachtet werden der Wechsel des Inhalts und der Editorleiste
+     (der Entwurfskasten kommt dort hinzu und geht), nicht jede Eingabe im Editor. */
   if (neueSeiteKnopf) {
-    new MutationObserver(neueSeiteFarbe).observe(document.body, { attributes: true, attributeFilter: ["class"] });
-    new MutationObserver(neueSeiteFarbe).observe(content, { childList: true });
-    neueSeiteFarbe();
+    const farbe = () => neueSeiteKnopf.classList.toggle("secondary",
+      !!content.querySelector(":scope > .wiki-head .btn:not(.secondary, .danger), :scope > .wiki-editor > .notice .btn:not(.secondary, .danger), #h-new"));
+    const kasten = new MutationObserver(farbe);
+    new MutationObserver(() => {
+      farbe();
+      kasten.disconnect();
+      const ed = content.querySelector(":scope > .wiki-editor");
+      if (ed) kasten.observe(ed, { childList: true });
+    }).observe(content, { childList: true });
+    farbe();
   }
   // Mit Wiki-Verwaltung „⋯“ (Papierkorb, Import); sonst bleibt nur der Papierkorb – eine Funktion steht als Knopf da
   // (Nutzer, 27.10.2026).

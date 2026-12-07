@@ -8,10 +8,11 @@
 <main class="page breit start" id="start">
   <div class="page-head start-kopf">
     <h1>{% if user.name %}Hallo, {{ user.name }}{% else %}Willkommen{% endif %}</h1>
-    {# Das Suchfeld der Strömipedia – nur mit Zugang oder im Lesemodus; es führt zur Suche dort (/stroemipedia?suche=…). #}
+    {# Das Suchfeld der Strömipedia – nur mit Zugang oder im Lesemodus; es führt zur Suche dort (/stroemipedia?suche=…).
+       Ist das Feld zu schmal für den Platzhalter (Telefon), setzt start.js den kurzen aus data-platzhalter-kurz ein. #}
     {% if rechte.wiki or wiki_lesemodus %}<form class="start-suche" action="{{ modul.pfad.wiki }}" method="get" role="search">
-      <input type="search" name="suche" placeholder="Strömipedia durchsuchen …" aria-label="Strömipedia durchsuchen"
-             autocomplete="off" enterkeyhint="search">
+      <input type="search" name="suche" placeholder="Strömipedia durchsuchen …" data-platzhalter-kurz="Strömipedia"
+             aria-label="Strömipedia durchsuchen" autocomplete="off" enterkeyhint="search">
       <button class="btn secondary" type="submit">Suchen</button>
     </form>{% endif %}
   </div>

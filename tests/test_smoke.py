@@ -46,10 +46,12 @@ def make_app(tmp):
 
 
 def kacheln(c):
-    """Die Module der Startseite (app/start.py) für dieses Konto, in der Reihenfolge der Kacheln."""
+    """Die Module der Startseite (app/start.py) für dieses Konto, in der Reihenfolge der Navigation: „wiki“, wenn sie die
+    Abschnitte der Strömipedia zeigt (seit Plan Phase 5d, F48, ohne eigene Kachel), dann die Kacheln."""
     r = c.get("/api/start")
     assert r.status_code == 200, r.get_json()
-    return [k["modul"] for k in r.json["kacheln"]]
+    assert "wiki" not in [k["modul"] for k in r.json["kacheln"]]
+    return (["wiki"] if r.json["abschnitte"] is not None else []) + [k["modul"] for k in r.json["kacheln"]]
 
 
 def jpeg(with_gps):
