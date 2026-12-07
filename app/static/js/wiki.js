@@ -1221,7 +1221,7 @@
     }
     zahl.textContent = bilderZahl(d.bilder, seiten.length);
     const art = (b) => (b.art === "dateiname" ? `nur der Dateiname: „${esc(b.alt)}“` : "ohne Beschreibung");
-    inhalt.innerHTML = `<p class="help">Öffne das Bild in seiner Seite, wechsle auf „Bearbeiten“, klicke das Bild an und trag unter „ALT“ ein, was
+    inhalt.innerHTML = `<p class="help">Öffne das Bild in seiner Seite, wechsle auf „Bearbeiten“, wähle das Bild aus und trag unter „ALT“ ein, was
       es zeigt – oder kennzeichne es dort als Schmuckbild. Ein Bild mit Bildunterschrift steht hier nicht.</p>
       ${seiten.map((p) => {
         const k = state.byId.get(p.id);
