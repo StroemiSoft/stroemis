@@ -19,10 +19,21 @@ stimmt er auch beim Entwickeln mit run.py, wenn eine Datei ohne Neustart geände
 Medientypen (Audit vom 04.12.2026, A8): Das Image python:3.12-slim bringt keine mime.types mit, Python kennt dort nur
 seine eingebaute Liste – .webp, .woff2, .m4a, .docx und einige mehr gingen als „application/octet-stream“ hinaus, mit
 „nosniff“ also ohne Typ. MEDIENTYPEN ergänzt, was die App ausliefert (static, Strömipedia-Anhänge, Alben); es gilt für
-send_from_directory überall, auch unter /media/."""
+send_from_directory überall, auch unter /media/.
+
+Packen und Kommentare (Audit vom 07.12.2026, A1 und A19; Entscheidung des Nutzers: die App packt selbst): Textdateien
+unter /static/ und /static/material/ (PACKEN) gehen mit gzip hinaus, wenn die Anfrage es annimmt – vorher lud eine Seite
+der Materialablage rund 1,7 MB Text ungepackt, weil der Proxy nur HTML packt. Die eigenen CSS-Dateien (nicht vendor/)
+gehen dazu ohne Kommentare und Leerzeilen hinaus (css_ohne_kommentare), die Quelle im Repository bleibt, wie sie ist.
+Gepackt und gekürzt wird je Datei einmal je Prozess und im Speicher gehalten, neu bei anderer Größe oder Änderungszeit
+(wie der Stempel). Nicht gepackt: schon gepackte Formate (Bilder, Schriften, PDF, ZIP), Dateien unter KLEIN Byte,
+Anfragen mit Range. Kein Brotli, keine neue Abhängigkeit. Packt der Proxy später selbst (gzip_types), fasst er Antworten
+mit Content-Encoding nicht mehr an – doppelt gepackt wird nichts. Der Stempel ?v= bleibt die Prüfsumme der Quelle."""
+import gzip
 import hashlib
 import mimetypes
 import os
+import re
 
 from flask import current_app, request
 from werkzeug.security import safe_join
@@ -32,6 +43,11 @@ JAHR = 365 * 24 * 3600
 _ENDPUNKT = "static"
 
 _stempel = {}   # Pfad → (Änderungszeit in ns, Größe, Stempel)
+
+# Endungen, die gepackt hinausgehen – Text. Alles andere (Bilder, Schriften, Filme, PDF, ZIP) ist schon gepackt.
+PACKEN = {".css", ".js", ".svg", ".json", ".webmanifest", ".txt", ".html", ".map"}
+KLEIN = 1024    # darunter lohnt das Packen nicht (wie gzip_min_length im Proxy)
+_fassung = {}   # Pfad → (Änderungszeit in ns, Größe, Inhalt ohne Kommentare oder None, gepackter Inhalt oder None)
 
 # Endungen, die python:3.12-slim ohne mime.types nicht kennt (geprüft am 04.12.2026) – Bilder, Schriften, Ton,
 # Video und die Anhänge der Strömipedia (images.AUDIO_EXT, DOC_EXT).
@@ -76,6 +92,131 @@ def stempel(ordner, dateiname):
     return wert
 
 
+_ZEILENENDE = re.compile(r"[ \t]+\n")
+_LEERZEILEN = re.compile(r"\n{2,}")
+
+
+def css_ohne_kommentare(text):
+    """CSS ohne Kommentare und ohne Leerzeilen – sonst Zeichen für Zeichen wie vorher, keine Regel wird umgeschrieben.
+    Zeichenketten und url(…) bleiben unangetastet (ein „/*“ darin ist kein Kommentar). Wo ein Kommentar zwei Zeichen
+    trennte, bleibt ein Leerzeichen stehen, damit keine zwei Wörter zusammenwachsen."""
+    aus = []
+    i, n = 0, len(text)
+    mehrzeilig = False                      # eine Zeichenkette über ein Zeilenende – dann bleiben die Zeilen, wie sie sind
+    while i < n:
+        z = text[i]
+        if z in "\"'":                      # Zeichenkette bis zum selben Anführungszeichen, Rückstrich maskiert
+            j = i + 1
+            while j < n and text[j] != z:
+                if text[j] == "\n":
+                    mehrzeilig = True
+                j += 2 if text[j] == "\\" else 1
+            aus.append(text[i:j + 1])
+            i = j + 1
+        elif z == "/" and text.startswith("/*", i):
+            ende = text.find("*/", i + 2)
+            ende = n if ende < 0 else ende + 2
+            davor = aus[-1][-1:] if aus else ""
+            if davor and not davor.isspace() and ende < n and not text[ende].isspace():
+                aus.append(" ")
+            i = ende
+        elif z in "uU" and text[i:i + 4].lower() == "url(":
+            j = i + 4
+            while j < n and text[j] in " \t\r\n":
+                j += 1
+            if j < n and text[j] in "\"'":     # url("…"): die Zeichenkette nimmt der Zweig oben
+                aus.append(text[i:j])
+                i = j
+            else:                               # url(…) ohne Anführungszeichen: bis zur Klammer, Rückstrich maskiert
+                while j < n and text[j] != ")":
+                    j += 2 if text[j] == "\\" else 1
+                aus.append(text[i:j + 1])
+                i = j + 1
+        else:
+            j = i + 1
+            while j < n and text[j] not in "\"'/uU":
+                j += 1
+            aus.append(text[i:j])
+            i = j
+    ohne = "".join(aus)
+    return ohne if mehrzeilig else _LEERZEILEN.sub("\n", _ZEILENENDE.sub("\n", ohne)).lstrip("\n")
+
+
+def _eigenes_css(dateiname):
+    """Eine CSS-Datei der Anwendung – nicht die Bibliotheken unter vendor/ (die kommen schon gekürzt)."""
+    return dateiname.lower().endswith(".css") and "vendor" not in dateiname.replace("\\", "/").split("/")
+
+
+def fassung(ordner, dateiname):
+    """(Inhalt ohne Kommentare oder None, gepackter Inhalt oder None) der Datei ordner/dateiname: Ohne Kommentare gibt es
+    nur eigenes CSS, gepackt nur Text ab KLEIN Byte (gepackt wird, was hinausgeht – beim CSS die Fassung ohne
+    Kommentare). (None, None), wenn es die Datei nicht gibt oder nichts zu tun ist."""
+    pfad = safe_join(ordner, dateiname) if ordner and dateiname else None
+    endung = os.path.splitext(dateiname or "")[1].lower()
+    if not pfad or endung not in PACKEN:
+        return None, None
+    try:
+        st = os.stat(pfad)
+    except OSError:
+        return None, None
+    alt = _fassung.get(pfad)
+    if alt and alt[0] == st.st_mtime_ns and alt[1] == st.st_size:
+        return alt[2], alt[3]
+    try:
+        with open(pfad, "rb") as fh:
+            roh = fh.read()
+    except OSError:
+        return None, None
+    ohne = None
+    if _eigenes_css(dateiname):
+        try:
+            ohne = css_ohne_kommentare(roh.decode("utf-8")).encode("utf-8")
+        except UnicodeDecodeError:
+            ohne = None                     # kein UTF-8: bleibt, wie es ist
+    inhalt = roh if ohne is None else ohne
+    # mtime=0: dieselbe Datei ergibt in jedem Prozess dieselben Bytes.
+    gepackt = gzip.compress(inhalt, compresslevel=9, mtime=0) if len(inhalt) >= KLEIN else None
+    if gepackt is not None and len(gepackt) >= len(inhalt):
+        gepackt = None
+    _fassung[pfad] = (st.st_mtime_ns, st.st_size, ohne, gepackt)
+    return ohne, gepackt
+
+
+def _etag_mit(resp, zusatz):
+    """Der ETag der Antwort mit Zusatz – die Fassungen einer Datei (gekürzt, gepackt) haben je einen eigenen."""
+    wert, schwach = resp.get_etag()
+    if wert:
+        resp.set_etag(f"{wert}-{zusatz}", weak=schwach)
+
+
+def _ausliefern(resp, ordner, dateiname):
+    """Setzt in die Antwort auf eine statische Datei die gekürzte bzw. gepackte Fassung ein. Vary steht an jeder Antwort
+    auf eine packbare Datei – auch an der ungepackten und an 304 –, damit ein Zwischenspeicher beide auseinanderhält."""
+    if os.path.splitext(dateiname or "")[1].lower() not in PACKEN:
+        return
+    resp.vary.add("Accept-Encoding")
+    # Teilabrufe (Range) und alles, was nicht die ganze Datei ist, bleiben unangetastet; ebenso eine Antwort, die schon
+    # jemand gepackt hat. Bei 304 hat der Browser die Fassung, nach der er fragte.
+    if (resp.status_code != 200 or request.method not in ("GET", "HEAD") or request.headers.get("Range")
+            or resp.headers.get("Content-Encoding")):
+        return
+    ohne, gepackt = fassung(ordner, dateiname)
+    packen = gepackt is not None and request.accept_encodings.quality("gzip") > 0
+    if ohne is None and not packen:
+        return
+    alt = resp.response
+    resp.direct_passthrough = False
+    resp.set_data(gepackt if packen else ohne)           # setzt auch Content-Length
+    if hasattr(alt, "close"):
+        alt.close()                                       # die geöffnete Datei wird nicht mehr gelesen
+    if packen:
+        resp.headers["Content-Encoding"] = "gzip"
+    resp.headers["Accept-Ranges"] = "none"               # Teilabrufe gäbe es nur von der Datei selbst
+    _etag_mit(resp, "-".join(z for z in ("ohne" if ohne is not None else "", "gzip" if packen else "") if z))
+    # Nachfrage mit dem ETag dieser Fassung: 304 wie bei der Datei selbst (send_file verglich mit deren ETag).
+    resp.make_conditional(request)
+
+
 def _ordner(endpoint):
     """Der static-Ordner zum Endpunkt „static“ (App) bzw. „<blueprint>.static“ – sonst None."""
     if endpoint == _ENDPUNKT:
@@ -88,7 +229,8 @@ def _ordner(endpoint):
 
 
 def einrichten(app):
-    """Stempel an url_for und lange Haltbarkeit für Anfragen mit dem aktuellen Stempel. Vor security_headers aufrufen:
+    """Stempel an url_for, lange Haltbarkeit für Anfragen mit dem aktuellen Stempel, Packen und CSS ohne Kommentare
+    (_ausliefern). Vor security_headers aufrufen:
     Flask ruft after_request-Haken in umgekehrter Reihenfolge – so sieht dieser Haken das „no-store“ einer Übungsseite
     und lässt es stehen. Trägt außerdem die fehlenden Medientypen ein (medientypen)."""
     medientypen()
@@ -104,12 +246,16 @@ def einrichten(app):
 
     @app.after_request
     def _behalten(resp):
-        v = request.args.get("v")
-        if not v or not request.endpoint or resp.status_code not in (200, 304):
+        if not request.endpoint or resp.status_code not in (200, 304):
             return resp
         ordner = _ordner(request.endpoint)
-        if not ordner or "no-store" in (resp.headers.get("Cache-Control") or ""):
+        if not ordner:
             return resp
-        if v == stempel(ordner, (request.view_args or {}).get("filename")):
+        dateiname = (request.view_args or {}).get("filename")
+        _ausliefern(resp, ordner, dateiname)
+        v = request.args.get("v")
+        if not v or "no-store" in (resp.headers.get("Cache-Control") or ""):
+            return resp
+        if v == stempel(ordner, dateiname):
             resp.headers["Cache-Control"] = f"public, max-age={JAHR}, immutable"
         return resp

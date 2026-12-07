@@ -321,10 +321,18 @@ strömis.de, xn--strmis-yxa.de, wiki.strömis.de, wiki.xn--strmis-yxa.de {
 }
 ```
 
-**Komprimieren und Zwischenspeichern** (02.12.2026): Der Container liefert CSS, JavaScript und JSON unkomprimiert –
-das Packen übernimmt der Proxy (`encode zstd gzip` bei Caddy). Eine Seite der Materialablage lädt rund 1,6 MB CSS und
-JavaScript, gepackt sind es rund 450 kB. nginx (auch OpenResty bzw. Nginx Proxy Manager, dort beim Proxy-Host unter
-„Advanced“) packt von sich aus nur HTML; dafür:
+**Komprimieren und Zwischenspeichern** (02.12.2026, Packen seit dem Audit vom 07.12.2026): Die Anwendung packt ihre
+statischen Textdateien selbst (`app/statisch.py`): CSS, JavaScript, SVG, JSON und Text unter `/static/` und
+`/static/material/` gehen mit gzip hinaus, wenn der Browser es annimmt – je Datei einmal je Prozess gepackt und im
+Speicher gehalten, neu bei geänderter Datei. Die eigenen CSS-Dateien gehen dazu ohne Kommentare und Leerzeilen hinaus
+(die Dateien im Repository bleiben, wie sie sind). Eine Seite der Materialablage lädt so beim ersten Aufruf rund 0,5 MB
+Text statt 1,7 MB. Nicht gepackt werden Bilder, Schriften und andere schon gepackte Formate, Dateien unter 1 kB und
+Teilabrufe (Range). Am Proxy ist dafür nichts einzustellen.
+
+Seiten (HTML) packt der Proxy wie bisher; die JSON-Antworten der Schnittstelle gehen ungepackt hinaus, solange der Proxy
+sie nicht packt. Wer auch sie packen will (`encode zstd gzip` bei Caddy packt alles), trägt in nginx (auch OpenResty
+bzw. Nginx Proxy Manager, dort beim Proxy-Host unter „Advanced“) ein – nötig ist es nicht mehr, und doppelt gepackt
+wird nichts (nginx fasst Antworten mit `Content-Encoding` nicht an):
 
 ```
 gzip on;
@@ -335,11 +343,12 @@ gzip_types text/css application/javascript text/javascript application/json appl
 ```
 
 Prüfen: `curl -sI -H "Accept-Encoding: gzip" https://xn--strmis-yxa.de/static/css/app.css | grep -i content-encoding`
-muss `gzip` (oder `zstd`) zeigen. Zwischenspeichern regelt die Anwendung selbst (`app/statisch.py`): Jede Adresse unter
+muss `gzip` zeigen (auch ohne die Zeilen oben). Zwischenspeichern regelt die Anwendung ebenfalls selbst: Jede Adresse unter
 `/static/`, die eine Seite über `url_for` baut, trägt einen Stempel aus der Prüfsumme der Datei (`?v=…`); mit dem
 aktuellen Stempel darf der Browser die Datei ein Jahr behalten (`Cache-Control: public, max-age=31536000, immutable`)
 und fragt bei einem Seitenwechsel nicht mehr nach. Ändert ein Deploy eine Datei, ändert sich ihre Adresse. Ohne oder mit
-einem anderen Stempel bleibt es beim Nachfragen (`no-cache`). Der Proxy darf diese Kopfzeilen nicht überschreiben.
+einem anderen Stempel bleibt es beim Nachfragen (`no-cache`); die gepackte und die ungepackte Fassung haben je einen
+eigenen `ETag`, `Vary: Accept-Encoding` steht an beiden. Der Proxy darf diese Kopfzeilen nicht überschreiben.
 
 **Nur über HTTPS (HSTS)** (Audit vom 04.12.2026, B8): Die Anwendung setzt `Strict-Transport-Security` nicht selbst –
 das macht der Proxy, der auch das Zertifikat hält. Caddy: `header Strict-Transport-Security "max-age=31536000"` im
@@ -2069,7 +2078,7 @@ WeasyPrint (Protokolle der Materialablage) braucht außerhalb von Docker die Sys
 ```
 app/
   __init__.py      App-Factory, Seiten-Routen, Weiterleitung der alten Adressen, Medienauslieferung, CSRF-Schutz, Security-Header
-  statisch.py      Statische Dateien: Stempel ?v=<Prüfsumme> an url_for, ein Jahr im Browser mit aktuellem Stempel; fehlende Medientypen
+  statisch.py      Statische Dateien: Stempel ?v=<Prüfsumme> an url_for, ein Jahr im Browser mit aktuellem Stempel; Text gepackt (gzip), eigenes CSS ohne Kommentare; fehlende Medientypen
   module.py        Sichtbare Modulnamen, Beschreibungen und Seitenadressen (NAME, BESCHREIBUNG, PFAD), alte Adressen (ALT, UMLAUT)
                    und ihr Ziel
   start.py         Startseite über alle Module: GET /api/start (Zu erledigen, Kacheln, Zuletzt besucht, Neu und geändert,

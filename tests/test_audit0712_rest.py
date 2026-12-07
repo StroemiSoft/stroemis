@@ -11,16 +11,26 @@ der Strömipedia bekommen schmalere Fassungen (400, 1000, 1800 px breit – die 
 der Server legt sie beim ersten Abruf als WebP ab („?b=<Breite>“, images.wiki_webp); ein Bild mit Breite in % bekommt
 sein Seitenverhältnis als Stil.
 
+A1 – Packen: Textdateien unter /static/ und /static/material/ gehen mit gzip hinaus, wenn die Anfrage es annimmt
+(app/statisch.py – je Datei einmal je Prozess gepackt, im Speicher gehalten); Kopfzeilen, bedingte Anfragen, HEAD,
+Range, kleine und schon gepackte Dateien. A19 – die eigenen CSS-Dateien gehen ohne Kommentare und Leerzeilen hinaus;
+im Browser sind Zahl und Text der Regeln (CSSOM) dieselben wie in der Quelle.
+
+A18 – Diashow der Anmeldeseite: nach einem Durchlauf endet der Takt, das letzte Bild steht; ein einzelnes Bild und
+„Bewegung reduzieren“ stehen von Anfang an.
+
 1. Statisch und am Server (Flask-Testclient). 2. Browser (Chromium über tests/einfuehrung_browser.Umgebung).
 
 Aufruf: python tests/test_audit0712_rest.py
 """
+import gzip
 import io
 import json
 import os
 import random
 import sys
 import tempfile
+import time
 
 from PIL import Image
 
@@ -343,6 +353,297 @@ def karte_browser(u):
     print("Karte im Browser bestanden.")
 
 
+# --- A1 und A19 --------------------------------------------------------------------------------------------------------
+
+LANG = "public, max-age=31536000, immutable"
+GZIP = {"Accept-Encoding": "gzip, deflate, br, zstd"}
+EIGENES_CSS = (("static", "css/app.css", "app/static/css/app.css"), ("static", "css/pruefungen.css", "app/static/css/pruefungen.css"),
+               ("material.static", "material.css", "app/material/static/material.css"),
+               ("material.static", "freigaben.css", "app/material/static/freigaben.css"),
+               ("material.static", "global.css", "app/material/static/global.css"))
+
+
+def test_css_ohne_kommentare():
+    from app.statisch import css_ohne_kommentare as ohne
+    # Kommentare und Leerzeilen weg, sonst Zeichen für Zeichen.
+    assert ohne("/* Kopf */\n\na { color: red; }  /* hinten */\n\n\n/* mehr\n   Zeilen */\nb { margin: 0; }\n") == \
+        "a { color: red; }\nb { margin: 0; }\n"
+    # Zeichenketten und url(…) bleiben, auch mit „/*“ darin; maskierte Anführungszeichen beenden nichts.
+    for bleibt in ('a::before { content: "/* kein Kommentar */"; }', "a::before { content: '/* \\' */'; }",
+                   "a { background: url(data:image/svg+xml;utf8,<svg/*x*/>); }", 'a { background: url( "b/*c*/d.png" ); }',
+                   "a { background: URL(e/*f.png); }", "@font-face { unicode-range: U+0000-00FF; }",
+                   "a { width: calc(100% / 3); }"):
+        assert ohne(bleibt) == bleibt, bleibt
+    # Ein Kommentar zwischen zwei Wörtern lässt sie nicht zusammenwachsen; am Rand von Leerraum bleibt nichts stehen.
+    assert ohne("a { margin: 1px/**/2px; }") == "a { margin: 1px 2px; }"
+    assert ohne("a { margin: 1px /* x */ 2px; }") == "a { margin: 1px  2px; }"
+    # Nicht geschlossen: bis zum Ende weg, kein Fehler. Leerer Text bleibt leer.
+    assert ohne("a { b: c; }\n/* offen") == "a { b: c; }\n" and ohne("") == ""
+    # Eine Zeichenkette über ein Zeilenende (mit Rückstrich): Die Zeilen bleiben dann, wie sie sind.
+    mehr = 'a::after { content: "eins \\\n\n zwei"; }\n\n/* weg */\nb { c: d; }\n'
+    assert ohne(mehr) == 'a::after { content: "eins \\\n\n zwei"; }\n\n\nb { c: d; }\n'
+    # Die eigenen Dateien: kein Kommentar bleibt, jede Zeile der gekürzten Fassung steht so in der Quelle, Klammern gleich.
+    gespart = 0
+    for _, _, quelle in EIGENES_CSS:
+        text = lies(quelle)
+        kurz = ohne(text)
+        assert "/*" not in kurz and "*/" not in kurz and "\n\n" not in kurz, quelle
+        for zeichen in "{}();":
+            assert kurz.count(zeichen) <= text.count(zeichen), (quelle, zeichen)
+        assert kurz.count("{") == kurz.count("}"), quelle
+        assert len(kurz) < len(text), quelle
+        gespart += len(text.encode()) - len(kurz.encode())
+    assert gespart > 150_000, gespart
+    print("CSS ohne Kommentare bestanden.")
+
+
+def test_statisch_gepackt():
+    from app import statisch
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        app, c = _admin(tmp)
+        with app.test_request_context():
+            from flask import url_for
+            css = url_for("static", filename="css/app.css")
+            js = url_for("material.static", filename="material.js")
+        quelle_css = lies("app/static/css/app.css")
+        kurz = statisch.css_ohne_kommentare(quelle_css).encode()
+        with open(os.path.join(WURZEL, "app/material/static/material.js"), "rb") as fh:
+            quelle_js = fh.read()
+        etags = set()
+        for url, erwartet, typ, zusatz in ((css, kurz, "text/css; charset=utf-8", "ohne"), (js, quelle_js, "text/javascript; charset=utf-8", "")):
+            # Gepackt: Kopfzeilen, Länge, Inhalt; ein Jahr haltbar nur mit dem aktuellen Stempel.
+            r = c.get(url, headers=GZIP)
+            assert r.status_code == 200 and r.headers["Content-Encoding"] == "gzip", (url, r.headers)
+            assert r.headers["Content-Type"] == typ and "Accept-Encoding" in r.headers["Vary"], r.headers
+            assert int(r.headers["Content-Length"]) == len(r.data) and r.headers["Accept-Ranges"] == "none", r.headers
+            assert gzip.decompress(r.data) == erwartet, url
+            assert len(r.data) < len(erwartet) * 0.4, (url, len(r.data), len(erwartet))
+            assert r.headers["Cache-Control"] == LANG, r.headers
+            gepackt_etag = r.headers["ETag"]
+            assert gepackt_etag.endswith(('-ohne-gzip"' if zusatz else '-gzip"')), gepackt_etag
+            assert c.get(url.split("?")[0], headers=GZIP).headers["Cache-Control"] == "no-cache"
+            assert c.get(url.split("?")[0] + "?v=0123456789", headers=GZIP).headers["Cache-Control"] == "no-cache"
+            # Zweiter Abruf: dieselben Bytes aus dem Speicher.
+            assert c.get(url, headers=GZIP).data == r.data
+            # Ungepackt (kein Accept-Encoding, nur andere Verfahren, gzip abgelehnt): der Inhalt selbst, Vary trotzdem.
+            for kopf in ({}, {"Accept-Encoding": "br, zstd"}, {"Accept-Encoding": "gzip;q=0, identity"}):
+                u = c.get(url, headers=kopf)
+                assert u.status_code == 200 and "Content-Encoding" not in u.headers and u.data == erwartet, (url, kopf, u.headers)
+                assert "Accept-Encoding" in u.headers["Vary"] and u.headers["Content-Type"] == typ, u.headers
+                assert int(u.headers["Content-Length"]) == len(erwartet) and u.headers["Cache-Control"] == LANG, u.headers
+            assert c.get(url, headers={"Accept-Encoding": "*"}).headers.get("Content-Encoding") == "gzip"
+            # Jede Fassung hat ihren ETag; die Nachfrage damit gibt 304 mit Vary und derselben Haltbarkeit – mit dem
+            # ETag der anderen Fassung kommt der Inhalt.
+            ungepackt_etag = u.headers["ETag"]
+            assert ungepackt_etag != gepackt_etag, (ungepackt_etag, gepackt_etag)
+            etags.update((ungepackt_etag, gepackt_etag))
+            for kopf, etag in ((GZIP, gepackt_etag), ({}, ungepackt_etag)):
+                n = c.get(url, headers=dict(kopf, **{"If-None-Match": etag}))
+                assert n.status_code == 304 and n.data == b"" and n.headers["ETag"] == etag, (url, n.status_code, n.headers)
+                assert "Accept-Encoding" in n.headers["Vary"] and n.headers["Cache-Control"] == LANG, n.headers
+                assert "Content-Encoding" not in n.headers, n.headers
+            # (Umgekehrt darf 304 kommen: Wer die ungepackte Datei schon hat, behält sie – ihr ETag ist der der Datei.)
+            assert c.get(url, headers={"If-None-Match": gepackt_etag}).status_code == 200
+            # HEAD: dieselben Kopfzeilen wie GET, kein Inhalt.
+            h = c.head(url, headers=GZIP)
+            assert h.status_code == 200 and h.data == b"" and h.headers["Content-Encoding"] == "gzip", h.headers
+            assert h.headers["Content-Length"] == r.headers["Content-Length"] and h.headers["ETag"] == gepackt_etag, h.headers
+            # Range: ein Stück der Datei selbst, ungepackt.
+            t = c.get(url, headers=dict(GZIP, Range="bytes=0-99"))
+            assert t.status_code == 206 and "Content-Encoding" not in t.headers and len(t.data) == 100, (t.status_code, t.headers)
+        assert len(etags) == 4, etags
+        # Nie gepackt: schon gepackte Formate und sehr kleine Dateien (die kleine Textdatei trägt aber Vary).
+        bild = c.get("/static/" + app.config["MASKOTTCHEN"], headers=GZIP)
+        assert bild.status_code == 200 and "Content-Encoding" not in bild.headers and "Accept-Encoding" not in bild.headers.get("Vary", ""), bild.headers
+        assert bild.headers["Accept-Ranges"] == "bytes"
+        klein = c.get("/static/img/favicon.svg", headers=GZIP)
+        assert os.path.getsize(os.path.join(WURZEL, "app/static/img/favicon.svg")) < statisch.KLEIN
+        assert klein.status_code == 200 and "Content-Encoding" not in klein.headers and "Accept-Encoding" in klein.headers["Vary"]
+        assert c.get("/static/css/gibt-es-nicht.css", headers=GZIP).status_code == 404
+        # Andere Antworten bleiben, wie sie sind: Seiten und die Schnittstelle packt die App nicht.
+        for url in ("/login", "/api/me", "/manifest.webmanifest"):
+            assert "Content-Encoding" not in c.get(url, headers=GZIP).headers, url
+        # Eine Übungsseite der Einführung behält „no-store“ – auch gepackt.
+        r = c.get(css, headers=dict(GZIP, Referer="http://localhost/materialablage?uebung=grund"))
+        assert r.status_code == 200 and r.headers.get("Content-Encoding") == "gzip", r.headers
+        normal = c.get("/materialablage?uebung=grund", headers=GZIP)
+        assert normal.headers["Cache-Control"] == "no-store" and "Content-Encoding" not in normal.headers, normal.headers
+    # Der Speicher folgt der Datei; vendor/ wird gepackt, aber nicht gekürzt; Fremdes und Fehlendes hat keine Fassung.
+    with tempfile.TemporaryDirectory() as ordner:
+        os.makedirs(os.path.join(ordner, "vendor"))
+        text = "/* Kommentar */\n" + "a { color: red; }\n" * 200
+        for name in ("eigen.css", "vendor/fremd.css"):
+            with open(os.path.join(ordner, name), "w", encoding="utf-8") as fh:
+                fh.write(text)
+        ohne, gepackt = statisch.fassung(ordner, "eigen.css")
+        assert ohne == ("a { color: red; }\n" * 200).encode() and gzip.decompress(gepackt) == ohne
+        assert statisch.fassung(ordner, "eigen.css")[1] is gepackt, "nicht aus dem Speicher"
+        fremd = statisch.fassung(ordner, "vendor/fremd.css")
+        assert fremd[0] is None and gzip.decompress(fremd[1]) == text.encode()
+        time.sleep(0.01)
+        with open(os.path.join(ordner, "eigen.css"), "w", encoding="utf-8") as fh:
+            fh.write("b { margin: 0; }\n" * 300)
+        st = os.stat(os.path.join(ordner, "eigen.css"))
+        os.utime(os.path.join(ordner, "eigen.css"), ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))
+        assert gzip.decompress(statisch.fassung(ordner, "eigen.css")[1]) == ("b { margin: 0; }\n" * 300).encode()
+        with open(os.path.join(ordner, "latin.css"), "wb") as fh:
+            fh.write(("/* ü */ a { b: c; }\n" * 100).encode("latin-1"))
+        latin = statisch.fassung(ordner, "latin.css")
+        assert latin[0] is None and gzip.decompress(latin[1]) == ("/* ü */ a { b: c; }\n" * 100).encode("latin-1")
+        for name in ("fehlt.css", "../eigen.css", "", "bild.png"):
+            assert statisch.fassung(ordner, name) == (None, None), name
+        assert statisch.fassung(None, "eigen.css") == (None, None)
+    print("Statische Dateien gepackt bestanden.")
+
+
+# Alle Regeln eines Stylesheets als Text, verschachtelte (@media, @container, @supports, @layer) eingeschlossen.
+REGELN = """(async () => {
+  const flach = (regeln, aus) => { for (const r of regeln) { aus.push(r.cssText); } return aus; };
+  const zaehlen = (regeln) => [...regeln].reduce((n, r) => n + 1 + (r.cssRules ? zaehlen(r.cssRules) : 0), 0);
+  const lesen = (text) => { const b = new CSSStyleSheet(); b.replaceSync(text); return b.cssRules; };
+  const geliefert = await (await fetch(%s, { cache: 'reload' })).text();
+  const a = lesen(%s), b = lesen(geliefert);
+  const ta = flach(a, []), tb = flach(b, []);
+  return JSON.stringify({ oben: [ta.length, tb.length], alle: [zaehlen(a), zaehlen(b)],
+                          gleich: ta.length === tb.length && ta.every((t, i) => t === tb[i]),
+                          erste: ta.findIndex((t, i) => t !== tb[i]), kommentar: geliefert.includes('/*'), laenge: geliefert.length });
+})()"""
+
+
+def statisch_browser(u):
+    """Chromium: Die eigenen CSS-Dateien kommen gepackt und ohne Kommentare – und ergeben dieselben Regeln wie die Quelle."""
+    s = u.seite("matverwaltung", 1280, 900)
+    try:
+        s.oeffnen("/materialablage", warten=1.0)
+        assert s.warte("document.readyState === 'complete'", 15)
+        with u.app.test_request_context():
+            from flask import url_for
+            adressen = [(url_for(endpunkt, filename=name), quelle) for endpunkt, name, quelle in EIGENES_CSS]
+        for adresse, quelle in adressen:
+            text = lies(quelle)
+            z = json.loads(s.js(REGELN % (json.dumps(adresse), json.dumps(text))))
+            assert z["gleich"] and z["oben"][0] == z["oben"][1] > 0 and z["alle"][0] == z["alle"][1], (quelle, z)
+            assert not z["kommentar"] and z["laenge"] < len(text), (quelle, z)
+        # Die Seite selbst hat app.css, material.css und material.js gepackt geladen (übertragen deutlich weniger als
+        # entpackt) – und die Regeln greifen (Kopfleiste rot).
+        lasten = json.loads(s.js("JSON.stringify(performance.getEntriesByType('resource').filter((e) => /\\/static\\/.*\\.(css|js)(\\?|$)/.test(e.name))"
+                                 ".map((e) => [e.name.replace(location.origin, '').split('?')[0], e.encodedBodySize, e.decodedBodySize]))"))
+        gross = {name: (kodiert, entpackt) for name, kodiert, entpackt in lasten if entpackt >= 4096}
+        for name in ("/static/css/app.css", "/static/material/material.css", "/static/material/material.js"):
+            assert name in gross and 0 < gross[name][0] < gross[name][1] * 0.4, (name, gross.get(name))
+        assert all(kodiert < entpackt for kodiert, entpackt in gross.values()), gross
+        assert s.js("getComputedStyle(document.querySelector('header')).backgroundColor") == "rgb(227, 6, 19)"
+        s.sammeln()
+        assert not s.fehler, s.fehler
+    finally:
+        s.schliessen()
+    print("Gepackt und ohne Kommentare im Browser bestanden.")
+
+
+# --- A18 ---------------------------------------------------------------------------------------------------------------
+
+def test_diashow_statisch():
+    js = lies("app/static/js/auth.js")
+    show = js[js.index("/* Slideshow auf der Anmeldeseite"):]
+    assert "const TAKT = 9000;" in show and "takt = setInterval(next, TAKT);" in show
+    assert "if (i >= images.length) { anhalten(); return; }" in show and "clearInterval(takt);" in show
+    assert 'const ruhig = window.matchMedia("(prefers-reduced-motion: reduce)").matches;' in show
+    assert ".slideshow.steht .slide { animation-play-state: paused; }" in lies("app/static/css/app.css")
+    print("Diashow statisch bestanden.")
+
+
+# Vor dem Skript der Seite: Der Takt von 9 s läuft im Test in 700 ms (die Uhr der Seite, nicht ihr Code); dazu, welche
+# Takte laufen und welche Bilder die Diashow nacheinander zeigt.
+UHR = """(() => {
+  const an = window.setInterval, aus = window.clearInterval;
+  window.__takte = new Set(); window.__bilder = [];
+  window.setInterval = (f, ms, ...rest) => { const id = an(f, ms === 9000 ? 700 : ms, ...rest); if (ms === 9000) window.__takte.add(id); return id; };
+  window.clearInterval = (id) => { window.__takte.delete(id); return aus(id); };
+  document.addEventListener('DOMContentLoaded', () => {
+    const box = document.getElementById('slideshow');
+    if (!box) return;
+    new MutationObserver((liste) => liste.forEach((m) => {
+      const bild = m.target.style.backgroundImage;
+      if (m.target.classList.contains('slide') && bild && window.__bilder[window.__bilder.length - 1] !== bild) window.__bilder.push(bild);
+    })).observe(box, { subtree: true, attributes: true, attributeFilter: ['style'] });
+  });
+})()"""
+DIASHOW = """JSON.stringify((() => {
+  const box = document.getElementById('slideshow');
+  const gezeigt = box.querySelector('.slide.show');
+  return { an: box.classList.contains('on'), steht: box.classList.contains('steht'), bilder: window.__bilder.length,
+           verschieden: new Set(window.__bilder).size, takte: window.__takte.size,
+           wandert: gezeigt ? /pan-[ab]/.test(gezeigt.className) : null,
+           zustand: gezeigt ? getComputedStyle(gezeigt).animationPlayState : null,
+           laeuft: document.getAnimations().filter((a) => a instanceof CSSAnimation && a.playState === 'running').length }; })())"""
+
+
+def diashow_browser(u):
+    from test_smoke import H
+    r = u.adm.post("/api/albums", json={"title": "Platzhalter Diashow", "category": "seil"})
+    assert r.status_code == 201, r.get_json()
+    aid = r.json["album"]["id"]
+    r = u.adm.post(f"/api/albums/{aid}/photos", data={"files": [(io.BytesIO(_foto(320 + 20 * i, 240)), f"{i}.jpg") for i in range(3)]},
+                   headers=H, content_type="multipart/form-data")
+    assert r.status_code == 201 and len(r.json["photos"]) == 3, r.get_json()
+    fotos = [p["id"] for p in r.json["photos"]]
+
+    def anmeldeseite(ruhig=False):
+        s = u.seite("mitglied", 1280, 900)
+        s.b.rufen("Network.clearBrowserCookies")                      # die Anmeldeseite sieht nur, wer nicht angemeldet ist
+        s.b.rufen("Page.addScriptToEvaluateOnNewDocument", source=UHR)
+        if ruhig:
+            s.b.rufen("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "reduce"}])
+        s.oeffnen("/login", warten=0.3)
+        assert s.warte("document.getElementById('slideshow') && document.getElementById('slideshow').classList.contains('on')", 15), \
+            "Diashow startet nicht"
+        return s
+
+    def zustand(s):
+        return json.loads(s.js(DIASHOW))
+
+    # Drei Bilder: jedes einmal, dann endet der Takt, und das letzte steht.
+    s = anmeldeseite()
+    try:
+        assert s.warte("window.__bilder.length >= 1 && !!document.querySelector('#slideshow .slide.show')", 10), zustand(s)
+        z = zustand(s)
+        assert z["wandert"] and z["zustand"] == "running" and z["takte"] == 1 and not z["steht"], z
+        assert s.warte("document.getElementById('slideshow').classList.contains('steht')", 15), zustand(s)
+        z = zustand(s)
+        assert z["bilder"] == z["verschieden"] == 3 and z["takte"] == 0, z
+        assert z["zustand"] == "paused" and z["laeuft"] == 0, z
+        # Mehrere Takte später: kein weiteres Bild, nichts bewegt sich.
+        s.b.warten(1.6)
+        assert zustand(s) == z, (zustand(s), z)
+        s.sammeln()
+        assert not s.fehler, s.fehler
+    finally:
+        s.schliessen()
+    # „Bewegung reduzieren“: ein stehendes Bild von Anfang an (vorher blieb die Fläche leer), kein Takt.
+    s = anmeldeseite(ruhig=True)
+    try:
+        assert s.warte("window.__bilder.length >= 1 && !!document.querySelector('#slideshow .slide.show')", 10), zustand(s)
+        s.b.warten(1.6)
+        z = zustand(s)
+        assert z["steht"] and z["bilder"] == 1 and z["takte"] == 0 and z["wandert"] is False and z["laeuft"] == 0, z
+        geladen = s.js("performance.getEntriesByType('resource').filter((e) => e.name.includes('/media/slide/')).length")
+        assert geladen == 1, geladen
+    finally:
+        s.schliessen()
+    # Nur ein Bild: Es steht, nichts bewegt sich.
+    for pid in fotos[1:]:
+        assert u.adm.delete(f"/api/photos/{pid}", headers=H).status_code == 200
+    s = anmeldeseite()
+    try:
+        assert s.warte("window.__bilder.length >= 1 && !!document.querySelector('#slideshow .slide.show')", 10), zustand(s)
+        s.b.warten(1.6)
+        z = zustand(s)
+        assert z["steht"] and z["bilder"] == 1 and z["takte"] == 0 and z["wandert"] is False and z["laeuft"] == 0, z
+    finally:
+        s.schliessen()
+    print("Diashow im Browser bestanden.")
+
+
 def test_browser():
     from einfuehrung_browser import Seite, Umgebung, uebersprungen
     if uebersprungen():
@@ -369,6 +670,8 @@ def test_browser():
         leitstelle_browser(u)
         bilder_browser(u)
         karte_browser(u)
+        statisch_browser(u)
+        diashow_browser(u)
 
 
 if __name__ == "__main__":
@@ -376,5 +679,8 @@ if __name__ == "__main__":
     test_bilder_statisch()
     test_maskottchen_masse()
     test_wiki_schmalere_fassungen()
+    test_css_ohne_kommentare()
+    test_statisch_gepackt()
+    test_diashow_statisch()
     test_browser()
     print("Audit 07.12.2026, Paket rest: alles bestanden.")
