@@ -15365,3 +15365,148 @@ Tests: neu `tests/test_audit0712_rest.py`, `test_audit0712_material.py`, `test_a
 Literale angepasst `test_ladegewicht.py`, `test_geraetetest_teil1.py`, `test_plan_p5b_riegen.py`,
 `test_material_vor_merge_3.py`, `test_plan_p5d_seiten.py`, `test_plan_p4_wiki.py`, `test_wiki_geraetetest.py`,
 `test_module_nach_merge.py`.
+
+## Maßnahmenplan Phase 6: Befunde der Neubewertung vom 07.12.2026
+
+Die Neubewertung nach Phase 5 (Stand e313df3: Audit 15/20, Critique 32/40, dazu ein zweiter Durchgang mit Tastatur und
+Vorlesehilfe) nannte die Befunde C1–C17 und N1 (Audit), F1–F33 (Critique) sowie B1–B18. Gebaut sind sie in sechs Paketen
+– Listen der Materialablage, Prüfung und Prüfdurchgang, Riegenkarten, Editor der Strömipedia, Leseansicht der
+Strömipedia, Kopfleiste mit Startseite, Leitstelle und Ankerplätzen. Entscheidungen des Nutzers vom 07.12.2026: Die
+Bildbeschreibung lässt sich direkt in der Liste „Bilder ohne Beschreibung“ eintragen, „Überschrift 1“ gibt es nur noch
+für die Titelzeile (Audit A13), gelb hinterlegter Text steht im dunklen Rot, die Marke `![Schmuckbild](…)` bleibt, die
+App setzt HSTS selbst (ohne `includeSubDomains`). Nicht gebaut: F21 (Profilbild unter „je Teilnehmende“ – die 200 px
+sind ein Wunsch vom 04.12.2026); F16 (ein Auswahlstil für Umschalter) und F24 (Artikelkopf der Strömipedia am Telefon)
+folgen als eigener Nachtrag. Kein Schema. Neue Schnittstelle: `PUT /api/wiki/pages/<id>/bildbeschreibung`; das Feld
+`titelzeile` von `GET /api/wiki/pages/<id>/verzeichnis` entfällt. Die Riegenkarten stehen in CHANGELOG-Pruefungen.md.
+
+### Materialablage: Listen, Tabellen, Übersicht
+
+- **Tastaturfokus überall sichtbar (C1, B5):** Zehn Bausteine trugen einen eigenen Ring nur in Gelb (1,21 : 1 auf Weiß) –
+  Sortierkopf, „Ja / Nein / nicht zutreffend“ der Prüfung, Prüfsumme, Klappknopf der Übersicht, Dateiwahl
+  (Materialablage, Import der Strömipedia), Personen- und Rollenwahl der Freigaben, Personenwahl im Lehrgang. Jetzt
+  überall der Ring der App (2 px Anthrazit mit gelbem Hof, 7,2 : 1); wo Knöpfe aneinanderstoßen oder eine Liste außen
+  abschneidet, liegt er innen. Ein Test liest alle CSS-Dateien: kein `outline` in Gelb außerhalb dunkler Flächen.
+- **Sortieren per Tastatur (C4):** Nach Enter auf einem Spaltenkopf bleibt der Fokus auf dem Kopf (vorher fiel er auf
+  die Seite, ein zweites Enter zum Umkehren ging nicht); dasselbe für „Sortieren nach“ und den Richtungsknopf über
+  Karten und enger Tabelle. Vorlesehilfen hören „Nach „Inventar-Nr.“ aufsteigend sortiert“.
+- **Artikeltabellen bei 1280 px (F1):** „Zu prüfen“, die Suche und „Als Nächstes zu prüfen“ (Listen mit Spalte „Ablage“)
+  stehen bis 1099 px Inhaltsbreite als enge Tabelle – Seriennummer unter der Inventar-Nr., Hersteller über dem Produkt,
+  nächste Prüfung und Lebensdauer unter dem Status; ebenso in der Übersicht neben „Fälligkeiten je Ordner“. Bild und
+  Produktname stehen nebeneinander (der Name floss vorher um das Bild), „Ablage“ zeigt die letzten zwei Ebenen, der
+  ganze Pfad steht im `title` und in den Karten am Telefon. Gemessen auf DEMO bei 1280 px: „Produkt“ 128 → 276 px,
+  Zeilen 126 → 83 px, acht statt fünf Zeilen im Fenster.
+- **Zahlen in den Statusmarken (B6):** In „Fälligkeiten je Ordner“ bleibt die Zahl beim Überfahren der Zeile weiß
+  (vorher Dunkelrot auf der farbigen Fläche, 1,0 bis 1,5 : 1); unter dem Zeiger ist sie unterstrichen.
+- **Kopfzellen (C12, B12):** Keine Tabelle der Materialablage hat mehr eine leere Kopfzelle („Aktionen“, „optional“,
+  „Reihenfolge“, „Inhalt“ – nur zum Vorlesen); im Jahresbericht ist die Bezeichnung jeder Zahl Kopfzelle ihrer Zeile.
+- **Lebensdauer nach Nutzung (C15):** Die Vorschau je Gliederung zeigt am Tablet hochkant einen Schatten am Rand, solange
+  seitlich Spalten kommen, und ist dann mit der Tastatur erreichbar. „Zu prüfen“ bleibt mit vergrößerten Textabständen
+  (WCAG 1.4.12) ohne waagerechten Bildlauf.
+- **Übersicht (F17):** Kacheln am Rechner und Liste am Telefon in einer Reihenfolge – überfällig, gesperrt, Lebensdauer
+  erreicht, neu, bald fällig, einsatzbereit, zuletzt „Artikel im Bestand“.
+- **Suche (F29):** „Kein Artikel in deinem Bereich gefunden.“ nennt den nächsten Schritt (Nummer prüfen, ein Teil genügt).
+- **Satz und Umbruch (B13, B16):** „Sortieren nach“ zeigt bei 360 px „Inventar-Nr.“ ganz; Namen in der Spalte „Person“
+  brechen nicht mehr mitten im Wort; „Formular: …“ vor einer Prüfung und „Geprüft wird nach …“ am Produkt stehen
+  höchstens rund 70 Zeichen breit.
+
+### Materialablage: Prüfung, Prüfdurchgang, Artikelseite
+
+- **Prüfdurchgang am Telefon (F5):** Im schmalen Inhalt stehen Ordner, „eröffnet …“ und der Balken zugeklappt in der
+  Zeile „Angaben zum Durchgang“ (zugeklappt mit „n von m fertig“), die Filter in einer Zeile, die seitlich rollt. Die
+  erste Artikelkarte beginnt bei 360 × 780 px bei y = 569 statt 684 px und steht ganz im ersten Bild.
+- **„Ausnehmen“ (F26):** Steht es allein in der Zeile (wer verwaltet, aber nicht prüft), ist es ein grauer Knopf –
+  neben „Prüfen“ bleibt es der Textknopf.
+- **Artikelseite (N1, F19/B13):** „ansehen · Reservierung aufheben“ bricht nur als Ganzes um – am Telefon traf ein
+  Tipp auf „ansehen“ sonst „Reservierung aufheben“. Ein Trennpunkt steht nicht mehr am Zeilenanfang („· Art.-Nr. …“,
+  „· Seriennummer …“): Nach einem Umbruch entfällt er.
+- **Prüfung (F9, F33, F18, B-N1):** Die eingeklappte Leiste nennt den Speicherstand („Wird gespeichert …“,
+  „Gespeichert 14:41“, „Noch nicht gespeichert“); er zählt jetzt auch Befund, Foto und Unterschrift der Prüfpunkte.
+  „Festschreiben“ ist auch mit Ergebnis ausgegraut, solange ein Pflichtpunkt ohne Befund oder ein Mangel ohne Foto
+  oder Bemerkung ist – ein Klick nennt weiter die Punkte und führt zum ersten. „☰“ steht auf Seiten ohne Nummernsuche
+  nicht mehr allein in einer Zeile: Der Pfad bzw. „← zurück“ steht daneben. Fotos an Prüfpunkten tragen den
+  Alternativtext „Foto zum Mangel: …“.
+- **Kleinigkeiten (F14, F22, B8):** „Produkt aus dem Katalog (Pflicht)“ in „Artikel anlegen“; „Nutzung: ohne
+  Benutzung“ im Feld „Lebensdauer“; der Platzhalter „–“ leerer Lesefelder in „Artikel bearbeiten“ mit 6,52 : 1.
+
+### Strömipedia: Editor, Bilderliste, Überschriften
+
+- **Mit der Tastatur aus dem Editor (B1):** Esc im Text setzt den Fokus auf „Lesen“ (neue Seite: „Anlegen“), von dort
+  geht es mit Tab weiter – vorher blieb der Fokus in der Schreibfläche gefangen (WCAG 2.1.2). Steht noch die
+  Formatleiste oder ein Blockmenü am Text, schließt das erste Esc nur das. Tab rückt in Listen weiter ein. Der Weg steht
+  im Menü „Mehr“ des Editors („Text verlassen, weiter mit Tab – Esc“), für Vorleseprogramme an der Schreibfläche und in
+  `docs/Editor - Bedienung und Kuerzel.md`.
+- **Fokus beim Umschalten (B15):** Nach „Bearbeiten“ und nach „Lesen“ per Tastatur steht der Fokus auf dem gedrückten
+  Umschalter statt auf `body`.
+- **Rückfragen des Editors (F11):** „Neue Seite verwerfen?“ und die Rückfragen nach Konflikt bzw. entzogenem Recht sind
+  Dialoge der Anwendung („Weiter bearbeiten“ / „Verwerfen“ bzw. „Verlassen“) statt `window.confirm` – auch bei „Zurück“.
+- **„Angaben zur Seite“ im Editor (B11, C15):** am Finger 44 × 44 px (vorher 44 × 28), mit der Maus wieder ein Kreis.
+- **Bildbeschreibung direkt in der Liste (Zusatz 1):** An jeder Kachel von „Bilder ohne Beschreibung“ stehen das Feld
+  „Beschreibung“, das Häkchen „Schmuckbild – ohne Beschreibung“ und „Speichern“. `PUT
+  /api/wiki/pages/<id>/bildbeschreibung` (`{nr, base_version, text | schmuck, sitzung}`) ändert nur den Alternativtext
+  des n-ten Bildes: Rechte wie Bearbeiten, nur bei unveränderter Fassung (409 – die Liste lädt neu), nicht solange
+  jemand die Seite bearbeitet (423 mit Namen), kein Dateiname; Eintrag im Verlauf (eine Fassung je Seite und Aufruf der
+  Liste), keine Benachrichtigung. Kein Schema.
+- **Eine `h1` je Seite (Zusatz 2, Audit A13):** „Überschrift 1“ steht in „Umwandeln in …“ und im „/“-Menü nur noch in
+  der Titelzeile. Leseansicht, Lesemodus und das Verzeichnis einer Seite ohne Text nehmen die erste Überschrift 1, die
+  dem Titel gleicht, heraus – auch wenn ein Block über ihr steht – und geben jede weitere als `h2` aus
+  (`MD.titelzeileHeraus`); der gespeicherte Text und die Anker bleiben. Das Feld `titelzeile` von
+  `GET /api/wiki/pages/<id>/verzeichnis` entfällt.
+
+### Strömipedia: Leseansicht, Suche, Menüs
+
+- **Rot auf Grau (C5, B8):** Die Suchvorschläge über dem Seitenbaum und der gerade gelesene Abschnitt im
+  Inhaltsverzeichnis als Schublade („Inhalt“) stehen auf der grauen Fläche im dunklen Rot (`--rot-auf-flaeche`,
+  6,47 : 1 statt 4,40 : 1) – mit Stufe und im Lesemodus.
+- **Offene Seite im Seitenbaum (C6):** Die Zeile trägt `aria-current="page"` (vorher nur Kante und Fettschrift), in
+  der Strömipedia und im Lesemodus.
+- **Menü „Mehr“ in Gruppen (F7):** verfolgen · ausgeben · Seite, getrennt durch Strich und Abstand; „In den
+  Papierkorb“ steht abgesetzt am Ende – auch im „⋯“ der Baumzeile. Am Telefon bildet, was aus der Leiste ins Menü
+  ausweicht, die erste Gruppe. Gruppen ohne Einträge fallen samt Strich weg.
+- **Gelb hinterlegter Text (Zusatz 3):** `{{gelb:…}}` schreibt das dunkle Rot auf Gelb (5,94 : 1 statt 4,04 : 1) – in
+  Leseansicht, Lesemodus und Editor.
+- **Suchvorschläge sagen sich an (C10):** Hinter der Liste steht eine Zeile nur für Vorlesehilfen (`role="status"`):
+  „n Vorschläge“, „1 Vorschlag“, „Keine Treffer“; das Feld nennt seine Liste (`aria-controls`).
+- **Lesemodus, Hinweis (F23):** „Du siehst die Seiten der Strömipedia, die für alle Angemeldeten freigegeben sind. …“
+  steht nur noch auf der Übersicht; am Artikel trägt den Satz ein Info-„i“ hinter „Stand …“ – der Titel beginnt am
+  Telefon 77 px höher.
+- **Callout-Farben (C16):** Die acht Flächenfarben stehen nur noch im Stylesheet (`--co-<name>-fl`); `markdown.js`
+  verweist darauf.
+- **`public.html` entfernt (C17):** Die seit dem 01.11.2026 nicht mehr gezeichnete Vorlage ist weg, mit ihr
+  `body.public` in `app.css` und die Zweige ohne `common.js` in `public.js` und `markdown.js`. `/oeffentlich/…` leitet
+  weiter wie bisher.
+
+### Kopfleiste, Startseite, Leitstelle, Ankerplätze, Auslieferung
+
+- **Aktive Seite (C6):** Der aktive Punkt der Hauptnavigation und der markierte Reiter der Materialablage tragen
+  `aria-current="page"`.
+- **Leiste der Ankerplätze (B2):** Zugeklappt ist sie `inert`, `aria-hidden` und unsichtbar – kein Tab-Stopp mehr auf
+  ihrem unsichtbaren „Schließen“, der Kartenrahmen rollt nicht mehr zur Seite. Marken, die die offene Leiste verdeckt,
+  sind nicht mehr fokussierbar.
+- **Filter neben der Leiste (F8):** Am Fold und am Tablet hochkant behalten die Filter ihre Breite in einer Zeile, die
+  rollt (44 statt 85 px hoch); „Alben“ ragt nicht mehr unter die Leiste.
+- **Startseite (F6, F27):** „Zuletzt besucht“ und „Neu und geändert“ am Telefon zweizeilig (Titel, darunter Modul und
+  Zeit); die Module stehen in der Reihenfolge der Kopfleiste und tragen eine Kante.
+- **Großansicht der Ankerplätze (C9):** heißt wie ihr Bild; nach dem Schließen steht der Fokus auf dem Vorschaubild.
+- **Kopfleiste (C11):** Überfahrene und geöffnete Punkte dunkler statt heller (Weiß 7,4 : 1); Hinweisseite ohne Netz
+  und überfahrene Klappzeilen mit vollem Kontrast.
+- **Leitstelle (F12, F13, F28, F31, C12):** durchgehend „Konto“ statt „Nutzer“; die Stufe heißt „kein Zugriff“ statt
+  „–“; „Inhalte“ ist eine Zahl mit Aufzählung im Tooltip, „Bearbeiten“ und „Mehr“ stehen nebeneinander; die Spalte der
+  Aktionen hat einen Namen. Anmeldung: `aria-invalid` an beiden Feldern nach einem Fehlversuch.
+- **Menüs (F10):** Einträge aller Seitenmenüs in Anthrazit wie die Menüs der Kopfleiste.
+- **Mausziele (B10), Fuß (C13), Info (B17), Taste „/“ (F25):** Kästchenzeilen und Textknöpfe mindestens 24 px; der
+  Seitenfuß steht ab 1024 px von Anfang an unten (kein Sprung beim Laden); eine Info öffnet nach oben, wenn unten der
+  Platz fehlt; das Suchfeld nennt die Taste „/“ im Tooltip.
+- **HSTS:** Die App setzt `Strict-Transport-Security: max-age=31536000` auf Antworten zu HTTPS-Anfragen selbst (ohne
+  `includeSubDomains`, ohne `preload`); am Proxy ist dafür nichts mehr einzustellen.
+
+### Tests
+
+Neu `tests/test_plan_p6_tabellen.py`, `test_plan_p6_pruefung.py`, `test_plan_p6_riegen.py`, `test_plan_p6_editor.py`,
+`test_plan_p6_lesen.py`, `test_plan_p6_navi.py`. An geänderte Oberflächen und Literale angepasst
+`test_audit0712_rest.py`, `test_dev_kopf.py`, `test_material_beschreibung.py`, `test_material_plan_p2.py`,
+`test_material_uiux_u2.py`, `test_material_vor_merge_3.py`, `test_module_anleitung.py`, `test_module_info_i.py`,
+`test_module_nach_merge.py`, `test_module_pwa_kontakt.py`, `test_module_startseite.py`, `test_module_uiux_u1b.py`,
+`test_module_uiux_u3.py`, `test_plan_p3_profilmenue.py`, `test_plan_p4_wiki.py`, `test_plan_p5b_riegen.py`,
+`test_plan_p5c_material.py`, `test_plan_p5c_navi.py`, `test_plan_p5c_riegen.py`, `test_plan_p5d_navi.py`,
+`test_plan_p5d_wiki.py`, `test_pruefungen_matrix.py`, `test_start_browser.py`, `test_wiki_baum_kompakt.py`,
+`test_wiki_lesemodus.py`, `test_wiki_suchzeile.py`, `test_wiki_trefferseite.py`.

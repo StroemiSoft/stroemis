@@ -967,3 +967,34 @@ Siehe CHANGELOG-Material.md, „Klartext, Begriffe und Kleinigkeiten: Maßnahmen
   `.bew-matrix .zelle { position: relative; }`); der Rollrahmen schneidet wieder ab.
 - Test: `tests/test_plan_p5d_navi.py` (390 und 360 px, Nachprüfung in der letzten Spalte: Seite so breit wie das
   Fenster, Langform bleibt im Text).
+
+## Nachtrag (07.12.2026): Matrix, Listenzelle, Dialoge, Lehrgangskarten (Maßnahmenplan Phase 6)
+
+Befunde C3 = B4, F2, F3, F4 (P2) und F15, F20, F30, F32, C12, F29, C9, B8, B13 der Neubewertung vom 07.12.2026. Nur
+Oberfläche (`pruefungen.js`, `pruefungen.css`, `pruefungen.html`); kein Schema. Nicht gebaut: F21 (Profilbild unter „je
+Teilnehmende“ – die 200 px sind ein Wunsch vom 04.12.2026).
+
+- **Matrix (F2):** Dichte Zellen (Zeichen und Ergebniswort), sobald die Leistungsspalten in voller Form nicht alle in
+  den Rahmen passen – gemessen beim Zeichnen und bei neuer Fenstergröße statt fest bis 900 px Inhaltsbreite. Bei 1024,
+  1280 und 1920 px stehen alle fünf Leistungen im Bild (vorher zwei, drei, vier); den Platz, der bleibt, bekommen die
+  Leistungsspalten.
+- **Tastatur in der Matrix (C3/B4):** Eine fokussierte Zelle steht neben der klebenden Namensspalte, nie darunter
+  (`scroll-padding-left` in Breite der Spalte; angeschnittene Zellen holt der Tastaturfokus ganz ins Bild). Vorher
+  lagen 277 von 277 px verdeckt.
+- **„je Leistung“, „je Teilnehmende“ (F3):** Ab 700 px Inhaltsbreite steht die Zelle einzeilig neben dem Namen –
+  Zeile 60 statt 153 px, bei 1280 × 900 sechs statt zwei Personen im ersten Bild.
+- **Nebenzeile der Zelle (F4, B13):** „wer · wann · Zeit“ in 14 px; am Telefon nur Tag mit Uhrzeit und darunter die
+  Zeit. Kein Trennpunkt mehr am Zeilenanfang (auch im Stempel der Voraussetzungen in den Karten).
+- **Dialoge (F15):** Die Knopfzeile klebt auch mit der Maus am unteren Rand; im Bewertungsdialog bleibt „Schließen“
+  sichtbar, auch über drei Versuchen mit Medien. Der Bewertungsdialog hat am Rechner nur noch einen Rollbalken (die
+  unsichtbaren Texte für Vorlesehilfen hingen am Dialog statt am rollenden Inhalt).
+- **Lehrgangsliste am Telefon (F20):** Karten ohne Feld-Etiketten – Titel mit „Mehr“ daneben, Nummer und Ort,
+  Datum · Status · „n Teilnehmende“ in einer Zeile, Fortschritt mit Balken; 163–233 statt 301–344 px je Karte.
+- **Kleinigkeiten:** „Titel / Lehrgangsbezeichnung (Pflicht)“ (C12); der Leerzustand der Lehrgangssuche nennt den
+  nächsten Schritt und hat „Suche leeren“ (F29); im Kopf je Person (Mängel, Druck) stehen Name und Gliederung auf einer
+  Linie (F30); „zurückgenommen“ statt „zurück“ unter dem leeren Kasten (F32); die Großansicht hat einen Namen (C9);
+  Platzhalter des Beschreibungsfelds in Grau mit 5,2 : 1 (B8); „je Teilnehmende“ einzeilig, die Auswahl „Teilnehmende“
+  passt am Telefon in ihr Feld, „Prüfungsleistungs-kataloge“ trennt an der Wortfuge, der Name ragt nicht mehr aus der
+  klebenden Spalte (B13).
+- Test: `tests/test_plan_p6_riegen.py`.
+Siehe CHANGELOG-Material.md, „Maßnahmenplan Phase 6: Befunde der Neubewertung vom 07.12.2026“.
