@@ -2802,6 +2802,9 @@ table.list.mat-artikel tr.mat-zweig-mehr > td { padding: 10px 8px 14px; }
 /* F33: Prüfdurchgang – „Prüfen“ vorn, „Ausnehmen“ als Textknopf; in der Tabelle darunter, in der Karte daneben, dort
    füllt „Prüfen“ die Zeile. */
 .mat-runde .tabelle-aktionen .mat-dg-ausnehmen { display: block; margin: 6px 0 0; }
+/* Phase 6, F26: Steht „Ausnehmen“ allein, ist es ein grauer Knopf – breiter als der Textknopf. Damit der Kopf
+   „Inventar-Nr.“ dabei nicht am Strich umbricht (bei 1280 px stand er sonst zweizeilig), bleibt er in einer Zeile. */
+table.list.mat-runde thead th:first-child { white-space: nowrap; }
 @container mat-seite (max-width: 600px) {
   table.list.mat-karten.mat-runde td.tabelle-aktionen:has(.mat-dg-pruefen) { flex: 1 1 100%; display: flex; align-items: center; }
   table.list.mat-karten.mat-runde td.tabelle-aktionen .mat-dg-pruefen { flex: 1 1 auto; justify-content: center; }
