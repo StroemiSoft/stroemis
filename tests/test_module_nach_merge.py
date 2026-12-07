@@ -197,7 +197,6 @@ def test_sprunglink_und_begriffe():
             assert re.search(r"<body[^>]*>\s*(?:\{#.*?#\}\s*)?<a class=\"sprunglink\" href=\"#inhalt\">Zum Inhalt</a>", body), pfad
             assert '<span id="inhalt" class="sprungziel" tabindex="-1"></span>' in text, pfad
             assert body.index('id="inhalt"') > body.index("</header>"), pfad
-        assert '<a class="sprunglink" href="#inhalt">Zum Inhalt</a>' in lies("app/templates/public.html")
         # Reset-Mail: Meldung ohne Mailserver in Alltagssprache; im Menü mit Rückfrage.
         uid = [u for u in t.adm.get("/api/admin/users").json["users"] if u["email"] == "mitglied@example.org"][0]["id"]
         r = t.adm.post(f"/api/admin/users/{uid}/reset-mail", json={}, headers=H)

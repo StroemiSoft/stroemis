@@ -4,7 +4,8 @@ python tests/test_wiki_suchzeile.py  oder  pytest tests/test_wiki_suchzeile.py
   1. Aufbau: oben im Inhalt eine Zeile mit „☰“ (sichtbar nur das Zeichen, Name „Seiten“, aria-controls/expanded) und dem
      Feld „Artikel suchen“; die Treffer als Liste darunter. Der Knopf „☰ Seiten“ und das „☰“ der Artikel-Leiste der
      Leseansicht entfallen; im Editor bleibt sein „☰“. Seit dem 02.11.2026 (planung/wiki-suchzeile/auftrag_lesemodus.md,
-     Nutzer: „ja“) dieselbe Zeile im Lesemodus und in public.html (derselbe Leser public.js) statt „☰ Seiten“.
+     Nutzer: „ja“) dieselbe Zeile im Lesemodus (Leser public.js) statt „☰ Seiten“; die Vorlage public.html der früheren
+     öffentlichen Ansicht ist seit Plan Phase 6 (C17) entfernt.
   2. Regeln: nur unter 1024 px und nicht im Editor; klebend unter der Kopfleiste, die Artikel-Leiste direkt darunter
      (gemessene Höhe), Sprungziele unter beiden; in der Schublade kein zweites Suchfeld; 44 px am Finger nur unter
      (pointer: coarse); wenig Höhe wie in der Materialablage; Druck ohne Zeile.
@@ -14,7 +15,7 @@ python tests/test_wiki_suchzeile.py  oder  pytest tests/test_wiki_suchzeile.py
      Suchbegriff der Startseite (?suche=) zeigt sie direkt – in beiden Lesern (tests/test_wiki_trefferseite.py).
   4. Schnittstellen /api/wiki/search und /api/public/search wie bisher (dazu seit dem 04.12.2026 gesamt, mehr und
      alle=1); /stroemipedia liefert die Zeile für Mitglied, Redakteur und Lesemodus; die frühere öffentliche Ansicht
-     leitet weiter, ihre Vorlage hat die Zeile ebenfalls.
+     leitet weiter.
 Statisch über die Quelltexte plus Schnittstelle; Verhalten und Maße im Browser gemessen (planung/wiki-suchzeile/bericht.md).
 Alle Inhalte sind Platzhalter."""
 import os
@@ -70,11 +71,12 @@ def test_aufbau():
 
 
 def test_aufbau_lesemodus_und_oeffentlich():
-    """Lesemodus (wiki_lesemodus.html) und frühere öffentliche Ansicht (public.html): dieselbe Zeile, Zeichen für Zeichen
-    wie in wiki.html; „☰ Seiten“ ist weg, das Feld über dem Baum bleibt (ab 1024 px)."""
+    """Lesemodus (wiki_lesemodus.html): dieselbe Zeile, Zeichen für Zeichen wie in wiki.html; „☰ Seiten“ ist weg, das Feld
+    über dem Baum bleibt (ab 1024 px). Die Vorlage der früheren öffentlichen Ansicht (public.html) gibt es nicht mehr."""
     intern = abschnitt(lies("app/templates/wiki.html"), '<div class="wiki-suchzeile" id="wiki-suchzeile" role="search">',
                        "\n    </div>")
-    for vorlage in ("app/templates/wiki_lesemodus.html", "app/templates/public.html"):
+    assert not os.path.exists(os.path.join(WURZEL, "app/templates/public.html"))
+    for vorlage in ("app/templates/wiki_lesemodus.html",):
         html = lies(vorlage)
         main = abschnitt(html, '<main class="wiki-main" id="wiki-main">', "</main>")
         zeile = abschnitt(main, '<div class="wiki-suchzeile" id="wiki-suchzeile" role="search">', "\n    </div>")
@@ -164,12 +166,11 @@ def test_suchlogik():
     assert "/search?q=" not in md
     assert 'oeffnen: (href) => { side.classList.remove("open"); navigate(slugAus(href)); },' in js
     assert "oeffnen: (href) => navigate(href.slice(prefix.length))," in pub
-    assert "fehler: (text) => { if (window.S && S.toast) S.toast(text, true); }," in pub
-    # public.js: Ein Schritt im Verlauf auf eine andere Seite schließt die Liste; ohne common.js (public.html) folgt
-    # aria-expanded des „☰“ der Schublade über einen eigenen Beobachter.
+    assert "fehler: (text) => S.toast(text, true)," in pub
+    # public.js: Ein Schritt im Verlauf auf eine andere Seite schließt die Liste. Den Zweig ohne common.js (public.html,
+    # eigener Beobachter für aria-expanded des „☰“) gibt es seit Plan Phase 6 (C17) nicht mehr.
     assert 'window.addEventListener("popstate", () => {\n    if (zeilenSuche) zeilenSuche.schliessen();\n    ansichtAusAdresse();' in pub
-    assert ('new MutationObserver(() => $("#wiki-menu").setAttribute("aria-expanded", String(side.classList.contains("open"))))'
-            in pub)
+    assert "MutationObserver" not in pub and "window.S" not in pub and 'S.schubladeZustand(side, "#wiki-menu");' in pub
     # Ab 2 Zeichen, 250 ms; „Keine Treffer.“; Titel und Ausschnitt mit esc.
     assert "if (q.length < 2) { leeren(); return; }" in such
     assert "lauf = setTimeout(() => suchen(q).catch((e) => fehler(e.message)), 250);" in such
@@ -191,9 +192,9 @@ def test_suchlogik():
     assert 'e.key === "Escape" && zeile && offen()' in such
     assert 'document.addEventListener("pointerdown", (e) => {' in such
     assert 'zeile.addEventListener("focusout", (e) => {' in such
-    # Zurück schließt die Liste, wo common.js geladen ist (Strömipedia, Lesemodus; public.html lädt es nicht).
-    assert ('if (window.S && S.klassenVerlauf) {\n        S.klassenVerlauf(zeile, "treffer-auf", () => zeigen(false), '
-            '() => zeile.getClientRects().length > 0);') in such
+    # Zurück schließt die Liste (common.js laden alle Seiten mit markdown.js – Strömipedia, Lesemodus, Riegenkarten).
+    assert ('      S.klassenVerlauf(zeile, "treffer-auf", () => zeigen(false), '
+            '() => zeile.getClientRects().length > 0);') in such and "window.S" not in md
     # Höhe der Liste bis zur Unterkante des sichtbaren Bereichs (auch mit Tastatur).
     assert 'zeile.style.setProperty("--treffer-hoehe", Math.max(120, Math.floor(unten - zeile.getBoundingClientRect().bottom - 8)) + "px");' in such
     # Höhe der Zeile für die Artikel-Leiste, gemessen (Drehen, Schriftgröße).
@@ -256,16 +257,11 @@ def test_schnittstelle_und_seiten():
         treffer = leser.get("/api/public/search?q=SUCHMARKE").json["results"]
         assert [t["title"] for t in treffer] == ["Platzhalter Alpha"] and treffer[0]["slug"] == alpha["slug"]
         assert [t["title"] for t in leser.get("/api/public/search?q=Platzhalter").json["results"]] == ["Platzhalter Alpha"]
-        # Frühere öffentliche Ansicht: ohne Anmeldung zur Anmeldung, mit dem Lesemodus-Konto in die Strömipedia; die
-        # Vorlage public.html (nicht mehr gezeichnet) hat dieselbe Zeile, gerendert wie früher.
+        # Frühere öffentliche Ansicht: ohne Anmeldung zur Anmeldung, mit dem Lesemodus-Konto in die Strömipedia.
         anon = app.test_client()
         r = anon.get("/oeffentlich/")
         assert r.status_code == 302 and r.headers["Location"].startswith("/login"), r.headers
         assert leser.get(f"/oeffentlich/{alpha['slug']}").headers["Location"] == f"/stroemipedia/{alpha['slug']}"
-        from flask import render_template
-        with app.test_request_context("/oeffentlich/"):
-            html = render_template("public.html", slug="")
-        assert 'id="wiki-suchzeile"' in html and 'placeholder="Artikel suchen"' in html and "☰</span> Seiten" not in html
     print("Schnittstelle und Seiten bestanden.")
 
 

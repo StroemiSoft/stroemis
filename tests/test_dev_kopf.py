@@ -4,7 +4,7 @@ python tests/test_dev_kopf.py  oder  pytest tests/test_dev_kopf.py
 Auf dev.strömis.de (STROEMIS_NAME endet auf „-dev“, module.dev_umgebung) steht neben dem Zeichen „Entwicklungsserver“
 statt „Strömungsrettung“ und darunter „dev.strömis.de“; das Maskottchen trägt einen Leitkegel als Hut
 (maskottchen-dev.webp aus scripts/maskottchen_dev.py). Gilt in der Kopfleiste nach der Anmeldung, auf der Anmeldeseite,
-in der öffentlichen Strömipedia (Vorlage) und auf der Hinweisseite ohne Netz. In der Produktion bleibt alles, wie es war.
+und auf der Hinweisseite ohne Netz (die Vorlage der öffentlichen Strömipedia ist seit Plan Phase 6 entfernt). In der Produktion bleibt alles, wie es war.
 Keine Mails."""
 import base64
 import os
@@ -55,10 +55,9 @@ def test_produktion_unveraendert():
 
 
 def test_vorlagen_und_bild():
-    # Öffentliche Strömipedia (Vorlage; /oeffentlich/ leitet heute zur Anmeldung).
-    oeff = lies("app/templates/public.html")
-    assert ("{% if dev_umgebung %}Entwicklungsserver<small>dev.strömis.de · öffentliche Strömipedia</small>"
-            "{% else %}Strömungsrettung<small>strömis.de · öffentliche Strömipedia</small>{% endif %}") in oeff
+    # Die Vorlage der öffentlichen Strömipedia (public.html) gibt es seit Plan Phase 6 (C17) nicht mehr – /oeffentlich/
+    # leitet zur Anmeldung.
+    assert not os.path.exists(os.path.join(WURZEL, "app/templates/public.html"))
     # Das Bild: höher als das Maskottchen (Kegel obendrauf), Figur im selben Maßstab, oben orange.
     from PIL import Image
     dev = Image.open(os.path.join(WURZEL, "app/static/img/maskottchen-dev.webp")).convert("RGBA")

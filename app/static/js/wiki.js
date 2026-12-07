@@ -286,10 +286,12 @@
       // der Klappknopf sagt zudem, ob die Unterseiten offen sind. Ohne Unterseiten ist er unsichtbar und nicht erreichbar.
       const tg = sub ? `aria-label="${esc(p.title)} ${collapsed ? "aufklappen" : "zuklappen"}" aria-expanded="${!collapsed}"`
         : 'aria-hidden="true" tabindex="-1"';
+      // Die offene Seite trägt neben der Klasse aria-current="page" – Kante und Fettschrift sagt keine Vorlesehilfe an
+      // (Neubewertung vom 07.12.2026, C6; wie Brotkrumen und Ordnerbaum der Materialablage).
       return `<li class="${sub ? "" : "leaf"}${collapsed ? " collapsed" : ""}" data-id="${p.id}" data-slug="${esc(p.slug)}">
         <div class="row"${p.can_delete ? ' draggable="true"' : ""}>
           <button class="tg" type="button" ${tg}>${sub ? KLAPPZEICHEN : ""}</button>
-          <a href="/stroemipedia/${esc(p.slug)}" title="${esc(p.title)}${entwurf ? " – Entwurf" : ""}" class="${state.current && state.current.id === p.id ? "active" : ""}">${p.icon ? `<span class="tree-icon" aria-hidden="true">${esc(p.icon)}</span>` : ""}<span class="baum-titel${entwurf ? " entwurf" : ""}">${esc(p.title)}${entwurf ? '<span class="nur-vorlesen"> (Entwurf)</span>' : ""}${p.is_public ? ` <span class="pub" title="für alle Angemeldeten freigegeben">${GLOBUS}<span class="nur-vorlesen"> (für alle Angemeldeten freigegeben)</span></span>` : ""}${ueber ? ` <span class="pub geerbt" title="über „${esc(ueber.title)}“ für alle Angemeldeten freigegeben">${GLOBUS}<span class="nur-vorlesen"> (über „${esc(ueber.title)}“ freigegeben)</span></span>` : ""}${p.favorite ? ' <span class="fav" title="auf der Merkliste">★</span>' : ""}</span></a>
+          <a href="/stroemipedia/${esc(p.slug)}" title="${esc(p.title)}${entwurf ? " – Entwurf" : ""}" class="${state.current && state.current.id === p.id ? "active" : ""}"${state.current && state.current.id === p.id ? ' aria-current="page"' : ""}>${p.icon ? `<span class="tree-icon" aria-hidden="true">${esc(p.icon)}</span>` : ""}<span class="baum-titel${entwurf ? " entwurf" : ""}">${esc(p.title)}${entwurf ? '<span class="nur-vorlesen"> (Entwurf)</span>' : ""}${p.is_public ? ` <span class="pub" title="für alle Angemeldeten freigegeben">${GLOBUS}<span class="nur-vorlesen"> (für alle Angemeldeten freigegeben)</span></span>` : ""}${ueber ? ` <span class="pub geerbt" title="über „${esc(ueber.title)}“ für alle Angemeldeten freigegeben">${GLOBUS}<span class="nur-vorlesen"> (über „${esc(ueber.title)}“ freigegeben)</span></span>` : ""}${p.favorite ? ' <span class="fav" title="auf der Merkliste">★</span>' : ""}</span></a>
           ${p.can_create ? `<button class="row-add" type="button" title="Unterseite anlegen" aria-label="Unterseite zu ${esc(p.title)} anlegen">+</button>` : ""}
           <button class="row-menu" type="button" title="Mehr" aria-haspopup="menu" aria-label="Weitere Aktionen zu ${esc(p.title)}">⋯</button>
         </div>${sub}</li>`;
@@ -335,6 +337,9 @@
      drei Knöpfe brach die Zeile am Telefon und in der 260 px schmalen Seitenleiste des Tablets um (Auftrag „letzte offene
      Punkte“, 27.10.2026). */
   const darfImportieren = () => S.stufe("wiki") >= S.STUFE.verwaltung;
+  /* Einträge eines schwebenden Menüs in Gruppen: zwischen zwei Gruppen ein Strich mit Abstand (hr.menue-trenner wie in
+     S.menue, app.css). Eine Gruppe, in der für dieses Konto nichts steht, fällt samt ihrem Strich weg. */
+  const menueGruppen = (gruppen) => gruppen.map((g) => g.trim()).filter(Boolean).join('<hr class="menue-trenner">');
   function baumMenu(anchor) {
     const box = document.createElement("div");
     box.className = "tree-menu";
@@ -364,14 +369,15 @@
     if (!page) return;
     const box = document.createElement("div");
     box.className = "tree-menu";
-    box.innerHTML = `
+    // Der Papierkorb steht abgesetzt am Ende – wie im Menü „Mehr“ des Seitenkopfs (F7).
+    box.innerHTML = menueGruppen([`
       ${page.can_create ? '<button type="button" data-a="child">Unterseite anlegen</button>' : ""}
       <button type="button" data-a="fav">${page.favorite ? "Von der Merkliste nehmen" : "Zur Merkliste"}</button>
       ${page.can_edit ? '<button type="button" data-a="icon">Symbol ändern</button>' : ""}
       ${page.can_delete ? '<button type="button" data-a="move">Verschieben</button>' : ""}
       ${darfDuplizieren(page) ? '<button type="button" data-a="dup">Duplizieren</button>' : ""}
-      <button type="button" data-a="export">Als Markdown herunterladen</button>
-      ${page.can_delete ? '<button type="button" data-a="del" class="danger">In den Papierkorb</button>' : ""}`;
+      <button type="button" data-a="export">Als Markdown herunterladen</button>`, `
+      ${page.can_delete ? '<button type="button" data-a="del" class="danger">In den Papierkorb</button>' : ""}`]);
     // Verhalten wie jedes Menü (common.js: Esc, Pfeiltasten, daneben tippen, Fokus zurück auf „⋯“).
     const close = S.menueSchwebend(anchor, box);
     box.addEventListener("click", async (e) => {
@@ -1742,20 +1748,22 @@
     const teilenImMenue = (p.can_share || p.can_publish) && !(teilenKnopf && teilenKnopf.offsetWidth);
     const box = document.createElement("div");
     box.className = "tree-menu";
-    box.innerHTML = `
+    // In Gruppen (Neubewertung vom 07.12.2026, F7 – vorher bis zu 13 gleiche Einträge untereinander): was aus der Leiste
+    // hierher ausweicht · verfolgen · ausgeben · die Seite selbst · abgesetzt am Ende der Papierkorb.
+    box.innerHTML = menueGruppen([`
       ${teilenImMenue ? '<button type="button" data-a="share">Teilen</button>' : ""}
-      ${tocMenueEintrag()}
+      ${tocMenueEintrag()}`, `
       <button type="button" data-a="history">Verlauf</button>
       <button type="button" data-a="fav">${p.favorite ? "Von der Merkliste nehmen" : "Zur Merkliste"}</button>
-      <button type="button" data-a="watch">${p.watch ? "Nicht mehr beobachten" : "Bei Änderungen benachrichtigen"}</button>
+      <button type="button" data-a="watch">${p.watch ? "Nicht mehr beobachten" : "Bei Änderungen benachrichtigen"}</button>`, `
       <button type="button" data-a="export">Als Markdown herunterladen</button>
       <button type="button" data-a="exportzip">Abschnitt als ZIP herunterladen</button>
-      <button type="button" data-a="print">Drucken / als PDF sichern</button>
+      <button type="button" data-a="print">Drucken / als PDF sichern</button>`, `
       ${p.can_edit ? `<button type="button" data-a="icon">Symbol ändern</button>` : ""}
       ${p.can_edit ? `<button type="button" data-a="template">${p.is_template ? "Nicht mehr als Vorlage" : "Als Vorlage anbieten"}</button>` : ""}
       ${p.can_delete && state.byId.has(p.id) ? '<button type="button" data-a="move">Verschieben</button>' : ""}
-      ${p.can_duplicate ? '<button type="button" data-a="dup">Duplizieren</button>' : ""}
-      ${p.can_delete ? '<button type="button" data-a="del" class="danger">In den Papierkorb</button>' : ""}`;
+      ${p.can_duplicate ? '<button type="button" data-a="dup">Duplizieren</button>' : ""}`, `
+      ${p.can_delete ? '<button type="button" data-a="del" class="danger">In den Papierkorb</button>' : ""}`]);
     // Verhalten wie jedes Menü (common.js: Esc, Pfeiltasten, daneben tippen, Fokus zurück auf „⋯“).
     const close = S.menueSchwebend(anchor, box);
     box.addEventListener("click", async (e) => {

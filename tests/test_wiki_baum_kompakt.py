@@ -93,7 +93,7 @@ def test_materialbaum_bleibt():
     # Die neuen Regeln (Linien, Zeilenhöhe, Ränder) treffen nur den Seitenbaum der Strömipedia: Dort liegt die Liste in
     # einer eigenen <ul> unter .tree, im Ordnerbaum ist die Liste selbst .tree.
     assert '<ul class="tree mat-tree">${alle}${zweig(0, 0)}</ul>' in lies("app/material/static/material.js")
-    for vorlage in ("app/templates/wiki.html", "app/templates/wiki_lesemodus.html", "app/templates/public.html"):
+    for vorlage in ("app/templates/wiki.html", "app/templates/wiki_lesemodus.html"):
         assert '<ul class="tree" id="tree"></ul>' in lies(vorlage), vorlage
     for r in (".tree > ul a {", ".tree > ul li, .tree > ul > li + li {", ".tree > ul li + li > .row {",
               ".tree > ul li:not(.leaf, .collapsed) > .row {", ".tree > ul > li + li > .row {"):
