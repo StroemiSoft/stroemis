@@ -420,7 +420,8 @@ def test_ankerplaetze(u):
         # Vom Marker aus: Album mit Großansicht; nach der Großansicht steht der Fokus in der Leiste, beim Schließen am Marker.
         s.js("(() => { const m = document.querySelector('.leaflet-marker-icon.thumb-marker'); m.focus(); m.click(); return true; })()")
         assert s.warte("!!document.querySelector('#lightbox[open]')", 5)
-        assert s.js("document.getElementById('panel-ansage').textContent") == "Album „Platzhalter-Album 1“ geöffnet"
+        # Der Satz kommt 60 ms nach dem Öffnen (map.js, ansageTakt) – darauf warten statt sofort lesen (CI 07.12.2026).
+        assert s.warte("document.getElementById('panel-ansage').textContent === 'Album „Platzhalter-Album 1“ geöffnet'", 5), zustand()
         # Nach der Großansicht zeichnet die Leiste das Album neu (Abruf) – erst danach schließen.
         s.js("document.querySelector('#panel .photo-grid').dataset.alt = '1'; true")
         s.taste()
