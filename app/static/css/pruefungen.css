@@ -246,8 +246,10 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   #lg-tabelle td:is([data-l=Datum], [data-l=Status], [data-l=Teilnehmende]) { order: 3; flex: none; }
   #lg-tabelle td[data-l=Teilnehmende]::after { content: " Teilnehmende"; }
   #lg-tabelle td[data-l=Fortschritt] { order: 4; flex: 1 1 100%; }
-  #lg-tabelle td a.titel { display: block; width: fit-content; max-width: 100%; }   /* Nummer und Ort beginnen darunter */
-  #lg-tabelle td :is(.nummer, .nummer + .small) { display: inline-block; margin-right: 10px; }
+  /* Nummer und Ort in einer Zeile unter dem Titel: Die Nummer beginnt mit einem Zeilenwechsel (der Titel bleibt ein Link
+     im Text mit seiner Tippfläche aus app.css), der Ort folgt in derselben Zeile. */
+  #lg-tabelle td :is(.nummer, .nummer + .small) { display: inline; margin-right: 10px; }
+  #lg-tabelle td .nummer::before { content: "\A"; white-space: pre; }
 }
 
 /* --- Reiter des Lehrgangs --------------------------------------------------------------- */
