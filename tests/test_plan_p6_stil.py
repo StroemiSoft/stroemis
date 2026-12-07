@@ -239,10 +239,10 @@ def material(u, ids, breite, hoehe, touch):
             g = pruefe(s, ("Antwort", klasse, breite), f"{gruppe} button", farbe)
             assert g["schrift"] == farbe, g
         fokus(s, ("Antwort", breite), f"{gruppe} button[aria-checked=true]", innen=True)
-        # Ergebnis: einsatzbereit grün, aussondern rot; „instand setzen“ Rand Anthrazit mit gelbem Band innen.
-        for e, farbe in (("einsatzbereit", OK), ("instandsetzen", ANTHRAZIT), ("aussondern", ROT_DUNKEL)):
-            if s.js(f"(() => {{ const b = document.querySelector('.mat-ergebnis button.e-{e}'); return !b || b.disabled; }})()"):
-                continue
+        # Ergebnis: einsatzbereit grün, „aussondern empfohlen“ rot; „instand setzen“ Rand Anthrazit mit gelbem Band innen.
+        ergebnisse = s.js("[...document.querySelectorAll('.mat-ergebnis button')].map((b) => [b.dataset.e, b.disabled])")
+        assert ergebnisse == [["einsatzbereit", False], ["instandsetzen", False], ["aussondern_empfohlen", False]], ergebnisse
+        for e, farbe in (("einsatzbereit", OK), ("instandsetzen", ANTHRAZIT), ("aussondern_empfohlen", ROT_DUNKEL)):
             s.js(f"document.querySelector('.mat-ergebnis button.e-{e}').click(); true")
             assert da(s, f"document.querySelector('.mat-ergebnis button.e-{e}[aria-checked=true]')", 10), e
             g = pruefe(s, ("Ergebnis", e, breite), ".mat-ergebnis button", farbe)
