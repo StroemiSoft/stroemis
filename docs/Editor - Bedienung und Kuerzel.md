@@ -13,7 +13,8 @@ Oben links steht der Pfad zur Seite, oben rechts ein Umschalter **Bearbeiten / L
 Kommentare, Teilen, das Inhaltsverzeichnis und **⋯** für Verlauf, Merkliste, Beobachten, Export,
 Drucken, Vorlage, Duplizieren und Papierkorb. Im Editor steht hinter **⋯** dasselbe, was sonst nur
 die Tastenkürzel öffnen: Suchen und ersetzen, Formatierung entfernen, als Markdown kopieren und
-der Verlauf – auf einem Tablet ohne Tastatur der einzige Weg dorthin. Die Zeile bleibt beim Scrollen stehen. Beide Ansichten haben dieselbe
+der Verlauf – auf einem Tablet ohne Tastatur der einzige Weg dorthin. Dort steht auch, wie man mit der Tastatur aus dem
+Text herauskommt: `Esc` (im Text fängt `Tab` Listen und Tabellen). Die Zeile bleibt beim Scrollen stehen. Beide Ansichten haben dieselbe
 Breite und dieselbe Kante – beim Wechsel verschiebt sich kein Wort.
 
 **Gleichzeitig bearbeiten geht nicht – und das ist Absicht.** Wer zuerst auf „Bearbeiten“ geht,
@@ -173,6 +174,7 @@ einmal gewählt hebt die Ausrichtung wieder auf.
 | `Strg+Umschalt+C` | Artikel als Markdown kopieren |
 | `Strg+Z` / `Strg+Umschalt+Z` | rückgängig / wiederholen |
 | `Tab` / `Umschalt+Tab` | in einer Liste ein- und ausrücken, in einer Tabelle zur nächsten Zelle |
+| `Esc` | den Text verlassen: Der Fokus springt auf **Lesen** (bei einer neuen Seite auf **Anlegen**), von dort geht es mit `Tab` weiter. Steht noch ein Menü am Text – die Formatleiste, ein Blockmenü, das Einfügemenü –, schließt das erste `Esc` nur das |
 
 ## Callouts
 

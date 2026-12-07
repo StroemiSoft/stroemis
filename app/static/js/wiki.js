@@ -3064,6 +3064,16 @@
       const el = pm(); if (el) el.focus();
     };
     root.addEventListener("keydown", (e) => {
+      /* Esc führt aus dem Text hinaus (Plan Phase 6, B1): Tab rückt in Listen ein und springt in Tabellen zur nächsten
+         Zelle, außerhalb davon schluckt der Editor ihn – mit der Tastatur kam man aus der Schreibfläche nicht mehr heraus
+         (WCAG 2.1.2). Steht noch ein Menü am Text (Formatleiste, Blockmenü), schließt Esc erst das, das nächste Esc
+         setzt den Fokus auf „Lesen“ (neue Seite: „Anlegen“); von dort geht es mit Tab weiter. Wo das steht: Menü „Mehr“
+         („Text verlassen – Esc“), als Beschreibung der Schreibfläche für Vorleseprogramme und in docs/Editor. */
+      if (e.key === "Escape" && !slash && !e.isComposing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+        if (!bubble.classList.contains("hidden") || !ctx.classList.contains("hidden")) { hideBubble(); return; }   // das Blockmenü schließt onEscape
+        if (state.editorHinaus) { e.preventDefault(); state.editorHinaus(); }
+        return;
+      }
       if (!ed.isWysiwygMode()) return;
       if (slash) {
         if (e.key === "Escape") { e.preventDefault(); return closeSlash(); }
@@ -5143,6 +5153,7 @@
         </div>
       </div>
       <div class="wiki-editor">
+        <span class="nur-vorlesen" id="ed-tastenhinweis">Esc verlässt den Text und führt zu „${isNew ? "Anlegen" : "Lesen"}“.</span>
         <div id="editor"></div>
         <textarea id="ed-fallback" class="plain hidden"></textarea>
       </div>`;
@@ -5403,6 +5414,8 @@
          dem Merge C12 – vorher eine weiße Fläche ohne jedes Zeichen). Ein Tipp darauf legt die erste Textzeile an und setzt
          den Cursor hinein; sonst landete das Getippte am Ende des Titels. */
       const schreibflaeche = content.querySelector(".toastui-editor-ww-container .ProseMirror");
+      // Vorleseprogramme nennen den Weg hinaus, sobald der Fokus im Text steht (B1).
+      content.querySelectorAll("#editor .ProseMirror").forEach((el) => el.setAttribute("aria-describedby", "ed-tastenhinweis"));
       if (schreibflaeche) schreibflaeche.addEventListener("mousedown", (e) => {
         if (e.target !== schreibflaeche) return;
         let sicht;
@@ -5722,6 +5735,10 @@
     if (!isNew) praesenzPuls();          // sofort als Schreiber melden, nicht erst beim nächsten Takt
     editorCleanup.push(() => { state.editorAbschluss = null; });
 
+    // Esc im Text (setupInlineTools) und „Text verlassen“ im Menü „Mehr“: Fokus auf „Lesen“, bei einer neuen Seite auf „Anlegen“.
+    const editorHinaus = () => { const ziel = $("#ed-read") || $("#ed-save"); if (ziel) ziel.focus(); };
+    state.editorHinaus = editorHinaus;
+    editorCleanup.push(() => { state.editorHinaus = null; });
     // Der Umschalter oben rechts ist der kurze Weg zurück in die Ansicht.
     tocKnopfVerdrahten();
     const baum = $("#pg-baum"); if (baum) baum.onclick = () => side.classList.toggle("open");
@@ -5736,6 +5753,7 @@
         <button type="button" data-a="suchen">Suchen und ersetzen <span class="muted small">Strg+Umschalt+F</span></button>
         <button type="button" data-a="klar">Formatierung entfernen <span class="muted small">Strg+\\</span></button>
         <button type="button" data-a="kopieren">Als Markdown kopieren <span class="muted small">Strg+Umschalt+C</span></button>
+        <button type="button" data-a="hinaus">Text verlassen, weiter mit Tab <span class="muted small">Esc</span></button>
         ${tocMenueEintrag()}
         ${isNew ? "" : '<button type="button" data-a="verlauf">Verlauf</button>'}
         ${anleitungUrl("editor") ? `<a href="${esc(anleitungUrl("editor"))}" target="_blank" rel="noopener">Anleitung zum Editor</a>` : ""}`;
@@ -5747,6 +5765,7 @@
         if (b.dataset.a === "suchen" && state.editorSuchen) state.editorSuchen();
         else if (b.dataset.a === "klar" && state.editorKlartext) state.editorKlartext();
         else if (b.dataset.a === "kopieren" && state.editorCopyMd) state.editorCopyMd();
+        else if (b.dataset.a === "hinaus") editorHinaus();
         else if (b.dataset.a === "toc") tocAusMenue();
         else if (b.dataset.a === "verlauf") showHistory(p);
       });
