@@ -589,7 +589,7 @@ def a17_einfuegen(u):
         s.b.rufen("Input.dispatchKeyEvent", type="keyUp", key="/", code="Slash", windowsVirtualKeyCode=191)
         assert da(s, "document.querySelector('.ed-slash:not(.hidden) button')", 5)
         s.b.ereignisse = []
-        s.b.js("[...document.querySelectorAll('.ed-slash button')].find((k) => k.querySelector('strong').textContent === 'Bild').click(); true", False)
+        s.b.js("[...document.querySelectorAll('.ed-slash button')].find((k) => k.querySelector('strong').textContent === 'Bild').click(); true")
         knoten, ende = None, time.time() + 10
         while knoten is None and time.time() < ende:
             s.b.warten(0.1)
