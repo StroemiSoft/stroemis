@@ -9,7 +9,7 @@ C4        Sortieren per Tastatur: Nach dem Neuzeichnen steht der Fokus wieder au
 F1        Artikeltabellen mit Spalte „Ablage“ (Zu prüfen, Suche, „Als Nächstes zu prüfen“) bei 1280 px: enge Tabelle bis
           1099 px Inhaltsbreite, Bild und Name nebeneinander, „Ablage“ auf die letzten zwei Ebenen gekürzt.
 B6        Zahlen in den Statusmarken der Übersicht bleiben beim Überfahren der Zeile lesbar.
-C12       Keine leere Kopfzelle mehr in den Tabellen der Materialablage („Aktionen“, „Pflicht“, „Reihenfolge“, „Inhalt“ nur
+C12       Keine leere Kopfzelle mehr in den Tabellen der Materialablage („Aktionen“, „optional“, „Reihenfolge“, „Inhalt“ nur
           zum Vorlesen).
 C15       Vorschau „Lebensdauer nach Nutzung“ am Tablet hochkant: Schatten am Rand, solange seitlich Spalten kommen, und
           Tastaturfokus am Rahmen. „Zu prüfen“ mit den Textabständen nach WCAG 1.4.12 ohne waagerechten Bildlauf.
@@ -141,6 +141,7 @@ def test_statisch():
     assert 'if (b.dataset.act === "sortieren") sortFokus(b, lauf);' in js
     assert "if (s && aktionen.sortieren) sortFokus(s, aktionen.sortieren({ dataset: { feld: s.value } }, e));" in js
     assert 'sortStatus.setAttribute("role", "status");' in js and 'sortStatus.className = "nur-vorlesen";' in js
+    assert "\u00ad" not in js                        # weiche Trennzeichen im Skript nur als Escape, nie unsichtbar im Quelltext
     # F1: Klasse an Listen mit „Ablage“, Bild und Text nebeneinander, gekürzter Pfad.
     assert '${opts.pfad ? " mat-mit-ablage" : ""}' in js
     assert '${opts.pfad ? `<td data-l="Ablage">${ablageZelle(a.pfad)}</td>` : ""}' in js
@@ -161,7 +162,7 @@ def test_statisch_p3():
     # C12: keine leere Kopfzelle; die Namen stehen nur zum Vorlesen da.
     assert '<th scope="col"></th>' not in js and "<th></th>" not in js
     assert js.count('<th scope="col"><span class="nur-vorlesen">Aktionen</span></th>') == 7
-    assert js.count('<th scope="col"><span class="nur-vorlesen">Pflicht</span></th>') == 2
+    assert js.count('<th scope="col"><span class="nur-vorlesen">optional</span></th>') == 2        # die Spalte zeigt nur „optional“ (04.11.2026) – so heißt sie auch
     assert js.count('<th scope="col"><span class="nur-vorlesen">Inhalt</span></th>') == 2
     assert js.count('<th scope="col"><span class="nur-vorlesen">Reihenfolge</span></th>') == 1
     # B12: Zeilenkopf im Jahresbericht, sieht aus wie vorher die Zelle.
@@ -393,6 +394,11 @@ def sortieren(u, ids):
         s.js("(() => { const k = document.querySelector('#mat-inhalt .mat-sortrichtung'); k.dataset.alt = '1'; k.focus(); k.click(); return true; })()")
         assert da(s, "(() => { const k = document.querySelector('#mat-inhalt .mat-sortrichtung'); return k && !k.dataset.alt && document.activeElement === k; })()"), s.js(SORT_STAND)
         assert s.js(SORT_STAND)["status"] == "Nach „Produkt“ absteigend sortiert"
+        # Zurück zur Vorgabe: keine Spalte ist sortiert – die Zeile nennt die gewählte Ordnung, der Fokus bleibt an der Auswahl.
+        s.js("""(() => { const w = document.querySelector('#mat-inhalt select[data-sortwahl]'); w.dataset.alt = '1'; w.focus(); w.value = '';
+          w.dispatchEvent(new Event('change', { bubbles: true })); return true; })()""")
+        assert da(s, "(() => { const w = document.querySelector('#mat-inhalt select[data-sortwahl]'); return w && !w.dataset.alt && document.activeElement === w && w.value === ''; })()"), s.js(SORT_STAND)
+        assert s.js(SORT_STAND)["status"] == "Nach „Dringlichkeit“ sortiert"
         s.sammeln()
         assert not s.fehler, s.fehler
     finally:

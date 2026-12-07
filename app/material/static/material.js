@@ -881,10 +881,12 @@
     Promise.resolve(lauf).then(() => {
       const kopf = $$("thead th[aria-sort]", inhalt).find((th) => th.getAttribute("aria-sort") !== "none");
       const knopf = kopf && $(".mat-sort", kopf);
+      // Ohne sortierte Spalte (die Vorgabe der Auswahl, etwa „Dringlichkeit“) nennt die Zeile die gewählte Ordnung.
+      const vorgabe = $("select[data-sortwahl]", inhalt);
       if (knopf) {
-        const titel = knopf.firstChild.textContent.replace(/­/g, "").trim();
+        const titel = knopf.firstChild.textContent.replace(/\u00ad/g, "").trim();
         sortStatus.textContent = `Nach „${titel}“ ${kopf.getAttribute("aria-sort") === "descending" ? "absteigend" : "aufsteigend"} sortiert`;
-      }
+      } else sortStatus.textContent = vorgabe && vorgabe.selectedOptions[0] ? `Nach „${vorgabe.selectedOptions[0].text}“ sortiert` : "";
       if (document.activeElement && document.activeElement !== document.body) return;
       const ziele = (wahl ? [] : richtung ? $$(".mat-sortrichtung", inhalt) : $$(`thead .mat-sort[data-feld="${feld}"]`, inhalt))
         .concat($$("select[data-sortwahl]", inhalt));
@@ -6120,7 +6122,7 @@
         // Untergruppen als kleinere, eingezogene Zwischenzeile, ihre Punkte darunter eingezogen.
         return `<table class="list mat-tabelle mat-formtabelle fp-lesen" id="fp-tabelle">
           <colgroup><col class="fp-sp-text"><col class="fp-sp-art"><col class="fp-sp-soll"><col class="fp-sp-pflicht"></colgroup>
-          <thead><tr><th scope="col">Prüfpunkt</th><th scope="col">Art</th><th scope="col">Soll</th><th scope="col"><span class="nur-vorlesen">Pflicht</span></th></tr></thead>
+          <thead><tr><th scope="col">Prüfpunkt</th><th scope="col">Art</th><th scope="col">Soll</th><th scope="col"><span class="nur-vorlesen">optional</span></th></tr></thead>
           ${gruppen.map((g) => `<tbody>${g.name || gruppen.length > 1 ? `<tr class="fp-gruppenzeile"><th colspan="4" scope="rowgroup">${g.name ? esc(g.name) : '<span class="muted">Ohne Gruppe</span>'}</th></tr>` : ""}
             ${g.punkte.map((p) => punktZeile(p)).join("")}${g.unter.map((u) => `<tr class="fp-ug-zeile"><th colspan="4" scope="rowgroup">${esc(u.name)}</th></tr>
             ${u.punkte.map((p) => punktZeile(p, 0, 0, 0, 0)).join("")}`).join("")}</tbody>`).join("")}</table>`;
@@ -6128,7 +6130,7 @@
       let nr = 0;
       return `<table class="list mat-tabelle mat-formtabelle fp-editor" id="fp-tabelle">
         <colgroup><col class="fp-sp-griff"><col class="fp-sp-text"><col class="fp-sp-art"><col class="fp-sp-soll"><col class="fp-sp-pflicht"><col class="fp-sp-menue"></colgroup>
-        <thead><tr><th scope="col"><span class="nur-vorlesen">Reihenfolge</span></th><th scope="col">Prüfpunkt</th><th scope="col">Art</th><th scope="col">Soll</th><th scope="col"><span class="nur-vorlesen">Pflicht</span></th><th scope="col"><span class="nur-vorlesen">Aktionen</span></th></tr></thead>
+        <thead><tr><th scope="col"><span class="nur-vorlesen">Reihenfolge</span></th><th scope="col">Prüfpunkt</th><th scope="col">Art</th><th scope="col">Soll</th><th scope="col"><span class="nur-vorlesen">optional</span></th><th scope="col"><span class="nur-vorlesen">Aktionen</span></th></tr></thead>
         ${gruppen.map((g, gi) => `<tbody>${gruppenKopf(g, gi)}${g.punkte.map((p, pi) => punktZeile(p, gi, pi, ++nr)).join("")}${gruppenFuss(g, gi)}${g.unter.map((u, ui) => ugKopf(g, gi, u, ui)
           + u.punkte.map((p, pi) => punktZeile(p, gi, pi, ++nr, ui)).join("") + ugFuss(g, gi, u, ui)).join("")}${g.unter.length ? ugNeu(g, gi) : ""}</tbody>`).join("")}</table>`;
     }
