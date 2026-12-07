@@ -480,11 +480,6 @@ table.list.mat-artikel th.mat-wahlspalte, table.list.mat-artikel td.mat-wahlspal
   table.list.mat-vs-tabelle td.tabelle-aktionen { padding-top: 8px; }
   table.list.mat-vs-tabelle td:empty { display: none; }
 }
-@media (max-width: 640px) {
-  dialog .dlg-body:has(> .mat-vorschlag) { padding-bottom: 0; }
-  dialog .dlg-body:has(> .mat-vorschlag) > .dlg-actions:last-child { position: sticky; bottom: 0; z-index: 2; background: var(--weiss);
-    padding: 10px 0 20px; }
-}
 /* Steht unten die Leiste der Führung, endet der (mittig stehende) Dialog über ihr. */
 html.fuehrung-leiste dialog:has(.mat-vorschlag) .dlg-body { max-height: min(80dvh, calc(100dvh - 2 * var(--fuehrung-hoehe, 0px) - 16px)); }
 .mat-recherche-datenschutz p, .mat-recherche-datenschutz ul { margin: 0; }
@@ -537,16 +532,6 @@ html.fuehrung-leiste dialog:has(.mat-vorschlag) .dlg-body { max-height: min(80dv
 /* O1: Mit dem dritten Reiter passt die Leiste auf 344 px (Fold zugeklappt) nur mit kleinerem Innenabstand – nur hier. */
 @media (max-width: 359.98px) {
   .c-tabs.reiter-linie.mat-reiter:has(> #pd-reiter-recherche) button { padding-left: 8px; padding-right: 8px; } }
-/* O2: Der Reiter „Recherche“ ist lang (Vorschlag mit Karten) – solange er offen ist, klebt die Knopfzeile auch am
-   Rechner unten wie unter (pointer: coarse) in app.css. */
-dialog .dlg-body:has(> #pd-teil-recherche:not([hidden])):has(> .dlg-actions:last-child) {
-  padding-bottom: 0; container-type: scroll-state; }
-dialog .dlg-body:has(> #pd-teil-recherche:not([hidden])) > .dlg-actions:last-child { position: sticky; bottom: 0; z-index: 2;
-  background: var(--weiss); padding: 10px 0 20px; }
-@container scroll-state(scrollable: bottom) {
-  dialog .dlg-body:has(> #pd-teil-recherche:not([hidden])) > .dlg-actions:last-child { box-shadow: 0 -10px 10px -10px rgba(0, 0, 0, .25); }
-}
-@media (max-height: 500px) { dialog .dlg-body:has(> #pd-teil-recherche:not([hidden])) > .dlg-actions:last-child { padding-bottom: 14px; } }
 /* O9: Kein Höhensprung zwischen den Reitern – der Dialog hängt oben, wo ein ganz hoher Dialog ohnehin stünde (app.css:
    80dvh Inhalt + 6 px Rand, mittig = 10dvh − 3 px; am Telefon 8 px, bei wenig Höhe 4 px). Der Reiter „Produkt“ füllt
    die Höhe fast immer, dann ändert sich nichts; der kürzere Reiter „Recherche“ (läuft) verschiebt die Reiterleiste nicht

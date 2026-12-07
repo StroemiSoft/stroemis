@@ -658,18 +658,19 @@ html.tastatur dialog[open] .dlg-body { max-height: calc(var(--vv-h, 100dvh) - 22
   dialog, dialog.wide { max-height: calc(100dvh - 8px); }
   dialog .dlg-body { max-height: calc(100dvh - 14px); padding: 12px 16px 14px; }
 }
-/* Rollt der Inhalt eines Dialogs (Telefon quer, lange Formulare am Telefon), standen Speichern und Abbrechen am Ende
+/* Rollt der Inhalt eines Dialogs (lange Formulare, Telefon quer), standen Speichern und Abbrechen am Ende
    und waren beim Öffnen nicht zu sehen. Jetzt kleben die Knöpfe am unteren Rand des Dialogs; ihr weißer Grund
    deckt den Inhalt ab, der darunter weiterrollt. Den unteren Innenabstand trägt dafür die Knopfzeile statt des
    rollenden Bereichs – Chromium hält klebende Elemente sonst um diesen Abstand vom Rand fern, und darunter schien
-   der Inhalt durch. Nur ohne Maus bzw. bei wenig Höhe – am Rechner bleibt es, wie es war. */
-@media (pointer: coarse), (max-height: 500px) {
-  dialog .dlg-body:has(> .dlg-actions:last-child) { padding-bottom: 0; container-type: scroll-state; }
-  dialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-index: 2; background: var(--weiss); padding: 10px 0 20px; }
-  /* Der Schatten nur, solange darunter noch Inhalt wartet (Browser ohne diese Abfrage: ohne Schatten). */
-  @container scroll-state(scrollable: bottom) {
-    dialog .dlg-body > .dlg-actions:last-child { box-shadow: 0 -10px 10px -10px rgba(0, 0, 0, .25); }
-  }
+   der Inhalt durch. Seit der Folgerunde zu Phase 6 (F15) auch mit der Maus: „Lehrgang anlegen“ oder ein Produkt
+   mit Recherche ist bei 1280 × 720 px höher als der Dialog, die Knöpfe standen dann erst nach dem Rollen da.
+   scroll-padding-bottom hält die Höhe der Zeile (66–74 px) frei, wenn der Fokus ein Feld ins Bild holt – mit Tab
+   landeten Felder sonst halb hinter ihr (bei 1280 × 720 in „Konto anlegen“, „Lehrgang anlegen“, „Album anlegen“). */
+dialog .dlg-body:has(> .dlg-actions:last-child) { padding-bottom: 0; container-type: scroll-state; scroll-padding-bottom: 80px; }
+dialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-index: 2; background: var(--weiss); padding: 10px 0 20px; }
+/* Der Schatten nur, solange darunter noch Inhalt wartet (Browser ohne diese Abfrage: ohne Schatten). */
+@container scroll-state(scrollable: bottom) {
+  dialog .dlg-body > .dlg-actions:last-child { box-shadow: 0 -10px 10px -10px rgba(0, 0, 0, .25); }
 }
 @media (max-height: 500px) { dialog .dlg-body > .dlg-actions:last-child { padding-bottom: 14px; } }
 
