@@ -665,7 +665,11 @@
     // Adresse, die „Zurück“ gemeint hat.
     const gemeint = location.pathname + location.search + location.hash;
     if (state.current) history.pushState({ slug: state.current.slug }, "", `/stroemipedia/${state.current.slug}`);
-    leaveEditor(() => { if (!leaveEditor()) return; history.pushState(null, "", gemeint); ansichtAusAdresse(); });
+    leaveEditor(() => {
+      if (!leaveEditor()) return;
+      if (location.pathname + location.search + location.hash !== gemeint) history.pushState(null, "", gemeint);
+      ansichtAusAdresse();
+    });
   });
 
   /* --- Anwesenheit und Schreibrecht --------------------------------------------------------- */
@@ -1265,8 +1269,8 @@
       if (!haken.checked && !text) return S.feldFehler(feld, "Bitte beschreib das Bild oder kennzeichne es als Schmuckbild.");
       knopf.disabled = true;
       try {
-        const r = await api(`/api/wiki/pages/${pid}/bilder/${nr}/beschreibung`, { method: "PUT",
-          body: haken.checked ? { base_version: fassung.get(pid), schmuck: true, sitzung } : { base_version: fassung.get(pid), text, sitzung } });
+        const r = await api(`/api/wiki/pages/${pid}/bildbeschreibung`, { method: "PUT",
+          body: Object.assign({ nr, base_version: fassung.get(pid), sitzung }, haken.checked ? { schmuck: true } : { text }) });
         fassung.set(pid, r.version);
       } catch (e) {
         if (lauf !== state.ladeLauf) return;

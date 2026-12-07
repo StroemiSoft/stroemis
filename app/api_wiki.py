@@ -1119,12 +1119,12 @@ BILDTEXT_MAX = 500
 BILD_KONFLIKT = "Die Seite wurde inzwischen geändert – die Liste wird neu geladen."
 
 
-@bp.put("/pages/<int:pid>/bilder/<int:nr>/beschreibung")
+@bp.put("/pages/<int:pid>/bildbeschreibung")
 @wiki_required
-def bild_beschreiben(pid, nr):
+def bild_beschreiben(pid):
     """Die Beschreibung des nr-ten Bildes einer Seite eintragen, ohne den Editor zu öffnen – aus der Liste „Bilder ohne
-    Beschreibung“ (Plan Phase 6, Zusatz 1; Entscheidung des Nutzers vom 07.12.2026). Rumpf: {base_version, text} oder
-    {base_version, schmuck: true} (schreibt SCHMUCKBILD). Rechte wie Bearbeiten. Geschrieben wird nur, wenn der Text noch
+    Beschreibung“ (Plan Phase 6, Zusatz 1; Entscheidung des Nutzers vom 07.12.2026). Rumpf: {nr, base_version, text} oder
+    {nr, base_version, schmuck: true} (schreibt SCHMUCKBILD); nr zählt wie bilder_ohne_beschreibung. Rechte wie Bearbeiten. Geschrieben wird nur, wenn der Text noch
     die Fassung hat, mit der die Liste geladen wurde (sonst 409 mit neu_laden – die Zählung der Bilder könnte sich
     verschoben haben), wenn gerade niemand den Schreibplatz der Seite hält (sonst 423 mit dem Namen – dessen Editor
     liefe sonst in einen Konflikt und verlöre seinen Text) und wenn das Bild danach wirklich beschrieben ist (kein
@@ -1142,8 +1142,10 @@ def bild_beschreiben(pid, nr):
         return jsonify(error="Bitte beschreib das Bild oder kennzeichne es als Schmuckbild."), 400
     if len(text) > BILDTEXT_MAX:
         return jsonify(error=f"Die Beschreibung ist zu lang (höchstens {BILDTEXT_MAX} Zeichen)."), 400
-    base = d.get("base_version")
+    base, nr = d.get("base_version"), d.get("nr")
     if not isinstance(base, int) or isinstance(base, bool) or base != p["version"]:
+        return jsonify(error=BILD_KONFLIKT, neu_laden=True), 409
+    if not isinstance(nr, int) or isinstance(nr, bool):
         return jsonify(error=BILD_KONFLIKT, neu_laden=True), 409
     uid = current_user()["id"]
     ts = db.now()

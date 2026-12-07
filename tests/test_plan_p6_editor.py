@@ -14,7 +14,7 @@ B11  „Angaben zur Seite“ im Editor (mit C15): am Finger 44 × 44 px (vorher 
      der Schreibfläche 28 px Höhe), mit der Maus wieder ein Kreis von 22 px.
 
 Zusatz 1  Bildbeschreibung direkt in der Liste „Bilder ohne Beschreibung“: an jeder Kachel Feld „Beschreibung“, Häkchen
-     „Schmuckbild – ohne Beschreibung“ und „Speichern“. PUT /api/wiki/pages/<id>/bilder/<nr>/beschreibung schreibt den
+     „Schmuckbild – ohne Beschreibung“ und „Speichern“. PUT /api/wiki/pages/<id>/bildbeschreibung schreibt den
      Alternativtext des n-ten Bildes: Rechte wie Bearbeiten, nur bei unveränderter Fassung (409, die Liste lädt neu), nicht
      solange jemand die Seite bearbeitet (423 mit Namen), Eintrag im Verlauf (ein Aufruf der Liste = eine Fassung je
      Seite), kein Dateiname als Beschreibung. Die Marke bleibt ![Schmuckbild](…), der Sprung an die Stelle bleibt.
@@ -85,7 +85,7 @@ def test_statisch():
                  "if (!leaveEditor(weiter)) { los.disabled = false; return; }",
                  "if (!leaveEditor(lesen)) return;",
                  "if (!verlassenFragt()) { leaveEditor(); return ansichtAusAdresse(); }",
-                 'leaveEditor(() => { if (!leaveEditor()) return; history.pushState(null, "", gemeint); ansichtAusAdresse(); });'):
+                 'if (location.pathname + location.search + location.hash !== gemeint) history.pushState(null, "", gemeint);'):
         assert teil in wiki, teil
     # B11/C15: die Höhe des Rundknopfs in der Schreibfläche – Touch-Regel nur unter pointer: coarse.
     css = lies("app/static/css/app.css")
@@ -97,12 +97,12 @@ def test_statisch():
     for teil in ('<form class="bild-eintrag" novalidate>', '<label for="${id}">Beschreibung<span class="nur-vorlesen"> für Bild ${b.nr}</span></label>',
                  '<label class="inline"><input type="checkbox"> Schmuckbild – ohne Beschreibung</label>',
                  '<button class="btn secondary small" type="submit">Speichern<span class="nur-vorlesen">: Bild ${b.nr}</span></button>',
-                 'api(`/api/wiki/pages/${pid}/bilder/${nr}/beschreibung`, { method: "PUT",',
+                 'api(`/api/wiki/pages/${pid}/bildbeschreibung`, { method: "PUT",',
                  "if (e.daten && e.daten.neu_laden) { toast(e.message, true); return zeigeBilderliste(); }",
                  "return S.fehlschlag(knopf, e, feld);", 'href="/stroemipedia/${esc(p.slug)}#bild:${b.nr}"'):
         assert teil in liste, teil
     assert "trag unter „ALT“ ein" not in wiki
-    route = abschnitt(py, '@bp.put("/pages/<int:pid>/bilder/<int:nr>/beschreibung")', '@bp.post("/pages")')
+    route = abschnitt(py, '@bp.put("/pages/<int:pid>/bildbeschreibung")', '@bp.post("/pages")')
     for teil in ("if not (can_edit(p) and can_read(p)):", "return jsonify(error=BILD_KONFLIKT, neu_laden=True), 409",
                  "_praesenz_aufraeumen(ts)", "), 423", "WHERE id = ? AND version = ?",
                  '_revision(pid, p["title"], inhalt, p["format"], uid, ts, sitzung=_sitzung(d))'):
@@ -170,7 +170,10 @@ def test_schnittstelle():
         urls = [hochladen(r, n) for n in ("IMG_2034.png", "Platzhalter b.png", "Platzhalter c.png", "Platzhalter d.png")]
         p = bilder_seite(r, "Platzhalter Bilder", urls)
         pid = p["id"]
-        adresse = f"/api/wiki/pages/{pid}/bilder/{{}}/beschreibung"
+        adresse = f"/api/wiki/pages/{pid}/bildbeschreibung"
+
+        def put(c, nr, **rumpf):
+            return c.put(adresse, json=dict(rumpf, nr=nr))
         fassungen = lambda: u.sql("SELECT id, sitzung, user_id FROM wiki_revisions WHERE page_id = ? ORDER BY id", (pid,))  # noqa: E731
         # Die Liste nennt die Fassung der Seite; gezählt wird jedes Bild (der Film nicht).
         offen = liste_von(r, pid)
@@ -178,52 +181,52 @@ def test_schnittstelle():
             (1, "leer"), (2, "dateiname"), (4, "leer"), (5, "leer")], offen
         v0, n0 = p["version"], len(fassungen())
         # Rechte wie Bearbeiten: Mitglied ohne Freigabe 403, Lesemodus 403, unbekannte Seite 404 – nichts geschrieben.
-        assert m.put(adresse.format(1), json={"base_version": v0, "text": "Platzhalter"}).status_code == 403
-        assert l.put(adresse.format(1), json={"base_version": v0, "text": "Platzhalter"}).status_code == 403
-        assert r.put("/api/wiki/pages/999999/bilder/1/beschreibung", json={"base_version": 1, "text": "Platzhalter"}).status_code == 404
+        assert put(m, 1, base_version=v0, text="Platzhalter").status_code == 403
+        assert put(l, 1, base_version=v0, text="Platzhalter").status_code == 403
+        assert r.put("/api/wiki/pages/999999/bildbeschreibung", json={"nr": 1, "base_version": 1, "text": "Platzhalter"}).status_code == 404
         # Eingaben: leer, zu lang, nur ein Dateiname, ein Zeichen, das die Schreibweise aufbricht.
         for rumpf, teil in (({"text": "   "}, "Bitte beschreib das Bild"), ({"text": "x" * 501}, "höchstens 500 Zeichen"),
                             ({"text": "IMG_4711"}, "nur ein Dateiname"), ({"schmuck": "ja", "text": ""}, "Bitte beschreib das Bild")):
-            a = r.put(adresse.format(1), json=dict(rumpf, base_version=v0))
+            a = put(r, 1, **dict(rumpf, base_version=v0))
             assert a.status_code == 400 and teil in a.json["error"], (rumpf, a.get_json())
-        a = r.put(adresse.format(5), json={"base_version": v0, "text": "Platzhalter ` offen"})
+        a = put(r, 5, base_version=v0, text="Platzhalter ` offen")
         assert a.status_code == 400 and "ohne das Zeichen `" in a.json["error"], a.get_json()
         # Fassungsprüfung: andere oder fehlende Fassung, ein Bild, das es nicht gibt oder das schon beschrieben ist → 409, neu laden.
-        for nr, base in ((1, v0 - 1), (1, None), (1, str(v0)), (9, v0), (3, v0)):
-            a = r.put(adresse.format(nr), json={"base_version": base, "text": "Platzhalter"})
+        for nr, base in ((1, v0 - 1), (1, None), (1, str(v0)), (9, v0), (3, v0), ("1", v0), (None, v0)):
+            a = put(r, nr, base_version=base, text="Platzhalter")
             assert a.status_code == 409 and a.json["neu_laden"] is True and "neu geladen" in a.json["error"], (nr, base, a.get_json())
         assert inhalt_von(r, p["slug"])["version"] == v0 and len(fassungen()) == n0, "bis hier nichts geschrieben"
         # Schreibplatz: Solange jemand die Seite bearbeitet, geht es nicht – Meldung mit Namen; auch nicht neben dem eigenen Editor.
         assert v.post("/api/wiki/praesenz", json={"reiter": "reiter-verwaltung-1", "page_id": pid, "modus": "schreiben"}).json["modus"] == "schreiben"
-        a = r.put(adresse.format(1), json={"base_version": v0, "text": "Platzhalter"})
+        a = put(r, 1, base_version=v0, text="Platzhalter")
         assert a.status_code == 423 and a.json["error"].startswith("Übungskonto wikiverwaltung bearbeitet diese Seite gerade"), a.get_json()
         assert a.json["schreiber"] == "Übungskonto wikiverwaltung"
         assert v.post("/api/wiki/praesenz", json={"reiter": "reiter-verwaltung-1", "weg": True}).status_code == 200
         assert r.post("/api/wiki/praesenz", json={"reiter": "reiter-redakteur-1", "page_id": pid, "modus": "schreiben"}).json["modus"] == "schreiben"
-        a = r.put(adresse.format(1), json={"base_version": v0, "text": "Platzhalter"})
+        a = put(r, 1, base_version=v0, text="Platzhalter")
         assert a.status_code == 423 and a.json["error"].startswith("Du bearbeitest diese Seite gerade in einem anderen Fenster"), a.get_json()
         assert r.post("/api/wiki/praesenz", json={"reiter": "reiter-redakteur-1", "weg": True}).status_code == 200
         assert inhalt_von(r, p["slug"])["version"] == v0 and len(fassungen()) == n0
         # Schreiben: nur der Text zwischen den eckigen Klammern, Klammern geschützt; Fassung + 1, eine Fassung im Verlauf.
         sitzung = "platzhalter-sitzung-1"
-        a = r.put(adresse.format(1), json={"base_version": v0, "text": "  Platzhalter [rot]\n am   Ufer ", "sitzung": sitzung})
+        a = put(r, 1, base_version=v0, text="  Platzhalter [rot]\n am   Ufer ", sitzung=sitzung)
         assert a.status_code == 200 and a.json == {"ok": True, "version": v0 + 1}, a.get_json()
         seite1 = inhalt_von(r, p["slug"])
         assert f"![Platzhalter \\[rot\\] am Ufer]({urls[0]})\n\n![IMG_2034]({urls[1]})" in seite1["content"], seite1["content"]
         assert seite1["version"] == v0 + 1 and len(fassungen()) == n0 + 1 and fassungen()[-1]["sitzung"] == sitzung
         assert [b["nr"] for b in liste_von(r, pid)["bilder"]] == [2, 4, 5]
         # Die alte Fassung gilt nicht mehr; mit der neuen geht das nächste Bild – dieselbe Sitzung schreibt die Fassung fort.
-        assert r.put(adresse.format(2), json={"base_version": v0, "schmuck": True, "sitzung": sitzung}).status_code == 409
-        a = r.put(adresse.format(2), json={"base_version": v0 + 1, "schmuck": True, "sitzung": sitzung})
+        assert put(r, 2, base_version=v0, schmuck=True, sitzung=sitzung).status_code == 409
+        a = put(r, 2, base_version=v0 + 1, schmuck=True, sitzung=sitzung)
         assert a.status_code == 200 and a.json["version"] == v0 + 2, a.get_json()
         assert f"![Schmuckbild]({urls[1]})" in inhalt_von(r, p["slug"])["content"] and len(fassungen()) == n0 + 1
         # Rohes <img>: das Attribut alt, geschützt; die übrigen Attribute bleiben. Ohne Sitzung eine eigene Fassung.
-        a = r.put(adresse.format(4), json={"base_version": v0 + 2, "text": 'Platzhalter "A" & <b>'})
+        a = put(r, 4, base_version=v0 + 2, text='Platzhalter "A" & <b>')
         assert a.status_code == 200, a.get_json()
         assert f'<img alt="Platzhalter &quot;A&quot; &amp; &lt;b&gt;" src="{urls[3]}" width="40">' in inhalt_von(r, p["slug"])["content"]
         assert len(fassungen()) == n0 + 2
         # Die Wiki-Verwaltung darf fremde Seiten; danach steht nichts mehr in der Liste, der Film und der Code sind unberührt.
-        a = v.put(adresse.format(5), json={"base_version": v0 + 3, "text": "Platzhalter fünf"})
+        a = put(v, 5, base_version=v0 + 3, text="Platzhalter fünf")
         assert a.status_code == 200, a.get_json()
         ende = inhalt_von(r, p["slug"])["content"]
         assert liste_von(r, pid) is None and f"![Platzhalter fünf]({urls[0]}) und `Code`" in ende
