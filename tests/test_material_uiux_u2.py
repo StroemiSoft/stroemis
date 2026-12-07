@@ -150,7 +150,8 @@ def test_b7_b8_b9_artikel_und_pruefungen():
             'gross">verloren</span>\' : statusMarke(a.status, true)}${anleitungKopf("artikel")}</h1>') in js   # „i“ seit 02.11.
     assert "const JOURNAL_KURZ = 5;" in js and "journalHtml(a.journal, true, JOURNAL_KURZ)" in js
     assert 'aria-expanded="false" aria-controls="mat-journal">Alle ${eintraege.length} Einträge anzeigen</button>' in js
-    seite = abschnitt(js, "const prueferHinweisSeite = () =>", ";\n")
+    # Seit Plan Phase 5d (F32) mit dem Ziel des Links „Freigaben vergeben“ als Argument.
+    seite = abschnitt(js, "const prueferHinweisSeite = (ziel) =>", ";\n")
     assert "DARF.qualifiziert || DARF.pruefer_haekchen" in seite and "DARF.verwalten ?" in seite and ': "")' in seite
     assert '${!DARF.pruefen ? `<p class="notice">${pruefHinweis()}</p>` : ""}' not in js
     print("B7/B8/B9 bestanden.")
