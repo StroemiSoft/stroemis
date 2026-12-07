@@ -13,8 +13,15 @@ F11  Die Rückfragen beim Verlassen des Editors („Neue Seite verwerfen?“ …
 B11  „Angaben zur Seite“ im Editor (mit C15): am Finger 44 × 44 px (vorher 44 × 28 – toastui-editor.css setzt jedem Knopf
      der Schreibfläche 28 px Höhe), mit der Maus wieder ein Kreis von 22 px.
 
-1. Statisch. 2. Browser (Chromium über tests/einfuehrung_browser.Umgebung, 1280 × 900 Maus und 390 × 800 Touch). Ohne
-Chromium „übersprungen“ mit rc 0. Alle Inhalte sind Platzhalter."""
+Zusatz 1  Bildbeschreibung direkt in der Liste „Bilder ohne Beschreibung“: an jeder Kachel Feld „Beschreibung“, Häkchen
+     „Schmuckbild – ohne Beschreibung“ und „Speichern“. PUT /api/wiki/pages/<id>/bilder/<nr>/beschreibung schreibt den
+     Alternativtext des n-ten Bildes: Rechte wie Bearbeiten, nur bei unveränderter Fassung (409, die Liste lädt neu), nicht
+     solange jemand die Seite bearbeitet (423 mit Namen), Eintrag im Verlauf (ein Aufruf der Liste = eine Fassung je
+     Seite), kein Dateiname als Beschreibung. Die Marke bleibt ![Schmuckbild](…), der Sprung an die Stelle bleibt.
+
+1. Statisch. 2. Schnittstelle (Test-Client). 3. Browser (Chromium über tests/einfuehrung_browser.Umgebung, 1280 × 900 Maus,
+390 × 800 und 360 × 780 Touch). Ohne Chromium „übersprungen“ mit rc 0. Alle Inhalte sind Platzhalter."""
+import io
 import json
 import os
 import sys
@@ -79,10 +86,135 @@ def test_statisch():
     css = lies("app/static/css/app.css")
     assert ".toastui-editor-contents .autorzeile .rundknopf { height: 22px; }" in css
     assert "@media (pointer: coarse) { .toastui-editor-contents .autorzeile .rundknopf { height: 44px; } }" in css
+    # Zusatz 1: Feld, Häkchen und „Speichern“ je Kachel; eine Schnittstelle, die prüft, bevor sie schreibt.
+    py = lies("app/api_wiki.py")
+    liste = abschnitt(wiki, "  async function zeigeBilderliste() {", "  /* „Zuletzt besucht“ und „Zuletzt geändert“")
+    for teil in ('<form class="bild-eintrag" novalidate>', '<label for="${id}">Beschreibung<span class="nur-vorlesen"> für Bild ${b.nr}</span></label>',
+                 '<label class="inline"><input type="checkbox"> Schmuckbild – ohne Beschreibung</label>',
+                 '<button class="btn secondary small" type="submit">Speichern<span class="nur-vorlesen">: Bild ${b.nr}</span></button>',
+                 'api(`/api/wiki/pages/${pid}/bilder/${nr}/beschreibung`, { method: "PUT",',
+                 "if (e.daten && e.daten.neu_laden) { toast(e.message, true); return zeigeBilderliste(); }",
+                 "return S.fehlschlag(knopf, e, feld);", 'href="/stroemipedia/${esc(p.slug)}#bild:${b.nr}"'):
+        assert teil in liste, teil
+    assert "trag unter „ALT“ ein" not in wiki
+    route = abschnitt(py, '@bp.put("/pages/<int:pid>/bilder/<int:nr>/beschreibung")', '@bp.post("/pages")')
+    for teil in ("if not (can_edit(p) and can_read(p)):", "return jsonify(error=BILD_KONFLIKT, neu_laden=True), 409",
+                 "_praesenz_aufraeumen(ts)", "), 423", "WHERE id = ? AND version = ?",
+                 '_revision(pid, p["title"], inhalt, p["format"], uid, ts, sitzung=_sitzung(d))'):
+        assert teil in route, teil
+    assert "notify_watchers" not in route
+    for regel in (".bilderliste > li { display: flex; flex-direction: column;", ".bild-eintrag { display: flex; flex-direction: column;",
+                  "@media (pointer: coarse) { .bild-eintrag > label.inline { min-height: 44px; } }"):
+        assert regel in css, regel
     print("Statisch bestanden.")
 
 
-# --- 2. Browser --------------------------------------------------------------------------------------------------------
+# --- 2. Schnittstelle ---------------------------------------------------------------------------------------------------
+
+def png(farbe=(200, 30, 30)):
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 40), farbe).save(buf, "PNG")
+    return buf.getvalue()
+
+
+def hochladen(c, name, farbe=(200, 30, 30)):
+    r = c.post("/api/wiki/files", data={"file": (io.BytesIO(png(farbe)), name)}, headers=H, content_type="multipart/form-data")
+    assert r.status_code == 200, r.get_json()
+    return r.json["url"]
+
+
+def liste_von(c, pid):
+    d = c.get("/api/wiki/bilder-ohne-beschreibung").json
+    return next((x for x in d["seiten"] if x["id"] == pid), None)
+
+
+def inhalt_von(c, slug):
+    return c.get(f"/api/wiki/pages/{slug}?leise=1").json["page"]
+
+
+def bilder_seite(c, titel, urls):
+    """Fünf Bildstellen: leer, nur Dateiname, Schmuckbild, rohes <img>, leer in einer Zeile mit Code – dazu ein Film."""
+    a, b, c3, d = urls
+    return seite(c, titel, f"# {titel}\n\nPlatzhalter Absatz.\n\n![]({a})\n\n![IMG_2034]({b})\n\n![Schmuckbild]({c3})\n\n"
+                           f"<img src=\"{d}\" width=\"40\">\n\n![Platzhalter Film](/media/wiki/platzhalter.mp4)\n\n"
+                           f"![]({a}) und `Code`\n")
+
+
+def test_schnittstelle():
+    from einfuehrung_browser import PASSWORT, Umgebung, mail
+    with Umgebung() as u:
+        r, v = u._anmelden(mail("redakteur"), PASSWORT), u._anmelden(mail("wikiverwaltung"), PASSWORT)
+        m, l = u._anmelden(mail("mitglied"), PASSWORT), u._anmelden(mail("pruefer"), PASSWORT)
+        urls = [hochladen(r, n) for n in ("IMG_2034.png", "Platzhalter b.png", "Platzhalter c.png", "Platzhalter d.png")]
+        p = bilder_seite(r, "Platzhalter Bilder", urls)
+        pid = p["id"]
+        adresse = f"/api/wiki/pages/{pid}/bilder/{{}}/beschreibung"
+        fassungen = lambda: u.sql("SELECT id, sitzung, user_id FROM wiki_revisions WHERE page_id = ? ORDER BY id", (pid,))  # noqa: E731
+        # Die Liste nennt die Fassung der Seite; gezählt wird jedes Bild (der Film nicht).
+        offen = liste_von(r, pid)
+        assert offen["version"] == p["version"] and [(b["nr"], b["art"]) for b in offen["bilder"]] == [
+            (1, "leer"), (2, "dateiname"), (4, "leer"), (5, "leer")], offen
+        v0, n0 = p["version"], len(fassungen())
+        # Rechte wie Bearbeiten: Mitglied ohne Freigabe 403, Lesemodus 403, unbekannte Seite 404 – nichts geschrieben.
+        assert m.put(adresse.format(1), json={"base_version": v0, "text": "Platzhalter"}).status_code == 403
+        assert l.put(adresse.format(1), json={"base_version": v0, "text": "Platzhalter"}).status_code == 403
+        assert r.put("/api/wiki/pages/999999/bilder/1/beschreibung", json={"base_version": 1, "text": "Platzhalter"}).status_code == 404
+        # Eingaben: leer, zu lang, nur ein Dateiname, ein Zeichen, das die Schreibweise aufbricht.
+        for rumpf, teil in (({"text": "   "}, "Bitte beschreib das Bild"), ({"text": "x" * 501}, "höchstens 500 Zeichen"),
+                            ({"text": "IMG_4711"}, "nur ein Dateiname"), ({"schmuck": "ja", "text": ""}, "Bitte beschreib das Bild")):
+            a = r.put(adresse.format(1), json=dict(rumpf, base_version=v0))
+            assert a.status_code == 400 and teil in a.json["error"], (rumpf, a.get_json())
+        a = r.put(adresse.format(5), json={"base_version": v0, "text": "Platzhalter ` offen"})
+        assert a.status_code == 400 and "ohne das Zeichen `" in a.json["error"], a.get_json()
+        # Fassungsprüfung: andere oder fehlende Fassung, ein Bild, das es nicht gibt oder das schon beschrieben ist → 409, neu laden.
+        for nr, base in ((1, v0 - 1), (1, None), (1, str(v0)), (9, v0), (3, v0)):
+            a = r.put(adresse.format(nr), json={"base_version": base, "text": "Platzhalter"})
+            assert a.status_code == 409 and a.json["neu_laden"] is True and "neu geladen" in a.json["error"], (nr, base, a.get_json())
+        assert inhalt_von(r, p["slug"])["version"] == v0 and len(fassungen()) == n0, "bis hier nichts geschrieben"
+        # Schreibplatz: Solange jemand die Seite bearbeitet, geht es nicht – Meldung mit Namen; auch nicht neben dem eigenen Editor.
+        assert v.post("/api/wiki/praesenz", json={"reiter": "reiter-verwaltung-1", "page_id": pid, "modus": "schreiben"}).json["modus"] == "schreiben"
+        a = r.put(adresse.format(1), json={"base_version": v0, "text": "Platzhalter"})
+        assert a.status_code == 423 and a.json["error"].startswith("Übungskonto wikiverwaltung bearbeitet diese Seite gerade"), a.get_json()
+        assert a.json["schreiber"] == "Übungskonto wikiverwaltung"
+        assert v.post("/api/wiki/praesenz", json={"reiter": "reiter-verwaltung-1", "weg": True}).status_code == 200
+        assert r.post("/api/wiki/praesenz", json={"reiter": "reiter-redakteur-1", "page_id": pid, "modus": "schreiben"}).json["modus"] == "schreiben"
+        a = r.put(adresse.format(1), json={"base_version": v0, "text": "Platzhalter"})
+        assert a.status_code == 423 and a.json["error"].startswith("Du bearbeitest diese Seite gerade in einem anderen Fenster"), a.get_json()
+        assert r.post("/api/wiki/praesenz", json={"reiter": "reiter-redakteur-1", "weg": True}).status_code == 200
+        assert inhalt_von(r, p["slug"])["version"] == v0 and len(fassungen()) == n0
+        # Schreiben: nur der Text zwischen den eckigen Klammern, Klammern geschützt; Fassung + 1, eine Fassung im Verlauf.
+        sitzung = "platzhalter-sitzung-1"
+        a = r.put(adresse.format(1), json={"base_version": v0, "text": "  Platzhalter [rot]\n am   Ufer ", "sitzung": sitzung})
+        assert a.status_code == 200 and a.json == {"ok": True, "version": v0 + 1}, a.get_json()
+        seite1 = inhalt_von(r, p["slug"])
+        assert f"![Platzhalter \\[rot\\] am Ufer]({urls[0]})\n\n![IMG_2034]({urls[1]})" in seite1["content"], seite1["content"]
+        assert seite1["version"] == v0 + 1 and len(fassungen()) == n0 + 1 and fassungen()[-1]["sitzung"] == sitzung
+        assert [b["nr"] for b in liste_von(r, pid)["bilder"]] == [2, 4, 5]
+        # Die alte Fassung gilt nicht mehr; mit der neuen geht das nächste Bild – dieselbe Sitzung schreibt die Fassung fort.
+        assert r.put(adresse.format(2), json={"base_version": v0, "schmuck": True, "sitzung": sitzung}).status_code == 409
+        a = r.put(adresse.format(2), json={"base_version": v0 + 1, "schmuck": True, "sitzung": sitzung})
+        assert a.status_code == 200 and a.json["version"] == v0 + 2, a.get_json()
+        assert f"![Schmuckbild]({urls[1]})" in inhalt_von(r, p["slug"])["content"] and len(fassungen()) == n0 + 1
+        # Rohes <img>: das Attribut alt, geschützt; die übrigen Attribute bleiben. Ohne Sitzung eine eigene Fassung.
+        a = r.put(adresse.format(4), json={"base_version": v0 + 2, "text": 'Platzhalter "A" & <b>'})
+        assert a.status_code == 200, a.get_json()
+        assert f'<img alt="Platzhalter &quot;A&quot; &amp; &lt;b&gt;" src="{urls[3]}" width="40">' in inhalt_von(r, p["slug"])["content"]
+        assert len(fassungen()) == n0 + 2
+        # Die Wiki-Verwaltung darf fremde Seiten; danach steht nichts mehr in der Liste, der Film und der Code sind unberührt.
+        a = v.put(adresse.format(5), json={"base_version": v0 + 3, "text": "Platzhalter fünf"})
+        assert a.status_code == 200, a.get_json()
+        ende = inhalt_von(r, p["slug"])["content"]
+        assert liste_von(r, pid) is None and f"![Platzhalter fünf]({urls[0]}) und `Code`" in ende
+        assert "![Platzhalter Film](/media/wiki/platzhalter.mp4)" in ende and f"![Schmuckbild]({urls[2]})" in ende
+        # Die Leseansicht zählt wie der Server: Wiederherstellen der ersten Fassung bringt alle vier Bilder zurück in die Liste.
+        erste = fassungen()[0]["id"]
+        assert r.post(f"/api/wiki/revisions/{erste}/restore", headers=H).status_code == 200
+        assert [b["nr"] for b in liste_von(r, pid)["bilder"]] == [1, 2, 4, 5]
+    print("Schnittstelle bestanden.")
+
+
+# --- 3. Browser --------------------------------------------------------------------------------------------------------
 
 def da(s, ausdruck, sek=10):
     return s.warte(f"!!({ausdruck})", sek)
@@ -121,8 +253,11 @@ def fokus(s):
 IM_TEXT = "document.activeElement && document.activeElement.classList.contains('ProseMirror')"
 
 
-def fehlerfrei(s, wo):
+def fehlerfrei(s, wo, erwartet=()):
+    """Keine Konsolenfehler, kein waagerechter Bildlauf. erwartet: Teile von Meldungen, die der Lauf selbst auslöst (der
+    Browser protokolliert jede abgelehnte Anfrage)."""
     s.sammeln()
+    s.fehler = [f for f in s.fehler if not any(teil in f for teil in erwartet)]
     assert not s.fehler, (wo, s.fehler)
     assert not s.js("document.documentElement.scrollWidth > innerWidth"), (wo, "waagerechter Bildlauf")
 
@@ -328,6 +463,121 @@ def b11_rundknopf(s, p, grob):
     fehlerfrei(s, "B11")
 
 
+LISTE = "/stroemipedia?bilder=ohne-beschreibung"
+TOAST = "document.getElementById('toast').textContent"
+MASS = """((sel) => { const el = document.querySelector(sel); el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect();
+  const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return { b: Math.round(r.width), h: Math.round(r.height), trifft: !!t && (t === el || el.contains(t) || t.contains(el)) }; })"""
+
+
+def liste_auf(s):
+    oeffnen(s, LISTE, "document.querySelector('.bilder-inhalt .bilderliste li, .bilder-inhalt .leerzustand')")
+
+
+def kacheln(s, pid):
+    """Die Kacheln einer Seite: [nr, Sprungziel, Text am Link, Feld leer, Feld gesperrt, Häkchen, Knopf]."""
+    return s.js(f"""[...document.querySelectorAll('.bilder-seite[data-seite="{pid}"] .bilderliste > li')].map((li) => [+li.dataset.nr,
+      li.querySelector('a').getAttribute('href'), li.querySelector('a').innerText.replace(/\\s+/g, ' ').trim(),
+      li.querySelector('input[type=text]').value, li.querySelector('input[type=text]').disabled,
+      li.querySelector('input[type=checkbox]').checked, li.querySelector('button').className])""")
+
+
+def z1_liste_maus(s, u, p, r, v):
+    """1280 Maus (Redakteur): eintragen, Schmuckbild, Pflicht, Schreibplatz, Fassung, Sprung, bis die Liste leer ist."""
+    a, b = p["bilder"], p["bild_b"]
+    kachel = lambda pid, nr: f'.bilder-seite[data-seite="{pid}"] li[data-nr="{nr}"]'  # noqa: E731
+    fassungen = lambda: len(u.sql("SELECT id FROM wiki_revisions WHERE page_id = ?", (a["id"],)))  # noqa: E731
+    n0 = fassungen()
+    liste_auf(s)
+    assert s.js("document.querySelector('.bilder-zahl').textContent") == "5 Bilder auf 2 Seiten"
+    k = kacheln(s, a["id"])
+    assert [x[0] for x in k] == [1, 2, 4, 5] and all(x[3:] == ["", False, False, "btn secondary small"] for x in k), k
+    assert k[0][1:3] == [f"/stroemipedia/{a['slug']}#bild:1", "Bild 1, ohne Beschreibung"], k
+    assert k[1][2] == "Bild 2, nur der Dateiname: „IMG_2034“", k
+    assert s.js(f"document.querySelector('{kachel(a['id'], 1)} label').textContent") == "Beschreibung für Bild 1"
+    assert "Schmuckbild – ohne Beschreibung" in s.js(f"document.querySelector('{kachel(a['id'], 1)} label.inline').textContent")
+    # Pflicht sichtbar: leer speichern schreibt nichts, die Meldung steht am Feld, der Fokus im Feld.
+    assert s.klick(f"{kachel(a['id'], 1)} button") is None
+    assert da(s, f"document.querySelector('{kachel(a['id'], 1)} .feld-fehler')?.textContent === 'Bitte beschreib das Bild oder kennzeichne es als Schmuckbild.'", 5)
+    assert s.js(f"document.activeElement === document.querySelector('{kachel(a['id'], 1)} input[type=text]') && document.activeElement.getAttribute('aria-invalid')") == "true"
+    assert fassungen() == n0
+    # Eintragen und Enter: gespeichert, die Kachel ist weg, die Zahlen ziehen nach, der Fokus steht im nächsten Feld.
+    s.b.rufen("Input.insertText", text="Platzhalter: Retter am Ufer")
+    enter(s)
+    assert da(s, f"!document.querySelector('{kachel(a['id'], 1)}') && {TOAST} === 'Bildbeschreibung gespeichert'", 10), s.js(TOAST)
+    assert s.js("document.querySelector('.bilder-zahl').textContent") == "4 Bilder auf 2 Seiten"
+    assert s.js(f"document.querySelector('#bs-{a['id']} .badge').textContent") == "3"
+    assert s.js("document.activeElement.id") == f"bb-{a['id']}-2", fokus(s)
+    assert f"![Platzhalter: Retter am Ufer]({p['urls'][0]})" in inhalt_von(r, a["slug"])["content"]
+    # Schmuckbild: Das Häkchen sperrt das Feld; „Speichern“ schreibt die Marke. Beide Bilder teilen sich eine Fassung im Verlauf.
+    assert s.klick(f"{kachel(a['id'], 2)} input[type=checkbox]") is None
+    assert da(s, f"document.querySelector('{kachel(a['id'], 2)} input[type=text]').disabled", 5)
+    assert s.klick(f"{kachel(a['id'], 2)} button") is None
+    assert da(s, f"!document.querySelector('{kachel(a['id'], 2)}') && {TOAST} === 'Bild als Schmuckbild gekennzeichnet'", 10), s.js(TOAST)
+    assert f"![Schmuckbild]({p['urls'][1]})" in inhalt_von(r, a["slug"])["content"]
+    assert fassungen() == n0 + 1, (n0, fassungen())
+    # Schreibplatz: Bearbeitet jemand die Seite, steht die Meldung mit Namen am Feld – die Kachel bleibt, nichts geschrieben.
+    assert v.post("/api/wiki/praesenz", json={"reiter": "reiter-verwaltung-2", "page_id": a["id"], "modus": "schreiben"}).json["modus"] == "schreiben"
+    stand = inhalt_von(r, a["slug"])["version"]
+    assert s.js(f"(() => {{ document.querySelector('{kachel(a['id'], 4)} input[type=text]').focus(); return true; }})()")
+    s.b.rufen("Input.insertText", text="Platzhalter vier")
+    enter(s)
+    assert da(s, f"(document.querySelector('{kachel(a['id'], 4)} .feld-fehler')?.textContent || '').startsWith('Übungskonto wikiverwaltung bearbeitet diese Seite gerade')", 10)
+    assert not s.js(f"document.querySelector('{kachel(a['id'], 4)} button').disabled") and inhalt_von(r, a["slug"])["version"] == stand
+    assert v.post("/api/wiki/praesenz", json={"reiter": "reiter-verwaltung-2", "weg": True}).status_code == 200
+    # Fassung: Die Seite wurde seit dem Laden der Liste geändert → nichts schreiben, Meldung, die Liste lädt neu.
+    seite_a = inhalt_von(v, a["slug"])
+    assert v.put(f"/api/wiki/pages/{a['id']}", json={"content": seite_a["content"] + "\nPlatzhalter Nachsatz.\n",
+                                                     "base_version": seite_a["version"]}).status_code == 200
+    s.js(f"(() => {{ document.querySelector('{kachel(a['id'], 4)}').dataset.alt = '1'; return true; }})()")
+    assert s.klick(f"{kachel(a['id'], 4)} button") is None
+    assert da(s, f"{TOAST} === 'Die Seite wurde inzwischen geändert – die Liste wird neu geladen.'", 10), s.js(TOAST)
+    assert da(s, f"document.querySelector('{kachel(a['id'], 4)}') && !document.querySelector('{kachel(a['id'], 4)}').dataset.alt", 10), "Liste neu geladen"
+    assert [x[0] for x in kacheln(s, a["id"])] == [4, 5] and "Platzhalter vier" not in inhalt_von(r, a["slug"])["content"]
+    # Mit der neuen Fassung geht es weiter.
+    assert s.js(f"(() => {{ document.querySelector('{kachel(a['id'], 4)} input[type=text]').focus(); return true; }})()")
+    s.b.rufen("Input.insertText", text="Platzhalter vier")
+    enter(s)
+    assert da(s, f"!document.querySelector('{kachel(a['id'], 4)}') && {TOAST} === 'Bildbeschreibung gespeichert'", 10), s.js(TOAST)
+    assert f'<img alt="Platzhalter vier" src="{p["urls"][3]}" width="40">' in inhalt_von(r, a["slug"])["content"]
+    # Der Sprung an die Stelle bleibt: Das Bild der Kachel führt zu „bild:5“ im Artikel; „Zurück“ zur Liste.
+    assert s.klick(f"{kachel(a['id'], 5)} a") is None
+    assert da(s, f"location.pathname === '/stroemipedia/{a['slug']}' && location.hash === '#bild:5' && document.getElementById('bild:5')", 15)
+    s.js("history.back(); true")
+    assert da(s, f"location.search === '?bilder=ohne-beschreibung' && document.querySelector('{kachel(a['id'], 5)}')", 15)
+    # Die letzten beiden: Mit dem letzten Bild einer Seite verschwindet ihr Abschnitt, mit dem letzten überhaupt die Liste.
+    assert s.js(f"(() => {{ document.querySelector('{kachel(a['id'], 5)} input[type=text]').focus(); return true; }})()")
+    s.b.rufen("Input.insertText", text="Platzhalter fünf")
+    enter(s)
+    assert da(s, f"!document.querySelector('.bilder-seite[data-seite=\"{a['id']}\"]') && document.querySelector('.bilder-zahl').textContent === '1 Bild auf 1 Seite'", 10)
+    assert s.js("document.activeElement.id") == f"bb-{b['id']}-1", fokus(s)
+    s.b.rufen("Input.insertText", text="Platzhalter Bild B")
+    enter(s)
+    assert da(s, "document.querySelector('.bilder-inhalt .leerzustand strong')?.textContent === 'Alle Bilder sind beschrieben'", 10)
+    assert s.js("document.querySelector('.bilder-zahl').textContent") == "Kein Bild ohne Beschreibung"
+    assert f"![Platzhalter Bild B]({p['urls'][0]})" in inhalt_von(r, b["slug"])["content"]
+    # Abgelehnt wurde zweimal mit Absicht (423 Schreibplatz, 409 Fassung); der Film der Platzhalterseite hat keine Datei.
+    fehlerfrei(s, "Zusatz 1, 1280", ("status of 423 (LOCKED)", "status of 409 (CONFLICT)", "/media/wiki/platzhalter.mp4"))
+
+
+def z1_liste_finger(s, p, v):
+    """360 Touch (Wiki-Verwaltung): Feld, Häkchenzeile und „Speichern“ mindestens 44 px hoch und getroffen; antippen speichert."""
+    c = p["bild_c"]
+    kachel = f'.bilder-seite[data-seite="{c["id"]}"] li[data-nr="1"]'
+    liste_auf(s)
+    assert s.js("matchMedia('(pointer: coarse)').matches")
+    for teil in ("a", "input[type=text]", "label.inline", "button"):
+        m = s.js(f"({MASS})({json.dumps(kachel + ' ' + teil)})")
+        assert m["h"] >= 44 and m["trifft"], (teil, m)
+    assert not s.js("document.documentElement.scrollWidth > innerWidth"), "waagerechter Bildlauf"
+    assert s.klick(f"{kachel} input[type=checkbox]") is None
+    assert da(s, f"document.querySelector('{kachel} input[type=checkbox]').checked && document.querySelector('{kachel} input[type=text]').disabled", 5)
+    assert s.klick(f"{kachel} button") is None
+    assert da(s, f"!document.querySelector('{kachel}') && {TOAST} === 'Bild als Schmuckbild gekennzeichnet'", 10), s.js(TOAST)
+    assert f"![Schmuckbild]({p['urls'][2]})" in inhalt_von(v, c["slug"])["content"]
+    fehlerfrei(s, "Zusatz 1, 360")
+
+
 def test_browser():
     from einfuehrung_browser import PASSWORT, Umgebung, mail, uebersprungen
     if uebersprungen():
@@ -354,9 +604,29 @@ def test_browser():
             print("B11 Finger bestanden.")
         finally:
             s.schliessen()
+        # Zusatz 1: Seiten mit Bildern – zwei des Redakteurs, eine der Wiki-Verwaltung (die sieht der Redakteur nicht in seiner Liste).
+        v = u._anmelden(mail("wikiverwaltung"), PASSWORT)
+        p["urls"] = [hochladen(r, n, f) for n, f in (("IMG_2034.png", (200, 30, 30)), ("Platzhalter b.png", (30, 120, 200)),
+                                                     ("Platzhalter c.png", (240, 220, 0)), ("Platzhalter d.png", (60, 160, 60)))]
+        p["bilder"] = bilder_seite(r, "Platzhalter Bilder", p["urls"])
+        p["bild_b"] = seite(r, "Platzhalter Bild B", f"# Platzhalter Bild B\n\n![]({p['urls'][0]})\n")
+        s = u.seite("redakteur", 1280, 900, False)
+        try:
+            z1_liste_maus(s, u, p, r, v)
+            print("Zusatz 1 Liste 1280 bestanden.")
+        finally:
+            s.schliessen()
+        p["bild_c"] = seite(v, "Platzhalter Bild C", f"# Platzhalter Bild C\n\n![]({p['urls'][2]})\n\n![]({p['urls'][3]})\n")
+        s = u.seite("wikiverwaltung", 360, 780, True)
+        try:
+            z1_liste_finger(s, p, v)
+            print("Zusatz 1 Liste 360 bestanden.")
+        finally:
+            s.schliessen()
 
 
 if __name__ == "__main__":
     test_statisch()
+    test_schnittstelle()
     test_browser()
     print(json.dumps({"ok": True}))

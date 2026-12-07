@@ -1162,9 +1162,11 @@
      Adresse /stroemipedia?bilder=ohne-beschreibung, wie die Trefferseite ohne Seite, Herzschlag und rechte Spur. Je
      Seite, die das Konto bearbeiten darf, die Bilder, deren Alternativtext leer ist (und die keine Bildunterschrift
      haben) oder nur aus dem Dateinamen besteht – Vorschau, Art und der Sprung an die Stelle im Artikel („bild:n“,
-     artikelZeichnen). Welche das sind, rechnet der Server aus dem Text (/api/wiki/bilder-ohne-beschreibung);
-     eingetragen wird im Editor über „ALT“ am Bild. Auf der Übersicht steht ein Hinweis mit der Zahl, solange es welche
-     gibt (bilderHinweis) – für alle mit Stufe, gezählt nur über Seiten, die sie bearbeiten dürfen. */
+     artikelZeichnen). Welche das sind, rechnet der Server aus dem Text (/api/wiki/bilder-ohne-beschreibung).
+     Eingetragen wird gleich an der Kachel (Plan Phase 6, Zusatz 1 – vorher je Bild fünf Schritte über den Editor): Feld
+     „Beschreibung“, Häkchen „Schmuckbild – ohne Beschreibung“, „Speichern“ je Bild (bildSpeichern); im Editor geht es
+     weiter über „ALT“ am Bild. Auf der Übersicht steht ein Hinweis mit der Zahl, solange es welche gibt (bilderHinweis)
+     – für alle mit Stufe, gezählt nur über Seiten, die sie bearbeiten dürfen. */
   const BILDERLISTE = "/stroemipedia?bilder=ohne-beschreibung";
   const bilderlisteInAdresse = () => !slugFromPath() && new URLSearchParams(location.search).get("bilder") === "ohne-beschreibung";
   const bilderZahl = (bilder, seiten) => `${S.plural(bilder, "Bild", "Bilder")} auf ${S.plural(seiten, "Seite", "Seiten")}`;
@@ -1225,18 +1227,71 @@
     }
     zahl.textContent = bilderZahl(d.bilder, seiten.length);
     const art = (b) => (b.art === "dateiname" ? `nur der Dateiname: „${esc(b.alt)}“` : "ohne Beschreibung");
-    inhalt.innerHTML = `<p class="help">Öffne das Bild in seiner Seite, wechsle auf „Bearbeiten“, wähle das Bild aus und trag unter „ALT“ ein, was
-      es zeigt – oder kennzeichne es dort als Schmuckbild. Ein Bild mit Bildunterschrift steht hier nicht.</p>
+    // Ein Kennzeichen je Aufruf der Liste: Mehrere Bilder derselben Seite teilen sich eine Fassung im Verlauf.
+    const sitzung = bearbeitungsKennzeichen();
+    const kachel = (p, b) => {
+      const id = `bb-${p.id}-${b.nr}`;
+      return `<li data-nr="${b.nr}">
+        <a href="/stroemipedia/${esc(p.slug)}#bild:${b.nr}"><img src="${esc(b.url)}" alt="" loading="lazy"><span><span class="nur-vorlesen">Bild ${b.nr}, </span>${art(b)}</span></a>
+        <form class="bild-eintrag" novalidate>
+          <label for="${id}">Beschreibung<span class="nur-vorlesen"> für Bild ${b.nr}</span></label>
+          <input type="text" id="${id}" autocomplete="off" maxlength="500">
+          <label class="inline"><input type="checkbox"> Schmuckbild – ohne Beschreibung</label>
+          <button class="btn secondary small" type="submit">Speichern<span class="nur-vorlesen">: Bild ${b.nr}</span></button>
+        </form></li>`;
+    };
+    inhalt.innerHTML = `<p class="help">Trag ein, was das Bild zeigt – ein Satz genügt –, oder kennzeichne es als Schmuckbild, wenn es nichts zeigt,
+      was der Text nicht sagt. „Speichern“ schreibt die Beschreibung in die Seite; das Bild selbst führt an seine Stelle im Artikel. Ein Bild mit
+      Bildunterschrift steht hier nicht.</p>
       ${seiten.map((p) => {
         const k = state.byId.get(p.id);
         const weg = k ? ancestors(k).map((a) => a.title) : [];
-        return `<section class="bilder-seite" aria-labelledby="bs-${p.id}">
+        return `<section class="bilder-seite" data-seite="${p.id}" aria-labelledby="bs-${p.id}">
           <h2 id="bs-${p.id}"><a href="/stroemipedia/${esc(p.slug)}">${esc(k ? anzeigeTitel(k) : p.title)}</a> <span class="badge grey">${p.bilder.length}</span></h2>
           ${weg.length ? `<div class="treffer-pfad"><span class="nur-vorlesen">Liegt unter </span>${weg.map(esc).join(" / ")}</div>` : ""}
-          <ul class="bilderliste">${p.bilder.map((b) => `<li><a href="/stroemipedia/${esc(p.slug)}#bild:${b.nr}">
-            <img src="${esc(b.url)}" alt="" loading="lazy"><span><span class="nur-vorlesen">Bild ${b.nr}, </span>${art(b)}</span></a></li>`).join("")}</ul>
+          <ul class="bilderliste">${p.bilder.map((b) => kachel(p, b)).join("")}</ul>
         </section>`;
       }).join("")}`;
+    /* Speichern je Bild: Der Server schreibt nur, wenn die Seite noch die Fassung hat, mit der die Liste geladen wurde
+       (409 → Liste neu laden), und wenn sie gerade niemand bearbeitet (423 → Meldung mit Namen am Feld). Danach
+       verschwindet die Kachel, die Zahlen ziehen nach, und der Fokus geht auf das nächste Feld. */
+    const fassung = new Map(seiten.map((p) => [p.id, p.version]));
+    const bildSpeichern = async (form) => {
+      const li = form.closest("li"), abschnitt = form.closest(".bilder-seite");
+      const pid = +abschnitt.dataset.seite, nr = +li.dataset.nr;
+      const feld = form.querySelector("input[type=text]"), haken = form.querySelector("input[type=checkbox]");
+      const knopf = form.querySelector("button");
+      const text = feld.value.replace(/\s+/g, " ").trim();
+      if (!haken.checked && !text) return S.feldFehler(feld, "Bitte beschreib das Bild oder kennzeichne es als Schmuckbild.");
+      knopf.disabled = true;
+      try {
+        const r = await api(`/api/wiki/pages/${pid}/bilder/${nr}/beschreibung`, { method: "PUT",
+          body: haken.checked ? { base_version: fassung.get(pid), schmuck: true, sitzung } : { base_version: fassung.get(pid), text, sitzung } });
+        fassung.set(pid, r.version);
+      } catch (e) {
+        if (lauf !== state.ladeLauf) return;
+        if (e.daten && e.daten.neu_laden) { toast(e.message, true); return zeigeBilderliste(); }
+        return S.fehlschlag(knopf, e, feld);
+      }
+      if (lauf !== state.ladeLauf) return;
+      // Das nächste Feld: in derselben Seite dahinter, sonst das erste, das bleibt.
+      const felder = [...inhalt.querySelectorAll(".bild-eintrag input[type=text]")];
+      const naechstes = felder[felder.indexOf(feld) + 1] || felder.find((f) => f !== feld);
+      li.remove();
+      const rest = abschnitt.querySelectorAll(".bilderliste > li").length;
+      if (rest) abschnitt.querySelector("h2 .badge").textContent = rest;
+      else abschnitt.remove();
+      const bilder = inhalt.querySelectorAll(".bilderliste > li").length, mitBildern = inhalt.querySelectorAll(".bilder-seite").length;
+      toast(haken.checked ? "Bild als Schmuckbild gekennzeichnet" : "Bildbeschreibung gespeichert");
+      if (!bilder) return zeigeBilderliste();          // zeigt „Alle Bilder sind beschrieben“
+      zahl.textContent = bilderZahl(bilder, mitBildern);
+      if (naechstes) naechstes.focus();
+    };
+    inhalt.querySelectorAll(".bild-eintrag").forEach((form) => {
+      const feld = form.querySelector("input[type=text]"), haken = form.querySelector("input[type=checkbox]");
+      haken.onchange = () => { feld.disabled = haken.checked; if (haken.checked) S.feldOk(feld); };
+      form.onsubmit = (e) => { e.preventDefault(); bildSpeichern(form); };
+    });
     fertig();
   }
 
