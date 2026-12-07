@@ -81,7 +81,8 @@ def test_artikel_leiste_einzeilig():
     assert ".wiki-head .krumen { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow: hidden; }" in css
     assert "container: wiki-kopf / inline-size;" in css
     block = abschnitt(css, "@container wiki-kopf (max-width: 720px) {", "\n  }")
-    assert ".btn-row #pg-share, .btn-row #pg-toc { display: none; }" in block
+    # Seit dem Audit vom 07.12.2026 (A16) bleibt „Inhalt“ stehen, solange die Gliederung ausgeblendet ist.
+    assert ".btn-row #pg-share, body:not(.toc-aus) .btn-row #pg-toc, .editing-head .btn-row #pg-toc { display: none; }" in block
     assert css.rindex("@media (pointer: coarse) {", 0, css.index("@container wiki-kopf")) > 0
     assert ".krumen.kurz .krumen-mitte { display: none; }" in css
     assert ".krumen.kurz .krume-auslassung { display: contents; }" in css

@@ -495,7 +495,7 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
   const passt = (abfrage) => window.matchMedia(abfrage).matches;
   const schublade = () => passt("(max-width: 1023px)");             // Seitenbaum hinter „☰“, Suchzeile oben (app.css)
   const leiste = () => passt("(max-width: 599px), (max-height: 519px)");   // Sprechblase als Leiste unten (einfuehrung.js, schmal)
-  const gliederungImMenue = () => passt("(max-width: 1180px)");     // keine Gliederung, Kommentare unter dem Text (app.css)
+  const ohneSpur = () => passt("(max-width: 1180px)");              // Gliederung hinter „Inhalt“, Kommentare unter dem Text (app.css)
   // Wie die Führung „sichtbar“ zählt (einfuehrung.js): mit Fläche, nicht unsichtbar, nicht in [hidden]/[inert].
   const sichtbar = (el) => Boolean(el && el.isConnected && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden"
     && !el.closest("[hidden], [inert], .fuehrung-blase, .fuehrung-rahmen"));
@@ -521,6 +521,7 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
   const mehrWort = () => (sichtbar($("#pg-more .kopf-wort")) ? "Mehr" : "⋯");
   const EDITOR = ".toastui-editor-ww-container .ProseMirror";
   const MENUE = (a) => `.menue-schwebend button[data-a="${a}"]`;
+  const INHALT_KNOPF = "#wiki-inhalt-knopf, .lese-inhalt-knopf";
   const SEITENTITEL = "#wiki-content h1.seitentitel";
   const neueSeite = () => {
     const h = $(SEITENTITEL);
@@ -540,24 +541,18 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
       baumAuf("Tippe auf „☰“ für den Seitenbaum."),
       { ziel: '#tree li[data-id="910000002"] > .row > a', text: "Links steht der Seitenbaum. Öffne „Übung: Seite lesen“.",
         warten: { klick: '#tree li[data-id="910000002"] > .row > a' }, probe: { klick: '#tree li[data-id="910000002"] > .row > a' } },
-      { wenn: () => !gliederungImMenue() && !document.body.classList.contains("toc-aus"),
+      { wenn: () => !ohneSpur() && !document.body.classList.contains("toc-aus"),
         ziel: () => (aufSeite("Übung: Seite lesen") && $("#toc a") ? $("#toc") : null),
         text: "Die Gliederung springt zu den Abschnitten der Seite." },
-      { wenn: () => !gliederungImMenue() && document.body.classList.contains("toc-aus"), ziel: null,
+      { wenn: () => !ohneSpur() && document.body.classList.contains("toc-aus"), ziel: null,
         text: "Die Gliederung springt zu den Abschnitten der Seite. Bei dir ist sie ausgeblendet – „Inhalt“ oben rechts blendet sie ein." },
-      // Unter 1024 px steht die Gliederung hinter „Inhalt“ in der Suchzeile (Plan Phase 4, F13), bis 1180 px im Menü „Mehr“.
-      { wenn: schublade, ziel: aufSeiteZiel("Übung: Seite lesen", "#wiki-inhalt-knopf"),
-        text: "Die Gliederung der Seite steckt hinter „Inhalt“. Tippe darauf.", warten: { klick: "#wiki-inhalt-knopf" } },
-      { wenn: schublade, ziel: "#wiki-inhalt.open .toc-list",
+      // Bis 1180 px steht die Gliederung hinter „Inhalt“: unter 1024 px in der Suchzeile (Plan Phase 4, F13), darüber in
+      // der Artikel-Leiste (Audit vom 07.12.2026, A16 – vorher dort im Menü „Mehr“). Zu sehen ist immer nur einer.
+      { wenn: ohneSpur, ziel: aufSeiteZiel("Übung: Seite lesen", INHALT_KNOPF),
+        text: "Die Gliederung der Seite steckt hinter „Inhalt“. Tippe darauf.", warten: { klick: INHALT_KNOPF } },
+      { wenn: ohneSpur, ziel: "#wiki-inhalt.open .toc-list",
         text: "Die Gliederung springt zu den Abschnitten der Seite. Tippe auf einen Abschnitt.",
         warten: { klick: "#wiki-inhalt a" }, probe: { klick: "#wiki-inhalt a" } },
-      { wenn: () => gliederungImMenue() && !schublade(), ziel: aufSeiteZiel("Übung: Seite lesen", "#pg-more"),
-        get text() { return `Die Gliederung der Seite steckt hier im Menü „${mehrWort()}“. Tippe darauf.`; }, warten: { klick: "#pg-more" } },
-      { wenn: () => gliederungImMenue() && !schublade(), ziel: MENUE("toc"), text: "Tippe auf „Inhaltsverzeichnis“.",
-        warten: { klick: MENUE("toc") } },
-      { wenn: () => gliederungImMenue() && !schublade(), ziel: "dialog[open] nav.toc",
-        text: "Die Gliederung springt zu den Abschnitten der Seite. Tippe auf einen Abschnitt.",
-        warten: { klick: "dialog[open] nav.toc a" }, probe: { klick: "dialog[open] nav.toc a" } },
     ] },
     { titel: "Suchen", start: "/stroemipedia/uebung-start", schritte: [
       { wenn: schublade, ziel: "#zeilen-suche", text: "Such nach „Zweite“.", warten: { wert: ["#zeilen-suche", /zweite/i] },
@@ -578,9 +573,9 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
       { ziel: "#c-save", text: "Speichere den Kommentar.", warten: { anfrage: "POST /api/wiki/pages/910000002/comments" },
         probe: { klick: "#c-save" } },
       // Neben dem Text (ab 1181 px) steht der Kommentar in der Spur rechts; schmaler stehen die Kommentare unter dem Artikel.
-      { wenn: () => !gliederungImMenue(), ziel: '#comments .comment[data-cid="910000061"]',
+      { wenn: () => !ohneSpur(), ziel: '#comments .comment[data-cid="910000061"]',
         text: "Dein Kommentar steht jetzt bei der Seite. In der Übung wurde nichts gespeichert." },
-      { wenn: gliederungImMenue, ziel: null,
+      { wenn: ohneSpur, ziel: null,
         text: "Dein Kommentar steht jetzt unten bei den Kommentaren der Seite. In der Übung wurde nichts gespeichert." },
     ] },
     { titel: "Bearbeiten", start: "/stroemipedia/uebung-seite-lesen", schritte: [

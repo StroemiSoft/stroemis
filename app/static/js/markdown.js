@@ -853,7 +853,11 @@ window.MD = (function () {
      Gemessen wird nur im ResizeObserver, der nach dem Layout meldet – beim ersten Zeichnen für jeden Rahmen –, und für
      alle gemeldeten Rahmen auf einmal: erst lesen, dann schreiben. Vorher maß jede Tabelle gleich nach ihrem Umbau, und
      jede Messung erzwang ein neues Layout des ganzen Artikels („Rechtesystem“ am Telefon gedrosselt: längste Aufgabe
-     rund 0,8 s; Audit B4). */
+     rund 0,8 s; Audit B4).
+     Der ResizeObserver meldet nur, solange der Browser die Seite zeichnet: Lädt sie im Hintergrund (Reiter nicht
+     vorn, Prüfwerkzeug), blieb jede rollende Tabelle ohne Hinweis, bis der Reiter nach vorn kam (Audit vom 07.12.2026,
+     A12 Rest – in einem Reiter im Hintergrund nachgestellt: 8 Tabellen, 0 Hinweise). Rahmen, die er nach RAND_FRIST
+     noch nicht gemeldet hat, werden deshalb einmal von Hand gemessen – gebündelt und erst nach dem Zeichnen, B4 bleibt. */
   const LANG_WORT = /[^\s\-‐–—/]{16,}/u;
   const randVon = (box) => {
     const rand = box.parentElement;
@@ -882,9 +886,12 @@ window.MD = (function () {
         rand.classList.toggle("mehr-rechts", rest - links > 1);
       });
   }
+  const RAND_FRIST = 250;
+  const randGemeldet = new WeakSet();
   const randBeobachter = window.ResizeObserver
     ? new ResizeObserver((eintraege) => {
       const boxen = new Set(eintraege.map((e) => e.target.closest(".table-scroll") || e.target));
+      boxen.forEach((box) => randGemeldet.add(box));
       randMessen([...boxen]);
     }) : null;
   function randhinweis(boxen) {
@@ -894,6 +901,11 @@ window.MD = (function () {
     });
     // Ohne ResizeObserver (sehr alte Browser) einmal gleich messen – auch dann gebündelt.
     if (!randBeobachter) randMessen(boxen.filter((box) => box.isConnected));
+    // Mit ihm nur, was er nach der Frist noch nicht gemeldet hat (Seite im Hintergrund, siehe oben).
+    else if (boxen.length) setTimeout(() => {
+      const offen = boxen.filter((box) => box.isConnected && !randGemeldet.has(box));
+      if (offen.length) randMessen(offen);
+    }, RAND_FRIST);
   }
 
   function enhance(root, opts) {

@@ -134,6 +134,12 @@
   const TOC_AUS = "stroemis-toc-aus";
   const tocKnopf = () =>
     '<button class="btn secondary small kopfknopf kopfknopf-wort" id="pg-toc" type="button" title="Inhaltsverzeichnis ein- oder ausblenden">Inhalt</button>';
+  /* Zwischen 1024 und 1180 px fehlt die rechte Spur, und die Suchzeile mit ihrem „Inhalt“ steht erst darunter (Audit
+     vom 07.12.2026, A16 – dort lag das Inhaltsverzeichnis nur im Menü „Mehr“). In der Leseansicht steht deshalb an der
+     Stelle von #pg-toc derselbe Knopf wie im Lesemodus (public.js): Er öffnet das Verzeichnis als Schublade von rechts
+     (MD.inhaltEinrichten). Welcher der beiden zu sehen ist, entscheidet app.css. */
+  const inhaltKnopf = () =>
+    '<button class="btn secondary small kopfknopf kopfknopf-wort lese-inhalt-knopf hidden" type="button" aria-controls="wiki-inhalt" aria-expanded="false">Inhalt</button>';
   /* Kommentieren, Teilen und „⋯“ tragen ihr Wort, wo die Kopfzeile Platz hat (Plan Phase 5d, F18 – vorher nur das
      Zeichen, der Name stand nur im Tooltip): „Kommentieren“, „Teilen“, „Mehr“; ist die Zeile schmal (Container
      wiki-kopf unter 560 px, Telefon), bleibt das Zeichen. Welches steht, entscheidet app.css; der zugängliche Name steht im
@@ -154,6 +160,9 @@
       const aus = !document.body.classList.contains("toc-aus");
       try { localStorage.setItem(TOC_AUS, aus ? "1" : "0"); } catch (e) { /* egal */ }
       tocStandAnwenden();
+      // Am Finger weicht der Knopf, sobald die Gliederung wieder steht (app.css) – der Fokus geht dann zu ihr.
+      const erster = tocEl.querySelector("a");
+      if (!k.offsetWidth && erster) erster.focus({ preventScroll: true });
     };
   };
 
@@ -178,10 +187,12 @@
      Gliederung in der rechten Spur, blendet er sie ein oder aus wie der Knopf; sonst öffnet er sie als Dialog über dem
      Text. Ein Tipp auf einen Abschnitt schließt ihn und springt dorthin – über dieselben Links wie in der Spur.
      Seit dem 04.12.2026 (Befund F13) steht unter 1024 px in der Leseansicht der Knopf „Inhalt“ in der Suchzeile
-     (MD.inhaltEinrichten) – dann entfällt der Eintrag; er bleibt im Editor und zwischen 1024 und 1180 px. */
+     (MD.inhaltEinrichten), seit dem 07.12.2026 (Audit A16) zwischen 1024 und 1180 px derselbe Knopf in der
+     Artikel-Leiste – dann entfällt der Eintrag; er bleibt im Editor. */
   const tocImMenue = () => {
-    const k = $("#pg-toc"), inhalt = $("#wiki-inhalt-knopf");
-    return !!k && !k.offsetWidth && !(inhalt && inhalt.offsetWidth) && !!tocEl.querySelector("a");
+    const k = $("#pg-toc");
+    const inhalt = [...document.querySelectorAll("#wiki-inhalt-knopf, .lese-inhalt-knopf")].some((el) => el.offsetWidth);
+    return !!k && !k.offsetWidth && !inhalt && !!tocEl.querySelector("a");
   };
   const tocMenueEintrag = () => (!tocImMenue() ? "" : schmalesRaster.matches
     ? '<button type="button" data-a="toc">Inhaltsverzeichnis</button>'
@@ -1472,7 +1483,7 @@
           </div>` : ""}
           <button class="btn secondary small kopfknopf" id="pg-comment" title="Kommentieren – Text markieren oder allgemein zur Seite" aria-label="Kommentieren">${kopfInhalt(I.kommentar, "Kommentieren")}</button>
           ${p.can_share || p.can_publish ? `<button class="btn secondary small kopfknopf" id="pg-share" title="Teilen" aria-label="Teilen">${kopfInhalt(I.teilen, "Teilen")}</button>` : ""}
-          ${tocKnopf()}
+          ${tocKnopf()}${inhaltKnopf()}
           <button class="btn secondary small kopfknopf" id="pg-more" title="Weitere Aktionen" aria-label="Mehr: weitere Aktionen">${kopfInhalt("⋯", "Mehr")}</button>
         </div>
       </div>
@@ -5706,8 +5717,9 @@
   const suchzeile = $("#wiki-suchzeile");
   const zeilenSuche = suchzeile && MD.sucheVerdrahten($("#zeilen-suche"), $("#zeilen-treffer"), { ...artikelsuche, zeile: suchzeile });
   MD.suchzeileEinrichten(shell, suchzeile, zeilenSuche, searchInput);
-  // „Inhalt“ in der Suchzeile: das Inhaltsverzeichnis als Schublade von rechts (F13, markdown.js).
-  MD.inhaltEinrichten(shell, $("#wiki-inhalt-knopf"), tocEl);
+  // „Inhalt“ in der Suchzeile bzw. zwischen 1024 und 1180 px in der Artikel-Leiste (inhaltKnopf, entsteht mit jeder
+  // Seite neu): das Inhaltsverzeichnis als Schublade von rechts (F13, A16; markdown.js).
+  MD.inhaltEinrichten(shell, ["#wiki-inhalt-knopf", ".lese-inhalt-knopf"], tocEl);
 
   /* ======================================================================
      Start
