@@ -69,8 +69,8 @@ def test_baumknoepfe_einzeilig():
 
 def test_angaben_zur_seite_ohne_i():
     js, css = lies("app/static/js/wiki.js"), lies("app/static/css/app.css")
-    assert ('<button type="button" class="rundknopf" id="pg-info" title="Angaben zur Seite" aria-label="Angaben zur Seite">'
-            '${I.seite}</button>') in js
+    assert ('<button type="button" class="rundknopf" id="pg-info" title="Angaben zur Seite" aria-label="Angaben zur Seite" '
+            'aria-expanded="false">${I.seite}</button>') in js        # aria-expanded seit der Folgerunde zu Phase 6
     assert re.search(r'seite: +ico\(\'<path d="M4 1\.5h5\.5l2\.5 2\.5v10\.5H4z"/>', js)
     assert 'aria-label="Angaben zur Seite">i</button>' not in js
     assert ".rundknopf svg {" in css and "stroke: currentColor;" in css[css.index(".rundknopf svg {"):]

@@ -1700,7 +1700,9 @@
       const knoten = node && (node.nodeType === 1 ? node : node.parentElement);
       const map = { bold: "strong, b", italic: "em, i" };
       bubble.querySelectorAll("[data-cmd]").forEach((b) => {
-        b.classList.toggle("on", !!(knoten && knoten.closest(map[b.dataset.cmd])));
+        const an = !!(knoten && knoten.closest(map[b.dataset.cmd]));
+        b.classList.toggle("on", an);
+        b.setAttribute("aria-pressed", String(an));              // der Zustand auch für Vorlesehilfen
       });
       bubble.querySelector(".ed-style").value = "";
     }
@@ -1755,8 +1757,6 @@
       try { ed = new toastui.Editor(opts); }
       catch (e) { delete opts.language; try { ed = new toastui.Editor(opts); } catch (e2) { ed = null; } }
       if (ed) { const b = mdBubbleEinrichten(ed, el, dlg); bubble = b.bubble; onSelection = b.onSelection; }
-      // ProseMirror verschluckt Esc (preventDefault für jede Esc-Taste) – der Dialog blieb offen, solange der Fokus in
-      // der Beschreibung stand. Hier also selbst schließen, wie es Esc in jedem anderen Feld tut.
       // Für Vorlesehilfen ein mehrzeiliges Textfeld mit dem Namen der Beschriftung darüber (Folgerunde zu Phase 6) –
       // das <label> davor kann ohne Feld nichts benennen.
       el.querySelectorAll(".ProseMirror").forEach((pm) => {
@@ -1764,6 +1764,8 @@
         pm.setAttribute("aria-multiline", "true");
         pm.setAttribute("aria-label", "Beschreibung – Ablauf");
       });
+      // ProseMirror verschluckt Esc (preventDefault für jede Esc-Taste) – der Dialog blieb offen, solange der Fokus in
+      // der Beschreibung stand. Hier also selbst schließen, wie es Esc in jedem anderen Feld tut.
       el.addEventListener("keydown", (e) => {
         if (e.key === "Escape" && e.defaultPrevented && dlg.open && !e.isComposing) dlg.close();
       });

@@ -78,11 +78,13 @@ def test_a5_text_auf_hellen_flaechen():
     for stelle in (".btn.danger:hover { background: var(--rot-hell); color: var(--rot-auf-flaeche); }",
                    ".einst-quelle.q-gespeichert { border-color: var(--rot); color: var(--rot-auf-flaeche);",
                    ".diff del { background: var(--rot-hell); color: var(--rot-auf-flaeche); }",
-                   ".ed-bubble button.on, .ed-ctx button.on { background: var(--rot-hell); color: var(--rot-auf-flaeche); }",
                    ".ed-bubble button:hover, .ed-ctx button:hover { background: var(--grau-hell); color: var(--rot-auf-flaeche); }",
-                   "button:hover { background: var(--grau-hell); color: var(--rot-auf-flaeche); }",
-                   ".rundknopf.on { border-color: var(--rot); background: var(--rot-hell); color: var(--rot-auf-flaeche); }"):
+                   "button:hover { background: var(--grau-hell); color: var(--rot-auf-flaeche); }"):
         assert stelle in css, stelle
+    # „An“ in der Editorleiste und der geöffnete Rundknopf tragen seit der Folgerunde zu Phase 6 (F16) einen Rand in
+    # Anthrazit statt Rot auf Hellrot.
+    assert ".ed-bubble button.on, .ed-ctx button.on { color: var(--schwarz); box-shadow: inset 0 0 0 2px var(--anthrazit); }" in css
+    assert ".rundknopf.on { border-color: var(--anthrazit);" in css
     assert css.count("background: var(--rot-hell); color: var(--rot-auf-flaeche); font-size") == 3   # Avatare, Profilbild
     assert "background: var(--rot-hell); color: var(--rot-auf-flaeche); font-size: 1.7rem" in css      # Profilbild
     assert ".zelle.st-mangelhaft .txt, .zelle.st-nachpruefung_mangelhaft .txt { color: var(--rot-auf-flaeche); }" in rk

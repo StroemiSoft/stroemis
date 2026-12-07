@@ -1609,7 +1609,7 @@
         <span class="avatar" aria-hidden="true">${avatarInhalt(p, p.created_by_name)}</span>
         <span class="autorname">Von ${esc(p.created_by_name || "unbekannt")}</span>
       </button>
-      <button type="button" class="rundknopf" id="pg-info" title="Angaben zur Seite" aria-label="Angaben zur Seite">${I.seite}</button>
+      <button type="button" class="rundknopf" id="pg-info" title="Angaben zur Seite" aria-label="Angaben zur Seite" aria-expanded="false">${I.seite}</button>
       ${p.read_restricted ? '<span class="rundknopf still" title="Nur für freigegebene Konten lesbar" aria-label="Nur für freigegebene Konten lesbar">🔒</span>' : ""}
     </div>`;
   }
@@ -1981,7 +1981,7 @@
     const box = $("#seiten-info");
     if (!box) return;
     infoOffen = !infoOffen;
-    if (knopf) knopf.classList.toggle("on", infoOffen);
+    if (knopf) { knopf.classList.toggle("on", infoOffen); knopf.setAttribute("aria-expanded", String(infoOffen)); }
     if (!infoOffen) { box.classList.add("hidden"); box.innerHTML = ""; return; }
     // Beim Lesen steht der Artikel im DOM, beim Bearbeiten im Editor – sonst zählte die
     // Angabe im Editor immer null.
@@ -2657,9 +2657,9 @@
     box.className = "ed-farben";
     const felder = Object.entries(MD.CALLOUT_FARBEN).map(([name, wert]) =>
       `<button type="button" class="farbe${name === aktuell ? " on" : ""}" data-f="${esc(name)}" title="${esc(name)}"
-        aria-label="${esc(name)}" style="background:${wert}"></button>`).join("");
+        aria-label="${esc(name)}" aria-pressed="${name === aktuell}" style="background:${wert}"></button>`).join("");
     box.innerHTML = `${felder}<button type="button" class="farbe leer${aktuell ? "" : " on"}" data-f=""
-      title="Farbe der Hinweisart" aria-label="Farbe der Hinweisart">✕</button>`;
+      title="Farbe der Hinweisart" aria-label="Farbe der Hinweisart" aria-pressed="${!aktuell}">✕</button>`;
     document.body.appendChild(box);
     const r = anker.getBoundingClientRect();
     const w = box.offsetWidth, h = box.offsetHeight;
@@ -3039,10 +3039,12 @@
       bubble.querySelectorAll("[data-cmd]").forEach((b) => {
         const q = map[b.dataset.cmd];
         b.classList.toggle("on", !!q && has(q));
+        if (q) b.setAttribute("aria-pressed", String(!!has(q)));
       });
       bubble.querySelectorAll("[data-mark]").forEach((b) => {
         const tag = { u: "u", mark: "mark", sup: "sup", sub: "sub" }[b.dataset.mark];
         b.classList.toggle("on", has(`.tui-widget ${tag}`));
+        b.setAttribute("aria-pressed", String(has(`.tui-widget ${tag}`)));
       });
       // Die Auswahlfelder sind Befehlslisten, kein Zustand – sie stehen immer auf der Kopfzeile.
       bubble.querySelector(".ed-style").value = "";
@@ -5009,7 +5011,7 @@
       grid.classList.remove("em-zu");
       grid.setAttribute("role", "group");
       grid.setAttribute("aria-label", "Emoji wählen");
-      grid.innerHTML = MD.allEmojis().map((e, i) => `<button type="button" class="em" data-e="${MD.esc(e)}" tabindex="${i ? -1 : 0}">${e}</button>`).join("");
+      grid.innerHTML = MD.allEmojis().map((e, i) => `<button type="button" class="em" data-e="${MD.esc(e)}" tabindex="${i ? -1 : 0}" aria-pressed="false">${e}</button>`).join("");
     };
     if (opt.spaeter) {
       grid.classList.add("em-zu");
@@ -5039,8 +5041,9 @@
       const b = e.target.closest(".em");
       if (!b) return;
       input.value = b.dataset.e;
-      grid.querySelectorAll(".em.sel").forEach((x) => x.classList.remove("sel"));
+      grid.querySelectorAll(".em.sel").forEach((x) => { x.classList.remove("sel"); x.setAttribute("aria-pressed", "false"); });
       b.classList.add("sel");
+      b.setAttribute("aria-pressed", "true");
       stopp(b);
     });
     return () => Array.from(input.value.trim()).slice(0, 4).join("") || initial;

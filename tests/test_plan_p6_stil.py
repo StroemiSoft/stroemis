@@ -44,7 +44,8 @@ def test_statisch():
     rk = ohne_kommentare(lies("app/static/css/pruefungen.css"))
     # Eine Regel: Aussehen, „✓“ und Fokus – je einmal, mit derselben Liste.
     assert css.count(LISTE + ",\n") == 1 and css.count(LISTE + "::before,\n") == 1 and css.count(LISTE + ":focus-visible,\n") == 1
-    m = re.search(re.escape(LISTE) + r',\n:is\(\.mat-nz-knopf, \.erg-knopf\)\[aria-pressed="true"\] \{([^}]*)\}', css)
+    # Seit der Folgerunde zu Phase 6 tragen auch die Rollenkarten der Freigaben das Aussehen (ihr „✓“ in freigaben.css).
+    m = re.search(re.escape(LISTE) + r',\n:is\(\.mat-nz-knopf, \.erg-knopf\)\[aria-pressed="true"\], \.mf-vorlage:has\(> input:checked\) \{([^}]*)\}', css)
     assert m, "gemeinsame Auswahlregel"
     regel = m.group(1)
     assert "background: var(--weiss);" in regel and "font-weight: 700;" in regel and "--rot" not in regel
