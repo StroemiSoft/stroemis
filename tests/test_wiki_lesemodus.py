@@ -138,15 +138,15 @@ def test_lesen():
             assert "js/public.js" in r.text and "js/wiki.js" not in r.text and "toastui" not in r.text
             ohne_merkmal(r.text, w["merkmale"], adresse)
         # Startseite (seit dem 02.11.2026 über alle Module, app/start.py): Mit Spots, mit dem Modul Material (Vorgabe neuer
-        # Konten) und ohne jedes Modul die Startseite – die Strömipedia darin als Kachel des Lesemodus.
-        for stufen, module in (({}, ["wiki", "karte", "material"]), ({"karte": 0}, ["wiki", "material"]),
-                               ({"material": 0}, ["wiki"])):
+        # Konten) und ohne jedes Modul die Startseite – die Strömipedia darin mit den Abschnitten des Lesemodus (seit Plan
+        # Phase 5d, F48, ohne Kachel).
+        for stufen, module in (({}, ["karte", "material"]), ({"karte": 0}, ["material"]), ({"material": 0}, [])):
             if stufen:
                 assert w["adm"].put(f"/api/admin/users/{w['leser_id']}", json={"rechte": stufen}).status_code == 200
             r = leser.get("/")
             assert r.status_code == 200 and 'id="start-inhalt"' in r.text, stufen
             d = leser.get("/api/start").json
-            assert [k["modul"] for k in d["kacheln"]] == module and d["lesemodus"], (stufen, d["kacheln"])
+            assert [k["modul"] for k in d["kacheln"]] == module and d["lesemodus"] and d["abschnitte"] is not None, (stufen, d["kacheln"])
             ohne_merkmal(json.dumps(d, ensure_ascii=False), w["merkmale"], f"/api/start {stufen}")
         # Der Reiter steht auch auf anderen Seiten und führt nach /stroemipedia (nicht auf die Startseite).
         assert '<a href="/stroemipedia" class="">Strömipedia</a>' in leser.get("/profil").text

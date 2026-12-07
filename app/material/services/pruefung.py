@@ -291,6 +291,9 @@ def pruefung_json(p, pruefer_id=None):
         heute().isoformat() if out["entwurf"] else p["inspected_on"])
     if out["entwurf"]:
         out["prueftag"] = tag            # der Tag, den Festschreiben jetzt setzen würde (deutsche Zeit)
+        # Das gewählte Ergebnis und die „Nächste Prüfung“ (Schritt 42); der Grund steht in „grund“.
+        out["entwurf_ergebnis"] = p["draft_result"]
+        out["entwurf_naechste"] = p["draft_next_due_on"]
     out["lebensdauer"] = _lebensdauer(item, produkt, tag)
     if not out["entwurf"]:
         out["nutzung"] = lebensdauer.formular_json(p, item, produkt)
@@ -872,8 +875,9 @@ def punkt_foto_entfernen(pid, rid, pruefer):
 
 
 def kopf_setzen(pid, d, pruefer):
-    """Prüfart, Bemerkung, Grund und die Nutzung seit der letzten Prüfung (Schritt 41: ein aktiver Code oder leer) am
-    Entwurf (Ergebnis und Fälligkeit setzt erst der Abschluss)."""
+    """Prüfart, Bemerkung, Grund, die Nutzung seit der letzten Prüfung (Schritt 41: ein aktiver Code oder leer) und – seit
+    Schritt 42 – das gewählte Ergebnis und die „Nächste Prüfung“ (ISO-Datum oder leer) am Entwurf. Sie wirken erst mit
+    dem Festschreiben; ob das Datum in den Grenzen liegt und das Ergebnis noch wählbar ist, prüft erst der Abschluss."""
     with db.transaction(sofort=True):
         p = _entwurf_des(pid, pruefer)
         nutzung = p["usage_class"]
@@ -889,8 +893,12 @@ def kopf_setzen(pid, d, pruefer):
             art = auswahl(d.get("art"), arten, "Prüfart")
         bemerkung = text(d, "bemerkung", "Bemerkung", 4000, einzeilig=False) if "bemerkung" in d else p["remarks"]
         grund = text(d, "grund", "Grund", 300) if "grund" in d else p["reason"]
-        db.execute("UPDATE mat_inspection SET kind = ?, remarks = ?, reason = ?, usage_class = ?, updated_at = ? "
-                   "WHERE id = ?", (art, bemerkung, grund, nutzung, db.now(), pid))
+        ergebnis = (auswahl(d.get("ergebnis"), {k: ERGEBNISSE[k] for k in WAEHLBARE_ERGEBNISSE}, "Ergebnis",
+                            leer_erlaubt=True) if "ergebnis" in d else p["draft_result"])
+        naechste = datum(d.get("next_due_on"), "Nächste Prüfung") if "next_due_on" in d else p["draft_next_due_on"]
+        db.execute("UPDATE mat_inspection SET kind = ?, remarks = ?, reason = ?, usage_class = ?, draft_result = ?, "
+                   "draft_next_due_on = ?, updated_at = ? WHERE id = ?",
+                   (art, bemerkung, grund, nutzung, ergebnis, naechste, db.now(), pid))
 
 
 def anhang_hinzufuegen(pid, d, dateien, pruefer):
@@ -978,14 +986,17 @@ def _beantwortet(r):
 
 def abschliessen(pid, d, pruefer, pruefdatum=None):
     """Ergebnis festlegen und festschreiben (Protokoll mit Unterschrift und Prüfsumme). pruefdatum nur für
-    Demodaten und Tests – über die Schnittstelle gilt heute, bei einer Berichtigung der Prüftag des Originals."""
+    Demodaten und Tests – über die Schnittstelle gilt heute, bei einer Berichtigung der Prüftag des Originals.
+    Ergebnis, Grund und „Nächste Prüfung“ gelten aus dem Entwurf (Schritt 42; kopf_setzen), wenn d sie nicht nennt – die
+    Oberfläche speichert sie vorher und schickt sie nicht mit: Es gilt der Stand am Server."""
     if not pruefer.get("urkunde"):
         raise Abgelehnt(URKUNDE_FEHLT, 403)
     if not pruefer.get("unterschrift"):
         raise Abgelehnt(UNTERSCHRIFT_FEHLT, 403)
     if d.get("ergebnis") == "aussondern":
         raise Abgelehnt(NICHT_AUSSONDERN)
-    ergebnis = auswahl(d.get("ergebnis"), {k: ERGEBNISSE[k] for k in WAEHLBARE_ERGEBNISSE}, "Ergebnis")
+    waehlbar = {k: ERGEBNISSE[k] for k in WAEHLBARE_ERGEBNISSE}
+    ergebnis = auswahl(d.get("ergebnis"), waehlbar, "Ergebnis") if "ergebnis" in d else None
     gesehen = _maengel_gesehen(d)
     geaendert = _laenge_vormerken(pid, pruefer)
     if geaendert:
@@ -995,6 +1006,8 @@ def abschliessen(pid, d, pruefer, pruefdatum=None):
         raise Abgelehnt(TEILNUMMER_GEAENDERT.format(stellen=geaendert), 409)
     with protokoll.dateien_sichern(), db.transaction(sofort=True):
         p = _entwurf_des(pid, pruefer)
+        if ergebnis is None:
+            ergebnis = auswahl(p["draft_result"], waehlbar, "Ergebnis")
         item = bestand.artikel(p["item_id"])
         if item["lock_state"] == "ausgesondert":
             raise Abgelehnt("Der Artikel wurde inzwischen ausgesondert.", 409)
@@ -1039,7 +1052,8 @@ def abschliessen(pid, d, pruefer, pruefdatum=None):
             if not iv["monate"]:
                 raise Abgelehnt(katalog.KEIN_INTERVALL)
             spaetestens = plus_monate(date.fromisoformat(tag), iv["monate"]).isoformat()
-            naechste = datum(d.get("next_due_on"), "Nächste Prüfung") or spaetestens
+            naechste = datum(d.get("next_due_on") if "next_due_on" in d else p["draft_next_due_on"],
+                             "Nächste Prüfung") or spaetestens
             if naechste > spaetestens:
                 raise Abgelehnt(f"Die nächste Prüfung lässt sich nur vorziehen, nicht verschieben (spätestens "
                                 f"{_fmt(spaetestens)}, {iv['monate']} Monate ab Prüftag).")
@@ -1057,12 +1071,14 @@ def abschliessen(pid, d, pruefer, pruefdatum=None):
         _laenge_uebernehmen(p, item, punkte)
         _teilnummern_uebernehmen(p, item, punkte)
         # Angabe und Rechenstand der Nutzung in derselben Anweisung, die completed_at setzt – danach schützt sie
-        # mat_inspection_nutzung_fest (Schritt 41).
+        # mat_inspection_nutzung_fest (Schritt 41). Die Entwurfsspalten aus Schritt 42 leert sie (das Ergebnis steht
+        # jetzt in result, die Fälligkeit in next_due_on); danach schützt sie mat_inspection_entwurf_fest.
         n = nutzung["spalten"] if nutzung else {}
         db.execute("UPDATE mat_inspection SET result = ?, inspected_on = ?, next_due_on = ?, reason = ?, remarks = ?, "
                    "inspector_name = ?, inspector_certificate = ?, documents_json = ?, usage_class = ?, usage_from = ?, "
                    "usage_days = ?, usage_years = ?, usage_consumed = ?, lifetime_consumed = ?, retire_by_calc = ?, "
-                   "retire_by_reason = ?, completed_at = ?, updated_at = ? WHERE id = ?",
+                   "retire_by_reason = ?, draft_result = NULL, draft_next_due_on = NULL, completed_at = ?, updated_at = ? "
+                   "WHERE id = ?",
                    (ergebnis, tag, naechste, grund, bemerkung, pruefer["name"], pruefer["urkunde"],
                     json.dumps(dokumente, ensure_ascii=False), n.get("usage_class"), n.get("usage_from"),
                     n.get("usage_days"), n.get("usage_years"), n.get("usage_consumed"), n.get("lifetime_consumed"),

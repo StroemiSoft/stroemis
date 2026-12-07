@@ -3,8 +3,11 @@
 „/“ zeigt jedem angemeldeten Konto mit mindestens einem Modul (oder dem Lesemodus der Strömipedia) diese Seite: oben
 „Zu erledigen“ – die Zeilen aller Module, die Handeln verlangen (ZU_ERLEDIGEN), nach Dringlichkeit –, darunter je Modul
 eine Kachel mit den übrigen Zahlen bzw. kompakt Name und Beschreibung (Critique vom 04.12.2026, F2/F4), dann „Zuletzt
-besucht“ und „Neu und geändert“ über die Module und die obersten Abschnitte der Strömipedia als Karten. Alles kommt über GET /api/start, nach den Rechten des Kontos gefiltert –
-ein Modul ohne Zugang taucht weder als Kachel noch in einer Liste auf. Die Zahlen rechnet jeweils der Dienst, der sie im
+besucht“ und „Neu und geändert“ über die Module und die obersten Abschnitte der Strömipedia als Karten. Die Strömipedia
+hat keine Kachel (Plan Phase 5d, F48 – Entscheidung des Nutzers vom 06.12.2026): Sie stand sonst zweimal mit demselben
+Namen da, als Kachel und als Abschnitt mit den Karten; was neu ist, sagt „Neu und geändert“. Alles kommt über
+GET /api/start, nach den Rechten des Kontos gefiltert – ein Modul ohne Zugang taucht weder als Kachel noch in einer Liste
+auf. Die Zahlen rechnet jeweils der Dienst, der sie im
 Modul selbst zeigt (Materialablage: bestand.zaehlung, mangel.anzahl_offen, antrag.zu_entscheiden, psa.kurz – dieselben
 Aufrufe wie GET /api/material/start); hier werden sie nur zusammengetragen.
 
@@ -48,7 +51,7 @@ FEHLERSEITE_MAX = 5             # zuletzt besuchte Ziele auf der Seite „Seite 
 # Ausrüstung oder Menschen gerade nicht einsatzbereit macht (überfällige Prüfung, gemeldeter Mangel, eigene PSA nicht
 # einsatzbereit, offener Mangel im Lehrgang – DRINGEND, rot), dann was den Bestand aufhält (neu: vor der Eingangsprüfung
 # nicht einsatzbereit, wie psa.DRINGEND), was auf eine Entscheidung wartet (Änderungsanträge, Kontoanfragen), was bald
-# fällig wird, zuletzt die Arbeit im laufenden Lehrgang. Reine Bestandszahlen (Seiten, Alben, laufende Lehrgänge,
+# fällig wird, zuletzt die Arbeit im laufenden Lehrgang. Reine Bestandszahlen (Alben, laufende Lehrgänge,
 # zugeordnete PSA) und „neu seit deinem letzten Besuch“ bleiben in der Kachel.
 ZU_ERLEDIGEN = ("ueberfaellig", "maengel", "psa_dringend", "lehrgang_maengel", "neu", "antraege", "anfragen",
                 "bald_faellig", "leistungen_offen")
@@ -165,17 +168,6 @@ def _aufteilen(kacheln):
                   for z in k["zeilen"] if z["art"] in ZU_ERLEDIGEN]
         k["zeilen"] = [z for z in k["zeilen"] if z["art"] not in ZU_ERLEDIGEN]
     return sorted(offen, key=lambda z: ZU_ERLEDIGEN.index(z["art"]))
-
-
-def _wiki_kachel(seiten, lesemodus, uid, ab):
-    """seiten: sichtbare_seiten (nach Rechten). „neu oder geändert seit deinem letzten Besuch“ ohne das, was das Konto selbst
-    zuletzt geändert hat. Genau eine Seite: der Link geht gleich zu ihr, sonst zur Übersicht (dort „Zuletzt geändert“)."""
-    neu = [s for s in seiten if s["updated_at"] > ab and s["updated_by"] != uid] if ab else []
-    pfad = module.PFAD["wiki"]
-    return _kachel("wiki", [
-        _zeile("seiten_frei" if lesemodus else "seiten", len(seiten), pfad),
-        _zeile("wiki_neu", len(neu), f"{pfad}/{neu[0]['slug']}" if len(neu) == 1 else pfad),
-    ])
 
 
 def _karte_kachel(uid, ab):
@@ -368,8 +360,9 @@ def fehler_vorschlaege():
 @bp.get("")
 @auth.login_required
 def lesen():
-    """Alles für die Startseite, nach den Rechten des Kontos: „kacheln“ in der Reihenfolge der Navigation (Strömipedia,
-    Ankerplätze, Riegenkarten, Materialablage bzw. „Meine PSA“, Leitstelle) – nur Module, die das Konto nutzt; „zuletzt“
+    """Alles für die Startseite, nach den Rechten des Kontos: „kacheln“ in der Reihenfolge der Navigation (Ankerplätze,
+    Riegenkarten, Materialablage bzw. „Meine PSA“, Leitstelle; die Strömipedia steht nur als „abschnitte“, F48) – nur
+    Module, die das Konto nutzt; „zuletzt“
     und „neu“ (je höchstens LISTE_MAX); „abschnitte“ der Strömipedia (oder null ohne Zugang, auch nicht im Lesemodus);
     „lesemodus“; „seit“ (Vergleichspunkt für „neu“, null beim ersten Besuch). „zu_erledigen“: die Zeilen aus
     ZU_ERLEDIGEN über alle Kacheln, nach Dringlichkeit, je mit modul, modulname und dringend – sie fehlen dafür in den
@@ -383,8 +376,6 @@ def lesen():
     ab = seit(user)
     lesemodus, wiki = _wiki_sicht(user)
     kacheln = []
-    if wiki is not None:
-        kacheln.append(_wiki_kachel(wiki["seiten"], lesemodus, uid, ab))
     if auth.nutzt("karte", user):
         kacheln.append(_karte_kachel(uid, ab))
     if auth.is_pruefer(user):

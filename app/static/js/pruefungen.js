@@ -156,8 +156,8 @@
   // Derselbe Text wie im Server (409) – damit die Oberfläche nicht anders erklärt als die Antwort.
   const EINGEFROREN = "Für diese Person ist das Lehrgangsergebnis vermerkt – die Prüfungsdaten sind eingefroren. Die Lehrgangsleitung kann das Ergebnis aufheben.";
   /* Erklärungen hinter einem „i“ (S.info, designsprache „Info-Symbol „i““): Zeitansatz und Kriterienliste stehen im
-     Katalog und im Lehrgang; das Schloss eingefrorener Personen erklärt ein „i“ an der Überschrift der Liste (je Zeile
-     bleibt das title für die Maus). */
+     Katalog und im Lehrgang; die Plakette „eingefroren“ erklärt ein „i“ an der Überschrift der Liste (je Zeile bleibt das
+     title für die Maus). */
   const ZEITANSATZ_INFO = "Mit Zeitansatz zeigt der Bewertungsdialog eine Stoppuhr mit Sollzeit. Über das Bestehen entscheidet sie nicht.";
   const KRITERIEN_INFO = "Zusätzlich zur Beschreibung: einzeln abhakbare Punkte.";
   // Wortgleich mit api_pruefungen.KRITERIEN_EINGEFROREN.
@@ -165,9 +165,24 @@
   // Der ganze Leistungsdialog (Kleinigkeiten 02.11.2026): Bezeichnung, Zeitansatz und Beschreibung sperrt der Server mit
   // derselben Bedingung wie die Kriterien (api_pruefungen.update_leistung, _LEISTUNG_BETROFFEN) – änderbar bleibt nichts.
   const LEISTUNG_EINGEFROREN = "Zu dieser Leistung gibt es Bewertungen von Personen mit vermerktem Lehrgangsergebnis – deren Prüfungsdaten sind eingefroren, deshalb lassen sich Bezeichnung, Zeitansatz, Beschreibung und Kriterien nicht mehr ändern. Die Lehrgangsleitung kann das Ergebnis aufheben.";
-  const eingefrorenInfo = (tns) => (tns.some((t) => t.eingefroren) ? info("eingefroren", `Eingefroren (Schloss am Namen): ${esc(EINGEFROREN)}${mehrDazu("eingefroren")}`) : "");
+  const EINGEFROREN_INFO = `„eingefroren“ am Namen: ${esc(EINGEFROREN)}`;
+  const eingefrorenInfo = (tns) => (tns.some((t) => t.eingefroren) ? info("eingefroren", `${EINGEFROREN_INFO}${mehrDazu("eingefroren")}`) : "");
+  /* Legende der Bewertung (Plan Phase 5d, Critique F27): Wo die Matrix dicht steht (unter 900 px Inhaltsbreite), heißen
+     Nachprüfung und offene Voraussetzungen kurz „NP“ bzw. „Vorauss. offen“ – das „i“ an der Überschrift erklärt beides
+     (und „eingefroren“), sobald es im Lehrgang vorkommt. Breiter stehen die Wörter ausgeschrieben (wortHtml). */
+  function bewertungInfo(tns) {
+    const np = tns.some((tn) => Object.values(tn.leistungen || {}).some((z) => z && /^nachpruefung_/.test(z.status)));
+    const frost = tns.some((tn) => tn.eingefroren);
+    const teile = [np ? "„NP“: Nachprüfung – jede Bewertung nach dem ersten Versuch." : "",
+      tns.some((tn) => tn.voraussetzungen_offen) ? "„Vorauss. offen“: Voraussetzungen, die noch nicht erfüllt sind (Reiter „Teilnehmende“)." : "",
+      frost ? EINGEFROREN_INFO : ""].filter(Boolean);
+    return teile.length ? info("Bewertung", `${teile.join("<br>")}${frost ? mehrDazu("eingefroren") : ""}`) : "";
+  }
+  /* Ein Wort, das in der dichten Matrix abgekürzt steht (pruefungen.css .wort-lang/.wort-kurz): Vorgelesen wird immer
+     die lange Form. */
+  const wortHtml = (lang, kurz) => `<span class="wort-lang">${lang}</span><span class="wort-kurz" aria-hidden="true">${kurz}</span>`;
 
-  /* --- Teilnehmende: Bild, Schloss, Ergebnis ------------------------------------------------ */
+  /* --- Teilnehmende: Bild, Plakette, Ergebnis ----------------------------------------------- */
   // Ein Eintrag der Mängelliste kennt nur id/name/vorname – Bild, Kommentar und Ergebnis kommen
   // aus dem geladenen Lehrgang.
   const tnAusState = (tid) => ((state.lehrgang && state.lehrgang.teilnehmer) || []).find((t) => t.id === tid) || null;
@@ -224,7 +239,10 @@
     const b = e.target.closest && e.target.closest('[data-act="tn-bild"]');
     if (b) { e.preventDefault(); bildDialog(+b.dataset.tid); }
   });
-  const schlossHtml = (tn) => (tn.eingefroren ? `<span class="schloss" role="img" aria-label="eingefroren" title="${esc(EINGEFROREN)}">🔒</span>` : "");
+  /* Eingefroren: eine graue Plakette „eingefroren“ hinter dem Namen statt des Schlosses davor (Rückfrage aus Plan Phase
+     5c, vom Nutzer bestätigt; keine Emoji als Zustandszeichen). In den Listen mit wenig Platz (Matrix, Teilnehmende)
+     steht sie bei den übrigen Plaketten unter dem Namen (tnKopfHtml mit ohneMarke). */
+  const frostMarke = (tn) => (tn.eingefroren ? `<span class="badge grey frost" title="${esc(EINGEFROREN)}">eingefroren</span>` : "");
   const ERGEBNIS = { bestanden: ["bestanden", "gruen"], nicht_bestanden: ["nicht bestanden", "rot"] };
   /* Das Lehrgangsergebnis färbt den Namen – grün bestanden, rot nicht bestanden – überall im Modul; die Marken
      „bestanden“/„nicht bestanden“ daneben sind entfallen (Wunsch des Nutzers vom 13.11.2026, vorher stand in der Matrix
@@ -232,10 +250,10 @@
   const ergKlasse = (tn) => (ERGEBNIS[tn.ergebnis] ? ` erg-${tn.ergebnis}` : "");
   const ergVorlesen = (tn) => (ERGEBNIS[tn.ergebnis] ? `<span class="nur-vorlesen">, Lehrgang ${ERGEBNIS[tn.ergebnis][0]}</span>` : "");
   const tnNameHtml = (tn) => `<span class="tn-name${ergKlasse(tn)}"${ERGEBNIS[tn.ergebnis] ? ` title="Lehrgang ${ERGEBNIS[tn.ergebnis][0]}"` : ""}>${esc(tnName(tn))}${ergVorlesen(tn)}</span>`;
-  /* Bild, ggf. Schloss und Name als eine Zeile. nameHtml erlaubt einen Knopf statt des Textes – gefärbt wird er über die
-     Klasse der Zeile. */
-  function tnKopfHtml(tn, nameHtml) {
-    return `<span class="tn-kopfzeile${ergKlasse(tn)}">${tnBildHtml(tn)}${schlossHtml(tn)}${nameHtml != null ? nameHtml : tnNameHtml(tn)}</span>`;
+  /* Bild, Name und ggf. die Plakette „eingefroren“ als eine Zeile. nameHtml erlaubt einen Knopf statt des Textes – gefärbt
+     wird er über die Klasse der Zeile. ohneMarke: die Plakette setzt der Aufrufer selbst (unter den Namen). */
+  function tnKopfHtml(tn, nameHtml, ohneMarke) {
+    return `<span class="tn-kopfzeile${ergKlasse(tn)}">${tnBildHtml(tn)}${nameHtml != null ? nameHtml : tnNameHtml(tn)}${ohneMarke ? "" : frostMarke(tn)}</span>`;
   }
   const ergebnisVonHtml = (tn) => (tn.ergebnis ? `<span class="erg-von">von ${esc(kurzName(tn.ergebnis_von_name))} am ${esc(fmtDate(tn.ergebnis_am, true))}</span>` : "");
   /* Spalte „Lehrgang“: Die Leitung sieht „✓ bestanden“/„✗ nicht bestanden“, alle anderen nur das Wort. Darunter klein,
@@ -294,15 +312,15 @@
      Bildunterschrift haben Medien eines Versuchs nicht. */
   const medienName = (m, i, n) => `${m.kind === "video" ? "Video" : "Bild"} ${i + 1} von ${n}`;
   /* Medienkacheln. Die Liste wird unter einem Schlüssel gemerkt, damit der Leuchtkasten beim
-     Antippen weiß, worin er blättern soll. loeschbar hängt ein ✕ an jede Kachel. */
+     Antippen weiß, worin er blättern soll. Mit onDelete bietet der Leuchtkasten „Löschen“ an – nur dort (Plan Phase 5d,
+     Critique F26): Das ✕ mitten auf der Kachel lag dort, wo man zum Vergrößern tippt. */
   function medienGridHtml(medien, opts = {}) {
     if (!medien || !medien.length) return "";
     const key = "mg" + (++state.medienZaehler);
     state.medienGruppen[key] = { medien, onDelete: opts.onDelete || null };
     return `<div class="medien-grid${opts.klein ? " klein" : ""}">${medien.map((m, i) => `
-      <div class="medium-huelle"><button type="button" class="medium" data-mg="${key}" data-i="${i}" title="${esc(medienName(m, i, medien.length))}">
-        <img src="${esc(m.thumb)}" alt="${esc(medienName(m, i, medien.length))}" loading="lazy">${m.kind === "video" ? '<span class="play" aria-hidden="true">▶</span>' : ""}</button>
-        ${opts.loeschbar ? S.entfernenKnopf(`data-mg="${key}" data-i="${i}"`, `${medienName(m, i, medien.length)} löschen`, "medium-weg") : ""}</div>`).join("")}</div>`;
+      <button type="button" class="medium" data-mg="${key}" data-i="${i}" title="${esc(medienName(m, i, medien.length))}">
+        <img src="${esc(m.thumb)}" alt="${esc(medienName(m, i, medien.length))}" loading="lazy">${m.kind === "video" ? '<span class="play" aria-hidden="true">▶</span>' : ""}</button>`).join("")}</div>`;
   }
 
   /* --- Leuchtkasten (Bild/Video groß) ---------------------------------------------------- */
@@ -369,18 +387,8 @@
   // Ein abspielendes Video liefe sonst unsichtbar weiter.
   lb.addEventListener("close", () => { lbBody.innerHTML = ""; });
 
-  // Kacheln überall (Seite, Dialog): eine Stelle, die den Leuchtkasten öffnet oder ein Medium löscht.
-  document.addEventListener("click", async (e) => {
-    const weg = e.target.closest(".medium-weg[data-mg]");
-    if (weg) {
-      const g = state.medienGruppen[weg.dataset.mg];
-      const m = g && g.medien[+weg.dataset.i];
-      if (!m || !g.onDelete) return;
-      if (!(await S.confirm(`„${m.original_name || "Medium"}“ endgültig löschen?`))) return;
-      try { await api(`${API}/medien/${m.id}`, { method: "DELETE" }); toast("Medium gelöscht"); g.onDelete(m); }
-      catch (err) { toast(err.message, true); }
-      return;
-    }
+  // Kacheln überall (Seite, Dialog): eine Stelle, die den Leuchtkasten öffnet (gelöscht wird dort, F26).
+  document.addEventListener("click", (e) => {
     const k = e.target.closest(".medium[data-mg]");
     if (!k) return;
     const g = state.medienGruppen[k.dataset.mg];
@@ -1194,9 +1202,9 @@
     const tabelle = `<div class="table-scroll tn-desktop"><table class="tn-matrix">
       <thead><tr><th scope="col">Name</th>${vor.map((v) => `<th scope="col" title="${esc(v.bezeichnung)}"><span class="tn-vor-titel">${esc(v.bezeichnung)}</span></th>`).join("")}</tr></thead>
       <tbody>${tns.map((tn) => `<tr class="${tn.eingefroren ? "gesperrt" : ""}" data-tid="${tn.id}">
-        <td>${tnKopfHtml(tn, nameHtml(tn))}
+        <td>${tnKopfHtml(tn, nameHtml(tn), true)}
           <span class="tn-sub">${esc(tn.gliederung || "")}${tn.geburtsdatum ? `${tn.gliederung ? " · " : ""}geb. ${esc(fmtTag(tn.geburtsdatum))}` : ""}</span>
-          ${offenMarke(tn)}</td>
+          ${frostMarke(tn)} ${offenMarke(tn)}</td>
         ${vor.map((v) => {
           const st = tn.voraussetzungen[String(v.id)];
           return `<td><div class="vk">
@@ -1212,8 +1220,8 @@
        (Gerätetest B2). Wer sie selbst auf- oder zuklappt oder darin abhakt, behält den Zustand (state.vorKlapp). */
     const vorAuf = (tn) => (state.vorKlapp[tn.id] != null ? state.vorKlapp[tn.id] : tn.voraussetzungen_offen > 0);
     const karten = `<div class="tn-mobil">${tns.map((tn) => `<div class="tn-karte${tn.eingefroren ? " gesperrt" : ""}">
-      <div class="tn-kopf">${tnKopfHtml(tn, leitung ? `<button type="button" class="linkbtn" data-act="tn-edit" data-tid="${tn.id}">${esc(tnName(tn))}${ergVorlesen(tn)}</button>` : null)}
-        ${offenMarke(tn)}</div>
+      <div class="tn-kopf">${tnKopfHtml(tn, leitung ? `<button type="button" class="linkbtn" data-act="tn-edit" data-tid="${tn.id}">${esc(tnName(tn))}${ergVorlesen(tn)}</button>` : null, true)}
+        ${frostMarke(tn)} ${offenMarke(tn)}</div>
       ${tn.gliederung || tn.geburtsdatum ? `<div class="small muted">${esc(tn.gliederung || "")}${tn.geburtsdatum ? `${tn.gliederung ? " · " : ""}geb. ${esc(fmtTag(tn.geburtsdatum))}` : ""}</div>` : ""}
       ${vor.length ? `<details class="vor-klapp" data-tid="${tn.id}"${vorAuf(tn) ? " open" : ""}>
         <summary><span class="vor-klapp-titel">Voraussetzungen</span>
@@ -2018,14 +2026,14 @@
       : "";
     return `${auf}
       <span class="sym${def.form ? ` ${def.form}` : ""}" aria-hidden="true">${def.sym}</span>
-      <span class="txt">${def.txt}${def.np ? '<span class="badge np">NP</span>' : ""}${anhang}${krit}</span>
+      <span class="txt">${def.txt}${def.np ? `<span class="badge np">${wortHtml("Nachprüfung", "NP")}</span>` : ""}${anhang}${krit}</span>
       ${opts.ohneSub ? "" : `<span class="sub">${sub}</span>`}${alsSpan ? "</span>" : "</button>"}`;
   }
 
   function bewertungHtml(lg) {
     const tns = lg.teilnehmer || [], ls = lg.leistungen || [];
     const a = bewAnsichtLesen();
-    const kopf = `<div class="abschnittskopf"><h2>Bewertung${eingefrorenInfo(tns)}</h2></div>`;
+    const kopf = `<div class="abschnittskopf"><h2>Bewertung${bewertungInfo(tns)}</h2></div>`;
     if (!tns.length || !ls.length) {
       return kopf + `<div class="leerzustand"><strong>${!tns.length ? "Noch keine Teilnehmenden" : "Noch keine Prüfungsleistungen"}</strong>
         ${!tns.length ? "Teilnehmende anlegen oder importieren – dann erscheint hier die Matrix." : "Im Reiter „Leistungen“ die Prüfungsleistungen anlegen."}</div>`;
@@ -2047,12 +2055,12 @@
     if (a === "matrix") {
       // Nur die Leistungen: Der freie Kommentar und das Lehrgangsergebnis stehen in der Ansicht
       // „je TN“ – in der Matrix machten die beiden Spalten die Tabelle am Gewässer nur breiter.
-      // Das Schloss und die Dämpfung eingefrorener Personen bleiben.
+      // Die Plakette „eingefroren“ und die Dämpfung eingefrorener Personen bleiben.
       inhalt = `<div class="table-scroll"><table class="bew-matrix">
         <thead><tr><th scope="col" class="tn-kopf">Teilnehmende</th>${ls.map((l) => `<th scope="col" title="${esc(l.bezeichnung)}">${esc(l.bezeichnung)}${l.zeitansatz_sekunden != null ? `<br><span class="muted">Soll ${fmtZeit(l.zeitansatz_sekunden)}</span>` : ""}</th>`).join("")}</tr></thead>
         <tbody>${tns.map((tn) => `<tr class="${tn.eingefroren ? "gesperrt" : ""}">
-          <td>${tnKopfHtml(tn, `<button type="button" class="linkbtn" data-act="bew-zu-tn" data-tid="${tn.id}" title="Ansicht „je Teilnehmende“ für ${esc(tnName(tn))} öffnen">${esc(tnName(tn))}${ergVorlesen(tn)}</button>`)}<span class="tn-sub">${esc(tn.gliederung || "")}</span>
-            ${tn.voraussetzungen_offen ? `<span class="badge ${handeln(lg) ? "rot" : "grey"}" title="Voraussetzungen nicht vollständig">${tn.voraussetzungen_offen} Vorauss. offen</span>` : ""}</td>
+          <td>${tnKopfHtml(tn, `<button type="button" class="linkbtn" data-act="bew-zu-tn" data-tid="${tn.id}" title="Ansicht „je Teilnehmende“ für ${esc(tnName(tn))} öffnen">${esc(tnName(tn))}${ergVorlesen(tn)}</button>`, true)}<span class="tn-sub">${esc(tn.gliederung || "")}</span>
+            ${frostMarke(tn)} ${tn.voraussetzungen_offen ? `<span class="badge ${handeln(lg) ? "rot" : "grey"}" title="Voraussetzungen nicht vollständig">${tn.voraussetzungen_offen} ${wortHtml(tn.voraussetzungen_offen === 1 ? "Voraussetzung" : "Voraussetzungen", "Vorauss.")} offen</span>` : ""}</td>
           ${ls.map((l) => `<td>${zelleHtml(tn, l)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
     } else if (a === "leistung") {
       const l = ls.find((x) => x.id === state.bewLeistung);
@@ -2065,7 +2073,7 @@
       const tn = tns.find((x) => x.id === state.bewTn);
       // Kopf über der Liste: Bild und Name, der freie Kommentar und (für die Leitung) das Ergebnis.
       const block = `<div class="tn-block${tn.eingefroren ? " gesperrt" : ""}">
-        <div class="tn-block-kopf">${tnBildHtml(tn, "gross")}<div class="tn-block-text"><span class="tn-name-zeile">${schlossHtml(tn)}${tnNameHtml(tn)}</span>${tn.gliederung ? `<span class="muted tn-gliederung">${esc(tn.gliederung)}</span>` : ""}</div></div>
+        <div class="tn-block-kopf">${tnBildHtml(tn, "gross")}<div class="tn-block-text"><span class="tn-name-zeile">${tnNameHtml(tn)}${frostMarke(tn)}</span>${tn.gliederung ? `<span class="muted tn-gliederung">${esc(tn.gliederung)}</span>` : ""}</div></div>
         ${tn.eingefroren ? `<p class="notice small">${esc(EINGEFROREN)}</p>` : ""}
         <div class="tn-block-felder">
           <div><span class="feldname">Kommentar</span>${kommentarZelleHtml(tn, { laenge: 200 })}</div>
@@ -2191,7 +2199,7 @@
         ${v.zeit_sekunden != null ? `<span class="zeit">Zeit ${fmtZeit(v.zeit_sekunden)}${opts.soll != null ? ` <span class="muted">(Soll ${fmtZeit(opts.soll)})</span>` : ""}</span>` : ""}</div>
       ${v.kommentar ? `<div class="kommentar">${esc(v.kommentar)}</div>` : ""}
       ${kriterienErgebnisHtml(v.leistung_id, v.kriterien)}
-      ${medienGridHtml(v.medien, { loeschbar: !!opts.onMedienWeg, onDelete: opts.onMedienWeg })}
+      ${medienGridHtml(v.medien, { onDelete: opts.onMedienWeg })}
       <div class="abnahme">${v.ergebnis ? "abgenommen" : "angefangen"} von ${esc(v.geprueft_von_name)} am ${esc(fmtDate(v.geprueft_am, true))}${bearbeitet}</div>
       ${v.verlauf && v.verlauf.length ? `<details class="staende"><summary>Frühere Stände (${v.verlauf.length})</summary><ul>${v.verlauf.map((s) => `<li>
         ${ERG_TEXT[s.ergebnis]}${s.zeit_sekunden != null ? ` · ${fmtZeit(s.zeit_sekunden)}` : ""}${s.kommentar ? ` · „${esc(s.kommentar)}“` : ""}
@@ -2240,7 +2248,7 @@
       <label>Medien</label>
       <button type="button" class="btn secondary medien-knopf" id="bw-medien-knopf">Foto/Video aufnehmen oder wählen</button>
       <input type="file" id="bw-dateien" class="hidden" accept="image/*,video/*,.heic,.heif,.mp4,.mov,.m4v,.webm" multiple>
-      ${v.medien && v.medien.length && !v.ergebnis ? `<div id="bw-medien-da">${medienGridHtml(v.medien, { loeschbar: true, onDelete: modus.onMedienWeg })}</div>` : ""}
+      ${v.medien && v.medien.length && !v.ergebnis ? `<div id="bw-medien-da">${medienGridHtml(v.medien, { onDelete: modus.onMedienWeg })}</div>` : ""}
       <div class="help">Bilder (auch HEIC) und Videos bis ${STROEMIS.maxUploadMb >= 1024 ? `${(STROEMIS.maxUploadMb / 1024).toFixed(STROEMIS.maxUploadMb % 1024 ? 1 : 0).replace(".", ",")} GB` : `${STROEMIS.maxUploadMb} MB`} je Hochladevorgang.</div>
       <div class="up-stand hidden" id="bw-up"><span class="up-text small muted"></span><progress max="100" value="0"></progress></div>
       <div class="dlg-actions bw-fuss"><span class="bw-stand" id="bw-stand" role="status">${modus.versuch ? "Gespeichert" : "Wird beim Eintragen gespeichert"}</span>
@@ -2766,7 +2774,7 @@
         <div class="druck-filter">${esc([lg.titel, spanne(lg.datum_von, lg.datum_bis), lg.ort].filter(Boolean).join(" · "))}<br>
           ${esc(tn.gliederung || "")}${tn.gliederung ? " · " : ""}${plural(versuche.length, "Bewertung", "Bewertungen")}${tn.ergebnis ? ` · Lehrgang ${ERGEBNIS[tn.ergebnis][0]}` : ""} · Stand ${esc(fmtDate(new Date().toISOString(), true))}</div>
         ${druckAusbilder(lg)}</div>
-      <div class="tn-block-kopf">${tnBildHtml(tn, "gross")}<div class="tn-block-text"><span class="tn-name-zeile">${schlossHtml(tn)}${tnNameHtml(tn)}</span>${tn.gliederung ? `<span class="muted tn-gliederung">${esc(tn.gliederung)}</span>` : ""}</div></div>
+      <div class="tn-block-kopf">${tnBildHtml(tn, "gross")}<div class="tn-block-text"><span class="tn-name-zeile">${tnNameHtml(tn)}${frostMarke(tn)}</span>${tn.gliederung ? `<span class="muted tn-gliederung">${esc(tn.gliederung)}</span>` : ""}</div></div>
       ${bewertungenListeHtml(tn, versuche, soll)}`;
     $("#druck-los").onclick = () => window.print();
   }

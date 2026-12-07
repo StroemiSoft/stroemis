@@ -663,7 +663,7 @@ def test_beispielbestand():
 
 def test_formulare():
     """Formulare für echte Kategorien ohne wirksamen Standard: nach dem Petzl-Prüfbericht, wo die Datei die Kategorie
-    nach ihrem Namen kennt – genau ihre Punkte (Text wörtlich, Gruppe, Art, Pflicht, Soll; „kritisch“ der Datei nicht
+    nach ihrem Namen kennt – genau ihre Punkte (Text in der neutralen Fassung, Gruppe, Art, Pflicht, Soll; „kritisch“ der Datei nicht
     mehr, seit 03.11.2026), DEMO-Kennzeichen, aktiv, Standard der Kategorie –, sonst ein Platzhalter an der obersten
     Kategorie ohne Standard. Echte Formulare (aktiv und inaktiv) bleiben, der Export enthält die aktiven – seit dem
     04.11.2026 auch die DEMO-Formulare (der Import nimmt „DEMO“ aus dem Titel), nie die inaktiven –, ein zweiter Lauf
@@ -717,7 +717,7 @@ def test_formulare():
                 if mit_datei:
                     f = neu[kid["Seilrollen"]]
                     v = roh["Seilrollen"]
-                    assert f["title"] == f"DEMO – Prüfformular nach Petzl-Prüfbericht ({v['bezugsprodukt']}) – Seilrollen"
+                    assert f["title"] == f"DEMO – Prüfformular nach Petzl-Prüfbericht für {v['bezugsprodukt']} – Seilrollen"
                     punkte = katalog.punkte(f["id"])
                     # „kritisch“ der Petzl-Vorlage geht nicht mit (die Spalte gibt es seit Schritt 37 nicht mehr).
                     assert [(p["label"], p["group_name"], p["editor"], bool(p["mandatory"]), p["expected_value"])
@@ -733,7 +733,7 @@ def test_formulare():
                 daten, _, bericht = katalog_export.sammeln(mit_dateien=False)
                 assert sorted(x["titel"] for x in daten["formulare"]) == sorted(
                     ["Karabiner (Test)", "DEMO-Prüfformular (Platzhalter) – Testbaum"]
-                    + ([f"DEMO – Prüfformular nach Petzl-Prüfbericht ({roh['Seilrollen']['bezugsprodukt']}) – Seilrollen"]
+                    + ([f"DEMO – Prüfformular nach Petzl-Prüfbericht für {roh['Seilrollen']['bezugsprodukt']} – Seilrollen"]
                        if mit_datei else [])), daten["formulare"]
                 assert bericht["ohne_aktive"] == 1
                 assert {x["titel"]: x["demo"] for x in bericht["formular_liste"]}["Karabiner (Test)"] is False

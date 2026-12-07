@@ -11,7 +11,8 @@
         <span class="trenner" aria-hidden="true"></span>
         <span class="funktion">{% if dev_umgebung %}Entwicklungsserver<small>dev.strömis.de</small>{% else %}Strömungsrettung<small>strömis.de</small>{% endif %}</span>
       </div>
-      <p>Übungsobjekte für die seiltechnische Rettung, Übungsgewässer für die Strömungsrettung und eine gemeinsame Strömipedia – gesammelt und geteilt von Strömungsrettenden.</p>
+      {# Alle fünf Module außer der Leitstelle (Plan Phase 5d, F60 – vorher fehlten Riegenkarten und Materialablage). #}
+      <p>Übungsobjekte für die seiltechnische Rettung, Übungsgewässer für die Strömungsrettung und eine gemeinsame {{ modul.name.wiki }} – gesammelt und geteilt von Strömungsrettenden. Dazu die {{ modul.name.pruefungen }} für die Bewertung im Lehrgang und die {{ modul.name.material }} für die Ausrüstung und ihre Prüfung.</p>
       {# Seit dem 01.11.2026 gibt es keine Strömipedia ohne Anmeldung mehr – der Verweis darauf entfällt. #}
       <p class="small">Die Inhalte sind nur für angemeldete Nutzer sichtbar.</p>
     </div>

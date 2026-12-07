@@ -1385,6 +1385,11 @@ def templates():
 # vernichten: Wer als Zweiter speichert, bekommt eine Absage und steht mit seinem Text allein da.
 # Also meldet jeder offene Reiter, woran er gerade ist. Genau einer darf schreiben; die anderen
 # sehen, wer es ist, und lesen so lange mit.
+# Dieselbe Person auf einem zweiten Gerät (Plan Phase 5d, F59 – vorher sperrte sie sich selbst aus): Sie darf den
+# Schreibplatz übernehmen, aber nicht entreißen. „uebernehmen“ setzt den Reiter, der schreibt, auf modus 'abgeben'; er
+# hält den Platz, bis er sich das nächste Mal meldet, erfährt dabei „abgeben“, sichert seinen Text, schließt den Editor
+# und meldet sich als Leser – erst dann bekommt das neue Gerät den Platz. Meldet er sich nicht mehr (Gerät aus,
+# kein Netz), wird der Platz nach PRAESENZ_TTL_SEK frei wie sonst auch. Ein fremder Schreiber bleibt unberührt.
 PRAESENZ_TTL_SEK = 45          # doppelter Herzschlag plus Luft für ein langsames Netz
 PRAESENZ_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
@@ -1400,6 +1405,9 @@ def _zeit_minus(ts, sekunden):
         return (datetime.fromisoformat(ts) - timedelta(seconds=sekunden)).isoformat()
     except (TypeError, ValueError):      # pragma: no cover – db.now() liefert immer ISO
         return ts
+
+
+SCHREIBT = ("schreiben", "abgeben")    # 'abgeben': hält den Platz noch, bis der Reiter seinen Text gesichert hat
 
 
 def _praesenz_liste(pid, ohne_reiter):
@@ -1432,20 +1440,32 @@ def praesenz():
     uid = current_user()["id"]
     darf_schreiben = can_edit(p)
     will_schreiben = d.get("modus") == "schreiben" and darf_schreiben
+    vorher = db.query("SELECT seit, modus, page_id FROM wiki_praesenz WHERE reiter = ?", (reiter,), one=True)
 
-    modus = "lesen"
-    if will_schreiben:
+    modus, uebergabe = "lesen", False
+    if will_schreiben and vorher and vorher["modus"] == "abgeben" and vorher["page_id"] == p["id"]:
+        # Dieselbe Person macht auf einem anderen Gerät weiter: Dieser Reiter gibt ab, sobald sein Text gesichert ist
+        # (wiki.js abgeben) – bis dahin hält er den Platz, damit nichts dazwischenkommt. Hängt das länger als
+        # PRAESENZ_TTL_SEK (Sichern bleibt stecken), ist der Platz weg wie bei einem Reiter, der sich nicht mehr meldet.
+        modus = "abgeben" if vorher["seit"] >= _zeit_minus(ts, PRAESENZ_TTL_SEK) else "lesen"
+    elif will_schreiben:
         # Der Schreibplatz gehört dem, der ihn zuerst hatte, bis er die Seite verlässt oder sich
         # PRAESENZ_TTL_SEK lang nicht mehr meldet. Entreißen kann ihn niemand: Der Editor
         # speichert von allein, und wer den Platz mitten im Satz verliert, merkt vom Verlust
         # seiner Arbeit nichts. Wer warten muss, sieht am Knopf, wer gerade schreibt.
         anderer = db.query(
-            "SELECT reiter FROM wiki_praesenz WHERE page_id = ? AND modus = 'schreiben' AND reiter != ? "
-            "ORDER BY seit LIMIT 1", (p["id"], reiter), one=True)
+            "SELECT reiter, user_id, modus FROM wiki_praesenz WHERE page_id = ? AND modus IN (?, ?) AND reiter != ? "
+            "ORDER BY seit LIMIT 1", (p["id"], *SCHREIBT, reiter), one=True)
         if not anderer:
             modus = "schreiben"
+        elif anderer["user_id"] == uid and (d.get("uebernehmen") is True or anderer["modus"] == "abgeben"):
+            # Dieselbe Person auf einem zweiten Gerät: Der andere Reiter soll abgeben (oder tut es schon). Dieser hier
+            # liest so lange und fragt wieder (uebergabe).
+            uebergabe = True
+            if anderer["modus"] == "schreiben":
+                db.execute("UPDATE wiki_praesenz SET modus = 'abgeben', seit = ? WHERE reiter = ? AND modus = 'schreiben'",
+                           (ts, anderer["reiter"]))
 
-    vorher = db.query("SELECT seit, modus FROM wiki_praesenz WHERE reiter = ?", (reiter,), one=True)
     seit = vorher["seit"] if vorher and vorher["modus"] == modus else ts
     db.execute(
         "INSERT INTO wiki_praesenz (reiter, page_id, user_id, modus, seit, gesehen) VALUES (?,?,?,?,?,?) "
@@ -1454,13 +1474,15 @@ def praesenz():
         (reiter, p["id"], uid, modus, seit, ts))
 
     andere = _praesenz_liste(p["id"], reiter)
-    schreiber = next((a for a in andere if a["modus"] == "schreiben"), None)
+    schreiber = next((a for a in andere if a["modus"] in SCHREIBT), None)
     # darf_schreiben trennt im Editor die beiden Gründe für „lesen“: Jemand anderes hat den Schreibplatz, oder das Recht
     # zum Bearbeiten ist weg (Stufe entzogen, Freigabe entfernt) – dann meldet der Editor „keine Berechtigung mehr“ wie
-    # beim 403 des Speicherns, nicht „… bearbeitet jetzt“ (Kleinigkeiten 02.11.2026).
-    return jsonify(modus=modus, version=p["version"], darf_schreiben=darf_schreiben,
+    # beim 403 des Speicherns, nicht „… bearbeitet jetzt“ (Kleinigkeiten 02.11.2026). „eigen“: Der Schreiber ist dieselbe
+    # Person auf einem anderen Gerät oder in einem anderen Fenster (F59); „uebergabe“: dort wird gerade abgegeben.
+    return jsonify(modus=modus, version=p["version"], darf_schreiben=darf_schreiben, uebergabe=uebergabe,
                    schreiber=None if not schreiber else {
-                       "user_id": schreiber["user_id"], "name": schreiber["user_name"], "seit": schreiber["seit"]},
+                       "user_id": schreiber["user_id"], "name": schreiber["user_name"], "seit": schreiber["seit"],
+                       "eigen": schreiber["user_id"] == uid},
                    andere=[{"user_id": a["user_id"], "name": a["user_name"], "modus": a["modus"]}
                            for a in andere if a["user_id"] != uid])
 
@@ -2248,7 +2270,7 @@ def public_tree():
 # Die Startseite (app/start.py) und die Übersicht des Lesemodus zeigen die obersten Abschnitte als Karten: Titel, Zahl der
 # Seiten, die ersten Unterseiten. Welche Seiten zählen, entscheiden dieselben Regeln wie Seitenbaum und Lesemodus.
 UEBERSICHT_KINDER = 6          # Unterseiten je Karte auf der Übersicht der Strömipedia (wiki.js zeigt ebenso viele)
-_ABSCHNITT_SPALTEN = ("id, title, slug, icon, parent_id, created_by, updated_by, created_at, updated_at, is_public, "
+_ABSCHNITT_SPALTEN = ("id, title, slug, icon, parent_id, created_by, created_at, updated_at, is_public, "
                       "public_children, read_restricted")
 
 

@@ -32,7 +32,8 @@ Der Katalog: Kategorien, Produkte, Dokumente, Bilder, Rückrufe und Meldungen we
 DEMO-Formulare für echte Kategorien ohne wirksamen Standard (formulare) – im Pool der Kategorie, mit DEMO-Kennzeichen,
 aktiv und als ihr Standard (der Katalog-Export nimmt aktive Formulare seit dem 04.11.2026 mit, der Import ohne „DEMO“
 im Titel): nach den Petzl-Prüfberichten, wo scripts/beispielbestand_petzl_punkte.json die Kategorie
-nach ihrem Namen kennt (Punkte wörtlich, mit Gruppe und Soll; Fundstellen je Punkt in der Datei, die Quellen im
+nach ihrem Namen kennt (Punkte als neutrale Frage ohne Anrede – seit 06.12.2026, der Herstellerwortlaut steht je Punkt
+unter „wortlaut“ –, mit Gruppe und Soll; Fundstellen je Punkt in der Datei, die Quellen im
 Bericht – das Formular hat kein Feld dafür; das Feld „kritisch“ der Datei bleibt seit dem 03.11.2026 ungenutzt),
 sonst Platzhalter (je ein Punkt Ja/Nein, Text, Zahl, bei Artikellänge
 „Länge (m)“) an der obersten Kategorie ohne Standard. Grundlage sind die Produkte ohne DEMO-Kennzeichen außerhalb von DEMO-Kategorien und ohne Bestandteil-Liste
@@ -460,8 +461,8 @@ def _platzhalter_punkte(mit_laenge):
 
 def petzl_vorlagen(pfad=None):
     """Die Prüfpunkte nach den Petzl-Prüfberichten je Kategoriename aus scripts/beispielbestand_petzl_punkte.json (Kopie
-    der Recherche vom 25.10.2026, je Punkt mit Fundstelle). Fehlt die Datei (etwa, weil nur dieses Skript in den
-    Container gereicht wurde – README), gibt es nur Platzhalter: {} und der Grund."""
+    der Recherche vom 25.10.2026, Texte seit 06.12.2026 neutral, je Punkt mit Fundstelle). Fehlt die Datei (etwa, weil
+    nur dieses Skript in den Container gereicht wurde – README), gibt es nur Platzhalter: {} und der Grund."""
     pfad = pfad or PETZL_DATEI
     try:
         with open(pfad, encoding="utf-8") as fh:
@@ -477,10 +478,11 @@ def petzl_vorlage(vorlagen, name):
 
 
 def petzl_titel(kategorie, v):
-    """„DEMO – Prüfformular nach Petzl-Prüfbericht (<Bezugsprodukt>) – <Kategorie>“, bei einer nächstliegenden Vorlage mit
-    Zusatz; passt das nicht in die 160 Zeichen des Titels, ohne das Bezugsprodukt."""
+    """„DEMO – Prüfformular nach Petzl-Prüfbericht für <Bezugsprodukt> – <Kategorie>“, bei einer nächstliegenden Vorlage
+    mit Zusatz; passt das nicht in die 160 Zeichen des Titels, ohne das Bezugsprodukt. Das Bezugsprodukt steht seit Plan
+    Phase 5d (F31) nicht mehr in Klammern – es trägt oft selbst welche („… (Verbindungselemente, Karabiner))“)."""
     zusatz = " (nächstliegende Petzl-Vorlage)" if v.get("nächstliegend") else ""
-    titel = f"DEMO – Prüfformular nach Petzl-Prüfbericht ({v['bezugsprodukt']}) – {kategorie}{zusatz}"
+    titel = f"DEMO – Prüfformular nach Petzl-Prüfbericht für {v['bezugsprodukt']} – {kategorie}{zusatz}"
     return titel if len(titel) <= 160 else f"DEMO – Prüfformular nach Petzl-Prüfbericht – {kategorie}{zusatz}"
 
 
@@ -499,8 +501,9 @@ def petzl_gruppe(gruppe):
 
 
 def petzl_punkte(v):
-    """Die Punkte wörtlich (berichtigte Fassung „text“) mit Gruppe, Art, Pflicht und Soll – so, wie die App sie als
-    Prüfpunkt kennt. Das Feld „kritisch“ der Datei bleibt liegen: Die App kennt die Marke seit dem 03.11.2026 nicht mehr."""
+    """Die Punkte in der neutralen Fassung „text“ (Frage ohne Anrede, seit 06.12.2026; der Herstellerwortlaut „wortlaut“
+    bleibt in der Datei) mit Gruppe, Art, Pflicht und Soll – so, wie die App sie als Prüfpunkt kennt. Das
+    Feld „kritisch“ der Datei bleibt liegen: Die App kennt die Marke seit dem 03.11.2026 nicht mehr."""
     return [{"gruppe": petzl_gruppe(p.get("gruppe")), "text": p["text"], "art": p["art_app"],
              "pflicht": bool(p.get("pflicht")), "soll": p.get("soll") or ""}
             for p in v["punkte"]]

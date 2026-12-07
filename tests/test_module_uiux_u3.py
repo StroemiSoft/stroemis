@@ -216,11 +216,13 @@ def test_stroemipedia_c2_c3_c9_c12_d13_d14_d15():
     assert '`<button type="button" class="btn secondary" data-k="${k}" aria-pressed="${k === kind}">' in wiki
     assert wiki.count("calloutWahl(") == 2 and wiki.count("calloutWahlBinden(") == 2
     assert '.callout-art .btn[aria-pressed="true"]::before { content: "✓"; }' in css
-    assert 'neueSeiteKnopf.classList.toggle("secondary",\n    document.body.classList.contains("editing") || !!content.querySelector("#h-new"));' in wiki
+    # Seit Plan Phase 5d (F20) grau nur neben einem roten Knopf in der Textspalte, nicht beim Bearbeiten an sich.
+    assert 'const farbe = () => neueSeiteKnopf.classList.toggle("secondary",' in wiki and '#h-new"));' in wiki
     # C3: Seitensymbol mit Namen, außerhalb der Überschrift.
     # Seit der Stufe Redakteur (01.11.2026) nur, wer die Seite bearbeiten darf – sonst steht das Symbol als Text da.
-    assert ('<div class="seitentitel-zeile">${p.can_edit ? `<button class="page-icon" id="pg-icon" type="button" title="Symbol der Seite ändern"\n'
-            '        aria-label="Symbol der Seite ändern">') in wiki
+    # Seit Plan Phase 5d (F19) nur mit gewähltem Symbol – ohne steht kein „＋“ mehr vor dem Titel.
+    assert ('<div class="seitentitel-zeile">${p.icon ? (p.can_edit\n'
+            '    ? `<button class="page-icon" id="pg-icon" type="button" title="Symbol der Seite ändern" aria-label="Symbol der Seite ändern">') in wiki
     assert '<h1 class="seitentitel"><button' not in wiki
     # C9: Kommentarmarken per Tastatur.
     teil = wiki[wiki.index("const zumKommentar = (m, fokus) => {"):wiki.index("function findText(")]

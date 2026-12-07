@@ -291,7 +291,8 @@ def bis_schritt(version, nachruesten=True):
     Schritt 40 mat_folder.overview_off (models.SPALTEN_40) – jeder neue Ordner und die Übersicht; seit Schritt 41 die
     Wertetabelle der Nutzungsklassen mit Startwerten und die Spalten der Lebensdauer (models.SCHRITT_41_TABELLE,
     NUTZUNGSKLASSEN, SPALTEN_41, ohne Trigger) – jeder Ordner, jeder Artikel und jede Prüfung rechnet damit; das einmalige
-    Nachrechnen (lebensdauer.beim_start) wartet bis zu Schritt 41 selbst. nachruesten=False lässt den Stand ganz, wie er war (für Tests, die genau das prüfen); nachruesten="schritt_25" rüstet
+    Nachrechnen (lebensdauer.beim_start) wartet bis zu Schritt 41 selbst; seit Schritt 42 die Entwurfsspalten der Prüfung
+    (models.SPALTEN_42, ohne Trigger) – jede Prüfung liest sie. nachruesten=False lässt den Stand ganz, wie er war (für Tests, die genau das prüfen); nachruesten="schritt_25" rüstet
     nur Tabelle und Spalten aus Schritt 25 nach (für Tests, die einen älteren Stand ohne die übrigen Nachrüstungen prüfen,
     aber Artikel anlegen)."""
     def lauf(f, *a):
@@ -301,7 +302,7 @@ def bis_schritt(version, nachruesten=True):
         models.SCHEMA_VERSION = version
         # Die Startschritte der Module stehen in db.SCHEMA_MODULE (init_db ruft sie der Reihe nach mit der Verbindung):
         # hinten angehängt, läuft das Nachrüsten nach der Modulmigration jedes Starts in f.
-        mit = nachruesten and version < 41
+        mit = nachruesten and version < 42
         schritt = schritt_25_nachruesten if nachruesten == "schritt_25" else spalten_20_nachruesten
         if mit:
             from app.material import schema_anmelden
@@ -344,6 +345,13 @@ def trigger_41():
     Tests, die Trigger eines älteren Stands mit dem Endstand vergleichen."""
     from app.material import models
     return {models._trigger_name(x) for x in models.TRIGGER_41}
+
+
+def trigger_42():
+    """Der Trigger, den Schritt 42 anlegt (mat_inspection_entwurf_fest) – für Tests, die Trigger eines älteren Stands mit
+    dem Endstand vergleichen."""
+    from app.material import models
+    return {models._trigger_name(x) for x in models.TRIGGER_42}
 
 
 def spalten_vor_37(conn):
@@ -403,6 +411,8 @@ def spalten_20_nachruesten(conn):
         models.spalten_nachruesten(conn, models.SPALTEN_40)
     if version < 41:
         nutzung_41_nachruesten(conn)
+    if version < 42:
+        models.spalten_nachruesten(conn, models.SPALTEN_42)
     conn.commit()
 
 

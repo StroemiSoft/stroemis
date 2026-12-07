@@ -15162,3 +15162,107 @@ angepasst `tests/test_material_durchgang_aufnehmen.py`, `tests/test_material_ger
 `tests/test_material_vor_merge_3.py`, `tests/test_module_nach_merge.py`, `tests/test_pruefungen_matrix.py`,
 `tests/test_plan_p5b_riegen.py`; `tests/test_plan_p5b_wiki.py` wartet nach einem Sprung im Inhaltsverzeichnis, bis die
 Seite ruht (wackelte auch auf main).
+
+## Klartext, Begriffe und Kleinigkeiten: Maßnahmenplan Phase 5d (Neubewertung 05.12.2026)
+
+Materialablage, Strömipedia, Startseite, Ankerplätze, Leitstelle, Riegenkarten und Anmeldeseite; **Schema 42**
+(Prüfentwurf). Freigabe des Nutzers 06.12.2026 („Ja“ auf alle Empfehlungen: Entscheidungen 3–6 – F30 Ergebnis als
+Entwurf am Server, F48 ohne Strömipedia-Kachel, F58 ein Willkommen, F47/F60/F28 Texte – und die Rückfragen aus 5c).
+
+### Prüfseite
+
+- **Ergebnis bleibt am Server (F30, Schema 42):** Das gewählte Ergebnis, der Grund und die „Nächste Prüfung“ werden wie
+  alle übrigen Felder des Prüfentwurfs sofort gespeichert (`mat_inspection.draft_result`, `draft_next_due_on`; der
+  Grund in `reason`) und überstehen Neuladen, Gerätewechsel und geschlossene Tabs. Der Absatz „Alles außer dem Ergebnis
+  ist gespeichert … nur dieses Fenster“ und die Ablage im Fenster sind weg. „Festschreiben“ speichert erst alles und
+  nimmt dann den Stand am Server; die Entwurfsspalten leert es, danach schützt sie der Trigger
+  `mat_inspection_entwurf_fest`. Ein Ergebnis, das ohne Netz nicht ankommt, nimmt die Anzeige zurück. Schnittstelle:
+  `PUT /api/material/pruefungen/<id>` mit `ergebnis`, `grund`, `next_due_on`; `…/festschreiben` ohne sie nimmt den
+  Entwurf. Migration rein additiv und wiederholbar.
+- **Fokus nach Festschreiben-Fehler (F29):** Fehlt einem Mangel das Foto, steht der Fokus auf „Foto“ dieses Punkts –
+  auch am Finger; die eingeklappte Leiste zeigt „1 Mangel ohne Foto · 1 Mangel ohne Bemerkung“ in zwei Zeilen statt
+  abgeschnitten.
+- **Kopf der Prüfung am Telefon (F31):** Formular, Prüfer, Urkundennummer, Beginn und Durchgang zugeklappt unter
+  „Angaben zur Prüfung“ (Inhalt bis 600 px), breiter wie bisher offen; Formulartitel in Anführungszeichen, ohne
+  doppelte Klammer (auch der DEMO-Titel des Beispielbestands). Die Seriennummer bricht nicht am Bindestrich um.
+- **„nicht zutreffend“ statt „n. z.“ (F27):** ausgeschrieben, wo Platz ist; am Telefon „n. z.“ mit Erklärung im „i“ an
+  „Prüfpunkte“ (Bildschirmleser hören immer „nicht zutreffend“).
+- **Prüfpunkte neutral statt im Sie (F28):** Die Petzl-Prüfpunkte des Beispielbestands
+  (`scripts/beispielbestand_petzl_punkte.json`) stehen als knappe Frage ohne Anrede – „Seriennummer und
+  CE-Kennzeichnung vorhanden und lesbar?“ statt „Vergewissern Sie sich, dass …“; bei den Vorgeschichte-Punkten der
+  Abseilachten (Soll „nein“) als Frage nach dem Schaden. Alle Prüfhinweise bleiben, Zahl der Punkte (147), Gruppen,
+  Arten, Sollwerte und Fundstellen unverändert; der Herstellerwortlaut steht je Punkt im neuen Feld „wortlaut“.
+  Vorhandene Formulare ändert nichts – angleichen über „Neue Version“ (laufende Prüfungen und Protokolle behalten ihre
+  Texte). Regel in der Designsprache und den Katalogregeln.
+
+### Übrige Materialablage
+
+- **Ein Willkommen (F58):** Beim ersten Besuch der Übersicht EIN Dialog mit „Übung starten · Anleitung lesen ·
+  Später“ statt Willkommen, danach Übungskarte, danach Toast. Jedes Schließen ohne Start lehnt die Übung ab wie „Nicht
+  jetzt“; der Dialog sagt, wo Übung und Anleitung später stehen. Ohne Angebot nur „Anleitung lesen“ und „Später“.
+- **Prüfformulare (F16, F36):** je Formular eine Zeile mit Titel, Version, „aktiv“, „Zuweisen“ und „Standard für alle
+  Produkte der Kategorie ohne eigenes Formular (n)“; „gilt für n Produkte“ nur bei zugewiesenen, sonst „nicht
+  zugewiesen“; der Standard steht im Kopf der Kategorie nur noch, wenn er nicht aus ihrer Liste kommt. Schnittstelle:
+  `GET /api/material/formular-pool` liefert je Kategorie `standard_n`.
+- **„☰“ an einem Platz (F21):** unter 1024 px auf jeder Seite links in der Zeile unter den Reitern – auf Produkt,
+  Prüfformular, Produktmeldungen und in der Prüfung allein in dieser Zeile (klebt dort nicht).
+- **Brotkrumen am Telefon (F38):** bis 600 px Inhaltsbreite nur „← Elternordner“ (das letzte verlinkte Glied); der
+  gekürzte Pfad mit „…“-Knopf ist ausgebaut.
+- **Sortieren (F35):** „Sortieren nach“ nennt die Ordnung ohne Wahl („Inventar-Nr.“, „Hersteller“, „Dringlichkeit“,
+  „Stand und Ablage“, „beste Treffer“) statt „Vorgabe“; über einer Tabelle nur Spalten ohne eigenen Kopf, sonst gar nicht.
+- **Prüfdurchgang (F33):** „Prüfen“ vorn und am Telefon breit, „Ausnehmen“ als Textknopf; der Stand nur unter „alle“.
+- **Übersicht (F34, F56):** die eigene offene Prüfung als „in Prüfung bei dir – weiter“ (Link in die Prüfung); die
+  Nullen als Satz „Nichts überfällig, neu, bald fällig oder gesperrt.“
+- **Prüfungen (F32):** Link „Freigaben vergeben“ (oberster verwalteter Ordner, Reiter „Freigaben“, Rolle „Prüfer“) statt
+  „… unter Ordner → Bearbeiten → Freigaben“.
+- **Artikelseite (F37, F53):** am Telefon das Produktbild klein rechts neben Inventarnummer und Produkt statt 200 px
+  hoch darüber; „ansehen“ und „Reservierung aufheben“ im selben Textknopf-Stil.
+- **Lebensdauer und Meine PSA (F54, F55):** kein falsch markierter Reiter, Brotkrume „Übersicht / …“; die Rechenregel
+  als Satz, die Formel im „i“ „Rechenweg“.
+- **Kleinigkeiten (Platzhalter, F40, F46):** Platzhalter kürzen sich nach der gemessenen Feldbreite (Prüfformulare,
+  Katalog, Produktwahl, Seriennummer, Nummernsuche am Fold); Inventar- und Seriennummern brechen nicht am Bindestrich
+  um; der Filtertitel der Ordnerleiste ist keine Überschrift mehr (die erste Überschrift der Ordnerseite ist die H1).
+
+### Startseite und Strömipedia
+
+- **Startseite (F48, F49, Platzhalter):** Die Strömipedia hat keine Kachel mehr – sie stand als Kachel und als
+  Abschnitt mit Karten zweimal da; „Neu und geändert“ und die Karten bleiben. Unter „Zu erledigen“ steht das Modul nur
+  noch, wenn die Zeilen aus mehreren Modulen stammen. Passt „Strömipedia durchsuchen …“ nicht ins Suchfeld (Telefon),
+  heißt der Platzhalter „Strömipedia“.
+- **Bilder vergrößern (F17):** In der Großansicht zoomen Doppeltipp bzw. Doppelklick (auf die volle Auflösung) und zwei
+  Finger; vergrößert lässt sich das Bild verschieben, mit der Tastatur + − 0 und Pfeile. Ein knapper Hinweis sagt, wie
+  es geht; die Abdunkelung ist stärker (96 statt 90 %), der Text dahinter nicht mehr lesbar.
+- **Artikelkopf (F18–F20):** Am Rechner „Kommentieren“, „Teilen“ und „Mehr“ als Wort (am Telefon Zeichen); wird es eng,
+  zeigt der Pfad nur die erste Ebene. Vor einem Titel ohne Symbol steht kein „＋“ mehr – „Symbol ändern“ steht im Menü
+  der Seite. Der Umschalter Lesen/Bearbeiten zeigt die Ansicht mit Rand und fetter Schrift statt rot gefüllt; „Neue
+  Seite“ bleibt beim Bearbeiten rot.
+- **Zweites Gerät (F59):** Wer dieselbe Seite auf einem anderen Gerät bearbeitet, sperrt sich nicht mehr selbst aus:
+  „Du bearbeitest auf einem anderen Gerät – hier weitermachen?“ übernimmt den Editor; das andere Gerät speichert zuerst
+  und wechselt ins Lesen (nichts geht verloren, Ungesichertes bleibt dort als Entwurf).
+- **Lesemodus und Übersicht (F39, F50–F52, Rückfrage 5c):** Pfad am Telefon mit „…“, „Stand 04.12.2026“ statt
+  „4.12.2026“; zwischen 1024 und 1180 px öffnet „Inhalt“ in der Pfadzeile das Inhaltsverzeichnis. Auf der Übersicht
+  steht die letzte Kartenreihe linksbündig, „Zuletzt besucht/geändert“ in der Form der Startseite.
+
+### Ankerplätze, Leitstelle, Riegenkarten und app-weit
+
+- **Ankerplätze, Filter und Zahlen (F7, F44):** Je Art ein Filter – neu „Sonstiges“ –, beschriftet wie die Marke im
+  Album („Übungsgewässer“ statt „Gewässer“). Die Liste sagt, wie die Zahlen zusammenpassen: „11 Alben · 10 auf der
+  Karte · 1 ohne Position“; vorgelesen „Seiltechnik, 3 Alben auf der Karte“. Telefon und E-Mail im Album stehen auf
+  der Grundlinie ihrer Beschriftung.
+- **Leitstelle, Rechte in der Tabelle (F15, F47):** Die Meldung nennt Konto, Modul und Stufe („DEMO-Prüfer:
+  Materialablage → Verwaltung“) und bietet 8 s „Rückgängig“; vor „Verwaltung“ und vor dem Geben oder Entziehen der
+  Leitstelle fragt die Leitstelle nach. Mit den Pfeiltasten gewählte Stufen gelten erst beim Verlassen des Felds oder
+  mit Enter (Esc nimmt zurück) – vorher speicherte Chrome unter Windows jede durchlaufene Stufe. „Testmail senden“
+  steht im Reiter „Einstellungen“ unter „E-Mail“ statt im Seitenkopf.
+- **Anmeldeseite (F60):** nennt auch Riegenkarten und Materialablage.
+- **Riegenkarten (F26, F27, Rückfrage 5c):** graue Plakette „eingefroren“ statt 🔒; „Nachprüfung“ und
+  „n Voraussetzungen offen“ ausgeschrieben, in der dichten Matrix (< 900 px) „NP“ und „n Vorauss. offen“ mit Legende im
+  „i“ an „Bewertung“; Bilder und Videos im Bewertungsdialog ohne ✕ auf der Kachel, gelöscht wird im Leuchtkasten.
+- **App-weit (F41, F57, F61):** Kurzmeldungen stehen unten über klebenden Leisten (Abschlussleiste, „+ Album“, Leiste
+  der Einführung, „Speichern“) statt am Telefon oben über den Reitern; oben nur bei offener Tastatur. „/“ springt in
+  die Suche der Seite (nicht in Feldern und im Editor). Überschriften in der DLRG Univers mit etwas mehr Wortabstand –
+  die Schrift unterschneidet das Leerzeichen vor T, Y, V, W und A stark.
+
+Tests: neu `tests/test_plan_p5d_pruefung.py`, `test_plan_p5d_seiten.py`, `test_plan_p5d_wiki.py`,
+`test_plan_p5d_navi.py`, `test_plan_p5d_formulare.py`; dazu angepasste ältere Tests (Literale, Startseite ohne Kachel,
+Filter, Toast, Festschreib-Anfrage).

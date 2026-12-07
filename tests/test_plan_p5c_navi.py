@@ -75,7 +75,8 @@ def test_statisch():
     # F10: kein ✏ und kein 🌐 mehr im Markup der Strömipedia.
     code = ohne_kommentare(wiki)
     assert "✏" not in code and "🌐" not in code
-    assert "feld.textContent = `${schreiber.name} bearbeitet`;" in wiki
+    # Seit Plan Phase 5d (F59) mit „du“, wenn die eigene Person auf einem anderen Gerät schreibt.
+    assert 'feld.textContent = schreiber.eigen ? "Du bearbeitest auf einem anderen Gerät" : `${schreiber.name} bearbeitet`;' in wiki
     assert '+ \'<span class="ed-schreiber-wort">bearbeitet</span>\';' in wiki
     assert '<span class="ed-schreiber-name">${esc(String(schreiber.name || "").trim().split(/\\s+/)[0])}</span>' in wiki
     assert "const GLOBUS = '<svg viewBox=\"0 0 16 16\" aria-hidden=\"true\" focusable=\"false\">" in wiki
@@ -91,7 +92,8 @@ def test_statisch():
     # F42: Filter als Gruppe; „+ Album“ bleibt im DOM nach den Filtern (Tab-Reihenfolge).
     idx = lies("app/templates/index.html")
     gruppe = idx[idx.index('<div class="karten-filter" id="karten-filter" role="group" aria-label="Alben nach Art filtern">'):]
-    assert gruppe.index('data-cat="wasser">Gewässer</button>') < gruppe.index("</div>") < gruppe.index('id="btn-new-album"')
+    # Seit Plan Phase 5d (F7) heißt der Filter wie die Marke („Übungsgewässer“), und „Sonstiges“ kam dazu.
+    assert gruppe.index('data-cat="sonstiges">Sonstiges</button>') < gruppe.index("</div>") < gruppe.index('id="btn-new-album"')
     karte = lies("app/static/js/map.js")
     assert 'filterZeile.classList.toggle("rollt-rechts", rest - links > 1);' in karte
     # B11: Die Angaben im Fuß dürfen in sich umbrechen.
@@ -340,7 +342,9 @@ def karte_telefon(u):
             k = s.js(KARTE)
             # Leiste: Kopfleiste 52 + 12 + Suche 44 + 6 + Filter 44 = 158 (vorher 208); Filter in einer Zeile.
             assert k["unten"] <= 158 and len(k["chipsOben"]) == 1 and k["rollt"] == "auto", (breite, k)
-            assert not k["ueberlauf"] and "rollt-" not in k["klasse"], (breite, k)
+            # Vier Filter seit Plan Phase 5d (F7, „Sonstiges“ und „Übungsgewässer“): Sie rollen schon bei normaler Schrift,
+            # der Randhinweis zeigt es (vorher passten drei ohne Rollen).
+            assert k["ueberlauf"] and k["klasse"] == "karten-filter rollt-rechts", (breite, k)
             a = s.js(f"({TREFFER})('#btn-new-album')")
             assert a["b"] >= 44 and a["h"] >= 44 and a["trifft"], (breite, a)
             # Daumenzone: unteres Drittel, links, frei von den Kartenknöpfen rechts.
@@ -354,9 +358,10 @@ def karte_telefon(u):
             assert da(s, "document.querySelector('dialog[open] #al-cat')", 5)
             s.taste()
             assert da(s, "!document.querySelector('dialog[open]')", 5)
-            # Offene Liste deckt den Knopf (die Leiste liegt darüber).
+            # Offene Liste deckt den Knopf (die Leiste liegt darüber). Gewartet wird, bis sie ganz oben ist – am Telefon fährt
+            # sie von unten herein (translateY); m41 allein war schon während der Bewegung 0 (Wackler, Plan Phase 5d).
             s.js("document.getElementById('btn-albums').click(); true")
-            assert da(s, "document.getElementById('panel').classList.contains('open') && new DOMMatrix(getComputedStyle(document.getElementById('panel')).transform).m41 === 0", 5)
+            assert da(s, "document.getElementById('panel').classList.contains('open') && new DOMMatrix(getComputedStyle(document.getElementById('panel')).transform).isIdentity", 5)
             assert not s.js(f"({TREFFER})('#btn-new-album')")["trifft"]
             fehlerfrei(s, f"Ankerplätze {breite}")
         finally:

@@ -146,7 +146,7 @@ def test_q1_wenig_hoehe():
 
 def test_ft4_ft7_rueckmeldung():
     co = lies("app/static/js/common.js")
-    toast = co[co.index("  function toast(msg, isError) {"):co.index("  /* --- Zurück schließt Overlays")]
+    toast = co[co.index("  function toast(msg, isError, opt = {}) {"):co.index("  /* --- Zurück schließt Overlays")]
     assert "el.hidePopover();\n      el.showPopover();" in toast and "toastTimer = setTimeout(() => { el.textContent = \"\"; }, 250);" in toast
     assert 'const rolle = isError ? "alert" : "status";' in toast
     assert 'p.className = "error feld-fehler";\n      // Vorgelesen, sobald sie erscheint (Gerätetest FT7); das Feld verweist zusätzlich mit aria-describedby darauf.\n      p.setAttribute("role", "alert");' in co

@@ -50,7 +50,8 @@ def test_statisch():
                                    "<h2>Als Nächstes zu prüfen</h2>", "<h2>Fälligkeiten je Ordner")]
     assert folge == sorted(folge), folge
     assert '" null"' not in ue and "mat-kachel.null" not in css and 'data-n="${mitZahl.length + 1}"' in ue
-    assert "${nullen.length && d.bestand ? `<p class=\"mat-nullzeile\">0 Artikel: ${nullen.map(([, titel]) => esc(titel)).join(\" · \")}</p>`" in ue
+    # Plan Phase 5d, F56: die Nullen als Satz („Nichts überfällig, neu, bald fällig oder gesperrt.“).
+    assert "${nullen.length && d.bestand ? `<p class=\"mat-nullzeile\">${esc(nullSatz(nullen.map(([s]) => s)))}</p>`" in ue
     assert ".mat-nullzeile { margin: 8px 0 0; font-size: var(--fs-klein); color: var(--grau); }" in css
     assert ".mat-nebeneinander { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);" in css
     # F6: Zusatzköpfe nur als Text; „Sortieren nach“ auch in der engen Tabelle.
@@ -58,9 +59,10 @@ def test_statisch():
     assert not re.search(r"kopfZusatz\([^)]*, s,", js)
     eng = css[css.index("@container mat-seite (min-width: 601px) and (max-width: 820px) {"):]
     eng = eng[:eng.index("\n}\n")]
-    assert ".mat-kartenkopf:has(.mat-sortwahl) { display: flex; margin: 6px 0 4px; }" in eng
+    # Plan Phase 5d, F35: nur, solange die Auswahl etwas bietet, das kein Spaltenkopf sortiert.
+    assert ".mat-kartenkopf:has(.mat-sortwahl:not([hidden])) { display: flex; margin: 6px 0 4px; }" in eng
     assert ".mat-kartenkopf .mat-alle-feld { display: none; }" in eng
-    assert ".mat-kartenkopf:has(.mat-sortwahl):has(+ table.mat-mit-kategorie) { display: flex;" in css
+    assert ".mat-kartenkopf:has(.mat-sortwahl:not([hidden])):has(+ table.mat-mit-kategorie) { display: flex;" in css
     # F7: Knopf im Leerzustand nur mit Recht, Anlegen-Markup, grau umrandet.
     rk = js[js.index("async function rundenKasten(ziel, mitLeer, vorab)"):js.index("const sammelPdf = ")]
     assert 'leer("Gerade läuft kein Prüfdurchgang.") + (DARF.verwalten || DARF.pruefen' in rk
@@ -76,7 +78,7 @@ def test_statisch():
     assert "ellipsis" not in finger[:finger.index("\n}\n")]
     # F11: Zahlen an den Chips, vorlesbar, aria-pressed.
     assert "function chipZahlen(treffer)" in karte and "chipZahlen(treffer);" in karte
-    assert '<span class="nur-vorlesen">,</span> <span class="chip-zahl">${n}</span><span class="nur-vorlesen"> ${n === 1 ? "Album" : "Alben"}</span>' in karte
+    assert '<span class="nur-vorlesen">,</span> <span class="chip-zahl">${n}</span><span class="nur-vorlesen"> ${n === 1 ? "Album" : "Alben"} auf der Karte</span>' in karte
     assert 'b.setAttribute("aria-pressed", "true");' in karte
     assert ".chip-zahl { font-weight: 400; font-variant-numeric: tabular-nums; }" in app_css
     print("Statisch bestanden.")
@@ -134,8 +136,8 @@ def uebersicht(u, breite, hoehe, touch):
         else:
             assert lage["kacheln"] == ["3 Artikel im Bestand", "3 neu (Eingangs­prüfung)"] and lage["n"] == "2", (wo, lage)
             assert lage["nullSicht"] and not lage["zeilen"], (wo, lage)
-        assert lage["nullzeile"].startswith("0 Artikel: überfällig · bald fällig (") and lage["nullzeile"].endswith(
-            "· gesperrt · Lebensdauer erreicht · einsatzbereit"), (wo, lage)
+        # Plan Phase 5d, F56: ein Satz statt „0 Artikel: …“.
+        assert lage["nullzeile"] == "Nichts überfällig, bald fällig, gesperrt, am Ende der Lebensdauer oder einsatzbereit.", (wo, lage)
         assert lage["nullLinks"] == 0 and lage["alteNull"] == 0, (wo, lage)
         assert lage["seitlich"] <= 0, (wo, lage)
         s.sammeln()
@@ -270,21 +272,23 @@ def chips(u, breite, hoehe, touch):
         s.oeffnen("/ankerplaetze", warten=0.3)
         assert da(s, "document.querySelector('.map-tools .chip .chip-zahl')"), wo
         z = s.js(lesen)
-        assert [x[:3] for x in z] == [["Alle, 3 Alben", "3", "true"], ["Seiltechnik, 2 Alben", "2", "false"],
-                                      ["Gewässer, 1 Album", "1", "false"]], (wo, z)
+        # Seit Plan Phase 5d (F7): vier Filter, „Übungsgewässer“ wie die Marke, vorgelesen „… auf der Karte“.
+        assert [x[:3] for x in z] == [["Alle, 3 Alben auf der Karte", "3", "true"], ["Seiltechnik, 2 Alben auf der Karte", "2", "false"],
+                                      ["Übungsgewässer, 1 Album auf der Karte", "1", "false"],
+                                      ["Sonstiges, 0 Alben auf der Karte", "0", "false"]], (wo, z)
         if touch:
             assert all(x[3] >= 44 for x in z), (wo, z)
         ohne_angebot(s)
         assert s.klick('.map-tools .chip[data-cat="wasser"]') is None, wo
         assert da(s, "document.querySelector('.chip[data-cat=\"wasser\"]').getAttribute('aria-pressed') === 'true'"), wo
         z = s.js(lesen)
-        assert [x[2] for x in z] == ["false", "false", "true"] and z[2][1] == "1", (wo, z)
+        assert [x[2] for x in z] == ["false", "false", "true", "false"] and z[2][1] == "1", (wo, z)
         # Eine Suche zieht die Zahlen nach (je Art, unabhängig vom gewählten Filter).
         assert s.tippen("#alben-suche", "Wehr") is None
         s.js("document.querySelector('#alben-suche').dispatchEvent(new Event('input', { bubbles: true })); true")
         assert da(s, "document.querySelector('.chip[data-cat=\"\"] .chip-zahl').innerText === '1'"), (wo, s.js(lesen))
         z = s.js(lesen)
-        assert [x[1] for x in z] == ["1", "1", "0"] and z[2][0] == "Gewässer, 0 Alben", (wo, z)
+        assert [x[1] for x in z] == ["1", "1", "0", "0"] and z[2][0] == "Übungsgewässer, 0 Alben auf der Karte", (wo, z)
         assert s.js("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), wo
         s.sammeln()
         assert not s.fehler, (wo, s.fehler)

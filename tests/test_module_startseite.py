@@ -179,23 +179,24 @@ def test_rechte_je_rolle():
 
         geheim_titel = ("Platzhalter Geheim",)
         intern_titel = ("Platzhalter Intern",)
-        # Kein Modul = Lesemodus: nur die Strömipedia mit den freigegebenen Seiten.
+        # Kein Modul = Lesemodus: nur die Strömipedia mit den freigegebenen Seiten – als Abschnitte mit Karten, ohne Kachel
+        # (Plan Phase 5d, F48: die Strömipedia hat keine Kachel mehr).
         mods, d = module_von(kein)
-        assert mods == ["wiki"] and d["lesemodus"] is True, mods
-        assert zahlen(kachel(d, "wiki")) == {"seiten_frei": 2}
+        assert mods == [] and d["lesemodus"] is True, mods
         assert [a["title"] for a in d["abschnitte"]] == ["Platzhalter Offen"] and d["abschnitte"][0]["seiten"] == 2
         nichts_fremdes(d, geheim_titel + intern_titel + ("Platzhalter Album", "Lehrgang", "/ankerplaetze", "/riegenkarten",
                                                         "/materialablage", "/leitstelle"))
         assert 'name="suche"' in kein.get("/").get_data(as_text=True)
         # Lesemodus mit Ankerplätzen.
         mods, d = module_von(lese)
-        assert mods == ["wiki", "karte"] and zahlen(kachel(d, "karte")) == {"alben": 1}
+        assert mods == ["karte"] and zahlen(kachel(d, "karte")) == {"alben": 1} and d["abschnitte"] is not None
         nichts_fremdes(d, geheim_titel + intern_titel + ("Lehrgang", "/riegenkarten", "/materialablage", "/leitstelle"))
         # Mitglied überall: alle Module außer der Leitstelle; Riegenkarten ohne fremde Lehrgänge, die Materialablage ohne
         # Bestand (keine Freigabe).
         mods, d = module_von(mitglied)
-        assert mods == ["wiki", "karte", "pruefungen", "material"], mods
-        assert zahlen(kachel(d, "wiki")) == {"seiten": 3}                       # alles außer der beschränkten Seite samt Unterseite
+        assert mods == ["karte", "pruefungen", "material"], mods
+        # alles außer der beschränkten Seite samt Unterseite
+        assert sum(a["seiten"] for a in d["abschnitte"]) == 3 and "Platzhalter Geheim" not in json.dumps(d, ensure_ascii=False)
         assert kachel(d, "pruefungen")["zeilen"] == [] and not erledigen(d, "pruefungen")
         assert kachel(d, "pruefungen")["beschreibung"] == "Lehrgänge, Kataloge und Prüfungen abnehmen"
         assert kachel(d, "material") == {"modul": "material", "name": "Materialablage", "pfad": "/materialablage",
@@ -204,19 +205,19 @@ def test_rechte_je_rolle():
         nichts_fremdes(d, geheim_titel + ("Platzhalter Lehrgang", "/leitstelle"))
         # Redakteur: der eigene Lehrgang, nicht der fremde.
         mods, d = module_von(red)
-        assert mods == ["wiki", "karte", "pruefungen", "material"]
+        assert mods == ["karte", "pruefungen", "material"]
         assert zahlen(kachel(d, "pruefungen")) == {"laufend": 1}
         assert kachel(d, "pruefungen")["zeilen"][0]["href"] == f"/riegenkarten/{eigen['id']}"
         assert [e["titel"] for e in d["neu"] if e["modul"] == "pruefungen"] == ["Platzhalter Lehrgang Redakteur"]
         nichts_fremdes(d, geheim_titel + ("Platzhalter Lehrgang Fremd", "/leitstelle"))
         # Verwaltung der Module (ohne Plattform-Verwaltung): alles in den Modulen, keine Leitstelle.
         mods, d = module_von(modv)
-        assert mods == ["wiki", "karte", "pruefungen", "material"]
-        assert zahlen(kachel(d, "pruefungen")) == {"laufend": 2} and zahlen(kachel(d, "wiki")) == {"seiten": 5}
+        assert mods == ["karte", "pruefungen", "material"]
+        assert zahlen(kachel(d, "pruefungen")) == {"laufend": 2} and sum(a["seiten"] for a in d["abschnitte"]) == 5
         nichts_fremdes(d, ("/leitstelle", "Kontoanfrage"))
         # Plattform-Verwaltung: alle fünf, die Leitstelle mit der offenen Kontoanfrage.
         mods, d = module_von(adm)
-        assert mods == ["wiki", "karte", "pruefungen", "material", "verwaltung"], mods
+        assert mods == ["karte", "pruefungen", "material", "verwaltung"], mods
         assert kachel(d, "verwaltung")["zeilen"] == []
         assert erledigen(d, "verwaltung") == [{"art": "anfragen", "zahl": 1, "href": "/leitstelle#pending", "modul": "verwaltung",
                                                "modulname": "Leitstelle", "dringend": False}]
@@ -224,7 +225,7 @@ def test_rechte_je_rolle():
         # Materialwart und Prüfer der Gliederung: Bestand, keine Riegenkarten, keine Leitstelle.
         for c in (t.w, t.k["pruefer"]):
             mods, d = module_von(c)
-            assert mods == ["wiki", "material"], mods
+            assert mods == ["material"] and d["abschnitte"] is not None, mods
             # Drei neue Artikel warten auf die Eingangsprüfung – wie die Statuskachel „neu“ der Übersicht.
             assert zahlen_modul(d, "material") == {"neu": 3} and kachel(d, "material")["zeilen"] == []
             assert erledigen(d, "material")[0]["href"] == "/materialablage/pruefungen?status=neu#zu-pruefen"
@@ -232,7 +233,7 @@ def test_rechte_je_rolle():
         # „Meine PSA“ ohne Modulzugang: eine eigene Kachel, kein Bestand.
         zuordnen(t, t.art[0], t.person_id)
         mods, d = module_von(t.person)
-        assert mods == ["wiki", "meine_psa"], mods
+        assert mods == ["meine_psa"], mods
         assert kachel(d, "meine_psa")["name"] == "Meine PSA" and kachel(d, "meine_psa")["pfad"] == "/materialablage/meine-psa"
         assert zahlen_modul(d, "meine_psa") == {"psa": 1, "psa_dringend": 1}  # neu (ohne Prüfung) zählt als nicht einsatzbereit
         assert zahlen(kachel(d, "meine_psa")) == {"psa": 1} and erledigen(d, "meine_psa")[0]["modulname"] == "Meine PSA"
@@ -355,9 +356,11 @@ def test_neu_seit_besuch():
         adm, app = t.adm, t.app
         u, uid = neues_konto(app, "neu@example.org", name="Neu Platzhalter", rechte={"wiki": 2, "karte": 2})
         seite(adm, "Platzhalter Alt")
-        # Erster Besuch: kein Vergleichspunkt, keine „neu“-Zeilen.
+        # Erster Besuch: kein Vergleichspunkt, keine „neu“-Zeilen. Die Strömipedia hat keine Kachel (Plan Phase 5d, F48) –
+        # was dort neu ist, steht unter „Neu und geändert“.
         d = u.get("/api/start").json
-        assert d["seit"] is None and set(zahlen(kachel(d, "wiki"))) == {"seiten"}
+        assert d["seit"] is None and "karte" in [k["modul"] for k in d["kacheln"]]
+        assert "wiki" not in [k["modul"] for k in d["kacheln"]] and d["abschnitte"] is not None
         # Der Merker schreibt nur aus eigenem Skript (CSRF-Schutz der Schnittstelle).
         assert u.post("/api/start/besuch").status_code == 403
         assert u.post("/api/start/besuch", json={}, headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
@@ -374,17 +377,16 @@ def test_neu_seit_besuch():
         eigene = seite(u, "Platzhalter Eigene")                                   # eigene Änderung: zählt nicht
         d = u.get("/api/start").json
         assert d["seit"] == vor
-        w = {z["art"]: z for z in kachel(d, "wiki")["zeilen"]}
-        assert w["wiki_neu"]["zahl"] == 1 and w["wiki_neu"]["href"] == f"/stroemipedia/{neu1['slug']}", w
-        assert zahlen(kachel(d, "karte")) == {"alben": 1, "alben_neu": 1}
+        assert {"Platzhalter Eigene", "Platzhalter Neu Eins"} <= {e["titel"] for e in d["neu"] if e["modul"] == "wiki"}
+        assert neu1 and zahlen(kachel(d, "karte")) == {"alben": 1, "alben_neu": 1}
         assert kachel(d, "karte")["zeilen"][1]["href"] == f"/ankerplaetze#album={x['id']}"
         # Besuch merken: Innerhalb des Besuchs (weniger als 30 Minuten) bleibt der Vergleichspunkt – dieselben Zahlen.
         assert u.post("/api/start/besuch", json={}).status_code == 200
         b = merker(app, uid)[f"start:besuch:{uid}"]
         assert b["bisher"] == vor and b["zuletzt"] >= jetzt.isoformat()
-        seite(adm, "Platzhalter Neu Zwei")
+        album(adm, "Platzhalter Album Neu Zwei")
         d = u.get("/api/start").json
-        assert d["seit"] == vor and zahlen(kachel(d, "wiki"))["wiki_neu"] == 2
+        assert d["seit"] == vor and zahlen(kachel(d, "karte"))["alben_neu"] == 2
         assert u.post("/api/start/besuch", json={}).status_code == 200
         assert merker(app, uid)[f"start:besuch:{uid}"]["bisher"] == vor
         # Nach der Pause beginnt ein neuer Besuch: Vergleichspunkt ist der letzte Aufruf, das Neue von eben ist alt.
@@ -394,8 +396,8 @@ def test_neu_seit_besuch():
         sql(app, "UPDATE wiki_pages SET created_at = ?, updated_at = ?", ((jetzt - timedelta(hours=1)).isoformat(),) * 2)
         sql(app, "UPDATE albums SET created_at = ?, updated_at = ?", ((jetzt - timedelta(hours=1)).isoformat(),) * 2)
         d = u.get("/api/start").json
-        assert d["seit"] == lange and set(zahlen(kachel(d, "wiki"))) == {"seiten"}
-        assert kachel(d, "karte")["zeilen"] == [{"art": "alben", "zahl": 1, "href": "/ankerplaetze"}]
+        assert d["seit"] == lange
+        assert kachel(d, "karte")["zeilen"] == [{"art": "alben", "zahl": 2, "href": "/ankerplaetze"}]
         assert eigene
     print("Neu seit dem letzten Besuch bestanden.")
 
@@ -499,7 +501,7 @@ def test_zu_erledigen():
         for k in d["kacheln"]:
             assert not {x["art"] for x in k["zeilen"]} & set(start.ZU_ERLEDIGEN), k
         assert len({(x["modul"], x["art"]) for x in offen}) == len(offen)
-        assert zahlen(kachel(d, "pruefungen")) == {"laufend": 1} and zahlen(kachel(d, "wiki")) == {"seiten": 1}
+        assert zahlen(kachel(d, "pruefungen")) == {"laufend": 1} and "wiki" not in [k["modul"] for k in d["kacheln"]]
         assert kachel(d, "material")["zeilen"] == [] and kachel(d, "verwaltung")["zeilen"] == []
         # Beschreibung je Modul aus einer Stelle (module.BESCHREIBUNG), höchstens 60 Zeichen.
         for k in d["kacheln"]:
@@ -514,7 +516,7 @@ def test_zu_erledigen():
         assert zahlen(kachel(d, "meine_psa")) == {"psa": 1}
         # Nichts zu tun: leere Liste (die Seite zeigt den ruhigen Satz).
         _, d = module_von(neues_konto(app, "ruhig@example.org", name="Ruhig Platzhalter", rechte={"wiki": 1})[0])
-        assert d["zu_erledigen"] == [] and zahlen(kachel(d, "wiki")) == {"seiten": 1}
+        assert d["zu_erledigen"] == [] and "wiki" not in [k["modul"] for k in d["kacheln"]] and d["abschnitte"]
         js = lies("app/static/js/start.js")
         assert "Gerade ist nichts zu erledigen." in js and "<h2 id=\"start-erledigen-titel\">Zu erledigen</h2>" in js
         assert "DRINGEND" not in js and "z.dringend" in js

@@ -361,6 +361,15 @@ Feldnamen folgen dem Konzept vom 16.10.2026 (englisch, wie dort festgelegt). Abw
     (services/lebensdauer.beim_start, Merker mat_meta.lebensdauer_nachgerechnet, Journal „lebensende“ mit Grund
     „Einführung“ nur bei geändertem Datum; ein zweiter Lauf ändert nichts). Rückweg nur über die Sicherung vor dem Deploy:
     Ein älterer Stand übergeht Tabelle und Spalten und rechnete beim Bearbeiten wieder nur mit der Herstellergrenze.
+  - Schritt 42 (Ergebnis des Entwurfs am Server, Maßnahmenplan Phase 5d, F30; Entscheidung 3 des Nutzers vom
+    06.12.2026): mat_inspection.draft_result (eines der wählbaren Ergebnisse oder NULL; geprüft vom Dienst, ohne CHECK)
+    und draft_next_due_on (ISO-Datum oder NULL) – das in der Abschlussleiste gewählte Ergebnis und die „Nächste Prüfung“ aus dem Dialog „Prüfung
+    festschreiben“, gespeichert wie die übrigen Felder des Entwurfs (der Grund steht schon in reason). Vorher lebten sie
+    bis zum Festschreiben nur im Fenster (sessionStorage). Das Festschreiben nimmt sie, wenn die Anfrage sie nicht nennt,
+    und leert beide in derselben Anweisung, die completed_at setzt; danach schützt sie mat_inspection_entwurf_fest (eigener
+    Trigger wie mat_inspection_nutzung_fest – die Spaltenlisten der Trigger aus Schritt 6/21 bleiben). Rein additiv (ADD
+    COLUMN, NULL), kein Journal, am Altbestand ändert sich nichts; wiederholbar. Rückweg nur über die Sicherung vor dem
+    Deploy: Ein älterer Stand übergeht die Spalten (ein gewähltes Ergebnis eines offenen Entwurfs ist dann wieder leer).
 """
 import json
 import logging
@@ -369,7 +378,7 @@ import sqlite3
 import unicodedata
 from datetime import datetime, timezone
 
-SCHEMA_VERSION = 41
+SCHEMA_VERSION = 42
 
 # --- Wertelisten -------------------------------------------------------------------------------
 # Was die Datenbank per CHECK erzwingt, steht hier ein zweites Mal – mit den Wörtern, die die
@@ -3696,6 +3705,30 @@ def _schritt_41(conn):
         conn.execute(sql)
 
 
+# --- Schritt 42: Ergebnis und „Nächste Prüfung“ des Entwurfs am Server (Maßnahmenplan Phase 5d, F30) -------------------
+# Ohne CHECK: Die wählbaren Werte prüft der Dienst (kopf_setzen, abschliessen), und ein CHECK mit „'aussondern_empfohlen'“
+# hielte _schritt_28 für erledigt, wenn die Spalte (Tests mit älterem Stand, bis_schritt) vor ihm nachgerüstet ist.
+SPALTEN_42 = (
+    ("mat_inspection", "draft_result", "TEXT"),
+    ("mat_inspection", "draft_next_due_on", "TEXT"),
+)
+TRIGGER_42 = [
+    # Eine abgeschlossene Prüfung behält auch ihre (beim Festschreiben geleerten) Entwurfsspalten – wie
+    # mat_inspection_nutzung_fest ein eigener Trigger.
+    _trigger("mat_inspection_entwurf_fest", "BEFORE UPDATE OF draft_result, draft_next_due_on ON mat_inspection",
+             "OLD.completed_at IS NOT NULL", _ABGESCHLOSSEN),
+]
+
+
+def _schritt_42(conn):
+    """Die Spalten aus SPALTEN_42 (nur, wenn sie fehlen) und TRIGGER_42 (entfernt und neu). Rein additiv, wiederholbar;
+    siehe Kopf."""
+    spalten_nachruesten(conn, SPALTEN_42)
+    for sql in TRIGGER_42:
+        conn.execute(f"DROP TRIGGER IF EXISTS {_trigger_name(sql)}")
+        conn.execute(sql)
+
+
 # Je Version die Schritte, die von der Vorversion dorthin führen: eine Liste von SQL-Befehlen (für sich
 # wiederholbar, IF NOT EXISTS) oder eine Funktion. Alle Schritte eines Starts laufen in EINER
 # Transaktion – bricht einer ab, bleibt die Datenbank, wie sie war, und der nächste Start versucht es neu.
@@ -3706,7 +3739,7 @@ SCHRITTE = {1: SCHRITT_1, 2: _schritt_2, 3: _schritt_3, 4: SCHRITT_4, 5: _schrit
             25: _schritt_25, 26: _schritt_26, 27: _schritt_27, 28: _schritt_28, 29: SCHRITT_29, 30: SCHRITT_30,
             31: SCHRITT_31, 32: _schritt_32, 33: _schritt_33, 34: _schritt_34, 35: _schritt_35,
             36: _schritt_36, 37: _schritt_37, 38: _schritt_38, 39: _schritt_39, 40: _schritt_40,
-            41: _schritt_41}
+            41: _schritt_41, 42: _schritt_42}
 
 
 def _meta(conn, schluessel, vorgabe=None):

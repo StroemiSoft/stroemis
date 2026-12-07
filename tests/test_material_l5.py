@@ -411,7 +411,8 @@ def test_geraete_nachbesserung():
     # Übersicht: weiche Trennstelle, Nullkacheln, nebeneinander auf breiten Bildschirmen.
     assert '["neu", "neu (Eingangs\\u00adprüfung)"]' in js
     # Nullen seit Plan Phase 2, F5 (04.12.2026) als eine Zeile statt eigener Kacheln (test_material_plan_p2).
-    assert '<p class="mat-nullzeile">0 Artikel: ' in js and ".mat-kachel.null" not in css and '" null"' not in js
+    # Plan Phase 5d, F56: die Nullen als Satz („Nichts überfällig, …“) statt „0 Artikel: …“.
+    assert '<p class="mat-nullzeile">${esc(nullSatz(' in js and ".mat-kachel.null" not in css and '" null"' not in js
     assert '<div class="mat-nebeneinander">' in js and "@media (min-width: 1600px) {" in css
     # Bestand: Legende mit allen fünf Zählern in der Reihenfolge von zahlen().
     leg = js[js.index("const ZAEHLER_LEGENDE"):js.index("function zahlen(z)")]
@@ -427,7 +428,7 @@ def test_geraete_nachbesserung():
     # Produktname, Schloss, Katalogsuche.
     assert '`<span class="mat-wort">${esc(w)}</span>`' in js and ".mat-wort { white-space: nowrap; }" in css
     assert "🔒 " not in js and '<span class="mat-schloss" aria-hidden="true">🔒</span>' in js
-    assert 'aria-label="${KAT_SUCHE}"' in js and '"Hersteller, Modell, Art.-Nr., Norm"' in js
+    assert 'aria-label="${KAT_SUCHE}"' in js and 'data-kurz="Hersteller, Modell, Art.-Nr., Norm|' in js
     print("Geräte-Nachbesserung bestanden.")
 
 
@@ -485,9 +486,9 @@ def test_geraete_nachbesserung_zwei():
     assert ".mat-pfad { line-height: 44px; }" not in css
     assert ".mat-pfad { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }" in css
     # V9: kurzer Platzhalter der Nummernsuche (seit dem Gerätetest T2 derselbe in Zeile und Navigation), Katalogsuche
-    # folgt dem Drehen.
+    # folgt dem Drehen – seit Plan Phase 5d (Befund 1) nach der gemessenen Feldbreite (data-kurz, platzhalterAnpassen).
     assert 'placeholder="Inventar-, Serien-, Herstellernr."' in seite and 'aria-label="Artikel suchen: ' in seite
-    assert 'KAT_SCHMAL.addEventListener("change"' in js and 'placeholder="${katPlatzhalter()}"' in js
+    assert "KAT_SCHMAL" not in js and 'placeholder="${KAT_SUCHE}" data-kurz=' in js and "new ResizeObserver((liste) => liste.forEach((e) => platzhalterAnpassen(e.target)))" in js
     print("Zweite Geräte-Nachbesserung bestanden.")
 
 

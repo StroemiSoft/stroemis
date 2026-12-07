@@ -88,7 +88,8 @@ def test_b2_abschlussleiste():
     fs = abschnitt(js, "async function festschreibDialog(", "aktionen = {")
     assert 'id="fs-grund"' in fs and 'datumFeld("fs-due"' in fs
     assert "S.feldFehler(grundFeld, `Ohne Mangel braucht" in fs and "S.feldFehler(dueFeld, " in fs
-    assert "const abschlussEntwurf = { grund: pr.grund || \"\", faellig: \"\" };" in js
+    # Seit Plan Phase 5d (F30, Schema 42) Felder des Entwurfs am Server statt eines Zwischenstands im Fenster.
+    assert "abschlussEntwurf" not in js and 'value="${esc(eintrag("grund").wert)}"' in fs
     assert "instand&shy;setzen" in js
     css = lies(CSS)
     # Gewählt: nicht gefüllt (kein --ok/--rot als Fläche), Rand + fett.
@@ -149,7 +150,8 @@ def test_b7_b8_b9_artikel_und_pruefungen():
             'gross">verloren</span>\' : statusMarke(a.status, true)}${anleitungKopf("artikel")}</h1>') in js   # „i“ seit 02.11.
     assert "const JOURNAL_KURZ = 5;" in js and "journalHtml(a.journal, true, JOURNAL_KURZ)" in js
     assert 'aria-expanded="false" aria-controls="mat-journal">Alle ${eintraege.length} Einträge anzeigen</button>' in js
-    seite = abschnitt(js, "const prueferHinweisSeite = () =>", ";\n")
+    # Seit Plan Phase 5d (F32) mit dem Ziel des Links „Freigaben vergeben“ als Argument.
+    seite = abschnitt(js, "const prueferHinweisSeite = (ziel) =>", ";\n")
     assert "DARF.qualifiziert || DARF.pruefer_haekchen" in seite and "DARF.verwalten ?" in seite and ': "")' in seite
     assert '${!DARF.pruefen ? `<p class="notice">${pruefHinweis()}</p>` : ""}' not in js
     print("B7/B8/B9 bestanden.")
@@ -198,7 +200,8 @@ def test_b13_kleinigkeiten():
     assert ">Anlegen und nächsten Artikel</button>" in js
     # seit dem Formular-Pool (Schritt 38) kein Ziel mehr an der Version: Titel und Version
     assert 'seitenTitel(`${f.titel || "Prüfformular"} v${f.version}`' in js
-    assert '<span class="mat-ganz">(Urkundennummer ${esc(pr.urkunde)})</span>' in js
+    # Seit Plan Phase 5d (F31) ohne Klammern – in den Angaben zur Prüfung mit „·“ wie der Rest der Zeile.
+    assert '` · <span class="mat-ganz">Urkundennummer ${esc(pr.urkunde)}</span>`' in js
     assert "Ihre Befunde" not in js and "Die Seiten der Anhänge zählen nicht" in lies("app/material/templates/material/pdf/pruefprotokoll.html")
     assert 'pr.art === "aussonderung" ? "" : ergebnisMarke(pr.ergebnis)' in js
     assert '>Protokoll (PDF)</a></li>' in js and '>Bericht (PDF)</a>' in js

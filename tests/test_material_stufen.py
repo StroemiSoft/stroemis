@@ -485,13 +485,14 @@ def test_namenlos_startseite():
         app, k = umgebung(tmp)
         uid = _konto_sql(app, "namenlos@example.org", name="", recht_material=1, recht_wiki=0, recht_karte=0)
         c = anmelden(app, "namenlos@example.org", "passwort1")
+        # Die Strömipedia steht als Abschnitt mit Karten, ohne Kachel (Plan Phase 5d, F48).
         kacheln = lambda: [x["modul"] for x in c.get("/api/start").json["kacheln"]]  # noqa: E731
-        assert c.get("/").status_code == 200 and kacheln() == ["wiki"]
+        assert c.get("/").status_code == 200 and kacheln() == [] and c.get("/api/start").json["abschnitte"] is not None
         assert 'href="/materialablage"' not in c.get("/profil").get_data(as_text=True)
         r = c.get("/materialablage")
         assert r.status_code == 403 and "braucht dein Konto einen Namen" in r.get_data(as_text=True)
         sql(app, "UPDATE users SET name = 'Namenlos Test' WHERE id = ?", (uid,))
-        assert kacheln() == ["wiki", "material"]
+        assert kacheln() == ["material"]
         assert 'href="/materialablage"' in c.get("/profil").get_data(as_text=True)
         assert c.get("/materialablage").status_code == 200
     print("Namenloses Konto: Startseite bestanden.")
@@ -677,16 +678,17 @@ def test_letzter_materialwart_oberflaeche():
                "if (!gl.length) return true;"):
         assert da in bleibt, da
     # Beide Wege, Material zu senken: die Tabelle (nur die Materialablage) und der Dialog (dazu „Konto aktiv“).
-    assert 'sel.dataset.modul !== "material" || await materialwartBleibt(u, +sel.value)' in js
+    # Seit Plan Phase 5d (F15) in rechtUebernehmen, nach der Rückfrage zur Stufe Verwaltung.
+    assert 'await rechtRueckfrage(u, m, wert) && (m.k !== "material" || await materialwartBleibt(u, wert))' in js
     assert "if (!(await materialwartBleibt(u, d.rechte.material, d.active))) return;" in js
     # Fokus nach dem Abbrechen (oder einem Fehler): Im Dialog kommt er auf „Speichern“ zurück, sobald der Knopf wieder
     # frei ist; in der Tabelle auf die neu gezeichnete Auswahl desselben Moduls – beides nur, wenn er nicht woanders steht.
     speichern = js[js.index('if (btn.dataset.act === "edit")'):js.index('btn.dataset.act === "reset"')]
     frei = speichern.index("finally {\n              knopf.disabled = false;")
     assert speichern.index("if (dlg.open && !dlg.contains(document.activeElement)) knopf.focus();") > frei
-    tabelle = js[js.index('tbody.addEventListener("change"'):js.index('tbody.addEventListener("click"')]
+    tabelle = js[js.index("async function rechtUebernehmen(sel) {"):js.index("const rechtWahl = ")]
     assert tabelle.index("zeichneRechte(tr, u);") < tabelle.index("neu.focus();")
-    assert 'tr.querySelector(`select[data-modul="${sel.dataset.modul}"]`)' in tabelle
+    assert 'tr.querySelector(`select[data-modul="${m.k}"]`)' in tabelle
     assert "document.activeElement === document.body)) neu.focus();" in tabelle
     loesch = funktion("loeschDialog")
     assert "letzter_materialwart" in loesch and "gliederungenText(gl)" in loesch

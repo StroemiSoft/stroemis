@@ -144,7 +144,9 @@ def test_neue_adressen_wie_die_alten():
                          .replace("/leitstelle", "/admin"), follow_redirects=True).status_code == 403, pfad
         # Startseite über alle Module (02.11.2026, app/start.py) statt der früheren Startweiche: „/“ zeigt jedem Konto
         # seine Module als Kacheln – ohne jedes Modul die Strömipedia im Lesemodus.
-        kacheln = lambda c: [x["modul"] for x in c.get("/api/start").json["kacheln"]]  # noqa: E731
+        # Die Strömipedia zählt hier mit, wenn die Startseite ihre Abschnitte zeigt (seit Plan Phase 5d, F48, ohne Kachel).
+        kacheln = lambda c: ((["wiki"] if c.get("/api/start").json["abschnitte"] is not None else [])  # noqa: E731
+                             + [x["modul"] for x in c.get("/api/start").json["kacheln"]])
         assert w.get("/").status_code == 200 and kacheln(w) == ["wiki", "material"]
         for mail, rechte, ziel, module in (("nur-karte@example.org", {"karte": 1, "material": 0}, "/ankerplaetze", ["wiki", "karte"]),
                                            ("nur-rk@example.org", {"pruefungen": 1, "material": 0}, "/riegenkarten",

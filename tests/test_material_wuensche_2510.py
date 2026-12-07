@@ -203,7 +203,8 @@ def test_bestand_oberflaeche():
     css = open(os.path.join(WURZEL, "app/material/static/material.css"), encoding="utf-8").read()
     seite = open(os.path.join(WURZEL, "app/material/templates/material/seite.html"), encoding="utf-8").read()
     assert ('<section class="mat-side-filter" id="mat-side-filter" aria-labelledby="mat-filter-titel" hidden>' in seite
-            and '<h2 id="mat-filter-titel" tabindex="-1">Filter</h2>' in seite)
+            and '<p class="mat-side-titel" id="mat-filter-titel" tabindex="-1">Filter</p>' in seite)    # Plan Phase 5d, F46: keine Überschrift
+    assert '<h3 id="mat-fg-' not in js and '<p class="mat-filtergruppe-titel" id="mat-fg-status">Status</p>' in js
     ordner = js[js.index("  async function ordner() {"):js.index("/* --- Produktsuche mit allen Treffern")]
     # Die Reiterzeile in der Liste entfällt; Status, Kategorie und Person stehen im Filtermenü.
     assert "c-tabs mat-filter" not in ordner and "mat-filterzeile" not in ordner
