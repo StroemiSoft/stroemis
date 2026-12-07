@@ -19,6 +19,11 @@ Zusatz 1  Bildbeschreibung direkt in der Liste „Bilder ohne Beschreibung“: a
      solange jemand die Seite bearbeitet (423 mit Namen), Eintrag im Verlauf (ein Aufruf der Liste = eine Fassung je
      Seite), kein Dateiname als Beschreibung. Die Marke bleibt ![Schmuckbild](…), der Sprung an die Stelle bleibt.
 
+Zusatz 2  Eine h1 je Seite (Audit A13): „Überschrift 1“ steht in „Umwandeln in …“ und im „/“-Menü nur noch in der
+     Titelzeile. Leseansicht, Lesemodus und das Verzeichnis einer Seite ohne Text nehmen die erste Überschrift 1, die dem
+     Titel gleicht, heraus – auch wenn ein Block über ihr steht – und geben jede weitere als h2 aus (Inhaltsverzeichnis
+     entsprechend); der gespeicherte Text bleibt.
+
 1. Statisch. 2. Schnittstelle (Test-Client). 3. Browser (Chromium über tests/einfuehrung_browser.Umgebung, 1280 × 900 Maus,
 390 × 800 und 360 × 780 Touch). Ohne Chromium „übersprungen“ mit rc 0. Alle Inhalte sind Platzhalter."""
 import io
@@ -106,6 +111,22 @@ def test_statisch():
     for regel in (".bilderliste > li { display: flex; flex-direction: column;", ".bild-eintrag { display: flex; flex-direction: column;",
                   "@media (pointer: coarse) { .bild-eintrag > label.inline { min-height: 44px; } }"):
         assert regel in css, regel
+    # Zusatz 2: eine Stelle nimmt die Titelzeile heraus und stuft weitere h1 herab; der Editor bietet h1 nur in der Titelzeile.
+    md, pub = lies("app/static/js/markdown.js"), lies("app/static/js/public.js")
+    heraus = abschnitt(md, "  function titelzeileHeraus(root, titel) {", "\n  }\n")
+    for teil in ('const alle = [...root.querySelectorAll("h1")];', "const zeile = alle.find((h) => h.textContent.trim().toLowerCase() === soll);",
+                 'const h2 = document.createElement("h2");', "h.replaceWith(h2);"):
+        assert teil in heraus, teil
+    assert "klappTitel, titelzeileHeraus, buildToc, tocHtml," in md
+    assert wiki.count("MD.titelzeileHeraus(art, p.title);") == 1 and "MD.titelzeileHeraus(div, k.title);" in wiki
+    assert "MD.titelzeileHeraus(art, p.title);" in pub
+    for datei in (wiki, pub):
+        assert 'first.tagName === "H1"' not in datei and "s.titelzeile" not in datei
+    assert '"titelzeile"' not in abschnitt(py, "def verzeichnis(pid):", "# --- Bilder ohne Beschreibung")
+    for teil in ('{ t: "Überschrift 1", d: "Seitentitel – nur in der ersten Zeile", nurTitel: true, run: () => ed.exec("heading", { level: 1 }) },',
+                 "const list = items.filter((it) => (!it.nurTitel || titel) && (", "else h1Wahl.remove();",
+                 "return ed.isWysiwygMode() && wahl.$from.index(0) === 0 && wahl.$to.index(0) === 0;"):
+        assert teil in wiki, teil
     print("Statisch bestanden.")
 
 
@@ -341,21 +362,25 @@ def b1_tastatur(s, p):
 def b1_liste(s, p):
     """Tab rückt in einer Liste weiter ein (das bleibt), und Esc öffnet im „/“-Menü weiter nur das Menü zu."""
     editor_auf(s, p["text"]["slug"])
-    # Ein echter Klick ans Ende des zweiten Listenpunkts setzt den Cursor dorthin.
-    r = s.js("""(() => { const li = document.querySelectorAll('#editor .toastui-editor-ww-container .ProseMirror li')[1]; li.scrollIntoView({ block: 'center' });
-      const k = li.querySelector('p') || li; const b = document.createRange(); b.selectNodeContents(k);
-      const e = [...b.getClientRects()].pop(); return { x: e.right - 2, y: e.top + e.height / 2 }; })()""")
-    for art in ("mouseMoved", "mousePressed", "mouseReleased"):
-        s.b.rufen("Input.dispatchMouseEvent", type=art, x=r["x"], y=r["y"], button="left", clickCount=1)
-    assert da(s, IM_TEXT, 5), fokus(s)
-    assert da(s, "(() => { const a = getSelection().anchorNode; return a && document.querySelectorAll("
-                 "'#editor .toastui-editor-ww-container .ProseMirror li')[1].contains(a); })()", 5), "Cursor im zweiten Punkt"
-    # Der Editor übernimmt die Cursorstelle erst mit dem nächsten selectionchange – unter Last kommt der erste Tab davor an.
+    # Erst wenn die Autorenzeile in der Schreibfläche steht, liegt der Text an seinem Platz (sie schiebt ihn nach unten).
+    assert da(s, "document.querySelector('#editor .autorzeile')", 10)
+    # Ein echter Klick ans Ende des zweiten Listenpunkts setzt den Cursor dorthin, Tab rückt ihn ein. Der Editor übernimmt
+    # die Cursorstelle erst mit dem nächsten selectionchange – unter Last kam der Tab davor an; dann noch einmal.
     eingerueckt = "document.querySelector('#editor .toastui-editor-ww-container .ProseMirror li li')"
     for _ in range(5):
+        r = s.js("""(() => { const li = document.querySelectorAll('#editor .toastui-editor-ww-container .ProseMirror li')[1]; li.scrollIntoView({ block: 'center' });
+          const k = li.querySelector('p') || li; const b = document.createRange(); b.selectNodeContents(k);
+          const e = [...b.getClientRects()].pop(); return { x: e.right - 2, y: e.top + e.height / 2 }; })()""")
+        for art in ("mouseMoved", "mousePressed", "mouseReleased"):
+            s.b.rufen("Input.dispatchMouseEvent", type=art, x=r["x"], y=r["y"], button="left", clickCount=1)
+        assert da(s, IM_TEXT, 5), fokus(s)
+        assert da(s, "(() => { const a = getSelection().anchorNode; return a && document.querySelectorAll("
+                     "'#editor .toastui-editor-ww-container .ProseMirror li')[1].contains(a); })()", 5), "Cursor im zweiten Punkt"
+        s.b.warten(0.2)
         tab(s)
-        if da(s, eingerueckt, 1):
+        if da(s, eingerueckt, 2):
             break
+        print("Hinweis: Tab kam vor der Cursorstelle an – noch einmal.")
     assert da(s, eingerueckt, 1), s.js("document.querySelector('#editor .toastui-editor-ww-container .ProseMirror ul').outerHTML")
     assert s.js(IM_TEXT), fokus(s)
     # „/“ öffnet das Einfügemenü; Esc schließt es, der Fokus bleibt im Text.
@@ -578,6 +603,103 @@ def z1_liste_finger(s, p, v):
     fehlerfrei(s, "Zusatz 1, 360")
 
 
+UEBERSCHRIFTEN = """(() => ({ h1: [...document.querySelectorAll('#wiki-content h1')].map((h) => h.className),
+  artikel: [...document.querySelectorAll('#article :is(h1, h2, h3)')].map((h) => [h.tagName, h.id]),
+  inhalt: [...document.querySelectorAll('#toc .toc-list a')].map((a) => a.getAttribute('href')) }))()"""
+ZWEI_H1 = ("# Platzhalter Zwei H1\n\nPlatzhalter Absatz eins.\n\n# Platzhalter weitere Überschrift\n\nPlatzhalter Absatz zwei.\n\n"
+           "## Platzhalter Unterabschnitt\n\nPlatzhalter Absatz drei.\n")
+
+
+def z2_lesen(s, p, lesemodus=False):
+    """Leseansicht bzw. Lesemodus: genau eine h1 (der Seitentitel), die weitere „Überschrift 1“ als h2 mit ihrem Anker."""
+    wo = "Lesemodus" if lesemodus else "Leseansicht"
+    for k, artikel in (("zwei_h1", [["H2", "platzhalter-weitere-ueberschrift"], ["H2", "platzhalter-unterabschnitt"]]),
+                       ("davor", [["H2", "platzhalter-abschnitt"]])):
+        oeffnen(s, f"/stroemipedia/{p[k]['slug']}", "document.querySelector('#article') && document.querySelector('h1.seitentitel')")
+        assert da(s, "document.querySelector('#article h2[id]')", 10), (wo, k)
+        z = s.js(UEBERSCHRIFTEN)
+        assert z["h1"] == ["seitentitel"] and z["artikel"] == artikel, (wo, k, z)
+        assert z["inhalt"] == ["#" + a[1] for a in artikel], (wo, k, z)
+        fehlerfrei(s, f"Zusatz 2 {wo} {k}")
+    # Der Anker der herabgestuften Überschrift springt wie zuvor.
+    oeffnen(s, f"/stroemipedia/{p['zwei_h1']['slug']}#platzhalter-weitere-ueberschrift", "document.getElementById('platzhalter-weitere-ueberschrift')")
+    assert s.js("document.getElementById('platzhalter-weitere-ueberschrift').tagName") == "H2"
+
+
+def z2_verzeichnis(s, p):
+    """Seite ohne eigenen Text: Der Titel jeder Unterseite ist kein Abschnitt – auch nicht, wenn ein Block über ihm steht."""
+    oeffnen(s, f"/stroemipedia/{p['sammlung']['slug']}")
+    assert da(s, "document.querySelectorAll('.verzeichnis .vz-abschnitte').length === 2", 10)
+    v = s.js("[...document.querySelectorAll('.verzeichnis > ul > li')].map((li) => [li.querySelector('.vz-seite').textContent.trim(),"
+             " [...li.querySelectorAll(':scope > .vz-abschnitte a')].map((a) => a.textContent)])")
+    assert sorted(v) == [["Platzhalter Block davor", ["Platzhalter Abschnitt"]],
+                         ["Platzhalter Zwei H1", ["Platzhalter weitere Überschrift", "Platzhalter Unterabschnitt"]]], v
+    fehlerfrei(s, "Zusatz 2 Verzeichnis")
+
+
+def z2_editor(s, p, r):
+    """„Überschrift 1“ nur in der Titelzeile: in „Umwandeln in …“ und im „/“-Menü. Der gespeicherte Text bleibt."""
+    pm = "#editor .toastui-editor-ww-container .ProseMirror"
+    oeffnen(s, f"/stroemipedia/{p['zwei_h1']['slug']}")
+    assert s.klick("#pg-edit") is None
+    assert da(s, f"document.body.classList.contains('editing') && document.querySelector('{pm} p')", 20)
+    wahl = "[...document.querySelectorAll('.ed-bubble .ed-style option')].map((o) => o.textContent)"
+
+    def markieren(sel):
+        """Die Zeile wie von Hand markieren: Klick hinein, Pos1, Umschalt+Ende – so kennt der Editor die Markierung sicher."""
+        for _ in range(5):
+            r0 = s.js(f"(() => {{ const k = document.querySelector('{pm} {sel}'); k.scrollIntoView({{ block: 'center' }}); const b = document.createRange();"
+                      " b.selectNodeContents(k); const e = b.getClientRects()[0]; return { x: e.left + 4, y: e.top + e.height / 2 }; })()")
+            for art in ("mouseMoved", "mousePressed", "mouseReleased"):
+                s.b.rufen("Input.dispatchMouseEvent", type=art, x=r0["x"], y=r0["y"], button="left", clickCount=1)
+            if not da(s, f"(() => {{ const a = getSelection().anchorNode; return a && document.querySelector('{pm} {sel}').contains(a); }})()", 3):
+                continue
+            s.b.warten(0.2)
+            taste(s, "Home", "Home", 36)
+            taste(s, "End", "End", 35, mod=8)
+            if da(s, f"!document.querySelector('.ed-bubble').classList.contains('hidden') && getSelection().toString().trim() === "
+                     f"document.querySelector('{pm} {sel}').textContent.trim()", 3):
+                return
+        raise AssertionError(f"„{sel}“ ließ sich nicht markieren: " + s.js("getSelection().toString()"))
+
+    assert da(s, "document.querySelector('#editor .autorzeile')", 10)
+    # Ein Absatz unter dem Titel: die Gliederung beginnt bei „Überschrift 2“.
+    markieren("p")
+    assert da(s, f"{wahl}.slice(0, 4).join('|') === 'Umwandeln in …|Text|Überschrift 2|Überschrift 3'", 5), s.js(wahl)
+    # Die Titelzeile: dort steht „Überschrift 1“ (an ihrem Platz vor „Überschrift 2“).
+    markieren("h1")
+    assert da(s, f"{wahl}.slice(0, 4).join('|') === 'Umwandeln in …|Text|Überschrift 1|Überschrift 2'", 5), s.js(wahl)
+    # Und wieder darunter – die vorhandene zweite „Überschrift 1“ zählt nicht als Titelzeile.
+    markieren("h1 ~ h1")
+    assert da(s, f"!{wahl}.includes('Überschrift 1')", 5), s.js(wahl)
+    # „/“ in einer neuen Zeile unter dem ersten Absatz: ohne „Überschrift 1“.
+    r0 = s.js(f"(() => {{ const k = document.querySelector('{pm} p'); k.scrollIntoView({{ block: 'center' }}); const b = document.createRange();"
+              " b.selectNodeContents(k); const e = [...b.getClientRects()].pop(); return { x: e.right - 2, y: e.top + e.height / 2 }; })()")
+    for art in ("mouseMoved", "mousePressed", "mouseReleased"):
+        s.b.rufen("Input.dispatchMouseEvent", type=art, x=r0["x"], y=r0["y"], button="left", clickCount=1)
+    assert da(s, f"(() => {{ const a = getSelection(); return a.isCollapsed && a.anchorNode && document.querySelector('{pm} p').contains(a.anchorNode); }})()", 5)
+    s.b.warten(0.3)                          # die Markierung der Überschrift ist aufgehoben – sonst ersetzte die Eingabe sie
+    eintraege = "[...document.querySelectorAll('.ed-slash:not(.hidden) button strong')].map((b) => b.textContent)"
+    for _ in range(5):                       # der Editor übernimmt die Cursorstelle erst mit dem nächsten selectionchange
+        taste(s, "End", "End", 35)
+        enter(s)
+        s.b.rufen("Input.dispatchKeyEvent", type="keyDown", key="/", code="Slash", windowsVirtualKeyCode=191, text="/")
+        s.b.rufen("Input.dispatchKeyEvent", type="keyUp", key="/", code="Slash", windowsVirtualKeyCode=191)
+        if da(s, f"{eintraege}.length > 5", 2):
+            break
+    liste = s.js(eintraege)
+    assert liste[:3] == ["Text", "Überschrift 2", "Überschrift 3"] and "Überschrift 1" not in liste, liste
+    assert s.js("document.querySelector('.ed-slash button:nth-of-type(2) span').textContent") == "Große Abschnittsüberschrift"
+    esc(s)
+    assert da(s, "document.querySelector('.ed-slash').classList.contains('hidden')", 5)
+    assert s.klick("#ed-read") is None
+    assert da(s, "!document.body.classList.contains('editing') && document.querySelector('#pg-edit')", 15)
+    # Der gespeicherte Text behält seine zweite „Überschrift 1“ – herabgestuft wird nur beim Anzeigen.
+    text = inhalt_von(r, p["zwei_h1"]["slug"])["content"]
+    assert "\n# Platzhalter weitere Überschrift\n" in text, text
+    fehlerfrei(s, "Zusatz 2 Editor")
+
+
 def test_browser():
     from einfuehrung_browser import PASSWORT, Umgebung, mail, uebersprungen
     if uebersprungen():
@@ -614,6 +736,29 @@ def test_browser():
         try:
             z1_liste_maus(s, u, p, r, v)
             print("Zusatz 1 Liste 1280 bestanden.")
+        finally:
+            s.schliessen()
+        # Zusatz 2: eine Sammlung ohne Text, darunter eine Seite mit zweiter „Überschrift 1“ und eine mit einem Bild über dem
+        # Titel – für alle Angemeldeten freigegeben (Lesemodus).
+        p["sammlung"] = seite(v, "Platzhalter Sammlung", "")
+        p["zwei_h1"] = seite(v, "Platzhalter Zwei H1", ZWEI_H1, p["sammlung"]["id"])
+        p["davor"] = seite(v, "Platzhalter Block davor", f"![Platzhalter: Bild über dem Titel]({p['urls'][3]})\n\n# Platzhalter Block davor\n\n"
+                                                         "Platzhalter Absatz.\n\n## Platzhalter Abschnitt\n\nPlatzhalter Text.\n", p["sammlung"]["id"])
+        assert v.put(f"/api/wiki/pages/{p['sammlung']['id']}/share", json={"is_public": True, "public_children": True}).status_code == 200
+        s = u.seite("wikiverwaltung", 1280, 900, False)
+        try:
+            z2_lesen(s, p)
+            z2_verzeichnis(s, p)
+            print("Zusatz 2 Leseansicht und Verzeichnis bestanden.")
+            z2_editor(s, p, v)
+            print("Zusatz 2 Editor bestanden.")
+        finally:
+            s.schliessen()
+        s = u.seite("pruefer", 1280, 900, False)
+        try:
+            z2_lesen(s, p, lesemodus=True)
+            assert s.js("!!document.querySelector('.wiki-shell.lesemodus')"), "Lesemodus"
+            print("Zusatz 2 Lesemodus bestanden.")
         finally:
             s.schliessen()
         p["bild_c"] = seite(v, "Platzhalter Bild C", f"# Platzhalter Bild C\n\n![]({p['urls'][2]})\n\n![]({p['urls'][3]})\n")

@@ -1668,8 +1668,7 @@
   function artikelZeichnen(p) {
     const art = $("#article");
     art.innerHTML = renderBody(p);
-    const first = art.firstElementChild;
-    if (first && first.tagName === "H1" && first.textContent.trim().toLowerCase() === p.title.trim().toLowerCase()) first.remove();
+    MD.titelzeileHeraus(art, p.title);       // die Titelzeile heraus, jede weitere „Überschrift 1“ als h2 (A13)
     wireLinks(art);
     renderRail(MD.buildToc(art));
     MD.enhance(art, { children: children(p.id), titel: anzeigeTitel });
@@ -1709,9 +1708,8 @@
       if (!k) return;
       const div = document.createElement("div");
       div.innerHTML = MD.render(s.ueberschriften.join("\n\n"));
-      // wie artikelZeichnen: eine erste Überschrift gleich dem Titel ist der Seitentitel, kein Abschnitt
-      const erste = div.firstElementChild;
-      if (s.titelzeile && erste && erste.tagName === "H1" && erste.textContent.trim().toLowerCase() === k.title.trim().toLowerCase()) erste.remove();
+      // wie artikelZeichnen: die Überschrift 1 gleich dem Titel ist der Seitentitel, kein Abschnitt; jede weitere zählt als h2
+      MD.titelzeileHeraus(div, k.title);
       const items = MD.buildToc(div);
       const oben = Math.min(...items.map((i) => i.level));
       abschnitte.set(s.id, items.filter((i) => i.level === oben));
@@ -2744,6 +2742,23 @@
     document.body.appendChild(bubble);
     const pm = () => root.querySelector(".toastui-editor-ww-container .ProseMirror");
     const hideBubble = () => bubble.classList.add("hidden");
+    /* „Überschrift 1“ ist der Seitentitel – die Leseansicht zeigt ihn als einzige h1 über dem Artikel (Audit A13; Plan
+       Phase 6, Zusatz 2). „Umwandeln in …“ und das „/“-Menü bieten sie deshalb nur in der Titelzeile an, dem ersten
+       Block des Texts (etwa, wenn er zu gewöhnlichem Text geworden ist); darunter beginnt die Gliederung bei
+       „Überschrift 2“. Eine vorhandene zweite „Überschrift 1“ bleibt im Text, die Leseansicht gibt sie als h2 aus. */
+    const inTitelzeile = () => {
+      try {
+        const wahl = ed.getCurrentModeEditor().view.state.selection;
+        return ed.isWysiwygMode() && wahl.$from.index(0) === 0 && wahl.$to.index(0) === 0;
+      } catch (e) { return false; }
+    };
+    const h1Wahl = bubble.querySelector('.ed-style option[value="h1"]');
+    const h1Anbieten = () => {
+      if (inTitelzeile()) { if (!h1Wahl.isConnected) bubble.querySelector('.ed-style option[value="h2"]').before(h1Wahl); }
+      else h1Wahl.remove();
+    };
+    // Beim Erscheinen der Leiste (onSelection) und noch einmal, bevor die Auswahl aufgeht – dann steht die Markierung sicher.
+    ["pointerdown", "focus"].forEach((art) => bubble.querySelector(".ed-style").addEventListener(art, h1Anbieten));
     bubble.addEventListener("mousedown", (e) => { if (e.target.tagName !== "SELECT") e.preventDefault(); });
     bubble.querySelectorAll("[data-cmd]").forEach((b) => b.onclick = () => { ed.exec(b.dataset.cmd); state.dirty = true; });
     bubble.querySelector(".ed-style").onchange = (e) => {
@@ -2972,6 +2987,7 @@
       const r = sel.getRangeAt(0).getBoundingClientRect();
       if (!r.width && !r.height) return hideBubble();
       hideCtx();                                   // sobald Text markiert ist, weicht das Blockmenü
+      h1Anbieten();
       bubble.classList.remove("hidden");
       markActive();
       const w = bubble.offsetWidth;
@@ -3003,9 +3019,9 @@
     /* "/"-Menü */
     const items = [
       { t: "Text", d: "Normaler Absatz", run: () => ed.exec("heading", { level: 0 }) },
-      { t: "Überschrift 1", d: "Große Abschnittsüberschrift", run: () => ed.exec("heading", { level: 1 }) },
-      { t: "Überschrift 2", d: "Mittlere Überschrift", run: () => ed.exec("heading", { level: 2 }) },
-      { t: "Überschrift 3", d: "Kleine Überschrift", run: () => ed.exec("heading", { level: 3 }) },
+      { t: "Überschrift 1", d: "Seitentitel – nur in der ersten Zeile", nurTitel: true, run: () => ed.exec("heading", { level: 1 }) },
+      { t: "Überschrift 2", d: "Große Abschnittsüberschrift", run: () => ed.exec("heading", { level: 2 }) },
+      { t: "Überschrift 3", d: "Mittlere Überschrift", run: () => ed.exec("heading", { level: 3 }) },
       { t: "Überschrift 4", d: "Kleine Zwischenüberschrift", k: "h4", run: () => ed.exec("heading", { level: 4 }) },
       { t: "Überschrift 5", d: "Kleinste Überschrift", k: "h5", run: () => ed.exec("heading", { level: 5 }) },
       { t: "Aufzählung", d: "Einfache Liste", run: () => alsListe("bulletList") },
@@ -3075,8 +3091,9 @@
     const closeSlash = () => { slash = null; menu.classList.add("hidden"); };
     const renderSlash = () => {
       const q = slash.query.toLowerCase();
-      const list = items.filter((it) => !q || it.t.toLowerCase().includes(q) || it.d.toLowerCase().includes(q)
-        || (it.k || "").includes(q));
+      const titel = inTitelzeile();
+      const list = items.filter((it) => (!it.nurTitel || titel) && (!q || it.t.toLowerCase().includes(q) || it.d.toLowerCase().includes(q)
+        || (it.k || "").includes(q)));
       if (!list.length) return closeSlash();
       slash.list = list; slash.index = Math.min(slash.index || 0, list.length - 1);
       menu.innerHTML = `<div class="ed-slash-title">Einfügen${q ? ` – „${esc(slash.query)}“` : ""}</div>` +

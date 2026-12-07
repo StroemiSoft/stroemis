@@ -41,7 +41,7 @@ der Kopfzeile – dann hilft nur neu laden. Ebenso, wenn das Bearbeiten nicht me
 oder Freigabe entzogen): Eine Meldung sagt es, gespeichert wird nichts mehr, und der Text bleibt
 zum Herauskopieren im Editor stehen.
 
-Rechts steht in beiden Ansichten das Inhaltsverzeichnis, von Überschrift 1 bis Überschrift 5.
+Rechts steht in beiden Ansichten das Inhaltsverzeichnis, von Überschrift 2 bis Überschrift 5.
 Bis 1180 Pixel Breite rückt die Leiste unter den Artikel – Kommentare und Angaben zur Seite
 bleiben damit erreichbar. Das Inhaltsverzeichnis steht dann im Menü **⋯** (beim Lesen wie beim
 Bearbeiten) und öffnet sich als Dialog über dem Text; ein Tipp auf einen Abschnitt schließt ihn und
@@ -67,7 +67,10 @@ steht – in der Autorenzeile und in der Tafel mit den Mitwirkenden – und nur 
 Im öffentlichen Bereich steht ohnehin kein Name, sondern allein das Datum des letzten Standes.
 
 Die **erste Überschrift ist zugleich der Seitentitel**. Ein eigenes Titelfeld gibt es nicht:
-Wer die Überschrift ändert, benennt die Seite um. Einsortiert wird eine Seite durch Ziehen im
+Wer die Überschrift ändert, benennt die Seite um. Sie ist die einzige *Überschrift 1* der Seite:
+*Umwandeln in …* und das Einfügemenü bieten *Überschrift 1* nur in dieser ersten Zeile an, der
+Text darunter gliedert sich ab *Überschrift 2*. Steht in einem älteren oder importierten Text
+noch eine weitere *Überschrift 1*, zeigt die Leseansicht sie wie eine *Überschrift 2*. Einsortiert wird eine Seite durch Ziehen im
 Seitenbaum links – auf eine andere Seite gezogen wird sie zu deren Unterseite.
 
 Der Editor zeigt, was dasteht: Spalten stehen nebeneinander, Hinweise sind farbige Kisten,

@@ -608,6 +608,24 @@ window.MD = (function () {
      Rohwert als ein Fehler, der den ganzen Seitenaufbau abbricht. */
   const entziffern = (t) => { try { return decodeURIComponent(t); } catch (e) { return t; } };
 
+  /* Der Seitentitel steht als h1 über dem Artikel – im Text darf keine zweite stehen (Audit vom 07.12.2026, A13; Plan
+     Phase 6, Zusatz 2). Die erste „Überschrift 1“ des Texts, die dem Titel gleicht, ist die Titelzeile und kommt heraus
+     – auch wenn ein Block über ihr steht (ein Bild über dem Titel); jede weitere wird als h2 ausgegeben, mit allem, was
+     sie trägt. Der gespeicherte Text bleibt. Vor buildToc rufen: Das Inhaltsverzeichnis führt sie dann als h2. Für die
+     Leseansicht (wiki.js), den Lesemodus (public.js) und das Verzeichnis einer Seite ohne eigenen Text. */
+  function titelzeileHeraus(root, titel) {
+    const soll = String(titel || "").trim().toLowerCase();
+    const alle = [...root.querySelectorAll("h1")];
+    const zeile = alle.find((h) => h.textContent.trim().toLowerCase() === soll);
+    alle.forEach((h) => {
+      if (h === zeile) { h.remove(); return; }
+      const h2 = document.createElement("h2");
+      [...h.attributes].forEach((a) => h2.setAttribute(a.name, a.value));
+      h2.append(...h.childNodes);
+      h.replaceWith(h2);
+    });
+  }
+
   /* Überschriften mit IDs versehen und Gliederung liefern */
   function buildToc(root) {
     const used = new Set();
@@ -1713,7 +1731,7 @@ window.MD = (function () {
     return m ? s.slice(m[0].length).replace(/(?:^|[ \t]+)#+[ \t]*$/, "").trim() : s;
   }
 
-  return { render, bildmasse, reinigen, entziffern, klappTitel, buildToc, tocHtml, enhance, scrollToHash, tocScrollspy, istInhaltsbild, istInhaltsmedium,
+  return { render, bildmasse, reinigen, entziffern, klappTitel, titelzeileHeraus, buildToc, tocHtml, enhance, scrollToHash, tocScrollspy, istInhaltsbild, istInhaltsmedium,
            SCHMUCKBILD, istSchmuckbild,
            sucheVerdrahten, suchzeileEinrichten, inhaltEinrichten, titelZusaetze, mitZusatz, trefferseite, markieren,
            CALLOUTS, CALLOUT_FARBEN, ALIGNS, MARKERS, COLOR_NAMES, VIDEO_RE, AUDIO_RE, esc, allEmojis,
