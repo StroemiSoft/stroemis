@@ -132,9 +132,12 @@
      Nummer schon maskiert, etwa mit markiertem Suchtext (suche.js); sonst wird nr maskiert. */
   const nummerHtml = (label, nr, html) => `<span class="mat-ganz">${label} ${html === undefined ? esc(nr) : html}</span>`;
   /* Inventar- und Seriennummern brechen in Tabellen, Karten und Köpfen nicht am Bindestrich um („DEMO-FL-“ / „0032“; Plan
-     Phase 5d, F40; die Inventarnummer hat dafür .mat-inv). Nur ungewöhnlich lange (über 24 Zeichen) dürfen es – sonst
-     ragten sie aus ihrer Spalte. */
-  const nrHtml = (nr) => (String(nr || "").length <= 24 ? `<span class="mat-nr">${esc(nr)}</span>` : esc(nr));
+     Phase 5d, F40; die Inventarnummer hat dafür .mat-inv). Lange Seriennummern (über NR_KURZ Zeichen, bis zu 80 sind
+     erlaubt) dürfen umbrechen (.mat-nr-lang, material.css): erst an ihren Trennstellen, ohne Trennstelle an jeder Stelle –
+     eine 23-stellige Nummer in einem Stück schob die Ordnertabelle sonst bei 1280 und 1440 px über die Seite, eine noch
+     längere ohne Trennstelle brach gar nicht um (Audit vom 07.12.2026, A15; vorher lag die Grenze bei 24 Zeichen). */
+  const NR_KURZ = 16;
+  const nrHtml = (nr) => `<span class="mat-nr${String(nr || "").length > NR_KURZ ? " mat-nr-lang" : ""}">${esc(nr)}</span>`;
   // Der Trennpunkt gehört zum Stück – sonst blieb er beim Umbruch allein am Zeilenende stehen (Meine PSA am Telefon).
   const artNrHtml = (nr, html) => (nr ? ` ${nummerHtml("· Art.-Nr.", nr, html)}` : "");
   // Die Artikelnummer allein, leise hinter dem Namen (Listen, Treffer, Meldungen): ebenfalls als ein Stück – „GS-S“
@@ -8695,7 +8698,7 @@
       if (!liste.length) { toast("Im Ordner liegt kein Artikel mehr, der nicht im Prüfdurchgang steht."); await neu(); return; }
       const such = (a) => [a.inventory_no, a.serial_no, a.manufacturer, a.model, a.description].filter(Boolean).join(" ").toLowerCase();
       const zeileHtml = (a) => `<label class="mat-zw-zeile" data-such="${esc(such(a))}"><input type="checkbox" class="da-wahl" value="${a.id}">
-        <span class="mat-zw-name"><strong class="mat-inv">${esc(a.inventory_no)}</strong> ${esc([a.manufacturer, a.model].filter(Boolean).join(" "))}${a.serial_no ? ` <span class="small muted mat-nowrap">SN ${esc(a.serial_no)}</span>` : ""}</span>
+        <span class="mat-zw-name"><strong class="mat-inv">${esc(a.inventory_no)}</strong> ${esc([a.manufacturer, a.model].filter(Boolean).join(" "))}${a.serial_no ? ` <span class="small muted">SN&nbsp;${nrHtml(a.serial_no)}</span>` : ""}</span>
         <span class="mat-zw-notiz">${esc(letztesGlied(a.pfad))} ${a.status ? statusMarke(a.status) : ""}${a.entwurf ? ` · in Prüfung bei ${esc(a.entwurf.pruefer)}` : ""}</span></label>`;
       const NICHTS = "Noch kein Artikel gewählt.";
       const mitSuche = liste.length > 6;

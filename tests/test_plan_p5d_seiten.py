@@ -154,7 +154,9 @@ def aufbauen(u):
     lager = r.json["ordner"]["id"]
     for recht in ("lesen", "pruefen"):
         freigeben(u.adm, gid, u.ids["pruefer"], recht)
-    artikel = [neuer_artikel(u.adm, ids["gurt"], lager, serial_no=f"PLATZHALTER-NR-{n:04d}", manufactured_on="2025-01") for n in range(3)]
+    # Kurze Nummern (14 Zeichen): Seit dem Audit vom 07.12.2026 (A15) dürfen Nummern über 16 Zeichen umbrechen – F40 gilt für
+    # die kurzen (vorher „PLATZHALTER-NR-0000“, 19 Zeichen; lange Nummern prüft test_audit0712_material.py).
+    artikel = [neuer_artikel(u.adm, ids["gurt"], lager, serial_no=f"PLATZH-NR-{n:04d}", manufactured_on="2025-01") for n in range(3)]
     r = u.adm.post(f"{API}/durchgaenge", json={"folder_id": gid, "titel": "Platzhalter-Durchgang"})
     assert r.status_code == 201, r.get_json()
     from einfuehrung_browser import PASSWORT, mail

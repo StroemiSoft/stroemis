@@ -2226,6 +2226,9 @@ h1.seitentitel,
 .krumen { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--fs-klein); min-width: 0; }
 .krumen .krume { display: inline-flex; align-items: center; gap: 5px; color: var(--grau); text-decoration: none; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { .krumen a.krume:hover { color: var(--rot); text-decoration: underline; } }
+/* Mit der Maus ist jede verlinkte Krume mindestens 24 × 24 px (Audit vom 07.12.2026, A4; WCAG 2.5.8; vorher 20 px hoch) –
+   die Pfadzeile ist mit ihren Knöpfen höher und bleibt, wie sie ist. Am Finger gelten 44 px (unten). */
+@media not (pointer: coarse) { .krumen a.krume { min-height: 24px; min-width: 24px; } }
 .krumen .krume[aria-current] { color: var(--schwarz); font-weight: 700; }
 .krumen .krume-icon { font-size: 1em; line-height: 1; }
 .krumen .krume-sep { color: var(--linie); }
