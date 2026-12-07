@@ -399,7 +399,7 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 .pruef .md :is(h4, h5, h6), #dlg .md :is(h4, h5, h6) { font-size: 1em; margin: .8em 0 .3em; }
 .leistung-karte .btn-row { justify-content: flex-end; align-self: start; }
 #pl-editor { margin-top: 4px; }
-/* Platzhalter des Beschreibungsfelds in --grau (5,3 : 1 auf Weiß) statt im #999 des Editors (2,85 : 1 bei 13 px;
+/* Platzhalter des Beschreibungsfelds in --grau (5,2 : 1 auf Weiß) statt im #999 des Editors (2,85 : 1 bei 13 px;
    Neubewertung 07.12.2026, B8). */
 .md-editor .ProseMirror .placeholder { color: var(--grau); }
 .pl-fallback { min-height: 220px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: var(--fs-mittel); }
