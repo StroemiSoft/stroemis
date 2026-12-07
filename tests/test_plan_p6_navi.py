@@ -470,6 +470,18 @@ def kopfleiste_und_menues(u):
         fehlerfrei(s, "Leitstelle 390")
     finally:
         s.schliessen()
+    # Fold offen (882 px): Die Tabelle rollt in ihrem Rahmen – die Seite nicht, auch nicht durch die Texte zum Vorlesen
+    # rechts im rollenden Teil (Kopfzelle „Aktionen“, Aufzählung der Inhalte).
+    s = u.seite_admin(882, 690, True)
+    try:
+        s.oeffnen("/leitstelle", warten=0.5)
+        angebot_weg(s)
+        assert da(s, "document.querySelector('#users tbody tr')", 15)
+        r = s.js("(() => { const f = document.querySelector('.nutzer-rahmen'); return [f.scrollWidth > f.clientWidth, getComputedStyle(f).overflowX]; })()")
+        assert r == [True, "auto"], r
+        fehlerfrei(s, "Leitstelle 882")
+    finally:
+        s.schliessen()
 
 
 def grossansicht_und_ziele(u, daten):

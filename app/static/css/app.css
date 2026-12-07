@@ -3286,8 +3286,10 @@ html.tastatur .wiki-head, html.tastatur .wiki-head.editing-head { position: stat
    in ihrem Rahmen seitwärts – wie die Matrix der Riegenkarten; der Name bleibt links stehen. Die Seite selbst rollt nie
    seitwärts. Als Karten (unter 760 px Inhalt) rollt nichts. */
 @container liste (min-width: 760px) and (max-width: 1099px) {
-  /* Menüs im Rahmen öffnen nach oben, wenn unten der Rand des Rahmens kommt (common.js, menueRahmen). */
-  main.leitstelle .nutzer-rahmen { overflow-x: auto; overscroll-behavior-x: contain; }
+  /* Menüs im Rahmen öffnen nach oben, wenn unten der Rand des Rahmens kommt (common.js, menueRahmen). Der Rahmen ist
+     der Bezugskasten für die Texte, die nur vorgelesen werden (Kopfzelle „Aktionen“, Aufzählung hinter der Summe der
+     Inhalte; Phase 6): Sie stehen rechts im rollenden Teil und machten sonst die Seite selbst 66 px breiter (882 px). */
+  main.leitstelle .nutzer-rahmen { position: relative; overflow-x: auto; overscroll-behavior-x: contain; }
 }
 @container liste (min-width: 760px) {
   main.leitstelle #users { min-width: 1100px; }
