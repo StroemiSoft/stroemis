@@ -1413,6 +1413,8 @@ body.public .wiki-shell { grid-template-columns: 250px minmax(0, 1fr) 240px; }
 .slideshow .slide.show { opacity: 1; }
 .slideshow .slide.pan-a { animation: pan-a 20s linear forwards; }
 .slideshow .slide.pan-b { animation: pan-b 20s linear forwards; }
+/* Nach einem Durchlauf steht das letzte Bild, wo es gerade ist (auth.js; Audit vom 07.12.2026, A18). */
+.slideshow.steht .slide { animation-play-state: paused; }
 @keyframes pan-a { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.12) translate(-2%, 1.5%); } }
 @keyframes pan-b { from { transform: scale(1.12) translate(2%, -1.5%); } to { transform: scale(1) translate(0, 0); } }
 .slideshow::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(227,6,19,.25) 0%, rgba(227,6,19,.55) 55%, rgba(120,0,10,.85) 100%); }

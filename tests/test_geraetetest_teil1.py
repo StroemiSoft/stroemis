@@ -74,7 +74,8 @@ def test_b1_slideshow_webp():
 def test_b1_slideshow_skript():
     js = lies("app/static/js/auth.js")
     show = js[js.index("/* Slideshow auf der Anmeldeseite"):]
-    assert "if (images.length > 1) vorrat = laden(i);        // das nächste – mehr nicht" in show
+    # Seit dem Audit vom 07.12.2026 (A18) endet die Folge nach einem Durchlauf – vorgeladen wird nur, solange ein Bild folgt.
+    assert "if (i < images.length && takt !== null) vorrat = laden(i);        // das nächste – mehr nicht" in show
     assert "if (!images.length || document.hidden) return;" in show
     assert "new IntersectionObserver(" in show and "beobachter.disconnect();" in show
 
