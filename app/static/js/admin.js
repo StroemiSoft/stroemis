@@ -25,8 +25,8 @@
   /* Rechte je Modul: Jeder Nutzer hat in jedem der fünf Module eine Stufe – kein Zugriff,
      Mitglied, Redakteur oder Verwaltung (Zahlen wie app/auth.py, S.STUFE). Was die Stufe im Modul bedeutet, steht hier
      an EINER Stelle und erscheint als Titel am Auswahlfeld, in der Tabelle wie im Dialog. Redakteur gibt es nur in
-     Strömipedia, Ankerplätzen und Riegenkarten (Stufe Redakteur, 01.11.2026); in der Leitstelle gibt es nur „–“ und
-     „Verwaltung“: Nutzer, Rechte und Einstellungen pflegt man ganz oder gar nicht.
+     Strömipedia, Ankerplätzen und Riegenkarten (Stufe Redakteur, 01.11.2026); in der Leitstelle gibt es nur „kein Zugriff“
+     und „Verwaltung“: Konten, Rechte und Einstellungen pflegt man ganz oder gar nicht.
      In der Materialablage ist die Stufe der Zugang (Mitglied) bzw. die Material-Verwaltung; den Bestand
      zeigen einem Mitglied erst Freigaben, die der Verwalter eines Ordners vergibt.
      Die sichtbaren Namen (t) kommen aus app/module.py (STROEMIS.module) – die Schlüssel k bleiben. */
@@ -34,15 +34,16 @@
   const PFAD = (STROEMIS.module || {}).pfad || {};
   // Reihenfolge wie die Kopfleiste (Strömipedia, Ankerplätze, Riegenkarten, Materialablage, Leitstelle).
   const MODULE = [
-    { k: "wiki", t: NAME.wiki, redakteur: true, hilfe: "Ohne Zugriff (–): nur die für alle Angemeldeten freigegebenen Seiten lesen. Mitglied: alle Seiten lesen und kommentieren. Redakteur: dazu eigene Seiten anlegen und bearbeiten. Verwaltung: alle Seiten, beschränkte lesen, für alle Angemeldeten freigeben, HTML-Bausteine, ZIP-Import, Ersteller ändern." },
-    { k: "karte", t: NAME.karte, redakteur: true, hilfe: "Mitglied: Spots ansehen. Redakteur: eigene Alben anlegen und bearbeiten. Verwaltung: alle Alben." },
+    { k: "wiki", t: NAME.wiki, redakteur: true, hilfe: "Kein Zugriff: nur die für alle Angemeldeten freigegebenen Seiten lesen. Mitglied: alle Seiten lesen und kommentieren. Redakteur: dazu eigene Seiten anlegen und bearbeiten. Verwaltung: alle Seiten, beschränkte lesen, für alle Angemeldeten freigeben, HTML-Bausteine, ZIP-Import, Ersteller ändern." },
+    { k: "karte", t: NAME.karte, redakteur: true, hilfe: "Mitglied: Alben ansehen. Redakteur: eigene Alben anlegen und bearbeiten. Verwaltung: alle Alben." },
     { k: "pruefungen", t: NAME.pruefungen, redakteur: true, hilfe: "Mitglied: Lehrgänge, in denen das Konto als Ausbilder steht – dort bewerten (Ausbilder ist nur, wer mindestens Mitglied ist). Redakteur: dazu Lehrgänge und eigene Kataloge anlegen. Verwaltung: alle Lehrgänge und Kataloge." },
     { k: "material", t: NAME.material, hilfe: "Mitglied: die Materialablage nutzen – Katalog, Suche, Profil; Bestand nur über Freigaben, die der Verwalter eines Ordners vergibt. Verwaltung: zusätzlich Produktkatalog pflegen (Kategorien, Produkte, Dokumente, Prüfformulare, Meldungen, Rückrufe), alle Bestände aller Gliederungen, Gliederungen anlegen, jede Freigabe. Prüfen nur mit Häkchen „Prüfer“, Urkundennummer und Prüffreigabe." },
     { k: "verwaltung", t: NAME.verwaltung, nurVoll: true,
-      hilfe: "Verwaltung: Nutzer, Rechte und Einstellungen – schließt alle Rechte in allen Modulen ein." },
+      hilfe: "Verwaltung: Konten, Rechte und Einstellungen – schließt alle Rechte in allen Modulen ein." },
   ];
   const ST = S.STUFE;
-  const STUFEN = [[ST.kein, "–"], [ST.mitglied, "Mitglied"], [ST.redakteur, "Redakteur"], [ST.verwaltung, "Verwaltung"]];
+  // „kein Zugriff“ steht ausgeschrieben in der Auswahl (Neubewertung 07.12.2026, F28 – vorher „–“, erklärt nur im title).
+  const STUFEN = [[ST.kein, "kein Zugriff"], [ST.mitglied, "Mitglied"], [ST.redakteur, "Redakteur"], [ST.verwaltung, "Verwaltung"]];
   // Welche Stufen ein Modul kennt – wie auth.STUFEN_JE_MODUL: Redakteur nur, wo es eigene Inhalte gibt; Leitstelle ganz
   // oder gar nicht.
   const stufenVon = (m) => STUFEN.filter(([v]) => !(v === ST.redakteur && !m.redakteur) && !(m.nurVoll && v === ST.mitglied));
@@ -94,7 +95,7 @@
   }
   const aufgeklappt = new Set();              // aufgeklappte Karten (Kennungen) – bleiben über ein Neuladen der Liste offen
   const sucheFeld = document.getElementById("u-suche"), rolleFeld = document.getElementById("u-rolle");
-  // „Alle Rollen“, Prüfer, deaktiviert, dann je Modul seine Stufen (ohne „–“) – Reihenfolge wie die Spalten.
+  // „Alle Rollen“, Prüfer, deaktiviert, dann je Modul seine Stufen (ohne „kein Zugriff“) – Reihenfolge wie die Spalten.
   rolleFeld.insertAdjacentHTML("beforeend", '<option value="pruefer">Prüfer (Materialablage)</option>'
     + '<option value="aus">Deaktivierte Konten</option>' + '<option value="ohne">Ohne Zugriff</option>'
     + MODULE.map((m) => stufenVon(m).filter(([v]) => v).map(([v, t]) => `<option value="${m.k}:${v}">${S.esc(m.t)}: ${t}</option>`).join("")).join(""));
@@ -162,9 +163,17 @@
     mehrzahl(u.photo_count, "Bild", "Bilder"), u.lehrgang_count ? mehrzahl(u.lehrgang_count, "Lehrgang", "Lehrgänge") : "",
     u.katalog_count ? mehrzahl(u.katalog_count, "Katalog", "Kataloge") : ""].filter(Boolean).join(", ");
 
+  /* In der Tabelle steht nur die Summe (Neubewertung 07.12.2026, F31 – „0 Artikel, 0 Alben, 0 Bilder“ brach in drei Zeilen
+     und machte jede Zeile 81 px hoch); was sie zählt, steht im title und für die Vorlesehilfe dahinter. Als Karte
+     (schmal) steht die Aufzählung wie bisher (app.css). */
+  const inhalteZelle = (u) => {
+    const summe = (u.page_count | 0) + (u.album_count | 0) + (u.photo_count | 0) + (u.lehrgang_count | 0) + (u.katalog_count | 0);
+    return `<span class="u-inhalte-zahl" title="${S.esc(inhalte(u))}" aria-hidden="true">${summe}</span><span class="u-inhalte-lang">${S.esc(inhalte(u))}</span>`;
+  };
+
   async function load() {
     try { users = (await S.api("/api/admin/users")).users; }
-    catch (e) { S.toast("Die Nutzerliste ließ sich nicht laden: " + e.message, true); return; }
+    catch (e) { S.toast("Die Konten ließen sich nicht laden: " + e.message, true); return; }
     const pend = users.filter((u) => u.status === "pending");
     const box = document.getElementById("pending");
     box.innerHTML = pend.length ? `<h2>Offene Kontoanfragen <span class="badge">${pend.length}</span></h2>${pend.map((u) => `
@@ -181,7 +190,7 @@
         <td class="u-rollen">${rollenMarken(u)}</td>
         ${MODULE.map((m) => `<td class="recht" data-l="${m.t}" data-modul="${m.k}">${rechtZelle(m, u)}</td>`).join("")}
         <td class="small" data-l="Zuletzt da">${letzterLogin(u)}</td>
-        <td class="small" data-l="Inhalte">${inhalte(u)}</td>
+        <td class="small u-inhalte" data-l="Inhalte">${inhalteZelle(u)}</td>
         <td class="tabelle-aktionen"><div class="btn-row">
           <button class="btn secondary small" data-act="edit">Bearbeiten</button>
           ${S.menue({ art: "zeilenmenue", eintraege: [{ text: "Reset-Mail senden", kurz: "Reset-Mail", attrs: 'data-act="reset"' },
@@ -284,7 +293,7 @@
       </div>
       <label for="u-email">E-Mail-Adresse</label><input type="email" id="u-email" value="${S.esc(u.email)}" required>
       <label for="u-phone">Telefon</label><input type="tel" id="u-phone" value="${S.esc(u.phone)}">
-      <label>Rechte${S.info("Rechte", `„–“ kein Zugriff (in der Strömipedia: nur die für alle Angemeldeten freigegebenen Seiten lesen) · „Mitglied“ liest und arbeitet mit
+      <label>Rechte${S.info("Rechte", `„kein Zugriff“ sperrt das Modul (in der Strömipedia: nur die für alle Angemeldeten freigegebenen Seiten lesen) · „Mitglied“ liest und arbeitet mit
         (Riegenkarten: bewertet in den eigenen Lehrgängen; Materialablage: Bestand über Freigaben je Ordner) · „Redakteur“
         (Strömipedia, Ankerplätze, Riegenkarten) legt eigene Inhalte an · „Verwaltung“ alles im Modul. Verwaltung in der
         Leitstelle schließt alle Rechte ein. Was eine Stufe genau umfasst, steht als Hinweis am Feld.`)}</label>
@@ -327,19 +336,19 @@
   /* Im Dialog gilt dieselbe Regel wie in der Tabelle, nur ohne Server dazwischen: Wer die
      Verwaltung auf „Verwaltung“ stellt, sieht die vier anderen Felder sofort auf „Verwaltung“
      springen und erstarren – und bekommt beim Zurückstellen seine vorherigen Werte wieder.
-     Dazu in der Materialablage: Wer das Häkchen „Prüfer“ setzt, während Material auf „–“ steht, sieht
+     Dazu in der Materialablage: Wer das Häkchen „Prüfer“ setzt, während Material auf „kein Zugriff“ steht, sieht
      die Auswahl auf „Mitglied“ springen (ohne Stufe wirkte das Häkchen nicht; gespeichert wird erst
-     mit „Speichern“). Wer Material danach ausdrücklich auf „–“ stellt, behält das Häkchen – es wirkt
+     mit „Speichern“). Wer Material danach ausdrücklich auf „kein Zugriff“ stellt, behält das Häkchen – es wirkt
      dann nur nicht. Setzt man das Häkchen, während die Verwaltung auf „Verwaltung“ steht (Material zeigt
      „Verwaltung“ und ist aus), kommt die Hebung beim Zurückstellen der Verwaltung, falls Material dann auf
-     „–“ stünde. Solange Material überdeckt ist, steht der Hinweis nicht da. */
+     „kein Zugriff“ stünde. Solange Material überdeckt ist, steht der Hinweis nicht da. */
   function koppleRechte(body, u) {
     const material = body.querySelector("#u-r-material");
     const pruefer = body.querySelector("#u-mat-pruefer");
     const auto = body.querySelector(".mat-stufe-auto");
     let gehoben = false;      // steht Material gerade wegen des Häkchens auf „Mitglied“ (noch nicht gespeichert)?
     let offen = false;        // Häkchen gesetzt, während die Verwaltung Material überdeckte – Hebung beim Zurückstellen
-    // Über den Freigaben des Kontos: Sie wirken nicht, solange Material auf „–“ steht.
+    // Über den Freigaben des Kontos: Sie wirken nicht, solange Material auf „kein Zugriff“ steht.
     const ohneZugang = () => {
       const hinweis = body.querySelector(".u-freigaben-kein-zugang");
       if (hinweis) hinweis.hidden = material.value !== "0" || !(u.mat_freigaben | 0);
@@ -353,7 +362,7 @@
       pruefHinweis.hidden = !pruefer.checked || pruefHinweis.dataset.freigabe === "1";
     };
     const heben = () => { if (material.value === "0") { material.value = "1"; gehoben = true; } };
-    // Ausdrücklich gewählt: Ein „–“ von Hand bleibt, auch über ein Hin und Her der Verwaltung hinweg.
+    // Ausdrücklich gewählt: Ein „kein Zugriff“ von Hand bleibt, auch über ein Hin und Her der Verwaltung hinweg.
     material.addEventListener("change", () => { gehoben = false; offen = false; zeigen(); });
     // Der Hinweis zur Urkundennummer gehört nur zu einem Prüfer – er erscheint mit dem Häkchen.
     pruefer.addEventListener("change", () => {
@@ -383,7 +392,7 @@
   const EMAIL_FEHLT = "Bitte eine gültige E-Mail-Adresse angeben.";
 
   document.getElementById("btn-new-user").addEventListener("click", () => {
-    S.dialog(`<h2>Nutzer anlegen</h2>${userForm()}
+    S.dialog(`<h2>Konto anlegen</h2>${userForm()}
       <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button><button class="btn" id="u-save" type="button">Anlegen</button></div>`,
       (dlg, body) => {
         koppleRechte(body, {});
@@ -401,7 +410,7 @@
               ? `<p>Erzeugtes Passwort: <code>${S.esc(r.initial_password)}</code></p><p class="help">Bitte sicher weitergeben – es wird nicht erneut angezeigt.</p>`
               : "";
             const mail = d.send_invite ? (r.invite_sent ? "<p>Die Einladung wurde per E-Mail verschickt.</p>" : "<p class='notice'>Kein Mailserver eingerichtet – der Einladungslink steht im Protokoll des Servers.</p>") : "";
-            S.dialog(`<h2>Nutzer angelegt</h2><p>${S.esc(d.email)}</p>${info}${mail}<div class="dlg-actions"><button class="btn secondary" data-close type="button">Schließen</button></div>`);
+            S.dialog(`<h2>Konto angelegt</h2><p>${S.esc(d.email)}</p>${info}${mail}<div class="dlg-actions"><button class="btn secondary" data-close type="button">Schließen</button></div>`);
           } catch (e) { S.fehlschlag(knopf, e, fehlerFeld(body, e)); }
           finally { knopf.disabled = false; }
         };
@@ -411,7 +420,7 @@
   /* Rechte direkt in der Tabelle ändern: ein Wechsel, ein PUT mit nur diesem Modul. Die Antwort
      trägt die vollständigen Rechte – bei Verwaltung in der Leitstelle also auch die nachgezogenen –, und
      daraus wird die Zeile gezeichnet. Schlägt es fehl (etwa weil man sich selbst die Verwaltung
-     entzieht), bleibt der alte Stand und das Feld springt zurück. Material auf „–“ beim einzigen
+     entzieht), bleibt der alte Stand und das Feld springt zurück. Material auf „kein Zugriff“ beim einzigen
      Materialwart einer Gliederung erst nach der Rückfrage (materialwartBleibt) – Abbrechen ebenso.
      Gesperrt und neu gezeichnet verliert die Auswahl den Fokus, und die Rückfrage findet beim Schließen
      nicht zu ihr zurück – die neue Auswahl des Moduls bekommt ihn, solange er nicht woanders steht.
@@ -429,12 +438,12 @@
     if (wert === ST.verwaltung && vorher !== ST.verwaltung) {
       return m.k === "verwaltung"
         ? rueckfrage(`${kontoName(u)} die ${m.t} geben?`, `<p>Mit der ${S.esc(m.t)} hat <strong>${name}</strong> die Verwaltung in
-            allen Modulen: Nutzer, Rechte und Einstellungen und alle Inhalte.</p>`, `${m.t} geben`)
+            allen Modulen: Konten, Rechte und Einstellungen und alle Inhalte.</p>`, `${m.t} geben`)
         : rueckfrage(`${kontoName(u)}: ${m.t} auf Verwaltung setzen?`, `<p>Verwaltung darf im Modul alles – ${S.esc(verwaltungSatz(m))}</p>`,
           "Auf Verwaltung setzen");
     }
     if (m.k === "verwaltung" && vorher === ST.verwaltung && wert !== ST.verwaltung) {
-      return rueckfrage(`${kontoName(u)} die ${m.t} entziehen?`, `<p><strong>${name}</strong> verliert Nutzer, Rechte und
+      return rueckfrage(`${kontoName(u)} die ${m.t} entziehen?`, `<p><strong>${name}</strong> verliert Konten, Rechte und
           Einstellungen. In den anderen Modulen bleibt zunächst die Stufe Verwaltung stehen – die stellst du danach in der
           Zeile einzeln zurück.</p>`, "Entziehen");
     }
@@ -653,7 +662,7 @@
      (Bis zum 27.10.2026 eine eigene Hilfe hier – UI/UX vor dem Merge, A4.) */
   const rueckfrage = (titel, html, okLabel) => S.confirm("", okLabel, "", { titel, html, endgueltig: false, fokus: "nein" });
 
-  /* Material von „Mitglied“ oder „Verwaltung“ auf „–“ oder das Konto deaktiviert: Ist es heute der einzige Materialwart
+  /* Material von „Mitglied“ oder „Verwaltung“ auf „kein Zugriff“ oder das Konto deaktiviert: Ist es heute der einzige Materialwart
      einer Gliederung (letzter_materialwart aus GET …/material-folgen, gezählt wie die Regel „keine Gliederung ohne
      Verwalter“ am Ordner), fragt die Leitstelle vorher nach – danach verwaltet dort nur noch die
      Material-Verwaltung. Nur eine Warnung, keine Sperre. Ohne Senkung, ohne betroffene Gliederung oder wenn die
@@ -666,7 +675,7 @@
     try { gl = (await S.api(`/api/admin/users/${u.id}/material-folgen`)).letzter_materialwart || []; }
     catch (e) { return true; }
     if (!gl.length) return true;
-    const wie = senkt && aus ? "Mit Materialablage „–“ und dem Deaktivieren" : senkt ? "Mit Materialablage „–“" : "Mit dem Deaktivieren";
+    const wie = senkt && aus ? "Mit Materialablage „kein Zugriff“ und dem Deaktivieren" : senkt ? "Mit Materialablage „kein Zugriff“" : "Mit dem Deaktivieren";
     return rueckfrage("Einziger Materialwart", `<p><strong>${S.esc(u.name || u.email)}</strong> ist der einzige
         Materialwart ${gliederungenText(gl)}. ${wie} verwaltet dort danach nur noch die Material-Verwaltung und vergibt
         Freigaben.</p>
@@ -687,7 +696,7 @@
   }
 
   function loeschDialog(u) {
-    S.dialog(`<h2>Nutzer löschen</h2>
+    S.dialog(`<h2>Konto löschen</h2>
       <p>${S.esc(u.name || u.email)} (${S.esc(u.email)}) löschen? Alben, Bilder, Seiten der Strömipedia und Kataloge der Riegenkarten bleiben erhalten und gehen auf dich über. Aus den Lehrgängen der Riegenkarten wird das Konto als Ausbilder ausgetragen – seine Bewertungen behalten den Namen; einen Lehrgang, den es allein geleitet hat, pflegt danach nur die Verwaltung der Riegenkarten.</p>
       <div id="u-folgen"><p class="help">Folgen in der Materialablage werden ermittelt …</p></div>
       <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button>
@@ -697,7 +706,7 @@
         const knopf = ev.currentTarget;
         if (knopf.disabled) return;
         knopf.disabled = true;
-        try { await S.api(`/api/admin/users/${u.id}`, { method: "DELETE" }); dlg.close(); await load(); S.toast("Nutzer gelöscht"); }
+        try { await S.api(`/api/admin/users/${u.id}`, { method: "DELETE" }); dlg.close(); await load(); S.toast("Konto gelöscht"); }
         catch (err) { S.fehlschlag(knopf, err); }
       };
       const el = body.querySelector("#u-folgen");
@@ -729,8 +738,8 @@
     document.getElementById("bereich-nutzer").classList.toggle("hidden", name !== "nutzer");
     document.getElementById("bereich-einstellungen").classList.toggle("hidden", name === "nutzer");
     // Die Überschrift bleibt „Leitstelle“ (C5); der Reiter des Browsers nennt den Reiter vorn (V2).
-    S.titel(name === "nutzer" ? "Nutzer" : "Einstellungen", "verwaltung");
-    // „Nutzer anlegen“ gehört zur Liste. Die Probemail steht bei den Mail-Einstellungen (F47).
+    S.titel(name === "nutzer" ? "Konten" : "Einstellungen", "verwaltung");
+    // „Konto anlegen“ gehört zur Liste. Die Probemail steht bei den Mail-Einstellungen (F47).
     document.getElementById("btn-new-user").classList.toggle("hidden", name !== "nutzer");
     if (name !== "nutzer" && !felder.length) ladeEinstellungen();
     // Der Reiter gehört in die Adresse: Wer die Einstellungen offen hatte und neu lädt, landet
@@ -885,5 +894,5 @@
   });
 
   if (location.hash === "#einstellungen") reiter("einstellungen");
-  else S.titel("Nutzer", "verwaltung");
+  else S.titel("Konten", "verwaltung");
 })();

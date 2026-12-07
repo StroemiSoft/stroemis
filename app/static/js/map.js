@@ -1062,7 +1062,7 @@
     // Knöpfe der Großansicht: was man oft braucht, als Knopf; „Als Deckblatt“ und „Löschen“ sind selten und stehen im Menü
     // „Mehr“ (UI/UX vor dem Merge C7 – vorher fünf Knöpfe). Bleibt nur einer von beiden, steht er als Knopf da (S.menue).
     const view = `
-      <h2>${esc(name)}</h2>
+      <h2 id="lb-titel">${esc(name)}</h2>
       <div class="meta">Bild ${state.lbIndex + 1} von ${a.photos.length} · ${esc(a.title)}</div>
       ${p.note ? `<div class="note-box">${esc(p.note)}</div>` : ""}
       <dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>
@@ -1080,7 +1080,7 @@
       </div>`;
 
     const form = `
-      <h2>Bild bearbeiten</h2>
+      <h2 id="lb-titel">Bild bearbeiten</h2>
       <label for="p-title">Titel</label><input type="text" id="p-title" value="${esc(p.title)}" placeholder="z. B. Ankerpunkt Nordseite">
       <label for="p-note">Notiz</label><textarea id="p-note" placeholder="Was ist hier zu sehen, worauf ist zu achten?">${esc(p.note)}</textarea>
       <div class="field-row">
@@ -1192,7 +1192,15 @@
   lb.addEventListener("close", () => {
     const leise = state.leiseSchliessen;
     state.leiseSchliessen = false;
-    if (state.album && !state.locating && !leise) openAlbum(state.album.id);
+    if (!state.album || state.locating || leise) return;
+    // Der Fokus kehrt auf das Vorschaubild zurück, dessen Großansicht zuletzt offen war (Neubewertung 07.12.2026, B9) –
+    // die Leiste zeichnet das Album neu, vorher landete er auf ihrer Überschrift. Ist das Bild weg (gelöscht), bleibt es dabei.
+    const i = state.lbIndex;
+    openAlbum(state.album.id).then(() => {
+      const bild = panelBody.querySelector(`.photo-grid button[data-i="${i}"]`);
+      const ae = document.activeElement;
+      if (bild && (!ae || ae === document.body || panel.contains(ae))) bild.focus();
+    });
   });
 
   function flash(photoId) {

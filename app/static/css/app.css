@@ -44,6 +44,9 @@
      Schubladen und Sprungziele rechnen damit. Bei wenig Höhe oder offener Tastatur klebt sie nicht (Gerätetest Q1, unten
      bei der Kopfzeile), dann ist --topbar 0; was die Leiste selbst misst, rechnet mit --kopf-hoehe. */
   --kopf-hoehe: 52px;
+  /* Höhe des Seitenfußes mit einer Zeile (12 + 12 px Polster, 1 px Linie, eine Zeile in --fs-klein; am Finger 44 px hohe
+     Links mit 2 px Polster) – damit rechnet main.page (C13). */
+  --fuss-hoehe: 45px;
   /* Ränder, die Kerbe, Kamera und Wischleiste freihalten (viewport-fit=cover); am Rechner null. Feste und klebende
      Leisten (Schublade, Sammel- und Abschlussleiste, Lightbox) rechnen sie zu ihrem Innenabstand. */
   --sicher-oben: env(safe-area-inset-top, 0px);
@@ -190,7 +193,9 @@ h3.abgesetzt { margin-top: 18px; }
   color: var(--weiss); text-decoration: none; font-weight: 600;
   border-bottom: 4px solid transparent;
 }
-@media (hover: hover) and (pointer: fine) { .nav a:hover { background: rgba(255,255,255,.12); color: var(--weiss); } }
+/* Überfahren und geöffnet dunkler statt heller (Neubewertung 07.12.2026, C11/B8): Weiß auf dem aufgehellten Rot kam nur
+   auf 4,3–4,5 : 1, auf --rot-dunkel sind es 7,4 : 1. Gilt für Links, Knöpfe („Mehr“, Profil) und den Finger (:active). */
+@media (hover: hover) and (pointer: fine) { .nav a:hover { background: var(--rot-dunkel); color: var(--weiss); } }
 .nav a.active { border-bottom-color: var(--gelb); }
 /* 85 % Weiß auf Rot ergab nur 3,8:1 – der eigene Name stand blasser da als jede Schaltfläche; auch 95 % blieben mit
    4,48 : 1 knapp darunter, jetzt volles Weiß (4,9 : 1; Audit B5). */
@@ -202,7 +207,7 @@ h3.abgesetzt { margin-top: 18px; }
   background: none; border: 0; color: var(--weiss); font: inherit; font-weight: 600;
   padding: 0 12px; cursor: pointer;
 }
-@media (hover: hover) and (pointer: fine) { .nav button:hover { background: rgba(255,255,255,.12); } }
+@media (hover: hover) and (pointer: fine) { .nav button:hover { background: var(--rot-dunkel); } }
 /* Tablet hochkant, Faltgeräte und Telefone quer (641–900 px): Der Zusatz neben der Wortmarke
    und der eigene Name weichen – sonst schob die Navigation die Wortmarke an und „Abmelden“ lag
    hinter dem rechten Rand. „Profil“ bleibt als Weg zum eigenen Konto stehen. */
@@ -248,7 +253,7 @@ h3.abgesetzt { margin-top: 18px; }
 .nav .nav-profil-knopf.active { border-bottom-color: var(--gelb); }
 .nav-mehr-knopf::after, .nav-profil-knopf::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 7px;
   border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
-.nav-mehr-knopf[aria-expanded="true"], .nav-profil-knopf[aria-expanded="true"] { background: rgba(255,255,255,.16); }
+.nav-mehr-knopf[aria-expanded="true"], .nav-profil-knopf[aria-expanded="true"] { background: var(--rot-dunkel); }
 .nav-mehr-knopf[aria-expanded="true"]::after, .nav-profil-knopf[aria-expanded="true"]::after { transform: translateY(1px) rotate(-135deg); }
 .nav-mehr-liste, .nav-profil-liste { position: absolute; top: 100%; right: max(6px, var(--sicher-rechts)); z-index: 2;
   min-width: 200px; max-width: calc(100vw - 12px); max-height: calc(100dvh - var(--kopf-hoehe) - 12px); overflow-y: auto;
@@ -274,7 +279,7 @@ h3.abgesetzt { margin-top: 18px; }
   .nav .nav-profil-liste a.active { border-bottom-color: var(--gelb); color: var(--weiss); }
   .bauchbinde .nav-profil-liste :focus-visible { outline-color: var(--weiss); outline-offset: 2px; }
   @media (hover: hover) and (pointer: fine) {
-    .nav .nav-profil-liste :is(a, button):hover { background: rgba(255,255,255,.12); color: var(--weiss); }
+    .nav .nav-profil-liste :is(a, button):hover { background: var(--rot-dunkel); color: var(--weiss); }
   }
 }
 /* Wenig Höhe (Gerätetest 01.11.2026, Q1): Telefon und Tablet quer, ein niedriges Fenster oder eine offene Bildschirm-
@@ -332,7 +337,7 @@ html.tastatur .bauchbinde { position: relative; z-index: 1080; }
   .btn:active:not(:disabled, [aria-disabled="true"]) { background: var(--rot-dunkel); border-color: var(--rot-dunkel); color: var(--weiss); }
   .btn.secondary:active:not(:disabled, [aria-disabled="true"]) { background: var(--grau-hell); border-color: var(--anthrazit); color: var(--anthrazit); }
   .btn.danger:active:not(:disabled, [aria-disabled="true"]) { background: var(--rot-hell); border-color: var(--rot); color: var(--rot-auf-flaeche); }
-  .nav a:active, .nav button:active { background: rgba(255,255,255,.12); }
+  .nav a:active, .nav button:active { background: var(--rot-dunkel); }
   .nav :is(.nav-mehr-liste, .nav-profil-liste) :is(a, button):active,
   :is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste, .menue-schwebend, .tree-menu) > :is(a, button):active,
   .chip:active, .album-list li:not(.leerzustand):active { background: var(--grau-hell); }
@@ -344,6 +349,17 @@ html.tastatur .bauchbinde { position: relative; z-index: 1080; }
 
 label { display: block; font-weight: 600; font-size: var(--fs-mittel); margin: 12px 0 4px; }
 label.inline { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; margin: 6px 0; }
+/* Mausziele mindestens 24 px hoch bzw. 24 px auseinander (WCAG 2.5.8; Neubewertung 07.12.2026, B10): Kästchenzeilen und
+   Klappzeilen in Dialogen (vorher 21 px), „Standort verwenden“ in der Albenliste und der Link am Ende einer Info (18 px,
+   Polster ohne Einfluss auf die Zeile), Telefon und E-Mail im Album sowie die Adressen im Fuß, wenn sie untereinander
+   stehen (17 px im 19-px-Raster – mehr Zeilenabstand). Am Finger gelten die 44-px-Regeln weiter unten. */
+@media not (pointer: coarse) {
+  label.inline, dialog details > summary { min-height: 24px; }
+  .alben-sortierung .lnk { padding-top: 4px; padding-bottom: 4px; margin-top: -4px; margin-bottom: -4px; }
+  .info-text a { padding: 3px 0; }
+  .panel .contact { row-gap: 7px; }
+  .seitenfuss { row-gap: 6px; }
+}
 input[type=text], input[type=email], input[type=password], input[type=number], input[type=search],
 input[type=tel], input[type=datetime-local], input[type=date], select, textarea {
   width: 100%; font: inherit; line-height: 1.2; color: var(--anthrazit);
@@ -636,6 +652,14 @@ html.tastatur dialog[open] .dlg-body { max-height: calc(var(--vv-h, 100dvh) - 22
 /* Seiten mit normalem Inhalt */
 .page { max-width: 860px; margin: 0 auto; padding: 28px 20px 60px;
   padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
+/* Der Seitenfuß steht von Anfang an am unteren Fensterrand (Neubewertung 07.12.2026, C13/B14): Auf Seiten, die ihren
+   Inhalt erst per Skript zeichnen (Start, Riegenkarten, Leitstelle), stand er zuerst direkt unter der leeren Hülle und
+   sprang weg, sobald die Liste da war (CLS bis 0,084 bei 1280 und 1920 px). Die Seite ist jetzt mindestens so hoch wie
+   das Fenster ohne Kopfleiste und Fuß (--fuss-hoehe: eine Zeile – ab 1024 px passen beide Adressen nebeneinander;
+   schmaler brechen sie um, dort sprang nichts). */
+@media (min-width: 1024px) {
+  main.page { min-height: calc(100vh - var(--kopf-hoehe) - var(--fuss-hoehe)); min-height: calc(100dvh - var(--kopf-hoehe) - var(--fuss-hoehe)); }
+}
 .page.narrow { max-width: 520px; }
 /* Die Nutzerverwaltung hat zehn Spalten, vier davon mit Auswahlfeldern von je rund 90 px: In
    860 px passen sie nicht nebeneinander. Die Einstellungen darunter bleiben bei der gewohnten
@@ -1496,7 +1520,8 @@ details.accordion > summary::before {
   transform: translateY(-70%) rotate(-45deg); transition: transform .15s;
 }
 details.accordion[open] > summary::before { transform: translateY(-70%) rotate(45deg); }
-@media (hover: hover) and (pointer: fine) { details.accordion > summary:hover { color: var(--rot); } }
+/* Auf der grauen Titelzeile das dunkle Rot (B8: --rot auf --grau-hell kommt nur auf 4,4 : 1). */
+@media (hover: hover) and (pointer: fine) { details.accordion > summary:hover { color: var(--rot-auf-flaeche); } }
 details.accordion .accordion-body { padding: 10px 12px; }
 details.accordion .accordion-body > :first-child { margin-top: 0; } details.accordion .accordion-body > :last-child { margin-bottom: 0; }
 .em-row { display: flex; align-items: center; gap: 10px; }
@@ -1882,6 +1907,7 @@ main.map-shell ~ .seitenfuss { display: none; }
    stehen (Feinschliff 04.12.2026). */
 .seitenfuss.im-panel .fuss-punkt { display: none; }
 @media (pointer: coarse) {
+  :root { --fuss-hoehe: calc(49px + var(--sicher-unten)); }
   .seitenfuss { padding-top: 2px; padding-bottom: calc(2px + var(--sicher-unten)); }
   .seitenfuss.im-panel { padding-top: 2px; padding-bottom: 2px; }
   .seitenfuss a { display: inline-flex; align-items: center; min-height: 44px; }
@@ -1931,6 +1957,10 @@ main.map-shell ~ .seitenfuss { display: none; }
   box-shadow: var(--schatten-menue); font-size: var(--fs-klein); font-weight: 400; line-height: 1.45; white-space: normal; text-align: left;
   text-transform: none; letter-spacing: normal; cursor: auto; }
 .info-text::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+/* Unten kein Platz (Neubewertung 07.12.2026, B17): common.js (infoZeigen) öffnet die Info über dem „i“, wenn sie unter
+   den Fensterrand ragte; passt sie auf keiner Seite ganz, rollt sie in sich (max-height aus dem Skript). */
+.info.nach-oben .info-text { top: auto; bottom: calc(100% + 6px); }
+.info.nach-oben .info-text::before { top: auto; bottom: -8px; }
 .info-text[hidden] { display: none; }
 .info-absatz { display: block; margin-top: 6px; }   /* zweiter Absatz in einer Info (in <span> kein <p>) */
 @media (pointer: coarse) {
@@ -1942,7 +1972,9 @@ main.map-shell ~ .seitenfuss { display: none; }
    details.menue: Der Knopf (summary.btn) sieht aus wie seine Nachbarn, die Liste .menue-liste liegt darüber,
    rechtsbündig unter dem Knopf (common.js rückt sie ins Bild, öffnet sie nach oben oder lässt sie in sich rollen, wenn
    unten der Platz fehlt). Schwebende Menüs am „⋯“ der Strömipedia (.menue-schwebend, früher .tree-menu) sehen aus wie
-   die Liste. Einträge: der Titel rot und fett, darunter bei Bedarf ein Satz grau (<a><strong>…</strong><span>…</span>)
+   die Liste. Einträge: der Titel in Anthrazit und halbfett wie in den Menüs der Kopfleiste („Mehr“, Profil) – eine
+   Menüfarbe, Rot bleibt der Hauptaktion (Neubewertung 07.12.2026, F10; vorher rot und fett) –, darunter bei Bedarf ein
+   Satz grau (<a><strong>…</strong><span>…</span>)
    oder nur der Titel (<button>); „Löschen“ sieht aus wie jeder Eintrag – die Rückfrage folgt. Die bisherigen Klassen
    (details.mat-menue der Materialablage, details.zeilenmenue der Leitstelle und Riegenkarten) tragen dasselbe Aussehen. */
 details:is(.menue, .mat-menue, .zeilenmenue) { position: relative; display: inline-block; }
@@ -1957,8 +1989,8 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
   border-radius: var(--radius); box-shadow: var(--schatten-menue); text-align: left; }
 :is(.menue-schwebend, .tree-menu) { position: absolute; z-index: 1400; }
 :is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste, .menue-schwebend, .tree-menu) > :is(a, button) { display: block;
-  width: 100%; padding: 10px 14px; border: 0; border-radius: 0; background: none; font: inherit; font-weight: 700;
-  color: var(--rot); text-align: left; text-decoration: none; white-space: normal; cursor: pointer; }
+  width: 100%; padding: 10px 14px; border: 0; border-radius: 0; background: none; font: inherit; font-weight: 600;
+  color: var(--anthrazit); text-align: left; text-decoration: none; white-space: normal; cursor: pointer; }
 :is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste, .menue-schwebend, .tree-menu) > :is(a, button) + :is(a, button) {
   border-top: 1px solid var(--linie); }
 /* Überfahren und Tastaturfokus: graue Fläche, der Titel im dunklen Rot (Rot auf Grau-hell käme nur auf 4,4 : 1, A5);
@@ -3238,10 +3270,16 @@ html.tastatur .wiki-head, html.tastatur .wiki-head.editing-head { position: stat
    „Reset-Mail“ (92–94 px) ragten aus ihrer 80 px breiten Spalte 2 px über den Fensterrand – waagerechter Bildlauf
    (Geräte-Prüfung vom 22.10.2026). Die Spalte (col.col-aktionen in admin.html – bei festem Tabellenlayout zählt die
    Breite der Spalte, nicht die der Kopfzelle) bekommt die Breite der Knöpfe, „Inhalte“ rückt zusammen. */
-#users .col-aktionen { width: 9%; }                  /* vorher als style am <col>; 9 % seit nach_merge_liste Punkt 10 */
+/* Neubewertung 07.12.2026 (F31): „Bearbeiten“ und „Mehr“ stehen nebeneinander (vorher gestapelt, jede Zeile 81–118 px
+   hoch) – die Spalte ist dafür breiter, „Inhalte“ zeigt nur noch die Summe (admin.js, inhalteZelle). */
+#users .col-aktionen { width: 16%; }
 @container liste (min-width: 760px) and (max-width: 1100px) {
-  main.leitstelle #users .col-aktionen { width: 112px; }   /* bis zum Gerätetest (F1) Fensterbreite 861–1100 px */
+  main.leitstelle #users .col-aktionen { width: 176px; }
 }
+#users td.tabelle-aktionen .btn-row { flex-wrap: nowrap; }
+/* Die Aufzählung hinter der Summe: in der Tabelle nur zum Vorlesen (wie .nur-vorlesen), als Karte statt der Summe. */
+#users .u-inhalte-lang { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; }
 /* Gerätetest 01.11.2026 (F1, Teil X): Die Tabelle beginnt schon bei 760 px Inhalt (Fold innen 851, Tablet hochkant 800 px).
    Unter rund 1 100 px Inhalt wären die fünf Rechte-Spalten aber schmaler als das Auswahlfeld mit „Verwaltung“ (83 px; es
    stand dort schon vorher als „Verwa“) und die Köpfe liefen ineinander (Q2). Die Tabelle behält deshalb 1 100 px und rollt
@@ -3365,6 +3403,9 @@ main.leitstelle, main.pruef { container: liste / inline-size; }
     main.leitstelle #users td { grid-column: 1 / -1; }
     main.leitstelle #users td.recht { grid-column: auto; }
     main.leitstelle #users td[data-l]:empty { display: none; }
+    main.leitstelle #users .u-inhalte-zahl { display: none; }
+    main.leitstelle #users .u-inhalte-lang { position: static; width: auto; height: auto; margin: 0; overflow: visible;
+      clip-path: none; white-space: normal; }
   }
 }
 /* C11: Doppelbildschirm mit zwei Hälften nebeneinander (Surface Duo, Falz bei x 543–571): Leitstelle, Riegenkarten und
@@ -3397,8 +3438,10 @@ main.start { container: start / inline-size; }
    standen schmaler und mittig, die kompakten Module in einer zweiten, wieder anders zentrierten Reihe). Jedes Modul
    bekommt eine Spalte (ab 1100 px so viele, wie das Konto Module hat, höchstens 5; ab 560 px 2), so geht jede Reihe auf –
    die Mitte-Regel vom 02.11.2026 („zentriert, wenn nicht die ganze Breite genutzt wird“) braucht es nicht mehr. Bleibt in
-   der zweispaltigen Breite eins übrig, nimmt es die ganze Reihe. Erst die Kacheln mit Zahlen, dann die Module ohne
-   weitere Zahlen (.start-kompakt, F4): gleich hoch in der Reihe, aber leise – ohne dunkle Kante und ohne Zahlen. */
+   der zweispaltigen Breite eins übrig, nimmt es die ganze Reihe. Die Module stehen in der Reihenfolge der Kopfleiste
+   und tragen alle dieselbe Kante (Neubewertung 07.12.2026, F27 – vorher zuerst die Kacheln mit Zahlen und die übrigen
+   mit heller Kante: Die Reihenfolge wechselte mit den Zahlen, und beim Materialwart war die einzige Kachel die helle).
+   Module ohne weitere Zahlen (.start-kompakt, F4) bleiben kompakt: Name und Beschreibung, gleich hoch in der Reihe. */
 .start-kacheln { --spalten: 1; display: grid; grid-template-columns: repeat(var(--spalten), minmax(0, 1fr)); gap: 12px;
   list-style: none; margin: 0 0 6px; padding: 0; }
 .start-kacheln > li { display: flex; min-width: 0; }
@@ -3427,7 +3470,7 @@ main.start { container: start / inline-size; }
 .start-erledigen .start-zeilen { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); column-gap: 28px; }
 .start-zeile .start-modul { display: block; color: var(--grau); font-size: var(--fs-klein); }
 .start-erledigt { margin: 0 0 12px; }
-.start-kompakt > a { display: block; padding: 10px 14px 12px; border: 1px solid var(--linie); border-top: 4px solid var(--linie);
+.start-kompakt > a { display: block; padding: 10px 14px 12px; border: 1px solid var(--linie); border-top: 4px solid var(--anthrazit);
   background: var(--weiss); color: var(--anthrazit); text-decoration: none; }
 /* Name und Beschreibung auf derselben Höhe wie Kopf und Beschreibung der Kacheln daneben (Schrift wie h2). */
 .start-modulname { display: block; font-family: var(--font-marke); font-weight: 700; font-size: 1.05rem; line-height: 1.2;

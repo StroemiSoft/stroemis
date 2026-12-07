@@ -19,6 +19,9 @@
   function showErr(msg, feld) {
     err.textContent = msg;
     const form = err.closest("form");
+    // Anmeldung (Neubewertung 07.12.2026, C12): Beide Felder tragen aria-invalid, bis man wieder tippt – welches von
+    // beiden nicht stimmt, sagt der Server bewusst nicht.
+    if (form && form.id === "f-login") [form.email, form.password].forEach((f) => f.setAttribute("aria-invalid", "true"));
     const knopf = form && form.querySelector("button[type=submit]");
     const ae = document.activeElement;
     if (feld) { feld.focus(); if (feld.select) feld.select(); }
@@ -47,6 +50,9 @@
   const ziel = (adresse) => location.replace(adresse);
 
   const fLogin = document.getElementById("f-login");
+  if (fLogin) fLogin.addEventListener("input", () => {
+    [fLogin.email, fLogin.password].forEach((f) => f.removeAttribute("aria-invalid"));
+  });
   if (fLogin) fLogin.addEventListener("submit", (e) => {
     e.preventDefault();
     submit(fLogin, "/api/auth/login", { email: fLogin.email.value, password: fLogin.password.value },

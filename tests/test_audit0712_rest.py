@@ -80,7 +80,7 @@ def test_leitstelle_statisch():
         html = c.get("/leitstelle").text
     assert '<div class="c-tabs reiter-linie" role="tablist" aria-label="Bereiche der Leitstelle">' in html
     assert ('<button type="button" role="tab" id="reiter-nutzer" aria-controls="bereich-nutzer" aria-selected="true" '
-            'data-reiter="nutzer" class="sel">Nutzer</button>') in html
+            'data-reiter="nutzer" class="sel">Konten</button>') in html
     assert ('<button type="button" role="tab" id="reiter-einstellungen" aria-controls="bereich-einstellungen" '
             'aria-selected="false" tabindex="-1" data-reiter="einstellungen">Einstellungen</button>') in html
     assert '<section id="bereich-nutzer" role="tabpanel" aria-labelledby="reiter-nutzer">' in html

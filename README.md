@@ -352,12 +352,15 @@ und fragt bei einem Seitenwechsel nicht mehr nach. Ändert ein Deploy eine Datei
 einem anderen Stempel bleibt es beim Nachfragen (`no-cache`); die gepackte und die ungepackte Fassung haben je einen
 eigenen `ETag`, `Vary: Accept-Encoding` steht an beiden. Der Proxy darf diese Kopfzeilen nicht überschreiben.
 
-**Nur über HTTPS (HSTS)** (Audit vom 04.12.2026, B8): Die Anwendung setzt `Strict-Transport-Security` nicht selbst –
-das macht der Proxy, der auch das Zertifikat hält. Caddy: `header Strict-Transport-Security "max-age=31536000"` im
-Block oben. Nginx Proxy Manager: beim Proxy-Host unter „SSL“ „HSTS Enabled“ an, „HSTS Subdomains“ aus (dev.strömis.de
-und andere Unterdomains nicht mitziehen); in nginx/OpenResty sonst
-`add_header Strict-Transport-Security "max-age=31536000" always;`. Prüfen:
-`curl -sI https://xn--strmis-yxa.de/ | grep -i strict-transport` muss die Zeile zeigen.
+**Nur über HTTPS (HSTS)** (Audit vom 04.12.2026, B8; aus der Anwendung seit dem Audit der Produktion vom 07.12.2026):
+Die Anwendung setzt `Strict-Transport-Security: max-age=31536000` selbst – auf jede Antwort zu einer Anfrage, die über
+HTTPS kam (hinter dem Proxy erkennt sie das an `X-Forwarded-Proto: https`, wie beim Sitzungscookie), ohne
+`includeSubDomains` (dev.strömis.de und andere Unterdomains zieht sie nicht mit) und ohne `preload`. Über einfaches
+HTTP (lokal, `COOKIE_SECURE=false`) steht die Zeile nicht da. Am Proxy ist dafür nichts mehr einzustellen; wer sie
+dort schon gesetzt hat (Caddy `header Strict-Transport-Security …`, Nginx Proxy Manager „HSTS Enabled“, nginx
+`add_header Strict-Transport-Security …`), nimmt sie heraus – sonst stünde sie doppelt in der Antwort (der Browser
+wertet dann nur die erste). Prüfen: `curl -sI https://xn--strmis-yxa.de/ | grep -i strict-transport` muss genau eine
+Zeile zeigen.
 
 **Ladegewicht** (Audit vom 04.12.2026, Phase 1 des Maßnahmenplans): Das Abbild `python:3.12-slim` bringt keine
 `mime.types` mit – `.webp`, `.woff2`, `.m4a`, `.docx` und einige Endungen mehr gingen deshalb als

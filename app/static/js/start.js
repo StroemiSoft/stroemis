@@ -2,9 +2,10 @@
    Holt alles aus GET /api/start – der Server liefert nur Module, Zahlen, Titel und Links, die das Konto sehen darf – und
    zeichnet: oben „Zu erledigen“ (die Zeilen aller Module, die Handeln verlangen, nach Dringlichkeit – je mit ihrem Modul,
    wenn sie aus mehreren Modulen kommen (Plan Phase 5d, F49) –, sonst ein ruhiger Satz; Critique vom 04.12.2026, F2),
-   darunter je Modul mit weiteren Zahlen eine Kachel (jede Zeile ein Link auf die passende Ansicht, unter dem Kopf die
-   Beschreibung des Moduls), die übrigen Module kompakt als Link mit Beschreibung (F4), dann „Zuletzt besucht“ und „Neu und
-   geändert“ über die Module (lange Titel einzeilig mit „…“, F10) und die obersten Abschnitte der Strömipedia als Karten –
+   darunter die Module in der Reihenfolge der Kopfleiste – mit weiteren Zahlen als Kachel (jede Zeile ein Link auf die
+   passende Ansicht, unter dem Kopf die Beschreibung des Moduls), sonst kompakt als Link mit Beschreibung (F4) –, dann
+   „Zuletzt besucht“ und „Neu und geändert“ über die Module (lange Titel einzeilig mit „…“, F10; am Telefon Modul und Zeit
+   in einer zweiten Zeile) und die obersten Abschnitte der Strömipedia als Karten –
    die Strömipedia hat keine Kachel (F48). Danach merkt POST /api/start/besuch den Besuch – der Vergleichspunkt für „seit deinem letzten Besuch“.
    Alle Texte aus Eingaben (Titel, Namen) gehen durch esc. */
 (function () {
@@ -84,8 +85,8 @@
       <ul class="start-zeilen"${ziffernStil(k.zeilen)}>${k.zeilen.map((z) => zeileHtml(z, false)).join("")}</ul></section></li>`;
   }
 
-  /* Ein Modul ohne weitere Zahlen: kompakt, der Name als Link und darunter, was das Modul ist – in derselben Reihe wie die
-     Kacheln, nur leiser (ohne dunkle Kante, ohne Zahlen). */
+  /* Ein Modul ohne weitere Zahlen: kompakt, der Name als Link und darunter, was das Modul ist – in derselben Reihe und
+     mit derselben Kante wie die Kacheln, nur ohne Zahlen (Neubewertung 07.12.2026, F27). */
   const kompaktHtml = (k) => `<li class="start-kompakt"><a href="${esc(k.pfad)}">
       <span class="start-modulname">${esc(k.name)}</span><span class="start-beschreibung">${esc(k.beschreibung)}</span></a></li>`;
 
@@ -124,11 +125,11 @@
       return;
     }
     /* Alle Module in einer Reihe über die volle Breite, bündig mit „Zu erledigen“ (Nutzer 04.12.2026: die zentrierten
-       Kacheln und die zweite, wieder anders zentrierte Reihe der kompakten Module sahen nicht gut aus): erst die Kacheln
-       mit Zahlen, dann die kompakten. */
-    const mitZahlen = d.kacheln.filter((k) => k.zeilen.length), ohne = d.kacheln.filter((k) => !k.zeilen.length);
+       Kacheln und die zweite, wieder anders zentrierte Reihe der kompakten Module sahen nicht gut aus) – in der
+       Reihenfolge des Servers, also der der Kopfleiste (Neubewertung 07.12.2026, F27; vorher erst die Kacheln mit Zahlen,
+       dann die kompakten – der Platz eines Moduls wechselte mit seinen Zahlen). */
     ziel.innerHTML = `${erledigenHtml(d.zu_erledigen)}
-      ${d.kacheln.length ? `<ul class="start-kacheln" data-anzahl="${d.kacheln.length}" aria-label="Module">${mitZahlen.map(kachelHtml).join("")}${ohne.map(kompaktHtml).join("")}</ul>` : ""}
+      ${d.kacheln.length ? `<ul class="start-kacheln" data-anzahl="${d.kacheln.length}" aria-label="Module">${d.kacheln.map((k) => (k.zeilen.length ? kachelHtml(k) : kompaktHtml(k))).join("")}</ul>` : ""}
       <div class="start-listen">
         ${listeHtml("Zuletzt besucht", "start-zuletzt", d.zuletzt, ["Noch nichts besucht", "Was du öffnest, steht hier zum schnellen Wiederfinden."])}
         ${listeHtml("Neu und geändert", "start-neu", d.neu, ["Nichts Neues", "Hier steht, was zuletzt angelegt oder geändert wurde."])}
