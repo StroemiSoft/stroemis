@@ -259,17 +259,22 @@ def _verwaltung_und_editor(u, p):
                     " e.focus(); return true; })()")
         s.b.rufen("Input.insertText", text="Platzhalter Eingabe")
         s.b.warten(0.5)
-        s.js("window.__gefragt = []; window.confirm = (t) => { window.__gefragt.push(t); return false; }")
+        # Seit Plan Phase 6 (F11) fragt ein Dialog der Anwendung (S.confirm) statt window.confirm des Browsers.
+        frage = "document.querySelector('dialog[open] #c-titel')"
         s.js("document.querySelector('#wiki-search').value = ''")
         _suchen(s, "#wiki-search", "SUCHWORT")
         _enter(s)
-        assert s.warte("window.__gefragt.length === 1", sek=5), s.js("window.__gefragt")
+        assert s.warte(f"!!{frage}", sek=5), s.js(ZUSTAND)
+        assert s.js(f"{frage}.textContent") == "Neue Seite verwerfen?"
+        assert "noch nicht angelegt" in s.js(f"{frage}.closest('dialog').textContent")
+        assert s.klick("dialog[open] #c-no") is None
+        assert s.warte(f"!{frage}", sek=5)
         assert s.js(f"document.body.classList.contains('editing') && location.pathname + location.search === "
                     f"'/stroemipedia/{p['kind']['slug']}'"), s.js(ZUSTAND)
-        assert "noch nicht angelegt" in s.js("window.__gefragt[0]")
-        s.js("window.confirm = (t) => { window.__gefragt.push(t); return true; }")
         s.js("document.querySelector('#wiki-search').focus()")
         _enter(s)
+        assert s.warte(f"!!{frage}", sek=5), s.js(ZUSTAND)
+        assert s.klick("dialog[open] #c-ok") is None
         assert _treffer_da(s, "SUCHWORT") and not s.js("document.body.classList.contains('editing')")
         assert not _fehler(s), _fehler(s)
     finally:

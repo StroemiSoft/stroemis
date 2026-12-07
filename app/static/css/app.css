@@ -1024,15 +1024,23 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 .treffer-tipps { margin: 8px 0 0; padding-left: 20px; }
 /* Liste „Bilder ohne Beschreibung“ (Audit vom 07.12.2026, A17; wiki.js zeigeBilderliste): je Seite eine Überschrift mit
    Zahl und Pfad, darunter die Bilder als Kacheln – Vorschau auf hellem Grund, darunter die Art („ohne Beschreibung“,
-   „nur der Dateiname: …“). Die ganze Kachel ist der Link an die Stelle im Artikel. */
+   „nur der Dateiname: …“): Dieser Teil ist der Link an die Stelle im Artikel. Darunter trägt man die Beschreibung gleich
+   ein (Plan Phase 6, Zusatz 1): Feld, Häkchen „Schmuckbild“, „Speichern“ – die Kachel ist dafür mindestens 230 px breit. */
 .bilder-seite h2 { font-size: 1.1rem; margin: 26px 0 2px; }
 .bilder-seite h2 .badge { margin-left: 4px; vertical-align: 2px; }
-.bilderliste { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
-.bilderliste a { display: block; height: 100%; border: 1px solid var(--linie); border-radius: var(--radius); color: var(--anthrazit);
+.bilderliste { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 12px; }
+.bilderliste > li { display: flex; flex-direction: column; border: 1px solid var(--linie); border-radius: var(--radius); min-width: 0; }
+.bilderliste a { display: block; color: var(--anthrazit);
   text-decoration: none; font-size: var(--fs-klein); overflow-wrap: anywhere; }
+.bild-eintrag { display: flex; flex-direction: column; align-items: flex-start; flex: 1 1 auto; padding: 2px 8px 10px; border-top: 1px solid var(--linie); }
+.bild-eintrag > label:first-child { margin-top: 6px; }
+.bild-eintrag > input[type=text] { width: 100%; }
+.bild-eintrag > label.inline { min-height: 24px; }
+.bild-eintrag > .btn { margin-top: auto; }
+@media (pointer: coarse) { .bild-eintrag > label.inline { min-height: 44px; } }
 .bilderliste a > img { display: block; width: 100%; height: 110px; object-fit: contain; background: var(--grau-hell); }
 .bilderliste a > span { display: block; padding: 6px 8px 8px; }
-@media (hover: hover) and (pointer: fine) { .bilderliste a:hover { border-color: var(--rot); color: var(--rot-auf-flaeche); } }
+@media (hover: hover) and (pointer: fine) { .bilderliste a:hover { color: var(--rot-auf-flaeche); text-decoration: underline; } }
 /* Hinweis auf die Liste unter der Übersicht (bilderHinweis): Der Link bricht nicht mitten im Namen der Liste um. */
 #home-bilder a { white-space: nowrap; }
 /* Dialog „Bildbeschreibung“ (wiki.js beschreibungDialog): je Bild die Vorschau links, Feld und Häkchen daneben. */
@@ -2409,6 +2417,11 @@ dialog.us-dlg { width: min(640px, 96vw); }
 
 /* Im Editor ist die Autorzeile ein eingehängtes Stück DOM, kein Dokumentinhalt. */
 .toastui-editor-contents .autorzeile { user-select: none; }
+/* „Angaben zur Seite“ steht im Editor in der Autorenzeile innerhalb der Schreibfläche – dort setzt toastui-editor.css
+   jedem Knopf 28 px Höhe (.toastui-editor-defaultUI button): Der Kreis wurde 22 × 28 px, am Finger 44 × 28 px
+   (Plan Phase 6, B11/C15). Hier wieder die Maße von .rundknopf. */
+.toastui-editor-contents .autorzeile .rundknopf { height: 22px; }
+@media (pointer: coarse) { .toastui-editor-contents .autorzeile .rundknopf { height: 44px; } }
 
 /* Der Editor IST die Textspalte. Vier Klassen tief, weil das Vendor-CSS nach app.css
    geladen wird: bei gleicher Spezifität gewänne sonst dessen padding von 16px 25px. */

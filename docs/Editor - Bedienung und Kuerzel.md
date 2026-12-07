@@ -13,7 +13,8 @@ Oben links steht der Pfad zur Seite, oben rechts ein Umschalter **Bearbeiten / L
 Kommentare, Teilen, das Inhaltsverzeichnis und **⋯** für Verlauf, Merkliste, Beobachten, Export,
 Drucken, Vorlage, Duplizieren und Papierkorb. Im Editor steht hinter **⋯** dasselbe, was sonst nur
 die Tastenkürzel öffnen: Suchen und ersetzen, Formatierung entfernen, als Markdown kopieren und
-der Verlauf – auf einem Tablet ohne Tastatur der einzige Weg dorthin. Die Zeile bleibt beim Scrollen stehen. Beide Ansichten haben dieselbe
+der Verlauf – auf einem Tablet ohne Tastatur der einzige Weg dorthin. Dort steht auch, wie man mit der Tastatur aus dem
+Text herauskommt: `Esc` (im Text fängt `Tab` Listen und Tabellen). Die Zeile bleibt beim Scrollen stehen. Beide Ansichten haben dieselbe
 Breite und dieselbe Kante – beim Wechsel verschiebt sich kein Wort.
 
 **Gleichzeitig bearbeiten geht nicht – und das ist Absicht.** Wer zuerst auf „Bearbeiten“ geht,
@@ -40,7 +41,7 @@ der Kopfzeile – dann hilft nur neu laden. Ebenso, wenn das Bearbeiten nicht me
 oder Freigabe entzogen): Eine Meldung sagt es, gespeichert wird nichts mehr, und der Text bleibt
 zum Herauskopieren im Editor stehen.
 
-Rechts steht in beiden Ansichten das Inhaltsverzeichnis, von Überschrift 1 bis Überschrift 5.
+Rechts steht in beiden Ansichten das Inhaltsverzeichnis, von Überschrift 2 bis Überschrift 5.
 Bis 1180 Pixel Breite rückt die Leiste unter den Artikel – Kommentare und Angaben zur Seite
 bleiben damit erreichbar. Das Inhaltsverzeichnis steht dann im Menü **⋯** (beim Lesen wie beim
 Bearbeiten) und öffnet sich als Dialog über dem Text; ein Tipp auf einen Abschnitt schließt ihn und
@@ -66,7 +67,10 @@ steht – in der Autorenzeile und in der Tafel mit den Mitwirkenden – und nur 
 Im öffentlichen Bereich steht ohnehin kein Name, sondern allein das Datum des letzten Standes.
 
 Die **erste Überschrift ist zugleich der Seitentitel**. Ein eigenes Titelfeld gibt es nicht:
-Wer die Überschrift ändert, benennt die Seite um. Einsortiert wird eine Seite durch Ziehen im
+Wer die Überschrift ändert, benennt die Seite um. Sie ist die einzige *Überschrift 1* der Seite:
+*Umwandeln in …* und das Einfügemenü bieten *Überschrift 1* nur in dieser ersten Zeile an, der
+Text darunter gliedert sich ab *Überschrift 2*. Steht in einem älteren oder importierten Text
+noch eine weitere *Überschrift 1*, zeigt die Leseansicht sie wie eine *Überschrift 2*. Einsortiert wird eine Seite durch Ziehen im
 Seitenbaum links – auf eine andere Seite gezogen wird sie zu deren Unterseite.
 
 Der Editor zeigt, was dasteht: Spalten stehen nebeneinander, Hinweise sind farbige Kisten,
@@ -173,6 +177,7 @@ einmal gewählt hebt die Ausrichtung wieder auf.
 | `Strg+Umschalt+C` | Artikel als Markdown kopieren |
 | `Strg+Z` / `Strg+Umschalt+Z` | rückgängig / wiederholen |
 | `Tab` / `Umschalt+Tab` | in einer Liste ein- und ausrücken, in einer Tabelle zur nächsten Zelle |
+| `Esc` | den Text verlassen: Der Fokus springt auf **Lesen** (bei einer neuen Seite auf **Anlegen**), von dort geht es mit `Tab` weiter. Steht noch ein Menü am Text – die Formatleiste, ein Blockmenü, das Einfügemenü –, schließt das erste `Esc` nur das |
 
 ## Callouts
 
@@ -330,7 +335,8 @@ Bilder gelangen über das Einfügemenü, per Ziehen und Ablegen oder durch Einf�
 Zwischenablage in den Text. Danach fragt der Dialog „Bildbeschreibung“, was das Bild zeigt – ein
 Satz für Vorleseprogramme; „Schmuckbild – ohne Beschreibung“ für ein Bild, das nichts zeigt, was
 der Text nicht sagt, „Später“ für später (das Bild steht dann in der Liste „Bilder ohne
-Beschreibung“ auf der Übersicht). Mehrere Bilder auf einmal stehen in einem Dialog.
+Beschreibung“ auf der Übersicht – dort lässt sich die Beschreibung an jeder Kachel gleich
+eintragen, ohne den Editor zu öffnen). Mehrere Bilder auf einmal stehen in einem Dialog.
 Ein Klick auf ein Bild öffnet sein Menü: Breite (ein Viertel, halb,
 drei Viertel, ganz, Originalgröße oder ein genauer Wert), Ausrichtung, Bildbeschreibung („ALT“), Drehen
 nach links und rechts, Zuschneiden, Ersetzen, Duplizieren, Original öffnen, Löschen. Kopieren und

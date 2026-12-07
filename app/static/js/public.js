@@ -170,8 +170,7 @@
       <div class="autorzeile"><span class="autorname">Stand ${datum(p.updated_at)}</span></div>
       <article class="wiki-content" id="article">${html}</article>`;
     const art = $("#article");
-    const first = art.firstElementChild;
-    if (first && first.tagName === "H1" && first.textContent.trim().toLowerCase() === p.title.trim().toLowerCase()) first.remove();
+    MD.titelzeileHeraus(art, p.title);       // die Titelzeile heraus, jede weitere „Überschrift 1“ als h2 (A13)
     // Links auf interne Seiten auf den öffentlichen Bereich umbiegen
     internUmbiegen(art);
     wire(content);
