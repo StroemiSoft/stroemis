@@ -592,7 +592,8 @@ Vorher:
 
 1. **Katalog exportieren** (Katalog → „Katalog exportieren“ oder `material export-catalog`) und das ZIP aufheben – damit
    kommt der Katalog nach dem Zurücksetzen von dev wieder hinein (die Produktion bekommt die Import-ZIPs der
-   Katalog-Lieferungen, siehe „Inbetriebnahme in der Produktion“). Der Beispielbestand und seine DEMO-Formulare kommen mit keinem Export mit.
+   Katalog-Lieferungen, siehe „Inbetriebnahme in der Produktion“). Der Bestand kommt mit keinem Export mit; die aktiven
+   DEMO-Formulare des Beispielbestands schon (der Import nimmt „DEMO“ vorn aus dem Titel – „Formulare“ oben).
 2. Wissen, was danach gilt: Jede benutzte **Formularversion ist „benutzt“** und lässt sich nur noch über eine neue
    Version ändern. Jedes Produkt mit Artikeln lässt sich **nicht mehr löschen und seine Materialart nicht mehr
    ändern**; seine Kategorie lässt sich nicht mehr löschen. In der App lässt sich der Bestand **nicht entfernen** – auf
@@ -631,6 +632,36 @@ docker exec stroemis-dev sh -c 'kill -TERM "$(cat /tmp/bb/pid)"'
 
 Nach einem Abbruch bleibt ein Teilbestand, und kein weiterer Lauf vervollständigt ihn: Er meldet „unvollständig“ mit
 Rückgabewert 1 und legt nichts an. Neu geht es dann nach `material dev-bestand-leeren` (der Katalog bleibt).
+
+#### Petzl-Prüfpunkte neutral angleichen (nur dev, einmalig – 07.12.2026)
+
+Die Petzl-Formulare, die der Beispielbestand vor dem 06.12.2026 angelegt hat, tragen noch den Herstellerwortlaut
+(„Vergewissern Sie sich, dass …“); die Datei hat inzwischen die neutrale Fassung („Seriennummer und CE-Kennzeichnung
+vorhanden und lesbar?“). `scripts/dev-skripte/petzl_punkte_neutral.py` gleicht sie an – wie „Neue Version“ +
+„Aktivieren“ im Formular-Editor: Jedes Formular, dessen aktive Version einen früheren Petzl-Text trägt (Feld „wortlaut“
+der Datei, je Vorlage; beim ABSORBICA entscheidet die Gruppe), bekommt eine neue Version, in der nur diese Texte neu
+sind, und sie wird aktiv. Reihenfolge, Gruppen, Untergruppen, Art, Pflicht, Soll, eigene Punkte, Titel, DEMO-Kennzeichen
+und Zuweisungen bleiben; laufende Prüfungen und Protokolle behalten ihre Texte. Die Ausgabe nennt je Formular „n von m
+Punkten neu gefasst“ und Punkte mit Anrede, die keinem bekannten Text entsprechen (bleiben); ein zweiter Lauf meldet
+„Nichts zu tun“. Ohne `--ja` ist es ein Probelauf. Sperren wie `dev-zuruecksetzen` (`STROEMIS_NAME` auf `-dev`,
+`BASE_URL` in Umgebung und Anwendung auf dev oder localhost) – sonst Rückgabewert 2, nichts geändert.
+
+```bash
+# lokal (Klon, Daten in ./data):
+STROEMIS_NAME=lokal-dev BASE_URL=http://localhost:8080 python scripts/dev-skripte/petzl_punkte_neutral.py        # Probelauf
+STROEMIS_NAME=lokal-dev BASE_URL=http://localhost:8080 python scripts/dev-skripte/petzl_punkte_neutral.py --ja
+# auf dev über den eingeschränkten Zugang des Harness (Befehl „dev-skript NAME [--ja]“ für scripts/dev-skripte/NAME.py):
+ssh vps-dev dev-skript petzl_punkte_neutral
+ssh vps-dev dev-skript petzl_punkte_neutral --ja
+```
+
+Danach auf dev **Katalog → Export / Import → „Katalog exportieren“** und das ZIP in der Produktion unter **Katalog →
+Export / Import → „Katalog importieren“** einspielen. Der Probelauf des Imports muss unter „Formulare“ so viele „neu“
+zeigen, wie das Skript Formulare angeglichen hat (je eine neue Version), „Im Einzelnen“ je Formular „neue Version N,
+aktiv – gilt bisher: …“, bei den Zuweisungen „0 gesetzt, 0 gelöst“ und keinen Kasten „Achtung“; erst dann
+„Übernehmen“. Zeigt er mehr (andere Produkte, Kategorien, gelöste Zuweisungen), weicht der Katalog der Produktion von
+dev ab – erst klären. Ist die Produktion angeglichen, kommt das Skript wieder aus dem Repository (der Befehl
+`dev-skript` bleibt für spätere Einmal-Skripte).
 
 #### Nur den Bestand leeren (`dev-bestand-leeren`, nur dev)
 
@@ -1944,6 +1975,8 @@ python tests/test_plan_p5d_navi.py          # Plan Phase 5d, navi: Ankerplätze 
                                              # „eingefroren“, „Löschen“ im Leuchtkasten; Anmeldeseite nennt alle Module
 python tests/test_plan_p5d_formulare.py     # Plan Phase 5d, Formulare: Petzl-Prüfpunkte des Beispielbestands neutral ohne Anrede
                                              # (F28), Soll/kritisch/Fundstellen unverändert
+python tests/test_plan_p5d_petzl_skript.py  # Plan Phase 5d, Nachtrag: dev-Skript petzl_punkte_neutral – Sperre, Probelauf, --ja
+                                             # (neue aktive Version, nur Texte neu, ABSORBICA nach Gruppe), zweiter Lauf, Export → Import
 python tests/test_material_untergruppen.py   # Untergruppen (Schema 39): Normalisierung und Reihenfolge-Regel, Schnittstelle, neue Version,
                                              # Kopie, Journal, Export/Import rund (auch alte Datei ohne Feld), Prüfung, Berichtigung, PDF,
                                              # festgeschriebenes Protokoll unverändert, Trigger, Migration frisch und 38 → 39 mit Altbestand;
@@ -2106,6 +2139,7 @@ tests/
   test_plan_p5d_wiki.py  Leuchtkasten-Zoom, Artikelkopf mit Wörtern, Symbol, Umschalter, zweites Gerät, Lesemodus, Übersicht, Startseite (F17–F20, F39, F48–F52, F59)
   test_plan_p5d_navi.py  Ankerplätze-Filter und Zahlen, Leitstelle (Rückfrage, Rückgängig, Tastatur, Testmail), Toast unten, „/“, Riegenkarten-Begriffe und Plakette (F7, F15, F26, F27, F44, F47, F57, F60, F61)
   test_plan_p5d_formulare.py  Beispielbestand: Petzl-Prüfpunkte als Frage ohne Anrede, Struktur gleich, Herstellerwortlaut im Feld „wortlaut“
+  test_plan_p5d_petzl_skript.py  dev-Skript Petzl-Prüfpunkte neutral: Sperre, Probelauf, neue aktive Version mit neuen Texten, zweiter Lauf, Export/Import
   test_pruefungen.py  Prüfungsbereich: Rechte, Kataloge, Import, Kopieren, Pflichtkommentar, Nachprüfung, Medien, Mängel
   test_pruefungen_import.py  Excel-Erkennung mit synthetischen Dateien
   test_material.py Materialablage: Migration, Rollen, Katalog, Ordner, Artikel, Suche, Journal, Status, Import,
