@@ -650,7 +650,7 @@
     // "seite#abschnitt" oder "seite?x": Nur der Slug sucht die Seite, der Anker springt danach.
     const [ohneHash, hash = ""] = String(ziel || "").split("#");
     const slug = ohneHash.split("?")[0];
-    if (!leaveEditor()) return;
+    if (!leaveEditor(() => navigate(ziel, push))) return;
     if (push) history.pushState({ slug }, "", (slug ? `/stroemipedia/${slug}` : "/stroemipedia") + (hash ? `#${hash}` : ""));
     show(slug);
   }
@@ -658,10 +658,14 @@
     // Nur der Anker hat gewechselt (Klick auf „#“ neben einer Überschrift, Eintrag im
     // Inline-Inhaltsverzeichnis): Dann wird gescrollt, nicht die ganze Seite neu geholt.
     if (state.current && !state.editor && slugFromPath() === state.current.slug) { MD.scrollToHash(content); return; }
-    if (leaveEditor()) return ansichtAusAdresse();
-    // Der Nutzer bleibt im Editor – dann muss auch die Adresse wieder auf die Seite zeigen,
-    // die er bearbeitet, sonst zeigen Adresszeile und Ansicht auf Verschiedenes.
+    if (!verlassenFragt()) { leaveEditor(); return ansichtAusAdresse(); }
+    // Der Editor fragt nach (leaveEditor) – bis zur Antwort bleibt der Nutzer im Editor. Dann muss auch die Adresse
+    // wieder auf die Seite zeigen, die er bearbeitet, sonst zeigen Adresszeile und Ansicht auf Verschiedenes: erst die
+    // Adresse, dann der Dialog (er legt seinen eigenen Verlaufseintrag darüber). „Verwerfen“ geht von dort zu der
+    // Adresse, die „Zurück“ gemeint hat.
+    const gemeint = location.pathname + location.search + location.hash;
     if (state.current) history.pushState({ slug: state.current.slug }, "", `/stroemipedia/${state.current.slug}`);
+    leaveEditor(() => { if (!leaveEditor()) return; history.pushState(null, "", gemeint); ansichtAusAdresse(); });
   });
 
   /* --- Anwesenheit und Schreibrecht --------------------------------------------------------- */
@@ -1103,7 +1107,7 @@
   // sonst etwas verloren ginge). Derselbe Begriff noch einmal legt keinen zweiten Verlaufseintrag an.
   function sucheOeffnen(q) {
     side.classList.remove("open");
-    if (!leaveEditor()) return;
+    if (!leaveEditor(() => sucheOeffnen(q))) return;
     if (sucheAusAdresse() === q) history.replaceState({ suche: q }, "", suchAdresse(q));
     else history.pushState({ suche: q }, "", suchAdresse(q));
     zeigeTreffer(q);
@@ -1266,7 +1270,8 @@
   async function neueSeite(parentId) {
     let vorlagen;
     try { vorlagen = (await api("/api/wiki/templates")).pages || []; } catch (e) { vorlagen = []; }
-    if (!vorlagen.length) { if (leaveEditor()) openEditor({ parent_id: parentId }); return; }
+    const leer = () => { if (leaveEditor(leer)) openEditor({ parent_id: parentId }); };
+    if (!vorlagen.length) return leer();
     const zeile = (wert, text, an) => `<label class="inline"><input type="radio" name="nv-wahl" value="${esc(wert)}"${an ? " checked" : ""}> ${text}</label>`;
     dialog(`<h2>Neue Seite</h2>
       <p>Leer beginnen oder den Inhalt einer Vorlage übernehmen. Die neue Seite hängt danach nicht an der Vorlage.</p>
@@ -1289,9 +1294,12 @@
               inhalt = (v.content || "").replace(/^\s*#[ \t]+[^\n]*\n*/, "");
             } catch (e) { los.disabled = false; return S.fehlschlag(los, e); }
           }
-          if (!leaveEditor()) { los.disabled = false; return; }
-          dlg.close();
-          openEditor({ parent_id: parentId, content: inhalt });
+          const weiter = () => {
+            if (!leaveEditor(weiter)) { los.disabled = false; return; }
+            dlg.close();
+            openEditor({ parent_id: parentId, content: inhalt });
+          };
+          weiter();
         };
       });
   }
@@ -4976,7 +4984,16 @@
     pickFile(".html", cb);
   }
 
-  function leaveEditor() {
+  /* Den Editor verlassen – true, wenn es weitergehen darf. Wo sonst etwas verloren ginge, fragt ein Dialog (S.confirm,
+     Plan Phase 6, F11 – vorher window.confirm des Browsers): Dann kommt false zurück, und erst „Verwerfen“ bzw.
+     „Verlassen“ ruft weiter() – den Schritt, der den Editor verlassen wollte, noch einmal. */
+  let verlassenBestaetigt = false;
+  // Ginge beim Verlassen etwas verloren, das der Abschluss nicht mehr speichern kann?
+  const verlassenVerliert = () => !!(state.editor && state.dirty && (state.editorNeu || state.editorKonflikt || state.editorVerweigert)
+    && !state.speichert);
+  const verlassenFragt = () => !verlassenBestaetigt && (verlassenVerliert()
+    || !!(state.editor && !state.editorAbschluss && state.dirty && !state.speichert));
+  function leaveEditor(weiter) {
     /* Der Editor schreibt selbstständig. Wer ihn über einen anderen Weg verlässt (Seitenbaum,
        ein Link im Text), soll deshalb nicht gefragt werden – der letzte Stand geht noch los,
        bevor der Editor abgeräumt wird. Die Anwendung wechselt die Seite ohne Neuladen, die
@@ -4984,18 +5001,25 @@
     // Zwei Fälle, in denen der Abschluss NICHT speichern kann, und die deshalb fragen müssen:
     // die neue Seite, die noch nirgends steht, und der Konflikt, nach dem nichts mehr
     // angenommen wird. Früher lief beides stumm in den Abschluss – und der Text war weg.
-    if (state.editor && state.dirty && (state.editorNeu || state.editorKonflikt || state.editorVerweigert) && !state.speichert) {
+    const verloren = verlassenVerliert();
+    if (verlassenFragt()) {
       const frage = state.editorNeu
-        ? "Die neue Seite ist noch nicht angelegt. Eingaben verwerfen?"
+        ? ["Neue Seite verwerfen?", "Die Seite ist noch nicht angelegt – deine Eingaben gehen verloren.", "Verwerfen"]
         : state.editorVerweigert
-          ? "Die letzten Änderungen wurden nicht gespeichert – du darfst diese Seite nicht mehr bearbeiten. "
-            + "Trotzdem verlassen? Kopiere den Text vorher, wenn du ihn noch brauchst."
-          : "Die letzten Änderungen wurden nicht gespeichert (die Seite wurde inzwischen von jemand "
-            + "anderem geändert). Trotzdem verlassen? Ein Entwurf bleibt in diesem Browser.";
-      if (!window.confirm(frage)) return false;
-    } else if (state.editor && state.editorAbschluss && state.dirty) { try { state.editorAbschluss(); } catch (e) { /* egal */ } }
-    else if (state.editor && state.dirty && !state.speichert
-             && !window.confirm("Ungespeicherte Änderungen verwerfen?")) return false;
+          ? ["Seite ohne die letzten Änderungen verlassen?", "Die letzten Änderungen wurden nicht gespeichert – du darfst diese Seite "
+            + "nicht mehr bearbeiten. Kopiere den Text vorher, wenn du ihn noch brauchst.", "Verlassen"]
+          : state.editorKonflikt
+            ? ["Seite ohne die letzten Änderungen verlassen?", "Die letzten Änderungen wurden nicht gespeichert (die Seite wurde "
+              + "inzwischen von jemand anderem geändert). Ein Entwurf bleibt in diesem Browser.", "Verlassen"]
+            : ["Ungespeicherte Änderungen verwerfen?", "", "Verwerfen"];
+      S.confirm(frage[1], frage[2], "Weiter bearbeiten", { titel: frage[0] }).then((ja) => {
+        if (!ja || !weiter) return;
+        verlassenBestaetigt = true;
+        try { weiter(); } finally { verlassenBestaetigt = false; }
+      });
+      return false;
+    }
+    if (!verloren && state.editor && state.editorAbschluss && state.dirty) { try { state.editorAbschluss(); } catch (e) { /* egal */ } }
     // Was auch immer gerade noch unterwegs ist: der letzte Stand liegt als Entwurf im Browser.
     if (state.editor && state.saveDraft) { try { state.saveDraft(); } catch (e) { /* egal */ } }
     destroyEditor();
@@ -5136,6 +5160,11 @@
        einer neuen Seite nichts mehr nach. */
     if (isNew) { state.comments = []; commentsEl.innerHTML = ""; }
     const crumbs = isNew ? [] : ancestors(p);
+    /* Wer per Tastatur auf „Bearbeiten“ ging, stand danach auf body: Der Kopf wird neu gezeichnet, der Knopf mit dem
+       Fokus verschwindet (Plan Phase 6, B15). Der Fokus geht auf den jetzt gedrückten Umschalter – von dort mit Tab
+       weiter zu „Lesen“, „Mehr“ und in den Text. */
+    const vomUmschalter = !!(document.activeElement && content.contains(document.activeElement)
+      && document.activeElement.closest(".mode-toggle"));
     content.innerHTML = `
       <div class="wiki-head editing-head">
         <button class="btn secondary small kopfknopf baum-knopf" id="pg-baum" type="button" title="Seiten" aria-label="Seiten" aria-controls="wiki-side" aria-expanded="${side.classList.contains("open")}">☰</button>
@@ -5159,6 +5188,7 @@
       </div>`;
     wireLinks(content);          // die Brotkrumen im Editorkopf bleiben Anwendungslinks
     kopfBeobachten();
+    if (vomUmschalter) { const an = content.querySelector(".mode-toggle button.on"); if (an) an.focus({ preventScroll: true }); }
     // Die erste Überschrift IST der Seitentitel – wie in Docmost. Fehlt sie, wird sie ergänzt.
     const titelZeile = (md) => {
       const m = /^[ \t]*#[ \t]+(.+?)[ \t]*#*[ \t]*$/.exec((md || "").split("\n")[0] || "");
@@ -5773,9 +5803,17 @@
     const leseKnopf = $("#ed-read");
     if (leseKnopf) leseKnopf.onclick = async () => {
       if (isNew && state.dirty) return $("#ed-save").click();
+      // Wie beim Weg in den Editor (B15): Wer mit der Tastatur umschaltet, steht danach auf dem gedrückten Umschalter.
+      const vomUmschalter = document.activeElement === leseKnopf;
       await abschliessen();
       modusScrollMerken();
-      if (leaveEditor()) show(p.slug);
+      const lesen = async () => {
+        if (!leaveEditor(lesen)) return;
+        await show(p.slug);
+        const an = content.querySelector(".mode-toggle button.on");
+        if (vomUmschalter && an && document.activeElement === document.body) an.focus({ preventScroll: true });
+      };
+      lesen();
     };
     /* "Verwerfen" gibt es nur bei einer neuen Seite: die steht noch nirgends und wird
        ausdrücklich angelegt. Eine vorhandene Seite schreibt der Editor von allein – dort

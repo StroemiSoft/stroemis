@@ -6,8 +6,15 @@ B1   Der Editor hält den Tastaturfokus nicht mehr fest: Esc im Text setzt den F
      das. Tab rückt in Listen weiter ein. Der Weg steht im Menü „Mehr“ („Text verlassen, weiter mit Tab – Esc“) und als
      Beschreibung der Schreibfläche für Vorleseprogramme.
 
-1. Statisch. 2. Browser (Chromium über tests/einfuehrung_browser.Umgebung, 1280 × 900 Maus). Ohne Chromium „übersprungen“
-mit rc 0. Alle Inhalte sind Platzhalter."""
+B15  Enter auf „Bearbeiten“: Der Fokus steht danach auf dem gedrückten Umschalter „Bearbeiten“ im Editorkopf (vorher auf
+     body), auf dem Rückweg auf „Lesen“ der Leseansicht.
+F11  Die Rückfragen beim Verlassen des Editors („Neue Seite verwerfen?“ …) sind Dialoge der Anwendung (S.confirm, Gegenstand
+     im Titel, „Weiter bearbeiten“ / „Verwerfen“) statt window.confirm – beim Klick im Seitenbaum und bei „Zurück“.
+B11  „Angaben zur Seite“ im Editor (mit C15): am Finger 44 × 44 px (vorher 44 × 28 – toastui-editor.css setzt jedem Knopf
+     der Schreibfläche 28 px Höhe), mit der Maus wieder ein Kreis von 22 px.
+
+1. Statisch. 2. Browser (Chromium über tests/einfuehrung_browser.Umgebung, 1280 × 900 Maus und 390 × 800 Touch). Ohne
+Chromium „übersprungen“ mit rc 0. Alle Inhalte sind Platzhalter."""
 import json
 import os
 import sys
@@ -49,6 +56,29 @@ def test_statisch():
             in wiki)
     assert 'el.setAttribute("aria-describedby", "ed-tastenhinweis")' in wiki
     assert "| `Esc` | den Text verlassen:" in doku
+    # B15: Der Fokus folgt dem Umschalter in den Editorkopf.
+    assert 'const vomUmschalter = !!(document.activeElement && content.contains(document.activeElement)' in wiki
+    assert ('if (vomUmschalter) { const an = content.querySelector(".mode-toggle button.on"); if (an) an.focus({ preventScroll: true }); }'
+            in wiki)
+    # F11: keine Rückfrage des Browsers mehr im Skript der Strömipedia; eine Stelle fragt, die Aufrufer geben ihren Schritt mit.
+    assert "window.confirm" not in wiki.replace("vorher window.confirm des Browsers", "")
+    verlassen = abschnitt(wiki, "  function leaveEditor(weiter) {", "  function destroyEditor() {")
+    for teil in ('["Neue Seite verwerfen?", "Die Seite ist noch nicht angelegt – deine Eingaben gehen verloren.", "Verwerfen"]',
+                 '["Ungespeicherte Änderungen verwerfen?", "", "Verwerfen"]',
+                 'S.confirm(frage[1], frage[2], "Weiter bearbeiten", { titel: frage[0] }).then((ja) => {',
+                 "try { weiter(); } finally { verlassenBestaetigt = false; }"):
+        assert teil in verlassen, teil
+    for teil in ("if (!leaveEditor(() => navigate(ziel, push))) return;", "if (!leaveEditor(() => sucheOeffnen(q))) return;",
+                 "const leer = () => { if (leaveEditor(leer)) openEditor({ parent_id: parentId }); };",
+                 "if (!leaveEditor(weiter)) { los.disabled = false; return; }",
+                 "if (!leaveEditor(lesen)) return;",
+                 "if (!verlassenFragt()) { leaveEditor(); return ansichtAusAdresse(); }",
+                 'leaveEditor(() => { if (!leaveEditor()) return; history.pushState(null, "", gemeint); ansichtAusAdresse(); });'):
+        assert teil in wiki, teil
+    # B11/C15: die Höhe des Rundknopfs in der Schreibfläche – Touch-Regel nur unter pointer: coarse.
+    css = lies("app/static/css/app.css")
+    assert ".toastui-editor-contents .autorzeile .rundknopf { height: 22px; }" in css
+    assert "@media (pointer: coarse) { .toastui-editor-contents .autorzeile .rundknopf { height: 44px; } }" in css
     print("Statisch bestanden.")
 
 
@@ -123,6 +153,9 @@ def in_den_text(s, hoechstens=8):
 
 def b1_tastatur(s, p):
     editor_auf(s, p["text"]["slug"])
+    # B15: Der Fokus steht auf dem gedrückten Umschalter – nicht auf body.
+    assert da(s, "document.activeElement.matches('.editing-head .mode-toggle button.on[aria-pressed=true]')", 5), fokus(s)
+    assert s.js("document.activeElement.matches(':focus-visible')"), "Ring am Umschalter"
     assert in_den_text(s), fokus(s)
     # Der Befund: Tab und Umschalt+Tab bleiben im Text (außerhalb von Listen und Tabellen schluckt der Editor sie).
     for mod in (0, 0, 8):
@@ -165,6 +198,8 @@ def b1_tastatur(s, p):
     enter(s)
     assert da(s, "!document.body.classList.contains('editing') && document.querySelector('#article')", 15)
     assert "Platzhalter Absatz zwei." in s.js("document.querySelector('#article').textContent")
+    # B15, Rückweg: der Fokus steht auf dem gedrückten Umschalter „Lesen“ der Leseansicht.
+    assert da(s, "document.activeElement.matches('.wiki-head:not(.editing-head) .mode-toggle button.on[aria-pressed=true]')", 5), fokus(s)
     fehlerfrei(s, "B1 Tastatur")
 
 
@@ -178,8 +213,15 @@ def b1_liste(s, p):
     for art in ("mouseMoved", "mousePressed", "mouseReleased"):
         s.b.rufen("Input.dispatchMouseEvent", type=art, x=r["x"], y=r["y"], button="left", clickCount=1)
     assert da(s, IM_TEXT, 5), fokus(s)
-    tab(s)
-    assert da(s, "document.querySelector('#editor .toastui-editor-ww-container .ProseMirror li li')", 5), s.js("document.querySelector('#editor .toastui-editor-ww-container .ProseMirror ul').outerHTML")
+    assert da(s, "(() => { const a = getSelection().anchorNode; return a && document.querySelectorAll("
+                 "'#editor .toastui-editor-ww-container .ProseMirror li')[1].contains(a); })()", 5), "Cursor im zweiten Punkt"
+    # Der Editor übernimmt die Cursorstelle erst mit dem nächsten selectionchange – unter Last kommt der erste Tab davor an.
+    eingerueckt = "document.querySelector('#editor .toastui-editor-ww-container .ProseMirror li li')"
+    for _ in range(5):
+        tab(s)
+        if da(s, eingerueckt, 1):
+            break
+    assert da(s, eingerueckt, 1), s.js("document.querySelector('#editor .toastui-editor-ww-container .ProseMirror ul').outerHTML")
     assert s.js(IM_TEXT), fokus(s)
     # „/“ öffnet das Einfügemenü; Esc schließt es, der Fokus bleibt im Text.
     taste(s, "End", "End", 35)
@@ -190,7 +232,100 @@ def b1_liste(s, p):
     esc(s)
     assert da(s, "document.querySelector('.ed-slash').classList.contains('hidden')", 5)
     assert s.js(IM_TEXT), fokus(s)
+    # Zurück in die Leseansicht – der Editor speichert dabei; sonst hielte „Seite verlassen?“ den nächsten Aufruf an.
+    esc(s)
+    assert da(s, "document.activeElement.id === 'ed-read'", 5), fokus(s)
+    enter(s)
+    assert da(s, "!document.body.classList.contains('editing') && document.querySelector('#article li li')", 15)
     fehlerfrei(s, "B1 Liste")
+
+
+DIALOG = "document.querySelector('dialog[open] #c-titel')"
+
+
+def f11_rueckfragen(s, p):
+    """Neue Seite mit Eingabe: Klick im Seitenbaum und „Zurück“ fragen im Dialog der Anwendung – nie über den Browser."""
+    text, zwei = p["text"]["slug"], p["zwei"]["slug"]
+    ruhig = "!(history.state && history.state.stroemisOverlay)"       # der Verlaufseintrag des Dialogs ist wieder weg
+
+    def neue_seite_mit_eingabe():
+        assert s.klick("#btn-new-page") is None
+        assert da(s, "document.body.classList.contains('editing') && document.querySelector('#editor .toastui-editor-ww-container .ProseMirror')", 20)
+        assert s.js("(() => { document.querySelector('#editor .toastui-editor-ww-container .ProseMirror').focus(); return true; })()")
+        s.b.rufen("Input.insertText", text="Platzhalter Eingabe")
+        assert da(s, "document.querySelector('#editor .toastui-editor-ww-container .ProseMirror').textContent.includes('Platzhalter Eingabe')", 5)
+
+    def baum(slug):
+        return f"#tree a[href='/stroemipedia/{slug}']"
+
+    # Von „Text“ in der Anwendung zu „Zwei“ – so hat „Zurück“ einen Eintrag derselben Seite vor sich.
+    oeffnen(s, f"/stroemipedia/{text}")
+    assert s.klick(baum(zwei)) is None
+    assert da(s, f"location.pathname === '/stroemipedia/{zwei}' && document.querySelector('h1.seitentitel')?.textContent.startsWith('Platzhalter Zwei')", 10)
+    neue_seite_mit_eingabe()
+    s.sammeln()
+    s.b.ereignisse = []
+    # 1. Klick im Baum: Dialog mit Gegenstand im Titel; „Weiter bearbeiten“ lässt alles stehen.
+    assert s.klick(baum(text)) is None
+    assert da(s, DIALOG, 5), "Rückfrage"
+    assert s.js(f"{DIALOG}.textContent") == "Neue Seite verwerfen?"
+    knoepfe = s.js("[...document.querySelectorAll('dialog[open] .dlg-actions button')].map((b) => [b.textContent, b.className])")
+    assert knoepfe == [["Weiter bearbeiten", "btn secondary"], ["Verwerfen", "btn danger"]], knoepfe
+    assert "noch nicht angelegt" in s.js(f"{DIALOG}.closest('dialog').textContent")
+    assert s.klick("dialog[open] #c-no") is None
+    assert da(s, f"!{DIALOG} && {ruhig}", 5)
+    assert s.js("document.body.classList.contains('editing')")
+    assert "Platzhalter Eingabe" in s.js("document.querySelector('#editor .toastui-editor-ww-container .ProseMirror').textContent")
+    # 2. „Zurück“ im Browser: dieselbe Frage; die Adresse zeigt wieder auf die Seite, von der aus angelegt wird.
+    s.js("history.back(); true")
+    assert da(s, DIALOG, 5), "Rückfrage bei Zurück"
+    assert s.js("location.pathname") == f"/stroemipedia/{zwei}", s.js("location.pathname")
+    assert s.klick("dialog[open] #c-no") is None
+    assert da(s, f"!{DIALOG} && {ruhig}", 5)
+    assert s.js("document.body.classList.contains('editing') && location.pathname") == f"/stroemipedia/{zwei}"
+    # 3. Noch einmal „Zurück“, jetzt „Verwerfen“: die Seite, die „Zurück“ gemeint hat, steht da, der Editor ist zu.
+    s.js("history.back(); true")
+    assert da(s, DIALOG, 5), "Rückfrage bei Zurück"
+    assert s.klick("dialog[open] #c-ok") is None
+    assert da(s, f"!document.body.classList.contains('editing') && location.pathname === '/stroemipedia/{text}'"
+                 " && document.querySelector('h1.seitentitel')?.textContent.startsWith('Platzhalter Text')", 10), s.js("location.pathname")
+    assert da(s, f"!document.querySelector('dialog[open]') && {ruhig}", 5)
+    # 4. Klick im Baum mit „Verwerfen“: die gewählte Seite steht da.
+    neue_seite_mit_eingabe()
+    assert s.klick(baum(zwei)) is None
+    assert da(s, DIALOG, 5)
+    assert s.klick("dialog[open] #c-ok") is None
+    assert da(s, f"!document.body.classList.contains('editing') && location.pathname === '/stroemipedia/{zwei}'"
+                 " && document.querySelector('h1.seitentitel')?.textContent.startsWith('Platzhalter Zwei')", 10), s.js("location.pathname")
+    assert da(s, f"!document.querySelector('dialog[open]') && {ruhig}", 5)
+    # Kein Dialog des Browsers in der ganzen Zeit.
+    s.b.warten(0.2)
+    assert not [e for e in s.b.ereignisse if e.get("method") == "Page.javascriptDialogOpening"]
+    fehlerfrei(s, "F11")
+
+
+KNOPF = """(() => { const k = document.querySelector('#editor .autorzeile .rundknopf'); if (!k) return null;
+  k.scrollIntoView({ block: 'center' });
+  const r = k.getBoundingClientRect(), x = r.left + r.width / 2;
+  const trifft = (y) => { const t = document.elementFromPoint(x, y); return t === k || k.contains(t); };
+  return { b: r.width, h: r.height, oben: trifft(r.top + 2), mitte: trifft(r.top + r.height / 2), unten: trifft(r.bottom - 2),
+           name: k.getAttribute('aria-label'), grob: matchMedia('(pointer: coarse)').matches }; })()"""
+
+
+def b11_rundknopf(s, p, grob):
+    """„Angaben zur Seite“ in der Autorenzeile des Editors – gemessen, nicht nur die Regel gelesen."""
+    oeffnen(s, f"/stroemipedia/{p['zwei']['slug']}")
+    assert s.klick("#pg-edit") is None
+    assert da(s, "document.body.classList.contains('editing') && document.querySelector('#editor .autorzeile .rundknopf')", 20)
+    k = s.js(KNOPF)
+    assert k["name"] == "Angaben zur Seite" and k["grob"] is grob, k
+    soll = 44 if grob else 22
+    assert abs(k["b"] - soll) < 0.5 and abs(k["h"] - soll) < 0.5, k
+    assert k["oben"] and k["mitte"] and k["unten"], k
+    # Zurück in die Leseansicht: gibt den Schreibplatz frei (der nächste Lauf bearbeitet dieselbe Seite).
+    assert s.klick("#ed-read") is None
+    assert da(s, "!document.body.classList.contains('editing') && document.querySelector('#pg-edit')", 15)
+    fehlerfrei(s, "B11")
 
 
 def test_browser():
@@ -200,13 +335,23 @@ def test_browser():
         return
     with Umgebung() as u:
         r = u._anmelden(mail("redakteur"), PASSWORT)
-        p = {"text": seite(r, "Platzhalter Text", TEXT)}
+        p = {"text": seite(r, "Platzhalter Text", TEXT), "zwei": seite(r, "Platzhalter Zwei", "# Platzhalter Zwei\n\nPlatzhalter Absatz.\n")}
         s = u.seite("redakteur", 1280, 900, False)
         try:
             b1_tastatur(s, p)
-            print("B1 Tastatur bestanden.")
+            print("B1 und B15 Tastatur bestanden.")
             b1_liste(s, p)
             print("B1 Liste bestanden.")
+            f11_rueckfragen(s, p)
+            print("F11 bestanden.")
+            b11_rundknopf(s, p, False)
+            print("B11 Maus bestanden.")
+        finally:
+            s.schliessen()
+        s = u.seite("redakteur", 390, 800, True)
+        try:
+            b11_rundknopf(s, p, True)
+            print("B11 Finger bestanden.")
         finally:
             s.schliessen()
 

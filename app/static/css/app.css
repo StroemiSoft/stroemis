@@ -2409,6 +2409,11 @@ dialog.us-dlg { width: min(640px, 96vw); }
 
 /* Im Editor ist die Autorzeile ein eingehängtes Stück DOM, kein Dokumentinhalt. */
 .toastui-editor-contents .autorzeile { user-select: none; }
+/* „Angaben zur Seite“ steht im Editor in der Autorenzeile innerhalb der Schreibfläche – dort setzt toastui-editor.css
+   jedem Knopf 28 px Höhe (.toastui-editor-defaultUI button): Der Kreis wurde 22 × 28 px, am Finger 44 × 28 px
+   (Plan Phase 6, B11/C15). Hier wieder die Maße von .rundknopf. */
+.toastui-editor-contents .autorzeile .rundknopf { height: 22px; }
+@media (pointer: coarse) { .toastui-editor-contents .autorzeile .rundknopf { height: 44px; } }
 
 /* Der Editor IST die Textspalte. Vier Klassen tief, weil das Vendor-CSS nach app.css
    geladen wird: bei gleicher Spezifität gewänne sonst dessen padding von 16px 25px. */
