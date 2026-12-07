@@ -27,6 +27,12 @@
 .mat-warn { color: var(--rot); font-weight: 600; }
 .mat-pfad { font-size: var(--fs-klein); color: var(--grau); margin-bottom: 6px; }
 .mat-pfad a { color: var(--grau); }
+/* Mit der Maus ist jedes Glied mindestens 24 px hoch (vorher 16 px) und ein kurzes („NS“) 8 px breiter (Audit vom
+   07.12.2026, A4; WCAG 2.5.8): Polster mit negativem Rand – Zeile und Abstände bleiben, wie sie sind (ein Polster am
+   Inline-Element ändert die Zeilenhöhe nicht; bei „← Elternordner“ im schmalen Fenster, dort ein Block, gleicht der Rand
+   auch oben und unten aus). 5 px: Der Text ist mindestens so hoch wie die Schrift (14 px). Am Finger gelten die 44 px
+   unten. */
+@media not (pointer: coarse) { .mat-pfad a { padding: 5px 4px; margin: -5px -4px; } }
 .mat h1 .mat-status, .mat h1 .badge { vertical-align: middle; }
 
 /* Status als Marke – dieselbe Form wie .badge */
@@ -2760,6 +2766,10 @@ table.list.mat-artikel tr.mat-zweig-mehr > td { padding: 10px 8px 14px; }
 }
 /* F40: Seriennummern brechen nicht am Bindestrich um (nrHtml in material.js; die Inventarnummer hat .mat-inv). */
 .mat-nr { white-space: nowrap; }
+/* Audit A15 (07.12.2026): Lange Seriennummern (nrHtml: über 16 Zeichen) dürfen umbrechen – an ihren Trennstellen und,
+   wo keine ist, an jeder Stelle (anywhere zählt auch für die Mindestbreite der Spalte; break-word täte das nicht, die
+   Tabelle bliebe so breit wie die Nummer). Kurze bleiben in einer Zeile. */
+.mat-nr.mat-nr-lang { white-space: normal; overflow-wrap: anywhere; }
 /* F53: „ansehen“ und „Reservierung aufheben“ im Artikelkopf in einem Stil – Textknopf (.lnk) auch als Link. */
 /* Niedrige Spezifität: Beim Überfahren unterstreicht die Regel .lnk aus app.css wie beim Knopf. */
 a.lnk { text-decoration: none; }
