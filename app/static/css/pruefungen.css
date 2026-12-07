@@ -441,7 +441,11 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
   .bew-matrix .wort-kurz { display: inline; }
   .bew-matrix .wort-lang { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%);
     white-space: nowrap; border: 0; }
-  .bew-matrix .zelle { min-width: 100px; }
+  /* position: relative: Bezugskasten für die versteckte Langform. Ohne ihn hing sie am Dokument, ragte in den Spalten
+     rechts aus dem Rollrahmen und machte die Seite am Telefon 589 statt 390 px breit – in WebKit rollte dann die ganze
+     Seite seitwärts (Neubewertung 07.12.2026, C2/B3; Rückschritt aus Phase 5d). Die klebende Namensspalte liegt mit
+     z-index 2 weiter darüber. */
+  .bew-matrix .zelle { min-width: 100px; position: relative; }
   .pruef .bew-matrix th + th { min-width: 0; width: 100px; }   /* Breite nach der Zelle, nicht nach der Überschrift in einer Zeile */
   .pruef .bew-matrix :is(th, td):first-child { min-width: 132px; max-width: 176px; }
 }
