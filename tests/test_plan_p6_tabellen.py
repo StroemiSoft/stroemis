@@ -176,7 +176,7 @@ def test_statisch_p3():
     assert "'<div class=\"leerzustand\"><strong>Kein Artikel in deinem Bereich gefunden.</strong>Prüfe die Nummer – es genügt auch ein Teil der Inventar-, Serien- oder Herstellernummer.</div>'" in js
     # C15: Rahmen der Lebensdauer-Vorschau mit Randhinweis; gemessen wird nach jedem Zeichnen.
     assert '<div class="tabelle-rand mat-ld-rand"><div class="mat-ld-tabelle" data-name="Vorschau je Gliederung">' in js
-    assert "kopfMehr(); sortwahlAbgleichen(); platzhalterSuchen(); rollRahmen(); });" in js
+    assert "kopfMehr(); sortwahlAbgleichen(); platzhalterSuchen(); rollRahmen(); trennpunkte(); pfadOben(); });" in js
     assert ".tabelle-rand.mat-ld-rand { margin: 0; }" in css
     # B13, B16.
     assert "    .mat-kartenkopf:has(> .mat-alle-feld) .mat-sortwahl select { padding-left: 4px; padding-right: 2px; }" in css
