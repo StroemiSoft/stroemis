@@ -87,7 +87,7 @@ def test_vorlagen():
                           r'aria-controls="nav-profil-liste"><span class="user">([^<]*)</span>Profil</button>', profil)
         assert knopf and knopf.group(1) == " active" and knopf.group(2) == "Übungskonto mitglied ", profil
         assert '<div class="nav-profil-liste" id="nav-profil-liste" hidden>' in profil
-        assert '<a href="/profil" class="active">Profil</a>' in profil
+        assert '<a href="/profil" class="active" aria-current="page">Profil</a>' in profil
         assert '<button type="button" id="logout">Abmelden</button>' in profil
         # Reihenfolge: Module, Profilknopf, Liste (Profil, Abmelden), dann „Mehr“.
         stellen = [profil.index(x) for x in ('href="/materialablage"', 'id="nav-profil-knopf"', 'href="/profil"',

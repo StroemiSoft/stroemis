@@ -722,20 +722,37 @@ window.S = (function () {
      Leitstelle: das erste sichtbare Suchfeld der Seite, eins in einer Suchzeile (role="search") zuerst. Nicht in Feldern
      und im Editor (dort tippt man „/“ bzw. öffnet die „/“-Befehle), nicht mit Strg, Alt oder Meta und nicht bei offenem
      Dialog; ohne sichtbares Suchfeld (am Telefon hinter einer Schublade) bleibt die Taste ohne Wirkung. */
+  function suchfeldDerSeite() {
+    if (document.querySelector("dialog[open]")) return null;
+    const sichtbar = (f) => f.getClientRects().length && !f.disabled && !f.closest("[inert], [hidden], dialog")
+      && getComputedStyle(f).visibility !== "hidden";
+    const felder = [...document.querySelectorAll('input[type="search"]')].filter(sichtbar);
+    return felder.find((f) => f.closest("[role=search]")) || felder[0] || null;
+  }
   document.addEventListener("keydown", (e) => {
     if (e.key !== "/" || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented || e.isComposing) return;
     const ziel = e.target;
     if (istEingabe(ziel) || (ziel && ziel.closest && ziel.closest("[contenteditable]:not([contenteditable=false])"))) return;
-    if (document.querySelector("dialog[open]")) return;
-    const sichtbar = (f) => f.getClientRects().length && !f.disabled && !f.closest("[inert], [hidden], dialog")
-      && getComputedStyle(f).visibility !== "hidden";
-    const felder = [...document.querySelectorAll('input[type="search"]')].filter(sichtbar);
-    const feld = felder.find((f) => f.closest("[role=search]")) || felder[0];
+    const feld = suchfeldDerSeite();
     if (!feld) return;
     e.preventDefault();
     feld.focus();
     feld.select();
   });
+  /* Der Hinweis dazu (Neubewertung 07.12.2026, F25 – die Taste stand nirgends): Am Rechner trägt das Feld, in das „/“
+     springt, den Hinweis im title (Maus) und aria-keyshortcuts (Vorlesehilfe) – gesetzt, sobald die Maus darüberfährt
+     oder der Fokus hineinkommt, denn die meisten Suchfelder zeichnet erst das Skript ihrer Seite. Ein vorhandener title
+     bleibt davor stehen. Am Finger gibt es die Taste nicht. */
+  const kuerzelHinweis = (e) => {
+    const f = e.target;
+    if (!f || !f.matches || !f.matches('input[type="search"]') || f.hasAttribute("aria-keyshortcuts")) return;
+    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches || f !== suchfeldDerSeite()) return;
+    f.setAttribute("aria-keyshortcuts", "/");
+    const titel = f.getAttribute("title");
+    f.title = `${titel ? titel + " – " : ""}Taste „/“ springt in dieses Feld`;
+  };
+  document.addEventListener("pointerover", kuerzelHinweis);
+  document.addEventListener("focusin", kuerzelHinweis);
 
   /* --- Menüs: ein Baustein für alle Module (UI/UX vor dem Merge, A3/D1) --------------------------------------------
      Vorher gab es drei Bauarten mit je eigener Logik (details.mat-menue der Materialablage, details.zeilenmenue der
@@ -1003,6 +1020,23 @@ window.S = (function () {
     const r = t.getBoundingClientRect();
     const verschub = r.right > rechts ? rechts - r.right : 0;
     t.style.left = `${Math.round(Math.max(verschub, links - r.left))}px`;
+    /* Unten kein Platz (Neubewertung 07.12.2026, B17): Ragt die Info unter den Fensterrand (bzw. den Rand des Dialogs),
+       öffnet sie über dem „i“ – wie das Menü. Passt sie auf keiner Seite ganz, nimmt sie die mit mehr Platz und rollt
+       in sich. Oben endet der Platz an der Kopfleiste, solange sie im Bild steht. */
+    w.classList.remove("nach-oben");
+    t.style.maxHeight = "";
+    t.style.overflowY = "";
+    const kopf = document.querySelector("header.bauchbinde");
+    const oben = Math.max(r0 ? r0.top : 0, kopf ? kopf.getBoundingClientRect().bottom : 0) + 8;
+    const unten = Math.min(r0 ? r0.bottom : Infinity, document.documentElement.clientHeight) - 8;
+    const q = t.getBoundingClientRect();
+    if (q.bottom <= unten) return;
+    const platzOben = k.getBoundingClientRect().top - 6 - oben, platzUnten = unten - q.top;
+    if (q.height <= platzOben || platzOben > platzUnten) w.classList.add("nach-oben");
+    if (q.height > Math.max(platzOben, platzUnten)) {
+      t.style.maxHeight = `${Math.max(120, Math.floor(Math.max(platzOben, platzUnten)))}px`;
+      t.style.overflowY = "auto";
+    }
   }
   const infoAlleZu = (ausser) => document.querySelectorAll(".info").forEach((w) => { if (w !== ausser && infoOffen(w)) infoZeigen(w, false); });
   document.addEventListener("click", (e) => {

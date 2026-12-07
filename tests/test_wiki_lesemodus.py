@@ -133,7 +133,7 @@ def test_lesen():
         for adresse in ("/stroemipedia", f"/stroemipedia/{oeff['offen']['slug']}", f"/stroemipedia/{nicht['intern']['slug']}", "/stroemipedia/gibt-es-nicht"):
             r = leser.get(adresse)
             assert r.status_code == 200, adresse
-            assert 'id="logout"' in r.text and '<a href="/stroemipedia" class="active">Strömipedia</a>' in r.text, adresse
+            assert 'id="logout"' in r.text and '<a href="/stroemipedia" class="active" aria-current="page">Strömipedia</a>' in r.text, adresse
             assert "Du siehst die Seiten der Strömipedia, die für alle Angemeldeten freigegeben sind." in r.text and 'data-modus="lesemodus"' in r.text
             assert "js/public.js" in r.text and "js/wiki.js" not in r.text and "toastui" not in r.text
             ohne_merkmal(r.text, w["merkmale"], adresse)
@@ -362,7 +362,7 @@ def test_unveraendert():
             r = c.get("/stroemipedia")
             assert r.status_code == 200 and "js/wiki.js" in r.text and 'data-modus="lesemodus"' not in r.text, name
             assert "für alle Angemeldeten freigegeben sind" not in r.text, name
-            assert '<a href="/stroemipedia" class="active">Strömipedia</a>' in r.text, name
+            assert '<a href="/stroemipedia" class="active" aria-current="page">Strömipedia</a>' in r.text, name
             assert c.get("/").status_code == 200, name
             assert intern["slug"] in {p["slug"] for p in c.get("/api/wiki/tree").json["pages"]}, name
             assert c.get(f"/api/wiki/pages/{intern['slug']}").status_code == 200, name

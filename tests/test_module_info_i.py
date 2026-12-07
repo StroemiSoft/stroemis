@@ -81,7 +81,7 @@ STELLEN = [
     ("W6", WIKI, '<h2>Spalten einfügen${info("Spalten einfügen", `Die Spalten stehen im Editor', "Die Spalten stehen im Editor"),
     ("A1", MAP, '${S.info("Album", `Ein Album ist ein Übungsobjekt oder ein Übungsgewässer.${S.anleitung.mehrDazu(isNew ? "album_neu" : "album_bearbeiten")}`)}</h2>',
      "!Ein Album ist ein Übungsobjekt oder ein Übungsgewässer. Alle"),
-    ("L1", ADM, '<label>Rechte${S.info("Rechte", `„–“ kein Zugriff', "kein Zugriff (in der Strömipedia: nur die für alle Angemeldeten freigegebenen Seiten lesen) · „Mitglied“"),
+    ("L1", ADM, '<label>Rechte${S.info("Rechte", `„kein Zugriff“ sperrt das Modul', "sperrt das Modul (in der Strömipedia: nur die für alle Angemeldeten freigegebenen Seiten lesen) · „Mitglied“"),
     ("L2", ADM, 'Prüfer (Sachkundiger)${S.info("Prüfer", `Das Häkchen wirkt nur', "Das Häkchen wirkt nur mit Stufe"),
     ("L3", ADM, '<legend>Freigaben in der Materialablage${S.info("Freigaben in der Materialablage", "Angelegt wird', "Angelegt wird eine Freigabe am Ordner (Bestand"),
     ("L4", ADM, '<summary>Verlauf (Materialablage)${S.info("Verlauf", "Änderungen an Stufe', "!Änderungen an Stufe, Häkchen „Prüfer“, Urkundennummer und Unterschrift (ohne Bild) –\n"),

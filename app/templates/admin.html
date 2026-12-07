@@ -4,17 +4,18 @@
 {% block body %}
 <main class="page breit leitstelle">
   {# Überschrift „Leitstelle“ auf beiden Reitern (Nutzer 27.10.2026, UI/UX vor dem Merge C5) – vorher „Nutzerverwaltung“
-     bzw. „Einstellungen“ mit einem „i“ zur .env. Woher ein Wert kommt, sagt jetzt ein Satz über den Einstellungen (C8). Die
+     bzw. „Einstellungen“ mit einem „i“ zur .env. In der Oberfläche heißt es durchgehend „Konto“ (Reiter „Konten“, „Konto
+     anlegen“; Neubewertung 07.12.2026, F12 – vorher „Nutzer“ neben „18 Konten“ und „Kein Konto passt“). Woher ein Wert kommt, sagt jetzt ein Satz über den Einstellungen (C8). Die
      Marken der Nutzerliste erklärt die Box „Hilfe: Rechte je Modul“; je Zeile bleibt das title für die Maus. „Testmail
      senden“ steht seit Plan Phase 5d (F47) im Reiter „Einstellungen“ in der Gruppe „E-Mail“ (admin.js) – vorher dauerhaft
      im Seitenkopf neben „Nutzer anlegen“. #}
   <div class="page-head"><h1>{{ modul.name.verwaltung }}</h1>
-    <div class="btn-row" id="kopf-knoepfe"><button class="btn" id="btn-new-user"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Nutzer<span class="k-anlegen"> anlegen</span></span></button></div></div>
+    <div class="btn-row" id="kopf-knoepfe"><button class="btn" id="btn-new-user"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Konto<span class="k-anlegen"> anlegen</span></span></button></div></div>
   {# Reiter als Linie: rot gefüllt ist allein „Nutzer anlegen“ (Browserprüfung vor dem Merge, V5). Beide schalten Flächen
      auf derselben Seite – also tablist/tab/tabpanel mit aria-selected, nur der gewählte Reiter in der Tab-Reihenfolge
      (Audit 07.12.2026, A21; wie die Reiter der Riegenkarten, admin.js hält den Zustand nach). #}
   <div class="c-tabs reiter-linie" role="tablist" aria-label="Bereiche der Leitstelle">
-    <button type="button" role="tab" id="reiter-nutzer" aria-controls="bereich-nutzer" aria-selected="true" data-reiter="nutzer" class="sel">Nutzer</button>
+    <button type="button" role="tab" id="reiter-nutzer" aria-controls="bereich-nutzer" aria-selected="true" data-reiter="nutzer" class="sel">Konten</button>
     <button type="button" role="tab" id="reiter-einstellungen" aria-controls="bereich-einstellungen" aria-selected="false" tabindex="-1" data-reiter="einstellungen">Einstellungen</button>
   </div>
   <section id="bereich-nutzer" role="tabpanel" aria-labelledby="reiter-nutzer">
@@ -34,10 +35,10 @@
     <div class="accordion-body help">
     <p>Rechte gelten je Modul:</p>
     <ul>
-      <li>„–“ heißt kein Zugriff (in der Strömipedia: nur die für alle Angemeldeten freigegebenen Seiten lesen; ohne
-        Anmeldung gibt es keine Seite).</li>
+      <li>„kein Zugriff“ sperrt das Modul (in der Strömipedia: nur die für alle Angemeldeten freigegebenen Seiten lesen;
+        ohne Anmeldung gibt es keine Seite).</li>
       <li>„Mitglied“ liest und arbeitet mit: in der {{ modul.name.wiki }} alle Seiten lesen und kommentieren (bearbeiten
-        nur Seiten, für die es freigegeben ist, samt Unterseiten); in den {{ modul.name.karte }} die Spots ansehen; in den
+        nur Seiten, für die es freigegeben ist, samt Unterseiten); in den {{ modul.name.karte }}{% if modul.name.karte.endswith("e") %}n{% endif %} die Alben ansehen; in den
         {{ modul.name.pruefungen }} die Lehrgänge, in denen es als Ausbilder eingetragen ist, bewerten (als Leitung
         eingetragen auch leiten); in der {{ modul.name.material }} sie nutzen – den Bestand zeigen Freigaben, die der
         Verwalter eines Ordners vergibt.</li>
@@ -67,12 +68,12 @@
     </ul>
     </div>
   </details>
-  <p class="help">Änderungen in der Tabelle greifen sofort. Beim Löschen eines Nutzers gehen seine Inhalte auf dich über.</p>
+  <p class="help">Änderungen in der Tabelle greifen sofort. Beim Löschen eines Kontos gehen seine Inhalte auf dich über.</p>
   <p class="help hidden" id="videopflege"></p>
   {# Suche und Filter (Gerätetest 01.11.2026, B6): Die Liste blieb ohne beides 24 000 px lang. Gefiltert wird im Browser –
      alle Konten bleiben geladen, nichts wird seitenweise nachgeladen. Am Telefon sind die Karten zugeklappt (admin.js). #}
   <div class="nutzer-filter" role="search">
-    <input type="search" id="u-suche" placeholder="Name, E-Mail oder Gliederung" aria-label="Nutzer suchen: Name, E-Mail oder Gliederung"
+    <input type="search" id="u-suche" placeholder="Name, E-Mail oder Gliederung" aria-label="Konten suchen: Name, E-Mail oder Gliederung"
            autocomplete="off" enterkeyhint="search">
     <select id="u-rolle" aria-label="Nach Rolle filtern"><option value="">Alle Rollen</option></select>
   </div>
@@ -87,12 +88,12 @@
          sind schmaler und brechen in mehrere Zeilen um. -->
     {# Name, E-Mail und Gliederung breiter (nach_merge_liste Punkt 10: bei 1280 px brach „Kreisverband“ mitten im Wort),
        die Rechte-Felder schmaler – „Verwaltung“ passt in der kleinen Schrift der Matrix auch so. #}
-    <colgroup><col style="width:11%"><col style="width:12%"><col style="width:12%"><col style="width:8.6%"><col style="width:8.6%"><col style="width:8.6%"><col style="width:8.6%"><col style="width:8.6%"><col style="width:6%"><col style="width:7%"><col class="col-aktionen"></colgroup>
+    <colgroup><col style="width:10%"><col style="width:11.5%"><col style="width:10.5%"><col style="width:8.5%"><col style="width:8.5%"><col style="width:8.5%"><col style="width:8.5%"><col style="width:8.5%"><col style="width:5.5%"><col style="width:4%"><col class="col-aktionen"></colgroup>
     {# Q2 (Gerätetest 01.11.2026): Zwischen 861 und 1100 px liefen „Riegenkarten“ und „Materialablage“ in die Nachbarspalte.
        Weiche Trennstellen lassen die Modulnamen dort zweizeilig stehen („Material-/ablage“) – ganz, ohne Kürzel. #}
     {% set trenn = {"Strömipedia": "Strömi&shy;pedia", "Ankerplätze": "Anker&shy;plätze", "Riegenkarten": "Riegen&shy;karten",
                     "Materialablage": "Material&shy;ablage", "Leitstelle": "Leit&shy;stelle"} %}
-    <thead><tr><th scope="col">Name</th><th scope="col">E-Mail</th><th scope="col">Gliederung</th>{% for m in ("wiki", "karte", "pruefungen", "material", "verwaltung") %}<th scope="col">{% if modul.name[m] in trenn %}{{ trenn[modul.name[m]]|safe }}{% else %}{{ modul.name[m] }}{% endif %}</th>{% endfor %}<th scope="col">Zuletzt da</th><th scope="col">Inhalte</th><th scope="col"></th></tr></thead><tbody></tbody>
+    <thead><tr><th scope="col">Name</th><th scope="col">E-Mail</th><th scope="col">Gliederung</th>{% for m in ("wiki", "karte", "pruefungen", "material", "verwaltung") %}<th scope="col">{% if modul.name[m] in trenn %}{{ trenn[modul.name[m]]|safe }}{% else %}{{ modul.name[m] }}{% endif %}</th>{% endfor %}<th scope="col">Zuletzt da</th><th scope="col">Inhalte</th><th scope="col"><span class="nur-vorlesen">Aktionen</span></th></tr></thead><tbody></tbody>
   </table>
   </div>
   <p class="leerzustand hidden" id="u-leer"><strong>Kein Konto passt</strong>Ändere den Suchbegriff oder wähle „Alle Rollen“.</p>

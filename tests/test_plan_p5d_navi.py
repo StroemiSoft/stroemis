@@ -229,8 +229,8 @@ def leitstelle(u):
         uid = u.ids["mitglied"]
         zeile = f"#users tr[data-id='{uid}']"
         assert da(s, f"document.querySelector(\"{zeile} select[data-modul=material]\")", 15)
-        # F47: im Seitenkopf nur „Nutzer anlegen“
-        assert s.js("[...document.querySelectorAll('#kopf-knoepfe button')].map((b) => b.textContent.trim())") == ["+ Nutzer anlegen"]
+        # F47: im Seitenkopf nur „Konto anlegen“ (seit Phase 6, F12, „Konto“ statt „Nutzer“)
+        assert s.js("[...document.querySelectorAll('#kopf-knoepfe button')].map((b) => b.textContent.trim())") == ["+ Konto anlegen"]
         # F15: Hochstufen fragt nach; Abbrechen ändert nichts
         assert s.waehlen(f"{zeile} select[data-modul=karte]", "3") is None
         assert da(s, "document.querySelector('dialog[open] #c-ok')", 5)

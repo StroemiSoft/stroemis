@@ -44,13 +44,15 @@
   {# Die Leiste ist keine Live-Region mehr (Critique F45, Plan Phase 5b) – Vorlesehilfen lasen beim Öffnen eines Albums den
      ganzen Inhalt vor. Angesagt wird nur ein kurzer Satz (#panel-ansage, map.js), der Fokus springt auf die Überschrift. #}
   <p class="nur-vorlesen" id="panel-ansage" role="status" aria-live="polite"></p>
-  <aside class="panel" id="panel">
+  {# Zugeklappt inert und aria-hidden (Neubewertung 07.12.2026, B2) – map.js (panelAuf) nimmt beides beim Öffnen weg. #}
+  <aside class="panel" id="panel" inert aria-hidden="true">
     <div class="panel-head"><h2 id="panel-title" tabindex="-1"></h2><button type="button" class="close" id="panel-close" aria-label="Schließen" title="Schließen">✕</button></div>
     <div class="panel-body" id="panel-body"></div>
   </aside>
 </main>
 <dialog id="dlg"><div class="dlg-body" id="dlg-body"></div></dialog>
-<dialog id="lightbox" class="lightbox"><div class="lb" id="lb-body"></div></dialog>
+{# Die Großansicht heißt wie ihr Bild (Neubewertung 07.12.2026, C9/B9): map.js gibt der Überschrift darin die id. #}
+<dialog id="lightbox" class="lightbox" aria-labelledby="lb-titel"><div class="lb" id="lb-body"></div></dialog>
 <input type="file" id="file-input" accept="{{ accept }}" multiple class="hidden">
 {% endblock %}
 {% block scripts %}

@@ -121,6 +121,10 @@
     });
     state.map.addLayer(state.cluster);
     state.map.on("click", onMapClick);
+    // Marken unter der offenen Leiste (BN2): neu messen, wenn sich die Karte bewegt oder Marken dazukommen.
+    state.map.on("moveend zoomend layeradd", markenUnterLeiste);
+    state.cluster.on("animationend", markenUnterLeiste);
+    window.addEventListener("resize", markenUnterLeiste);
   }
 
   /* Leaflet macht das Symbol eines Stapels zum Knopf (tabindex 0, role="button"), setzt aber keine Attribute aus dem
@@ -266,6 +270,35 @@
      von dem aus die Leiste geöffnet wurde (Marker, „Alben“, Suchfeld) – ist es weg, die Karte bzw. „Alben“. */
   const panelAnsage = $("#panel-ansage");
   let panelInhalt = "", panelAusloeser = null, ansageTakt;
+  /* Zugeklappt ist die Leiste für Tastatur und Vorlesehilfe nicht da (Neubewertung 07.12.2026, B2): Vorher war sie nur
+     aus dem Bild geschoben – der letzte Tab-Stopp der frischen Seite war ihr unsichtbares „Schließen“, der Browser holte
+     es ins Bild und der Kartenrahmen rollte 420 px zur Seite; nach dem Schließen eines Albums standen dessen Knöpfe
+     und Links weiter in der Tab-Folge. Jetzt trägt sie zugeklappt inert und aria-hidden (so steht sie schon in
+     index.html) und ist unsichtbar (app.css: visibility). Jede Stelle, die die Leiste auf- oder zuklappt, geht hier durch. */
+  function panelAuf(an) {
+    panel.classList.toggle("open", an);
+    panel.inert = !an;
+    if (an) panel.removeAttribute("aria-hidden"); else panel.setAttribute("aria-hidden", "true");
+    markenUnterLeiste();
+  }
+  /* Marken unter der offenen Leiste (Neubewertung 07.12.2026, BN2): Bilder und Stapel, deren Mitte die Leiste verdeckt,
+     blieben fokussierbar – rückwärts und vom Seitenanfang landete der Fokus auf einer Marke, die man nicht sieht. Solange
+     die Leiste offen ist, sind sie inert; gemessen wird die Lage der Leiste ohne ihre Verschiebung (offset…, der Übergang
+     läuft beim Öffnen noch), nach dem Zeichnen und neu bei jeder Bewegung der Karte. */
+  let markenTakt = 0;
+  function markenUnterLeiste() {
+    cancelAnimationFrame(markenTakt);
+    markenTakt = requestAnimationFrame(() => {
+      const auf = panel.classList.contains("open");
+      const schale = panel.offsetParent ? panel.offsetParent.getBoundingClientRect() : { left: 0, top: 0 };
+      const links = schale.left + panel.offsetLeft, oben = schale.top + panel.offsetTop;
+      document.querySelectorAll("#map .leaflet-marker-icon").forEach((el) => {
+        const q = el.getBoundingClientRect();
+        const x = q.left + q.width / 2 - links, y = q.top + q.height / 2 - oben;
+        el.inert = auf && x >= 0 && x <= panel.offsetWidth && y >= 0 && y <= panel.offsetHeight;
+      });
+    });
+  }
   const fokusSichtbar = (el) => !!(el && el.isConnected && el.getClientRects().length && !el.closest("[inert]"));
   function ansagen(satz) {
     // Erst leeren, dann setzen: Derselbe Satz noch einmal (zweimal dasselbe Album) wird sonst nicht wieder angesagt.
@@ -289,7 +322,7 @@
     // Bilds oder läge über der Karte. Er kommt ans Ende des Panels, wo man ohnehin liest (Alben, Album).
     const fuss = document.querySelector("body > .seitenfuss");
     if (fuss) { const kopie = fuss.cloneNode(true); kopie.classList.add("im-panel"); panelBody.append(kopie); }
-    panel.classList.add("open");
+    panelAuf(true);
     state.liste = !!liste;
     listeKnopf.setAttribute("aria-expanded", String(state.liste));
     S.titel(title, "karte");          // Reiter des Browsers: „Album … – Ankerplätze – strömis.de“ (V2)
@@ -304,7 +337,7 @@
     panelInhalt = "";
     clearTimeout(ansageTakt);
     panelAnsage.textContent = "";     // kein veralteter Satz, den die Vorlesehilfe beim Lesen der Seite noch fände
-    panel.classList.remove("open");
+    panelAuf(false);
     S.titel([], "karte");
     state.album = null;
     state.liste = false;
@@ -848,7 +881,7 @@
   function startLocate(photos) {
     if (!photos.length) return;
     state.locateQueue = photos.slice();
-    panel.classList.remove("open");
+    panelAuf(false);
     $("#map").classList.add("locating");
     nextLocate();
   }
@@ -1029,7 +1062,7 @@
     // Knöpfe der Großansicht: was man oft braucht, als Knopf; „Als Deckblatt“ und „Löschen“ sind selten und stehen im Menü
     // „Mehr“ (UI/UX vor dem Merge C7 – vorher fünf Knöpfe). Bleibt nur einer von beiden, steht er als Knopf da (S.menue).
     const view = `
-      <h2>${esc(name)}</h2>
+      <h2 id="lb-titel">${esc(name)}</h2>
       <div class="meta">Bild ${state.lbIndex + 1} von ${a.photos.length} · ${esc(a.title)}</div>
       ${p.note ? `<div class="note-box">${esc(p.note)}</div>` : ""}
       <dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>
@@ -1047,7 +1080,7 @@
       </div>`;
 
     const form = `
-      <h2>Bild bearbeiten</h2>
+      <h2 id="lb-titel">Bild bearbeiten</h2>
       <label for="p-title">Titel</label><input type="text" id="p-title" value="${esc(p.title)}" placeholder="z. B. Ankerpunkt Nordseite">
       <label for="p-note">Notiz</label><textarea id="p-note" placeholder="Was ist hier zu sehen, worauf ist zu achten?">${esc(p.note)}</textarea>
       <div class="field-row">
@@ -1115,7 +1148,7 @@
       state.leiseSchliessen = true;
       lb.close();
       // Auf dem Telefon deckt die Seitenleiste die Karte fast ganz ab – dann muss sie weichen.
-      if (window.matchMedia("(max-width: 640px)").matches) panel.classList.remove("open");
+      if (window.matchMedia("(max-width: 640px)").matches) panelAuf(false);
       state.map.setView([p.lat, p.lon], Math.max(state.map.getZoom(), 17));
       flash(p.id);
     };
@@ -1159,7 +1192,15 @@
   lb.addEventListener("close", () => {
     const leise = state.leiseSchliessen;
     state.leiseSchliessen = false;
-    if (state.album && !state.locating && !leise) openAlbum(state.album.id);
+    if (!state.album || state.locating || leise) return;
+    // Der Fokus kehrt auf das Vorschaubild zurück, dessen Großansicht zuletzt offen war (Neubewertung 07.12.2026, B9) –
+    // die Leiste zeichnet das Album neu, vorher landete er auf ihrer Überschrift. Ist das Bild weg (gelöscht), bleibt es dabei.
+    const i = state.lbIndex;
+    openAlbum(state.album.id).then(() => {
+      const bild = panelBody.querySelector(`.photo-grid button[data-i="${i}"]`);
+      const ae = document.activeElement;
+      if (bild && (!ae || ae === document.body || panel.contains(ae))) bild.focus();
+    });
   });
 
   function flash(photoId) {

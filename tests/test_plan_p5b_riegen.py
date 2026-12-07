@@ -59,7 +59,7 @@ def test_statisch():
     assert ".erg-knopf.sel { font-weight: 700; }" in css and ".erg-knopf.sel { font-weight: 700; color: var(--weiss); }" not in css
     # 5. Ankerplätze.
     idx = lies("app/templates/index.html")
-    assert '<aside class="panel" id="panel">' in idx and 'aria-live="polite">\n    <div class="panel-head">' not in idx
+    assert '<aside class="panel" id="panel" inert aria-hidden="true">' in idx and 'aria-live="polite">\n    <div class="panel-head">' not in idx
     assert '<p class="nur-vorlesen" id="panel-ansage" role="status" aria-live="polite"></p>' in idx
     assert '<h2 id="panel-title" tabindex="-1"></h2>' in idx
     m = lies("app/static/js/map.js")
