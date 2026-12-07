@@ -64,9 +64,11 @@ def test_statisch():
     assert "zumDurchgang(rid, `${pr.artikel.inventory_no}: ${meldung}`, pr.artikel.id); return; }" in js
     assert "if (zurueck && zurueck.artikel) nachFest = zurueck;" in dg and 'if (zurueck && !$("#dg-weiter", inhalt)) toast(zurueck.meldung);' in dg
     assert '<a class="btn secondary" href="/materialablage/artikel/${n.id}/pruefung/neu?durchgang=${d.id}">Nächsten offenen Artikel prüfen</a>' in dg
-    # F4: Liste am Telefon in der Reihenfolge der Dringlichkeit, Kacheln unverändert.
+    # F4: Liste am Telefon in der Reihenfolge der Dringlichkeit. Seit Phase 6 (Neubewertung 07.12.2026, F17) stehen die
+    # Kacheln in derselben Reihenfolge – eine Liste für beide, keine eigene Konstante mehr.
     ue = js[js.index("  async function dashboard() {"):js.index("  /* Erinnerungsmails")]
-    assert f"const DRINGEND = {json.dumps(DRINGEND)};" in ue
+    assert "const DRINGEND" not in ue and [s for s in re.findall(r'\["(\w+)", ', ue[ue.index("const kacheln = ["):ue.index("const mitZahl")])] == DRINGEND
+    assert '<ul class="mat-statuszeilen">${mitZahl.map(' in ue
     assert '<ul class="mat-statuszeilen">' in ue and '<li class="gesamt"><strong>${d.bestand}</strong> <span>Artikel im Bestand</span></li></ul>' in ue
     assert '<a class="s-${s}" href="/materialablage/pruefungen?status=${s}#zu-pruefen">' in ue
     assert 'href="/materialablage/pruefungen?status=${s}#zu-pruefen"><strong>${z[s]}</strong><span>${esc(titel)}</span></a>' in ue
@@ -336,8 +338,8 @@ def uebersicht(u, ids):
                 assert s.warte("location.pathname === '/materialablage/pruefungen' && location.search === '?status=ueberfaellig'", 15), s.js("location.href")
             else:
                 assert m["kacheln"] and not m["zeilen"], (wo, m)
-                assert [h for _, h in m["kacheln"]] == [None] + [f"/materialablage/pruefungen?status={st}#zu-pruefen"
-                                                                 for st in ("ueberfaellig", "neu", "bald_faellig", "gesperrt", "lebensdauer", "einsatzbereit") if z[st]], (wo, m["kacheln"])
+                # Seit Phase 6 (F17) wie die Liste am Telefon: das Dringende zuerst, der Bestand zuletzt.
+                assert [h for _, h in m["kacheln"]] == [f"/materialablage/pruefungen?status={st}#zu-pruefen" for st, _ in erwartet] + [None], (wo, m["kacheln"])
             werte[breite] = m["naechste"]
             s.sammeln()
             assert not s.fehler, (wo, s.fehler)

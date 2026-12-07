@@ -9,9 +9,18 @@ C4        Sortieren per Tastatur: Nach dem Neuzeichnen steht der Fokus wieder au
 F1        Artikeltabellen mit Spalte „Ablage“ (Zu prüfen, Suche, „Als Nächstes zu prüfen“) bei 1280 px: enge Tabelle bis
           1099 px Inhaltsbreite, Bild und Name nebeneinander, „Ablage“ auf die letzten zwei Ebenen gekürzt.
 B6        Zahlen in den Statusmarken der Übersicht bleiben beim Überfahren der Zeile lesbar.
+C12       Keine leere Kopfzelle mehr in den Tabellen der Materialablage („Aktionen“, „Pflicht“, „Reihenfolge“, „Inhalt“ nur
+          zum Vorlesen).
+C15       Vorschau „Lebensdauer nach Nutzung“ am Tablet hochkant: Schatten am Rand, solange seitlich Spalten kommen, und
+          Tastaturfokus am Rahmen. „Zu prüfen“ mit den Textabständen nach WCAG 1.4.12 ohne waagerechten Bildlauf.
+B12       Jahresbericht: Die Bezeichnung jeder Zahl ist Kopfzelle ihrer Zeile.
+F17       Statuskacheln (Rechner) und Statusliste (Telefon) in einer Reihenfolge: Dringendes zuerst, Bestand zuletzt.
+F29       Leerzustand der Suche mit dem nächsten Schritt.
+B13       „Sortieren nach“ bei 360 px zeigt „Inventar-Nr.“ ganz; Namen in der Spalte „Person“ brechen nicht im Wort.
+B16       Sätze ohne Kasten vor einer Prüfung und am Produkt höchstens rund 70 Zeichen je Zeile.
 
 1. Statisch: Quelltext und CSS. 2. Browser (Chromium über tests/einfuehrung_browser.Umgebung) bei 1280 × 900 und
-1920 × 1080 Maus und 360 × 740 Touch; keine Konsolenfehler, kein waagerechter Bildlauf. Ohne Chromium „übersprungen“ mit
+1920 × 1080 Maus, 673 × 841, 768 × 1024 und 360 × 740 Touch; keine Konsolenfehler, kein waagerechter Bildlauf. Ohne Chromium „übersprungen“ mit
 rc 0. Alle Inhalte sind Platzhalter."""
 import glob
 import json
@@ -27,6 +36,7 @@ API = "/api/material"
 ANTHRAZIT = "rgb(87, 87, 86)"
 PFAD_GANZ = "Übung Gliederung / Platzhalter Lager / Platzhalter Regal"
 PFAD_KURZ = "Platzhalter Lager / Platzhalter Regal"
+DRINGEND = ["ueberfaellig", "gesperrt", "lebensdauer", "neu", "bald_faellig", "einsatzbereit"]
 
 
 def lies(rel):
@@ -146,6 +156,35 @@ def test_statisch():
     assert ".mat-ue td.mat-ue-zahl a.mat-zahl:hover { text-decoration: underline; }" in maus
 
 
+def test_statisch_p3():
+    js, css = lies("app/material/static/material.js"), lies("app/material/static/material.css")
+    # C12: keine leere Kopfzelle; die Namen stehen nur zum Vorlesen da.
+    assert '<th scope="col"></th>' not in js and "<th></th>" not in js
+    assert js.count('<th scope="col"><span class="nur-vorlesen">Aktionen</span></th>') == 7
+    assert js.count('<th scope="col"><span class="nur-vorlesen">Pflicht</span></th>') == 2
+    assert js.count('<th scope="col"><span class="nur-vorlesen">Inhalt</span></th>') == 2
+    assert js.count('<th scope="col"><span class="nur-vorlesen">Reihenfolge</span></th>') == 1
+    # B12: Zeilenkopf im Jahresbericht, sieht aus wie vorher die Zelle.
+    assert '<tr><td class="mat-zahl-wert">${esc(String(n))}</td><th scope="row" class="mat-zahl-text">${text}</th></tr>' in js
+    assert ".mat-zahlen th.mat-zahl-text { color: var(--anthrazit); font-weight: 400; text-align: left; }" in css
+    # F17: eine Liste für Kacheln und Statusliste, der Bestand in beiden zuletzt.
+    ue = js[js.index("  async function dashboard() {"):js.index("  /* Erinnerungsmails")]
+    assert re.findall(r'\["(\w+)", ', ue[ue.index("const kacheln = ["):ue.index("const mitZahl")]) == ["ueberfaellig", "gesperrt", "lebensdauer", "neu", "bald_faellig", "einsatzbereit"]
+    assert ue.index('${mitZahl.map(kachel).join("")}') < ue.index('<div class="mat-kachel gesamt">') < ue.index('<ul class="mat-statuszeilen">${mitZahl.map(')
+    # F29: Fettzeile + Satz.
+    assert "'<div class=\"leerzustand\"><strong>Kein Artikel in deinem Bereich gefunden.</strong>Prüfe die Nummer – es genügt auch ein Teil der Inventar-, Serien- oder Herstellernummer.</div>'" in js
+    # C15: Rahmen der Lebensdauer-Vorschau mit Randhinweis; gemessen wird nach jedem Zeichnen.
+    assert '<div class="tabelle-rand mat-ld-rand"><div class="mat-ld-tabelle" data-name="Vorschau je Gliederung">' in js
+    assert "kopfMehr(); sortwahlAbgleichen(); platzhalterSuchen(); rollRahmen(); });" in js
+    assert ".tabelle-rand.mat-ld-rand { margin: 0; }" in css
+    # B13, B16.
+    assert "    .mat-kartenkopf:has(> .mat-alle-feld) .mat-sortwahl select { padding-left: 4px; padding-right: 2px; }" in css
+    assert "@container mat-seite (min-width: 601px) { table.list.mat-tabelle td .mat-name { overflow-wrap: break-word; } }" in css
+    assert "#mat-inhalt :is(.mat-formular, .mat-spalten .section) > p:not([class]) { max-width: var(--zeilenbreite); }" in css
+    # F1-Folge: Der Sortierknopf liegt über dem Zusatzkopf der engen Tabelle (24-px-Ziel mit der Maus).
+    assert "@media not (pointer: coarse) { .mat-sort { position: relative; } }" in css
+
+
 # --- 2. Browser --------------------------------------------------------------------------------------------------------
 
 def da(s, ausdruck, sek=10):
@@ -200,12 +239,12 @@ def ring(s, fokus, traeger=None, versatz=None, hof=True, ort=""):
 def aufbauen(u):
     """Katalog mit Standard für „Gurte“ (zwei Ja/Nein-Punkte) und einem Produktbild; „Übung Gliederung“ → „Platzhalter
     Lager“ → „Platzhalter Regal“ mit sechs neuen Gurten (stehen als „neu“ in „Zu prüfen“). Der Prüfer liest und prüft
-    dort; der Materialwart verwaltet die Gliederung (Umgebung)."""
+    dort; der Materialwart verwaltet die Gliederung (Umgebung). Zwei Gurte sind dem Mitglied zugeordnet (Spalte „Person“)."""
     from test_material import formular_neu, freigeben, jpeg, katalog_grund, neuer_artikel
     ids = katalog_grund(u.adm)
-    formular_neu(u.adm, {"kategorie_id": ids["gurte"]}, "Platzhalter-Formular Gurte",
-                 [{"text": "Platzhalter Band ohne Schäden?", "art": "yesno", "soll": "ja"},
-                  {"text": "Platzhalter Naht ohne Schäden?", "art": "yesno", "soll": "ja"}])
+    ids["formular"] = formular_neu(u.adm, {"kategorie_id": ids["gurte"]}, "Platzhalter-Formular Gurte",
+                                   [{"text": "Platzhalter Band ohne Schäden?", "art": "yesno", "soll": "ja"},
+                                    {"text": "Platzhalter Naht ohne Schäden?", "art": "yesno", "soll": "ja"}])
     r = u.adm.post(f"{API}/produkte/{ids['gurt']}/bild", data={"file": (jpeg(), "gurt.jpg")},
                    headers={"X-Requested-With": "XMLHttpRequest"}, content_type="multipart/form-data")
     assert r.status_code in (200, 201), r.get_json()
@@ -218,7 +257,13 @@ def aufbauen(u):
     for recht in ("lesen", "pruefen"):
         freigeben(u.adm, gid, u.ids["pruefer"], recht)
     artikel = [neuer_artikel(u.adm, ids["gurt"], eltern, serial_no=f"PLATZH-NR-{n:04d}", manufactured_on="2025-01")["id"] for n in range(1, 7)]
-    return {"gid": gid, "regal": eltern, "artikel": artikel, **ids}
+    r = u.adm.post(f"{API}/durchgaenge", json={"folder_id": gid, "titel": "Platzhalter-Durchgang"})
+    assert r.status_code == 201, r.get_json()
+    for aid in artikel[4:]:
+        r = u.adm.put(f"{API}/artikel/{aid}/zuordnung", json={"user_id": u.ids["mitglied"]})
+        assert r.status_code == 200, r.get_json()
+    return {"gid": gid, "regal": eltern, "artikel": artikel, **ids,
+            "durchgang": u.sql("SELECT id FROM mat_round WHERE title = 'Platzhalter-Durchgang'")[0]["id"]}
 
 
 def fokusring(u, ids):
@@ -386,7 +431,7 @@ def tabellen(u, ids):
             assert da(s, "document.querySelector('#mat-inhalt table.mat-mit-ablage tbody tr[data-id]')"), pfad
             ohne_angebot(s)
             t = s.js(TABELLE)
-            assert [k for k in t["koepfe"] if k] == eng and t["zusatz"], (pfad, t["koepfe"])
+            assert [k for k in t["koepfe"] if k != "Aktionen"] == eng and t["zusatz"], (pfad, t["koepfe"])
             assert t["produkt"] >= 180, (pfad, t["produkt"])        # vorher 102–128 px bei dieser Breite
             assert len(t["hoehe"]) == 6 and max(t["hoehe"]) <= 100, (pfad, t["hoehe"])
             assert t["rechts"][0] <= t["rechts"][1] + 1, (pfad, t["rechts"])
@@ -403,7 +448,7 @@ def tabellen(u, ids):
         assert da(s, "document.querySelector('#mat-inhalt table.mat-mit-ablage tbody tr[data-id]')")
         ohne_angebot(s)
         t = s.js(TABELLE)
-        assert [k for k in t["koepfe"] if k] == ["Inventar-Nr.", "Hersteller", "Produkt", "Seriennummer", "Ablage", "Nächste Prüfung", "Lebensdauer", "Status"], t["koepfe"]
+        assert [k for k in t["koepfe"] if k != "Aktionen"] == ["Inventar-Nr.", "Hersteller", "Produkt", "Seriennummer", "Ablage", "Nächste Prüfung", "Lebensdauer", "Status"], t["koepfe"]
         assert not t["zusatz"] and all(n["teile"] == 1 and n["neben"] for n in t["namen"]), t
         assert all(a["kurz"] == PFAD_KURZ and not a["ganz"] for a in t["ablage"]), t["ablage"]
         # Übersicht: Ab 1500 px Inhalt steht die Liste neben „Fälligkeiten je Ordner“ – dort wieder die enge Tabelle.
@@ -412,7 +457,7 @@ def tabellen(u, ids):
         ohne_angebot(s)
         assert s.js("getComputedStyle(document.querySelector('.mat-nebeneinander')).display") == "grid"
         t = s.js(TABELLE)
-        assert [k for k in t["koepfe"] if k] == eng and t["zusatz"], t["koepfe"]
+        assert [k for k in t["koepfe"] if k != "Aktionen"] == eng and t["zusatz"], t["koepfe"]
         assert max(t["hoehe"]) <= 100 and all(n["teile"] == 1 for n in t["namen"]), t
         assert not waagerecht(s)
         s.sammeln()
@@ -465,6 +510,162 @@ def zahlmarken(u, ids):
         s.schliessen()
 
 
+# Sichtbare Kopfzellen ohne Text und ohne Namen (ein Kästchen „alle auswählen“ darin zählt als Name).
+LEERE_KOEPFE = """[...document.querySelectorAll('#mat-inhalt thead th')].filter((th) => th.getClientRects().length && !th.textContent.trim()
+  && !th.getAttribute('aria-label') && !th.querySelector('input, [aria-label]')).length"""
+# Je Absatz: Breite und die meisten Zeichen in einer Zeile.
+ZEICHEN = r"""((sel) => [...document.querySelectorAll(sel)].filter((p) => p.getClientRects().length).map((p) => { const w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT), z = {}; let n;
+  while ((n = w.nextNode())) { for (let i = 0; i < n.length; i++) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 1); const b = r.getClientRects()[0];
+    if (b) z[Math.round(b.top)] = (z[Math.round(b.top)] || 0) + 1; } }
+  return { text: p.textContent.trim().slice(0, 30), gesamt: p.textContent.trim().length, max: Math.max(...Object.values(z)), grenze: getComputedStyle(p).maxWidth }; }))"""
+# Namen in Tabellen: Wörter, die über zwei Zeilen gehen.
+WORT = r"""[...document.querySelectorAll('#mat-inhalt table .mat-name')].filter((e) => e.getClientRects().length).map((e) => { const t = e.firstChild, text = t.textContent, out = [];
+  let i = 0; for (const w of text.split(/(?<=[ -])/)) { const r = document.createRange(); r.setStart(t, i); r.setEnd(t, i + w.trimEnd().length);
+    if (new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size > 1) out.push(w); i += w.length; }
+  return { name: text, umbruch: getComputedStyle(e).overflowWrap, zerrissen: out }; })"""
+ABSTAND = "* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }"
+ROLLRAHMEN = """(() => { const k = document.querySelector('#mat-inhalt .mat-ld-tabelle'), r = k.parentElement;
+  return { rest: k.scrollWidth - k.clientWidth, tabindex: k.getAttribute('tabindex'), rolle: k.getAttribute('role'), name: k.getAttribute('aria-label'),
+           links: r.classList.contains('mehr-links'), rechts: r.classList.contains('mehr-rechts'), schatten: getComputedStyle(r, '::after').opacity }; })()"""
+
+
+def kleinigkeiten_rechner(u, ids):
+    """C12, B12, F17, F29, B13 (Name), B16 und C15 (Textabstände) bei 1280 px."""
+    s = u.seite("matverwaltung", 1280, 900, False)
+    try:
+        # C12: Prüfungen (Zu prüfen, offene Prüfungen), Ordner, Prüfformular, Prüfdurchgang – nirgends eine leere Kopfzelle.
+        for pfad, da_ist in (("/materialablage/pruefungen", "#mat-inhalt table.mat-artikel thead th"),
+                             (f"/materialablage/ordner/{ids['regal']}", "#mat-inhalt table.mat-artikel thead th"),
+                             (f"/materialablage/durchgang/{ids['durchgang']}", "#mat-inhalt table thead th"),
+                             (f"/materialablage/katalog/formular/{ids['formular']}", "#mat-inhalt #fp-tabelle thead th")):
+            s.oeffnen(pfad, warten=0.5)
+            assert da(s, f"document.querySelector({json.dumps(da_ist)})"), pfad
+            ohne_angebot(s)
+            assert s.js(LEERE_KOEPFE) == 0, pfad
+            assert s.js("[...document.querySelectorAll('#mat-inhalt thead th .nur-vorlesen')].every((x) => x.getBoundingClientRect().width <= 1)"), pfad
+            assert not waagerecht(s), pfad
+        # C15: „Zu prüfen“ mit den Textabständen nach WCAG 1.4.12 – auch mit langen Statusmarken kein Bildlauf.
+        s.oeffnen("/materialablage/pruefungen", warten=0.5)
+        assert da(s, "document.querySelector('#mat-inhalt table.mat-mit-ablage tbody tr[data-id]')")
+        ohne_angebot(s)
+        s.js("""document.querySelectorAll('#mat-inhalt table.mat-artikel td[data-l=Status]').forEach((td) => { const m = td.querySelector('.mat-status'); if (!m) return;
+          m.textContent = 'Lebensdauer erreicht'; const e = m.cloneNode(true); e.textContent = 'Aussonderung empfohlen'; m.after(' ', e); }); true""")
+        s.js(f"(() => {{ const st = document.createElement('style'); st.textContent = {json.dumps(ABSTAND)}; document.head.append(st); return true; }})()")
+        s.b.warten(0.3)
+        assert not waagerecht(s), s.js("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+        # B13: Namen in der Spalte „Person“ – kein Wort über zwei Zeilen; die Tabelle bleibt in ihrer Spalte.
+        s.oeffnen(f"/materialablage/ordner/{ids['regal']}", warten=0.5)
+        assert da(s, "document.querySelector('#mat-inhalt table.mat-artikel td[data-l=\"Person\"] .mat-name')")
+        ohne_angebot(s)
+        namen = s.js(WORT)
+        assert len(namen) == 2 and all(n["umbruch"] == "break-word" and not n["zerrissen"] for n in namen), namen
+        assert not waagerecht(s)
+        # B12: Jahresbericht – jede Zahlentabelle mit Zeilenköpfen, die aussehen wie vorher die Zelle.
+        s.oeffnen(f"/materialablage/ordner/{ids['gid']}/bericht", warten=0.5)
+        assert da(s, "document.querySelector('#mat-inhalt table.mat-zahlen')"), "Jahresbericht"
+        ohne_angebot(s)
+        b = s.js("""(() => { const t = [...document.querySelectorAll('#mat-inhalt table.mat-zahlen')], z = t.flatMap((x) => [...x.rows]);
+          const st = getComputedStyle(document.querySelector('#mat-inhalt table.mat-zahlen th'));
+          return { tabellen: t.length, zeilen: z.length, mit_kopf: z.filter((r) => r.querySelector('th[scope="row"]') && r.querySelector('td.mat-zahl-wert')).length,
+                   stil: [st.fontWeight, st.textAlign] }; })()""")
+        assert b["tabellen"] >= 5 and b["zeilen"] == b["mit_kopf"] and b["stil"] == ["400", "left"], b
+        # F29: Leerzustand der Suche mit dem nächsten Schritt.
+        s.oeffnen("/materialablage/suche?q=gibtesnicht", warten=0.5)
+        assert da(s, "document.querySelector('#mat-inhalt .leerzustand')")
+        leer = s.js("(() => { const l = document.querySelector('#mat-inhalt .leerzustand'); return [l.querySelector('strong').textContent, l.lastChild.textContent, getComputedStyle(l.querySelector('strong')).display]; })()")
+        assert leer == ["Kein Artikel in deinem Bereich gefunden.", "Prüfe die Nummer – es genügt auch ein Teil der Inventar-, Serien- oder Herstellernummer.", "block"], leer
+        # F17: Kacheln – Status in der Reihenfolge der Dringlichkeit, der Bestand zuletzt.
+        s.oeffnen("/materialablage", warten=0.5)
+        assert da(s, "document.querySelector('#mat-inhalt .mat-statuskacheln .mat-kachel')")
+        ohne_angebot(s)
+        kacheln = s.js("[...document.querySelectorAll('#mat-inhalt .mat-statuskacheln .mat-kachel')].map((k) => k.getAttribute('href') ? new URL(k.href).searchParams.get('status') : 'bestand')")
+        assert kacheln and kacheln[-1] == "bestand" and kacheln == [x for x in DRINGEND + ["bestand"] if x in kacheln], kacheln
+        s.sammeln()
+        assert not s.fehler, s.fehler
+    finally:
+        s.schliessen()
+    # B16: der Satz „Formular: …“ vor einer Prüfung – vorher eine Zeile über die ganze Spalte (720 px).
+    s = u.seite("pruefer", 1280, 900, False)
+    try:
+        s.oeffnen(f"/materialablage/artikel/{ids['artikel'][1]}/pruefung/neu", warten=0.5)
+        assert da(s, "document.querySelector('#mat-inhalt .mat-formular > p:not([class])')")
+        ohne_angebot(s)
+        saetze = s.js(ZEICHEN + "('#mat-inhalt .mat-formular > p:not([class])')")
+        assert saetze and saetze[0]["text"].startswith("Formular: Platzhalter-Formular") and saetze[0]["gesamt"] > 80, saetze
+        assert all(x["max"] <= 80 and x["grenze"] != "none" for x in saetze), saetze
+        s.sammeln()
+        assert not s.fehler, s.fehler
+    finally:
+        s.schliessen()
+    return kacheln
+
+
+def kleinigkeiten_schmal(u, ids, kacheln):
+    """F17 und B13 (Auswahl) am Telefon, B16 und C15 am Tablet hochkant."""
+    s = u.seite("matverwaltung", 360, 740, True)
+    try:
+        s.oeffnen("/materialablage", warten=0.5)
+        assert da(s, "document.querySelector('#mat-inhalt .mat-statuszeilen > li')")
+        ohne_angebot(s)
+        zeilen = s.js("""[...document.querySelectorAll('#mat-inhalt .mat-statuszeilen > li')].filter((l) => l.getClientRects().length)
+          .map((l) => l.querySelector('a') ? new URL(l.querySelector('a').href).searchParams.get('status') : 'bestand')""")
+        assert zeilen == kacheln, (zeilen, kacheln)                # dieselbe Reihenfolge wie am Rechner
+        # B13: „Sortieren nach“ neben „alle auswählen“ – der gewählte Wert passt in die Auswahl, die Zeile bleibt eine Zeile.
+        s.oeffnen(f"/materialablage/ordner/{ids['regal']}", warten=0.5)
+        assert da(s, "document.querySelector('#mat-inhalt .mat-kartenkopf .mat-alle-feld') && document.querySelector('#mat-sortwahl')")
+        ohne_angebot(s)
+        w = s.js("""(() => { const s = document.querySelector('#mat-sortwahl'), st = getComputedStyle(s), c = document.createElement('canvas').getContext('2d');
+          c.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`; const kk = s.closest('.mat-kartenkopf');
+          return { wert: s.selectedOptions[0].text, text: c.measureText(s.selectedOptions[0].text).width,
+                   platz: s.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) - 20, hoehe: s.getBoundingClientRect().height,
+                   eine_zeile: Math.abs(kk.querySelector('.mat-alle-feld').getBoundingClientRect().top - kk.querySelector('.mat-sortwahl').getBoundingClientRect().top) < 30 }; })()""")
+        # 20 px: der Pfeil der Auswahl. Vorher blieben dem Text 67 px („Inventar-N“).
+        assert w["wert"] == "Inventar-Nr." and w["platz"] >= w["text"] and w["eine_zeile"] and w["hoehe"] >= 44, w
+        assert not waagerecht(s)
+        s.sammeln()
+        assert not s.fehler, s.fehler
+    finally:
+        s.schliessen()
+    s = u.seite("matverwaltung", 768, 1024, True)
+    try:
+        # B16: „Geprüft wird nach …“ am Produkt.
+        s.oeffnen(f"/materialablage/katalog/produkt/{ids['gurt']}", warten=0.5)
+        assert da(s, "document.querySelector('#mat-inhalt .mat-spalten .section > p:not([class])')")
+        ohne_angebot(s)
+        saetze = s.js(ZEICHEN + "('#mat-inhalt .mat-spalten .section > p:not([class])')")
+        assert saetze and any(x["text"].startswith("Geprüft wird nach") for x in saetze) and all(x["max"] <= 80 and x["grenze"] != "none" for x in saetze), saetze
+        # C15: Vorschau der Lebensdauer – rollt seitwärts: Schatten rechts, Rahmen mit Tastaturfokus und Namen; am Ende
+        # der Tabelle wechselt der Schatten nach links.
+        for breite, hoehe in ((673, 841), (768, 1024)):
+            s.b.rufen("Emulation.setDeviceMetricsOverride", width=breite, height=hoehe, deviceScaleFactor=1, mobile=True)
+            s.oeffnen("/materialablage/lebensdauer", warten=0.5)
+            assert da(s, "document.querySelector('#mat-inhalt .tabelle-rand > .mat-ld-tabelle')"), breite
+            ohne_angebot(s)
+            r = s.warte(f"(() => {{ const r = {ROLLRAHMEN}; return r.tabindex === '0' && r.schatten === '1' ? r : null; }})()", 5)
+            assert r and r["rest"] > 1 and r["rolle"] == "region" and r["name"] == "Vorschau je Gliederung" and r["rechts"] and not r["links"], (breite, s.js(ROLLRAHMEN))
+            s.js("(() => { const k = document.querySelector('#mat-inhalt .mat-ld-tabelle'); k.scrollLeft = k.scrollWidth; return true; })()")
+            r = s.warte(f"(() => {{ const r = {ROLLRAHMEN}; return r.links && !r.rechts ? r : null; }})()", 5)
+            assert r, (breite, s.js(ROLLRAHMEN))
+            assert not waagerecht(s), breite
+        s.sammeln()
+        assert not s.fehler, s.fehler
+    finally:
+        s.schliessen()
+    # Passt die Tabelle (1280 px), gibt es weder Schatten noch einen zusätzlichen Tab-Stopp.
+    s = u.seite("matverwaltung", 1280, 900, False)
+    try:
+        s.oeffnen("/materialablage/lebensdauer", warten=0.5)
+        assert da(s, "document.querySelector('#mat-inhalt .tabelle-rand > .mat-ld-tabelle')")
+        ohne_angebot(s)
+        s.b.warten(0.3)
+        r = s.js(ROLLRAHMEN)
+        assert r["rest"] <= 1 and r["tabindex"] is None and r["rolle"] is None and not r["rechts"] and not r["links"], r
+        s.sammeln()
+        assert not s.fehler, s.fehler
+    finally:
+        s.schliessen()
+
+
 def test_browser():
     from einfuehrung_browser import Umgebung, uebersprungen
     if uebersprungen():
@@ -476,10 +677,13 @@ def test_browser():
         sortieren(u, ids)
         tabellen(u, ids)
         zahlmarken(u, ids)
+        kacheln = kleinigkeiten_rechner(u, ids)
+        kleinigkeiten_schmal(u, ids, kacheln)
 
 
 if __name__ == "__main__":
     test_kein_gelber_ring()
     test_statisch()
+    test_statisch_p3()
     test_browser()
     print("ok")
