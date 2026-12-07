@@ -49,8 +49,9 @@ KNOPF = ('<button class="btn secondary small wiki-inhalt-knopf hidden" type="but
 
 
 def test_statisch():
-    # F13: derselbe Knopf in allen drei Lesern, in der Suchzeile hinter dem Feld, ohne Zeichen und ohne „…“.
-    for vorlage in ("app/templates/wiki.html", "app/templates/wiki_lesemodus.html", "app/templates/public.html"):
+    # F13: derselbe Knopf in beiden Lesern, in der Suchzeile hinter dem Feld, ohne Zeichen und ohne „…“ (public.html, der
+    # dritte, ist seit Plan Phase 6, C17, entfernt).
+    for vorlage in ("app/templates/wiki.html", "app/templates/wiki_lesemodus.html"):
         html = lies(vorlage)
         zeile = abschnitt(html, '<div class="wiki-suchzeile" id="wiki-suchzeile" role="search">', "\n    </div>")
         assert zeile.count(KNOPF) == 1, vorlage

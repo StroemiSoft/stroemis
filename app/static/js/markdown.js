@@ -1,5 +1,5 @@
 /* Gemeinsamer Markdown-Renderer: Docmost-Callouts (mit Emoji), mehrspaltige Abschnitte, Videos, TOC.
-   Wird vom internen Wiki, der Editor-Vorschau und dem öffentlichen Wiki benutzt. */
+   Wird vom internen Wiki, der Editor-Vorschau, dem Lesemodus und den Riegenkarten benutzt – überall mit common.js (S). */
 window.MD = (function () {
   const CALLOUTS = { info: "💡", warning: "⚠️", success: "✅", danger: "⛔", note: "📝", tip: "💡" };
   const VIDEO_RE = /\.(mp4|m4v|mov|webm)(\?.*)?$/i;
@@ -22,9 +22,11 @@ window.MD = (function () {
 
   /* Pastelltöne, aus denen die Hintergrundfarbe eines Callouts gewählt werden kann.
      Gespeichert wird der Name, nicht der Farbwert – so bleibt das Markdown lesbar und es
-     kann nichts Fremdes in die Seite geraten. */
-  const CALLOUT_FARBEN = { rosa: "#fde8ee", pfirsich: "#fdeee0", sonne: "#fdf6d8", mint: "#e4f5ea",
-                           himmel: "#e4f0fa", flieder: "#efe6f7", sand: "#f3ede3", stein: "#f0f0f0" };
+     kann nichts Fremdes in die Seite geraten. Die Farbwerte stehen einmal im Stylesheet (--co-<name>-fl in app.css);
+     hier steht je Name nur der Verweis darauf, für die Farbfelder der Auswahl im Editor (Neubewertung vom 07.12.2026,
+     C16 – vorher dieselben acht Werte ein zweites Mal als Hex). */
+  const CALLOUT_FARBEN = Object.fromEntries(["rosa", "pfirsich", "sonne", "mint", "himmel", "flieder", "sand", "stein"]
+    .map((name) => [name, `var(--co-${name}-fl)`]));
 
   /* Kopfzeile eines Callouts: ":::info", ":::info 🧗", ":::warning ⚠️ farbe:mint" */
   function parseHead(kind, rest) {
@@ -608,6 +610,24 @@ window.MD = (function () {
      Rohwert als ein Fehler, der den ganzen Seitenaufbau abbricht. */
   const entziffern = (t) => { try { return decodeURIComponent(t); } catch (e) { return t; } };
 
+  /* Der Seitentitel steht als h1 über dem Artikel – im Text darf keine zweite stehen (Audit vom 07.12.2026, A13; Plan
+     Phase 6, Zusatz 2). Die erste „Überschrift 1“ des Texts, die dem Titel gleicht, ist die Titelzeile und kommt heraus
+     – auch wenn ein Block über ihr steht (ein Bild über dem Titel); jede weitere wird als h2 ausgegeben, mit allem, was
+     sie trägt. Der gespeicherte Text bleibt. Vor buildToc rufen: Das Inhaltsverzeichnis führt sie dann als h2. Für die
+     Leseansicht (wiki.js), den Lesemodus (public.js) und das Verzeichnis einer Seite ohne eigenen Text. */
+  function titelzeileHeraus(root, titel) {
+    const soll = String(titel || "").trim().toLowerCase();
+    const alle = [...root.querySelectorAll("h1")];
+    const zeile = alle.find((h) => h.textContent.trim().toLowerCase() === soll);
+    alle.forEach((h) => {
+      if (h === zeile) { h.remove(); return; }
+      const h2 = document.createElement("h2");
+      [...h.attributes].forEach((a) => h2.setAttribute(a.name, a.value));
+      h2.append(...h.childNodes);
+      h.replaceWith(h2);
+    });
+  }
+
   /* Überschriften mit IDs versehen und Gliederung liefern */
   function buildToc(root) {
     const used = new Set();
@@ -642,7 +662,7 @@ window.MD = (function () {
     return items;
   }
 
-  /* Nachbearbeitung des gerenderten Artikels – für internes und öffentliches Wiki gleich:
+  /* Nachbearbeitung des gerenderten Artikels – für Strömipedia und Lesemodus gleich:
      breite Tabellen bekommen einen eigenen Scrollbereich (sonst schieben sie die Spalte auf),
      Codeblöcke einen Kopierknopf, Überschriften einen anklickbaren Anker. */
   /* Alles, was aus dem gerenderten HTML erst den fertigen Artikel macht: Bildunterschrift und
@@ -986,8 +1006,8 @@ window.MD = (function () {
     nachbearbeiten(root);
   }
 
-  /* Bild im Vollbild – ein einziges Overlay für alle Seiten. Zurück schließt es wie Esc (S.overlayVerlauf, nur wo
-     common.js geladen ist – nicht auf den öffentlichen Seiten). Schließen mit ✕ wie überall (UI/UX vor dem Merge, D3).
+  /* Bild im Vollbild – ein einziges Overlay für alle Seiten. Zurück schließt es wie Esc (S.overlayVerlauf).
+     Schließen mit ✕ wie überall (UI/UX vor dem Merge, D3).
      Zoom (Plan Phase 5d, F17 – die Bilder der Anleitungen sind oft ganze Rechnerseiten, am Telefon war darin nichts zu
      lesen): Doppeltipp bzw. Doppelklick vergrößert an der Stelle auf die volle Auflösung des Bildes (mindestens ZOOM_SCHRITT,
      höchstens ZOOM_MAX) und wieder zurück; zwei Finger zoomen frei um ihre Mitte; vergrößert verschiebt ein Finger bzw.
@@ -1144,7 +1164,7 @@ window.MD = (function () {
     window.addEventListener("resize", beiGroesse);
     document.body.appendChild(box);
     box.querySelector(".md-lightbox-close").focus({ preventScroll: true });
-    if (window.S && S.overlayVerlauf) verlauf = S.overlayVerlauf(() => { verlauf = null; close(); });
+    verlauf = S.overlayVerlauf(() => { verlauf = null; close(); });
   }
 
   /* Aktiven Abschnitt im Inhaltsverzeichnis mitführen: der letzte Abschnitt, dessen Überschrift oben die Grenze erreicht
@@ -1301,8 +1321,8 @@ window.MD = (function () {
 
   /* Artikel suchen: eine Logik für das Feld über dem Seitenbaum und – unter 1024 px – das Feld in der Suchzeile oben im
      Inhalt (Wunsch vom 02.11.2026, „wie bei der Materialablage“), für die Strömipedia (wiki.js, /api/wiki/search) wie
-     für den Lesemodus (public.js, /api/public/search; Nutzer am 02.11.2026: „ja“). Deshalb hier und nicht in common.js:
-     markdown.js laden alle Leser, auch public.html. Der Leser gibt mit, woher die Treffer kommen (suchen(q) → [{slug,
+     für den Lesemodus (public.js, /api/public/search; Nutzer am 02.11.2026: „ja“). Hier und nicht in common.js, weil
+     nur die Leser es brauchen. Der Leser gibt mit, woher die Treffer kommen (suchen(q) → [{slug,
      title, snippet}]), wohin ein Treffer zeigt (adresse(slug)), wie er ihn öffnet (oeffnen(href)), wie er die
      Trefferseite zeigt (alleZeigen(q), Adresse alleAdresse(q)), wie ein Treffer heißt (titel(r) – bei gleichnamigen Seiten
      mit Abschnitt, titelZusaetze) und wie er Fehler meldet (fehler(text)). Gesucht wird ab
@@ -1310,7 +1330,7 @@ window.MD = (function () {
      Trefferseite im Inhalt (Befund F1 der Critique vom 04.12.2026, Entscheidung „Trefferseite im Inhalt“ – bis dahin
      öffnete Enter den ersten Treffer), ↓/↑ wandern durch die Liste, Esc führt zurück ins Feld.
      „schwebend“ (Suchzeile): Die Liste liegt über dem Text, reicht höchstens bis zur Unterkante des sichtbaren Bereichs
-     und schließt mit Esc, Tippen daneben, Zurück (S.klassenVerlauf an der Zeile, wo common.js geladen ist) und beim
+     und schließt mit Esc, Tippen daneben, Zurück (S.klassenVerlauf an der Zeile) und beim
      Öffnen eines Treffers; Antippen des Felds zeigt die Treffer zum stehenden Begriff wieder. */
   function sucheVerdrahten(feld, liste, { zeile = null, suchen: holen, adresse, oeffnen: seiteOeffnen, alleZeigen, alleAdresse,
     titel = (r) => r.title, fehler = () => {} } = {}) {
@@ -1330,12 +1350,21 @@ window.MD = (function () {
       zeile.classList.toggle("treffer-auf", an);
       hoeheBegrenzen();
     };
-    const leeren = () => { stand = ""; liste.innerHTML = ""; zeigen(false); };
+    /* Vorlesehilfen erfahren, dass Vorschläge gekommen sind (Neubewertung vom 07.12.2026, C10 – die Liste erschien
+       stumm): eine Zeile nur zum Vorlesen hinter der Liste, role="status". Sie steht von Anfang an leer da, damit die
+       Änderung gemeldet wird; das Feld nennt die Liste, die es steuert. */
+    const ansage = document.createElement("p");
+    ansage.className = "nur-vorlesen";
+    ansage.setAttribute("role", "status");
+    liste.after(ansage);
+    if (liste.id && !feld.hasAttribute("aria-controls")) feld.setAttribute("aria-controls", liste.id);
+    const leeren = () => { stand = ""; liste.innerHTML = ""; ansage.textContent = ""; zeigen(false); };
     async function suchen(q) {
       const nr = ++runde;
       const treffer = await holen(q);
       if (nr !== runde || feld.value.trim() !== q) return false;     // inzwischen weitergetippt, geleert oder Enter
       stand = q;
+      ansage.textContent = !treffer.length ? "Keine Treffer" : treffer.length === 1 ? "1 Vorschlag" : `${treffer.length} Vorschläge`;
       liste.innerHTML = treffer.length
         ? treffer.map((r) => `<li><a href="${esc(adresse(r.slug))}">${esc(titel(r))}</a>${r.snippet ? `<div class="snip">${esc(r.snippet)}</div>` : ""}</li>`).join("")
           + `<li class="treffer-alle"><a href="${esc(alleAdresse(q))}" data-alle="1">Alle Treffer zeigen</a></li>`
@@ -1353,6 +1382,7 @@ window.MD = (function () {
     const zurTrefferseite = (q) => {
       clearTimeout(lauf);
       runde++;
+      ansage.textContent = "";                         // die Trefferseite sagt ihre Zahl selbst an
       zeigen(false);
       if (zeile) feld.blur();
       alleZeigen(q);
@@ -1409,9 +1439,7 @@ window.MD = (function () {
       zeile.addEventListener("focusout", (e) => {
         if (offen() && e.relatedTarget && !feld.contains(e.relatedTarget) && !liste.contains(e.relatedTarget)) zeigen(false);
       });
-      if (window.S && S.klassenVerlauf) {
-        S.klassenVerlauf(zeile, "treffer-auf", () => zeigen(false), () => zeile.getClientRects().length > 0);
-      }
+      S.klassenVerlauf(zeile, "treffer-auf", () => zeigen(false), () => zeile.getClientRects().length > 0);
       const nachziehen = () => requestAnimationFrame(hoeheBegrenzen);
       window.addEventListener("resize", nachziehen);
       window.addEventListener("scroll", nachziehen, { passive: true });
@@ -1526,7 +1554,7 @@ window.MD = (function () {
     };
     new MutationObserver(zustand).observe(lade, { attributes: true, attributeFilter: ["class"] });
     zustand();
-    if (window.S && S.klassenVerlauf) S.klassenVerlauf(lade, "open", () => lade.classList.remove("open"), () => getComputedStyle(lade).position === "fixed");
+    S.klassenVerlauf(lade, "open", () => lade.classList.remove("open"), () => getComputedStyle(lade).position === "fixed");
     const liste = () => quelle.querySelector(".toc-list");
     const knopfStand = () => {
       alle().forEach((k) => {
@@ -1579,9 +1607,7 @@ window.MD = (function () {
         window.scrollTo({ top: Math.max(0, ziel), behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
         history.replaceState(history.state, "", href);
       };
-      const mitVerlauf = !!(window.S && S.klassenVerlauf);
       schliessen(false);
-      if (!mitVerlauf) return springen();
       // Wie nachDialog in wiki.js – aber in der Erfassungsphase: common.js hält den Schritt vor der Seite zurück.
       let erledigt = false;
       const los = () => { if (erledigt) return; erledigt = true; window.removeEventListener("popstate", bei, true); springen(); };
@@ -1713,7 +1739,7 @@ window.MD = (function () {
     return m ? s.slice(m[0].length).replace(/(?:^|[ \t]+)#+[ \t]*$/, "").trim() : s;
   }
 
-  return { render, bildmasse, reinigen, entziffern, klappTitel, buildToc, tocHtml, enhance, scrollToHash, tocScrollspy, istInhaltsbild, istInhaltsmedium,
+  return { render, bildmasse, reinigen, entziffern, klappTitel, titelzeileHeraus, buildToc, tocHtml, enhance, scrollToHash, tocScrollspy, istInhaltsbild, istInhaltsmedium,
            SCHMUCKBILD, istSchmuckbild,
            sucheVerdrahten, suchzeileEinrichten, inhaltEinrichten, titelZusaetze, mitZusatz, trefferseite, markieren,
            CALLOUTS, CALLOUT_FARBEN, ALIGNS, MARKERS, COLOR_NAMES, VIDEO_RE, AUDIO_RE, esc, allEmojis,

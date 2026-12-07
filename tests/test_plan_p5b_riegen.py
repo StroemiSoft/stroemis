@@ -59,7 +59,7 @@ def test_statisch():
     assert ".erg-knopf.sel { font-weight: 700; }" in css and ".erg-knopf.sel { font-weight: 700; color: var(--weiss); }" not in css
     # 5. Ankerplätze.
     idx = lies("app/templates/index.html")
-    assert '<aside class="panel" id="panel">' in idx and 'aria-live="polite">\n    <div class="panel-head">' not in idx
+    assert '<aside class="panel" id="panel" inert aria-hidden="true">' in idx and 'aria-live="polite">\n    <div class="panel-head">' not in idx
     assert '<p class="nur-vorlesen" id="panel-ansage" role="status" aria-live="polite"></p>' in idx
     assert '<h2 id="panel-title" tabindex="-1"></h2>' in idx
     m = lies("app/static/js/map.js")
@@ -420,7 +420,8 @@ def test_ankerplaetze(u):
         # Vom Marker aus: Album mit Großansicht; nach der Großansicht steht der Fokus in der Leiste, beim Schließen am Marker.
         s.js("(() => { const m = document.querySelector('.leaflet-marker-icon.thumb-marker'); m.focus(); m.click(); return true; })()")
         assert s.warte("!!document.querySelector('#lightbox[open]')", 5)
-        assert s.js("document.getElementById('panel-ansage').textContent") == "Album „Platzhalter-Album 1“ geöffnet"
+        # Der Satz kommt 60 ms nach dem Öffnen (map.js, ansageTakt) – darauf warten statt sofort lesen (CI 07.12.2026).
+        assert s.warte("document.getElementById('panel-ansage').textContent === 'Album „Platzhalter-Album 1“ geöffnet'", 5), zustand()
         # Nach der Großansicht zeichnet die Leiste das Album neu (Abruf) – erst danach schließen.
         s.js("document.querySelector('#panel .photo-grid').dataset.alt = '1'; true")
         s.taste()

@@ -81,11 +81,12 @@ def _pruefen(u, breite, hoehe, touch):
             ("1", "offener Mangel", None, True),
             ("1", "Leistung noch nicht abgenommen", None, False)], (wo, z)
         assert z[0]["rot"] != z[1]["rot"], (wo, z)
-        # „Zu erledigen“ steht vor allem anderen, darunter alle Module in einer Liste: erst die Kacheln, dann die kompakten.
+        # „Zu erledigen“ steht vor allem anderen, darunter alle Module in einer Liste – in der Reihenfolge der Kopfleiste
+        # (Phase 6, F27; vorher erst die Kacheln, dann die kompakten).
         reihe = s.js("[...document.querySelector('#start-inhalt').children].map((e) => e.className)")
         assert reihe[0] == "start-erledigen" and reihe[1] == "start-kacheln" and reihe[2] == "start-listen", (wo, reihe)
         module = s.js("[...document.querySelectorAll('.start-kacheln > li')].map((li) => li.className || 'kachel')")
-        assert module == ["kachel", "start-kompakt", "start-kompakt"], (wo, module)        # Strömipedia ohne Kachel (F48)
+        assert module == ["start-kompakt", "kachel", "start-kompakt"], (wo, module)        # Strömipedia ohne Kachel (F48)
         # Bündig (Nutzer 04.12.2026): Die Modulreihe ist so breit wie „Zu erledigen“; am Rechner alle vier in einer Reihe,
         # gleich hoch, die Zahlen der Kacheln auf einer Höhe.
         lage = s.js("""(() => { const r = (e) => e.getBoundingClientRect(), e = r(document.querySelector('.start-erledigen')),

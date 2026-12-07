@@ -197,7 +197,6 @@ def test_sprunglink_und_begriffe():
             assert re.search(r"<body[^>]*>\s*(?:\{#.*?#\}\s*)?<a class=\"sprunglink\" href=\"#inhalt\">Zum Inhalt</a>", body), pfad
             assert '<span id="inhalt" class="sprungziel" tabindex="-1"></span>' in text, pfad
             assert body.index('id="inhalt"') > body.index("</header>"), pfad
-        assert '<a class="sprunglink" href="#inhalt">Zum Inhalt</a>' in lies("app/templates/public.html")
         # Reset-Mail: Meldung ohne Mailserver in Alltagssprache; im Menü mit Rückfrage.
         uid = [u for u in t.adm.get("/api/admin/users").json["users"] if u["email"] == "mitglied@example.org"][0]["id"]
         r = t.adm.post(f"/api/admin/users/{uid}/reset-mail", json={}, headers=H)
@@ -238,7 +237,8 @@ def test_stylesheet_regeln():
     assert ".pruef .help:not(.notice, .notice *), .pruef .beschreibung-kopf .md," in pcss and ".pruef :is(.help, .notice)" not in pcss
     assert "ghost" not in pcss
     admin = lies("app/templates/admin.html")
-    assert '<col style="width:11%"><col style="width:12%"><col style="width:12%">' in admin
+    # Seit Phase 6 (F31) schmaler: „Inhalte“ zeigt nur die Summe, die Aktionen stehen nebeneinander und brauchen mehr Platz.
+    assert '<col style="width:10%"><col style="width:11.5%"><col style="width:10.5%">' in admin
     assert '<main class="page breit leitstelle">' in admin
     print("Stylesheet-Regeln bestanden.")
 

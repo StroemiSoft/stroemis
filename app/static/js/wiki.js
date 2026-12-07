@@ -286,10 +286,12 @@
       // der Klappknopf sagt zudem, ob die Unterseiten offen sind. Ohne Unterseiten ist er unsichtbar und nicht erreichbar.
       const tg = sub ? `aria-label="${esc(p.title)} ${collapsed ? "aufklappen" : "zuklappen"}" aria-expanded="${!collapsed}"`
         : 'aria-hidden="true" tabindex="-1"';
+      // Die offene Seite trägt neben der Klasse aria-current="page" – Kante und Fettschrift sagt keine Vorlesehilfe an
+      // (Neubewertung vom 07.12.2026, C6; wie Brotkrumen und Ordnerbaum der Materialablage).
       return `<li class="${sub ? "" : "leaf"}${collapsed ? " collapsed" : ""}" data-id="${p.id}" data-slug="${esc(p.slug)}">
         <div class="row"${p.can_delete ? ' draggable="true"' : ""}>
           <button class="tg" type="button" ${tg}>${sub ? KLAPPZEICHEN : ""}</button>
-          <a href="/stroemipedia/${esc(p.slug)}" title="${esc(p.title)}${entwurf ? " – Entwurf" : ""}" class="${state.current && state.current.id === p.id ? "active" : ""}">${p.icon ? `<span class="tree-icon" aria-hidden="true">${esc(p.icon)}</span>` : ""}<span class="baum-titel${entwurf ? " entwurf" : ""}">${esc(p.title)}${entwurf ? '<span class="nur-vorlesen"> (Entwurf)</span>' : ""}${p.is_public ? ` <span class="pub" title="für alle Angemeldeten freigegeben">${GLOBUS}<span class="nur-vorlesen"> (für alle Angemeldeten freigegeben)</span></span>` : ""}${ueber ? ` <span class="pub geerbt" title="über „${esc(ueber.title)}“ für alle Angemeldeten freigegeben">${GLOBUS}<span class="nur-vorlesen"> (über „${esc(ueber.title)}“ freigegeben)</span></span>` : ""}${p.favorite ? ' <span class="fav" title="auf der Merkliste">★</span>' : ""}</span></a>
+          <a href="/stroemipedia/${esc(p.slug)}" title="${esc(p.title)}${entwurf ? " – Entwurf" : ""}" class="${state.current && state.current.id === p.id ? "active" : ""}"${state.current && state.current.id === p.id ? ' aria-current="page"' : ""}>${p.icon ? `<span class="tree-icon" aria-hidden="true">${esc(p.icon)}</span>` : ""}<span class="baum-titel${entwurf ? " entwurf" : ""}">${esc(p.title)}${entwurf ? '<span class="nur-vorlesen"> (Entwurf)</span>' : ""}${p.is_public ? ` <span class="pub" title="für alle Angemeldeten freigegeben">${GLOBUS}<span class="nur-vorlesen"> (für alle Angemeldeten freigegeben)</span></span>` : ""}${ueber ? ` <span class="pub geerbt" title="über „${esc(ueber.title)}“ für alle Angemeldeten freigegeben">${GLOBUS}<span class="nur-vorlesen"> (über „${esc(ueber.title)}“ freigegeben)</span></span>` : ""}${p.favorite ? ' <span class="fav" title="auf der Merkliste">★</span>' : ""}</span></a>
           ${p.can_create ? `<button class="row-add" type="button" title="Unterseite anlegen" aria-label="Unterseite zu ${esc(p.title)} anlegen">+</button>` : ""}
           <button class="row-menu" type="button" title="Mehr" aria-haspopup="menu" aria-label="Weitere Aktionen zu ${esc(p.title)}">⋯</button>
         </div>${sub}</li>`;
@@ -335,6 +337,9 @@
      drei Knöpfe brach die Zeile am Telefon und in der 260 px schmalen Seitenleiste des Tablets um (Auftrag „letzte offene
      Punkte“, 27.10.2026). */
   const darfImportieren = () => S.stufe("wiki") >= S.STUFE.verwaltung;
+  /* Einträge eines schwebenden Menüs in Gruppen: zwischen zwei Gruppen ein Strich mit Abstand (hr.menue-trenner wie in
+     S.menue, app.css). Eine Gruppe, in der für dieses Konto nichts steht, fällt samt ihrem Strich weg. */
+  const menueGruppen = (gruppen) => gruppen.map((g) => g.trim()).filter(Boolean).join('<hr class="menue-trenner">');
   function baumMenu(anchor) {
     const box = document.createElement("div");
     box.className = "tree-menu";
@@ -364,14 +369,15 @@
     if (!page) return;
     const box = document.createElement("div");
     box.className = "tree-menu";
-    box.innerHTML = `
+    // Der Papierkorb steht abgesetzt am Ende – wie im Menü „Mehr“ des Seitenkopfs (F7).
+    box.innerHTML = menueGruppen([`
       ${page.can_create ? '<button type="button" data-a="child">Unterseite anlegen</button>' : ""}
       <button type="button" data-a="fav">${page.favorite ? "Von der Merkliste nehmen" : "Zur Merkliste"}</button>
       ${page.can_edit ? '<button type="button" data-a="icon">Symbol ändern</button>' : ""}
       ${page.can_delete ? '<button type="button" data-a="move">Verschieben</button>' : ""}
       ${darfDuplizieren(page) ? '<button type="button" data-a="dup">Duplizieren</button>' : ""}
-      <button type="button" data-a="export">Als Markdown herunterladen</button>
-      ${page.can_delete ? '<button type="button" data-a="del" class="danger">In den Papierkorb</button>' : ""}`;
+      <button type="button" data-a="export">Als Markdown herunterladen</button>`, `
+      ${page.can_delete ? '<button type="button" data-a="del" class="danger">In den Papierkorb</button>' : ""}`]);
     // Verhalten wie jedes Menü (common.js: Esc, Pfeiltasten, daneben tippen, Fokus zurück auf „⋯“).
     const close = S.menueSchwebend(anchor, box);
     box.addEventListener("click", async (e) => {
@@ -650,7 +656,7 @@
     // "seite#abschnitt" oder "seite?x": Nur der Slug sucht die Seite, der Anker springt danach.
     const [ohneHash, hash = ""] = String(ziel || "").split("#");
     const slug = ohneHash.split("?")[0];
-    if (!leaveEditor()) return;
+    if (!leaveEditor(() => navigate(ziel, push))) return;
     if (push) history.pushState({ slug }, "", (slug ? `/stroemipedia/${slug}` : "/stroemipedia") + (hash ? `#${hash}` : ""));
     show(slug);
   }
@@ -658,10 +664,18 @@
     // Nur der Anker hat gewechselt (Klick auf „#“ neben einer Überschrift, Eintrag im
     // Inline-Inhaltsverzeichnis): Dann wird gescrollt, nicht die ganze Seite neu geholt.
     if (state.current && !state.editor && slugFromPath() === state.current.slug) { MD.scrollToHash(content); return; }
-    if (leaveEditor()) return ansichtAusAdresse();
-    // Der Nutzer bleibt im Editor – dann muss auch die Adresse wieder auf die Seite zeigen,
-    // die er bearbeitet, sonst zeigen Adresszeile und Ansicht auf Verschiedenes.
+    if (!verlassenFragt()) { leaveEditor(); return ansichtAusAdresse(); }
+    // Der Editor fragt nach (leaveEditor) – bis zur Antwort bleibt der Nutzer im Editor. Dann muss auch die Adresse
+    // wieder auf die Seite zeigen, die er bearbeitet, sonst zeigen Adresszeile und Ansicht auf Verschiedenes: erst die
+    // Adresse, dann der Dialog (er legt seinen eigenen Verlaufseintrag darüber). „Verwerfen“ geht von dort zu der
+    // Adresse, die „Zurück“ gemeint hat.
+    const gemeint = location.pathname + location.search + location.hash;
     if (state.current) history.pushState({ slug: state.current.slug }, "", `/stroemipedia/${state.current.slug}`);
+    leaveEditor(() => {
+      if (!leaveEditor()) return;
+      if (location.pathname + location.search + location.hash !== gemeint) history.pushState(null, "", gemeint);
+      ansichtAusAdresse();
+    });
   });
 
   /* --- Anwesenheit und Schreibrecht --------------------------------------------------------- */
@@ -1103,7 +1117,7 @@
   // sonst etwas verloren ginge). Derselbe Begriff noch einmal legt keinen zweiten Verlaufseintrag an.
   function sucheOeffnen(q) {
     side.classList.remove("open");
-    if (!leaveEditor()) return;
+    if (!leaveEditor(() => sucheOeffnen(q))) return;
     if (sucheAusAdresse() === q) history.replaceState({ suche: q }, "", suchAdresse(q));
     else history.pushState({ suche: q }, "", suchAdresse(q));
     zeigeTreffer(q);
@@ -1158,9 +1172,11 @@
      Adresse /stroemipedia?bilder=ohne-beschreibung, wie die Trefferseite ohne Seite, Herzschlag und rechte Spur. Je
      Seite, die das Konto bearbeiten darf, die Bilder, deren Alternativtext leer ist (und die keine Bildunterschrift
      haben) oder nur aus dem Dateinamen besteht – Vorschau, Art und der Sprung an die Stelle im Artikel („bild:n“,
-     artikelZeichnen). Welche das sind, rechnet der Server aus dem Text (/api/wiki/bilder-ohne-beschreibung);
-     eingetragen wird im Editor über „ALT“ am Bild. Auf der Übersicht steht ein Hinweis mit der Zahl, solange es welche
-     gibt (bilderHinweis) – für alle mit Stufe, gezählt nur über Seiten, die sie bearbeiten dürfen. */
+     artikelZeichnen). Welche das sind, rechnet der Server aus dem Text (/api/wiki/bilder-ohne-beschreibung).
+     Eingetragen wird gleich an der Kachel (Plan Phase 6, Zusatz 1 – vorher je Bild fünf Schritte über den Editor): Feld
+     „Beschreibung“, Häkchen „Schmuckbild – ohne Beschreibung“, „Speichern“ je Bild (bildSpeichern); im Editor geht es
+     weiter über „ALT“ am Bild. Auf der Übersicht steht ein Hinweis mit der Zahl, solange es welche gibt (bilderHinweis)
+     – für alle mit Stufe, gezählt nur über Seiten, die sie bearbeiten dürfen. */
   const BILDERLISTE = "/stroemipedia?bilder=ohne-beschreibung";
   const bilderlisteInAdresse = () => !slugFromPath() && new URLSearchParams(location.search).get("bilder") === "ohne-beschreibung";
   const bilderZahl = (bilder, seiten) => `${S.plural(bilder, "Bild", "Bilder")} auf ${S.plural(seiten, "Seite", "Seiten")}`;
@@ -1221,18 +1237,71 @@
     }
     zahl.textContent = bilderZahl(d.bilder, seiten.length);
     const art = (b) => (b.art === "dateiname" ? `nur der Dateiname: „${esc(b.alt)}“` : "ohne Beschreibung");
-    inhalt.innerHTML = `<p class="help">Öffne das Bild in seiner Seite, wechsle auf „Bearbeiten“, wähle das Bild aus und trag unter „ALT“ ein, was
-      es zeigt – oder kennzeichne es dort als Schmuckbild. Ein Bild mit Bildunterschrift steht hier nicht.</p>
+    // Ein Kennzeichen je Aufruf der Liste: Mehrere Bilder derselben Seite teilen sich eine Fassung im Verlauf.
+    const sitzung = bearbeitungsKennzeichen();
+    const kachel = (p, b) => {
+      const id = `bb-${p.id}-${b.nr}`;
+      return `<li data-nr="${b.nr}">
+        <a href="/stroemipedia/${esc(p.slug)}#bild:${b.nr}"><img src="${esc(b.url)}" alt="" loading="lazy"><span><span class="nur-vorlesen">Bild ${b.nr}, </span>${art(b)}</span></a>
+        <form class="bild-eintrag" novalidate>
+          <label for="${id}">Beschreibung<span class="nur-vorlesen"> für Bild ${b.nr}</span></label>
+          <input type="text" id="${id}" autocomplete="off" maxlength="500">
+          <label class="inline"><input type="checkbox"> Schmuckbild – ohne Beschreibung</label>
+          <button class="btn secondary small" type="submit">Speichern<span class="nur-vorlesen">: Bild ${b.nr}</span></button>
+        </form></li>`;
+    };
+    inhalt.innerHTML = `<p class="help">Trag ein, was das Bild zeigt – ein Satz genügt –, oder kennzeichne es als Schmuckbild, wenn es nichts zeigt,
+      was der Text nicht sagt. „Speichern“ schreibt die Beschreibung in die Seite; das Bild selbst führt an seine Stelle im Artikel. Ein Bild mit
+      Bildunterschrift steht hier nicht.</p>
       ${seiten.map((p) => {
         const k = state.byId.get(p.id);
         const weg = k ? ancestors(k).map((a) => a.title) : [];
-        return `<section class="bilder-seite" aria-labelledby="bs-${p.id}">
+        return `<section class="bilder-seite" data-seite="${p.id}" aria-labelledby="bs-${p.id}">
           <h2 id="bs-${p.id}"><a href="/stroemipedia/${esc(p.slug)}">${esc(k ? anzeigeTitel(k) : p.title)}</a> <span class="badge grey">${p.bilder.length}</span></h2>
           ${weg.length ? `<div class="treffer-pfad"><span class="nur-vorlesen">Liegt unter </span>${weg.map(esc).join(" / ")}</div>` : ""}
-          <ul class="bilderliste">${p.bilder.map((b) => `<li><a href="/stroemipedia/${esc(p.slug)}#bild:${b.nr}">
-            <img src="${esc(b.url)}" alt="" loading="lazy"><span><span class="nur-vorlesen">Bild ${b.nr}, </span>${art(b)}</span></a></li>`).join("")}</ul>
+          <ul class="bilderliste">${p.bilder.map((b) => kachel(p, b)).join("")}</ul>
         </section>`;
       }).join("")}`;
+    /* Speichern je Bild: Der Server schreibt nur, wenn die Seite noch die Fassung hat, mit der die Liste geladen wurde
+       (409 → Liste neu laden), und wenn sie gerade niemand bearbeitet (423 → Meldung mit Namen am Feld). Danach
+       verschwindet die Kachel, die Zahlen ziehen nach, und der Fokus geht auf das nächste Feld. */
+    const fassung = new Map(seiten.map((p) => [p.id, p.version]));
+    const bildSpeichern = async (form) => {
+      const li = form.closest("li"), abschnitt = form.closest(".bilder-seite");
+      const pid = +abschnitt.dataset.seite, nr = +li.dataset.nr;
+      const feld = form.querySelector("input[type=text]"), haken = form.querySelector("input[type=checkbox]");
+      const knopf = form.querySelector("button");
+      const text = feld.value.replace(/\s+/g, " ").trim();
+      if (!haken.checked && !text) return S.feldFehler(feld, "Bitte beschreib das Bild oder kennzeichne es als Schmuckbild.");
+      knopf.disabled = true;
+      try {
+        const r = await api(`/api/wiki/pages/${pid}/bildbeschreibung`, { method: "PUT",
+          body: Object.assign({ nr, base_version: fassung.get(pid), sitzung }, haken.checked ? { schmuck: true } : { text }) });
+        fassung.set(pid, r.version);
+      } catch (e) {
+        if (lauf !== state.ladeLauf) return;
+        if (e.daten && e.daten.neu_laden) { toast(e.message, true); return zeigeBilderliste(); }
+        return S.fehlschlag(knopf, e, feld);
+      }
+      if (lauf !== state.ladeLauf) return;
+      // Das nächste Feld: in derselben Seite dahinter, sonst das erste, das bleibt.
+      const felder = [...inhalt.querySelectorAll(".bild-eintrag input[type=text]")];
+      const naechstes = felder[felder.indexOf(feld) + 1] || felder.find((f) => f !== feld);
+      li.remove();
+      const rest = abschnitt.querySelectorAll(".bilderliste > li").length;
+      if (rest) abschnitt.querySelector("h2 .badge").textContent = rest;
+      else abschnitt.remove();
+      const bilder = inhalt.querySelectorAll(".bilderliste > li").length, mitBildern = inhalt.querySelectorAll(".bilder-seite").length;
+      toast(haken.checked ? "Bild als Schmuckbild gekennzeichnet" : "Bildbeschreibung gespeichert");
+      if (!bilder) return zeigeBilderliste();          // zeigt „Alle Bilder sind beschrieben“
+      zahl.textContent = bilderZahl(bilder, mitBildern);
+      if (naechstes) naechstes.focus();
+    };
+    inhalt.querySelectorAll(".bild-eintrag").forEach((form) => {
+      const feld = form.querySelector("input[type=text]"), haken = form.querySelector("input[type=checkbox]");
+      haken.onchange = () => { feld.disabled = haken.checked; if (haken.checked) S.feldOk(feld); };
+      form.onsubmit = (e) => { e.preventDefault(); bildSpeichern(form); };
+    });
     fertig();
   }
 
@@ -1266,7 +1335,8 @@
   async function neueSeite(parentId) {
     let vorlagen;
     try { vorlagen = (await api("/api/wiki/templates")).pages || []; } catch (e) { vorlagen = []; }
-    if (!vorlagen.length) { if (leaveEditor()) openEditor({ parent_id: parentId }); return; }
+    const leer = () => { if (leaveEditor(leer)) openEditor({ parent_id: parentId }); };
+    if (!vorlagen.length) return leer();
     const zeile = (wert, text, an) => `<label class="inline"><input type="radio" name="nv-wahl" value="${esc(wert)}"${an ? " checked" : ""}> ${text}</label>`;
     dialog(`<h2>Neue Seite</h2>
       <p>Leer beginnen oder den Inhalt einer Vorlage übernehmen. Die neue Seite hängt danach nicht an der Vorlage.</p>
@@ -1289,9 +1359,12 @@
               inhalt = (v.content || "").replace(/^\s*#[ \t]+[^\n]*\n*/, "");
             } catch (e) { los.disabled = false; return S.fehlschlag(los, e); }
           }
-          if (!leaveEditor()) { los.disabled = false; return; }
-          dlg.close();
-          openEditor({ parent_id: parentId, content: inhalt });
+          const weiter = () => {
+            if (!leaveEditor(weiter)) { los.disabled = false; return; }
+            dlg.close();
+            openEditor({ parent_id: parentId, content: inhalt });
+          };
+          weiter();
         };
       });
   }
@@ -1605,8 +1678,7 @@
   function artikelZeichnen(p) {
     const art = $("#article");
     art.innerHTML = renderBody(p);
-    const first = art.firstElementChild;
-    if (first && first.tagName === "H1" && first.textContent.trim().toLowerCase() === p.title.trim().toLowerCase()) first.remove();
+    MD.titelzeileHeraus(art, p.title);       // die Titelzeile heraus, jede weitere „Überschrift 1“ als h2 (A13)
     wireLinks(art);
     renderRail(MD.buildToc(art));
     MD.enhance(art, { children: children(p.id), titel: anzeigeTitel });
@@ -1646,9 +1718,8 @@
       if (!k) return;
       const div = document.createElement("div");
       div.innerHTML = MD.render(s.ueberschriften.join("\n\n"));
-      // wie artikelZeichnen: eine erste Überschrift gleich dem Titel ist der Seitentitel, kein Abschnitt
-      const erste = div.firstElementChild;
-      if (s.titelzeile && erste && erste.tagName === "H1" && erste.textContent.trim().toLowerCase() === k.title.trim().toLowerCase()) erste.remove();
+      // wie artikelZeichnen: die Überschrift 1 gleich dem Titel ist der Seitentitel, kein Abschnitt; jede weitere zählt als h2
+      MD.titelzeileHeraus(div, k.title);
       const items = MD.buildToc(div);
       const oben = Math.min(...items.map((i) => i.level));
       abschnitte.set(s.id, items.filter((i) => i.level === oben));
@@ -1677,20 +1748,22 @@
     const teilenImMenue = (p.can_share || p.can_publish) && !(teilenKnopf && teilenKnopf.offsetWidth);
     const box = document.createElement("div");
     box.className = "tree-menu";
-    box.innerHTML = `
+    // In Gruppen (Neubewertung vom 07.12.2026, F7 – vorher bis zu 13 gleiche Einträge untereinander): was aus der Leiste
+    // hierher ausweicht · verfolgen · ausgeben · die Seite selbst · abgesetzt am Ende der Papierkorb.
+    box.innerHTML = menueGruppen([`
       ${teilenImMenue ? '<button type="button" data-a="share">Teilen</button>' : ""}
-      ${tocMenueEintrag()}
+      ${tocMenueEintrag()}`, `
       <button type="button" data-a="history">Verlauf</button>
       <button type="button" data-a="fav">${p.favorite ? "Von der Merkliste nehmen" : "Zur Merkliste"}</button>
-      <button type="button" data-a="watch">${p.watch ? "Nicht mehr beobachten" : "Bei Änderungen benachrichtigen"}</button>
+      <button type="button" data-a="watch">${p.watch ? "Nicht mehr beobachten" : "Bei Änderungen benachrichtigen"}</button>`, `
       <button type="button" data-a="export">Als Markdown herunterladen</button>
       <button type="button" data-a="exportzip">Abschnitt als ZIP herunterladen</button>
-      <button type="button" data-a="print">Drucken / als PDF sichern</button>
+      <button type="button" data-a="print">Drucken / als PDF sichern</button>`, `
       ${p.can_edit ? `<button type="button" data-a="icon">Symbol ändern</button>` : ""}
       ${p.can_edit ? `<button type="button" data-a="template">${p.is_template ? "Nicht mehr als Vorlage" : "Als Vorlage anbieten"}</button>` : ""}
       ${p.can_delete && state.byId.has(p.id) ? '<button type="button" data-a="move">Verschieben</button>' : ""}
-      ${p.can_duplicate ? '<button type="button" data-a="dup">Duplizieren</button>' : ""}
-      ${p.can_delete ? '<button type="button" data-a="del" class="danger">In den Papierkorb</button>' : ""}`;
+      ${p.can_duplicate ? '<button type="button" data-a="dup">Duplizieren</button>' : ""}`, `
+      ${p.can_delete ? '<button type="button" data-a="del" class="danger">In den Papierkorb</button>' : ""}`]);
     // Verhalten wie jedes Menü (common.js: Esc, Pfeiltasten, daneben tippen, Fokus zurück auf „⋯“).
     const close = S.menueSchwebend(anchor, box);
     box.addEventListener("click", async (e) => {
@@ -2681,6 +2754,23 @@
     document.body.appendChild(bubble);
     const pm = () => root.querySelector(".toastui-editor-ww-container .ProseMirror");
     const hideBubble = () => bubble.classList.add("hidden");
+    /* „Überschrift 1“ ist der Seitentitel – die Leseansicht zeigt ihn als einzige h1 über dem Artikel (Audit A13; Plan
+       Phase 6, Zusatz 2). „Umwandeln in …“ und das „/“-Menü bieten sie deshalb nur in der Titelzeile an, dem ersten
+       Block des Texts (etwa, wenn er zu gewöhnlichem Text geworden ist); darunter beginnt die Gliederung bei
+       „Überschrift 2“. Eine vorhandene zweite „Überschrift 1“ bleibt im Text, die Leseansicht gibt sie als h2 aus. */
+    const inTitelzeile = () => {
+      try {
+        const wahl = ed.getCurrentModeEditor().view.state.selection;
+        return ed.isWysiwygMode() && wahl.$from.index(0) === 0 && wahl.$to.index(0) === 0;
+      } catch (e) { return false; }
+    };
+    const h1Wahl = bubble.querySelector('.ed-style option[value="h1"]');
+    const h1Anbieten = () => {
+      if (inTitelzeile()) { if (!h1Wahl.isConnected) bubble.querySelector('.ed-style option[value="h2"]').before(h1Wahl); }
+      else h1Wahl.remove();
+    };
+    // Beim Erscheinen der Leiste (onSelection) und noch einmal, bevor die Auswahl aufgeht – dann steht die Markierung sicher.
+    ["pointerdown", "focus"].forEach((art) => bubble.querySelector(".ed-style").addEventListener(art, h1Anbieten));
     bubble.addEventListener("mousedown", (e) => { if (e.target.tagName !== "SELECT") e.preventDefault(); });
     bubble.querySelectorAll("[data-cmd]").forEach((b) => b.onclick = () => { ed.exec(b.dataset.cmd); state.dirty = true; });
     bubble.querySelector(".ed-style").onchange = (e) => {
@@ -2909,6 +2999,7 @@
       const r = sel.getRangeAt(0).getBoundingClientRect();
       if (!r.width && !r.height) return hideBubble();
       hideCtx();                                   // sobald Text markiert ist, weicht das Blockmenü
+      h1Anbieten();
       bubble.classList.remove("hidden");
       markActive();
       const w = bubble.offsetWidth;
@@ -2940,9 +3031,9 @@
     /* "/"-Menü */
     const items = [
       { t: "Text", d: "Normaler Absatz", run: () => ed.exec("heading", { level: 0 }) },
-      { t: "Überschrift 1", d: "Große Abschnittsüberschrift", run: () => ed.exec("heading", { level: 1 }) },
-      { t: "Überschrift 2", d: "Mittlere Überschrift", run: () => ed.exec("heading", { level: 2 }) },
-      { t: "Überschrift 3", d: "Kleine Überschrift", run: () => ed.exec("heading", { level: 3 }) },
+      { t: "Überschrift 1", d: "Seitentitel – nur in der ersten Zeile", nurTitel: true, run: () => ed.exec("heading", { level: 1 }) },
+      { t: "Überschrift 2", d: "Große Abschnittsüberschrift", run: () => ed.exec("heading", { level: 2 }) },
+      { t: "Überschrift 3", d: "Mittlere Überschrift", run: () => ed.exec("heading", { level: 3 }) },
       { t: "Überschrift 4", d: "Kleine Zwischenüberschrift", k: "h4", run: () => ed.exec("heading", { level: 4 }) },
       { t: "Überschrift 5", d: "Kleinste Überschrift", k: "h5", run: () => ed.exec("heading", { level: 5 }) },
       { t: "Aufzählung", d: "Einfache Liste", run: () => alsListe("bulletList") },
@@ -3012,8 +3103,9 @@
     const closeSlash = () => { slash = null; menu.classList.add("hidden"); };
     const renderSlash = () => {
       const q = slash.query.toLowerCase();
-      const list = items.filter((it) => !q || it.t.toLowerCase().includes(q) || it.d.toLowerCase().includes(q)
-        || (it.k || "").includes(q));
+      const titel = inTitelzeile();
+      const list = items.filter((it) => (!it.nurTitel || titel) && (!q || it.t.toLowerCase().includes(q) || it.d.toLowerCase().includes(q)
+        || (it.k || "").includes(q)));
       if (!list.length) return closeSlash();
       slash.list = list; slash.index = Math.min(slash.index || 0, list.length - 1);
       menu.innerHTML = `<div class="ed-slash-title">Einfügen${q ? ` – „${esc(slash.query)}“` : ""}</div>` +
@@ -3064,6 +3156,16 @@
       const el = pm(); if (el) el.focus();
     };
     root.addEventListener("keydown", (e) => {
+      /* Esc führt aus dem Text hinaus (Plan Phase 6, B1): Tab rückt in Listen ein und springt in Tabellen zur nächsten
+         Zelle, außerhalb davon schluckt der Editor ihn – mit der Tastatur kam man aus der Schreibfläche nicht mehr heraus
+         (WCAG 2.1.2). Steht noch ein Menü am Text (Formatleiste, Blockmenü), schließt Esc erst das, das nächste Esc
+         setzt den Fokus auf „Lesen“ (neue Seite: „Anlegen“); von dort geht es mit Tab weiter. Wo das steht: Menü „Mehr“
+         („Text verlassen – Esc“), als Beschreibung der Schreibfläche für Vorleseprogramme und in docs/Editor. */
+      if (e.key === "Escape" && !slash && !e.isComposing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+        if (!bubble.classList.contains("hidden") || !ctx.classList.contains("hidden")) { hideBubble(); return; }   // das Blockmenü schließt onEscape
+        if (state.editorHinaus) { e.preventDefault(); state.editorHinaus(); }
+        return;
+      }
       if (!ed.isWysiwygMode()) return;
       if (slash) {
         if (e.key === "Escape") { e.preventDefault(); return closeSlash(); }
@@ -4966,7 +5068,16 @@
     pickFile(".html", cb);
   }
 
-  function leaveEditor() {
+  /* Den Editor verlassen – true, wenn es weitergehen darf. Wo sonst etwas verloren ginge, fragt ein Dialog (S.confirm,
+     Plan Phase 6, F11 – vorher window.confirm des Browsers): Dann kommt false zurück, und erst „Verwerfen“ bzw.
+     „Verlassen“ ruft weiter() – den Schritt, der den Editor verlassen wollte, noch einmal. */
+  let verlassenBestaetigt = false;
+  // Ginge beim Verlassen etwas verloren, das der Abschluss nicht mehr speichern kann?
+  const verlassenVerliert = () => !!(state.editor && state.dirty && (state.editorNeu || state.editorKonflikt || state.editorVerweigert)
+    && !state.speichert);
+  const verlassenFragt = () => !verlassenBestaetigt && (verlassenVerliert()
+    || !!(state.editor && !state.editorAbschluss && state.dirty && !state.speichert));
+  function leaveEditor(weiter) {
     /* Der Editor schreibt selbstständig. Wer ihn über einen anderen Weg verlässt (Seitenbaum,
        ein Link im Text), soll deshalb nicht gefragt werden – der letzte Stand geht noch los,
        bevor der Editor abgeräumt wird. Die Anwendung wechselt die Seite ohne Neuladen, die
@@ -4974,18 +5085,25 @@
     // Zwei Fälle, in denen der Abschluss NICHT speichern kann, und die deshalb fragen müssen:
     // die neue Seite, die noch nirgends steht, und der Konflikt, nach dem nichts mehr
     // angenommen wird. Früher lief beides stumm in den Abschluss – und der Text war weg.
-    if (state.editor && state.dirty && (state.editorNeu || state.editorKonflikt || state.editorVerweigert) && !state.speichert) {
+    const verloren = verlassenVerliert();
+    if (verlassenFragt()) {
       const frage = state.editorNeu
-        ? "Die neue Seite ist noch nicht angelegt. Eingaben verwerfen?"
+        ? ["Neue Seite verwerfen?", "Die Seite ist noch nicht angelegt – deine Eingaben gehen verloren.", "Verwerfen"]
         : state.editorVerweigert
-          ? "Die letzten Änderungen wurden nicht gespeichert – du darfst diese Seite nicht mehr bearbeiten. "
-            + "Trotzdem verlassen? Kopiere den Text vorher, wenn du ihn noch brauchst."
-          : "Die letzten Änderungen wurden nicht gespeichert (die Seite wurde inzwischen von jemand "
-            + "anderem geändert). Trotzdem verlassen? Ein Entwurf bleibt in diesem Browser.";
-      if (!window.confirm(frage)) return false;
-    } else if (state.editor && state.editorAbschluss && state.dirty) { try { state.editorAbschluss(); } catch (e) { /* egal */ } }
-    else if (state.editor && state.dirty && !state.speichert
-             && !window.confirm("Ungespeicherte Änderungen verwerfen?")) return false;
+          ? ["Seite ohne die letzten Änderungen verlassen?", "Die letzten Änderungen wurden nicht gespeichert – du darfst diese Seite "
+            + "nicht mehr bearbeiten. Kopiere den Text vorher, wenn du ihn noch brauchst.", "Verlassen"]
+          : state.editorKonflikt
+            ? ["Seite ohne die letzten Änderungen verlassen?", "Die letzten Änderungen wurden nicht gespeichert (die Seite wurde "
+              + "inzwischen von jemand anderem geändert). Ein Entwurf bleibt in diesem Browser.", "Verlassen"]
+            : ["Ungespeicherte Änderungen verwerfen?", "", "Verwerfen"];
+      S.confirm(frage[1], frage[2], "Weiter bearbeiten", { titel: frage[0] }).then((ja) => {
+        if (!ja || !weiter) return;
+        verlassenBestaetigt = true;
+        try { weiter(); } finally { verlassenBestaetigt = false; }
+      });
+      return false;
+    }
+    if (!verloren && state.editor && state.editorAbschluss && state.dirty) { try { state.editorAbschluss(); } catch (e) { /* egal */ } }
     // Was auch immer gerade noch unterwegs ist: der letzte Stand liegt als Entwurf im Browser.
     if (state.editor && state.saveDraft) { try { state.saveDraft(); } catch (e) { /* egal */ } }
     destroyEditor();
@@ -5126,6 +5244,11 @@
        einer neuen Seite nichts mehr nach. */
     if (isNew) { state.comments = []; commentsEl.innerHTML = ""; }
     const crumbs = isNew ? [] : ancestors(p);
+    /* Wer per Tastatur auf „Bearbeiten“ ging, stand danach auf body: Der Kopf wird neu gezeichnet, der Knopf mit dem
+       Fokus verschwindet (Plan Phase 6, B15). Der Fokus geht auf den jetzt gedrückten Umschalter – von dort mit Tab
+       weiter zu „Lesen“, „Mehr“ und in den Text. */
+    const vomUmschalter = !!(document.activeElement && content.contains(document.activeElement)
+      && document.activeElement.closest(".mode-toggle"));
     content.innerHTML = `
       <div class="wiki-head editing-head">
         <button class="btn secondary small kopfknopf baum-knopf" id="pg-baum" type="button" title="Seiten" aria-label="Seiten" aria-controls="wiki-side" aria-expanded="${side.classList.contains("open")}">☰</button>
@@ -5143,11 +5266,13 @@
         </div>
       </div>
       <div class="wiki-editor">
+        <span class="nur-vorlesen" id="ed-tastenhinweis">Esc verlässt den Text und führt zu „${isNew ? "Anlegen" : "Lesen"}“.</span>
         <div id="editor"></div>
         <textarea id="ed-fallback" class="plain hidden"></textarea>
       </div>`;
     wireLinks(content);          // die Brotkrumen im Editorkopf bleiben Anwendungslinks
     kopfBeobachten();
+    if (vomUmschalter) { const an = content.querySelector(".mode-toggle button.on"); if (an) an.focus({ preventScroll: true }); }
     // Die erste Überschrift IST der Seitentitel – wie in Docmost. Fehlt sie, wird sie ergänzt.
     const titelZeile = (md) => {
       const m = /^[ \t]*#[ \t]+(.+?)[ \t]*#*[ \t]*$/.exec((md || "").split("\n")[0] || "");
@@ -5403,6 +5528,8 @@
          dem Merge C12 – vorher eine weiße Fläche ohne jedes Zeichen). Ein Tipp darauf legt die erste Textzeile an und setzt
          den Cursor hinein; sonst landete das Getippte am Ende des Titels. */
       const schreibflaeche = content.querySelector(".toastui-editor-ww-container .ProseMirror");
+      // Vorleseprogramme nennen den Weg hinaus, sobald der Fokus im Text steht (B1).
+      content.querySelectorAll("#editor .ProseMirror").forEach((el) => el.setAttribute("aria-describedby", "ed-tastenhinweis"));
       if (schreibflaeche) schreibflaeche.addEventListener("mousedown", (e) => {
         if (e.target !== schreibflaeche) return;
         let sicht;
@@ -5722,6 +5849,10 @@
     if (!isNew) praesenzPuls();          // sofort als Schreiber melden, nicht erst beim nächsten Takt
     editorCleanup.push(() => { state.editorAbschluss = null; });
 
+    // Esc im Text (setupInlineTools) und „Text verlassen“ im Menü „Mehr“: Fokus auf „Lesen“, bei einer neuen Seite auf „Anlegen“.
+    const editorHinaus = () => { const ziel = $("#ed-read") || $("#ed-save"); if (ziel) ziel.focus(); };
+    state.editorHinaus = editorHinaus;
+    editorCleanup.push(() => { state.editorHinaus = null; });
     // Der Umschalter oben rechts ist der kurze Weg zurück in die Ansicht.
     tocKnopfVerdrahten();
     const baum = $("#pg-baum"); if (baum) baum.onclick = () => side.classList.toggle("open");
@@ -5736,6 +5867,7 @@
         <button type="button" data-a="suchen">Suchen und ersetzen <span class="muted small">Strg+Umschalt+F</span></button>
         <button type="button" data-a="klar">Formatierung entfernen <span class="muted small">Strg+\\</span></button>
         <button type="button" data-a="kopieren">Als Markdown kopieren <span class="muted small">Strg+Umschalt+C</span></button>
+        <button type="button" data-a="hinaus">Text verlassen, weiter mit Tab <span class="muted small">Esc</span></button>
         ${tocMenueEintrag()}
         ${isNew ? "" : '<button type="button" data-a="verlauf">Verlauf</button>'}
         ${anleitungUrl("editor") ? `<a href="${esc(anleitungUrl("editor"))}" target="_blank" rel="noopener">Anleitung zum Editor</a>` : ""}`;
@@ -5747,6 +5879,7 @@
         if (b.dataset.a === "suchen" && state.editorSuchen) state.editorSuchen();
         else if (b.dataset.a === "klar" && state.editorKlartext) state.editorKlartext();
         else if (b.dataset.a === "kopieren" && state.editorCopyMd) state.editorCopyMd();
+        else if (b.dataset.a === "hinaus") editorHinaus();
         else if (b.dataset.a === "toc") tocAusMenue();
         else if (b.dataset.a === "verlauf") showHistory(p);
       });
@@ -5754,9 +5887,17 @@
     const leseKnopf = $("#ed-read");
     if (leseKnopf) leseKnopf.onclick = async () => {
       if (isNew && state.dirty) return $("#ed-save").click();
+      // Wie beim Weg in den Editor (B15): Wer mit der Tastatur umschaltet, steht danach auf dem gedrückten Umschalter.
+      const vomUmschalter = document.activeElement === leseKnopf;
       await abschliessen();
       modusScrollMerken();
-      if (leaveEditor()) show(p.slug);
+      const lesen = async () => {
+        if (!leaveEditor(lesen)) return;
+        await show(p.slug);
+        const an = content.querySelector(".mode-toggle button.on");
+        if (vomUmschalter && an && document.activeElement === document.body) an.focus({ preventScroll: true });
+      };
+      lesen();
     };
     /* "Verwerfen" gibt es nur bei einer neuen Seite: die steht noch nirgends und wird
        ausdrücklich angelegt. Eine vorhandene Seite schreibt der Editor von allein – dort

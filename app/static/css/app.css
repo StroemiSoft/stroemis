@@ -44,6 +44,9 @@
      Schubladen und Sprungziele rechnen damit. Bei wenig Höhe oder offener Tastatur klebt sie nicht (Gerätetest Q1, unten
      bei der Kopfzeile), dann ist --topbar 0; was die Leiste selbst misst, rechnet mit --kopf-hoehe. */
   --kopf-hoehe: 52px;
+  /* Höhe des Seitenfußes mit einer Zeile (12 + 12 px Polster, 1 px Linie, eine Zeile in --fs-klein; am Finger 44 px hohe
+     Links mit 2 px Polster) – damit rechnet main.page (C13). */
+  --fuss-hoehe: 45px;
   /* Ränder, die Kerbe, Kamera und Wischleiste freihalten (viewport-fit=cover); am Rechner null. Feste und klebende
      Leisten (Schublade, Sammel- und Abschlussleiste, Lightbox) rechnen sie zu ihrem Innenabstand. */
   --sicher-oben: env(safe-area-inset-top, 0px);
@@ -190,7 +193,9 @@ h3.abgesetzt { margin-top: 18px; }
   color: var(--weiss); text-decoration: none; font-weight: 600;
   border-bottom: 4px solid transparent;
 }
-@media (hover: hover) and (pointer: fine) { .nav a:hover { background: rgba(255,255,255,.12); color: var(--weiss); } }
+/* Überfahren und geöffnet dunkler statt heller (Neubewertung 07.12.2026, C11/B8): Weiß auf dem aufgehellten Rot kam nur
+   auf 4,3–4,5 : 1, auf --rot-dunkel sind es 7,4 : 1. Gilt für Links, Knöpfe („Mehr“, Profil) und den Finger (:active). */
+@media (hover: hover) and (pointer: fine) { .nav a:hover { background: var(--rot-dunkel); color: var(--weiss); } }
 .nav a.active { border-bottom-color: var(--gelb); }
 /* 85 % Weiß auf Rot ergab nur 3,8:1 – der eigene Name stand blasser da als jede Schaltfläche; auch 95 % blieben mit
    4,48 : 1 knapp darunter, jetzt volles Weiß (4,9 : 1; Audit B5). */
@@ -202,7 +207,7 @@ h3.abgesetzt { margin-top: 18px; }
   background: none; border: 0; color: var(--weiss); font: inherit; font-weight: 600;
   padding: 0 12px; cursor: pointer;
 }
-@media (hover: hover) and (pointer: fine) { .nav button:hover { background: rgba(255,255,255,.12); } }
+@media (hover: hover) and (pointer: fine) { .nav button:hover { background: var(--rot-dunkel); } }
 /* Tablet hochkant, Faltgeräte und Telefone quer (641–900 px): Der Zusatz neben der Wortmarke
    und der eigene Name weichen – sonst schob die Navigation die Wortmarke an und „Abmelden“ lag
    hinter dem rechten Rand. „Profil“ bleibt als Weg zum eigenen Konto stehen. */
@@ -248,7 +253,7 @@ h3.abgesetzt { margin-top: 18px; }
 .nav .nav-profil-knopf.active { border-bottom-color: var(--gelb); }
 .nav-mehr-knopf::after, .nav-profil-knopf::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 7px;
   border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
-.nav-mehr-knopf[aria-expanded="true"], .nav-profil-knopf[aria-expanded="true"] { background: rgba(255,255,255,.16); }
+.nav-mehr-knopf[aria-expanded="true"], .nav-profil-knopf[aria-expanded="true"] { background: var(--rot-dunkel); }
 .nav-mehr-knopf[aria-expanded="true"]::after, .nav-profil-knopf[aria-expanded="true"]::after { transform: translateY(1px) rotate(-135deg); }
 .nav-mehr-liste, .nav-profil-liste { position: absolute; top: 100%; right: max(6px, var(--sicher-rechts)); z-index: 2;
   min-width: 200px; max-width: calc(100vw - 12px); max-height: calc(100dvh - var(--kopf-hoehe) - 12px); overflow-y: auto;
@@ -274,7 +279,7 @@ h3.abgesetzt { margin-top: 18px; }
   .nav .nav-profil-liste a.active { border-bottom-color: var(--gelb); color: var(--weiss); }
   .bauchbinde .nav-profil-liste :focus-visible { outline-color: var(--weiss); outline-offset: 2px; }
   @media (hover: hover) and (pointer: fine) {
-    .nav .nav-profil-liste :is(a, button):hover { background: rgba(255,255,255,.12); color: var(--weiss); }
+    .nav .nav-profil-liste :is(a, button):hover { background: var(--rot-dunkel); color: var(--weiss); }
   }
 }
 /* Wenig Höhe (Gerätetest 01.11.2026, Q1): Telefon und Tablet quer, ein niedriges Fenster oder eine offene Bildschirm-
@@ -332,7 +337,7 @@ html.tastatur .bauchbinde { position: relative; z-index: 1080; }
   .btn:active:not(:disabled, [aria-disabled="true"]) { background: var(--rot-dunkel); border-color: var(--rot-dunkel); color: var(--weiss); }
   .btn.secondary:active:not(:disabled, [aria-disabled="true"]) { background: var(--grau-hell); border-color: var(--anthrazit); color: var(--anthrazit); }
   .btn.danger:active:not(:disabled, [aria-disabled="true"]) { background: var(--rot-hell); border-color: var(--rot); color: var(--rot-auf-flaeche); }
-  .nav a:active, .nav button:active { background: rgba(255,255,255,.12); }
+  .nav a:active, .nav button:active { background: var(--rot-dunkel); }
   .nav :is(.nav-mehr-liste, .nav-profil-liste) :is(a, button):active,
   :is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste, .menue-schwebend, .tree-menu) > :is(a, button):active,
   .chip:active, .album-list li:not(.leerzustand):active { background: var(--grau-hell); }
@@ -344,6 +349,17 @@ html.tastatur .bauchbinde { position: relative; z-index: 1080; }
 
 label { display: block; font-weight: 600; font-size: var(--fs-mittel); margin: 12px 0 4px; }
 label.inline { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; margin: 6px 0; }
+/* Mausziele mindestens 24 px hoch bzw. 24 px auseinander (WCAG 2.5.8; Neubewertung 07.12.2026, B10): Kästchenzeilen und
+   Klappzeilen in Dialogen (vorher 21 px), „Standort verwenden“ in der Albenliste und der Link am Ende einer Info (18 px,
+   Polster ohne Einfluss auf die Zeile), Telefon und E-Mail im Album sowie die Adressen im Fuß, wenn sie untereinander
+   stehen (17 px im 19-px-Raster – mehr Zeilenabstand). Am Finger gelten die 44-px-Regeln weiter unten. */
+@media not (pointer: coarse) {
+  label.inline, dialog details > summary { min-height: 24px; }
+  .alben-sortierung .lnk { padding-top: 4px; padding-bottom: 4px; margin-top: -4px; margin-bottom: -4px; }
+  .info-text a { padding: 3px 0; }
+  .panel .contact { row-gap: 7px; }
+  .seitenfuss { row-gap: 6px; }
+}
 input[type=text], input[type=email], input[type=password], input[type=number], input[type=search],
 input[type=tel], input[type=datetime-local], input[type=date], select, textarea {
   width: 100%; font: inherit; line-height: 1.2; color: var(--anthrazit);
@@ -636,6 +652,14 @@ html.tastatur dialog[open] .dlg-body { max-height: calc(var(--vv-h, 100dvh) - 22
 /* Seiten mit normalem Inhalt */
 .page { max-width: 860px; margin: 0 auto; padding: 28px 20px 60px;
   padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
+/* Der Seitenfuß steht von Anfang an am unteren Fensterrand (Neubewertung 07.12.2026, C13/B14): Auf Seiten, die ihren
+   Inhalt erst per Skript zeichnen (Start, Riegenkarten, Leitstelle), stand er zuerst direkt unter der leeren Hülle und
+   sprang weg, sobald die Liste da war (CLS bis 0,084 bei 1280 und 1920 px). Die Seite ist jetzt mindestens so hoch wie
+   das Fenster ohne Kopfleiste und Fuß (--fuss-hoehe: eine Zeile – ab 1024 px passen beide Adressen nebeneinander;
+   schmaler brechen sie um, dort sprang nichts). */
+@media (min-width: 1024px) {
+  main.page { min-height: calc(100vh - var(--kopf-hoehe) - var(--fuss-hoehe)); min-height: calc(100dvh - var(--kopf-hoehe) - var(--fuss-hoehe)); }
+}
 .page.narrow { max-width: 520px; }
 /* Die Nutzerverwaltung hat zehn Spalten, vier davon mit Auswahlfeldern von je rund 90 px: In
    860 px passen sie nicht nebeneinander. Die Einstellungen darunter bleiben bei der gewohnten
@@ -724,8 +748,14 @@ html.tastatur dialog[open] .dlg-body { max-height: calc(var(--vv-h, 100dvh) - 22
 .chip.active.seil { background: var(--co-flieder-fl); border-color: var(--co-flieder-ka); box-shadow: inset 0 0 0 1px var(--co-flieder-ka), var(--schatten-karte); }
 .chip.active.wasser { background: var(--co-info-fl); border-color: var(--co-info-ka); box-shadow: inset 0 0 0 1px var(--co-info-ka), var(--schatten-karte); }
 .chip.active.sonstiges { background: var(--co-note-fl); border-color: var(--co-note-ka); box-shadow: inset 0 0 0 1px var(--co-note-ka), var(--schatten-karte); }
-/* Die Filter als Gruppe (index.html): am Rechner in der Zeile wie bisher, am Telefon eine Wischzeile (unten). */
+/* Die Filter als Gruppe (index.html): am Rechner in der Zeile wie bisher, am Telefon und neben der offenen Leiste eine
+   Wischzeile (unten). Rollt sie, blendet ihr Rand aus (map.js filterRand setzt die Klassen – in jeder Breite). */
 .karten-filter { display: flex; gap: 6px; }
+.karten-filter.rollt-rechts { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
+.karten-filter.rollt-links { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
+.karten-filter.rollt-links.rollt-rechts {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 /* Zahl der Alben, die der Filter zeigt (map.js, chipZahlen; Plan Phase 2, F11): leiser als der Name. */
 .chip-zahl { font-weight: 400; font-variant-numeric: tabular-nums; }
 
@@ -819,10 +849,14 @@ html.tastatur dialog[open] .dlg-body { max-height: calc(var(--vv-h, 100dvh) - 22
   position: absolute; top: 0; right: 0; bottom: 0; width: var(--panel-w); max-width: 100%;
   background: var(--weiss); z-index: 1000; box-shadow: var(--schatten-leiste);
   border-radius: var(--radius-gross) 0 0 var(--radius-gross);
-  transform: translateX(105%); transition: transform .2s ease-out;
+  transform: translateX(105%); transition: transform .2s ease-out, visibility 0s .2s;
   display: flex; flex-direction: column;
+  /* Zugeklappt unsichtbar, nicht nur aus dem Bild geschoben (B2; wie der Seitenbaum der Strömipedia als Schublade) –
+     dazu inert und aria-hidden aus map.js. Beim Schließen bleibt sie sichtbar, bis sie hinausgefahren ist (Verzögerung);
+     beim Öffnen ist sie sofort da – map.js setzt gleich danach den Fokus auf ihre Überschrift. */
+  visibility: hidden;
 }
-.panel.open { transform: translateX(0); }
+.panel.open { transform: translateX(0); visibility: visible; transition: transform .2s ease-out; }
 /* Die Kartenknöpfe (Zoom, Ebenen, Standort) und die Rechtehinweise stehen rechts unten – also
    dort, wo die Seitenleiste aufgeht. Ist sie offen, rücken sie neben sie statt darunter zu
    verschwinden. Auf schmalen Fenstern nimmt die Leiste die ganze Breite ein; dort bleibt es
@@ -877,6 +911,16 @@ html.tastatur dialog[open] .dlg-body { max-height: calc(var(--vv-h, 100dvh) - 22
 /* Offene Leiste am Rechner: Die Werkzeuge brechen links von ihr um, statt unter ihr zu verschwinden. */
 @media (min-width: 641px) {
   .map-shell:has(.panel.open) .map-tools { max-width: calc(100% - var(--panel-w) - 24px); }
+  /* Wenig Platz neben der Leiste (Fold offen, Tablet hochkant; Neubewertung 07.12.2026, F8): Bei 673 px bleiben 309 px –
+     die vier Filter teilten sie sich, ihre Beschriftung brach in drei Zeilen (85 statt 44 px hoch), und „Alben“ ragte
+     17 px unter die Leiste. Jetzt behält jeder Filter seine Breite in einer Zeile, die seitlich rollt, sobald sie
+     nicht passt (wie am Telefon; Polster für den Schatten der Chips), und das Suchfeld gibt nach, statt „Alben“ unter
+     die Leiste zu schieben. Passt alles (Rechner), ändert sich nichts. */
+  .map-shell:has(.panel.open) .karten-suche { min-width: 0; }
+  .map-shell:has(.panel.open) .map-tools .chip { flex: none; white-space: nowrap; }
+  .map-shell:has(.panel.open) .karten-filter { min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+    padding: 0 4px 6px; margin: 0 -4px -6px; }
+  .map-shell:has(.panel.open) .karten-filter::-webkit-scrollbar { display: none; }
 }
 @media (max-width: 640px) {
   .karten-suche { flex: 1 1 100%; }
@@ -1006,6 +1050,9 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 .search-results a { font-weight: 600; text-decoration: none; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-results .snip { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .search-results .snip { color: var(--grau); font-size: var(--fs-klein); }
+/* Über dem Seitenbaum stehen die Vorschläge auf der grauen Seitenleiste: Hausrot käme dort nur auf 4,4 : 1 – wie überall
+   auf --grau-hell im dunklen Rot (Neubewertung vom 07.12.2026, C5). In der Suchzeile unter 1024 px liegen sie auf Weiß. */
+.wiki-side .search-results a { color: var(--rot-auf-flaeche); }
 /* Trefferseite der Suche im Inhalt (markdown.js trefferseite; Befund F1 der Critique vom 04.12.2026): „Alle Treffer
    zeigen“ schließt die Vorschläge ab – ohne Fettschrift, es ist kein Artikel. Auf der Seite je Treffer Titel, Pfad und
    Ausschnitt, die Suchwörter markiert wie Hervorhebungen im Text. Die Überschrift nimmt beim Öffnen den Fokus (zum
@@ -1024,15 +1071,23 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 .treffer-tipps { margin: 8px 0 0; padding-left: 20px; }
 /* Liste „Bilder ohne Beschreibung“ (Audit vom 07.12.2026, A17; wiki.js zeigeBilderliste): je Seite eine Überschrift mit
    Zahl und Pfad, darunter die Bilder als Kacheln – Vorschau auf hellem Grund, darunter die Art („ohne Beschreibung“,
-   „nur der Dateiname: …“). Die ganze Kachel ist der Link an die Stelle im Artikel. */
+   „nur der Dateiname: …“): Dieser Teil ist der Link an die Stelle im Artikel. Darunter trägt man die Beschreibung gleich
+   ein (Plan Phase 6, Zusatz 1): Feld, Häkchen „Schmuckbild“, „Speichern“ – die Kachel ist dafür mindestens 230 px breit. */
 .bilder-seite h2 { font-size: 1.1rem; margin: 26px 0 2px; }
 .bilder-seite h2 .badge { margin-left: 4px; vertical-align: 2px; }
-.bilderliste { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
-.bilderliste a { display: block; height: 100%; border: 1px solid var(--linie); border-radius: var(--radius); color: var(--anthrazit);
+.bilderliste { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 12px; }
+.bilderliste > li { display: flex; flex-direction: column; border: 1px solid var(--linie); border-radius: var(--radius); min-width: 0; }
+.bilderliste a { display: block; color: var(--anthrazit);
   text-decoration: none; font-size: var(--fs-klein); overflow-wrap: anywhere; }
+.bild-eintrag { display: flex; flex-direction: column; align-items: flex-start; flex: 1 1 auto; padding: 2px 8px 10px; border-top: 1px solid var(--linie); }
+.bild-eintrag > label:first-child { margin-top: 6px; }
+.bild-eintrag > input[type=text] { width: 100%; }
+.bild-eintrag > label.inline { min-height: 24px; }
+.bild-eintrag > .btn { margin-top: auto; }
+@media (pointer: coarse) { .bild-eintrag > label.inline { min-height: 44px; } }
 .bilderliste a > img { display: block; width: 100%; height: 110px; object-fit: contain; background: var(--grau-hell); }
 .bilderliste a > span { display: block; padding: 6px 8px 8px; }
-@media (hover: hover) and (pointer: fine) { .bilderliste a:hover { border-color: var(--rot); color: var(--rot-auf-flaeche); } }
+@media (hover: hover) and (pointer: fine) { .bilderliste a:hover { color: var(--rot-auf-flaeche); text-decoration: underline; } }
 /* Hinweis auf die Liste unter der Übersicht (bilderHinweis): Der Link bricht nicht mitten im Namen der Liste um. */
 #home-bilder a { white-space: nowrap; }
 /* Dialog „Bildbeschreibung“ (wiki.js beschreibungDialog): je Bild die Vorschau links, Feld und Häkchen daneben. */
@@ -1196,7 +1251,7 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 .rev-list li { padding: 6px 0; border-bottom: 1px solid var(--linie); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .wiki-menu-btn { display: none; }
 @media (max-width: 1180px) {
-  .wiki-shell, body.public .wiki-shell.public { grid-template-columns: var(--side-w) minmax(0, 1fr); }
+  .wiki-shell { grid-template-columns: var(--side-w) minmax(0, 1fr); }
   /* Bleibt die Spur im Raster (öffentliche Seite ohne Kommentare), verschwindet sie wie bisher. */
   .wiki-shell > .wiki-rail { display: none; }
   /* Die Spur steht hier unter dem Artikel (wiki.js versetzt sie in die Textspalte): Kommentare
@@ -1215,7 +1270,7 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
   /* minmax(0, 1fr) statt 1fr: Ein "1fr" wächst mit dem breitesten Kind mit. Die Kopfzeile mit
      Pfad und Knöpfen zwang die Spalte so auf 458 px, das Dokument wurde breiter als das Fenster,
      und beim Herauszoomen hörte die Bauchbinde am alten Fensterrand auf. */
-  .wiki-shell, body.public .wiki-shell.public, body.editing .wiki-shell { grid-template-columns: minmax(0, 1fr); }
+  .wiki-shell, body.editing .wiki-shell { grid-template-columns: minmax(0, 1fr); }
   /* Zugeklappt ist die Schublade auch unsichtbar (visibility, nach der Fahrt): Sie lag sonst 320 px links vom Fenster
      als „Element außerhalb“ im Dokument, Tab-Fokus landete in ihr (Geräte-Prüfung vom 22.10.2026, C1 in P4-L1).
      Bis 360 px breit (vorher 320): übliche Titel bleiben am Telefon einzeilig, daneben bleibt ein Streifen der Seite zum
@@ -1237,7 +1292,7 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
    klebt unter der Kopfleiste wie die Suchzeile der Materialablage und ersetzt den Knopf „☰ Seiten“, das „☰“ in der
    Artikel-Leiste und in der Schublade das Suchfeld über dem Baum (kein Feld doppelt). Die Treffer liegen als Liste
    darunter über dem Text und rollen in sich. Im Editor steht sie nicht – dort bleiben „☰“ in seiner Leiste und die
-   Suche in der Schublade; ab 1024 px bleibt alles wie zuvor. Seit dem 02.11.2026 auch im Lesemodus und in public.html
+   Suche in der Schublade; ab 1024 px bleibt alles wie zuvor. Seit dem 02.11.2026 auch im Lesemodus
    (wiki_lesemodus.html, public.js – Suche über /api/public) mit denselben Regeln; „☰ Seiten“ gibt es nicht mehr. */
 .wiki-suchzeile { display: none; }
 @media (max-width: 1023px) {
@@ -1431,14 +1486,15 @@ mark.cq { background: var(--markierung); padding: 0 1px; cursor: pointer; border
 /* Kontoanfragen im Adminbereich */
 .request { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--linie); border-left: 4px solid var(--gelb); margin: 8px 0; }
 
-/* Öffentliches Wiki */
-body.public .wiki-shell { grid-template-columns: 250px minmax(0, 1fr) 240px; }
 /* Lesemodus (angemeldet, ohne Stufe im Wiki): eine ruhige Zeile über dem Text, die sagt, warum nur die öffentlichen
-   Seiten da sind. Kein Kasten und kein Rot – es ist kein Fehler, nur eine Auskunft. */
+   Seiten da sind. Kein Kasten und kein Rot – es ist kein Fehler, nur eine Auskunft. Sie steht nur auf der Übersicht
+   (Neubewertung vom 07.12.2026, F23): Über jedem Artikel nahm sie am Telefon 63 px, der Titel begann erst bei 257 px –
+   dort trägt denselben Satz ein „i“ hinter dem Stand (public.js). */
 .lesemodus-hinweis {
   margin: 0 0 14px; padding: 2px 0 2px 10px; border-left: 3px solid var(--gelb);
   color: var(--grau); font-size: var(--fs-klein); line-height: 1.4;
 }
+.wiki-shell:not(.uebersicht) .lesemodus-hinweis { display: none; }
 
 /* Anmeldeseite: Slideshow aus den Spots */
 .login-side { position: relative; overflow: hidden; }
@@ -1476,7 +1532,8 @@ details.accordion > summary::before {
   transform: translateY(-70%) rotate(-45deg); transition: transform .15s;
 }
 details.accordion[open] > summary::before { transform: translateY(-70%) rotate(45deg); }
-@media (hover: hover) and (pointer: fine) { details.accordion > summary:hover { color: var(--rot); } }
+/* Auf der grauen Titelzeile das dunkle Rot (B8: --rot auf --grau-hell kommt nur auf 4,4 : 1). */
+@media (hover: hover) and (pointer: fine) { details.accordion > summary:hover { color: var(--rot-auf-flaeche); } }
 details.accordion .accordion-body { padding: 10px 12px; }
 details.accordion .accordion-body > :first-child { margin-top: 0; } details.accordion .accordion-body > :last-child { margin-bottom: 0; }
 .em-row { display: flex; align-items: center; gap: 10px; }
@@ -1820,6 +1877,10 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
   .md-lightbox-close { top: calc(8px + var(--sicher-oben)); right: calc(12px + var(--sicher-rechts)); width: 44px; height: 44px; }
 }
 .toc-list a.active { color: var(--rot); font-weight: 700; }
+/* Als Schublade (unter 1181 px, „Inhalt“) liegt das Verzeichnis auf Grau – der gerade gelesene und der überfahrene
+   Abschnitt dort im dunklen Rot (Neubewertung vom 07.12.2026, B8: 4,4 : 1). */
+.toc.wiki-inhalt .toc-list a.active { color: var(--rot-auf-flaeche); }
+@media (hover: hover) and (pointer: fine) { .toc.wiki-inhalt .toc-list a:hover { color: var(--rot-auf-flaeche); } }
 
 /* --- Druckansicht ----------------------------------------------------------------- */
 @media print {
@@ -1866,6 +1927,8 @@ main.map-shell ~ .seitenfuss { display: none; }
   .seitenfuss.im-panel { padding-top: 2px; padding-bottom: 2px; }
   .seitenfuss a { display: inline-flex; align-items: center; min-height: 44px; }
 }
+/* Am Finger ist der Fuß höher (44 px Link, 2 + 2 px Polster, 1 px Linie) – damit rechnet main.page (C13). */
+@media (pointer: coarse) { :root { --fuss-hoehe: calc(49px + var(--sicher-unten)); } }
 @media print { .seitenfuss { display: none !important; } }
 
 /* Kommentar-Reiter */
@@ -1911,6 +1974,10 @@ main.map-shell ~ .seitenfuss { display: none; }
   box-shadow: var(--schatten-menue); font-size: var(--fs-klein); font-weight: 400; line-height: 1.45; white-space: normal; text-align: left;
   text-transform: none; letter-spacing: normal; cursor: auto; }
 .info-text::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+/* Unten kein Platz (Neubewertung 07.12.2026, B17): common.js (infoZeigen) öffnet die Info über dem „i“, wenn sie unter
+   den Fensterrand ragte; passt sie auf keiner Seite ganz, rollt sie in sich (max-height aus dem Skript). */
+.info.nach-oben .info-text { top: auto; bottom: calc(100% + 6px); }
+.info.nach-oben .info-text::before { top: auto; bottom: -8px; }
 .info-text[hidden] { display: none; }
 .info-absatz { display: block; margin-top: 6px; }   /* zweiter Absatz in einer Info (in <span> kein <p>) */
 @media (pointer: coarse) {
@@ -1922,7 +1989,9 @@ main.map-shell ~ .seitenfuss { display: none; }
    details.menue: Der Knopf (summary.btn) sieht aus wie seine Nachbarn, die Liste .menue-liste liegt darüber,
    rechtsbündig unter dem Knopf (common.js rückt sie ins Bild, öffnet sie nach oben oder lässt sie in sich rollen, wenn
    unten der Platz fehlt). Schwebende Menüs am „⋯“ der Strömipedia (.menue-schwebend, früher .tree-menu) sehen aus wie
-   die Liste. Einträge: der Titel rot und fett, darunter bei Bedarf ein Satz grau (<a><strong>…</strong><span>…</span>)
+   die Liste. Einträge: der Titel in Anthrazit und halbfett wie in den Menüs der Kopfleiste („Mehr“, Profil) – eine
+   Menüfarbe, Rot bleibt der Hauptaktion (Neubewertung 07.12.2026, F10; vorher rot und fett) –, darunter bei Bedarf ein
+   Satz grau (<a><strong>…</strong><span>…</span>)
    oder nur der Titel (<button>); „Löschen“ sieht aus wie jeder Eintrag – die Rückfrage folgt. Die bisherigen Klassen
    (details.mat-menue der Materialablage, details.zeilenmenue der Leitstelle und Riegenkarten) tragen dasselbe Aussehen. */
 details:is(.menue, .mat-menue, .zeilenmenue) { position: relative; display: inline-block; }
@@ -1937,8 +2006,8 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
   border-radius: var(--radius); box-shadow: var(--schatten-menue); text-align: left; }
 :is(.menue-schwebend, .tree-menu) { position: absolute; z-index: 1400; }
 :is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste, .menue-schwebend, .tree-menu) > :is(a, button) { display: block;
-  width: 100%; padding: 10px 14px; border: 0; border-radius: 0; background: none; font: inherit; font-weight: 700;
-  color: var(--rot); text-align: left; text-decoration: none; white-space: normal; cursor: pointer; }
+  width: 100%; padding: 10px 14px; border: 0; border-radius: 0; background: none; font: inherit; font-weight: 600;
+  color: var(--anthrazit); text-align: left; text-decoration: none; white-space: normal; cursor: pointer; }
 :is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste, .menue-schwebend, .tree-menu) > :is(a, button) + :is(a, button) {
   border-top: 1px solid var(--linie); }
 /* Überfahren und Tastaturfokus: graue Fläche, der Titel im dunklen Rot (Rot auf Grau-hell käme nur auf 4,4 : 1, A5);
@@ -1956,6 +2025,11 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
 :is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste, .menue-schwebend, .tree-menu) span { display: block; margin-top: 2px;
   font-size: var(--fs-klein); font-weight: 400; color: var(--grau); line-height: 1.35; }
 :is(.menue-trenner, .mat-menue-trenner) { border: 0; border-top: 2px solid var(--linie); margin: 0; }
+/* Schwebende Menüs der Strömipedia („Mehr“ am Artikel, „⋯“ der Baumzeile) stehen in Gruppen (Neubewertung vom
+   07.12.2026, F7): Der Strich bekommt Luft – so liest man drei, vier Blöcke statt einer Liste aus elf gleichen Zeilen,
+   und „In den Papierkorb“ steht abgesetzt am Ende. 4 px: Damit passt das Menü mit allen zwölf Einträgen und vier
+   Strichen am kleinen Telefon (360 × 780, Einträge 44 px) noch unter den Knopf, ohne in sich zu rollen. */
+.menue-schwebend > .menue-trenner { margin: 4px 0; }
 @media (pointer: coarse) {
   :is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste, .menue-schwebend, .tree-menu) > :is(a, button) { min-height: 44px; }
 }
@@ -1991,8 +2065,10 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
 .tc-blau { color: var(--wasser); }
 .tc-gruen { color: var(--ok); }
 .tc-grau { color: var(--grau); }
-/* Gelb ist Hinweisfarbe: die Schrift darauf wird rot, sonst trägt die Marke keine Aussage. */
-.tc-gelb { background: var(--gelb); color: var(--rot); font-weight: 600; padding: 0 3px; }
+/* Gelb ist Hinweisfarbe: die Schrift darauf wird rot, sonst trägt die Marke keine Aussage – im dunklen Rot wie ein Link
+   darin (Plan Phase 6, Zusatz 3): Hausrot auf Gelb kommt nur auf 4,04 : 1, --rot-auf-flaeche auf 5,94 : 1. Gilt für
+   Leseansicht, Lesemodus, Editor und die Farbauswahl; der Link darin bleibt am Unterstrich zu erkennen. */
+.tc-gelb { background: var(--gelb); color: var(--rot-auf-flaeche); font-weight: 600; padding: 0 3px; }
 .wiki-content audio { display: block; width: 100%; margin: .8em 0; }
 /* HTML-Baustein: Vorgabegröße wie eine schmale Infokarte, nicht die volle Textbreite – die
    meisten eingebetteten Seiten (Erklärgrafik, kleines Werkzeug) sind selbst schmal angelegt.
@@ -2409,6 +2485,11 @@ dialog.us-dlg { width: min(640px, 96vw); }
 
 /* Im Editor ist die Autorzeile ein eingehängtes Stück DOM, kein Dokumentinhalt. */
 .toastui-editor-contents .autorzeile { user-select: none; }
+/* „Angaben zur Seite“ steht im Editor in der Autorenzeile innerhalb der Schreibfläche – dort setzt toastui-editor.css
+   jedem Knopf 28 px Höhe (.toastui-editor-defaultUI button): Der Kreis wurde 22 × 28 px, am Finger 44 × 28 px
+   (Plan Phase 6, B11/C15). Hier wieder die Maße von .rundknopf. */
+.toastui-editor-contents .autorzeile .rundknopf { height: 22px; }
+@media (pointer: coarse) { .toastui-editor-contents .autorzeile .rundknopf { height: 44px; } }
 
 /* Der Editor IST die Textspalte. Vier Klassen tief, weil das Vendor-CSS nach app.css
    geladen wird: bei gleicher Spezifität gewänne sonst dessen padding von 16px 25px. */
@@ -2978,11 +3059,6 @@ dialog.us-dlg { width: min(640px, 96vw); }
   .karten-filter { flex: 1 1 100%; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
     padding: 0 4px 6px; margin: 0 -4px -6px; }
   .karten-filter::-webkit-scrollbar { display: none; }
-  .karten-filter.rollt-rechts { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
-  .karten-filter.rollt-links { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
-  .karten-filter.rollt-links.rollt-rechts {
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
-    mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
   .map-tools #btn-new-album { position: fixed; left: calc(12px + var(--sicher-links)); bottom: calc(28px + var(--sicher-unten)); }
   html.fuehrung-leiste .map-tools #btn-new-album { bottom: calc(28px + var(--sicher-unten) + var(--fuehrung-hoehe, 0px)); }
   /* Positionieren: Banner über die volle Breite; die Zoomknöpfe weichen ihm. */
@@ -3028,7 +3104,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
    Abfrage (Safari, Desktop) überspringen den Block.
    ============================================================================ */
 @media (horizontal-viewport-segments: 2) and (min-width: 1024px) {
-  body .wiki-shell, body.public .wiki-shell.public { grid-template-columns: env(viewport-segment-right 0 0) minmax(0, 1fr); }
+  body .wiki-shell { grid-template-columns: env(viewport-segment-right 0 0) minmax(0, 1fr); }
   .wiki-side { width: auto; }
   .map-shell { --panel-w: env(viewport-segment-width 1 0); }
 }
@@ -3065,7 +3141,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
 /* Tablet quer (1024 px): Der Seitenbaum ist höchstens 260 px breit – min() gegen die am Rechner gespeicherte Breite.
    Steht hinter der 1180-px-Regel, damit es sie überstimmt; darunter ist er eine Schublade (D13, vorher 801–1024 px). */
 @media (min-width: 1024px) and (max-width: 1024px) {
-  body .wiki-shell, body.editing .wiki-shell, body.public .wiki-shell.public { grid-template-columns: min(var(--side-w), 260px) minmax(0, 1fr); }
+  body .wiki-shell, body.editing .wiki-shell { grid-template-columns: min(var(--side-w), 260px) minmax(0, 1fr); }
 }
 
 /* Dateiwahl hinter einem grauen Knopf (Wiki-Import, wie .mat-dateiwahl in der Materialablage): daneben, was gewählt ist.
@@ -3073,7 +3149,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
 .dateiwahl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 12px 0 4px; }
 .dateiwahl > label.btn { position: relative; margin: 0; font-size: inherit; }
 .dateiwahl-feld { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip: rect(0 0 0 0); }
-.dateiwahl > label:has(> .dateiwahl-feld:focus-visible) { outline: 3px solid var(--gelb); outline-offset: 2px; }
+.dateiwahl > label:has(> .dateiwahl-feld:focus-visible) { outline: 2px solid var(--anthrazit); outline-offset: 2px; box-shadow: 0 0 0 5px var(--fokus-hof); }
 .dateiwahl-name { flex: 1 1 160px; min-width: 0; font-size: var(--fs-klein); color: var(--grau); overflow-wrap: anywhere; }
 .dateiwahl-name.gewaehlt { color: var(--anthrazit); font-weight: 600; }
 @media (pointer: coarse) { .dateiwahl > label.btn { min-height: 44px; } }
@@ -3223,18 +3299,26 @@ html.tastatur .wiki-head, html.tastatur .wiki-head.editing-head { position: stat
    „Reset-Mail“ (92–94 px) ragten aus ihrer 80 px breiten Spalte 2 px über den Fensterrand – waagerechter Bildlauf
    (Geräte-Prüfung vom 22.10.2026). Die Spalte (col.col-aktionen in admin.html – bei festem Tabellenlayout zählt die
    Breite der Spalte, nicht die der Kopfzelle) bekommt die Breite der Knöpfe, „Inhalte“ rückt zusammen. */
-#users .col-aktionen { width: 9%; }                  /* vorher als style am <col>; 9 % seit nach_merge_liste Punkt 10 */
+/* Neubewertung 07.12.2026 (F31): „Bearbeiten“ und „Mehr“ stehen nebeneinander (vorher gestapelt, jede Zeile 81–118 px
+   hoch) – die Spalte ist dafür breiter, „Inhalte“ zeigt nur noch die Summe (admin.js, inhalteZelle). */
+#users .col-aktionen { width: 16%; }
 @container liste (min-width: 760px) and (max-width: 1100px) {
-  main.leitstelle #users .col-aktionen { width: 112px; }   /* bis zum Gerätetest (F1) Fensterbreite 861–1100 px */
+  main.leitstelle #users .col-aktionen { width: 176px; }
 }
+#users td.tabelle-aktionen .btn-row { flex-wrap: nowrap; }
+/* Die Aufzählung hinter der Summe: in der Tabelle nur zum Vorlesen (wie .nur-vorlesen), als Karte statt der Summe. */
+#users .u-inhalte-lang { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; }
 /* Gerätetest 01.11.2026 (F1, Teil X): Die Tabelle beginnt schon bei 760 px Inhalt (Fold innen 851, Tablet hochkant 800 px).
    Unter rund 1 100 px Inhalt wären die fünf Rechte-Spalten aber schmaler als das Auswahlfeld mit „Verwaltung“ (83 px; es
    stand dort schon vorher als „Verwa“) und die Köpfe liefen ineinander (Q2). Die Tabelle behält deshalb 1 100 px und rollt
    in ihrem Rahmen seitwärts – wie die Matrix der Riegenkarten; der Name bleibt links stehen. Die Seite selbst rollt nie
    seitwärts. Als Karten (unter 760 px Inhalt) rollt nichts. */
 @container liste (min-width: 760px) and (max-width: 1099px) {
-  /* Menüs im Rahmen öffnen nach oben, wenn unten der Rand des Rahmens kommt (common.js, menueRahmen). */
-  main.leitstelle .nutzer-rahmen { overflow-x: auto; overscroll-behavior-x: contain; }
+  /* Menüs im Rahmen öffnen nach oben, wenn unten der Rand des Rahmens kommt (common.js, menueRahmen). Der Rahmen ist
+     der Bezugskasten für die Texte, die nur vorgelesen werden (Kopfzelle „Aktionen“, Aufzählung hinter der Summe der
+     Inhalte; Phase 6): Sie stehen rechts im rollenden Teil und machten sonst die Seite selbst 66 px breiter (882 px). */
+  main.leitstelle .nutzer-rahmen { overflow-x: auto; overscroll-behavior-x: contain; position: relative; }
 }
 @container liste (min-width: 760px) {
   main.leitstelle #users { min-width: 1100px; }
@@ -3247,7 +3331,7 @@ html.tastatur .wiki-head, html.tastatur .wiki-head.editing-head { position: stat
    Lieferung nach dem Merge, Teil B (27.10.2026) – Strömipedia, Ankerplätze, Riegenkarten, Leitstelle, Anmeldung
    (nach_merge_liste Punkte 9, 10, 12, 13, 14).
    ============================================================================ */
-/* Sprunglink „Zum Inhalt“ (base.html, public.html): erster Tab-Stopp, erscheint erst mit dem Fokus über der Kopfleiste;
+/* Sprunglink „Zum Inhalt“ (base.html): erster Tab-Stopp, erscheint erst mit dem Fokus über der Kopfleiste;
    das Ziel steht direkt hinter ihr. */
 .sprunglink { position: absolute; left: 8px; top: -60px; z-index: 1300; padding: 10px 14px; background: var(--weiss);
   color: var(--anthrazit); font-weight: 700; border: 2px solid var(--anthrazit); border-radius: var(--radius);
@@ -3350,6 +3434,9 @@ main.leitstelle, main.pruef { container: liste / inline-size; }
     main.leitstelle #users td { grid-column: 1 / -1; }
     main.leitstelle #users td.recht { grid-column: auto; }
     main.leitstelle #users td[data-l]:empty { display: none; }
+    main.leitstelle #users .u-inhalte-zahl { display: none; }
+    main.leitstelle #users .u-inhalte-lang { position: static; width: auto; height: auto; margin: 0; overflow: visible;
+      clip-path: none; white-space: normal; }
   }
 }
 /* C11: Doppelbildschirm mit zwei Hälften nebeneinander (Surface Duo, Falz bei x 543–571): Leitstelle, Riegenkarten und
@@ -3382,8 +3469,10 @@ main.start { container: start / inline-size; }
    standen schmaler und mittig, die kompakten Module in einer zweiten, wieder anders zentrierten Reihe). Jedes Modul
    bekommt eine Spalte (ab 1100 px so viele, wie das Konto Module hat, höchstens 5; ab 560 px 2), so geht jede Reihe auf –
    die Mitte-Regel vom 02.11.2026 („zentriert, wenn nicht die ganze Breite genutzt wird“) braucht es nicht mehr. Bleibt in
-   der zweispaltigen Breite eins übrig, nimmt es die ganze Reihe. Erst die Kacheln mit Zahlen, dann die Module ohne
-   weitere Zahlen (.start-kompakt, F4): gleich hoch in der Reihe, aber leise – ohne dunkle Kante und ohne Zahlen. */
+   der zweispaltigen Breite eins übrig, nimmt es die ganze Reihe. Die Module stehen in der Reihenfolge der Kopfleiste
+   und tragen alle dieselbe Kante (Neubewertung 07.12.2026, F27 – vorher zuerst die Kacheln mit Zahlen und die übrigen
+   mit heller Kante: Die Reihenfolge wechselte mit den Zahlen, und beim Materialwart war die einzige Kachel die helle).
+   Module ohne weitere Zahlen (.start-kompakt, F4) bleiben kompakt: Name und Beschreibung, gleich hoch in der Reihe. */
 .start-kacheln { --spalten: 1; display: grid; grid-template-columns: repeat(var(--spalten), minmax(0, 1fr)); gap: 12px;
   list-style: none; margin: 0 0 6px; padding: 0; }
 .start-kacheln > li { display: flex; min-width: 0; }
@@ -3412,7 +3501,7 @@ main.start { container: start / inline-size; }
 .start-erledigen .start-zeilen { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); column-gap: 28px; }
 .start-zeile .start-modul { display: block; color: var(--grau); font-size: var(--fs-klein); }
 .start-erledigt { margin: 0 0 12px; }
-.start-kompakt > a { display: block; padding: 10px 14px 12px; border: 1px solid var(--linie); border-top: 4px solid var(--linie);
+.start-kompakt > a { display: block; padding: 10px 14px 12px; border: 1px solid var(--linie); border-top: 4px solid var(--anthrazit);
   background: var(--weiss); color: var(--anthrazit); text-decoration: none; }
 /* Name und Beschreibung auf derselben Höhe wie Kopf und Beschreibung der Kacheln daneben (Schrift wie h2). */
 .start-modulname { display: block; font-family: var(--font-marke); font-weight: 700; font-size: 1.05rem; line-height: 1.2;
@@ -3465,6 +3554,13 @@ main.start { container: start / inline-size; }
   .start-kompakt > a { min-height: 44px; }
   .start-wiki .abschnittskopf > .start-alle { display: inline-flex; align-items: center; justify-content: center;
     min-width: 44px; min-height: 44px; }
+}
+/* Schmal (Telefon; Neubewertung 07.12.2026, F6): Der Titel bekommt die ganze erste Zeile, Modul und Zeit stehen klein
+   darunter – nebeneinander blieben dem Titel bei 360 px rund 150 px, fünf von acht endeten mit „…“. Nach den
+   Touch-Regeln, damit die Ausrichtung der Spalte gilt. */
+@container start (max-width: 480px) {
+  .start-liste li > a { flex-direction: column; align-items: stretch; justify-content: center; }
+  .start-liste .start-titel { flex: none; }
 }
 
 /* --- Einführung: Angebot, Führung, Profil „Einführungen“ (app/einfuehrung.py, einfuehrung.js; Bauvorlage

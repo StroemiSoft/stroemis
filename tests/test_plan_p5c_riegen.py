@@ -71,8 +71,9 @@ def test_statisch():
     assert 'const kompaktMq = window.matchMedia("(max-width: 760px), (max-height: 800px)");' in js
     assert "@media (min-width: 761px) and (min-height: 801px) {\n  .pruef details.lg-kopf > summary { display: none; }\n}" in css
     assert "function bewertungNachOben() {" in js and "else bewertungNachOben();" in js
-    # F14
-    assert "@container liste (max-width: 899px) {\n  .bew-matrix .zelle :is(.sub, .anhang, .krit-stand) { display: none; }" in css
+    # F14 – seit Phase 6 (Neubewertung 07.12.2026, F2) nach Messung statt fest bis 900 px Inhaltsbreite: Klasse „dicht“.
+    assert ".bew-matrix:where(.dicht) .zelle :is(.sub, .anhang, .krit-stand) { display: none; }" in css
+    assert "function rahmenSetzen() {" in js
     # F10 (Teil)
     for zeichen in ("👍", "👎", "📎", "✅", "❌", "⬜", "✎", "⚠"):
         assert zeichen not in code and zeichen not in ohne_kommentare(css), zeichen
@@ -92,7 +93,8 @@ def test_statisch():
     assert ">Öffnen</a>" not in js
     assert ".pruef table.list td .titel { font-weight: 700; font-size: 1rem; overflow-wrap: anywhere; }" in css
     assert "underline dotted" not in css and "text-decoration: underline; text-underline-offset: 3px; }" in css
-    assert """const stempelKurzHtml = (st) => `${st.erfuellt ? "" : '<span class="vk-wort">zurück</span>'}${esc(stempelKurz(st))}`;""" in js
+    # Seit Phase 6 (Neubewertung 07.12.2026, F32) ausgeschrieben wie in den Karten: „zurückgenommen“ mit weicher Trennstelle.
+    assert """const stempelKurzHtml = (st) => `${st.erfuellt ? "" : '<span class="vk-wort">zurück&shy;genommen</span>'}${esc(stempelKurz(st))}`;""" in js
     assert ".vk-stempel.nein { color: var(--grau); }" in css and ".vk-stempel.nein { color: var(--rot); }" not in css
     # Initialen
     assert "width: max(28px, 1.75rem); height: max(28px, 1.75rem);" in css
@@ -240,7 +242,8 @@ def test_liste_und_teilnehmende(u, laufend, geplant, fertig):
             assert all((p[1] == ROT) == rot for p in offen), (lid, t)
             assert t["name"] == ["underline", "solid"], t
             z = t["zurueck"]
-            assert z and z["text"].split("\n")[0] == "zurück" and z["farbe"] == GRAU, z
+            wort = "".join(z["text"].split("\n")[:-1]).replace("\u00ad", "").replace("-", "") if z else ""
+            assert wort == "zurückgenommen" and z["farbe"] == GRAU, z            # F32: ausgeschrieben, über dem Tag
             assert z["name"].startswith("Verlauf: zurückgenommen,") and "zurückgenommen" in z["titel"], z
             assert all(f == (ROT if rot else GRAU) for f in t["kopf"]) and t["kopf"], (lid, t)
             if t["mangelZahl"]:
@@ -336,7 +339,9 @@ def test_tablet(u, laufend):
             m = json.loads(s.js(MATRIX))
             assert m["ansicht"] == "matrix" and not m["kopfOffen"] and m["zeile"], (weg, m)
             assert 0 < m["oben"] <= 768 / 3, (weg, m)
-            assert m["sub"] and m["krit"] and m["anhang"] and m["mehr"] <= 0, m        # breit genug: volle Zellen
+            # Seit Phase 6 (F2) dichte Zellen, sobald die fünf Spalten in voller Form nicht passen (hier 5 × rund 270 px in
+            # 984 px) – vorher volle Zellen, von denen zwei ganz im Bild standen.
+            assert m["spalten"] == 5 and m["ganz"] == 5 and not m["sub"] and not m["krit"] and not m["anhang"] and m["mehr"] <= 0, m
             # Hochrollen zeigt Titel und Angaben wieder.
             s.js("window.scrollTo(0, 0); true")
             assert s.warte("document.querySelector('#pruef h1').getBoundingClientRect().top > 0", 5)

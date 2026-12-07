@@ -201,7 +201,7 @@ def wiki_page(slug):
 # darauf aus, dass Personen ohne Rechte im Wiki, aber mit Anmeldedaten sie lesen können.“). Alte Links und die
 # Subdomain bleiben gültige Einstiege: ohne Anmeldung zur Anmeldeseite mit Rücksprung, sonst gleich zur Seite in der
 # Strömipedia (mit Stufe die volle, ohne der Lesemodus mit den freigegebenen Seiten). Auf der Subdomain führt die
-# Weiterleitung auf BASE_URL – die Sitzung gilt nur dort. public.html bleibt liegen, wird aber nicht mehr gezeichnet.
+# Weiterleitung auf BASE_URL – die Sitzung gilt nur dort. Die Vorlage public.html gibt es seit Plan Phase 6 (C17) nicht mehr.
 
 def _frueher_oeffentlich(slug):
     ziel = module.PFAD["wiki"] + (f"/{quote(slug, safe='')}" if slug else "")
@@ -784,6 +784,12 @@ def create_app():
         resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         # Mikrofon nur für die eigene Seite: das Diktat der Prüfungen (Web Speech API) braucht es.
         resp.headers.setdefault("Permissions-Policy", "geolocation=(self), camera=(), microphone=(self)")
+        # Nur über HTTPS (HSTS; Audit der Produktion vom 07.12.2026): ein Jahr, ohne includeSubDomains (dev.strömis.de und
+        # andere Unterdomains nicht mitziehen) und ohne preload. Nur auf Antworten zu Anfragen, die über HTTPS kamen – hinter
+        # dem Proxy sagt das X-Forwarded-Proto (ProxyFix oben, wie auth.warne_wenn_cookie_verworfen); über einfaches HTTP
+        # (lokal) ignorierte der Browser die Zeile ohnehin. setdefault: nie doppelt, wenn sie schon in der Antwort steht.
+        if request.is_secure:
+            resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         # Eine Übungsseite der Einführung lädt Bilder, Medien und Rahmen nur aus /static/ und verbindet sich nur mit den
         # Ausnahmen der Sperre (einfuehrung.csp_quellen) – auch ohne Referer erreicht so kein Element /api/ oder /media/.
         # In der Übung der Materialablage dürfen dazu die Produktbilder der Katalogauswahl laden (genau diese Dateien).

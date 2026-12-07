@@ -231,6 +231,26 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 #lg-tabelle td[data-l=Status] .badge { white-space: nowrap; overflow-wrap: normal; }
 .pruef .lg-hinweis { color: var(--grau); font-size: var(--fs-klein); margin-top: 2px; }
 .pruef .lg-hinweis.handeln { color: var(--rot); font-weight: 700; }   /* nur im laufenden Lehrgang (F8) */
+/* Lehrgänge als Karten (unter 760 px Inhaltsbreite; Neubewertung 07.12.2026, F20): Eine Karte war 301–344 px hoch, neun
+   Zeilen mit Feld-Etiketten („Lehrgang:“, „Datum:“, „Status:“, „Teilnehmende:“, „Fortschritt:“). Jetzt ohne Etiketten:
+   der Titel mit dem Menü „Mehr“ daneben, Nummer und Ort in einer Zeile, darunter Datum, Status und „n Teilnehmende“ in
+   einer Zeile, zuletzt der Fortschritt als Zahl mit Balken. Die Regeln der Karten selbst stehen in app.css (table.list). */
+@container liste (max-width: 759px) {
+  #lg-tabelle tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+  #lg-tabelle td[data-l]::before { content: none; }
+  /* Erste Zeile: der Titel (mit Nummer, Ort und Hinweis darunter) und rechts „Mehr“; das leere Stück danach ist der
+     Zeilenwechsel – Datum, Status und Teilnehmende beginnen immer eine neue Zeile, auch wenn sie neben „Mehr“ passten. */
+  #lg-tabelle td[data-l=Lehrgang] { flex: 1 1 0; min-width: 0; }
+  #lg-tabelle td.tabelle-aktionen { order: 1; flex: none; align-self: flex-start; padding-top: 0; }
+  #lg-tabelle tr::before { content: ""; order: 2; flex: 0 0 100%; }
+  #lg-tabelle td:is([data-l=Datum], [data-l=Status], [data-l=Teilnehmende]) { order: 3; flex: none; }
+  #lg-tabelle td[data-l=Teilnehmende]::after { content: " Teilnehmende"; }
+  #lg-tabelle td[data-l=Fortschritt] { order: 4; flex: 1 1 100%; }
+  /* Nummer und Ort in einer Zeile unter dem Titel: Die Nummer beginnt mit einem Zeilenwechsel (der Titel bleibt ein Link
+     im Text mit seiner Tippfläche aus app.css), der Ort folgt in derselben Zeile. */
+  #lg-tabelle td :is(.nummer, .nummer + .small) { display: inline; margin-right: 10px; }
+  #lg-tabelle td .nummer::before { content: "\A"; white-space: pre; }
+}
 
 /* --- Reiter des Lehrgangs --------------------------------------------------------------- */
 /* Aussehen der Reiter: Linie (app.css, .reiter-linie); Abstand und Kleben: .reiter-kleben oben.
@@ -252,8 +272,11 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pruef .abschnittskopf { margin-bottom: 12px; }   /* Abschnittskopf: app.css (UI/UX D5) */
 .pruef .abschnittskopf .btn-row { margin-left: auto; }
 
-/* Rollbereich für Matrizen: Die Seite selbst rollt nie seitwärts, nur diese Kiste. */
-.pruef .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0; border: 1px solid var(--linie); border-radius: var(--radius); max-width: 100%; }
+/* Rollbereich für Matrizen: Die Seite selbst rollt nie seitwärts, nur diese Kiste. scroll-padding-left in der Breite
+   der klebenden Namensspalte (--kleb-breite misst pruefungen.js, rahmenSetzen): Eine fokussierte Zelle rollt der Browser
+   damit neben die Namensspalte statt darunter (Neubewertung 07.12.2026, C3/B4 – vorher lagen 277 von 277 px verdeckt). */
+.pruef .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0; border: 1px solid var(--linie); border-radius: var(--radius); max-width: 100%;
+  scroll-padding-left: var(--kleb-breite, 0px); }
 .pruef .table-scroll table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-size: var(--fs-mittel); }
 .pruef .table-scroll th, .pruef .table-scroll td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--linie); background: var(--weiss); }
 .pruef .table-scroll th { font-size: var(--fs-klein); color: var(--grau); font-weight: 700; border-bottom: 2px solid var(--anthrazit); white-space: normal; min-width: 120px; max-width: 200px; }
@@ -272,16 +295,18 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
    zwei Spalten. Jetzt 56 px je Zelle (50 px + 2 × 3 px): der Kasten, darunter nur der Tag („03.11.“, grün erfüllt / rot nicht
    erfüllt); der volle Stempel steht im title und im Namen des Knopfs, ein Tipp aufs Datum öffnet den Verlauf. Die
    Telefon-Karten (.vk-zeile) zeigen ihn weiter ganz. */
-.vk { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 50px; margin: 0 auto; }
+.vk { display: flex; flex-direction: column; align-items: center; gap: 2px; width: fit-content; min-width: 50px; margin: 0 auto; }
 .vk input[type=checkbox] { width: 28px; height: 28px; margin: 0; accent-color: var(--ok); cursor: pointer; flex: none; }
 .vk-stempel { background: none; border: 0; padding: 0; font: inherit; font-size: var(--fs-klein); line-height: 1.25; color: var(--grau); text-align: center; cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media (hover: hover) and (pointer: fine) { .vk-stempel:hover { color: var(--rot); text-decoration: underline; } }
 .vk-stempel.ja { color: var(--ok); }
 /* Zurückgenommen: grau mit dem Wort „zurück“ über dem Tag statt eines roten Datums (Critique 04.12.2026, F24). */
 .vk-stempel.nein { color: var(--grau); }
-.vk-stempel .vk-wort { display: block; }
+/* „zurückgenommen“ (Neubewertung 07.12.2026, F32 – vorher „zurück“, am Telefon stand es schon ausgeschrieben): bricht an
+   der weichen Trennstelle zu „zurück-/genommen“; die Spalte wird dafür so breit wie „genommen“ (.vk: mindestens 50 px). */
+.vk-stempel .vk-wort { display: block; max-width: 5em; white-space: normal; hyphens: manual; }
 span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: kein Knopf (B10) */
-.vk .vk-stempel.nein { flex-direction: column; align-items: center; }   /* „zurück“ über dem Tag (F24) */
+.vk .vk-stempel.nein { flex-direction: column; align-items: center; }   /* „zurückgenommen“ über dem Tag (F24, F32) */
 /* Keine Antwort nach zehn Sekunden: kurz „wartet“ in Rot, der volle Satz im title und in der Live-Region. */
 .vk-stempel.haengt { color: var(--rot); }
 /* „wartet“ auf den grauen Zeilen eingefrorener Personen in der dunklen Fassung – das helle Rot erreichte dort nur
@@ -293,9 +318,9 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 @media not (pointer: coarse) {
   .vk .vk-stempel:not(:empty) { display: inline-flex; align-items: flex-start; justify-content: center; min-width: 24px; min-height: 24px;
     padding-top: 2px; margin: -2px 0 -4.5px; }
-  /* „zurück“ über dem Tag ist zwei Zeilen und damit ohnehin höher als 24 px – unten kein Ausgleich (die Zeile bliebe sonst
+  /* „zurückgenommen“ über dem Tag ist mehrere Zeilen und damit ohnehin höher als 24 px – unten kein Ausgleich (die Zeile bliebe sonst
      4,5 px niedriger als ohne die Fläche). */
-  .vk .vk-stempel.nein { margin-bottom: 0; }
+  .vk .vk-stempel.nein { margin-bottom: 0; align-items: center; }   /* der Tag mittig unter dem Wort, nicht linksbündig */
 }
 /* Die allgemeine Regel der Matrizen (Köpfe 120–200 px, oben) gilt hier nicht: Die Köpfe stehen senkrecht, von unten nach
    oben zu lesen, höchstens 160 px hoch; längere Namen enden mit „…“, der volle Name steht im title des Kopfs. Die
@@ -374,6 +399,9 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 .pruef .md :is(h4, h5, h6), #dlg .md :is(h4, h5, h6) { font-size: 1em; margin: .8em 0 .3em; }
 .leistung-karte .btn-row { justify-content: flex-end; align-self: start; }
 #pl-editor { margin-top: 4px; }
+/* Platzhalter des Beschreibungsfelds in --grau (5,2 : 1 auf Weiß) statt im #999 des Editors (2,85 : 1 bei 13 px;
+   Neubewertung 07.12.2026, B8). */
+.md-editor .ProseMirror .placeholder { color: var(--grau); }
 .pl-fallback { min-height: 220px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: var(--fs-mittel); }
 /* Keine feste Toolbar mehr (toolbarItems: []) – die schwebende Formatleiste (.ed-bubble, siehe
    app.css) übernimmt, wie im Wiki. Der jetzt leere Balken darf keinen Platz mehr beanspruchen,
@@ -386,7 +414,9 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 .bew-umschalter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
 /* Passen die drei Ansichten nicht nebeneinander (Text 200 % am Telefon, Audit B11), brechen sie in eine zweite Zeile um. */
 .bew-umschalter .c-tabs { margin: 0; flex: 1 1 260px; max-width: 420px; flex-wrap: wrap; }
-.bew-umschalter .c-tabs button { padding: 9px 6px; font-size: var(--fs-mittel); }
+/* Breite nach dem Wort statt in Dritteln, ohne Umbruch im Knopf: Bei 360 px stand „je / Teilnehmende“ zweizeilig neben
+   zwei einzeiligen Nachbarn (Neubewertung 07.12.2026, B13). */
+.bew-umschalter .c-tabs button { flex: 1 1 auto; padding: 9px 6px; font-size: var(--fs-mittel); white-space: nowrap; }
 .bew-umschalter select { width: auto; flex: 1 1 200px; max-width: 100%; }
 .bew-umschalter #bew-sort { flex: 0 1 auto; }
 .pruef .bew-matrix td { padding: 3px; }
@@ -406,7 +436,17 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 .zelle:is(.st-bestanden, .st-nachpruefung_bestanden) .sym { color: var(--ok); font-weight: 700; }
 .zelle:is(.st-mangelhaft, .st-nachpruefung_mangelhaft) .sym { color: var(--rot-auf-flaeche); font-weight: 700; }
 .zelle .txt { font-size: var(--fs-klein); font-weight: 700; }
-.zelle .sub { font-size: var(--fs-marke); color: var(--grau); overflow-wrap: anywhere; }
+/* Nebenzeile „wer · wann · Zeit“ in 14 px (Designsprache: Neben- und Meta-Texte in --fs-klein; vorher --fs-marke,
+   11,84 px – Neubewertung 07.12.2026, F4). In der Matrix eine Zeile; in den Listen siehe „Listenform“ unten. */
+.zelle .sub { font-size: var(--fs-klein); color: var(--grau); white-space: nowrap; }
+/* Stücke mit Trennpunkt dazwischen (B13: kein „·“ am Zeilenanfang). Der Punkt ist gezeichnet, nicht getippt. */
+.punkt-zeile > span + span::before { content: " · "; }
+/* … und wo die Zeile umbrechen darf (Stempel der Voraussetzungen in den Karten am Telefon): Jedes Stück trägt links 1em,
+   darin steht ab dem zweiten der Punkt. Die Zeile ist um dieses 1em nach links gerückt und dort abgeschnitten – ein
+   Stück am Zeilenanfang zeigt seinen Punkt also nicht, mitten in der Zeile steht er da. */
+.punkt-zeile.umbruch { display: flex; flex-wrap: wrap; margin-left: -1em; clip-path: inset(0 0 0 1em); }
+.punkt-zeile.umbruch > span { position: relative; padding-left: 1em; min-width: 0; }
+.punkt-zeile.umbruch > span + span::before { content: "·"; position: absolute; left: 0; width: 1em; text-align: center; }
 .zelle.st-offen { background: var(--grau-hell); color: var(--grau); }
 .zelle.st-offen .sym { color: var(--grau); font-weight: 700; }
 .zelle.st-bestanden, .zelle.st-nachpruefung_bestanden { background: var(--co-success-fl); border-color: var(--ok); }
@@ -427,28 +467,36 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 .zelle-zeile .name { font-weight: 600; font-size: 1rem; overflow-wrap: break-word; }
 .zelle-zeile .name small { display: block; font-weight: 400; color: var(--grau); font-size: var(--fs-klein); }
 .zelle-zeile .zelle { min-height: 48px; }
-/* Dichte Zellen am Tablet hochkant (Critique 04.12.2026, F14): Bis rund 900 px Inhaltsbreite zeigt die Matrix je Zelle
-   nur Zeichen und Ergebniswort (dazu „NP“) – wer, wann, Zeit, Kriterienstand und Anhänge stehen im Dialog, in „je
-   Leistung“ und „je Teilnehmende“. Vorher war jede Zelle 236–276 px breit, bei 768 px war eine von fünf Leistungsspalten
-   ganz zu sehen. Die gewohnte Vorgabe „Matrix“ bleibt (die Alternative, unter 900 px mit „je Leistung“ zu beginnen,
-   steht im Bericht als Frage an den Nutzer). */
+/* Listenform schmal (Telefon; Neubewertung 07.12.2026, F4): In der 112 px breiten Zelle stand „wer · wann · Zeit“
+   vierzeilig. Jetzt nur Tag mit Uhrzeit und darunter die gebrauchte Zeit – ohne Namen und Jahr (beides im Dialog und im
+   title der Zelle), ohne Trennpunkte. */
+.zelle-zeile .sub { white-space: normal; }
+.zelle-zeile .sub > span { display: block; }
+.zelle-zeile .sub > span::before { content: none; }
+.zelle-zeile .sub :is(.sub-wer, .sub-jahr) { display: none; }
+/* Dichte Zellen (Critique 04.12.2026, F14; Neubewertung 07.12.2026, F2): Passen die Leistungsspalten in voller Form nicht
+   alle in den Rahmen, zeigt die Matrix je Zelle nur Zeichen und Ergebniswort (dazu „NP“) – wer, wann, Zeit,
+   Kriterienstand und Anhänge stehen im Dialog, in „je Leistung“ und „je Teilnehmende“. Die Klasse „dicht“ setzt
+   pruefungen.js (rahmenSetzen) nach Messung; bis Phase 6 galt die dichte Form fest bis 900 px Inhaltsbreite – am
+   Rechner waren dann bei 1024/1280/1920 px nur 2/3/4 von fünf Leistungen ganz zu sehen (Zelle 277 px), bei 768 px alle.
+   :where(.dicht) hält die Spezifität der Regeln wie zuvor – die Telefonregeln unten (Namensspalte 108–132 px, Zelle
+   92 px) gewinnen weiter. */
 /* Wörter, die nur in der dichten Matrix abgekürzt stehen (Plan Phase 5d, F27: „Nachprüfung“ statt „NP“, „Voraussetzungen
    offen“ statt „Vorauss. offen“, wo Platz ist); die Abkürzung erklärt das „i“ an „Bewertung“ (pruefungen.js bewertungInfo).
    Die lange Form bleibt für Vorlesehilfen im Text (unsichtbar wie .nur-vorlesen), die kurze ist aria-hidden. */
 .wort-kurz { display: none; }
-@container liste (max-width: 899px) {
-  .bew-matrix .zelle :is(.sub, .anhang, .krit-stand) { display: none; }
-  .bew-matrix .wort-kurz { display: inline; }
-  .bew-matrix .wort-lang { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%);
-    white-space: nowrap; border: 0; }
-  /* position: relative: Bezugskasten für die versteckte Langform. Ohne ihn hing sie am Dokument, ragte in den Spalten
-     rechts aus dem Rollrahmen und machte die Seite am Telefon 589 statt 390 px breit – in WebKit rollte dann die ganze
-     Seite seitwärts (Neubewertung 07.12.2026, C2/B3; Rückschritt aus Phase 5d). Die klebende Namensspalte liegt mit
-     z-index 2 weiter darüber. */
-  .bew-matrix .zelle { min-width: 100px; position: relative; }
-  .pruef .bew-matrix th + th { min-width: 0; width: 100px; }   /* Breite nach der Zelle, nicht nach der Überschrift in einer Zeile */
-  .pruef .bew-matrix :is(th, td):first-child { min-width: 132px; max-width: 176px; }
-}
+.bew-matrix:where(.dicht) .zelle :is(.sub, .anhang, .krit-stand) { display: none; }
+.bew-matrix:where(.dicht) .wort-kurz { display: inline; }
+.bew-matrix:where(.dicht) .wort-lang { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%);
+  white-space: nowrap; border: 0; }
+/* position: relative: Bezugskasten für die versteckte Langform. Ohne ihn hing sie am Dokument, ragte in den Spalten
+   rechts aus dem Rollrahmen und machte die Seite am Telefon 589 statt 390 px breit – in WebKit rollte dann die ganze
+   Seite seitwärts (Neubewertung 07.12.2026, C2/B3; Rückschritt aus Phase 5d). Die klebende Namensspalte liegt mit
+   z-index 2 weiter darüber. */
+.bew-matrix:where(.dicht) .zelle { min-width: 100px; position: relative; }
+/* Breite nach der Zelle, nicht nach der Überschrift in einer Zeile; bleibt im Rahmen Platz, setzt pruefungen.js --spalte. */
+.pruef .bew-matrix:where(.dicht) th + th { min-width: 0; max-width: none; width: var(--spalte, 100px); }
+.pruef .bew-matrix:where(.dicht) :is(th, td):first-child { min-width: 132px; max-width: 176px; }
 /* „in Arbeit“: ein halb gefüllter Kreis statt des Stifts „✎“ (F10) – gezeichnet, auf jedem Gerät gleich. */
 .zelle .sym.form-arbeit { display: block; width: 1rem; height: 1rem; margin: .1rem 0 .15rem; border: 2px solid var(--anthrazit); border-radius: 50%;
   background: linear-gradient(90deg, var(--anthrazit) 50%, transparent 50%); }
@@ -467,6 +515,18 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 .su-banner .zeit { font-variant-numeric: tabular-nums; font-size: 1.1rem; }
 .su-banner .btn { margin-left: auto; }
 
+/* --- Dialoge der Riegenkarten: Die Knopfzeile klebt unten (Neubewertung 07.12.2026, F15) ---------------------------
+   Am Finger und bei wenig Höhe kleben „Abbrechen“ und die Hauptaktion schon am unteren Rand des rollenden Dialogs
+   (app.css). In den Riegenkarten gilt das auch mit der Maus: „Lehrgang anlegen“ ist bei 1280 × 900 px höher als das
+   Fenster hergibt (Knopfzeile bei y = 829, der Dialog endet bei 813), der Bewertungsdialog mit drei Versuchen erst recht
+   („Schließen“ bei y = 1 099) – ohne Rollen im Dialog blieb nur Esc. Dieselben Angaben wie in app.css; :where(#dlg)
+   hält die Spezifität darunter, damit dessen Feinheiten (weniger Polster bei wenig Höhe) weiter gelten. */
+:where(#dlg) .dlg-body:has(> .dlg-actions:last-child) { padding-bottom: 0; container-type: scroll-state; }
+:where(#dlg) .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-index: 2; background: var(--weiss); padding: 10px 0 20px; }
+@container scroll-state(scrollable: bottom) {
+  :where(#dlg) .dlg-body > .dlg-actions:last-child { box-shadow: 0 -10px 10px -10px rgba(0, 0, 0, .25); }
+}
+
 /* --- Bewertungsdialog -------------------------------------------------------------------- */
 dialog.pruef-dlg { width: min(720px, 96vw); }
 .pruef-dlg .dlg-kopf h2 { margin-bottom: 0; }
@@ -476,7 +536,10 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
 .pruef-dlg details.beschreibung .md { margin-top: 6px; }
 .pruef-dlg details.beschreibung .md > :first-child { margin-top: 0; }
 .pruef-dlg h3 { margin: 16px 0 6px; font-size: .95rem; text-transform: uppercase; letter-spacing: .04em; color: var(--grau); }
-.pruef-dlg .abschluss { margin-top: 10px; border-top: 1px solid var(--linie); padding-top: 12px; }
+/* position: relative: Bezugskasten für die unsichtbare Ansage der Kriterien (#bw-krit-ansage, .nur-vorlesen). Ohne ihn
+   hing sie am Dialog statt am rollenden Inhalt und machte den Dialog selbst 92 px höher als sein Fenster – ein zweiter
+   Rollbalken, mit dem die klebende Knopfzeile aus dem Bild rollte (Phase 6, F15; dieselbe Ursache wie C2/B3). */
+.pruef-dlg .abschluss { margin-top: 10px; border-top: 1px solid var(--linie); padding-top: 12px; position: relative; }
 
 /* Ein bisheriger Versuch: Ergebnis groß, Kommentar, Medien, dann die Abnahmezeile. */
 .versuch-karte { border: 1px solid var(--linie); border-left: 5px solid var(--grau); border-radius: var(--radius); padding: 8px 12px; margin: 0 0 8px; }
@@ -573,6 +636,7 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
 /* Lese-Ansicht (Bisherige Versuche, Alle Bewertungen, Mängel, Druck „je TN“): kompakte Marken
    statt der großen Knöpfe – hier wird nichts mehr angetippt. */
 .kriterien-ergebnis { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-klein); }
+.kriterien-ergebnis li { position: relative; }   /* Bezugskasten für „erfüllt“/„nicht erfüllt“ (.nur-vorlesen) – wie .abschluss oben */
 .kriterien-ergebnis li.ja { color: var(--ok); }
 .kriterien-ergebnis li.nein { color: var(--rot); }
 /* In "je TN" folgt die Liste direkt auf die Knopfzeile, außerhalb des Knopfs – mit deren Innenabstand. */
@@ -606,8 +670,10 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
 .maengel-filter select { width: 100%; }
 .maengel-filter .knoepfe { grid-column: 1 / -1; }
 .tn-gruppe { margin: 0 0 18px; }
-/* In der Druckansicht ist der Kopf der Person eine h2 (unter der h1, Audit B10) – er sieht aus wie die h3 im Reiter. */
-.tn-gruppe :is(h2, h3) { border-bottom: 1px solid var(--linie); padding-bottom: 4px; margin: 0 0 8px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+/* In der Druckansicht ist der Kopf der Person eine h2 (unter der h1, Audit B10) – er sieht aus wie die h3 im Reiter.
+   Name, Gliederung und Zahl stehen auf einer Mittellinie: Mit „baseline“ richtete sich die Zeile nach dem Profilbild vor
+   dem Namen (dessen Unterkante), die Gliederung stand 8 px tiefer als der Name (Neubewertung 07.12.2026, F30). */
+.tn-gruppe :is(h2, h3) { border-bottom: 1px solid var(--linie); padding-bottom: 4px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tn-gruppe h2 { font-size: 1.05rem; }
 .tn-gruppe :is(h2, h3) .badge { vertical-align: baseline; }
 .mangel-karte { border: 1px solid var(--linie); border-left: 5px solid var(--rot); border-radius: var(--radius); padding: 8px 12px; margin: 0 0 8px; }
@@ -654,7 +720,8 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
 .ausb-zeile + .feld-fehler { margin: -2px 0 8px; }
 .ausb-gewaehlt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 6px 10px; border: 1px solid var(--linie);
   background: var(--grau-hell); overflow-wrap: anywhere; min-width: 0; }
-.ausb-gewaehlt:focus { outline: 3px solid var(--gelb); outline-offset: 1px; }
+/* Die gewählte Person bekommt den Fokus vom Skript (auch nach einem Klick): Ring der App statt nur Gelb (C1/B5). */
+.ausb-gewaehlt:focus { outline: 2px solid var(--anthrazit); outline-offset: 1px; box-shadow: 0 0 0 5px var(--fokus-hof); }
 .ausb-wer .ausb-ohne { margin: 0; color: var(--rot-auf-flaeche); }
 .ausb-treffer { list-style: none; margin: 0; padding: 0; border: 1px solid var(--linie); max-height: 240px; overflow: auto; background: var(--weiss); }
 .ausb-treffer[hidden] { display: none; }
@@ -663,7 +730,7 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
   color: var(--anthrazit); cursor: pointer; overflow-wrap: anywhere; }
 .ausb-konto:focus-visible { background: var(--grau-hell); }
 @media (hover: hover) and (pointer: fine) { .ausb-konto:hover { background: var(--grau-hell); } }
-.ausb-konto:focus-visible { outline: 3px solid var(--gelb); outline-offset: -3px; }
+.ausb-konto:focus-visible { outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--fokus-hof); }   /* Ring der App, innen (C1/B5) */
 .ausb-treffer-leer { padding: 8px 10px; color: var(--grau); font-size: var(--fs-klein); }
 .import-nicht ul { margin: 4px 0; padding-left: 18px; }
 .import-nicht .help { margin: 4px 0 0; }
@@ -782,6 +849,10 @@ body:has(.pruef.druck) #toast { top: 12px; bottom: auto; }
   .vk-zeile .vk-text { min-height: 44px; display: flex; flex-direction: column; justify-content: center; }
   .zelle { min-height: 56px; }
   .linkbtn { min-height: 44px; display: inline-flex; align-items: center; }
+  /* In der Matrix kein Flex-Kasten: Darin brach ein langer Namensteil nicht um und ragte aus der klebenden Spalte in die
+     Nachbarzelle (B13, „Teilnehmende“ 8 px). Als gewöhnlicher Knopf bricht er in der Spalte – mit Trennstrich, wo der
+     Browser die Silben kennt; der Text bleibt von selbst senkrecht mittig. */
+  .bew-matrix .linkbtn { display: inline-block; hyphens: auto; }
   .vor-liste .btn, .ausb-zeile [data-weg] { min-width: 44px; min-height: 44px; justify-content: center; }
   .ausb-zeile .ausb-leit { min-height: 44px; }
   .ausb-zeile .ausb-leit input[type=checkbox] { width: 24px; height: 24px; }
@@ -833,9 +904,6 @@ body:has(.pruef.druck) #toast { top: 12px; bottom: auto; }
 
 /* --- Fingerbedienung, zweiter Teil --------------------------------------------------------- */
 @media (pointer: coarse) {
-  /* Abbrechen/Speichern kleben am unteren Rand des rollenden Dialogs – nach drei Versuchen mit
-     Medien musste man sonst bis ganz nach unten, um überhaupt abzubrechen. */
-  .pruef-dlg .abschluss .dlg-actions { position: sticky; bottom: -20px; background: var(--weiss); padding: 10px 0 20px; margin-top: 10px; border-top: 1px solid var(--linie); z-index: 1; }
   /* Kleine Ziele, die bisher fehlten: Zurück-Verweis, aufklappbare Beschreibungen, Ankreuzfelder. */
   .pruef .zurueck, .pruef summary, #dlg summary { min-height: 44px; display: inline-flex; align-items: center; }
   #dlg label.inline { min-height: 44px; }
@@ -867,6 +935,25 @@ body:has(.pruef.druck) #toast { top: 12px; bottom: auto; }
     .tn-desktop { display: none; }
     .tn-mobil { display: block; }
   }
+}
+/* „je Leistung“ und „je Teilnehmende“ in breiten Zeilen (Neubewertung 07.12.2026, F3): Ab 700 px Inhaltsbreite steht
+   die Zelle einzeilig direkt neben dem Namen – Zeichen, Ergebnis, Anhänge, Kriterienstand, daneben wer, wann und die
+   Zeit. Vorher blieb sie 128 px schmal am rechten Rand, ihr Inhalt stapelte sich auf 141 px Höhe: bei 1280 × 900 standen
+   2 von 8 Personen im ersten Bild, zwischen Name und Zelle lagen rund 800 px. Die Namensspalte ist höchstens 24rem
+   breit; reicht der Platz daneben nicht (große Schrift), bricht die Zelle in sich um – ein Trennpunkt steht dabei nie am
+   Zeilenanfang (die Stücke tragen links je 1em, der Punkt steht darin; am Zeilenanfang liegt er im abgeschnittenen
+   Rand). Steht hinter den Telefonregeln, weil deren Raster bis 760 px Fensterbreite sonst gewönne. */
+@container liste (min-width: 700px) {
+  .zelle-zeile { grid-template-columns: minmax(0, min(24rem, 40%)) minmax(0, 1fr); gap: 16px; min-height: 52px; }
+  .zelle-zeile .zelle { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; gap: 2px 10px; width: fit-content; max-width: 100%;
+    min-width: 0; min-height: 40px; padding: 4px 12px; text-align: left; }
+  .zelle-zeile .sub { display: flex; flex-wrap: wrap; margin-left: -1em; clip-path: inset(0 0 0 1em); }
+  .zelle-zeile .sub > span { display: inline; position: relative; padding-left: 1em; white-space: nowrap; }
+  .zelle-zeile .sub > span + span::before { content: "·"; position: absolute; left: 0; width: 1em; text-align: center; }
+  .zelle-zeile .sub :is(.sub-wer, .sub-jahr) { display: inline; }
+  /* Ohne Bewertung („offen“) ist die Nebenzeile leer – als Stück zählte ihr nach links gerückter Rand mit, die Zelle
+     wurde 14 px zu schmal und „–“ stand über „offen“ statt daneben. */
+  .zelle-zeile .sub:empty { display: none; }
 }
 /* Matrix bei wenig Höhe (Gerätetest Q3, Teil X): Telefon quer (947 × 364) zeigte nur drei Zeilen – die Namensspalte
    war mit Bild, Name (44 px Tippfläche), Gliederung und „Vorauss. offen“ 91 px hoch. Bis 500 px Höhe (dieselbe Grenze

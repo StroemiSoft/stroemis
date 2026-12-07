@@ -154,7 +154,9 @@ def test_a9_grosse_schrift():
 # der Übersicht sind seit Plan Phase 2, F5 eine Textzeile).
 A15_BEWUSST = {
     MAT_CSS: (".mat-suchzeile > .mat-side-auf", ".mat-abschluss-zeile .btn", ".mat-us-feld .btn", ".mat-lb-pfeil",
-              ".mat-nav.eng .mat-side-auf", ".mat-side-zu", ".mat-ergebnis button", "td.mat-k-wahl .mat-wahl-feld"),
+              ".mat-nav.eng .mat-side-auf", ".mat-side-zu", ".mat-ergebnis button", "td.mat-k-wahl .mat-wahl-feld",
+              # Phase 6, F18: „☰“ und der Pfad daneben, solange die Leiste eine Schublade ist (eine Zeile, 44 px hoch).
+              ".mat-suchzeile.ohne-feld > .mat-side-auf", ".mat-pfad-oben #mat-inhalt .mat-pfad"),
     RK_CSS: (".erg-knopf", ".vk-zeile", ".zelle-zeile .zelle", ".stoppuhr .su-knoepfe .btn", ".krit-zeile", ".medien-wahl li .btn",
              ".medien-knopf", ".bew-wahl button"),
     APP_CSS: (".maskottchen img", ".locate-banner img", ".ed-resize", ".lb-side .close"),
@@ -186,7 +188,8 @@ def test_d4_ein_menue():
     assert "details:is(.menue, .mat-menue, .zeilenmenue) { position: relative; display: inline-block; }" in css
     assert ":is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste) { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; }" in css
     assert ":is(.menue-schwebend, .tree-menu) { position: absolute; z-index: 1400; }" in css
-    assert "font-weight: 700;\n  color: var(--rot); text-align: left;" in css
+    # Seit Phase 6 (F10) eine Menüfarbe: Anthrazit und halbfett wie die Menüs der Kopfleiste (vorher rot und fett).
+    assert "font-weight: 600;\n  color: var(--anthrazit); text-align: left;" in css
     # Die alten Einzelbausteine sind weg.
     assert ".zeilenmenue-liste button {" not in css and ".tree-menu button.danger" not in css and ".tree-menu {" not in css
     assert ".mat-menue-liste {" not in mat and ".mat-menue-liste a {" not in mat

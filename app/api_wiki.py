@@ -918,8 +918,8 @@ _UEBERSCHRIFT_RE = re.compile(r"^ {0,3}#{1,6}(?:[ \t]|$)")
 def verzeichnis(pid):
     """Die Überschriftenzeilen aller lesbaren Unterseiten über alle Ebenen – für das Inhaltsverzeichnis einer Seite ohne
     eigenen Text (Wunsch des Nutzers vom 13.11.2026). Nur die Zeilen: Den Baum kennt der Browser schon, und die Anker der
-    Abschnitte bildet er wie beim Lesen der Unterseite selbst (MD.buildToc). "titelzeile" sagt, ob die Seite mit einer
-    Überschrift beginnt – nur dann nimmt die Ansicht eine gleichlautende erste Überschrift als Seitentitel heraus."""
+    Abschnitte bildet er wie beim Lesen der Unterseite selbst (MD.titelzeileHeraus, MD.buildToc: die Überschrift 1 gleich
+    dem Titel ist der Seitentitel, jede weitere zählt als h2 – seit Plan Phase 6 unabhängig davon, ob sie vorn steht)."""
     p = _get_page(pid)
     if not p:
         return jsonify(error="Seite nicht gefunden"), 404
@@ -938,9 +938,7 @@ def verzeichnis(pid):
     seiten = []
     for r in readable(unter):
         zeilen = _ohne_code(r["content"]).split("\n")
-        erste = next((z for z in zeilen if z.strip()), "")
-        seiten.append({"id": r["id"], "titelzeile": bool(_UEBERSCHRIFT_RE.match(erste)),
-                       "ueberschriften": [z.strip() for z in zeilen if _UEBERSCHRIFT_RE.match(z)]})
+        seiten.append({"id": r["id"], "ueberschriften": [z.strip() for z in zeilen if _UEBERSCHRIFT_RE.match(z)]})
     return jsonify(seiten=seiten)
 
 
@@ -1032,22 +1030,20 @@ def _nur_dateiname(alt, url, namen):
     return alt.casefold() in kandidaten
 
 
-def bilder_ohne_beschreibung(content, namen=None):
-    """Die Bilder eines Seiteninhalts ohne brauchbare Beschreibung, in der Reihenfolge des Texts:
-    [{nr, url, art: "leer" | "dateiname", alt}]. „nr“ zählt alle Bilder der Seite ab 1 – die Leseansicht gibt dem n-ten
-    Bild die Kennung „bild:n“ (markdown.js), dorthin springt die Liste. Ohne Beschreibung ist ein Bild, dessen
-    Alternativtext leer ist und das keine Bildunterschrift hat (Titel in Anführungszeichen, <figcaption> oder ein
-    kursiver Absatz direkt darunter – dieselbe Regel wie der Audit), oder dessen Alternativtext nur ein Dateiname ist
-    (namen: abgelegter Name → Name beim Hochladen). Schmuckbilder (SCHMUCKBILD) zählen nicht; Videos, Ton und
-    HTML-Bausteine sind keine Bilder."""
+def _bildstellen(content):
+    """Alle Bilder eines Seiteninhalts in der Reihenfolge des Texts: [(Anfang, Alternativtext, Adresse, hat Unterschrift,
+    Fundstelle)]. Videos, Ton und HTML-Bausteine sind keine Bilder, Beispiele in Code auch nicht. Die Fundstelle sagt, wo
+    der Alternativtext steht: ("md", von, bis) der Text zwischen den eckigen Klammern, ("html", von, bis) das ganze
+    <img …> – für _bildtext_setzen."""
     content = content or ""
     if "![" not in content and "<img" not in content.lower():
         return []
     text = _code_maskiert(content)
-    stellen = []                                        # (Anfang, Alternativtext, Adresse, hat Unterschrift)
+    stellen = []
     for m in _BILD_MD_RE.finditer(text):
         alt = _KT_ESCAPE_RE.sub(r"\1", content[m.start(1):m.end(1)])
-        stellen.append((m.start(), alt, m.group(2), bool(m.group(3)) or _hat_unterschrift(text, m.start(), m.end())))
+        stellen.append((m.start(), alt, m.group(2), bool(m.group(3)) or _hat_unterschrift(text, m.start(), m.end()),
+                        ("md", m.start(1), m.end(1))))
     klein = text.lower()
     for m in _BILD_HTML_RE.finditer(text):
         attr = {a.group(1).lower(): next(w for w in a.groups()[1:] if w is not None) for a in _BILD_ATTR_RE.finditer(m.group(0))}
@@ -1056,12 +1052,20 @@ def bilder_ohne_beschreibung(content, namen=None):
         auf, zu = klein.rfind("<figure", 0, m.start()), klein.find("</figure", m.end())
         in_figur = auf >= 0 and zu >= 0 and klein.find("</figure", auf, m.start()) < 0
         stellen.append((m.start(), html.unescape(attr.get("alt", "")), html.unescape(attr["src"]),
-                        in_figur and "<figcaption" in klein[auf:zu]))
-    out, nr = [], 0
-    for _, alt, url, unterschrift in sorted(stellen):
-        if _KEIN_BILD_RE.search(url):
-            continue
-        nr += 1
+                        in_figur and "<figcaption" in klein[auf:zu], ("html", m.start(), m.end())))
+    return [st for st in sorted(stellen) if not _KEIN_BILD_RE.search(st[2])]
+
+
+def bilder_ohne_beschreibung(content, namen=None):
+    """Die Bilder eines Seiteninhalts ohne brauchbare Beschreibung, in der Reihenfolge des Texts:
+    [{nr, url, art: "leer" | "dateiname", alt}]. „nr“ zählt alle Bilder der Seite ab 1 – die Leseansicht gibt dem n-ten
+    Bild die Kennung „bild:n“ (markdown.js), dorthin springt die Liste. Ohne Beschreibung ist ein Bild, dessen
+    Alternativtext leer ist und das keine Bildunterschrift hat (Titel in Anführungszeichen, <figcaption> oder ein
+    kursiver Absatz direkt darunter – dieselbe Regel wie der Audit), oder dessen Alternativtext nur ein Dateiname ist
+    (namen: abgelegter Name → Name beim Hochladen). Schmuckbilder (SCHMUCKBILD) zählen nicht; Videos, Ton und
+    HTML-Bausteine sind keine Bilder."""
+    out = []
+    for nr, (_, alt, url, unterschrift, _stelle) in enumerate(_bildstellen(content), 1):
         alt = re.sub(r"\s+", " ", alt).strip()
         if ist_schmuckbild(alt):
             continue
@@ -1073,11 +1077,29 @@ def bilder_ohne_beschreibung(content, namen=None):
     return out
 
 
+def _bildtext_setzen(content, nr, text):
+    """Der Inhalt mit „text“ als Alternativtext des nr-ten Bildes (gezählt wie bilder_ohne_beschreibung) – None, wenn es
+    dieses Bild nicht gibt. Geschrieben wird wie im Editor (wiki.js bildtexteSetzen) nur der Text zwischen den eckigen
+    Klammern, eckige Klammern (mdBeschriftung) und „\\“ darin geschützt; Adresse, Breite und Titel bleiben. Bei rohem
+    <img> das Attribut alt."""
+    stellen = _bildstellen(content)
+    if nr < 1 or nr > len(stellen):
+        return None
+    art, von, bis = stellen[nr - 1][4]
+    if art == "md":
+        return content[:von] + re.sub(r"([\[\]\\])", r"\\\1", text) + content[bis:]
+    marke, wert = content[von:bis], html.escape(text, quote=True)
+    alt = re.search(r"""\balt\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+)""", marke, re.IGNORECASE)
+    marke = (marke[:alt.start()] + f'alt="{wert}"' + marke[alt.end():]) if alt else (marke[:4] + f' alt="{wert}"' + marke[4:])
+    return content[:von] + marke + content[bis:]
+
+
 @bp.get("/bilder-ohne-beschreibung")
 @wiki_required
 def bilder_liste():
     """Je Seite die Bilder ohne Beschreibung (bilder_ohne_beschreibung) – nur Seiten, die das Konto bearbeiten darf: Dort
-    kann es die Beschreibung im Editor eintragen. Mit zahl=1 nur die Zahlen (Hinweis auf der Übersicht). Gerechnet wird
+    kann es die Beschreibung eintragen – im Editor oder gleich in der Liste (bild_beschreiben; dafür nennt jede Seite ihre
+    Fassung „version“). Mit zahl=1 nur die Zahlen (Hinweis auf der Übersicht). Gerechnet wird
     bei jedem Abruf aus dem Text der Seiten – wie das Verzeichnis einer Seite ohne eigenen Text, ohne abgeleitete
     Tabelle."""
     namen = {r["file"]: r["original_name"] for r in db.query("SELECT file, original_name FROM wiki_files")}
@@ -1086,11 +1108,77 @@ def bilder_liste():
                       "ORDER BY title COLLATE NOCASE, id"):
         bilder = bilder_ohne_beschreibung(r["content"], namen)
         if bilder and can_edit(r) and can_read(r):     # bearbeiten schließt lesen ein – hier ausdrücklich, die Liste nennt Titel
-            seiten.append({"id": r["id"], "title": r["title"], "slug": r["slug"], "bilder": bilder})
+            seiten.append({"id": r["id"], "title": r["title"], "slug": r["slug"], "version": r["version"], "bilder": bilder})
     zahl = sum(len(s["bilder"]) for s in seiten)
     if request.args.get("zahl") == "1":
         return jsonify(bilder=zahl, seiten=len(seiten))
     return jsonify(bilder=zahl, seiten=seiten)
+
+
+BILDTEXT_MAX = 500
+BILD_KONFLIKT = "Die Seite wurde inzwischen geändert – die Liste wird neu geladen."
+
+
+@bp.put("/pages/<int:pid>/bildbeschreibung")
+@wiki_required
+def bild_beschreiben(pid):
+    """Die Beschreibung des nr-ten Bildes einer Seite eintragen, ohne den Editor zu öffnen – aus der Liste „Bilder ohne
+    Beschreibung“ (Plan Phase 6, Zusatz 1; Entscheidung des Nutzers vom 07.12.2026). Rumpf: {nr, base_version, text} oder
+    {nr, base_version, schmuck: true} (schreibt SCHMUCKBILD); nr zählt wie bilder_ohne_beschreibung. Rechte wie Bearbeiten. Geschrieben wird nur, wenn der Text noch
+    die Fassung hat, mit der die Liste geladen wurde (sonst 409 mit neu_laden – die Zählung der Bilder könnte sich
+    verschoben haben), wenn gerade niemand den Schreibplatz der Seite hält (sonst 423 mit dem Namen – dessen Editor
+    liefe sonst in einen Konflikt und verlöre seinen Text) und wenn das Bild danach wirklich beschrieben ist (kein
+    Dateiname). Jede Änderung steht im Verlauf; mehrere Bilder derselben Seite aus einem Aufruf der Liste (sitzung)
+    teilen sich eine Fassung, wie die Zwischenstände des Editors. Benachrichtigt wird niemand."""
+    p = _get_page(pid)
+    if not p:
+        return jsonify(error="Seite nicht gefunden"), 404
+    if not (can_edit(p) and can_read(p)):
+        return jsonify(error="Diese Seite dürfen ihr Ersteller, freigegebene Nutzer und die Wiki-Verwaltung "
+                             "bearbeiten."), 403
+    d = json_body()
+    text = SCHMUCKBILD if d.get("schmuck") is True else re.sub(r"\s+", " ", str(d.get("text") or "")).strip()
+    if not text:
+        return jsonify(error="Bitte beschreib das Bild oder kennzeichne es als Schmuckbild."), 400
+    if len(text) > BILDTEXT_MAX:
+        return jsonify(error=f"Die Beschreibung ist zu lang (höchstens {BILDTEXT_MAX} Zeichen)."), 400
+    base, nr = d.get("base_version"), d.get("nr")
+    if not isinstance(base, int) or isinstance(base, bool) or base != p["version"]:
+        return jsonify(error=BILD_KONFLIKT, neu_laden=True), 409
+    if not isinstance(nr, int) or isinstance(nr, bool):
+        return jsonify(error=BILD_KONFLIKT, neu_laden=True), 409
+    uid = current_user()["id"]
+    ts = db.now()
+    _praesenz_aufraeumen(ts)
+    schreiber = db.query(
+        "SELECT p.user_id, u.name FROM wiki_praesenz p JOIN users u ON u.id = p.user_id "
+        "WHERE p.page_id = ? AND p.modus IN (?, ?) ORDER BY p.seit LIMIT 1", (pid, *SCHREIBT), one=True)
+    if schreiber:
+        wer = "Du bearbeitest" if schreiber["user_id"] == uid else f"{schreiber['name']} bearbeitet"
+        wo = " in einem anderen Fenster oder auf einem anderen Gerät" if schreiber["user_id"] == uid else ""
+        return jsonify(error=f"{wer} diese Seite gerade{wo} – die Beschreibung lässt sich erst danach eintragen.",
+                       schreiber=schreiber["name"]), 423
+    inhalt = _bildtext_setzen(p["content"], nr, text)
+    namen = {r["file"]: r["original_name"] for r in db.query("SELECT file, original_name FROM wiki_files")}
+    if inhalt is None or nr not in {b["nr"] for b in bilder_ohne_beschreibung(p["content"], namen)}:
+        return jsonify(error=BILD_KONFLIKT, neu_laden=True), 409
+    if nr in {b["nr"] for b in bilder_ohne_beschreibung(inhalt, namen)}:
+        return jsonify(error="Das ist nur ein Dateiname – beschreib in einem Satz, was das Bild zeigt."), 400
+    # Der Text darf die Schreibweise des Bildes nicht aufbrechen (ein einzelnes „`“ machte den Rest der Zeile zu Code).
+    danach = _bildstellen(inhalt)
+    if len(danach) != len(_bildstellen(p["content"])) or re.sub(r"\s+", " ", danach[nr - 1][1]).strip() != text:
+        return jsonify(error="Diese Beschreibung lässt sich hier nicht eintragen – bitte ohne das Zeichen ` versuchen."), 400
+    try:
+        with db.transaction(sofort=True):
+            # Bedingt schreiben wie update_page: Speichert zwischen Prüfung und Schreiben jemand anderes, gewinnt er.
+            if not db.execute_zeilen(
+                    "UPDATE wiki_pages SET content = ?, version = ?, updated_by = ?, updated_at = ? WHERE id = ? AND version = ?",
+                    (inhalt, base + 1, uid, ts, pid, base)):
+                raise _Fassungskonflikt()
+            _revision(pid, p["title"], inhalt, p["format"], uid, ts, sitzung=_sitzung(d))
+    except _Fassungskonflikt:
+        return jsonify(error=BILD_KONFLIKT, neu_laden=True), 409
+    return jsonify(ok=True, version=base + 1)
 
 
 @bp.post("/pages")

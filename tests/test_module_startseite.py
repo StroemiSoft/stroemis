@@ -112,7 +112,7 @@ def test_route_und_navigation():
         assert 'class="active"' not in nav, nav
         assert '<a href="/stroemipedia" class="">Strömipedia</a>' in nav and 'href="/"' not in nav
         assert '<a href="/stroemipedia" class="">Strömipedia</a>' in t.person.get("/").get_data(as_text=True)
-        assert '<a href="/stroemipedia" class="active">Strömipedia</a>' in t.adm.get("/stroemipedia").get_data(as_text=True)
+        assert '<a href="/stroemipedia" class="active" aria-current="page">Strömipedia</a>' in t.adm.get("/stroemipedia").get_data(as_text=True)
         # Die Strömipedia selbst liegt unverändert unter /stroemipedia (Stufe: wiki.html, ohne: Lesemodus).
         assert 'id="wiki-search"' in t.adm.get("/stroemipedia").get_data(as_text=True)
         assert 'data-modus="lesemodus"' in t.person.get("/stroemipedia").get_data(as_text=True)

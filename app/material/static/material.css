@@ -244,12 +244,15 @@ table.list.mat-tabelle tr[hidden] { display: none; }
   display: inline-flex; align-items: center; gap: 4px; text-align: left; }
 .mat-sort.an { color: var(--rot); }
 @media (hover: hover) and (pointer: fine) { .mat-sort:hover { color: var(--rot); } }
-.mat-sort:focus-visible { outline: 3px solid var(--gelb); outline-offset: 2px; }
 .mat-sort-pfeil { font-size: .7em; color: var(--grau); }
 .mat-sort.an .mat-sort-pfeil { color: var(--rot); }
 /* Mit der Maus mindestens 24 px hoch (WCAG 2.2, 2.5.8; Audit A4, vorher 20 px): 2 px Polster oben und unten, die
    negativen Ränder nehmen sie wieder heraus – die Kopfzeile wird nicht höher. Am Finger gilt der 44-px-Streifen (unten). */
 @media not (pointer: coarse) { .mat-sort { padding: 2px 0; margin: -2px 0; } }
+/* In der engen Tabelle steht unter dem Knopf der Kopf der zusammengelegten Spalte (.mat-kopf-zusatz, ein Block): Er lag
+   über den unteren 2 px des Polsters und fing dort den Klick ab – seit die Listen mit „Ablage“ bis 1099 px eng sind
+   (Neubewertung 07.12.2026, F1), auch bei 1280 px. Der Knopf liegt deshalb oben. */
+@media not (pointer: coarse) { .mat-sort { position: relative; } }
 .mat-wahlspalte { width: 34px; }
 table.list.mat-artikel th.mat-wahlspalte, table.list.mat-artikel td.mat-wahlspalte { padding-left: 4px; padding-right: 4px; }
 .mat-alt td { color: var(--grau); }
@@ -273,6 +276,10 @@ table.list.mat-artikel th.mat-wahlspalte, table.list.mat-artikel td.mat-wahlspal
 /* „Art.-Nr. …“ und „Seriennummer …“ im Fließtext als ein Stück (MatProdukt.nummer in material.js): rutscht ganz in die
    nächste Zeile statt am Bindestrich zu brechen; nur breiter als eine Zeile bricht es darin um – nichts rollt waagerecht. */
 .mat-ganz { display: inline-block; max-width: 100%; }
+/* Stück mit Trennpunkt davor (material.js, TP und trennpunkte; Phase 6, F19 und B13): Steht es nach einem Umbruch vorn in
+   der Zeile, ist der Punkt unsichtbar und das Stück rückt um ihn nach links – „Art.-Nr. K4053ZP“ statt „· Art.-Nr. …“. */
+.mat-tp-vorn { position: relative; left: -.6em; }
+.mat-tp-vorn > .mat-tp-punkt { visibility: hidden; }
 /* Die Beschreibung hinter dem Namen (MatProdukt.zusatzHtml in material.js, class="muted mat-zusatz"): grau wie die
    Artikelnummer in der Katalogliste und nie fett – auch in einer Überschrift oder einer halbfetten Zeile wie im
    Steckbrief; sie steht außerhalb von Link und <strong> (Wunsch vom 18.10.2026: „Entferne den | …“). */
@@ -733,6 +740,30 @@ tr.mat-entwurf a:not(.btn) { color: var(--rot-auf-flaeche); }
 /* Ohne Suche leer und ohne Höhe (Plan Phase 5c, F2): Die Zeile erscheint erst mit dem Tippen – eine Verschiebung nach
    einer Eingabe zählt nicht als Layoutsprung. */
 .mat-dg-treffer:empty { min-height: 0; margin: 0 0 10px; }
+/* Prüfdurchgang am Telefon (Phase 6, F5): Der erste Artikel begann bei 360 × 780 px erst bei y = 684 px. Im schmalen
+   Inhalt stehen Ordner, „eröffnet …“ und der Fortschritt deshalb zugeklappt in der Zeile „Angaben zum Durchgang“
+   (details.mat-pr-angaben, unten), die Filter in EINER Zeile, die seitlich rollt (Wischzeile wie die Reiter: der gewählte
+   im Bild, der ausgeblendete Rand zeigt, dass noch einer kommt – material.js, filterRollen; das Polster hält Platz für
+   den Fokusring); die Abstände dazwischen sind enger. Bei 360 × 780 px steht damit die erste Karte ganz im ersten Bild. */
+.mat-dg-angaben > p { margin-top: 0; }
+@container mat-seite (max-width: 600px) {
+  .mat-dg-angaben[open] > p { margin-bottom: 0; }
+  .mat-dg-angaben > summary { flex-wrap: nowrap; }
+  .mat-dg-angaben .mat-pr-angaben-kurz { white-space: nowrap; }
+  .mat-pr-angaben.mat-dg-angaben { margin-bottom: 8px; }
+  .mat-dg-suche { margin-top: 8px; }
+  .mat-dg-treffer:empty { margin-bottom: 6px; }
+  .c-tabs.mat-dg-filter { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain;
+    padding: 4px; margin: -4px -4px 2px; }
+  #dg-liste > .mat-kartenkopf { margin-top: 0; }
+  .c-tabs.mat-dg-filter::-webkit-scrollbar { display: none; }
+  .c-tabs.mat-dg-filter.rollt-rechts { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
+  .c-tabs.mat-dg-filter.rollt-links { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
+  .c-tabs.mat-dg-filter.rollt-links.rollt-rechts {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+}
+@container mat-seite (max-width: 340px) { .mat-dg-angaben-lang { display: none; } }
 /* Artikel aufnehmen (Wunsch vom 29.11.2026): Hinweis über der Suche, Knopf rechts daneben, am Telefon darunter. */
 .mat-dg-aufnehmen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .mat-dg-aufnehmen > span { flex: 1 1 18em; min-width: 0; }
@@ -803,10 +834,14 @@ button.mat-nz-pille { border: 0; font-family: inherit; line-height: inherit; cur
 /* Gewählt (Radiogruppe, UI/UX vor dem Merge B2/B11): kräftiger Rand in der Farbe der Wahl und fett – die übrigen
    Knöpfe stehen in normaler Schrift –, nicht gefüllt. Vorher stand ein rot gefüllter „Mangel“ neben dem roten
    „Festschreiben“, und gewählt hieß nur Farbe. Der Rand als Schatten nach innen, damit nichts springt. */
+/* Tastaturfokus (Neubewertung 07.12.2026, C1/B5): der Ring der App (app.css, 2 px Anthrazit mit gelbem Hof) – hier nach
+   innen gelegt, weil die Knöpfe ohne Abstand aneinanderstoßen. Vorher ein eigener Ring nur in Gelb (1,21 : 1 auf Weiß).
+   Am gewählten Knopf steht er mit 1 px Abstand innerhalb des farbigen Rands; der Rand (Schatten) bleibt. */
+.mat-wahl3 button:focus-visible { outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--fokus-hof); position: relative; }
 .mat-wahl3 button[aria-checked="true"] { background: var(--weiss); color: var(--schwarz); font-weight: 700; box-shadow: inset 0 0 0 3px var(--anthrazit); }
 .mat-wahl3 button.soll[aria-checked="true"] { color: var(--ok); box-shadow: inset 0 0 0 3px var(--ok); }
 .mat-wahl3 button.abw[aria-checked="true"] { color: var(--rot-auf-flaeche); box-shadow: inset 0 0 0 3px var(--rot-dunkel); }
-.mat-wahl3 button:focus-visible { outline: 3px solid var(--gelb); outline-offset: -3px; position: relative; }
+.mat-wahl3 button[aria-checked="true"]:focus-visible { outline-offset: -6px; }
 /* „n. z.“ ausgeschrieben, wo Platz ist (Plan Phase 5d, F27; NZ_TEXT in material.js): breit „nicht zutreffend“, im schmalen
    Inhalt „n. z.“ mit der Erklärung im „i“ an „Prüfpunkte“. Der lange Text bleibt dort für Bildschirmleser (wie
    .nur-vorlesen in app.css). */
@@ -834,6 +869,9 @@ button.mat-nz-pille { border: 0; font-family: inherit; line-height: inherit; cur
 .field-row.mat-stammzeile { align-items: end; }
 @media (max-width: 480px) { .field-row.mat-stammzeile { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
 .mat-fest input[readonly] { background: var(--grau-hell); color: var(--anthrazit); cursor: default; }
+/* Der Platzhalter „–“ leerer Lesefelder (Erstgebrauch, Prüfintervall …) stand in der Vorgabe des Browsers (#757575) auf
+   der grauen Fläche bei 4,15 : 1 (Neubewertung 07.12.2026, B8) – jetzt in der Schrift des Felds. */
+.mat-fest input[readonly]::placeholder { color: var(--anthrazit); opacity: 1; }
 /* Seit dem 24.10.2026: alle freigabepflichtigen Stammdaten als schreibgeschützter Block oben im Dialog „Bearbeiten“ –
    das Produkt über die ganze Breite. */
 .mat-festblock .mat-festprodukt { grid-column: 1 / -1; }
@@ -854,7 +892,8 @@ button.mat-nz-pille { border: 0; font-family: inherit; line-height: inherit; cur
   .mat-dokzeile { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
   .mat-dokzeile .dm-titel { grid-column: 1 / -1; }
 }
-label:has(> .mat-datei:focus-visible) { outline: 3px solid var(--gelb); outline-offset: 2px; }
+/* Das Dateifeld ist unsichtbar, der Knopf (label) trägt den Ring der App (C1/B5; vorher nur gelb). */
+label:has(> .mat-datei:focus-visible) { outline: 2px solid var(--anthrazit); outline-offset: 2px; box-shadow: 0 0 0 5px var(--fokus-hof); }
 label:has(> .mat-datei) { position: relative; }
 .mat-pflicht { color: var(--rot); font-weight: 700; font-size: var(--fs-klein); }
 /* Am Rechner (Maus, genug Breite) dürfen die Prüfpunkte dichter stehen: niedrigere, schmalere Umschalter,
@@ -911,6 +950,22 @@ html:has(.mat-mit-leiste) { scroll-padding-bottom: 210px; }
 .mat-pruefung:not(.tippt) .mat-abschluss.kompakt .mat-abschluss-hinweis:empty + .mat-abschluss-stand { display: block; flex: 1 1 auto; min-width: 0;
   font-size: var(--fs-klein); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mat-pruefung:not(.tippt) .mat-abschluss.kompakt .mat-abschluss-auf { display: inline-flex; flex: none; margin: 0 0 0 auto; }
+/* Kurzer Speicherstand in der Leiste (Phase 6, F9; material.js, standZeigen): rechts neben dem Hinweis, vor „Zum
+   Abschluss“ – leise, in einer Zeile. Im schmalen Fenster steht er unter dem Hinweis, damit der seine Breite behält: Neben
+   „Zum Abschluss“ (44 px) kostet das keine Höhe, solange der Hinweis einzeilig ist; mit zweizeiligem Hinweis (Plan Phase
+   5d, F29) wird die eingeklappte Leiste rund 20 px höher. */
+.mat-abschluss-gespeichert { flex: none; font-size: var(--fs-klein); color: var(--grau); white-space: nowrap; }
+.mat-abschluss-gespeichert:empty { display: none; }
+/* Steht die Leiste an ihrem Platz am Formularende (nicht eingeklappt), steht der Satz „Alles ist gespeichert …“ direkt
+   darüber – der kurze Stand entfällt dort. */
+.mat-abschluss:not(.kompakt) .mat-abschluss-gespeichert { display: none; }
+.mat-abschluss-gespeichert.mat-warn { color: var(--rot); font-weight: 600; }
+@media (max-width: 560px) {
+  .mat-abschluss-kopf { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .mat-abschluss-kopf > :is(.mat-abschluss-hinweis, .mat-abschluss-stand) { grid-column: 1; grid-row: 1; }
+  .mat-abschluss-gespeichert { grid-column: 1; grid-row: 2; }
+  .mat-abschluss-kopf > .mat-abschluss-auf { grid-column: 2; grid-row: 1 / span 2; }
+}
 .mat-abschluss-ende { height: 1px; }
 
 /* Angaben zur Prüfung (Plan Phase 5d, F31; angabenHtml in material.js): breit offen und ohne die Zeile, im schmalen
@@ -988,7 +1043,6 @@ html.fuehrung-leiste .mat-pruefung:not(.tippt) .mat-abschluss.kompakt { bottom: 
   .mat-summe:hover { color: var(--rot); }
   .mat-summe:hover .mat-summe-text { border-bottom-color: var(--rot); }
 }
-.mat-summe:focus-visible { outline: 3px solid var(--gelb); outline-offset: 2px; }
 .mat-ber { border-left: 4px solid var(--wasser); background: var(--co-info-fl); padding: 10px 14px; margin: 0 0 12px; }
 .mat-ber.ersetzt { border-left-color: var(--anthrazit); background: var(--grau-hell); }
 /* „PDF“ in Listen (Lebenslauf, Durchgänge): eine kleine umrandete Fläche statt drei Buchstaben Text – am Telefon
@@ -1074,6 +1128,15 @@ table.list.mat-ue td.mat-ue-name { padding-left: calc(6px + var(--ue-einzug)); }
 .mat-ue tr.mat-ue-oben .mat-ue-name > a { font-weight: 700; }
 .mat-ue th.mat-ue-zahl, .mat-ue td.mat-ue-zahl { text-align: center; white-space: nowrap; width: 1%; }
 .mat-ue td.mat-ue-zahl .mat-zahl { margin-left: 0; min-width: 2em; text-decoration: none; }
+/* Überfahren der Zeile (Neubewertung 07.12.2026, B6): Die Links einer Zeile werden dann dunkelrot (app.css, table.list
+   tr:hover) – die Zahlmarken behalten ihre Schrift (Weiß, auf Gelb Anthrazit), sonst stünde Dunkelrot auf der farbigen
+   Fläche (1,0 bis 1,5 : 1, „Lebensdauer erreicht“ unsichtbar). Liegt der Zeiger auf der Marke selbst, ist sie
+   unterstrichen. */
+@media (hover: hover) and (pointer: fine) {
+  table.list tr:hover td a.mat-zahl { color: var(--weiss); }
+  table.list tr:hover td a.mat-zahl.s-bald_faellig { color: var(--anthrazit); }
+  .mat-ue td.mat-ue-zahl a.mat-zahl:hover { text-decoration: underline; }
+}
 .mat-ue .mat-ue-tag { white-space: nowrap; }
 .mat-ue .mat-ue-tag a { color: var(--anthrazit); }
 .mat-ue .mat-ue-tag a.t-ueberfaellig { color: var(--rot); font-weight: 700; }
@@ -1082,7 +1145,6 @@ table.list.mat-ue td.mat-ue-name { padding-left: calc(6px + var(--ue-einzug)); }
   color: var(--grau); cursor: pointer; vertical-align: middle; font-size: var(--fs-marke); }
 button.mat-ue-klapp[aria-expanded="true"]::before { content: "▾"; }
 button.mat-ue-klapp[aria-expanded="false"]::before { content: "▸"; }
-button.mat-ue-klapp:focus-visible { outline: 3px solid var(--gelb); outline-offset: 1px; }
 /* Mit der Maus 24 × 24 px (Audit A4; vorher 22 px), Ränder halten Zeile und Namen an ihrem Platz. */
 @media not (pointer: coarse) { .mat-ue-klapp { width: 24px; height: 24px; margin: -1px 1px -1px -1px; } }
 /* „Nicht gezeigt: …“ unter der Tabelle (ausgeblendete Gliederungen, Schritt 40): eine unauffällige Hilfezeile; am Finger
@@ -1623,6 +1685,11 @@ dialog.mat-lightbox::backdrop { background: transparent; }
   td.mat-wahlspalte .mat-wahl-feld input, th.mat-wahlspalte .mat-wahl-feld input { position: relative; z-index: 1; }   /* das Kästchen selbst oben */
 }
 table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info-fl); }
+/* Namen in Tabellenspalten (Spalte „Person“ der Ordnerliste; B13): .mat-name bricht sonst an jeder Stelle
+   (overflow-wrap: anywhere, app.css) – die Spalte durfte dadurch schmaler werden als ein Wort, „DEMO-Einsatzkraft 02“
+   brach mitten im Wort. In der Tabelle zählt das ganze Wort für die Spaltenbreite; es bricht nur noch, wenn es allein
+   nicht in die Zelle passt. Als Karte (bis 600 px) bleibt es bei „anywhere“. */
+@container mat-seite (min-width: 601px) { table.list.mat-tabelle td .mat-name { overflow-wrap: break-word; } }
 
 @container mat-seite (max-width: 820px) {
   table.list.mat-tabelle th.mat-schmal-weg, table.list.mat-tabelle td.mat-schmal-weg { display: none; }
@@ -1650,6 +1717,33 @@ table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info
   .mat-kartenkopf:has(.mat-sortwahl:not([hidden])):has(+ table.mat-mit-kategorie) { display: flex; margin: 6px 0 4px; }
   .mat-kartenkopf .mat-alle-feld { display: none; }
 }
+/* Listen mit Spalte „Ablage“ (.mat-mit-ablage: Zu prüfen, Suche, „Als Nächstes zu prüfen“; Neubewertung 07.12.2026, F1):
+   Acht bis neun Spalten passen erst ab rund 1100 px – bei 1280 px Fensterbreite (945 px neben der Ordnerleiste) blieben
+   „Produkt“ 102–128 px, jede Zeile war 120–200 px hoch. Bis 1099 px Inhaltsbreite deshalb die enge Tabelle wie unter
+   821 px (Seriennummer unter der Inventar-Nr., Hersteller über dem Produkt, nächste Prüfung und Lebensdauer unter dem
+   Status). In der Übersicht ab 1500 px steht die Liste neben „Fälligkeiten je Ordner“ (.mat-nebeneinander) und ist dort
+   höchstens 1056 px breit (3/5 von 1800 − 40) – dann ebenso. */
+@container mat-seite (min-width: 821px) and (max-width: 1099px) {
+  table.list.mat-mit-ablage th.mat-schmal-weg, table.list.mat-mit-ablage td.mat-schmal-weg { display: none; }
+  table.list.mat-mit-ablage :is(.mat-schmal-zusatz, .mat-ld-zusatz) { display: block; }
+  .mat-kartenkopf:has(.mat-sortwahl:not([hidden])):has(+ table.mat-mit-ablage) { display: flex; margin: 6px 0 4px; }
+}
+@container mat-seite (min-width: 1500px) {
+  .mat-nebeneinander table.list.mat-mit-ablage th.mat-schmal-weg, .mat-nebeneinander table.list.mat-mit-ablage td.mat-schmal-weg { display: none; }
+  .mat-nebeneinander table.list.mat-mit-ablage :is(.mat-schmal-zusatz, .mat-ld-zusatz) { display: block; }
+}
+/* Bild und Text des Produkts nebeneinander (material.js, produktZelle): Der Name beginnt neben dem Bild und bricht in
+   sich um, statt um das Bild zu fließen (F1). */
+.mat-produkt-bild { display: flex; align-items: flex-start; gap: 8px; }
+.mat-produkt-bild > .mat-mini { flex: none; margin-right: 0; }
+.mat-produkt-text { min-width: 0; }
+/* „Ablage“ gekürzt auf die letzten zwei Ebenen (material.js, ablageZelle); als Karte der ganze Pfad – dort gibt es kein
+   title. */
+.mat-pfad-ganz { display: none; }
+@container mat-seite (max-width: 600px) {
+  .mat-pfad-kurz { display: none; }
+  .mat-pfad-ganz { display: inline; }
+}
 
 @container mat-seite (max-width: 600px) {
   .mat-kartenkopf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 6px 0 0; padding-bottom: 4px;
@@ -1675,6 +1769,14 @@ table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info
      sie unter der Beschriftung. em in der Medienabfrage zählt in der Grundschrift des Browsers; bei normaler Schrift
      greift das erst unter 320 px Breite. */
   @media (max-width: 20em) { .mat-kartenkopf .mat-sortwahl-feld { flex-wrap: wrap; justify-content: flex-end; } }
+  /* Neben „alle auswählen“ bleiben der Auswahl bei 360 px Fensterbreite 109 px – „Inventar-Nr.“ (die Vorgabe im Ordner)
+     war darin abgeschnitten („Inventar-N“, Neubewertung 07.12.2026, B13). Die Zeile bleibt eine Zeile (Feinschliff
+     04.12.2026): Abstände und Polster der Auswahl geben nach, der Text bekommt rund 20 px mehr. */
+  @container mat-seite (max-width: 340px) {
+    .mat-kartenkopf:has(> .mat-alle-feld) { column-gap: 6px; }
+    .mat-kartenkopf:has(> .mat-alle-feld) .mat-sortwahl-feld { column-gap: 4px; }
+    .mat-kartenkopf:has(> .mat-alle-feld) .mat-sortwahl select { padding-left: 4px; padding-right: 2px; }
+  }
 
   table.list.mat-karten tr { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 12px; padding: 10px 0 12px; }
   table.list.mat-karten td { flex: 0 0 100%; min-width: 0; padding: 0; }
@@ -1763,6 +1865,9 @@ table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info
    Stammdatenwerte bleiben am breiten Bildschirm schmaler (--mat-lesemass). */
 #mat-inhalt .mat-daten dd { max-width: var(--mat-lesemass); }
 :where(#mat-inhalt, #mat-side) :is(.help, p.small, p.muted, .mat-bericht-fuss):not(.notice, .notice *) { max-width: var(--zeilenbreite); }
+/* Ebenso Sätze ohne eigene Klasse in der Formularspalte vor einer Prüfung („Formular: …“, 88 Zeichen je Zeile) und im
+   Abschnitt „Prüfformular“ des Produkts („Geprüft wird nach …“, 92 Zeichen; Neubewertung 07.12.2026, B16). */
+#mat-inhalt :is(.mat-formular, .mat-spalten .section) > p:not([class]) { max-width: var(--zeilenbreite); }
 
 /* Ordnerwahl (Dialog „verschieben nach …“): Ein langer Name bricht um, die Art-Marke daneben bleibt ganz. */
 .mat-wahl label .mat-art { flex: none; }
@@ -2343,9 +2448,11 @@ table.list tr:is(:has(.mat-wahl-art:checked), :has(.mat-na-wahl:checked)) :is(a:
 .mat-bericht-wahl .help { flex: 1 1 100%; margin: 0; }
 .mat-bericht-daten { margin-bottom: 12px; }
 .mat-zahlen { border-collapse: collapse; width: 100%; max-width: 34rem; margin: 6px 0 10px; }
-.mat-zahlen td { padding: 4px 8px; border-bottom: 1px solid var(--linie); vertical-align: top; }
+/* Die Bezeichnung ist die Kopfzelle der Zeile (th scope="row", Neubewertung 07.12.2026, B12) – sie sieht aus wie vorher
+   die Zelle: normale Schrift, linksbündig. */
+.mat-zahlen :is(td, th) { padding: 4px 8px; border-bottom: 1px solid var(--linie); vertical-align: top; }
 .mat-zahlen td.mat-zahl-wert { text-align: right; width: 4.5em; font-weight: 700; white-space: nowrap; }
-.mat-zahlen td.mat-zahl-text { color: var(--anthrazit); }
+.mat-zahlen th.mat-zahl-text { color: var(--anthrazit); font-weight: 400; text-align: left; }
 .mat-paar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 32px; align-items: start; }
 .mat-paar h3 { margin-top: 6px; }
 @container mat-seite (min-width: 700px) { .mat-paar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -2680,6 +2787,7 @@ table.list.mat-artikel tr.mat-zweig-mehr > td { padding: 10px 8px 14px; }
 .mat-ld-verlauf { margin-top: 4px; }
 .mat-ld-verlauf > summary { cursor: pointer; color: var(--rot-dunkel); font-size: var(--fs-klein); }
 .mat-ld-tabelle { overflow-x: auto; max-width: 100%; }
+.tabelle-rand.mat-ld-rand { margin: 0; }              /* Schatten am Rand, solange seitlich Spalten kommen (material.js, rollRahmen) */
 .mat-ld-tabelle table { margin: 6px 0; font-size: var(--fs-klein); }
 /* Neben den Herstellerdokumenten ist die Wertespalte schmal: Zeitraum (an „–“) und Nutzung brechen um, damit Verbrauch
    und Summe ohne seitliches Rollen im Bild stehen; Zahlen und Daten selbst brechen nie. */
@@ -2743,11 +2851,21 @@ table.list.mat-artikel tr.mat-zweig-mehr > td { padding: 10px 8px 14px; }
 /* F21: Seiten ohne Suche (Produkt, Prüfformular, Produktmeldungen, Prüfung) haben die Suchzeile mit „☰“ allein – an
    derselben Stelle wie überall; sie klebt nicht (ein einzelner Knopf wäre beim Rollen nur ein Streifen über dem Inhalt). */
 .mat-suchzeile.ohne-feld { position: static; }
+/* Phase 6, F18: „☰“ stand dort allein in seiner Zeile. Beginnt der Inhalt mit dem Pfad bzw. „← zurück“ (material.js,
+   pfadOben), steht der rechts neben „☰“: Die Zeile ist nur noch so breit wie der Knopf und nimmt keine Höhe ein, der Pfad
+   hält links Platz und ist so hoch wie der Knopf (44 px). */
+#mat.mat-pfad-oben .mat-suchzeile.ohne-feld { position: relative; top: auto; z-index: 1; width: max-content; margin: 0 0 -44px; padding: 0; background: none; }
+#mat.mat-pfad-oben .mat-suchzeile.ohne-feld > .mat-side-auf { height: 44px; min-height: 0; margin-bottom: 0; }
+#mat.mat-pfad-oben #mat-inhalt .mat-pfad { box-sizing: border-box; min-height: 44px; padding: 12px 0 12px 54px; }
+@media (pointer: coarse) { #mat.mat-pfad-oben #mat-inhalt .mat-pfad { padding-top: 0; padding-bottom: 0; } }
 /* F34: „in Prüfung bei dir – weiter“ in Listen ohne Spalte „Prüfen“ (Übersicht „Als Nächstes zu prüfen“). */
 @media (pointer: coarse) { #mat-inhalt .mat-weiter > a { display: inline-flex; align-items: center; min-height: 44px; } }
 /* F33: Prüfdurchgang – „Prüfen“ vorn, „Ausnehmen“ als Textknopf; in der Tabelle darunter, in der Karte daneben, dort
    füllt „Prüfen“ die Zeile. */
 .mat-runde .tabelle-aktionen .mat-dg-ausnehmen { display: block; margin: 6px 0 0; }
+/* Phase 6, F26: Steht „Ausnehmen“ allein, ist es ein grauer Knopf – breiter als der Textknopf. Damit der Kopf
+   „Inventar-Nr.“ dabei nicht am Strich umbricht (bei 1280 px stand er sonst zweizeilig), bleibt er in einer Zeile. */
+table.list.mat-runde thead th:first-child { white-space: nowrap; }
 @container mat-seite (max-width: 600px) {
   table.list.mat-karten.mat-runde td.tabelle-aktionen:has(.mat-dg-pruefen) { flex: 1 1 100%; display: flex; align-items: center; }
   table.list.mat-karten.mat-runde td.tabelle-aktionen .mat-dg-pruefen { flex: 1 1 auto; justify-content: center; }
