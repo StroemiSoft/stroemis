@@ -226,7 +226,10 @@ def test_im_browser():
             assert s.warte("!!document.querySelector('#article img, .wiki-content img')", sek=15), "Bild fehlt"
             img = "document.querySelector('.wiki-content img')"
             assert s.js(f"[{img}.getAttribute('width'), {img}.getAttribute('height')]") == ["900", "700"]
-            assert s.warte(f"{img}.complete && {img}.naturalWidth === 900", sek=15), "Bild nicht geladen"
+            # Seit dem Audit vom 07.12.2026 (A3) trägt das Bild srcset – naturalWidth rechnet der Browser dann auf die
+            # Anzeigebreite um. Geladen ist das Bild selbst (900 px deckt die Lesespalte, die 400-px-Fassung nicht).
+            assert s.warte(f"{img}.complete && {img}.naturalWidth > 0 && {img}.currentSrc.endsWith('/media/wiki/skizze-gross.png')",
+                           sek=15), "Bild nicht geladen"
             groesse = s.js("(performance.getEntriesByType('resource').find((e) => e.name.endsWith('/media/wiki/skizze-gross.png'))"
                            " || {}).encodedBodySize || 0")
             assert 0 < groesse <= len(gross) * 0.7, (groesse, len(gross))

@@ -321,10 +321,18 @@ strömis.de, xn--strmis-yxa.de, wiki.strömis.de, wiki.xn--strmis-yxa.de {
 }
 ```
 
-**Komprimieren und Zwischenspeichern** (02.12.2026): Der Container liefert CSS, JavaScript und JSON unkomprimiert –
-das Packen übernimmt der Proxy (`encode zstd gzip` bei Caddy). Eine Seite der Materialablage lädt rund 1,6 MB CSS und
-JavaScript, gepackt sind es rund 450 kB. nginx (auch OpenResty bzw. Nginx Proxy Manager, dort beim Proxy-Host unter
-„Advanced“) packt von sich aus nur HTML; dafür:
+**Komprimieren und Zwischenspeichern** (02.12.2026, Packen seit dem Audit vom 07.12.2026): Die Anwendung packt ihre
+statischen Textdateien selbst (`app/statisch.py`): CSS, JavaScript, SVG, JSON und Text unter `/static/` und
+`/static/material/` gehen mit gzip hinaus, wenn der Browser es annimmt – je Datei einmal je Prozess gepackt und im
+Speicher gehalten, neu bei geänderter Datei. Die eigenen CSS-Dateien gehen dazu ohne Kommentare und Leerzeilen hinaus
+(die Dateien im Repository bleiben, wie sie sind). Eine Seite der Materialablage lädt so beim ersten Aufruf rund 0,5 MB
+Text statt 1,7 MB. Nicht gepackt werden Bilder, Schriften und andere schon gepackte Formate, Dateien unter 1 kB und
+Teilabrufe (Range). Am Proxy ist dafür nichts einzustellen.
+
+Seiten (HTML) packt der Proxy wie bisher; die JSON-Antworten der Schnittstelle gehen ungepackt hinaus, solange der Proxy
+sie nicht packt. Wer auch sie packen will (`encode zstd gzip` bei Caddy packt alles), trägt in nginx (auch OpenResty
+bzw. Nginx Proxy Manager, dort beim Proxy-Host unter „Advanced“) ein – nötig ist es nicht mehr, und doppelt gepackt
+wird nichts (nginx fasst Antworten mit `Content-Encoding` nicht an):
 
 ```
 gzip on;
@@ -335,11 +343,12 @@ gzip_types text/css application/javascript text/javascript application/json appl
 ```
 
 Prüfen: `curl -sI -H "Accept-Encoding: gzip" https://xn--strmis-yxa.de/static/css/app.css | grep -i content-encoding`
-muss `gzip` (oder `zstd`) zeigen. Zwischenspeichern regelt die Anwendung selbst (`app/statisch.py`): Jede Adresse unter
+muss `gzip` zeigen (auch ohne die Zeilen oben). Zwischenspeichern regelt die Anwendung ebenfalls selbst: Jede Adresse unter
 `/static/`, die eine Seite über `url_for` baut, trägt einen Stempel aus der Prüfsumme der Datei (`?v=…`); mit dem
 aktuellen Stempel darf der Browser die Datei ein Jahr behalten (`Cache-Control: public, max-age=31536000, immutable`)
 und fragt bei einem Seitenwechsel nicht mehr nach. Ändert ein Deploy eine Datei, ändert sich ihre Adresse. Ohne oder mit
-einem anderen Stempel bleibt es beim Nachfragen (`no-cache`). Der Proxy darf diese Kopfzeilen nicht überschreiben.
+einem anderen Stempel bleibt es beim Nachfragen (`no-cache`); die gepackte und die ungepackte Fassung haben je einen
+eigenen `ETag`, `Vary: Accept-Encoding` steht an beiden. Der Proxy darf diese Kopfzeilen nicht überschreiben.
 
 **Nur über HTTPS (HSTS)** (Audit vom 04.12.2026, B8): Die Anwendung setzt `Strict-Transport-Security` nicht selbst –
 das macht der Proxy, der auch das Zertifikat hält. Caddy: `header Strict-Transport-Security "max-age=31536000"` im
@@ -359,6 +368,18 @@ eine 400-px-Fassung (`/media/material/mittel/…`, entsteht beim ersten Abruf au
 selbst, Verweise, Export, PDF, Zuschneiden und „Original öffnen“ bleiben beim PNG. Jede Seite der Strömipedia bringt Breite
 und Höhe ihrer Bilder mit (`bildmasse`); die Leseansicht schreibt sie an das `<img>`, der Platz steht, bevor das Bild
 geladen ist.
+
+**Bildmaße und schmalere Artikelbilder** (Audit vom 07.12.2026, A3): Jedes `<img>` der Anwendung trägt `width` und
+`height` – den Kasten aus dem CSS, wo er fest ist (Vorschaubilder der Listen, Produktbild, Ordnerfoto), sonst die Maße
+der Fassung (256 px für Vorschau- und Profilbilder, die Web-Fassung in der Großansicht, die Datei beim Zeichen der
+Kopfleiste); die Kacheln der Karte bekommen sie beim Anlegen. Ausnahmen: Unterschriften (Maße nicht bekannt) und ein
+Artikelbild mit Breite in % (bekommt sein Seitenverhältnis als Stil). Ein Artikelbild der Strömipedia, das breiter ist
+als nötig, nennt dem Browser über `srcset` schmalere Fassungen: `/media/wiki/<Bild>?b=400`, `?b=1000`, `?b=1800` (die
+Breiten der vorhandenen Größen – mittlere Fassung, Slideshow, Web-Variante). Sie entstehen beim ersten Abruf als WebP
+unter `media/wiki_webp/<Bild>.<Breite>.webp`, mit den Rechten des Bildes und nur für ein `<img>` mit `Accept:
+image/webp`; die Medienpflege räumt sie mit dem Bild weg. Welche Fassung lädt, entscheidet der Browser nach
+Anzeigebreite (gemessen in `markdown.js`, auch in Tabellen und am Telefon) und Pixeldichte. Die Datei selbst, die
+Großansicht, Export und PDF bleiben beim Bild.
 
 Beide Hostnamen zeigen auf denselben Container: Anfragen mit dem Host `wiki.strömis.de` (`PUBLIC_HOST`) landen intern unter `/oeffentlich/…` – seit dem 01.11.2026 (kein Wiki ohne Anmeldung mehr) nur noch eine Weiterleitung zur Anmeldung auf `BASE_URL` mit Rücksprung in die Strömipedia (angemeldet gleich zur Seite); die Sitzung gilt nur auf der Hauptadresse. Alte Links auf die Subdomain bleiben so gültig; wer sie nicht mehr braucht, kann `wiki.*` aus dem Caddy-Block nehmen (dann laufen alte Links ins Leere). Dafür braucht die Subdomain einen DNS-Eintrag und ein Zertifikat (Caddy holt es automatisch).
 
@@ -1245,7 +1266,7 @@ Account und mindestens das Recht Mitglied, oder machen keine Lehrgänge.“ Best
 
 ## Daten und Sicherung
 
-Alles liegt im Volume `/data`: `stroemis.db` (SQLite), `media/orig` (Originale), `media/web` und `media/thumb` (erzeugte Varianten), `media/slide` (Fassungen der Anmeldeseite, entstehen bei Bedarf neu – muss nicht gesichert werden), `media/wiki` (Wiki-Bilder), `media/wiki_webp` (WebP-Fassungen großer Artikel-PNGs, entstehen bei Bedarf neu – muss nicht gesichert werden), `media/avatar` (Profilbilder), `media/pruefungen` (Medien zu Prüfungen, Profilbilder der Teilnehmenden in `avatar/` und groß in `avatar-gross/`), `media/material` (Fotos, Herstellerdokumente und Prüfanhänge der Materialablage; Herstellerdokumente unter `media/material/dok/<SHA-256>.<Endung>`, eine Datei je Inhalt; `media/material/mittel` sind 400-px-Fassungen, die bei Bedarf neu entstehen), `pdf/` (festgeschriebene Protokolle der Materialablage, schreibgeschützt – unbedingt mitsichern: die Datenbank verweist auf sie, und ihre Prüfsummen lassen sich nicht neu erzeugen), `secret_key`, nur auf dev `sicherung-material-…` und `sicherung-bestand-…` (Sicherungen von `material dev-zuruecksetzen` bzw.
+Alles liegt im Volume `/data`: `stroemis.db` (SQLite), `media/orig` (Originale), `media/web` und `media/thumb` (erzeugte Varianten), `media/slide` (Fassungen der Anmeldeseite, entstehen bei Bedarf neu – muss nicht gesichert werden), `media/wiki` (Wiki-Bilder), `media/wiki_webp` (WebP-Fassungen großer Artikel-PNGs und schmalere Fassungen der Artikelbilder, entstehen bei Bedarf neu – muss nicht gesichert werden), `media/avatar` (Profilbilder), `media/pruefungen` (Medien zu Prüfungen, Profilbilder der Teilnehmenden in `avatar/` und groß in `avatar-gross/`), `media/material` (Fotos, Herstellerdokumente und Prüfanhänge der Materialablage; Herstellerdokumente unter `media/material/dok/<SHA-256>.<Endung>`, eine Datei je Inhalt; `media/material/mittel` sind 400-px-Fassungen, die bei Bedarf neu entstehen), `pdf/` (festgeschriebene Protokolle der Materialablage, schreibgeschützt – unbedingt mitsichern: die Datenbank verweist auf sie, und ihre Prüfsummen lassen sich nicht neu erzeugen), `secret_key`, nur auf dev `sicherung-material-…` und `sicherung-bestand-…` (Sicherungen von `material dev-zuruecksetzen` bzw.
 `material dev-bestand-leeren`, siehe dort) und `tmp/` (Zwischendateien laufender Uploads und Exporte – muss nicht gesichert werden), `katalog-import/` (Zwischendaten des Katalogimports im Hintergrund, nach 7 Tagen weg – muss nicht gesichert werden). Verwaiste Dateien unter `media/wiki` räumt der Hintergrundlauf nach einer Woche weg (siehe „Wie die Anwendung abgesichert ist“).
 
 **Stündliche Sicherung nach `~/data.bak`** – ein einzelner Cron-Eintrag auf dem VPS. Er gehört in den Cron des
@@ -2057,7 +2078,7 @@ WeasyPrint (Protokolle der Materialablage) braucht außerhalb von Docker die Sys
 ```
 app/
   __init__.py      App-Factory, Seiten-Routen, Weiterleitung der alten Adressen, Medienauslieferung, CSRF-Schutz, Security-Header
-  statisch.py      Statische Dateien: Stempel ?v=<Prüfsumme> an url_for, ein Jahr im Browser mit aktuellem Stempel; fehlende Medientypen
+  statisch.py      Statische Dateien: Stempel ?v=<Prüfsumme> an url_for, ein Jahr im Browser mit aktuellem Stempel; Text gepackt (gzip), eigenes CSS ohne Kommentare; fehlende Medientypen
   module.py        Sichtbare Modulnamen, Beschreibungen und Seitenadressen (NAME, BESCHREIBUNG, PFAD), alte Adressen (ALT, UMLAUT)
                    und ihr Ziel
   start.py         Startseite über alle Module: GET /api/start (Zu erledigen, Kacheln, Zuletzt besucht, Neu und geändert,

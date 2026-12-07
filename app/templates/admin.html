@@ -10,12 +10,14 @@
      im Seitenkopf neben „Nutzer anlegen“. #}
   <div class="page-head"><h1>{{ modul.name.verwaltung }}</h1>
     <div class="btn-row" id="kopf-knoepfe"><button class="btn" id="btn-new-user"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Nutzer<span class="k-anlegen"> anlegen</span></span></button></div></div>
-  {# Reiter als Linie: rot gefüllt ist allein „Nutzer anlegen“ (Browserprüfung vor dem Merge, V5). #}
-  <div class="c-tabs reiter-linie" role="tablist">
-    <button type="button" data-reiter="nutzer" class="sel" role="tab">Nutzer</button>
-    <button type="button" data-reiter="einstellungen" role="tab">Einstellungen</button>
+  {# Reiter als Linie: rot gefüllt ist allein „Nutzer anlegen“ (Browserprüfung vor dem Merge, V5). Beide schalten Flächen
+     auf derselben Seite – also tablist/tab/tabpanel mit aria-selected, nur der gewählte Reiter in der Tab-Reihenfolge
+     (Audit 07.12.2026, A21; wie die Reiter der Riegenkarten, admin.js hält den Zustand nach). #}
+  <div class="c-tabs reiter-linie" role="tablist" aria-label="Bereiche der Leitstelle">
+    <button type="button" role="tab" id="reiter-nutzer" aria-controls="bereich-nutzer" aria-selected="true" data-reiter="nutzer" class="sel">Nutzer</button>
+    <button type="button" role="tab" id="reiter-einstellungen" aria-controls="bereich-einstellungen" aria-selected="false" tabindex="-1" data-reiter="einstellungen">Einstellungen</button>
   </div>
-  <section id="bereich-nutzer">
+  <section id="bereich-nutzer" role="tabpanel" aria-labelledby="reiter-nutzer">
   {# Offene Kontoanfragen schon im HTML (Plan Phase 5b, B3) – dasselbe Markup wie load() in admin.js, das sie danach neu
      zeichnet: Vorher kamen sie mit der Nutzerliste und schoben alles darunter um ihre Höhe nach unten. #}
   <section id="pending" class="section">{% if anfragen %}<h2>Offene Kontoanfragen <span class="badge">{{ anfragen|length }}</span></h2>{% for u in anfragen %}
@@ -107,7 +109,7 @@
   </details>
   </section>
 
-  <section id="bereich-einstellungen" class="hidden">
+  <section id="bereich-einstellungen" class="hidden" role="tabpanel" aria-labelledby="reiter-einstellungen">
     <div id="einst-aus" class="notice hidden">Die Einstellungen sind auf dem Server abgeschaltet – es gilt allein die
       Grundeinstellung dort. Gespeicherte Werte bleiben erhalten und greifen wieder, sobald der Schalter entfällt (README, Abschnitt
       „Konfiguration“).</div>

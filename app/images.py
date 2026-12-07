@@ -670,18 +670,31 @@ def store_wiki_file(file_storage, media_dir):
 WIKI_WEBP_AB = 150 * 1024        # kleinere PNGs (Symbole, Skizzen) bleiben, wie sie sind
 WIKI_WEBP_QUALITAET = 88         # verlustbehaftet; die Durchsichtigkeit bleibt verlustfrei (alpha_quality 100)
 WIKI_WEBP_ANTEIL = 0.7           # nur ausliefern, wenn sie höchstens 70 % des PNG wiegt
+# Kleinere Fassungen (Audit vom 07.12.2026, A3): Ein Artikelbild steht oft viel kleiner da, als es ist – mit eigener
+# Breite (#w=120), in einer Tabelle, am Telefon; Bilder aus der früheren Übernahme liegen zudem unverkleinert unter
+# media/wiki (der Audit fand 2511 × 4134 px in 119 px). Der Artikel nennt dem Browser deshalb neben dem Bild schmalere
+# Fassungen (srcset in markdown.js, „?b=<Breite>“), und der wählt nach Anzeigebreite und Pixeldichte. Die Breiten sind
+# die Größen, die es schon gibt (mittlere Fassung, Slideshow, Web-Variante); abgelegt wird wie die WebP-Fassung, unter
+# media/wiki_webp/<Pfad>.<Breite>.webp. GIF (Bewegung) und SVG bleiben außen vor.
+WIKI_STUFEN = (MITTEL_MAX, SLIDE_MAX, WEB_MAX)
+WIKI_STUFEN_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 
 
-def wiki_webp(media_dir, name):
+def wiki_webp(media_dir, name, breite=None):
     """(Ordner, Dateiname) dessen, was für das Artikelbild name (Pfad unter media/wiki) ausgeliefert wird: für ein PNG ab
     WIKI_WEBP_AB die WebP-Fassung, sonst – und wenn das Umwandeln scheitert oder kaum etwas spart – das PNG selbst.
+    Mit breite (eine der WIKI_STUFEN) die WebP-Fassung in dieser Breite, wenn das Bild breiter ist – sonst wie ohne.
     Gleichzeitige Abrufe schreiben je eine eigene Zwischendatei und ersetzen das Ergebnis in einem Zug."""
     wurzel = os.path.join(media_dir, "wiki")
     try:
         quelle = _wiki_pfad(media_dir, name)
-        if os.path.splitext(quelle)[1].lower() != ".png" or os.path.getsize(quelle) < WIKI_WEBP_AB:
+        endung = os.path.splitext(quelle)[1].lower()
+        masse = bildmasse(quelle) if breite in WIKI_STUFEN and endung in WIKI_STUFEN_EXT else None
+        if not (masse and masse[0] > breite):
+            breite = None
+        if not breite and (endung != ".png" or os.path.getsize(quelle) < WIKI_WEBP_AB):
             return wurzel, name
-        rel = os.path.relpath(quelle, os.path.realpath(wurzel)) + ".webp"
+        rel = os.path.relpath(quelle, os.path.realpath(wurzel)) + (f".{breite}.webp" if breite else ".webp")
         ziel_wurzel = os.path.join(media_dir, "wiki_webp")
         ziel = os.path.join(ziel_wurzel, rel)
         if not (os.path.exists(ziel) and os.path.getmtime(ziel) >= os.path.getmtime(quelle)):
@@ -690,13 +703,22 @@ def wiki_webp(media_dir, name):
             try:
                 with Image.open(quelle) as img:
                     _pixel_pruefen(img, name)
-                    durchsichtig = img.mode in ("RGBA", "LA", "PA") or "transparency" in img.info
-                    img.convert("RGBA" if durchsichtig else "RGB").save(
-                        neu, "WEBP", quality=WIKI_WEBP_QUALITAET, alpha_quality=100, method=4)
+                    if breite:
+                        # JPEG verkleinert schon beim Dekodieren (draft) – ein Foto mit 12 Megapixeln steht so nie ganz
+                        # im Speicher. Danach aufrichten wie der Browser (EXIF), dann auf die Breite bringen.
+                        faktor = breite / masse[0]
+                        img.draft("RGB", (int(img.size[0] * faktor) + 1, int(img.size[1] * faktor) + 1))
+                    bild = ImageOps.exif_transpose(img) if breite else img
+                    durchsichtig = bild.mode in ("RGBA", "LA", "PA") or "transparency" in bild.info
+                    bild = bild.convert("RGBA" if durchsichtig else "RGB")
+                    if breite:
+                        bild = bild.resize((breite, max(1, round(masse[1] * breite / masse[0]))), Image.Resampling.LANCZOS)
+                    bild.save(neu, "WEBP", quality=WIKI_WEBP_QUALITAET, alpha_quality=100, method=4)
                 os.replace(neu, ziel)
             finally:
                 _rm(neu)
-        if os.path.getsize(ziel) > os.path.getsize(quelle) * WIKI_WEBP_ANTEIL:
+        # Die volle WebP-Fassung muss deutlich sparen; eine schmalere genügt, sobald sie leichter ist als das Bild.
+        if os.path.getsize(ziel) > os.path.getsize(quelle) * (1 if breite else WIKI_WEBP_ANTEIL):
             return wurzel, name
         return ziel_wurzel, rel.replace(os.sep, "/")
     except (OSError, ValueError, Image.DecompressionBombError):
@@ -710,28 +732,40 @@ _RASTER_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 _MASSE = {}      # Pfad → (Änderungszeit in ns, Größe, (Breite, Höhe) oder None)
 
 
+def bildmasse(pfad):
+    """(Breite, Höhe) des Rasterbildes pfad aus dem Dateikopf – None, wenn es fehlt, kein Rasterbild ist oder sich nicht
+    lesen lässt. So, wie der Browser es zeigt: Liegt ein Foto laut EXIF auf der Seite (nur bei Dateien, die nicht über
+    das Hochladen kamen – dort wird aufgerichtet), sind Breite und Höhe getauscht. Je Datei einmal je Prozess gelesen,
+    neu bei anderer Größe oder Änderungszeit."""
+    if os.path.splitext(pfad)[1].lower() not in _RASTER_EXT:
+        return None
+    try:
+        st = os.stat(pfad)
+    except OSError:
+        return None
+    alt = _MASSE.get(pfad)
+    if alt and alt[0] == st.st_mtime_ns and alt[1] == st.st_size:
+        return alt[2]
+    try:
+        with Image.open(pfad) as img:
+            masse = img.size
+            if img.format in ("JPEG", "WEBP", "PNG") and img.getexif().get(0x0112) in (5, 6, 7, 8):
+                masse = (masse[1], masse[0])
+    except Exception:                 # kein lesbares Bild (auch DecompressionBombError) – dann ohne Maße
+        masse = None
+    _MASSE[pfad] = (st.st_mtime_ns, st.st_size, masse)
+    return masse
+
+
 def wiki_bildmasse(media_dir, refs):
     """{ref: [Breite, Höhe]} der Rasterbilder unter refs (Pfade unter media/wiki, wie api_wiki.file_refs sie liefert).
     Was fehlt, kein Bild ist oder sich nicht lesen lässt, fehlt in der Antwort."""
     out = {}
     for ref in refs:
-        if os.path.splitext(ref)[1].lower() not in _RASTER_EXT:
-            continue
         try:
-            pfad = _wiki_pfad(media_dir, ref)
-            st = os.stat(pfad)
-        except (OSError, ValueError):
+            masse = bildmasse(_wiki_pfad(media_dir, ref))
+        except ValueError:
             continue
-        alt = _MASSE.get(pfad)
-        if alt and alt[0] == st.st_mtime_ns and alt[1] == st.st_size:
-            masse = alt[2]
-        else:
-            try:
-                with Image.open(pfad) as img:
-                    masse = img.size
-            except Exception:                 # kein lesbares Bild (auch DecompressionBombError) – dann ohne Maße
-                masse = None
-            _MASSE[pfad] = (st.st_mtime_ns, st.st_size, masse)
         if masse:
             out[ref] = [masse[0], masse[1]]
     return out
