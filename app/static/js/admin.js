@@ -718,7 +718,14 @@
 
   /* --- Reiter: Nutzer und Einstellungen ------------------------------------------------ */
   const reiter = (name) => {
-    document.querySelectorAll("[data-reiter]").forEach((b) => b.classList.toggle("sel", b.dataset.reiter === name));
+    // Der gewählte Reiter steht nicht nur in Farbe (Audit 07.12.2026, A21): aria-selected für Vorlesehilfen, und nur er
+    // liegt in der Tab-Reihenfolge – den anderen erreicht man mit den Pfeiltasten (unten), wie in den Riegenkarten.
+    document.querySelectorAll("[data-reiter]").forEach((b) => {
+      const an = b.dataset.reiter === name;
+      b.classList.toggle("sel", an);
+      b.setAttribute("aria-selected", String(an));
+      b.tabIndex = an ? 0 : -1;
+    });
     document.getElementById("bereich-nutzer").classList.toggle("hidden", name !== "nutzer");
     document.getElementById("bereich-einstellungen").classList.toggle("hidden", name === "nutzer");
     // Die Überschrift bleibt „Leitstelle“ (C5); der Reiter des Browsers nennt den Reiter vorn (V2).
@@ -731,6 +738,20 @@
     history.replaceState(null, "", name === "nutzer" ? PFAD.verwaltung : PFAD.verwaltung + "#einstellungen");
   };
   document.querySelectorAll("[data-reiter]").forEach((b) => b.onclick = () => reiter(b.dataset.reiter));
+  // Pfeil links/rechts, Pos1 und Ende wählen den Nachbarn (mit Umlauf) und nehmen den Fokus mit – gewählt wird über
+  // denselben Klick wie mit Maus oder Finger.
+  document.querySelector('.leitstelle [role="tablist"]').addEventListener("keydown", (e) => {
+    const tab = e.target.closest('[role="tab"]');
+    if (!tab || e.altKey || e.ctrlKey || e.metaKey) return;
+    const tabs = [...e.currentTarget.querySelectorAll('[role="tab"]')];
+    const i = tabs.indexOf(tab);
+    const ziel = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (ziel === undefined) return;
+    e.preventDefault();
+    const neu = tabs[(ziel + tabs.length) % tabs.length];
+    neu.click();
+    neu.focus();
+  });
 
   /* --- Einstellungen ------------------------------------------------------------------- */
   /* Die Felder kommen vom Server, nicht aus dieser Datei: Was einstellbar ist, steht in
