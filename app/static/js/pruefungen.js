@@ -209,7 +209,7 @@
     /* Ein echtes Bild lässt sich antippen und groß ansehen (Leuchtkasten); Initialen nicht. Der Knopf heißt nach seiner
        Handlung, nicht wie die Person (Audit B10, Plan Phase 5b) – das Bild darin bleibt ohne eigenen Namen. */
     const klick = a ? ` klick" data-act="tn-bild" data-tid="${tn.id}" role="button" tabindex="0" title="Profilbild vergrößern" aria-label="Profilbild von ${esc(tnName(tn))} vergrößern` : `" aria-hidden="true`;
-    return `<span class="tn-bild${a ? " mit" : ""}${klasse ? ` ${klasse}` : ""}${klick}">${a ? `<img src="${esc(a)}" alt="" loading="lazy">` : esc(initialen(tn))}</span>`;
+    return `<span class="tn-bild${a ? " mit" : ""}${klasse ? ` ${klasse}` : ""}${klick}">${a ? `<img src="${esc(a)}" alt="" width="256" height="256" loading="lazy">` : esc(initialen(tn))}</span>`;
   }
 
   /* Profilbild groß: im Leuchtkasten, der über jedem offenen Dialog liegt – so bleibt ein
@@ -320,7 +320,7 @@
     state.medienGruppen[key] = { medien, onDelete: opts.onDelete || null };
     return `<div class="medien-grid${opts.klein ? " klein" : ""}">${medien.map((m, i) => `
       <button type="button" class="medium" data-mg="${key}" data-i="${i}" title="${esc(medienName(m, i, medien.length))}">
-        <img src="${esc(m.thumb)}" alt="${esc(medienName(m, i, medien.length))}" loading="lazy">${m.kind === "video" ? '<span class="play" aria-hidden="true">▶</span>' : ""}</button>`).join("")}</div>`;
+        <img src="${esc(m.thumb)}" alt="${esc(medienName(m, i, medien.length))}" width="256" height="256" loading="lazy">${m.kind === "video" ? '<span class="play" aria-hidden="true">▶</span>' : ""}</button>`).join("")}</div>`;
   }
 
   /* --- Leuchtkasten (Bild/Video groß) ---------------------------------------------------- */
@@ -340,7 +340,7 @@
       <div class="lb-img">
         ${m.kind === "video"
           ? `<video controls playsinline preload="metadata" poster="${esc(m.web)}" src="${esc(m.orig)}"></video>`
-          : `<img src="${esc(m.web)}" alt="${esc(medienName(m, i, medien.length))}">`}
+          : `<img src="${esc(m.web)}" alt="${esc(medienName(m, i, medien.length))}"${S.webMasse(m.width, m.height)}>`}
         ${medien.length > 1 ? '<button class="lb-nav prev" id="lb-prev" aria-label="Vorheriges">‹</button><button class="lb-nav next" id="lb-next" aria-label="Nächstes">›</button>' : ""}
       </div>
       <div class="lb-side">${S.schliessenKnopf('id="lb-close"', "close")}

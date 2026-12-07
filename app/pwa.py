@@ -127,5 +127,6 @@ def offline():
     # Das Favicon als data:-Adresse – sonst fragte der Browser ohne Netz vergeblich nach /favicon.ico.
     favicon = "data:image/svg+xml;base64," + base64.b64encode(
         _lesen(os.path.join(current_app.static_folder, "img", "favicon.svg"), binaer=True)).decode()
-    html = render_template("offline.html", maskottchen=_maskottchen_daten(), favicon=favicon, dev=module.dev_umgebung())
+    html = render_template("offline.html", maskottchen=_maskottchen_daten(), masse=current_app.config.get("MASKOTTCHEN_MASSE"),
+                           favicon=favicon, dev=module.dev_umgebung())
     return _antwort(html, "text/html")

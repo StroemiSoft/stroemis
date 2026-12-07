@@ -20,7 +20,8 @@ from werkzeug.security import safe_join
 
 from . import (anleitung, api_admin, api_albums, api_pruefungen, api_wiki, auth, db, einfuehrung, einstellungen, material,
                medienpflege, module, pwa, start, statisch)
-from .images import AVATAR_MAX_BYTES, EMBED_EXT, MEDIEN_ACCEPT, VIDEO_EXT, slide_variante, wiki_webp
+from .images import (AVATAR_MAX_BYTES, EMBED_EXT, MEDIEN_ACCEPT, VIDEO_EXT, WIKI_STUFEN, WIKI_STUFEN_EXT, bildmasse,
+                     slide_variante, wiki_webp)
 
 
 def _env_bool(name, default=False):
@@ -487,9 +488,14 @@ def media(kind, filename):
     csp = _EMBED_CSP if kind == "wiki" and os.path.splitext(filename)[1].lower() in EMBED_EXT else None
     # Ein großes Artikel-PNG geht an ein <img> als WebP (images.wiki_webp, Audit vom 04.12.2026 A3) – erst hier, nach
     # den Rechten, die am Namen des PNG hängen. Aufrufen, Herunterladen und alles ohne WebP bekommen das PNG.
-    png = kind == "wiki" and os.path.splitext(filename)[1].lower() == ".png"
+    # Mit „?b=<Breite>“ (srcset des Artikels, Audit vom 07.12.2026 A3) dasselbe für JPEG, PNG und WebP in einer der
+    # Breiten aus images.WIKI_STUFEN; jede andere Angabe gilt als keine.
+    endung = os.path.splitext(filename)[1].lower()
+    breite = request.args.get("b", type=int) if kind == "wiki" and endung in WIKI_STUFEN_EXT else None
+    breite = breite if breite in WIKI_STUFEN else None
+    png = kind == "wiki" and (endung == ".png" or breite is not None)
     if png and request.headers.get("Sec-Fetch-Dest") == "image" and "image/webp" in request.headers.get("Accept", ""):
-        wurzel, filename = wiki_webp(current_app.config["MEDIA_DIR"], filename)
+        wurzel, filename = wiki_webp(current_app.config["MEDIA_DIR"], filename, breite)
     resp = _media_response(wurzel, filename, dauer, private=True, csp=csp)
     if png:
         resp.vary.add("Accept")
@@ -673,6 +679,10 @@ def create_app():
     if app.config["MASKOTTCHEN"] and module.dev_umgebung() and os.path.exists(
             os.path.join(app.static_folder, "img", "maskottchen-dev.webp")):
         app.config["MASKOTTCHEN"] = "img/maskottchen-dev.webp"
+    # Breite und Höhe des Zeichens für das <img> (Audit vom 07.12.2026, A3): einmal beim Start aus dem Dateikopf. Ein SVG
+    # oder eine unlesbare Datei bleibt ohne Maße – die Größe steht ohnehin im CSS (.maskottchen img).
+    app.config["MASKOTTCHEN_MASSE"] = (bildmasse(os.path.join(app.static_folder, app.config["MASKOTTCHEN"]))
+                                       if app.config["MASKOTTCHEN"] else None)
     # Versionsstempel des Service Workers (app/pwa.py) – einmal beim Start, nach dem Maskottchen.
     app.config["PWA_STAND"] = pwa.stand(app)
 

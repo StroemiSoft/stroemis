@@ -1344,7 +1344,7 @@
   };
   const avatarInhalt = (u, name) => {
     const a = bildAdresse(u);
-    return a ? `<img src="${esc(a)}" alt="" loading="lazy">` : esc(initialen(name));
+    return a ? `<img src="${esc(a)}" alt="" width="256" height="256" loading="lazy">` : esc(initialen(name));
   };
   /* Wer an einer Seite geschrieben hat – aufgeklappt am Autorennamen, wie in Docmost. */
   let autorZu = null;

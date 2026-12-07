@@ -242,10 +242,50 @@ window.MD = (function () {
   function bildGroesse(href) {
     const w = imageWidth(href);
     const m = masseVon(href);
-    if (m && !w) return ` width="${m[0]}" height="${m[1]}"`;
-    if (m && /^\d+$/.test(w)) return ` width="${esc(w)}" height="${Math.max(1, Math.round(w * m[1] / m[0]))}"`;
-    return w ? ` width="${esc(w)}"` : "";
+    if (m && !w) return ` width="${m[0]}" height="${m[1]}"${bildQuellen(href, m, "")}`;
+    if (m && /^\d+$/.test(w)) return ` width="${esc(w)}" height="${Math.max(1, Math.round(w * m[1] / m[0]))}"${bildQuellen(href, m, w)}`;
+    // Breite in %: Das Seitenverhältnis reicht nachbearbeiten() als Stil nach (data-masse) – so steht auch hier der Platz.
+    return w ? ` width="${esc(w)}"${m ? ` data-masse="${m[0]}x${m[1]}"${bildQuellen(href, m, "")}` : ""}` : "";
   }
+
+  /* Schmalere Fassungen eines großen Artikelbildes (Audit vom 07.12.2026, A3): Der Server liefert JPEG, PNG und WebP
+     unter „?b=<Breite>“ auch in 400, 1000 und 1800 px Breite (images.WIKI_STUFEN). srcset nennt die Fassungen, die
+     deutlich schmaler sind als das Bild, und zuletzt das Bild selbst; der Browser wählt nach Anzeigebreite (sizes) und
+     Pixeldichte. sizes ist bei einer Breite in px genau sie, sonst vorerst die Lesespalte – nachbearbeiten() misst nach
+     (Tabelle, Spalten, Telefon). src bleibt das Bild selbst: für die Großansicht, das Bildmenü und Browser ohne srcset. */
+  const STUFEN = [400, 1000, 1800];
+  const LESESPALTE = 690;                  // --lesebreite in app.css
+  function bildQuellen(href, m, breitePx) {
+    const pfad = String(href).replace(/[#?].*$/, "");
+    // Leerraum oder Komma in der Adresse trennten in srcset die Einträge – dann lieber ohne.
+    if (!/\.(jpe?g|png|webp)$/i.test(pfad) || /[\s,]/.test(pfad)) return "";
+    const stufen = STUFEN.filter((s) => s <= m[0] * 0.8);
+    if (!stufen.length) return "";
+    const quellen = stufen.map((s) => `${pfad}?b=${s} ${s}w`).concat(`${pfad} ${m[0]}w`).join(", ");
+    const sizes = breitePx ? `${breitePx}px` : `(max-width: ${LESESPALTE}px) 100vw, ${LESESPALTE}px`;
+    return ` srcset="${esc(quellen)}" sizes="${esc(sizes)}"${breitePx ? "" : ' data-sizes="messen"'}`;
+  }
+  /* Die gemessene Anzeigebreite als sizes – nur für Bilder ohne Breite in px und nur, solange sie Platz einnehmen (in
+     einer zugeklappten Box bleibt die Lesespalte stehen). Greift max-height, zählt die sichtbare Breite, nicht der Kasten
+     (object-fit: contain, app.css). Läuft gleich nach dem Einsetzen: Die Bilder laden erst, wenn sie ins Bild kommen
+     (loading="lazy") – bis dahin steht die richtige Breite da. */
+  function bildSizesMessen(wurzel) {
+    wurzel.querySelectorAll('img[data-sizes="messen"]').forEach((img) => {
+      const r = img.getBoundingClientRect();
+      const b = +img.getAttribute("width"), h = +img.getAttribute("height");
+      const masse = (img.getAttribute("data-masse") || "").split("x").map(Number);
+      const verh = b > 0 && h > 0 ? b / h : masse[0] > 0 && masse[1] > 0 ? masse[0] / masse[1] : 0;
+      if (!(r.width > 0 && r.height > 0)) return;
+      const breite = Math.max(1, Math.ceil(verh ? Math.min(r.width, r.height * verh) : r.width));
+      if (img.sizes !== `${breite}px`) img.sizes = `${breite}px`;
+    });
+  }
+  // Fenster gedreht oder verbreitert: neu messen, damit der Browser bei Bedarf die breitere Fassung holt.
+  let messUhr = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(messUhr);
+    messUhr = setTimeout(() => bildSizesMessen(document), 250);
+  });
 
   /* --- Auszeichnungen, die Markdown selbst nicht kennt -----------------------------------
      Unterstreichen, Hervorheben, Hoch- und Tiefstellen gibt es in Docmost, in Markdown aber
@@ -664,6 +704,14 @@ window.MD = (function () {
       const text = punkt.textContent.replace(/\s+/g, " ").trim();
       if (text) kaestchen.setAttribute("aria-label", text.length > 200 ? text.slice(0, 199).trimEnd() + "…" : text);
     });
+
+    // Bild mit Breite in %: das Seitenverhältnis als Stil, damit der Platz steht, bevor es geladen ist (eine Höhe in %
+    // gibt es nicht; Audit vom 07.12.2026, A3). „auto“ lässt nach dem Laden das Bild selbst entscheiden.
+    wurzel.querySelectorAll("img[data-masse]").forEach((img) => {
+      const [b, h] = (img.getAttribute("data-masse") || "").split("x").map(Number);
+      if (b > 0 && h > 0) img.style.aspectRatio = `auto ${b} / ${h}`;
+    });
+    bildSizesMessen(wurzel);
 
     // Bilder und Videos im Vollbild ansehen
     wurzel.querySelectorAll("img").forEach((img) => {

@@ -51,7 +51,7 @@
 </head>
 <body>
 <header class="bauchbinde">
-  {% if maskottchen %}<img src="{{ maskottchen }}" alt="">{% endif %}
+  {% if maskottchen %}<img src="{{ maskottchen }}" alt=""{% if masse %} width="{{ masse[0] }}" height="{{ masse[1] }}"{% endif %}>{% endif %}
   <span class="trenner" aria-hidden="true"></span>
   <span class="name">{% if dev %}Entwicklungsserver<small>dev.strömis.de</small>{% else %}Strömungsrettung<small>strömis.de</small>{% endif %}</span>
 </header>

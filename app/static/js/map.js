@@ -31,6 +31,14 @@
       state.map.attributionControl.setPrefix(praefix.replace('title="A JavaScript library for interactive maps"',
         'title="Eine JavaScript-Bibliothek für interaktive Karten"'));
     }
+    /* Kacheln sind <img> ohne width und height – Leaflet setzt ihre Größe nur als Stil. Die Attribute dazu (Audit vom
+       07.12.2026, A3), für jede Ebene an einer Stelle; am Bild ändert sich nichts, der Stil gilt weiter. */
+    L.TileLayer.addInitHook(function () {
+      this.on("tileloadstart", (e) => {
+        const g = this.getTileSize();
+        if (e.tile && e.tile.tagName === "IMG") { e.tile.width = g.x; e.tile.height = g.y; }
+      });
+    });
     const strasse = L.tileLayer(STROEMIS.tileUrl, { maxZoom: 19, attribution: STROEMIS.tileAttribution });
     /* Das Luftbild steht zuerst und ist die Startebene: Wer einen Spot sucht, erkennt darauf Stege,
        Slipstellen, Kiesbänke und Wehre – auf der Straßenkarte ist an dieser Stelle nur Blau. */
@@ -391,7 +399,7 @@
       + (ohnePos ? ` · ${treffer.length - ohnePos} auf der Karte · ${ohnePos} ohne Position` : "");
     ziel.innerHTML = zeilen.length ? zeilen.map(({ a, m }) => `
       <li><button type="button" class="album-wahl" data-id="${a.id}">
-        ${a.cover ? `<img src="${esc(a.cover)}" alt="">` : '<span class="noimg"></span>'}
+        ${a.cover ? `<img src="${esc(a.cover)}" alt="" width="56" height="56">` : '<span class="noimg"></span>'}
         <span class="album-text">
           <span class="t">${esc(a.title)}</span>
           <span class="small"><span class="cat ${esc(a.category)}">${CAT[a.category] || esc(a.category)}</span>
@@ -504,7 +512,7 @@
         ${a.unlocated_count ? '<button class="btn secondary small" id="a-locate">Bilder ohne Position lokalisieren</button>' : ""}</div>` : ""}
       ${a.photos.length ? `<div class="photo-grid">${a.photos.map((p, i) => `
         <button data-i="${i}" ${p.id === highlightId ? 'class="hi"' : ""} title="${esc(bildName(p, i, a.photos.length))}">
-          <img src="${esc(p.thumb)}" alt="${esc(bildAlt(p, i, a.photos.length))}" loading="lazy">
+          <img src="${esc(p.thumb)}" alt="${esc(bildAlt(p, i, a.photos.length))}" width="256" height="256" loading="lazy">
           ${p.kind === "video" ? '<span class="play" aria-hidden="true">▶</span>' : ""}
           ${p.lat == null ? '<span class="badge nogeo" title="Keine Position">ohne Ort</span>' : ""}
           ${p.title ? `<span class="cap">${esc(p.title)}</span>` : ""}
@@ -711,7 +719,7 @@
         dialog(`<h2>${unl.length === 1 ? "Ein Bild ohne Geotag" : unl.length + " Bilder ohne Geotag"}</h2>
           ${fehler ? `<p class="notice">${esc(meldung)}</p>` : `<p><strong>${esc(meldung)}.</strong></p>`}
           <p>${unl.length === 1 ? "Dieses Bild enthält" : "Diese Bilder enthalten"} keine Positionsdaten. Möchtest du ${unl.length === 1 ? "es" : "sie"} jetzt auf der Karte platzieren?</p>
-          <div class="photo-grid">${unl.map((p, i) => `<button type="button" disabled><img src="${esc(p.thumb)}" alt="${esc(bildAlt(p, i, unl.length))}"></button>`).join("")}</div>
+          <div class="photo-grid">${unl.map((p, i) => `<button type="button" disabled><img src="${esc(p.thumb)}" alt="${esc(bildAlt(p, i, unl.length))}" width="256" height="256"></button>`).join("")}</div>
           <div class="dlg-actions"><button class="btn secondary" data-close type="button">Später</button><button class="btn" id="loc-start" type="button">Jetzt auf der Karte platzieren</button></div>`,
           (dl2, body) => { body.querySelector("#loc-start").onclick = () => { dl2.close(); startLocate(unl); }; });
       }
@@ -857,7 +865,7 @@
     const rest = state.locateQueue.length;
     const nr = state.album ? state.album.photos.findIndex((x) => x.id === p.id) : -1;
     banner.classList.remove("hidden");
-    banner.innerHTML = `<img src="${esc(p.thumb)}" alt="">
+    banner.innerHTML = `<img src="${esc(p.thumb)}" alt="" width="44" height="44">
       <div><strong>Auf die Karte tippen, um die Position zu setzen</strong>
         <span class="small">${esc(bildName(p, nr, state.album ? state.album.photos.length : 0))}${rest ? ` · danach noch ${rest}` : ""}</span></div>
       <form class="loc-suche" id="loc-form">
@@ -1054,7 +1062,7 @@
 
     lbBody.innerHTML = `
       <div class="lb-img">
-        ${p.kind === "video" ? `<video controls playsinline preload="metadata" poster="${esc(p.web)}" src="${esc(p.orig)}"></video>` : `<img src="${esc(p.web)}" alt="${esc(bildAlt(p, state.lbIndex, a.photos.length))}">`}
+        ${p.kind === "video" ? `<video controls playsinline preload="metadata" poster="${esc(p.web)}" src="${esc(p.orig)}"></video>` : `<img src="${esc(p.web)}" alt="${esc(bildAlt(p, state.lbIndex, a.photos.length))}"${S.webMasse(p.width, p.height)}>`}
         ${a.photos.length > 1 ? '<button class="lb-nav prev" id="lb-prev" aria-label="Vorheriges">‹</button><button class="lb-nav next" id="lb-next" aria-label="Nächstes">›</button>' : ""}
       </div>
       <div class="lb-side">${S.schliessenKnopf('id="lb-close"', "close")}${editing ? form : view}</div>`;

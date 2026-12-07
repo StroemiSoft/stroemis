@@ -17,7 +17,7 @@ import time
 from urllib.parse import quote
 
 from . import db
-from .images import FFMPEG, VIDEO_EXT, video_nachbereiten
+from .images import FFMPEG, VIDEO_EXT, WIKI_STUFEN, video_nachbereiten
 
 log = logging.getLogger(__name__)
 
@@ -188,7 +188,8 @@ def _wiki_waisen(media_dir):
 
 
 def _webp_waisen(media_dir):
-    """WebP-Fassungen (images.wiki_webp) entfernen, deren PNG nicht mehr unter media/wiki liegt. Liefert die Zahl."""
+    """WebP-Fassungen (images.wiki_webp, auch die schmaleren) entfernen, deren Bild nicht mehr unter media/wiki liegt.
+    Liefert die Zahl."""
     wurzel = os.path.join(media_dir, "wiki_webp")
     if not os.path.isdir(wurzel):
         return 0
@@ -199,6 +200,10 @@ def _webp_waisen(media_dir):
             rel = os.path.relpath(pfad, wurzel)
             quelle = os.path.join(media_dir, "wiki", rel[:-len(".webp")]) if rel.endswith(".webp") else None
             if quelle and os.path.isfile(quelle):
+                continue
+            # Eine schmalere Fassung heißt <Bild>.<Breite>.webp (images.WIKI_STUFEN) – sie bleibt, solange ihr Bild liegt.
+            stamm, _, breite = (quelle or "").rpartition(".")
+            if stamm and breite.isdigit() and int(breite) in WIKI_STUFEN and os.path.isfile(stamm):
                 continue
             try:
                 os.remove(pfad)

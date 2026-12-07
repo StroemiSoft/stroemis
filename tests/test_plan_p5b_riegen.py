@@ -39,7 +39,7 @@ def test_statisch():
     css = lies("app/static/css/pruefungen.css")
     # 1. Profilbild: Name mit Handlung, Bild ohne eigenen Namen; Fläche am Finger.
     assert 'title="Profilbild vergrößern" aria-label="Profilbild von ${esc(tnName(tn))} vergrößern' in js
-    assert '<img src="${esc(a)}" alt="" loading="lazy">' in js
+    assert '<img src="${esc(a)}" alt="" width="256" height="256" loading="lazy">' in js      # Maße seit Audit 07.12.2026 (A3)
     assert ('.tn-bild.klick:not(.gross)::after { content: ""; position: absolute; left: -10px; top: 50%; width: 44px; '
             'height: 44px; transform: translateY(-50%); }') in css
     assert ".zelle-zeile .tn-bild.klick:not(.gross)::after { top: -6px; transform: none; }" in css
