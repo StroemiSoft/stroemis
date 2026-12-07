@@ -45,7 +45,7 @@ def _anmelden(c, mail="admin@example.org", pw="geheim123"):
 def test_b8_suche_und_liste():
     m, idx = lies(MAP), lies("app/templates/index.html")
     # Suchfeld und „Alben“ als Gruppe vor den Filtern; „Alben“ schaltet die Leiste (aria-expanded).
-    assert idx.index('<form class="karten-suche" id="karten-suche" role="search">') < idx.index('data-cat="">Alle</button>')
+    assert idx.index('<form class="karten-suche" id="karten-suche" role="search">') < idx.index('data-cat="" aria-pressed="true">Alle</button>')
     assert 'id="alben-suche"' in idx and 'aria-label="Alben suchen: Name oder Ort"' in idx
     assert 'id="btn-albums" type="button" aria-controls="panel" aria-expanded="false">Alben</button>' in idx
     # Gesucht wird in Titel, Beschreibung und Gliederung; die Karte zeigt nur die Bilder der Treffer.
