@@ -1843,7 +1843,8 @@ python tests/test_wiki_titel_einfuegen.py  # Klappbox-Titel mit Formatierung in 
 python tests/test_wiki_callout_rand.py  # Callout-Rand oben = unten, auch mit Ausrichtung am Anfang/Ende; zwei Callouts untereinander einen Absatzabstand auseinander; Editor und Leseansicht
 python tests/test_wiki_klappbox_callout.py  # Callout in einer Klappbox: Editor zeigt Fläche, Kante und Einzug wie die Leseansicht (Zeilen und Flächen ±1 px)
 python tests/test_wiki_callout_umwandeln.py  # „Umwandeln in … → Callout“: markierte Absätze samt Fett, Kursiv, Links in die Kiste, auch in einer Klappbox; Auswahl mitten im Absatz nimmt den ganzen Absatz
-python tests/test_wiki_kopf_schreiber.py  # Telefon: schreibt jemand anderes, steht gelb „Vorname“ über „bearbeitet“ (bis Phase 5c „✏ Vorname“) im Bearbeiten-Knopf statt der Marke davor, die Kopfzeile bleibt einzeilig (344–430 px); am Rechner Marke wie bisher
+python tests/test_wiki_kopf_schreiber.py  # Telefon: schreibt jemand anderes, ist „⋯“ in der Suchzeile gelb und nennt den Namen (Vorlesehilfe, Menüeintrag
+                                          # „Bearbeiten“), die Suchzeile bleibt einzeilig (344–430 px; bis Phase 6 „Vorname“ über „bearbeitet“ im Knopf); am Rechner Marke wie bisher
 python tests/test_wiki_verzeichnis.py  # Seite ohne Text: Verzeichnis aller Unterseiten mit Abschnitten, Sprung an doppelte Überschrift, beschränkte Seite nur für Berechtigte; Seite mit Text behält die kurze Liste
 python tests/test_wiki_sync_ausbau.py  # Ausbau der synchronisierten Abschnitte: Auflösen (Verschachtelung, Code, Einzug, Link mit Titel/alter Adresse/fehlender Seite), Startschritt am Bestand (still, Version +1), Katalog fort
                                         # pixelgleich (echte App, Chromium)
@@ -1979,7 +1980,8 @@ python tests/test_plan_p5c_material.py      # Plan Phase 5c, Materialablage: Pr�
                                              # Überlauf; CLS ≤ 0,1 auf Übersicht und Durchgang (Chromium)
 python tests/test_plan_p5c_navi.py          # Plan Phase 5c, Navigation: „☰“ nur an Schubladen (Seitenbaum, Ordner/Kategorien), „Inhalt“
                                              # im Artikelkopf und in der Suchzeile (angemeldet, Editor, Lesemodus; Accessibility-Baum),
-                                             # kein ✏/🌐 – Schreiber „Vorname“ über „bearbeitet“ (344/390 px einzeilig), Globus gezeichnet mit
+                                             # kein ✏/🌐 – Schreiber am Telefon an „⋯“ der Suchzeile (344/390 px einzeilig,
+                                             # seit Phase 6), Globus gezeichnet mit
                                              # Kontrast ≥ 4,5 : 1 ohne Deckkraft; Ankerplätze 390/360 Touch: Leiste ≤ 158 px, Filter in einer
                                              # rollenden Zeile mit Randhinweis (24 px Schrift), „+ Album“ 44 px unten links; Kategoriefarben
                                              # ohne Rot; Seitenfuß bei 390 px/32 px ohne Überlauf (Chromium)
@@ -2040,6 +2042,10 @@ python tests/test_plan_p6_lesen.py          # Plan Phase 6, Strömipedia lesen: 
                                             # Callout-Farben aus Tokens (C16), public.html entfernt (C17)
 python tests/test_plan_p6_navi.py          # Phase 6, navi: aria-current in Navigation und Reitern, Leiste der Ankerplätze zugeklappt inert,
                                            # Filter neben der Leiste, Startseite am Telefon, Leitstelle („Konto“, „kein Zugriff“), Menüfarbe, Mausziele, Fuß, Info, HSTS
+python tests/test_plan_p6_stil.py          # Phase 6, stil: ein Auswahlstil für Umschalter und Filter-Kästen (Rand, „✓“, fett) in allen Modulen,
+                                           # Statusfarbe nur als Rand, Auswahl + Fokus, 1280 px Maus und 360 px Touch (F16)
+python tests/test_plan_p6_kopf.py           # Plan Phase 6, Strömipedia: Artikelkopf am Telefon (F24) – eine Leiste vor dem Titel, Menü „⋯“ der
+                                             # Suchzeile mit „Bearbeiten“ und „Kommentieren“, Schreiber an „⋯“, Tastaturfokus, Sprungziele, Übung
 python tests/test_material_untergruppen.py   # Untergruppen (Schema 39): Normalisierung und Reihenfolge-Regel, Schnittstelle, neue Version,
                                              # Kopie, Journal, Export/Import rund (auch alte Datei ohne Feld), Prüfung, Berichtigung, PDF,
                                              # festgeschriebenes Protokoll unverändert, Trigger, Migration frisch und 38 → 39 mit Altbestand;
@@ -2212,6 +2218,8 @@ tests/
   test_plan_p6_editor.py  Editor per Tastatur verlassen, Fokus am Umschalter, Rückfragen als Dialog, Rundknopf im Editor, Bildbeschreibung in der Liste, eine h1 je Seite (B1, B15, F11, B11, Zusatz 1, Zusatz 2)
   test_plan_p6_lesen.py   Rot auf Grau, aria-current im Seitenbaum, Menü „Mehr“ in Gruppen, gelber Text, Ansage der Suchvorschläge, Lesemodus-Hinweis, Callout-Farben, ohne public.html (C5, B8, C6, F7, Zusatz 3, C10, F23, C16, C17)
   test_plan_p6_navi.py  Navigation (aria-current), Ankerplätze (Leiste inert, Marken, Filter, Großansicht), Startseite (Listen am Telefon, Kacheln), Leitstelle (Konto, kein Zugriff, Zeilen), Kopfleiste, Menüfarbe, Mausziele, Fuß, Info, Taste „/“, HSTS (C6, B2, BN2, F8, F6, C9, B10, C11, C12, C13, F10, F12, F13, F25, F27, F28, F31, B17)
+  test_plan_p6_stil.py  Auswahlstil der Umschalter: Filter der Ankerplätze (Farbpunkt der Art), Ansicht und Ergebnis in den Riegenkarten, Filter, Antworten und Ergebnis der Prüfung, „Bearbeiten / Lesen“, Kommentarfilter – eine Regel an aria-pressed/-checked/-selected (F16)
+  test_plan_p6_kopf.py    Artikelkopf am Telefon: Suchzeile mit „⋯“ statt Artikel-Leiste, Menü, Schreiber, Fokus, Sprungziele, Übung (F24)
   test_pruefungen.py  Prüfungsbereich: Rechte, Kataloge, Import, Kopieren, Pflichtkommentar, Nachprüfung, Medien, Mängel
   test_pruefungen_import.py  Excel-Erkennung mit synthetischen Dateien
   test_material.py Materialablage: Migration, Rollen, Katalog, Ordner, Artikel, Suche, Journal, Status, Import,
