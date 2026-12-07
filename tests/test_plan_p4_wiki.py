@@ -59,8 +59,9 @@ def test_statisch():
         assert '<html lang="de">' in (html if "<html" in html else lies("app/templates/base.html")), vorlage
     md = lies("app/static/js/markdown.js")
     wiki, pub = lies("app/static/js/wiki.js"), lies("app/static/js/public.js")
-    # Seit Plan Phase 5d im Lesemodus dazu „Inhalt“ in der Pfadzeile (1024–1180 px) – dieselbe Schublade.
-    assert 'MD.inhaltEinrichten(shell, $("#wiki-inhalt-knopf"), tocEl);' in wiki
+    # Seit Plan Phase 5d im Lesemodus dazu „Inhalt“ in der Pfadzeile (1024–1180 px) – dieselbe Schublade; seit dem Audit
+    # vom 07.12.2026 (A16) auch mit Stufe in der Artikel-Leiste.
+    assert 'MD.inhaltEinrichten(shell, ["#wiki-inhalt-knopf", ".lese-inhalt-knopf"], tocEl);' in wiki
     assert 'MD.inhaltEinrichten(shell, ["#wiki-inhalt-knopf", ".lese-inhalt-knopf"], tocEl);' in pub
     inhalt = abschnitt(md, "  function inhaltEinrichten(shell, knoepfe, quelle) {", "\n  }\n")
     for teil in ('lade.className = "toc wiki-inhalt";', "lade.inert = !offen();", 'k.setAttribute("aria-expanded"',
@@ -68,8 +69,8 @@ def test_statisch():
                  'window.addEventListener("popstate", bei, true);', 'k.classList.toggle("hidden", !liste());',
                  '"(prefers-reduced-motion: reduce)"'):
         assert teil in inhalt, teil
-    # Das „⋯“-Menü führt das Verzeichnis nur noch, wenn „Inhalt“ nicht zu sehen ist (Editor, 1024–1180 px).
-    assert "!(inhalt && inhalt.offsetWidth)" in abschnitt(wiki, "  const tocImMenue = () => {", "};")
+    # Das „⋯“-Menü führt das Verzeichnis nur noch, wenn kein „Inhalt“ zu sehen ist (Editor; seit A16 nicht mehr 1024–1180 px).
+    assert "!k.offsetWidth && !inhalt &&" in abschnitt(wiki, "  const tocImMenue = () => {", "};")
     # F14: in suchzeileEinrichten eingehängt; Lage zwischen 0 und Seitenende, 2 px hoch zeigt, 8 px runter versteckt.
     assert "    zeileWegrollen(shell, zeile, zeilenSuche.feld, grenze);\n  }" in md
     weg = abschnitt(md, "  function zeileWegrollen(shell, zeile, feld, grenze) {", "\n  }\n")

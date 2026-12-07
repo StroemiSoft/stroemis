@@ -203,6 +203,14 @@ window.MD = (function () {
     renderer(token) { return calloutHtml(token.kind, token.emoji, this.parser.parseInline(token.tokens), token.farbe); },
   };
 
+  /* Schmuckbild (Audit vom 07.12.2026, A17): Ein Bild, das nichts zeigt, was der Text nicht sagt, trägt als Beschreibung
+     genau dieses Wort – ![Schmuckbild](bild.jpg). Ausgegeben wird es mit leerem alt (Vorleseprogramme übergehen es), in
+     der Liste „Bilder ohne Beschreibung“ fehlt es. So unterscheidet es sich von einem Bild, das noch niemand beschrieben
+     hat (leeres alt im Text). Die Marke steht im Alternativtext, weil der alles übersteht, was mit dem Text geschieht:
+     Editor, „Als Markdown kopieren“, Export und Import (api_wiki.py SCHMUCKBILD – dieselbe Regel). */
+  const SCHMUCKBILD = "Schmuckbild";
+  const istSchmuckbild = (alt) => String(alt || "").trim().toLowerCase() === SCHMUCKBILD.toLowerCase();
+
   /* Bildbreite steckt als Fragment in der Adresse: ![Alt](bild.jpg#w=60%)
      Der WYSIWYG-Editor schreibt Adressen beim Speichern prozentkodiert zurück ("%" wird "%25").
      Beide Schreibweisen werden gelesen, sonst ginge die Breite beim ersten Speichern verloren. */
@@ -469,7 +477,7 @@ window.MD = (function () {
         const name = href.replace(/^\/media\/wiki\//, "").replace(/#.*$/, "");
         return `<span class="html-embed-platz" data-src="${esc(href)}" data-titel="${esc(text || "")}">HTML-Baustein: ${esc(name)}</span>`;
       }
-      const img = `<img src="${esc(href)}" alt="${esc(text || "")}"${bildGroesse(href)} loading="lazy">`;
+      const img = `<img src="${esc(href)}" alt="${esc(istSchmuckbild(text) ? "" : text || "")}"${bildGroesse(href)} loading="lazy">`;
       // Der Titel eines Bildes ist die Bildunterschrift: ![Alt](bild.jpg "Unterschrift")
       return title ? `<figure>${img}<figcaption>${esc(title)}</figcaption></figure>` : img;
     },
@@ -715,6 +723,7 @@ window.MD = (function () {
 
     // Bilder und Videos im Vollbild ansehen
     wurzel.querySelectorAll("img").forEach((img) => {
+      if (istSchmuckbild(img.getAttribute("alt"))) img.setAttribute("alt", "");     // rohes <img alt="Schmuckbild"> (Import)
       if (img.closest("a")) return;                     // verlinkte Bilder behalten ihren Link
       // Ein zweiter Lauf über denselben Baum hinge einen zweiten Rückruf an – und ein Klick
       // öffnete das Vollbild doppelt.
@@ -901,7 +910,11 @@ window.MD = (function () {
      Gemessen wird nur im ResizeObserver, der nach dem Layout meldet – beim ersten Zeichnen für jeden Rahmen –, und für
      alle gemeldeten Rahmen auf einmal: erst lesen, dann schreiben. Vorher maß jede Tabelle gleich nach ihrem Umbau, und
      jede Messung erzwang ein neues Layout des ganzen Artikels („Rechtesystem“ am Telefon gedrosselt: längste Aufgabe
-     rund 0,8 s; Audit B4). */
+     rund 0,8 s; Audit B4).
+     Der ResizeObserver meldet nur, solange der Browser die Seite zeichnet: Lädt sie im Hintergrund (Reiter nicht
+     vorn, Prüfwerkzeug), blieb jede rollende Tabelle ohne Hinweis, bis der Reiter nach vorn kam (Audit vom 07.12.2026,
+     A12 Rest – in einem Reiter im Hintergrund nachgestellt: 8 Tabellen, 0 Hinweise). Rahmen, die er nach RAND_FRIST
+     noch nicht gemeldet hat, werden deshalb einmal von Hand gemessen – gebündelt und erst nach dem Zeichnen, B4 bleibt. */
   const LANG_WORT = /[^\s\-‐–—/]{16,}/u;
   const randVon = (box) => {
     const rand = box.parentElement;
@@ -930,9 +943,12 @@ window.MD = (function () {
         rand.classList.toggle("mehr-rechts", rest - links > 1);
       });
   }
+  const RAND_FRIST = 250;
+  const randGemeldet = new WeakSet();
   const randBeobachter = window.ResizeObserver
     ? new ResizeObserver((eintraege) => {
       const boxen = new Set(eintraege.map((e) => e.target.closest(".table-scroll") || e.target));
+      boxen.forEach((box) => randGemeldet.add(box));
       randMessen([...boxen]);
     }) : null;
   function randhinweis(boxen) {
@@ -942,6 +958,11 @@ window.MD = (function () {
     });
     // Ohne ResizeObserver (sehr alte Browser) einmal gleich messen – auch dann gebündelt.
     if (!randBeobachter) randMessen(boxen.filter((box) => box.isConnected));
+    // Mit ihm nur, was er nach der Frist noch nicht gemeldet hat (Seite im Hintergrund, siehe oben).
+    else if (boxen.length) setTimeout(() => {
+      const offen = boxen.filter((box) => box.isConnected && !randGemeldet.has(box));
+      if (offen.length) randMessen(offen);
+    }, RAND_FRIST);
   }
 
   function enhance(root, opts) {
@@ -1693,6 +1714,7 @@ window.MD = (function () {
   }
 
   return { render, bildmasse, reinigen, entziffern, klappTitel, buildToc, tocHtml, enhance, scrollToHash, tocScrollspy, istInhaltsbild, istInhaltsmedium,
+           SCHMUCKBILD, istSchmuckbild,
            sucheVerdrahten, suchzeileEinrichten, inhaltEinrichten, titelZusaetze, mitZusatz, trefferseite, markieren,
            CALLOUTS, CALLOUT_FARBEN, ALIGNS, MARKERS, COLOR_NAMES, VIDEO_RE, AUDIO_RE, esc, allEmojis,
            fenceMask, imageWidth, embedMasse, istBaustein, bausteinElement, bausteinMasse,

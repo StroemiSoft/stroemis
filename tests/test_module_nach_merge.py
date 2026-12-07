@@ -179,7 +179,8 @@ def test_knopfsprache_alte_module():
     wiki = lies("app/static/js/wiki.js")
     assert 'aria-label="Kommentieren">${kopfInhalt(I.kommentar, "Kommentieren")}</button>' in wiki and "kommentar: ico(" in wiki
     # 6 seit der Suchzeile (02.11.2026): Das „☰“ der Leseansicht steht in der Suchzeile, nur der Editor hat seins.
-    assert wiki.count('class="btn secondary small kopfknopf') == 6
+    # 7 seit dem Audit vom 07.12.2026 (A16): „Inhalt“ für die Schublade zwischen 1024 und 1180 px in der Artikel-Leiste.
+    assert wiki.count('class="btn secondary small kopfknopf') == 7
     print("Knopfsprache bestanden.")
 
 

@@ -134,6 +134,12 @@
   const TOC_AUS = "stroemis-toc-aus";
   const tocKnopf = () =>
     '<button class="btn secondary small kopfknopf kopfknopf-wort" id="pg-toc" type="button" title="Inhaltsverzeichnis ein- oder ausblenden">Inhalt</button>';
+  /* Zwischen 1024 und 1180 px fehlt die rechte Spur, und die Suchzeile mit ihrem „Inhalt“ steht erst darunter (Audit
+     vom 07.12.2026, A16 – dort lag das Inhaltsverzeichnis nur im Menü „Mehr“). In der Leseansicht steht deshalb an der
+     Stelle von #pg-toc derselbe Knopf wie im Lesemodus (public.js): Er öffnet das Verzeichnis als Schublade von rechts
+     (MD.inhaltEinrichten). Welcher der beiden zu sehen ist, entscheidet app.css. */
+  const inhaltKnopf = () =>
+    '<button class="btn secondary small kopfknopf kopfknopf-wort lese-inhalt-knopf hidden" type="button" aria-controls="wiki-inhalt" aria-expanded="false">Inhalt</button>';
   /* Kommentieren, Teilen und „⋯“ tragen ihr Wort, wo die Kopfzeile Platz hat (Plan Phase 5d, F18 – vorher nur das
      Zeichen, der Name stand nur im Tooltip): „Kommentieren“, „Teilen“, „Mehr“; ist die Zeile schmal (Container
      wiki-kopf unter 560 px, Telefon), bleibt das Zeichen. Welches steht, entscheidet app.css; der zugängliche Name steht im
@@ -154,6 +160,9 @@
       const aus = !document.body.classList.contains("toc-aus");
       try { localStorage.setItem(TOC_AUS, aus ? "1" : "0"); } catch (e) { /* egal */ }
       tocStandAnwenden();
+      // Am Finger weicht der Knopf, sobald die Gliederung wieder steht (app.css) – der Fokus geht dann zu ihr.
+      const erster = tocEl.querySelector("a");
+      if (!k.offsetWidth && erster) erster.focus({ preventScroll: true });
     };
   };
 
@@ -178,10 +187,12 @@
      Gliederung in der rechten Spur, blendet er sie ein oder aus wie der Knopf; sonst öffnet er sie als Dialog über dem
      Text. Ein Tipp auf einen Abschnitt schließt ihn und springt dorthin – über dieselben Links wie in der Spur.
      Seit dem 04.12.2026 (Befund F13) steht unter 1024 px in der Leseansicht der Knopf „Inhalt“ in der Suchzeile
-     (MD.inhaltEinrichten) – dann entfällt der Eintrag; er bleibt im Editor und zwischen 1024 und 1180 px. */
+     (MD.inhaltEinrichten), seit dem 07.12.2026 (Audit A16) zwischen 1024 und 1180 px derselbe Knopf in der
+     Artikel-Leiste – dann entfällt der Eintrag; er bleibt im Editor. */
   const tocImMenue = () => {
-    const k = $("#pg-toc"), inhalt = $("#wiki-inhalt-knopf");
-    return !!k && !k.offsetWidth && !(inhalt && inhalt.offsetWidth) && !!tocEl.querySelector("a");
+    const k = $("#pg-toc");
+    const inhalt = [...document.querySelectorAll("#wiki-inhalt-knopf, .lese-inhalt-knopf")].some((el) => el.offsetWidth);
+    return !!k && !k.offsetWidth && !inhalt && !!tocEl.querySelector("a");
   };
   const tocMenueEintrag = () => (!tocImMenue() ? "" : schmalesRaster.matches
     ? '<button type="button" data-a="toc">Inhaltsverzeichnis</button>'
@@ -1067,9 +1078,11 @@
       satz: "Wie man in der Strömipedia liest, sucht, Seiten anlegt und teilt, erklärt die Anleitung." })}</h1></div>
       <div class="wiki-meta">${S.plural(state.pages.length, "Seite", "Seiten")} · Wissen für die Strömungsrettung und seiltechnische Rettung</div>
       <ul class="wiki-karten">${roots.map(karte).join("")}</ul>
-      <div class="home-cols" id="home-recent"></div>`;
+      <div class="home-cols" id="home-recent"></div>
+      <div id="home-bilder"></div>`;
     wireLinks(content);
     loadRecent();
+    bilderHinweis();
   }
 
   /* Trefferseite der Suche im Inhalt (Befund F1 der Critique vom 04.12.2026, Entscheidung „Trefferseite im Inhalt“):
@@ -1095,9 +1108,10 @@
     else history.pushState({ suche: q }, "", suchAdresse(q));
     zeigeTreffer(q);
   }
-  // Was die Adresse zeigt: Trefferseite, Übersicht (ein leeres ?suche= fällt weg) oder Seite.
+  // Was die Adresse zeigt: Trefferseite, Liste „Bilder ohne Beschreibung“, Übersicht (ein leeres ?suche= fällt weg) oder Seite.
   function ansichtAusAdresse() {
     const q = sucheAusAdresse();
+    if (q === null && bilderlisteInAdresse()) return zeigeBilderliste();
     if (q === null) return show(slugFromPath());
     if (!q) { history.replaceState(history.state, "", "/stroemipedia" + location.hash); return show(""); }
     return zeigeTreffer(q);
@@ -1138,6 +1152,88 @@
       },
       aktuell: () => lauf === state.ladeLauf,
     });
+  }
+
+  /* Bilder ohne Beschreibung (Audit vom 07.12.2026, A17, Entscheidung des Nutzers „Editor fragt + Liste der Altfälle“):
+     Adresse /stroemipedia?bilder=ohne-beschreibung, wie die Trefferseite ohne Seite, Herzschlag und rechte Spur. Je
+     Seite, die das Konto bearbeiten darf, die Bilder, deren Alternativtext leer ist (und die keine Bildunterschrift
+     haben) oder nur aus dem Dateinamen besteht – Vorschau, Art und der Sprung an die Stelle im Artikel („bild:n“,
+     artikelZeichnen). Welche das sind, rechnet der Server aus dem Text (/api/wiki/bilder-ohne-beschreibung);
+     eingetragen wird im Editor über „ALT“ am Bild. Auf der Übersicht steht ein Hinweis mit der Zahl, solange es welche
+     gibt (bilderHinweis) – für alle mit Stufe, gezählt nur über Seiten, die sie bearbeiten dürfen. */
+  const BILDERLISTE = "/stroemipedia?bilder=ohne-beschreibung";
+  const bilderlisteInAdresse = () => !slugFromPath() && new URLSearchParams(location.search).get("bilder") === "ohne-beschreibung";
+  const bilderZahl = (bilder, seiten) => `${S.plural(bilder, "Bild", "Bilder")} auf ${S.plural(seiten, "Seite", "Seiten")}`;
+  async function bilderHinweis() {
+    const box = $("#home-bilder");
+    if (!box) return;
+    let d;
+    try { d = await api("/api/wiki/bilder-ohne-beschreibung?zahl=1"); } catch (e) { return; }   // der Hinweis ist Beiwerk
+    if (!d.bilder || !box.isConnected) return;
+    box.innerHTML = `<p class="notice">${esc(bilderZahl(d.bilder, d.seiten))}, die du bearbeiten darfst,
+      ${d.bilder === 1 ? "hat" : "haben"} noch keine Beschreibung für Vorleseprogramme. <a href="${BILDERLISTE}">Bilder ohne Beschreibung zeigen</a></p>`;
+    box.querySelector("a").onclick = (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+      e.preventDefault();
+      history.pushState({ bilder: 1 }, "", BILDERLISTE);
+      zeigeBilderliste();
+    };
+  }
+  async function zeigeBilderliste() {
+    hideFab();
+    clearTimeout(state.pulsLauf);
+    state.pulsToken++;
+    praesenzAbmelden();
+    state.current = null;
+    state.comments = [];
+    if (state.spy) { try { state.spy(); } catch (e) { /* egal */ } state.spy = null; }
+    seitenInfoSchliessen();
+    shell.classList.remove("uebersicht");
+    const lauf = ++state.ladeLauf;
+    document.title = "Bilder ohne Beschreibung – Strömipedia – strömis.de";
+    renderTree();
+    renderRail([]);
+    content.innerHTML = `<div class="wiki-head"><h1 class="treffer-kopf" tabindex="-1">Bilder ohne Beschreibung</h1></div>
+      <p class="wiki-meta bilder-zahl" role="status" aria-live="polite">Wird geladen …</p>
+      <div class="bilder-inhalt"></div>`;
+    const zahl = content.querySelector(".bilder-zahl"), inhalt = content.querySelector(".bilder-inhalt");
+    content.querySelector(".treffer-kopf").focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+    const zurUebersicht = '<div class="btn-row"><a class="btn secondary small" href="/stroemipedia" data-uebersicht="1">Zur Übersicht</a></div>';
+    const fertig = () => {
+      wireLinks(inhalt);
+      inhalt.querySelectorAll("a[data-uebersicht]").forEach((a) => { a.onclick = (e) => { e.preventDefault(); navigate(""); }; });
+    };
+    let d;
+    try { d = await api("/api/wiki/bilder-ohne-beschreibung"); } catch (e) {
+      if (lauf !== state.ladeLauf) return;
+      zahl.textContent = "";
+      inhalt.innerHTML = `<div class="leerzustand"><strong>Die Liste ließ sich nicht laden</strong>${esc(e.message)} Versuch es gleich noch einmal.${zurUebersicht}</div>`;
+      return fertig();
+    }
+    if (lauf !== state.ladeLauf) return;
+    const seiten = d.seiten || [];
+    if (!seiten.length) {
+      zahl.textContent = "Kein Bild ohne Beschreibung";
+      inhalt.innerHTML = `<div class="leerzustand"><strong>Alle Bilder sind beschrieben</strong>Auf den Seiten, die du bearbeiten darfst, hat jedes
+        Bild eine Beschreibung, eine Bildunterschrift oder ist als Schmuckbild gekennzeichnet.${zurUebersicht}</div>`;
+      return fertig();
+    }
+    zahl.textContent = bilderZahl(d.bilder, seiten.length);
+    const art = (b) => (b.art === "dateiname" ? `nur der Dateiname: „${esc(b.alt)}“` : "ohne Beschreibung");
+    inhalt.innerHTML = `<p class="help">Öffne das Bild in seiner Seite, wechsle auf „Bearbeiten“, wähle das Bild aus und trag unter „ALT“ ein, was
+      es zeigt – oder kennzeichne es dort als Schmuckbild. Ein Bild mit Bildunterschrift steht hier nicht.</p>
+      ${seiten.map((p) => {
+        const k = state.byId.get(p.id);
+        const weg = k ? ancestors(k).map((a) => a.title) : [];
+        return `<section class="bilder-seite" aria-labelledby="bs-${p.id}">
+          <h2 id="bs-${p.id}"><a href="/stroemipedia/${esc(p.slug)}">${esc(k ? anzeigeTitel(k) : p.title)}</a> <span class="badge grey">${p.bilder.length}</span></h2>
+          ${weg.length ? `<div class="treffer-pfad"><span class="nur-vorlesen">Liegt unter </span>${weg.map(esc).join(" / ")}</div>` : ""}
+          <ul class="bilderliste">${p.bilder.map((b) => `<li><a href="/stroemipedia/${esc(p.slug)}#bild:${b.nr}">
+            <img src="${esc(b.url)}" alt="" loading="lazy"><span><span class="nur-vorlesen">Bild ${b.nr}, </span>${art(b)}</span></a></li>`).join("")}</ul>
+        </section>`;
+      }).join("")}`;
+    fertig();
   }
 
   /* „Zuletzt besucht“ und „Zuletzt geändert“ unter den Karten – in derselben Form wie „Zuletzt besucht“ und „Neu und
@@ -1472,7 +1568,7 @@
           </div>` : ""}
           <button class="btn secondary small kopfknopf" id="pg-comment" title="Kommentieren – Text markieren oder allgemein zur Seite" aria-label="Kommentieren">${kopfInhalt(I.kommentar, "Kommentieren")}</button>
           ${p.can_share || p.can_publish ? `<button class="btn secondary small kopfknopf" id="pg-share" title="Teilen" aria-label="Teilen">${kopfInhalt(I.teilen, "Teilen")}</button>` : ""}
-          ${tocKnopf()}
+          ${tocKnopf()}${inhaltKnopf()}
           <button class="btn secondary small kopfknopf" id="pg-more" title="Weitere Aktionen" aria-label="Mehr: weitere Aktionen">${kopfInhalt("⋯", "Mehr")}</button>
         </div>
       </div>
@@ -1514,6 +1610,9 @@
     wireLinks(art);
     renderRail(MD.buildToc(art));
     MD.enhance(art, { children: children(p.id), titel: anzeigeTitel });
+    // Sprungziel je Bild für die Liste „Bilder ohne Beschreibung“: das n-te Bild der Seite heißt „bild:n“ – gezählt wie
+    // api_wiki.bilder_ohne_beschreibung. Der Doppelpunkt kommt in keiner Kennung einer Überschrift vor (MD.buildToc).
+    art.querySelectorAll("img").forEach((img, n) => { img.id = `bild:${n + 1}`; });
     if (state.spy) state.spy();
     state.spy = MD.tocScrollspy(art, tocEl);
   }
@@ -2866,7 +2965,11 @@
             state.dirty = true;
           }; });
       } },
-      { t: "Bild", d: "Bild hochladen", run: () => pickImage((url, alt) => { ed.exec("addImage", { imageUrl: url, altText: alt }); state.dirty = true; }) },
+      { t: "Bild", d: "Bild hochladen", run: () => pickImage((url, alt, kind) => {
+        ed.exec("addImage", { imageUrl: url, altText: alt });
+        state.dirty = true;
+        if (kind === "image") bildNachfragen([url]);
+      }) },
       { t: "Video", d: "Video hochladen (MP4, MOV, WebM)", run: () => pickFile("video/*,.mp4,.m4v,.mov,.webm", (url, name, kind) => {
         if (kind !== "video") return toast("Das ist kein Video – für Bilder bitte „Bild“ verwenden.", true);
         insert(`![${mdBeschriftung(name || "Video")}](${url})\n`);
@@ -3248,7 +3351,9 @@
       if (!ausHtml && !ausText) return;
       const url = ausText ? ausText[2] : ausHtml[1];
       if (!/^\/media\/wiki\//.test(url)) return;            // fremde Adressen nicht einbetten
-      const alt = ausText ? ausText[1] : "";
+      // Die Beschreibung reist mit: aus dem eigenen ![…](…) oder aus dem alt des kopierten <img> (Leseansicht).
+      const kopiert = ausText ? null : new DOMParser().parseFromString(html, "text/html").querySelector("img");
+      const alt = ausText ? ausText[1] : mdBeschriftung(kopiert ? kopiert.getAttribute("alt") || "" : "");
       e.preventDefault();
       e.stopImmediatePropagation();          // sonst fügt der Markdown-Zweig dasselbe Bild erneut ein
       insertMarkdownAtCursor(`![${alt}](${url})`);
@@ -3260,13 +3365,15 @@
       const list = Array.from(files);
       if (!list.length) return;
       const status = $("#ed-status");
+      const bilder = [];
       let done = 0;
       for (const f of list) {
         if (status) status.textContent = `Lade ${f.name} hoch (${done + 1}/${list.length}) …`;
         try {
           const r = await uploadFile(f);
           const ohneEndung = mdBeschriftung(nameOhneEndung(f.name));
-          if (r.kind === "image") insert(`![${ohneEndung}](${r.url})\n`);
+          // Ein Bild kommt ohne Beschreibung in den Text – der Dateiname ist keine (Audit vom 07.12.2026, A17).
+          if (r.kind === "image") { insert(`![](${r.url})\n`); bilder.push(r.url); }
           else if (r.kind === "video") insert(`![${ohneEndung}](${r.url})\n`);
           else insert(`[${mdBeschriftung(f.name)}](${r.url})\n`);
           done++;
@@ -3276,6 +3383,7 @@
       if (done) toast(done === list.length ? `${S.plural(done, "Datei", "Dateien")} hochgeladen`
                                            : `${done} von ${list.length} Dateien hochgeladen`, done !== list.length);
       if (status && /^Lade /.test(status.textContent)) status.textContent = "";
+      bildNachfragen(bilder);              // ein Dialog für alle Bilder dieses Schwungs
     };
     root.addEventListener("paste", (e) => {
       const f = e.clipboardData && e.clipboardData.files;
@@ -4338,10 +4446,89 @@
       rewriteImage(el, (o) => `\n$$ausrichtung\n${mode}\n$$\n\n${bau(o)}\n\n$$ende\n$$\n`);
     };
 
-    /* Alternativtext (Bild) bzw. Titel (Baustein) – derselbe Dialog. Der heutige Wert kommt aus
-       dem Markdown, nicht aus dem Element: Der Rahmen trägt sonst die Vorgabe „Eingebettete
-       Seite“, und die stünde dann als Vorschlag im Feld. */
-    const altDialog = (el, titel, hilfe, bau) => {
+    /* Bildbeschreibung (Audit vom 07.12.2026, A17 – 205 von 747 Artikelbildern hatten keinen brauchbaren
+       Alternativtext; Entscheidung des Nutzers: „Editor fragt“). Ein Dialog für alle Wege: „ALT“ im Bildmenü und die
+       Nachfrage nach dem Einfügen (bildNachfragen), für ein Bild oder mehrere auf einmal – je Bild die Vorschau, das Feld
+       und das Häkchen „Schmuckbild – ohne Beschreibung“ (MD.SCHMUCKBILD: Vorleseprogramme übergehen das Bild, in der
+       Liste „Bilder ohne Beschreibung“ fehlt es). Wer schließt, ohne etwas einzutragen, lässt das Bild unbeschrieben –
+       dann steht es in jener Liste. indizes: Fundstellen im Markdown (imageOccurrences); geschrieben wird nur der Text
+       zwischen den eckigen Klammern, Adresse und Breite bleiben. */
+    const bildtexteSetzen = (texte) => {
+      const md = ed.getMarkdown();
+      const stellen = imageOccurrences(md);
+      let neu = md;
+      [...texte.keys()].sort((a, b) => b - a).forEach((i) => {               // von hinten, die Lagen davor bleiben gültig
+        const occ = stellen[i];
+        if (occ) neu = neu.slice(0, occ.start + 2) + mdBeschriftung(texte.get(i)) + neu.slice(occ.start + 2 + occ.alt.length);
+      });
+      if (neu === md) return;
+      setMd(neu);
+      state.dirty = true;
+    };
+    const beschreibungDialog = (indizes, nachEinfuegen) => {
+      const stellen = imageOccurrences(ed.getMarkdown());
+      const bilder = indizes.map((i) => ({ i, occ: stellen[i] })).filter((b) => b.occ);
+      if (!bilder.length) return;
+      hideCtx();
+      const zeile = (b, n) => {
+        const text = b.occ.alt.replace(/\\([[\]])/g, "$1");
+        const schmuck = MD.istSchmuckbild(text);
+        return `<div class="bildtext-zeile">
+          <img src="${esc(b.occ.url.replace(/#.*$/, ""))}" alt="">
+          <div><label for="bt-${n}">${bilder.length > 1 ? `Bild ${n + 1} von ${bilder.length}` : "Beschreibung"}</label>
+            <input type="text" id="bt-${n}" value="${esc(schmuck ? "" : text)}"${schmuck ? " disabled" : ""} autocomplete="off">
+            <label class="inline"><input type="checkbox" id="bs-${n}"${schmuck ? " checked" : ""}> Schmuckbild – ohne Beschreibung</label></div>
+        </div>`;
+      };
+      dialog(`<h2>Bildbeschreibung</h2>
+        <p class="help">Beschreib in einem Satz, was ${bilder.length > 1 ? "jedes Bild" : "das Bild"} zeigt – Vorleseprogramme lesen ihn vor, und er steht da, wenn
+          das Bild nicht lädt. Zeigt es nichts, was der Text nicht sagt, ist es ein Schmuckbild.</p>
+        ${bilder.map(zeile).join("")}
+        <div class="dlg-actions"><button class="btn secondary" data-close type="button">${nachEinfuegen ? "Später" : "Abbrechen"}</button>
+        <button class="btn" id="bt-ok" type="button">Übernehmen</button></div>`,
+      (dlg, body) => {
+        const ok = body.querySelector("#bt-ok");
+        bilder.forEach((b, n) => {
+          const feld = body.querySelector(`#bt-${n}`), haken = body.querySelector(`#bs-${n}`);
+          haken.onchange = () => { feld.disabled = haken.checked; };
+          feld.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); ok.click(); } };
+        });
+        ok.onclick = () => {
+          const texte = new Map();
+          let offen = 0;
+          bilder.forEach((b, n) => {
+            const schmuck = body.querySelector(`#bs-${n}`).checked;
+            const text = body.querySelector(`#bt-${n}`).value.replace(/\s+/g, " ").trim();
+            if (!schmuck && !text) offen += 1;
+            texte.set(b.i, schmuck ? MD.SCHMUCKBILD : text);
+          });
+          dlg.close();
+          bildtexteSetzen(texte);
+          if (offen) toast(`${S.plural(offen, "Bild", "Bilder")} noch ohne Beschreibung – zu finden unter „Bilder ohne Beschreibung“ auf der Übersicht.`);
+        };
+      });
+    };
+    /* Nach dem Einfügen fragt der Editor nach der Beschreibung – für jeden Weg, auf dem ein Bild in den Text kommt:
+       „Bild“ im Einfügemenü, Einfügen aus der Zwischenablage und Hineinziehen (eine Datei: addImageBlobHook über
+       state.bildNachfrage, mehrere: uploadMany). Erkannt werden die neuen Bilder an ihrer Adresse – jede hochgeladene
+       Datei hat eine eigene – und daran, dass sie noch keine Beschreibung haben. Bis das Bild im Text steht, vergeht
+       höchstens ein Augenblick; danach gibt die Nachfrage auf. */
+    const bildNachfragen = (urls, versuch = 0) => {
+      const neu = new Set(urls);
+      if (!neu.size) return;
+      setTimeout(() => {
+        if (state.editor !== ed) return;                 // der Editor ist inzwischen zu
+        const indizes = imageOccurrences(ed.getMarkdown())
+          .map((occ, i) => (neu.has(occ.url.replace(/#.*$/, "")) && !occ.alt.trim() ? i : -1)).filter((i) => i >= 0);
+        if (indizes.length) beschreibungDialog(indizes, true);
+        else if (versuch < 10) bildNachfragen(urls, versuch + 1);
+      }, versuch ? 100 : 0);
+    };
+    state.bildNachfrage = bildNachfragen;
+
+    /* Titel eines HTML-Bausteins. Der heutige Wert kommt aus dem Markdown, nicht aus dem Element: Der Rahmen
+       trägt sonst die Vorgabe „Eingebettete Seite“, und die stünde dann als Vorschlag im Feld. */
+    const titelDialog = (el, titel, hilfe, bau) => {
       const occ = fundstelleVon(el);
       const cur = occ ? occ.alt.replace(/\\([[\]])/g, "$1") : (el.getAttribute("alt") || "");
       hideCtx();
@@ -4365,16 +4552,22 @@
           btn("data-w", w, `Breite ${parseInt(w, 10)} % der Textbreite`, parseInt(w, 10), "num" + (cur === w ? " on" : ""))).join("")}${
           btn("data-w", "", "Originalgröße", I.original, cur ? "" : "on")}${btn("data-act", "exact", "Breite genau angeben", "…", "num")}<span class="sep"></span>
         ${btn("data-al", "left", "Bild links", I.linksb)}${btn("data-al", "center", "Bild mittig", I.mittig)}${btn("data-al", "right", "Bild rechts", I.rechtsb)}<span class="sep"></span>
-        ${btn("data-act", "alt", "Alternativtext", "ALT", "abbr")}<span class="sep"></span>
+        ${btn("data-act", "alt", "Bildbeschreibung", "ALT", "abbr")}<span class="sep"></span>
         ${btn("data-act", "rotl", "Nach links drehen", I.drehLinks)}${btn("data-act", "rotr", "Nach rechts drehen", I.drehRechts)}${btn("data-act", "crop", "Bild zuschneiden", I.zuschneiden)}${btn("data-act", "dup", "Bild duplizieren", I.duplizieren)}${btn("data-act", "replace", "Bild ersetzen", I.ersetzen)}${btn("data-act", "download", "Original öffnen", I.herunter)}<span class="sep"></span>
         ${btn("data-act", "del", "Bild löschen", I.papierkorb, "danger")}`;
       placeCtx(img, html, (box) => {
         box.querySelectorAll("[data-w]").forEach((x) => x.onclick = () => rewriteImage(img, (o) => imgMd(o.alt, o.url, x.dataset.w)));
         box.querySelectorAll("[data-al]").forEach((x) => x.onclick = () =>
           medienAusrichten(img, x.dataset.al, (o) => imgMd(o.alt, o.url, o.width)));
-        box.querySelector("[data-act=alt]").onclick = () => altDialog(img, "Alternativtext",
-          "Der Alternativtext wird vorgelesen, wenn das Bild nicht angezeigt werden kann.",
-          (o, a) => imgMd(a, o.url, o.width));
+        box.querySelector("[data-act=alt]").onclick = () => {
+          const index = contentImages().indexOf(img);
+          // Dieselbe Vorsicht wie rewriteImage: ohne sichere Zuordnung nichts ändern.
+          if (index < 0 || imageOccurrences(ed.getMarkdown()).length !== contentImages().length) {
+            return toast("Die Bilder lassen sich hier nicht eindeutig zuordnen – bitte mit "
+                         + "Strg+Umschalt+C den Markdown-Text kopieren und dort von Hand ändern.", true);
+          }
+          beschreibungDialog([index], false);
+        };
         box.querySelector("[data-act=exact]").onclick = () => {
           const cur = MD.imageWidth(img.getAttribute("src")) || "";
           hideCtx();
@@ -4468,7 +4661,7 @@
       placeCtx(huelle, html, (box) => {
         box.querySelectorAll("[data-w]").forEach((x) => x.onclick = () => rewriteImage(fr, (o) => bau(o, x.dataset.w)));
         box.querySelectorAll("[data-al]").forEach((x) => x.onclick = () => medienAusrichten(fr, x.dataset.al, (o) => bau(o)));
-        box.querySelector("[data-act=alt]").onclick = () => altDialog(fr, "Titel des Bausteins",
+        box.querySelector("[data-act=alt]").onclick = () => titelDialog(fr, "Titel des Bausteins",
           "Der Titel wird vorgelesen und beschreibt, was der Baustein zeigt.", (o, a) => bau(o, undefined, undefined, a));
         box.querySelector("[data-act=exact]").onclick = () => {
           const { w, h } = MD.embedMasse(src);
@@ -4728,20 +4921,19 @@
     return () => Array.from(input.value.trim()).slice(0, 4).join("") || initial;
   };
 
-  /* Bild wählen und hochladen; ruft cb(url, alt) */
-  /* Datei wählen und hochladen; ruft cb(url, nameOhneEndung, kind, dateiname) */
-  /* Bezeichnung aus dem Dateinamen (Alternativtext, Linktext). Die Fotoauswahl von Android liefert Bilder unter einem
-     Zufallsnamen aus Ziffern („48698.jpg“) – das ist keine Beschreibung und wurde vorher als Alternativtext vorgelesen
-     (Gerätetest 01.11.2026, FT5). Rein numerische Namen (auch mit Trennern wie „20261101_120301“) ergeben deshalb
-     nichts; den Alternativtext trägt man dann am Bild unter „ALT“ ein. */
+  /* Bild wählen und hochladen (pickImage) bzw. Datei wählen und hochladen (pickFile); beide rufen
+     cb(url, bezeichnung, kind, dateiname) – die Bezeichnung eines Bildes ist leer. */
+  /* Bezeichnung aus dem Dateinamen (Linktext, Titel von Video, Ton und Baustein). Rein numerische Namen (die
+     Fotoauswahl von Android liefert „48698.jpg“, auch mit Trennern wie „20261101_120301“) ergeben nichts (Gerätetest
+     01.11.2026, FT5). Bilder heißen seit dem 07.12.2026 gar nicht mehr nach ihrer Datei (Audit A17): Der Dateiname ist
+     keine Beschreibung – nach ihr fragt der Dialog „Bildbeschreibung“. */
   const nameOhneEndung = (name) => {
     const n = String(name || "").replace(/\.[^.]+$/, "").trim();
     return /^[\d\s._-]*$/.test(n) ? "" : n;
   };
-  /* Erfolgsmeldung nach dem Hochladen (FT4 – vorher speicherte der Upload still). Ohne brauchbaren Namen sagt sie, wo
-     der Alternativtext hingehört. */
-  const hochgeladenMelden = (kind, alt) => toast(kind === "image"
-    ? (alt ? "Bild hochgeladen" : "Bild hochgeladen – den Alternativtext trägst du am Bild unter „ALT“ ein.")
+  /* Erfolgsmeldung nach dem Hochladen (FT4 – vorher speicherte der Upload still). Nach der Beschreibung eines Bildes
+     fragt seit dem 07.12.2026 der Dialog „Bildbeschreibung“ (Audit A17) – die Meldung nennt sie nicht mehr. */
+  const hochgeladenMelden = (kind) => toast(kind === "image" ? "Bild hochgeladen"
     : kind === "embed" ? "HTML-Baustein hochgeladen" : "Datei hochgeladen");
 
   function pickFile(accept, cb) {
@@ -4755,9 +4947,10 @@
       show(0);
       try {
         const r = await uploadFile(f, show);
-        const alt = nameOhneEndung(f.name);
+        // Ein Bild bekommt keinen Dateinamen als Beschreibung mehr (A17) – Video, Ton, Baustein und Datei heißen weiter danach.
+        const alt = r.kind === "image" ? "" : nameOhneEndung(f.name);
         cb(r.url, alt, r.kind, f.name);
-        hochgeladenMelden(r.kind, alt);
+        hochgeladenMelden(r.kind);
       } catch (e) { toast(e.message, true); }
       // Hat das Einfügen den Speicherstand schon gesetzt („Ungespeichert“), bleibt der stehen.
       if (status && status.textContent === ladeText) status.textContent = "";
@@ -4810,6 +5003,7 @@
     // Zeiger auf den zerstörten Editor löschen: ein Upload, der jetzt noch fertig wird,
     // würde sonst in einen abgeräumten Editor schreiben wollen und stumm verlorengehen.
     state.insertBlock = null;
+    state.bildNachfrage = null;
     state.editorCopyMd = null;
     state.editorSuchen = null;
     state.editorKlartext = null;
@@ -5163,9 +5357,16 @@
             try {
               const file = blob instanceof File ? blob : new File([blob], "bild.png", { type: blob.type });
               const r = await uploadFile(file);
-              const alt = r.kind === "video" ? "Video" : nameOhneEndung(file.name);
-              callback(r.url, alt);
-              hochgeladenMelden(r.kind, alt);
+              if (r.kind === "image") {
+                /* Ohne den Rückruf von Toast UI: Der setzt für einen leeren Alternativtext den Dateinamen ein
+                   („altText: text || blob.name || "image"“) – so kam auch „48698.jpg“ wieder in den Text. Ein Bild
+                   kommt ohne Beschreibung hinein, danach fragt der Dialog „Bildbeschreibung“ (Audit A17). */
+                if (state.editor) state.editor.exec("addImage", { imageUrl: r.url, altText: "" });
+                if (state.bildNachfrage) state.bildNachfrage([r.url]);
+              } else {
+                callback(r.url, r.kind === "video" ? "Video" : nameOhneEndung(file.name));
+              }
+              hochgeladenMelden(r.kind);
             } catch (e) { toast(e.message, true); }
           },
         },
@@ -5706,8 +5907,9 @@
   const suchzeile = $("#wiki-suchzeile");
   const zeilenSuche = suchzeile && MD.sucheVerdrahten($("#zeilen-suche"), $("#zeilen-treffer"), { ...artikelsuche, zeile: suchzeile });
   MD.suchzeileEinrichten(shell, suchzeile, zeilenSuche, searchInput);
-  // „Inhalt“ in der Suchzeile: das Inhaltsverzeichnis als Schublade von rechts (F13, markdown.js).
-  MD.inhaltEinrichten(shell, $("#wiki-inhalt-knopf"), tocEl);
+  // „Inhalt“ in der Suchzeile bzw. zwischen 1024 und 1180 px in der Artikel-Leiste (inhaltKnopf, entsteht mit jeder
+  // Seite neu): das Inhaltsverzeichnis als Schublade von rechts (F13, A16; markdown.js).
+  MD.inhaltEinrichten(shell, ["#wiki-inhalt-knopf", ".lese-inhalt-knopf"], tocEl);
 
   /* ======================================================================
      Start
