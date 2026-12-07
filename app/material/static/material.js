@@ -129,8 +129,10 @@
   /* Nummern im Fließtext hinter dem Produkt – „ · Art.-Nr. DEMO-K-1“, „Seriennummer DEMO-K-0815“ – stehen als ein
      Stück (mat-ganz, material.css): Passt es nicht mehr in die Zeile, rutscht es ganz in die nächste, statt an einem
      Bindestrich zu brechen („Art.-“ / „Nr. …“). Nur was breiter ist als eine ganze Zeile, bricht darin um. html: die
-     Nummer schon maskiert, etwa mit markiertem Suchtext (suche.js); sonst wird nr maskiert. */
-  const nummerHtml = (label, nr, html) => `<span class="mat-ganz">${label} ${html === undefined ? esc(nr) : html}</span>`;
+     Nummer schon maskiert, etwa mit markiertem Suchtext (suche.js); sonst wird nr maskiert. punkt: mit Trennpunkt davor
+     (TP, siehe artNrHtml). */
+  const TP = '<span class="mat-tp-punkt">· </span>';
+  const nummerHtml = (label, nr, html, punkt) => `<span class="mat-ganz${punkt ? " mat-tp" : ""}">${punkt ? TP : ""}${label} ${html === undefined ? esc(nr) : html}</span>`;
   /* Inventar- und Seriennummern brechen in Tabellen, Karten und Köpfen nicht am Bindestrich um („DEMO-FL-“ / „0032“; Plan
      Phase 5d, F40; die Inventarnummer hat dafür .mat-inv). Lange Seriennummern (über NR_KURZ Zeichen, bis zu 80 sind
      erlaubt) dürfen umbrechen (.mat-nr-lang, material.css): erst an ihren Trennstellen, ohne Trennstelle an jeder Stelle –
@@ -138,8 +140,11 @@
      längere ohne Trennstelle brach gar nicht um (Audit vom 07.12.2026, A15; vorher lag die Grenze bei 24 Zeichen). */
   const NR_KURZ = 16;
   const nrHtml = (nr) => `<span class="mat-nr${String(nr || "").length > NR_KURZ ? " mat-nr-lang" : ""}">${esc(nr)}</span>`;
-  // Der Trennpunkt gehört zum Stück – sonst blieb er beim Umbruch allein am Zeilenende stehen (Meine PSA am Telefon).
-  const artNrHtml = (nr, html) => (nr ? ` ${nummerHtml("· Art.-Nr.", nr, html)}` : "");
+  /* Der Trennpunkt gehört zum Stück (punkt; Klasse mat-tp) – sonst blieb er beim Umbruch allein am Zeilenende stehen
+     (Meine PSA am Telefon). Rutscht das Stück in die nächste Zeile, stand er dafür an deren Anfang („· Art.-Nr. K4053ZP“,
+     „· ansehen · Reservierung aufheben“; Phase 6, F19 und B13): Dort blendet trennpunkte() (unten) ihn aus und rückt das
+     Stück an den Zeilenanfang – die Breite des Stücks bleibt, damit der Umbruch nicht hin- und herspringt. */
+  const artNrHtml = (nr, html) => (nr ? ` ${nummerHtml("Art.-Nr.", nr, html, true)}` : "");
   // Die Artikelnummer allein, leise hinter dem Namen (Listen, Treffer, Meldungen): ebenfalls als ein Stück – „GS-S“
   // brach sonst in der engen Tabelle am Strich um (Geräte-Prüfung vom 22.10.2026).
   const artNrKurz = (nr) => (nr ? ` <span class="muted mat-ganz">${esc(nr)}</span>` : "");
@@ -654,7 +659,9 @@
   }
   document.addEventListener("click", (e) => {
     const k = e.target.closest && e.target.closest('.btn[aria-disabled="true"]');
-    if (!k) return;
+    // data-trotzdem: Der Knopf sieht ausgegraut aus, seine Aktion sagt aber selbst, was fehlt, und führt dorthin
+    // („Festschreiben“ mit offenem Pflichtfoto – Phase 6, F33).
+    if (!k || k.hasAttribute("data-trotzdem")) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     // Gerätetest FT10: dazu ein Sprung zum fehlenden Schritt, wo der Knopf ihn nennt (data-sprung, ein Selektor im selben
@@ -1023,12 +1030,29 @@
     });
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => $$("input[data-kurz]").forEach(platzhalterAnpassen));
+  /* Trennpunkt am Zeilenanfang (Phase 6, F19 und B13): Ein Stück mit Trennpunkt davor (.mat-tp: „· Art.-Nr. …“,
+     „· Seriennummer …“, „· ansehen · Reservierung aufheben“) bricht als Ganzes um – steht es dann vorn in der Zeile (was
+     vor ihm steht, endet in einer Zeile darüber, oder es steht nichts davor), bekommt es .mat-tp-vorn: Der Punkt ist
+     unsichtbar, das Stück rückt um seine Breite nach links (material.css). Gerechnet wird wie bei „Sortieren nach“ nach
+     jedem Zeichnen, wenn sich die Breite des Inhalts ändert und sobald die Schrift geladen ist. */
+  function trennpunkte() {
+    $$(".mat-tp", inhalt).forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (!r.width) return;
+      const davor = document.createRange();
+      davor.setStart(el.parentNode, 0);
+      davor.setEndBefore(el);
+      const letztes = Array.from(davor.getClientRects()).filter((x) => x.width > 0.5).pop();
+      el.classList.toggle("mat-tp-vorn", !letztes || (letztes.top + letztes.bottom) / 2 < r.top);
+    });
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(trennpunkte);
   if (dlgEl) new MutationObserver(platzhalterSuchen).observe(dlgEl, { childList: true, subtree: true });
   let kopfGeplant = false;
   new MutationObserver(() => {
     if (kopfGeplant) return;
     kopfGeplant = true;
-    requestAnimationFrame(() => { kopfGeplant = false; kopfMehr(); sortwahlAbgleichen(); platzhalterSuchen(); rollRahmen(); });
+    requestAnimationFrame(() => { kopfGeplant = false; kopfMehr(); sortwahlAbgleichen(); platzhalterSuchen(); rollRahmen(); trennpunkte(); pfadOben(); });
   }).observe(inhalt, { childList: true, subtree: true });
   if (window.ResizeObserver) {
     let inhaltBreite = -1;
@@ -1036,6 +1060,7 @@
       if (inhalt.clientWidth === inhaltBreite) return;
       inhaltBreite = inhalt.clientWidth;
       sortwahlAbgleichen();
+      trennpunkte();
     }).observe(inhalt);
   }
 
@@ -1201,6 +1226,18 @@
       sucheZeileOben.classList.toggle("ohne-feld", !mitFeld);
     }
     navAnordnen();                     // ohne Knopf und Feld hat die Navigation mehr Platz
+    pfadOben();
+  }
+  /* „☰“ allein in einer Zeile (Phase 6, F18): Auf Seiten ohne Nummernsuche (Prüfung, Produkt, Prüfformular,
+     Produktmeldungen) stand unter den Reitern eine Zeile, in der nur „☰“ stand – rund 60 px am Telefon. „☰“ bleibt an
+     seinem festen Platz (Plan Phase 5d, F21); beginnt der Inhalt mit dem Pfad bzw. „← zurück“, rückt der in dieselbe
+     Zeile rechts daneben (.mat-pfad-oben am Modul, material.css). Steht etwas anderes zuerst (DEMO-Streifen, Banner),
+     bleibt alles, wie es war. Gerechnet wird nach jedem Zeichnen und wenn sich die Breite ändert. */
+  function pfadOben() {
+    if (!sucheZeileOben) return;
+    const pfad = !sucheZeileOben.hidden && sucheZeileOben.classList.contains("ohne-feld") ? $(".mat-pfad", inhalt) : null;
+    root.classList.toggle("mat-pfad-oben", Boolean(pfad && pfad.getClientRects().length
+      && pfad.getBoundingClientRect().top - inhalt.getBoundingClientRect().top < 4));
   }
   // Als Schublade ist die geschlossene Leiste nur aus dem Bild geschoben – „inert“ nimmt sie auch aus der
   // Tab-Reihenfolge und dem Vorlesen. Neben dem Inhalt (breiter Bildschirm) ist sie immer bedienbar.
@@ -3687,6 +3724,9 @@
     const aus = a.lock_state === "ausgesondert";
     const gesperrt = a.lock_state === "gesperrt" || a.lock_state === "verloren";
     const eigenerEntwurf = a.entwurf && a.entwurf.pruefer_id === DARF.uid;
+    /* Fremde offene Prüfung: „ansehen · Reservierung aufheben“ steht im Satz „In Prüfung bei …“ als EIN Stück, das nur als
+       Ganzes umbricht (Audit vom 07.12.2026, N1) – standen die beiden Textknöpfe am Telefon in zwei Zeilen untereinander,
+       lag die 44-px-Fläche des unteren über dem Wort „ansehen“, und ein Tipp darauf traf „Reservierung aufheben“. */
     const fremderEntwurf = a.entwurf && !eigenerEntwurf;
     const iv = a.intervall || {};
     const ldText = lebensdauerFeld(a.lebensdauer, a);
@@ -3767,8 +3807,8 @@
             ${darfMelden && !pruefKnopf ? `<button class="btn secondary small" type="button"${schonGemeldet ? ' disabled aria-describedby="mat-schon-gemeldet"' : ' data-act="mangel"'}>Mangel melden</button>` : ""}
             ${aussonderKnopf ? `<button class="btn secondary small" type="button"${aussondernNein ? ' disabled aria-describedby="mat-aussondern-hilfe"' : ' data-act="aussondern"'}>Aussondern</button>` : ""}</div>
           ${a.entwurf ? `<p class="small">In Prüfung bei <strong>${person(a.entwurf.pruefer)}</strong> seit ${esc(fmtZeit(a.entwurf.seit))}
-            ${fremderEntwurf ? ` <span class="mat-nowrap">· <a class="lnk" href="/materialablage/pruefung/${a.entwurf.id}">ansehen</a></span>` : ""}
-            ${fremderEntwurf && darf.verwalten ? ' <span class="mat-nowrap">· <button class="lnk" type="button" data-act="freigeben">Reservierung aufheben</button></span>' : ""}</p>` : ""}
+            ${fremderEntwurf ? ` <span class="mat-nowrap mat-tp">${TP}<a class="lnk" href="/materialablage/pruefung/${a.entwurf.id}">ansehen</a>${
+              darf.verwalten ? ' · <button class="lnk" type="button" data-act="freigeben">Reservierung aufheben</button>' : ""}</span>` : ""}</p>` : ""}
           ${a.durchgang ? `<p class="small">Steht im Prüfdurchgang ${a.durchgang.sichtbar ? `<a href="/materialablage/durchgang/${a.durchgang.id}">${esc(a.durchgang.titel)}</a>` : `„${esc(a.durchgang.titel)}“`}.</p>` : ""}
           <div class="btn-row">${darfDirekt ? '<button class="btn secondary small" data-act="bearbeiten">Bearbeiten</button>' : ""}${artikelMehr(a, [
             pruefKnopf && darfMelden && !schonGemeldet ? "mangel" : "", pruefKnopf && verlustKnopf ? "verlust" : "", "trenner",
@@ -4427,8 +4467,8 @@
     let produkt = null;
     inhalt.innerHTML = `<div class="page-head"><h1>Artikel anlegen${infoKnopf("Artikel anlegen", "Neu angelegte Artikel stehen auf <strong>neu</strong>, bis ein Prüfer die Eingangsprüfung gemacht hat – erst sie gibt sie frei und setzt die erste Fälligkeit." + mehrDazu("artikel_neu"))}</h1></div>
       <div class="mat-formular">
-        <label for="an-q">Produkt aus dem Katalog</label>
-        <div class="mat-produktwahl"><input type="search" id="an-q" placeholder="Hersteller, Modell, Bemerkung, Artikelnummer …" data-kurz="Hersteller, Modell, Bemerkung …|Hersteller, Modell, Art.-Nr. …" autocomplete="off" ${TASTATUR_SUCHE}>
+        <label for="an-q">Produkt aus dem Katalog (Pflicht)</label>
+        <div class="mat-produktwahl"><input type="search" id="an-q" aria-required="true" placeholder="Hersteller, Modell, Bemerkung, Artikelnummer …" data-kurz="Hersteller, Modell, Bemerkung …|Hersteller, Modell, Art.-Nr. …" autocomplete="off" ${TASTATUR_SUCHE}>
           <div id="an-treffer" class="mat-treffer"></div></div>
         <div id="an-produkt" class="mat-gewaehlt" hidden></div>
         <p class="help">Fehlt das Produkt im Katalog? <button type="button" class="lnk" data-act="melden">Fehlendes Produkt melden</button>
@@ -7120,7 +7160,7 @@
       ${erreicht ? `<div><strong class="mat-warn">Lebensdauer erreicht am ${esc(fmtTag(ld.ende))}</strong></div>` : ""}
       ${ld.ende ? `<div>voraussichtlich ablegereif am ${esc(fmtTag(ld.ende))} · ${grenze}${gelb}</div>` : ""}
       <div class="small muted">Herstellergrenze ${esc(fmtTag(ld.herstellergrenze))} (${ld.jahre} Jahre ab Herstellung)${naechste}</div>
-      <div class="small muted">${stand} · Nutzung ${esc(ld.klasse.label)}${quelle} · fortgeschrieben bei gleicher Nutzung</div>
+      <div class="small muted">${stand} · Nutzung: ${esc(ld.klasse.label)}${quelle} · fortgeschrieben bei gleicher Nutzung</div>
       ${verlauf ? `<details class="mat-ld-verlauf"><summary>Verlauf der Berechnung anzeigen</summary>
         <div class="mat-ld-tabelle"><table class="list mat-tabelle"><thead><tr><th scope="col">Zeitraum</th><th scope="col" class="mat-be-zahl">Tage</th><th scope="col">Nutzung</th><th scope="col" class="mat-be-zahl">Jahre</th><th scope="col" class="mat-be-zahl">Verbrauch</th><th scope="col" class="mat-be-zahl">Summe</th></tr></thead><tbody>${verlauf}</tbody></table></div>
         <p class="help">Jeder Zeitraum verbraucht Tage ÷ (Jahre der Nutzungsklasse × 365,25). Ab dem Stand der letzten Prüfung schreibt strömis.de mit der zuletzt angegebenen Nutzung fort; maßgeblich ist das frühere Datum aus Nutzung und Herstellerangabe.${mehrDazu("lebensdauer")}</p></details>` : ""}
@@ -7198,7 +7238,7 @@
       ${artikelPfad(a)}
       <div class="page-head"><h1>Prüfung <span class="mat-inv">${esc(a.inventory_no)}</span> ${statusMarke(a.status, true)}${anleitungKopf("pruefung_neu")}</h1></div>
       <div class="mat-formular">
-        <p class="mat-produktzeile"><strong>${nameHtml(p)}</strong>${zusatzHtml(p)}${artNrHtml(p.article_no)} · ${nummerHtml("Seriennummer", a.serial_no, nrHtml(a.serial_no))}</p>
+        <p class="mat-produktzeile"><strong>${nameHtml(p)}</strong>${zusatzHtml(p)}${artNrHtml(p.article_no)} ${nummerHtml("Seriennummer", a.serial_no, nrHtml(a.serial_no), true)}</p>
         ${a.lock_state !== "frei" && a.lock_state !== "ausgesondert" ? `<p class="mat-banner s-gesperrt">GESPERRT${a.lock_reason ? ` – ${esc(a.lock_reason)}` : ""}. Mit „einsatzbereit“ ist diese Prüfung die Freiprüfung.</p>` : ""}
         ${mangelHinweis((a.maengel || []).filter((m) => m.offen))}
         ${rueckrufHinweis((a.rueckrufe || []).filter((r) => r.zustand !== "erledigt").map((r) => r.title), a.id)}
@@ -7289,7 +7329,20 @@
     let laufend = Promise.resolve();
     // Die Kette selbst schluckt Fehler (gemeldet hat sie der Aufrufer schon) – sonst stünde jeder abgelehnte Wert
     // zusätzlich als „Uncaught (in promise)“ in der Konsole.
-    const merken = (p) => { laufend = laufend.then(() => p, () => p).catch(() => {}); return p; };
+    /* Befund, Foto und Unterschrift eines Prüfpunkts gehen nicht über „felder“ (unten), sondern gleich an den Server – der
+       kurze Speicherstand in der Leiste (standZeigen; Phase 6, F9) zählt sie hier mit: solange eine unterwegs ist „Wird
+       gespeichert …“, kam die letzte nicht an, „Noch nicht gespeichert“ (den Grund nennt der Toast, die Anzeige bleibt
+       beim Stand des Servers). */
+    let anfragenOffen = 0;
+    let anfrageFehler = false;
+    const merken = (p) => {
+      laufend = laufend.then(() => p, () => p).catch(() => {});
+      anfragenOffen += 1;
+      anfrageFehler = false;
+      standZeigen();
+      p.then(() => {}, () => { anfrageFehler = true; }).then(() => { anfragenOffen -= 1; standZeigen(); });
+      return p;
+    };
     // Was das Konto an dieser Prüfung darf, hängt am Artikel (seiner Heimat) – „darf“ kommt mit jeder Antwort neu.
     const darfHier = (r) => Boolean(pr.darf && pr.darf[r]);
     const bearbeitbar = () => pr.entwurf && pr.eigen && darfHier("pruefen");
@@ -7498,6 +7551,12 @@
     }
 
     // „Alles ist gespeichert“ nur, wenn es stimmt.
+    /* Der Satz steht am Ende des Formulars; kurz steht der Stand auch in der klebenden Abschlussleiste (#pr-stand-leiste;
+       Phase 6, F9 – nach einer Antwort mitten im Formular war sonst kein Speicherstand im Bild): „Wird gespeichert …“,
+       danach „Gespeichert HH:MM“, bei einem Fehler „Noch nicht gespeichert“. Vor der ersten Änderung steht dort nichts.
+       Die Zeile ist eine Live-Region (role="status", Designsprache „Speicherstand“) – der Satz am Ende ist keine. */
+    let standWar = "";               // "", "wartet", "fehler", "gespeichert"
+    let standUhr = "";
     function standZeigen() {
       const el = $("#pr-stand");
       if (!el) return;
@@ -7508,6 +7567,15 @@
         : ausstehend ? "Wird gespeichert …"
         : "Alles ist gespeichert – du kannst die Prüfung jederzeit unterbrechen und später fortsetzen.";
       el.classList.toggle("mat-warn", Boolean(fehler));
+      // Nur der kurze Stand zählt die Anfragen der Prüfpunkte mit (merken): Der Satz oben wechselte sonst bei jedem Befund
+      // zwischen ein und zwei Zeilen und verschöbe am Formularende die Leiste unter dem Zeiger.
+      const stand = fehler ? "fehler" : ausstehend || anfragenOffen ? "wartet" : anfrageFehler ? "fehler" : standWar ? "gespeichert" : "";
+      if (stand === "gespeichert" && standWar !== "gespeichert") standUhr = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+      standWar = stand;
+      const kurz = $("#pr-stand-leiste");
+      if (!kurz) return;
+      kurz.textContent = { fehler: "Noch nicht gespeichert", wartet: "Wird gespeichert …", gespeichert: `Gespeichert ${standUhr}`, "": "" }[stand];
+      kurz.classList.toggle("mat-warn", stand === "fehler");
     }
 
     /* Tastatur offen: Solange in einem Feld außerhalb der Abschlussleiste getippt wird, kleben Kopf- und
@@ -7616,12 +7684,13 @@
       if (darfBerichtigen()) knoepfe.push(`<button class="btn secondary small" type="button" data-act="berichtigen"${berGrund ? knopfAus("pr-ber-grund", berGrund) : ""}>Berichtigen</button>`);
       // Eine Aussonderung trägt ihr Ergebnis schon im Titel – die Marke steht nur unter „Ergebnis“ (B13; vorher
       // „Aussonderung M-… aussondern (ausgesondert)“ und dieselbe Marke darunter noch einmal).
-      return `${pr.artikel.demo ? `<p class="mat-demo-banner">${DEMO_ARTIKEL}</p>` : ""}
-        <div class="mat-pfad">${pfadHtml([...a.pfad.map(pfadGlied), `<a href="/materialablage/artikel/${a.id}">${esc(a.inventory_no)}</a>`])}</div>
+      // Der Pfad vor dem DEMO-Streifen: So steht er auch bei DEMO-Artikeln neben „☰“ (Phase 6, F18; pfadOben).
+      return `<div class="mat-pfad">${pfadHtml([...a.pfad.map(pfadGlied), `<a href="/materialablage/artikel/${a.id}">${esc(a.inventory_no)}</a>`])}</div>
+        ${pr.artikel.demo ? `<p class="mat-demo-banner">${DEMO_ARTIKEL}</p>` : ""}
         <div class="page-head"><h1>${esc(PRUEFART[pr.art] || pr.art)} <span class="mat-h1-zusatz mat-inv">${esc(a.inventory_no)}</span> ${pr.entwurf ? '<span class="badge">Entwurf</span>' : pr.art === "aussonderung" ? "" : ergebnisMarke(pr.ergebnis)}${anleitungKopf("pruefung")}</h1>
           ${knoepfe.length ? `<div class="mat-kopfaktion">${berGrund ? grundSatz("pr-ber-grund", berGrund) : ""}<div class="btn-row">${knoepfe.join("")}</div></div>` : ""}</div>
         ${berichtigungHinweis()}
-        <p class="mat-produktzeile"><strong>${nameHtml(pr.produkt)}</strong>${zusatzHtml(pr.produkt)}${artNrHtml(pr.produkt.article_no)} · ${nummerHtml("Seriennummer", a.serial_no, nrHtml(a.serial_no))} ${statusMarke(a.status)}</p>
+        <p class="mat-produktzeile"><strong>${nameHtml(pr.produkt)}</strong>${zusatzHtml(pr.produkt)}${artNrHtml(pr.produkt.article_no)} ${nummerHtml("Seriennummer", a.serial_no, nrHtml(a.serial_no), true)} ${statusMarke(a.status)}</p>
         ${angabenHtml()}`;
     }
 
@@ -7912,6 +7981,7 @@
       return `<div class="mat-abschluss" id="pr-abschluss" role="region" aria-label="Ergebnis und Abschluss">
         <div class="mat-abschluss-kopf"><div class="mat-abschluss-hinweis" id="pr-hinweis" aria-live="polite" data-act="hinweis-ganz"></div>
           <span class="mat-abschluss-stand" id="pr-stand-kurz"></span>
+          <span class="mat-abschluss-gespeichert" id="pr-stand-leiste" role="status" aria-live="polite"></span>
           <button type="button" class="btn secondary small mat-abschluss-auf" data-act="zum-abschluss">Zum Abschluss</button></div>
         <div class="mat-ergebnis" role="radiogroup" aria-label="Ergebnis" aria-describedby="pr-hinweis">
           ${WAEHLBAR.map((e, i) => `<button type="button" role="radio" data-act="ergebnis" data-e="${e}" class="e-${e}" aria-checked="false" tabindex="${i ? -1 : 0}">${ERGEBNIS_TRENNBAR[e]}</button>`).join("")}</div>
@@ -7937,7 +8007,13 @@
       // Ohne Ergebnis bleibt „Festschreiben“ fokussierbar; der Grund steht in der Hinweiszeile darüber (B1). Was ein
       // Ergebnis bewirkt (sperrt, Grund Pflicht, Freiprüfung, Unterschrift), sagt der Dialog „Prüfung festschreiben“ –
       // die Zeile hier nennt nur, was noch fehlt (B2: die Leiste bleibt am Telefon niedrig).
-      knopfGrund($("#pr-ok", box), h.nutzungFehlt ? "Wähle die Nutzung seit der letzten Prüfung." : ergebnis ? "" : "Wähle ein Ergebnis.");
+      /* Auch mit Ergebnis ausgegraut, solange ein Pflichtpunkt ohne Befund oder ein Mangel ohne Foto oder Bemerkung ist
+         (Phase 6, F33) – vorher voll rot, obwohl darüber „1 Mangel ohne Foto“ stand. Ein Klick läuft dann trotzdem
+         (data-trotzdem): Die Aktion nennt die Punkte, rollt zum ersten und setzt den Fokus auf das, was fehlt. */
+      const fehlt = h.offen.length || h.ohneFoto.length || h.ohneNotiz.length;
+      knopfGrund($("#pr-ok", box), h.nutzungFehlt ? "Wähle die Nutzung seit der letzten Prüfung." : !ergebnis ? "Wähle ein Ergebnis."
+        : fehlt ? "Es fehlt noch etwas an den Prüfpunkten." : "");
+      $("#pr-ok", box).toggleAttribute("data-trotzdem", Boolean(ergebnis && !h.nutzungFehlt && fehlt));
       // Ein Tipp auf das ausgegraute „Festschreiben“ führt zum fehlenden Schritt: erst zur Nutzung, dann zum Ergebnis.
       $("#pr-ok", box).dataset.sprung = h.nutzungFehlt ? "#pr-nutzung" : ".mat-ergebnis button:not(:disabled)";
       const teile = [];
@@ -7962,6 +8038,12 @@
         n.verbraucht !== null && n.verbraucht !== undefined ? `danach ${esc(prozentText(n.verbraucht))} verbraucht` : "",
         n.ende ? `voraussichtlich ablegereif am ${esc(fmtTag(n.ende))}${grenze ? ` (maßgeblich: ${grenze})` : ""}` : ""].filter(Boolean).join(" · ");
     }
+    /* Alternativtext eines Fotos am Prüfpunkt (Neubewertung 07.12.2026, B-N1 – vorher „Foto“ an jedem Bild): wozu es gehört –
+       „Foto zum Mangel: …“ bzw. „Foto zum Prüfpunkt: …“ mit dem Text des Punkts, gekürzt auf 120 Zeichen. */
+    const fotoAlt = (x) => {
+      const text = String(x.text || "").replace(/\s+/g, " ").trim();
+      return `Foto zum ${x.befund === "mangel" ? "Mangel" : "Prüfpunkt"}: ${text.length > 120 ? `${text.slice(0, 119)}…` : text}`;
+    };
     function leseHtml() {
       const zeilen = pr.punkte.map((x) => `<tr class="${x.befund === "mangel" ? "mat-mangelzeile" : ""}">
           <td data-l="Prüfpunkt" class="mat-k-ohne">${x.gruppe || x.untergruppe ? `<span class="muted small">${esc([x.gruppe, x.untergruppe].filter(Boolean).join(" › "))}</span><br>` : ""}<span class="mat-mehrzeilig">${esc(x.text)}</span></td>
@@ -7971,7 +8053,7 @@
             : istBestandteil(x) && x.art === "yesno" && x.wert ? esc(x.wert === "ja" ? "vorhanden" : "fehlt")
             : x.wert ? esc(x.wert) : '<span class="muted">–</span>'}${x.art === "yesno" && x.soll && !istBestandteil(x) ? ` <span class="muted small mat-soll">(Soll ${esc(x.soll)})</span>` : ""}${nummernLesen(x)}</td>
           <td data-l="Bemerkung">${x.notiz ? `<span class="mat-text">${esc(x.notiz)}</span>` : ""}</td>
-          <td data-l="Foto">${x.foto ? bildLink(x.foto.web, x.foto.original, `${x.text}${x.notiz ? ` – ${x.notiz}` : ""}`, "befunde", `<img class="mat-mini" src="${esc(x.foto.vorschau)}" alt="Foto" width="40" height="40">`) : ""}</td></tr>`).join("");
+          <td data-l="Foto">${x.foto ? bildLink(x.foto.web, x.foto.original, `${x.text}${x.notiz ? ` – ${x.notiz}` : ""}`, "befunde", `<img class="mat-mini" src="${esc(x.foto.vorschau)}" alt="${esc(fotoAlt(x))}" width="40" height="40">`) : ""}</td></tr>`).join("");
       // Die Marke steht direkt unter der Überschrift „Ergebnis“ – nicht noch einmal als Zeile „Ergebnis“ (Reste, 4).
       const ergebnisBox = pr.entwurf ? `<p class="notice">Diese Prüfung ist noch offen – in Prüfung bei ${person(pr.pruefer)} seit ${esc(fmtZeit(pr.begonnen_am))}. Was hier steht, ist der aktuelle Stand des Entwurfs.</p>`
         : `<div class="mat-spalten"><section class="section"><h2>Ergebnis</h2><p class="mat-ergebnis-zeile">${ergebnisMarke(pr.ergebnis)}</p><dl class="mat-daten">
@@ -8609,6 +8691,20 @@
     let filter = null;               // null: noch nicht gewählt – beim ersten Laden „offen“ (neu)
     let suche = "";
     let d = null;
+    /* Angaben zum Durchgang (Phase 6, F5): Ordner, „eröffnet … von …“ und der Fortschritt stehen im schmalen Inhalt (bis
+       600 px) zugeklappt in einer Zeile – zugeklappt mit „n von m fertig“, bis 340 px nur „Durchgang“ davor, damit beides
+       in eine Zeile passt –, breiter offen und ohne die Zeile; Muster und
+       Regeln wie „Angaben zur Prüfung“ (material.css, .mat-pr-angaben). Wer sie aufklappt, behält sie offen. */
+    let angabenAuf = null;
+    const schmal = () => inhalt.getBoundingClientRect().width <= 600;
+    const angabenOffen = () => !schmal() || angabenAuf === true;
+    inhalt.addEventListener("toggle", (e) => {
+      if (e.target.matches && e.target.matches("details.mat-dg-angaben") && schmal()) angabenAuf = e.target.open;
+    }, true);
+    window.addEventListener("resize", () => {
+      const k = $("details.mat-dg-angaben", inhalt);
+      if (k && k.open !== angabenOffen()) k.open = angabenOffen();
+    });
     let sort = { feld: null, richtung: "auf" };
     // Der Durchgang kommt als Ganzes – hier sortiert der Browser selbst.
     const ZUSTAND_REIHE = { in_pruefung: 0, offen: 1, nicht_geprueft: 1, ausgenommen: 2, erledigt: 3 };
@@ -8673,7 +8769,11 @@
         if (sichtbar && d.offen && ad.pruefen && a.lock_state !== "ausgesondert") {
           knopf = `<a class="btn secondary small mat-dg-pruefen" href="/materialablage/artikel/${a.id}/pruefung/neu?durchgang=${d.id}">Prüfen</a>`;
         }
-        if (sichtbar && darf) knopf += `<button type="button" class="lnk mat-dg-ausnehmen" data-act="ausnehmen" data-id="${a.id}" data-nr="${esc(a.inventory_no)}">Ausnehmen</button>`;
+        /* Steht „Ausnehmen“ allein (wer verwaltet, aber nicht prüft), ist es ein grauer Knopf (Phase 6, F26): Als roter
+           Textknopf in jeder Zeile neben der roten Marke „überfällig“ waren 28 von 33 Elementen der Liste rot. Neben
+           „Prüfen“ bleibt es der Textknopf aus Phase 5d (F33) – zwei gleich große Knöpfe luden zum Vertippen ein. */
+        if (sichtbar && darf) knopf += knopf ? `<button type="button" class="lnk mat-dg-ausnehmen" data-act="ausnehmen" data-id="${a.id}" data-nr="${esc(a.inventory_no)}">Ausnehmen</button>`
+          : `<button type="button" class="btn secondary small" data-act="ausnehmen" data-id="${a.id}" data-nr="${esc(a.inventory_no)}">Ausnehmen</button>`;
       }
       const nummer = sichtbar ? `<a class="mat-inv" href="/materialablage/artikel/${a.id}"><strong>${esc(a.inventory_no)}</strong></a>`
         : `<strong class="mat-inv">${esc(a.inventory_no)}</strong><div class="small muted">nicht in deinem Bereich</div>`;
@@ -8717,9 +8817,25 @@
       box.innerHTML = liste.length ? `${kartenKopf(mitStand || s.feld === "stand" ? DURCHGANG_SORT : DURCHGANG_SORT.filter(([, f]) => f !== "stand"), s, false, "", "Stand und Ablage")}<table class="list mat-tabelle mat-karten mat-runde"><thead><tr>${sortKopf("Inventar-Nr.", "inventar", s)}${sortKopf("Hersteller", "hersteller", s, { klasse: "mat-schmal-weg" })}${sortKopf("Produkt", "produkt", s, { vor: kopfZusatz("Hersteller", "schmal"), nach: kopfZusatz("Ablage", "eng") })}${sortKopf("Ablage", "ablage", s, { klasse: "mat-eng-weg" })}${mitStand ? sortKopf("Stand", "stand", s) : ""}${sortKopf("Status", "status", s)}<th scope="col"><span class="nur-vorlesen">Aktionen</span></th></tr></thead><tbody>${liste.map((a) => zeile(a, mitStand)).join("")}</tbody></table>`
         : leer(woerter.length && !gefunden.length ? `Kein Artikel in diesem Prüfdurchgang passt zu „${esc(suche.trim())}“.` : "Keine Artikel in dieser Auswahl.");
     }
+    /* Filter als Wischzeile (Phase 6, F5): Im schmalen Inhalt stehen die Filter in EINER Zeile, die seitlich rollt
+       (material.css) – vorher zwei Reihen, mit denen der erste Artikel am Telefon erst am unteren Bildrand begann. Der
+       gewählte wird ins Bild gerollt (zeigen), der ausgeblendete Rand sagt, dass noch einer kommt – wie bei den Reitern. */
+    function filterRollen(zeigen) {
+      const zeile = $(".c-tabs.mat-dg-filter", inhalt);
+      if (!zeile) return;
+      const an = zeigen && $("button.sel", zeile);
+      if (an && zeile.scrollWidth > zeile.clientWidth) {
+        const r = an.getBoundingClientRect(), k = zeile.getBoundingClientRect();
+        if (r.left < k.left + 28 || r.right > k.right - 28) zeile.scrollLeft += r.left - k.left - (k.width - r.width) / 2;
+      }
+      zeile.classList.toggle("rollt-links", zeile.scrollLeft > 2);
+      zeile.classList.toggle("rollt-rechts", zeile.scrollWidth - zeile.clientWidth - zeile.scrollLeft > 2);
+    }
+    window.addEventListener("resize", () => filterRollen(false));
     function filterSetzen(f) {
       filter = f;
       $$(".mat-dg-filter button", inhalt).forEach((b) => { const an = b.dataset.f === f; b.classList.toggle("sel", an); b.setAttribute("aria-pressed", String(an)); });
+      filterRollen(true);
       listeZeichnen();
     }
     function sucheSetzen(text) {
@@ -8879,9 +8995,11 @@
           ${beenden && d.abschliessbar ? `<div class="mat-kopfaktion">${beenden}</div>` : ""}
             ${!d.offen && (d.set_protokolle || []).length ? `<div class="btn-row"><a class="btn secondary" href="/materialablage/durchgang/${d.id}/protokolle.zip" data-frisch>Alle Protokolle (ZIP)</a></div>` : ""}</div>
         ${weiterHinweis()}
-        <p>Ordner <a href="/materialablage/ordner/${d.folder_id}">${esc(d.ordner)}</a> · eröffnet ${esc(fmtTag(d.eroeffnet_am))} von ${person(d.eroeffnet_von || "–")}
-          ${d.offen ? "" : ` · ${d.abgebrochen ? "abgebrochen" : "abgeschlossen"} ${esc(fmtTag(d.geschlossen_am))} von ${person(d.geschlossen_von || "–")}`}
-          <span class="mat-dg-fortschritt">${fortschritt(z, true)}</span></p>
+        <details class="mat-pr-angaben mat-dg-angaben"${angabenOffen() ? " open" : ""}><summary><span class="mat-pr-angaben-titel"><span class="mat-dg-angaben-lang">Angaben zum </span>Durchgang</span>
+            <span class="mat-pr-angaben-kurz">${z.erledigt + z.ausgenommen} von ${z.gesamt} fertig</span></summary>
+          <p>Ordner <a href="/materialablage/ordner/${d.folder_id}">${esc(d.ordner)}</a> · eröffnet ${esc(fmtTag(d.eroeffnet_am))} von ${person(d.eroeffnet_von || "–")}
+            ${d.offen ? "" : ` · ${d.abgebrochen ? "abgebrochen" : "abgeschlossen"} ${esc(fmtTag(d.geschlossen_am))} von ${person(d.geschlossen_von || "–")}`}
+            <span class="mat-dg-fortschritt">${fortschritt(z, true)}</span></p></details>
         ${d.protokoll ? `<section class="section mat-protokoll"><div class="abschnittskopf"><h2>Sammelprotokoll</h2>
           ${d.offen ? "" : `<a class="btn secondary small" href="${esc(d.protokoll.url)}" target="_blank" rel="noopener" title="Sammelprotokoll ${esc(d.protokoll.id)} öffnen">Protokoll (PDF)</a>`}</div>
           <p class="mat-protokoll-zeile"><strong class="mat-hash">${esc(d.protokoll.id)}</strong> · festgeschrieben ${esc(fmtZeit(d.protokoll.festgeschrieben))}
@@ -8913,6 +9031,8 @@
       });
       const qr = $("#dg-qr", inhalt);
       if (qr) qr.addEventListener("change", () => { const f = qr.files[0]; qr.value = ""; if (f) qrLesen(f); });
+      $(".c-tabs.mat-dg-filter", inhalt).addEventListener("scroll", () => filterRollen(false), { passive: true });
+      filterRollen(true);
       listeZeichnen();
     }
     // Vorgabe beim Öffnen (W3): „offen“, solange es Offenes gibt – das ist die Arbeit des Durchgangs; sonst alle.
