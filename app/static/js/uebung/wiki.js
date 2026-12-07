@@ -521,6 +521,11 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
   /* Das Menü der Seite heißt, wie es dasteht: „Mehr“, wo die Kopfzeile Platz für Wörter hat, sonst „⋯“ (Plan Phase 5d,
      F18; wiki.js kopfInhalt). Die Texte unten lesen es mit einem Getter erst, wenn der Schritt gezeigt wird. */
   const mehrWort = () => (sichtbar($("#pg-more .kopf-wort")) ? "Mehr" : "⋯");
+  /* Am Telefon (bis 640 px) steht über einem Artikel keine Artikel-Leiste (Neubewertung vom 07.12.2026, F24; app.css):
+     „Bearbeiten“ und „Kommentieren“ stehen dort im Menü „⋯“ der Suchzeile, zusammen mit den Einträgen von „Mehr“.
+     MEHR trifft den Knopf, der gerade zu sehen ist. */
+  const ohneLeiste = () => passt("(max-width: 640px)");
+  const MEHR = "#pg-more, #wiki-mehr";
   const EDITOR = ".toastui-editor-ww-container .ProseMirror";
   const MENUE = (a) => `.menue-schwebend button[data-a="${a}"]`;
   const INHALT_KNOPF = "#wiki-inhalt-knopf, .lese-inhalt-knopf";
@@ -533,8 +538,8 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
   const baumAuf = (text) => ({ wenn: schublade, ziel: "#wiki-menu", text, warten: { klick: "#wiki-menu" } });
   const teilenSchritte = (titel) => [
     { wenn: teilenAlsKnopf, ziel: aufSeiteZiel(titel, "#pg-share"), text: "Tippe auf „Teilen“.", warten: { klick: "#pg-share" } },
-    { wenn: () => !teilenAlsKnopf(), ziel: aufSeiteZiel(titel, "#pg-more"), get text() { return `„Teilen“ steckt hier im Menü „${mehrWort()}“. Tippe darauf.`; },
-      warten: { klick: "#pg-more" } },
+    { wenn: () => !teilenAlsKnopf(), ziel: aufSeiteZiel(titel, MEHR), get text() { return `„Teilen“ steckt hier im Menü „${mehrWort()}“. Tippe darauf.`; },
+      warten: { klick: MEHR } },
     { wenn: () => !teilenAlsKnopf(), ziel: MENUE("share"), text: "Tippe auf „Teilen“.", warten: { klick: MENUE("share") } },
   ];
 
@@ -567,9 +572,14 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
         text: "Das ist die gefundene Seite. Am Telefon steht die Suche oben über jeder Seite." },
     ] },
     { titel: "Kommentieren", start: "/stroemipedia/uebung-seite-lesen", schritte: [
-      { ziel: aufSeiteZiel("Übung: Seite lesen", "#pg-comment"),
+      { wenn: () => !ohneLeiste(), ziel: aufSeiteZiel("Übung: Seite lesen", "#pg-comment"),
         text: "Mit diesem Knopf kommentierst du die ganze Seite. Für eine bestimmte Stelle markierst du vorher Text im Artikel.",
         warten: { klick: "#pg-comment" } },
+      { wenn: ohneLeiste, ziel: aufSeiteZiel("Übung: Seite lesen", "#wiki-mehr"),
+        get text() { return `„Kommentieren“ steckt hier im Menü „${mehrWort()}“. Tippe darauf.`; }, warten: { klick: "#wiki-mehr" } },
+      { wenn: ohneLeiste, ziel: MENUE("comment"),
+        text: "Damit kommentierst du die ganze Seite. Für eine bestimmte Stelle markierst du vorher Text im Artikel. Tippe auf „Kommentieren“.",
+        warten: { klick: MENUE("comment") } },
       { ziel: "#c-text", text: "Schreib einen Kommentar – Fragen und Hinweise an die Autoren gehören hierher.",
         warten: { wert: ["#c-text", /\S{3}/] }, probe: { tippen: ["#c-text", "Übung: ein Platzhalter-Kommentar"] } },
       { ziel: "#c-save", text: "Speichere den Kommentar.", warten: { anfrage: "POST /api/wiki/pages/910000002/comments" },
@@ -581,8 +591,12 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
         text: "Dein Kommentar steht jetzt unten bei den Kommentaren der Seite. In der Übung wurde nichts gespeichert." },
     ] },
     { titel: "Bearbeiten", start: "/stroemipedia/uebung-seite-lesen", schritte: [
-      { ziel: aufSeiteZiel("Übung: Seite lesen", "#pg-edit"),
+      { wenn: () => !ohneLeiste(), ziel: aufSeiteZiel("Übung: Seite lesen", "#pg-edit"),
         text: "Seiten, die für dich freigegeben sind, kannst du bearbeiten. Tippe auf „Bearbeiten“.", warten: { klick: "#pg-edit" } },
+      { wenn: ohneLeiste, ziel: aufSeiteZiel("Übung: Seite lesen", "#wiki-mehr"),
+        get text() { return `Seiten, die für dich freigegeben sind, kannst du bearbeiten. „Bearbeiten“ steckt hier im Menü „${mehrWort()}“. Tippe darauf.`; },
+        warten: { klick: "#wiki-mehr" } },
+      { wenn: ohneLeiste, ziel: MENUE("edit"), text: "Tippe auf „Bearbeiten“.", warten: { klick: MENUE("edit") } },
       { ziel: EDITOR, text: "Schreib einen Satz dazu.",
         warten: { wert: [EDITOR, /\S/] }, probe: { tippen: [EDITOR, "Übung: ein Satz. "] } },
       { ziel: "#ed-status", text: "Gespeichert wird von selbst – dieses Feld zeigt, ob alles gespeichert ist.",
@@ -624,8 +638,8 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
         text: "Übungsperson A darf die Seite jetzt bearbeiten. Zurücknehmen geht ebenso über „Teilen“." },
     ] },
     { titel: "Verlauf", start: "/stroemipedia/uebung-zweite-seite", schritte: [
-      { ziel: aufSeiteZiel("Übung: Zweite Seite", "#pg-more"), get text() { return `Im Menü „${mehrWort()}“ steht der Verlauf der Seite. Tippe darauf.`; },
-        warten: { klick: "#pg-more" } },
+      { ziel: aufSeiteZiel("Übung: Zweite Seite", MEHR), get text() { return `Im Menü „${mehrWort()}“ steht der Verlauf der Seite. Tippe darauf.`; },
+        warten: { klick: MEHR } },
       { ziel: MENUE("history"), text: "Tippe auf „Verlauf“.", warten: { klick: MENUE("history") } },
       { ziel: ".rev-list [data-restore]", text: "Jede gespeicherte Fassung bleibt im Verlauf. Hol die ältere Fassung zurück.",
         warten: { klick: ".rev-list [data-restore]" }, probe: { klick: ".rev-list [data-restore]" } },

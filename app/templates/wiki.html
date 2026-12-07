@@ -19,11 +19,15 @@
        Seitenbaum, „Seiten“ nur zum Vorlesen) neben dem Feld „Artikel suchen“; die Treffer liegen als Liste darunter über
        dem Text. Ab 1024 px und im Editor steht sie nicht (app.css); gesucht wird wie über dem Baum (wiki.js
        sucheVerdrahten). Seit Dezember 2026 (Plan Phase 4, F13/F14) rechts „Inhalt“ – das Inhaltsverzeichnis als
-       Schublade, nur mit Überschriften (markdown.js inhaltEinrichten) –, und die Zeile rollt beim Runterrollen weg. #}
+       Schublade, nur mit Überschriften (markdown.js inhaltEinrichten) –, und die Zeile rollt beim Runterrollen weg.
+       Am Telefon (bis 640 px) steht in der Leseansicht eines Artikels ganz rechts „⋯“: das Menü „Mehr“ der Seite samt
+       „Bearbeiten“ und „Kommentieren“ – die Artikel-Leiste entfällt dort (Neubewertung vom 07.12.2026, F24; app.css,
+       wiki.js pageMenu). #}
     <div class="wiki-suchzeile" id="wiki-suchzeile" role="search">
       <button class="btn secondary small wiki-menu-btn" type="button" aria-controls="wiki-side" aria-expanded="false" id="wiki-menu"><span aria-hidden="true">☰</span><span class="nur-vorlesen">Seiten</span></button>
       <input type="search" id="zeilen-suche" placeholder="Artikel suchen" aria-label="Artikel suchen" autocomplete="off" enterkeyhint="search" aria-controls="zeilen-treffer">
       <button class="btn secondary small wiki-inhalt-knopf hidden" type="button" aria-controls="wiki-inhalt" aria-expanded="false" id="wiki-inhalt-knopf">Inhalt</button>
+      <button class="btn secondary small wiki-mehr-knopf" type="button" id="wiki-mehr" aria-haspopup="menu" title="Weitere Aktionen" aria-label="Mehr: weitere Aktionen"><span aria-hidden="true">⋯</span></button>
       <ul class="search-results zeilen-treffer hidden" id="zeilen-treffer" aria-label="Gefundene Artikel"></ul>
     </div>
     <div id="wiki-content"></div>

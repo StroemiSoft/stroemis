@@ -333,23 +333,24 @@ def f7_menue(u, p):
     finally:
         s.schliessen()
     # Telefon: „Teilen“ weicht ins Menü aus und bildet mit dem, was sonst in der Leiste steht, die erste Gruppe; das Menü
-    # bleibt im Bild, jeder Eintrag 44 px hoch.
+    # bleibt im Bild, jeder Eintrag 44 px hoch. Seit F24 (tests/test_plan_p6_kopf.py) steht die Artikel-Leiste am Telefon
+    # nicht mehr: Das Menü hängt an „⋯“ in der Suchzeile und beginnt mit „Bearbeiten“ und „Kommentieren“.
     s = u.seite("wikiverwaltung", 390, 844, True)
     try:
         s.oeffnen(f"/stroemipedia/{slug}", warten=0.3)
         angebot_weg(s)
-        assert da(s, "document.querySelector('#pg-more') && document.querySelector('#pg-more').offsetWidth", 15)
-        m = menue_auf(s, "#pg-more")
-        assert m["reihe"][:3] == ["share", "---", "history"] and m["reihe"][-2:] == ["---", "del"], m
+        assert da(s, "document.querySelector('#wiki-mehr') && document.querySelector('#wiki-mehr').offsetWidth", 15)
+        m = menue_auf(s, "#wiki-mehr")
+        assert m["reihe"][:5] == ["edit", "comment", "share", "---", "history"] and m["reihe"][-2:] == ["---", "del"], m
         gruppen_ok(m, "Verwaltung 390")
         assert s.js("Math.min(...[...document.querySelectorAll('.menue-schwebend button')].map((b) => b.getBoundingClientRect().height))") >= 44
-        # Am kleinen Telefon (360 × 780) passen alle zwölf Einträge samt Strichen unter den Knopf – das Menü rollt nicht in sich.
+        # Am kleinen Telefon (360 × 780) passen alle 14 Einträge samt Strichen unter den Knopf – das Menü rollt nicht in sich.
         menue_zu(s)
         s.b.rufen("Emulation.setDeviceMetricsOverride", width=360, height=780, deviceScaleFactor=1, mobile=True)
-        assert da(s, "innerWidth === 360 && document.querySelector('#pg-more').offsetWidth", 5)
-        m = menue_auf(s, "#pg-more")
+        assert da(s, "innerWidth === 360 && document.querySelector('#wiki-mehr').offsetWidth", 5)
+        m = menue_auf(s, "#wiki-mehr")
         gruppen_ok(m, "Verwaltung 360")
-        assert len([a for a in m["reihe"] if a != "---"]) == 12, m
+        assert len([a for a in m["reihe"] if a != "---"]) == 14, m
         assert s.js("(() => { const m = document.querySelector('.menue-schwebend'); return m.scrollHeight <= m.clientHeight; })()"), "rollt in sich"
         # Ein Tipp auf die Mitte von „In den Papierkorb“ trifft den Eintrag – die Rückfrage folgt, nichts wird gelöscht.
         assert tipp(s, ".menue-schwebend [data-a=\"del\"]") is None

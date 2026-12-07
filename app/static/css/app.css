@@ -1384,6 +1384,35 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
   /* Der Pfad schrumpfte auf dem Telefon auf „Lang…“ – der Titel steht ohnehin direkt darunter. */
   .wiki-head:has(.btn-row) .krumen { display: none; }
 }
+/* Artikelkopf am Telefon (Neubewertung vom 07.12.2026, F24): Mit Stufe standen vor dem Titel zwei Leisten – die
+   Suchzeile und die Artikel-Leiste „Bearbeiten / Lesen / Kommentieren / ⋯“, zusammen sieben Bedienelemente, der Titel
+   begann bei 206 px. Bis 640 px – dort trägt die Artikel-Leiste keinen Pfad mehr (oben), nur noch Knöpfe – entfällt sie
+   in der Leseansicht eines Artikels; ihre Funktionen stehen im Menü „⋯“ rechts in der Suchzeile (wiki.html #wiki-mehr,
+   wiki.js pageMenu: „Bearbeiten“, „Kommentieren“, dann die Einträge von „Mehr“). Gemeint ist die Leiste eines Artikels
+   (sie trägt #pg-more) – Übersicht, Trefferseite und „Seite nicht gefunden“ behalten ihre Überschrift, der Editor seine
+   Leiste; ab 641 px (Tablet hochkant, Telefon quer) bleibt alles, wie es war. Schreibt gerade jemand anderes, ist „⋯“
+   gelb wie die Marke „… bearbeitet“ (wiki.js mehrMarke), der Name steht im Menü. Sprungziele liegen nur noch unter
+   Kopfleiste und Suchzeile. */
+.wiki-mehr-knopf { display: none; }
+@media (max-width: 640px) {
+  body:not(.editing) .wiki-shell:has(#wiki-content > .wiki-head #pg-more) .wiki-suchzeile > .wiki-mehr-knopf {
+    display: inline-flex; flex: none; justify-content: center; align-items: center;
+  }
+  body:not(.editing) #wiki-content > .wiki-head:has(#pg-more) { display: none; }
+  body:not(.editing) .wiki-shell:has(#wiki-content > .wiki-head #pg-more) .wiki-content :is(h1, h2, h3, h4, h5, h6, [id]) {
+    scroll-margin-top: calc(var(--topbar) + var(--wiki-suchzeile, 0px) + 8px);
+  }
+}
+.wiki-mehr-knopf.schreibt, .wiki-mehr-knopf.schreibt:active { background: var(--gelb); border-color: var(--anthrazit); color: var(--anthrazit); }
+@media (hover: hover) and (pointer: fine) {
+  .wiki-mehr-knopf.schreibt:hover { background: var(--gelb); border-color: var(--anthrazit); color: var(--anthrazit); }
+}
+/* Im Menü: der Name wie die Marke der Leiste – im Eintrag „Bearbeiten“ bzw., wer nicht bearbeiten darf, als Zeile davor. */
+.menue-schwebend .praesenz { display: block; width: fit-content; max-width: 100%; margin: 4px 0 0; overflow: hidden; text-overflow: ellipsis;
+  color: var(--anthrazit); font-size: var(--fs-marke); font-weight: 600; }
+.menue-schwebend > .menue-notiz { padding: 6px 14px 8px; }
+.menue-schwebend > .menue-notiz > .praesenz { margin: 0; }
+.menue-schwebend > button[aria-disabled="true"] { color: var(--grau); cursor: not-allowed; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
@@ -2054,6 +2083,12 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
    und „In den Papierkorb“ steht abgesetzt am Ende. 4 px: Damit passt das Menü mit allen zwölf Einträgen und vier
    Strichen am kleinen Telefon (360 × 780, Einträge 44 px) noch unter den Knopf, ohne in sich zu rollen. */
 .menue-schwebend > .menue-trenner { margin: 4px 0; }
+/* Am Telefon hängt das Menü der Seite an „⋯“ in der Suchzeile und beginnt mit „Bearbeiten“ und „Kommentieren“ (F24) –
+   bis zu 14 Einträge. Bei wenig Höhe am Finger rücken die Striche auf 2 px heran: So passt es bei 360 × 780 weiter
+   unter den Knopf, ohne in sich zu rollen. */
+@media (pointer: coarse) and (max-height: 780px) {
+  .menue-schwebend > .menue-trenner { margin: 2px 0; }
+}
 @media (pointer: coarse) {
   :is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste, .menue-schwebend, .tree-menu) > :is(a, button) { min-height: 44px; }
 }
@@ -2994,23 +3029,12 @@ dialog.us-dlg { width: min(640px, 96vw); }
 .mode-toggle button:disabled { opacity: .45; cursor: not-allowed; }
 .mode-toggle button:focus-visible { outline-offset: -3px; box-shadow: none; }
 @media (hover: hover) and (pointer: fine) { .mode-toggle button:disabled:hover { background: var(--weiss); color: var(--grau); } }
-/* Am Telefon trägt der gesperrte Knopf selbst den Hinweis: gelb „Anna“ über „bearbeitet“ statt des blassen „Bearbeiten“,
-   die Marke davor entfällt. Mit ihr passten Umschalter, 💬 und ⋯ nicht mehr in die Zeile, „⋯“ stand allein in einer
-   zweiten (Rückmeldung vom 12.11.2026). Zwei kurze Zeilen statt „✏ Anna“ (Plan Phase 5c, F10: Wort statt Emoji) – der
-   Knopf wird dadurch nicht breiter. Wer nicht bearbeiten darf, hat keinen Umschalter und behält die Marke. */
-#pg-edit .ed-schreiber { display: none; }
+/* Am Telefon (bis 640 px) steht die Artikel-Leiste über einem Artikel nicht (F24, oben bei der Suchzeile): Wer gerade
+   schreibt, zeigt dort „⋯“ in der Suchzeile (gelb), der Name steht im Menü. Vom 12.11.2026 bis dahin trug der gesperrte
+   Knopf „Bearbeiten“ selbst den Namen. Die eigene Person auf einem anderen Gerät (Plan Phase 5d, F59): Am Telefon sagt
+   es die Rückfrage hinter „Bearbeiten“ – die lange Marke bräche die Kopfzeile (des Editors) um. */
 @media (max-width: 640px) {
-  .wiki-head .btn-row:has(#pg-edit .ed-schreiber) .praesenz { display: none; }
-  /* Die eigene Person auf einem anderen Gerät (Plan Phase 5d, F59): Am Telefon sagt es die Rückfrage hinter „Bearbeiten“ –
-     die lange Marke bräche die Kopfzeile um. */
   .wiki-head .praesenz.eigen { display: none; }
-  #pg-edit:has(.ed-schreiber) .ed-wort { display: none; }
-  #pg-edit .ed-schreiber { display: flex; flex-direction: column; align-items: center; max-width: 9em; line-height: 1.1; }
-  #pg-edit .ed-schreiber > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #pg-edit .ed-schreiber-wort { font-size: var(--fs-marke); font-weight: 400; }
-  .wiki-head .mode-toggle #pg-edit:has(.ed-schreiber) { padding-top: 3px; padding-bottom: 3px; }   /* zwei Zeilen in 44 px */
-  .mode-toggle #pg-edit:disabled:has(.ed-schreiber) { opacity: 1; background: var(--gelb); color: var(--anthrazit); font-weight: 600; }
-  .mode-toggle #pg-edit:has(.ed-schreiber)::after { content: none; }
 }
 .wiki-editor .toastui-editor-defaultUI { border: 0; }
 .wiki-editor .toastui-editor-ww-container { background: transparent; }
@@ -3210,6 +3234,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
   .wiki-head .mode-toggle button { min-height: 44px; min-width: 44px; padding: 9px 12px; }
   .wiki-side .btn-row .btn.small, .wiki-menu-btn { min-height: 44px; min-width: 44px; padding: 9px 12px; }
   .wiki-inhalt-knopf { min-height: 44px; min-width: 44px; padding: 9px 12px; }   /* „Inhalt“ in der Suchzeile (F13) */
+  .wiki-mehr-knopf { min-height: 44px; min-width: 44px; padding: 9px 12px; }     /* „⋯“ in der Suchzeile (F24) */
   .tree .row-add, .tree .row-menu { width: 44px; height: 36px; margin-left: 0; }
   .tree .row { min-height: 36px; }
   /* Der Kopfknopf ☰ schrumpfte in der Kopfzeile (flex-wrap: nowrap) auf 15 px – nicht mehr; passen die Knöpfe mit

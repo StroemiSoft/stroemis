@@ -71,6 +71,15 @@
   const fab = $("#comment-fab");
   const searchInput = $("#wiki-search");
   const searchResults = $("#search-results");
+  /* Artikelkopf am Telefon (Neubewertung vom 07.12.2026, F24): Bis 640 px steht in der Leseansicht eines Artikels keine
+     Artikel-Leiste mehr – dort hat sie ohnehin keinen Pfad, nur Knöpfe, und stand als zweite Leiste vor dem Titel. Ihre
+     Funktionen stehen im Menü „⋯“ der Suchzeile (wiki.html, #wiki-mehr): „Bearbeiten“ und „Kommentieren“ zuerst, dann
+     die Einträge von „Mehr“ (pageMenu). Welche der beiden Stellen zu sehen ist, entscheidet app.css; die Leiste bleibt
+     im Dokument (Knopfstand, Marke „… bearbeitet“). */
+  const zeilenMehr = $("#wiki-mehr");
+  const kopfImMenue = () => !!zeilenMehr && zeilenMehr.offsetWidth > 0;
+  // „Mehr“ der Seite, wo es gerade steht – dorthin geht der Fokus nach einem Dialog aus dem Menü.
+  const mehrKnopf = () => (kopfImMenue() ? zeilenMehr : $("#pg-more"));
 
   const state = { pages: [], byId: new Map(), current: null, comments: [], editor: null, dirty: false,
                   collapsed: new Set(), users: null, commentFilter: "open", spy: null, autosave: null,
@@ -592,7 +601,7 @@
         }
         dlg.close();
         await nachDemVerschieben(moved, items);
-        const fokus = zurueck === "seite" ? $("#pg-more") : treeEl.querySelector(`li[data-id="${moved.id}"] > .row > a`);
+        const fokus = zurueck === "seite" ? mehrKnopf() : treeEl.querySelector(`li[data-id="${moved.id}"] > .row > a`);
         if (fokus) { fokus.focus({ preventScroll: true }); fokus.scrollIntoView({ block: "nearest" }); }
       };
     });
@@ -836,18 +845,28 @@
     bearbeitenKnopfStand(schreiber);
   }
 
+  /* Am Telefon steht die Leiste nicht (F24): Dass jemand schreibt, zeigt dort „⋯“ in der Suchzeile – gelb wie die Marke
+     „… bearbeitet“, der Name steht im Menü (pageMenu) und im zugänglichen Namen des Knopfs. Die eigene Person auf einem
+     anderen Gerät bekommt wie bisher am Telefon keine Marke – die Rückfrage hinter „Bearbeiten“ sagt es. */
+  function mehrMarke(schreiber) {
+    if (!zeilenMehr) return;
+    const wer = schreiber && !schreiber.eigen ? schreiber.name : "";
+    zeilenMehr.classList.toggle("schreibt", !!wer);
+    zeilenMehr.title = wer ? `Weitere Aktionen – ${wer} bearbeitet diese Seite gerade` : "Weitere Aktionen";
+    zeilenMehr.setAttribute("aria-label", wer ? `Mehr: weitere Aktionen – ${wer} bearbeitet gerade` : "Mehr: weitere Aktionen");
+  }
+
   /* Solange jemand anders schreibt, ist der Knopf gar nicht erst zu drücken. Vorher stand dahinter
      ein Dialog mit „Nur lesen“ und „Trotzdem übernehmen“ – der bot eine Wahl an, die es nicht
      geben darf: Der Editor speichert von allein, der Übernommene verliert seine Arbeit
      unbemerkt. Bleibt als einzige Antwort „warten“, und die sagt der Knopf selbst. */
   function bearbeitenKnopfStand(schreiber) {
+    mehrMarke(schreiber);
     const ed = $("#pg-edit");
     if (!ed) return;
     /* Ist es die eigene Person auf einem anderen Gerät (F59), bleibt der Knopf frei: Er fragt, ob es hier weitergehen
        soll, und übernimmt dann (uebernehmen). Während der Übernahme ist er gesperrt. */
     if (schreiber && schreiber.eigen) {
-      const wer = ed.querySelector(".ed-schreiber");
-      if (wer) wer.remove();
       ed.disabled = !!state.uebernahme;
       ed.title = "Du bearbeitest diese Seite auf einem anderen Gerät oder in einem anderen Fenster – hier weitermachen?";
       ed.setAttribute("aria-label", "Bearbeiten – du bearbeitest auf einem anderen Gerät");
@@ -858,24 +877,9 @@
       ? `${schreiber.name} bearbeitet diese Seite gerade. Sobald die Seite frei ist, lässt sich `
         + "hier wieder bearbeiten."
       : "";
-    /* Am Telefon steht der Schreiber im Knopf selbst (gelb, „Anna“ über „bearbeitet“) statt in der Marke davor – mit ihr
-       brach „⋯“ in eine zweite Zeile (Rückmeldung vom 12.11.2026). Das Wort statt „✏“ (Plan Phase 5c, F10: keine Emoji in
-       Knöpfen) steht in einer zweiten Zeile, damit der Knopf nicht breiter wird. Den ganzen Satz liest die Vorlesehilfe am
-       Knopf. */
-    let wer = ed.querySelector(".ed-schreiber");
-    if (schreiber) {
-      if (!wer) {
-        wer = document.createElement("span");
-        wer.className = "ed-schreiber";
-        ed.appendChild(wer);
-      }
-      wer.innerHTML = `<span class="ed-schreiber-name">${esc(String(schreiber.name || "").trim().split(/\s+/)[0])}</span>`
-        + '<span class="ed-schreiber-wort">bearbeitet</span>';
-      ed.setAttribute("aria-label", `Bearbeiten – ${schreiber.name} bearbeitet gerade`);
-    } else {
-      if (wer) wer.remove();
-      ed.removeAttribute("aria-label");
-    }
+    // Den ganzen Satz liest die Vorlesehilfe am Knopf. Am Telefon steht er nicht – dort sagt es „⋯“ in der Suchzeile (mehrMarke).
+    if (schreiber) ed.setAttribute("aria-label", `Bearbeiten – ${schreiber.name} bearbeitet gerade`);
+    else ed.removeAttribute("aria-label");
   }
 
   /* Den Schreibplatz verliert nur, wessen Reiter sich lange genug nicht gemeldet hat – Rechner
@@ -1636,7 +1640,7 @@
         ${krumenPfad(crumbs, p)}
         <div class="btn-row">
           ${p.can_edit ? `<div class="mode-toggle" role="group" aria-label="Ansicht wechseln">
-            <button type="button" id="pg-edit" data-mode="bearbeiten" data-wort="Bearbeiten" aria-pressed="false"><span class="ed-wort">Bearbeiten</span></button>
+            <button type="button" id="pg-edit" data-mode="bearbeiten" data-wort="Bearbeiten" aria-pressed="false">Bearbeiten</button>
             <button type="button" class="on" data-mode="lesen" data-wort="Lesen" aria-pressed="true">Lesen</button>
           </div>` : ""}
           <button class="btn secondary small kopfknopf" id="pg-comment" title="Kommentieren – Text markieren oder allgemein zur Seite" aria-label="Kommentieren">${kopfInhalt(I.kommentar, "Kommentieren")}</button>
@@ -1742,15 +1746,26 @@
   }
 
   /* „Mehr“ (am Telefon „⋯“) im Seitenkopf: Export, Symbol (seit Plan Phase 5d, F19), Verschieben (wie im „⋯“ der Baumzeile), Duplizieren, Vorlage, Papierkorb – am Telefon auch „Teilen“, dessen Knopf
-     dort ausgeblendet ist (app.css), damit die Kopfzeile mit 44-px-Knöpfen in eine Zeile passt. */
+     dort ausgeblendet ist (app.css), damit die Kopfzeile mit 44-px-Knöpfen in eine Zeile passt.
+     Steht die Artikel-Leiste nicht (Telefon, F24 – das Menü hängt dann an „⋯“ in der Suchzeile), beginnt es mit
+     „Bearbeiten“ und „Kommentieren“. Schreibt gerade jemand anderes, ist „Bearbeiten“ wie der Knopf der Leiste nicht zu
+     benutzen (aria-disabled – der Eintrag bleibt erreichbar und nennt den Namen; ein Tipp sagt, warum); wer nicht
+     bearbeiten darf, liest den Namen in einer Zeile über den Einträgen. */
   function pageMenu(anchor, p) {
     const teilenKnopf = $("#pg-share");
     const teilenImMenue = (p.can_share || p.can_publish) && !(teilenKnopf && teilenKnopf.offsetWidth);
+    const ohneLeiste = kopfImMenue();
+    const ed = $("#pg-edit");
+    const schreiber = state.praesenz && state.praesenz.schreiber && !state.praesenz.schreiber.eigen ? state.praesenz.schreiber : null;
+    const wer = ohneLeiste && schreiber ? `<span class="praesenz">${esc(schreiber.name)} bearbeitet</span>` : "";
     const box = document.createElement("div");
     box.className = "tree-menu";
     // In Gruppen (Neubewertung vom 07.12.2026, F7 – vorher bis zu 13 gleiche Einträge untereinander): was aus der Leiste
     // hierher ausweicht · verfolgen · ausgeben · die Seite selbst · abgesetzt am Ende der Papierkorb.
     box.innerHTML = menueGruppen([`
+      ${ohneLeiste && ed ? `<button type="button" data-a="edit"${ed.disabled ? ' aria-disabled="true"' : ""}>Bearbeiten${wer}</button>` : ""}
+      ${ohneLeiste && !ed && wer ? `<div class="menue-notiz">${wer}</div>` : ""}
+      ${ohneLeiste ? '<button type="button" data-a="comment">Kommentieren</button>' : ""}
       ${teilenImMenue ? '<button type="button" data-a="share">Teilen</button>' : ""}
       ${tocMenueEintrag()}`, `
       <button type="button" data-a="history">Verlauf</button>
@@ -1771,6 +1786,14 @@
       if (!b) return;
       const a = b.dataset.a;
       close();
+      if (a === "edit") {
+        // Wie der Knopf der Leiste: gesperrt, solange jemand anderes schreibt oder die Übernahme läuft.
+        const knopf = $("#pg-edit");
+        if (!knopf) return;
+        if (knopf.disabled) { if (knopf.title) toast(knopf.title, true); return; }
+        return bearbeitenStarten(p);
+      }
+      if (a === "comment") return commentDialog("");
       if (a === "share") return shareDialog(p);
       if (a === "toc") return tocAusMenue();
       if (a === "history") return showHistory(p);
@@ -5247,8 +5270,8 @@
     /* Wer per Tastatur auf „Bearbeiten“ ging, stand danach auf body: Der Kopf wird neu gezeichnet, der Knopf mit dem
        Fokus verschwindet (Plan Phase 6, B15). Der Fokus geht auf den jetzt gedrückten Umschalter – von dort mit Tab
        weiter zu „Lesen“, „Mehr“ und in den Text. */
-    const vomUmschalter = !!(document.activeElement && content.contains(document.activeElement)
-      && document.activeElement.closest(".mode-toggle"));
+    const vomUmschalter = !!(document.activeElement && ((content.contains(document.activeElement)
+      && document.activeElement.closest(".mode-toggle")) || document.activeElement === zeilenMehr));
     content.innerHTML = `
       <div class="wiki-head editing-head">
         <button class="btn secondary small kopfknopf baum-knopf" id="pg-baum" type="button" title="Seiten" aria-label="Seiten" aria-controls="wiki-side" aria-expanded="${side.classList.contains("open")}">☰</button>
@@ -5894,7 +5917,8 @@
       const lesen = async () => {
         if (!leaveEditor(lesen)) return;
         await show(p.slug);
-        const an = content.querySelector(".mode-toggle button.on");
+        // Am Telefon steht der Umschalter der Leseansicht nicht (F24) – dort führt „⋯“ in der Suchzeile zurück zu „Bearbeiten“.
+        const an = kopfImMenue() ? zeilenMehr : content.querySelector(".mode-toggle button.on");
         if (vomUmschalter && an && document.activeElement === document.body) an.focus({ preventScroll: true });
       };
       lesen();
@@ -6051,6 +6075,8 @@
   // „Inhalt“ in der Suchzeile bzw. zwischen 1024 und 1180 px in der Artikel-Leiste (inhaltKnopf, entsteht mit jeder
   // Seite neu): das Inhaltsverzeichnis als Schublade von rechts (F13, A16; markdown.js).
   MD.inhaltEinrichten(shell, ["#wiki-inhalt-knopf", ".lese-inhalt-knopf"], tocEl);
+  // „⋯“ in der Suchzeile: das Menü der offenen Seite (F24) – zu sehen nur über einem Artikel am Telefon (app.css).
+  if (zeilenMehr) zeilenMehr.addEventListener("click", () => { if (state.current && !state.editor) pageMenu(zeilenMehr, state.current); });
 
   /* ======================================================================
      Start
