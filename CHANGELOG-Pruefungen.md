@@ -1006,3 +1006,13 @@ Siehe CHANGELOG-Material.md, „Maßnahmenplan Phase 6: Befunde der Neubewertung
   Ergebnisknöpfe tragen den Rand in der Farbe des Ergebnisses und kein zweites Häkchen neben ihrem ✓ bzw. ✗.
 - Test: `tests/test_plan_p6_stil.py`.
 Siehe CHANGELOG-Material.md, „Nachtrag zu Phase 6 (07.12.2026)“.
+
+## Folgerunde zu Phase 6 (07.12.2026)
+
+- Pflichtfelder sagen es überall gleich: „Titel (Pflicht)“ im Katalog, „Bezeichnung (Pflicht)“ an der Prüfungsleistung,
+  „Nachname (Pflicht)“ an der Person – wie „Titel / Lehrgangsbezeichnung (Pflicht)“.
+- Die klebende Knopfzeile der Dialoge gilt jetzt in der ganzen App; der eigene Block der Riegenkarten ist entfallen.
+- Die Beschreibung der Prüfungsleistung heißt für Vorlesehilfen „Beschreibung – Ablauf“ (mehrzeiliges Textfeld); „Fett“
+  und „Kursiv“ der Textleiste sagen, ob sie anliegen, und zeigen „an“ als Rand in Anthrazit.
+- Test: `tests/test_plan_p6_folge.py`.
+Siehe CHANGELOG-Material.md, „Folgerunde zu Phase 6 (07.12.2026)“.
