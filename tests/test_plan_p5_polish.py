@@ -46,7 +46,8 @@ def test_statisch():
     rk = lies("app/static/js/pruefungen.js")
     assert 'const medienName = (m, i, n) => `${m.kind === "video" ? "Video" : "Bild"} ${i + 1} von ${n}`;' in rk
     kacheln = rk[rk.index("function medienGridHtml("):rk.index("function openLightbox(")]
-    assert "original_name" not in kacheln and kacheln.count("medienName(m, i, medien.length)") == 3, kacheln
+    # Titel und Alternativtext; das ✕ auf der Kachel ist seit Plan Phase 5d (F26) entfallen – gelöscht wird im Leuchtkasten.
+    assert "original_name" not in kacheln and kacheln.count("medienName(m, i, medien.length)") == 2, kacheln
     gross = rk[rk.index("function renderLightbox("):]
     gross = gross[:gross.index("lb.tabIndex")]
     assert 'alt="${esc(medienName(m, i, medien.length))}"' in gross and 'alt="${esc(m.original_name' not in gross

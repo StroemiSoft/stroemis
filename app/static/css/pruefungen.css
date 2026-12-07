@@ -86,7 +86,7 @@
   text-decoration: underline; text-underline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) { .linkbtn:hover { color: var(--rot); } }
 
-/* --- Teilnehmende: Profilbild, Schloss, Lehrgangsergebnis ---------------------------------
+/* --- Teilnehmende: Profilbild, Plakette „eingefroren“, Lehrgangsergebnis ------------------
    Der Kreis vor dem Namen: Profilbild oder Initialen, 28 px, rund – dieselbe Form wie die
    Autorenkreise im Wiki, damit man Personen überall auf einen Blick wiedererkennt. */
 .tn-kopfzeile { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; vertical-align: middle; }
@@ -120,7 +120,8 @@
 .tn-bild-zeile { display: flex; align-items: center; gap: 16px; margin: 4px 0 12px; }
 .tn-bild-zeile .pb-text { min-width: 0; flex: 1 1 auto; }
 .tn-bild-zeile .pb-text .help { margin: 0 0 8px; }
-.schloss { flex: none; font-size: .95rem; line-height: 1; cursor: help; }
+/* Plakette „eingefroren“ (statt des Schlosses, Plan Phase 5d): hinter dem Namen, bricht nicht. */
+.badge.frost { flex: none; cursor: help; }
 h2.dlg-tn .tn-kopfzeile { gap: 8px; }
 h2.dlg-tn .tn-bild { width: max(32px, 2rem); height: max(32px, 2rem); font-size: var(--fs-klein); }
 p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -431,8 +432,15 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
    Leistung“ und „je Teilnehmende“. Vorher war jede Zelle 236–276 px breit, bei 768 px war eine von fünf Leistungsspalten
    ganz zu sehen. Die gewohnte Vorgabe „Matrix“ bleibt (die Alternative, unter 900 px mit „je Leistung“ zu beginnen,
    steht im Bericht als Frage an den Nutzer). */
+/* Wörter, die nur in der dichten Matrix abgekürzt stehen (Plan Phase 5d, F27: „Nachprüfung“ statt „NP“, „Voraussetzungen
+   offen“ statt „Vorauss. offen“, wo Platz ist); die Abkürzung erklärt das „i“ an „Bewertung“ (pruefungen.js bewertungInfo).
+   Die lange Form bleibt für Vorlesehilfen im Text (unsichtbar wie .nur-vorlesen), die kurze ist aria-hidden. */
+.wort-kurz { display: none; }
 @container liste (max-width: 899px) {
   .bew-matrix .zelle :is(.sub, .anhang, .krit-stand) { display: none; }
+  .bew-matrix .wort-kurz { display: inline; }
+  .bew-matrix .wort-lang { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%);
+    white-space: nowrap; border: 0; }
   .bew-matrix .zelle { min-width: 100px; }
   .pruef .bew-matrix th + th { min-width: 0; width: 100px; }   /* Breite nach der Zelle, nicht nach der Überschrift in einer Zeile */
   .pruef .bew-matrix :is(th, td):first-child { min-width: 132px; max-width: 176px; }
@@ -488,14 +496,11 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
 .versuch-karte .btn-row { margin-top: 8px; }
 .versuch-karte progress { margin-top: 6px; }
 
-/* Medien: Kacheln mit Wiedergabezeichen für Videos, ✕ zum Löschen in der Ecke. */
+/* Medien: Kacheln mit Wiedergabezeichen für Videos; gelöscht wird im Leuchtkasten (Plan Phase 5d, F26). */
 .medien-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin: 6px 0; }
 .medien-grid .medium { position: relative; aspect-ratio: 1; border: 0; padding: 0; background: var(--grau-hell); border-radius: var(--radius); overflow: hidden; cursor: pointer; }
 .medien-grid .medium img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .medien-grid .medium .play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--weiss); font-size: 1.6rem; text-shadow: 0 0 6px rgba(0,0,0,.7); pointer-events: none; }
-.medien-grid .medium-weg { position: absolute; top: 2px; right: 2px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: rgba(60,60,59,.8); color: var(--weiss); font-size: 1rem; line-height: 1; cursor: pointer; }
-@media (hover: hover) and (pointer: fine) { .medien-grid .medium-weg:hover { background: var(--rot); } }
-.medien-grid .medium-huelle { position: relative; }
 .medien-grid.klein { grid-template-columns: repeat(auto-fill, 64px); }
 
 /* Stoppuhr: Anzeige groß, Sollzeit daneben, drei Knöpfe mit mindestens 48 px. */
@@ -683,7 +688,7 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
    auch die Bauchbinde (sie liegt außerhalb von <main>, daher über :has am body). */
 .pruef.druck .c-tabs, .pruef.druck .maengel-filter, .pruef.druck .su-banner, .pruef.druck .abschnittskopf .btn-row { display: none !important; }
 body:has(.pruef.druck) .bauchbinde { display: none; }
-body:has(.pruef.druck) #toast { top: 12px; }
+body:has(.pruef.druck) #toast { top: 12px; bottom: auto; }
 @media print {
   .bauchbinde, #toast, .no-print, .pruef .btn, .pruef .btn-row, .pruef .c-tabs, .pruef .filter, .maengel-filter, .su-banner { display: none !important; }
   .pruef { padding: 0; max-width: none; }
@@ -777,7 +782,6 @@ body:has(.pruef.druck) #toast { top: 12px; }
   .ausb-zeile .ausb-leit { min-height: 44px; }
   .ausb-zeile .ausb-leit input[type=checkbox] { width: 24px; height: 24px; }
   .ausb-zeile .ausb-suche, .ausb-zeile .ausb-funktion, .ausb-konto { min-height: 44px; }
-  .medien-grid .medium-weg { width: 44px; height: 44px; }
   .medien-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
   /* Der Schalter „nur offene Mängel“: das Kästchen selbst wird größer, die ganze Beschriftung ist Ziel. */
   .maengel-filter label.inline { min-height: 44px; }

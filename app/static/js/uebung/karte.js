@@ -250,7 +250,7 @@
         { titel: "Suchen und filtern", start: "/ankerplaetze", schritte: [
           { ziel: "#alben-suche", text: "Such nach „Übung“ – gesucht wird in Titel, Beschreibung und Gliederung der Alben.",
             warten: { wert: ["#alben-suche", /\S{3}/] }, probe: { tippen: ["#alben-suche", "Übung"] } },
-          { ziel: '.chip[data-cat="wasser"]', text: "Die Knöpfe filtern nach Art. Tippe auf „Gewässer“.",
+          { ziel: '.chip[data-cat="wasser"]', text: "Die Knöpfe filtern nach Art. Tippe auf „Übungsgewässer“.",
             warten: { klick: '.chip[data-cat="wasser"]' } },
           { ziel: "#panel.open #al-liste",
             text: "Jetzt stehen nur noch die Alben da, die zu Suche und Art passen. „Alle“ hebt den Filter wieder auf." },

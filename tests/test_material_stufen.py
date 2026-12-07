@@ -677,16 +677,17 @@ def test_letzter_materialwart_oberflaeche():
                "if (!gl.length) return true;"):
         assert da in bleibt, da
     # Beide Wege, Material zu senken: die Tabelle (nur die Materialablage) und der Dialog (dazu „Konto aktiv“).
-    assert 'sel.dataset.modul !== "material" || await materialwartBleibt(u, +sel.value)' in js
+    # Seit Plan Phase 5d (F15) in rechtUebernehmen, nach der Rückfrage zur Stufe Verwaltung.
+    assert 'await rechtRueckfrage(u, m, wert) && (m.k !== "material" || await materialwartBleibt(u, wert))' in js
     assert "if (!(await materialwartBleibt(u, d.rechte.material, d.active))) return;" in js
     # Fokus nach dem Abbrechen (oder einem Fehler): Im Dialog kommt er auf „Speichern“ zurück, sobald der Knopf wieder
     # frei ist; in der Tabelle auf die neu gezeichnete Auswahl desselben Moduls – beides nur, wenn er nicht woanders steht.
     speichern = js[js.index('if (btn.dataset.act === "edit")'):js.index('btn.dataset.act === "reset"')]
     frei = speichern.index("finally {\n              knopf.disabled = false;")
     assert speichern.index("if (dlg.open && !dlg.contains(document.activeElement)) knopf.focus();") > frei
-    tabelle = js[js.index('tbody.addEventListener("change"'):js.index('tbody.addEventListener("click"')]
+    tabelle = js[js.index("async function rechtUebernehmen(sel) {"):js.index("const rechtWahl = ")]
     assert tabelle.index("zeichneRechte(tr, u);") < tabelle.index("neu.focus();")
-    assert 'tr.querySelector(`select[data-modul="${sel.dataset.modul}"]`)' in tabelle
+    assert 'tr.querySelector(`select[data-modul="${m.k}"]`)' in tabelle
     assert "document.activeElement === document.body)) neu.focus();" in tabelle
     loesch = funktion("loeschDialog")
     assert "letzter_materialwart" in loesch and "gliederungenText(gl)" in loesch

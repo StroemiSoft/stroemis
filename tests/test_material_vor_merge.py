@@ -388,7 +388,9 @@ def test_oberflaeche_statisch():
     assert ".mat-pruefen-form .btn { min-height: 44px; }" in _coarse_bloecke(css)
     touch = _coarse_bloecke(app_css)
     assert ".us-aktionen .btn { min-height: 44px; }" in touch
-    assert "#toast, #toast[popover] { bottom: auto; top: calc(var(--topbar) + 12px" in touch
+    # Seit Plan Phase 5d (F57) unten über den klebenden Leisten (--toast-unten), oben nur bei offener Tastatur.
+    assert "#toast, #toast[popover] { bottom: calc(12px + var(--sicher-unten) + var(--toast-unten, 0px));" in touch
+    assert "html.tastatur #toast:not(.bei-dialog) { bottom: auto; top: calc(var(--topbar) + 12px" in touch
     assert "#toast[popover].bei-dialog { left: var(--toast-x, 50%); bottom: auto;" in app_css     # Dialog geht vor
     # Nachtrag 1: kein grauer GESPERRT-Banner, wenn eine offene Mangelmeldung sperrt und ihr roter Banner steht.
     assert 'const sperreDurchMangel = /^Mangel gemeldet am /.test(a.lock_reason || "") && offeneMaengel.length > 0;' in js

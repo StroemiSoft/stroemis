@@ -130,8 +130,13 @@ body {
 }
 a { color: var(--rot); }
 @media (hover: hover) and (pointer: fine) { a:hover { color: var(--rot-dunkel); } }
-/* Überschriften in der Hausschrift – überall, nicht nur in der Bauchbinde. */
-h1, h2, h3, h4 { font-family: var(--font-marke); line-height: 1.2; margin: 0 0 .5em; letter-spacing: -.01em; }
+/* Überschriften in der Hausschrift – überall, nicht nur in der Bauchbinde. Wortabstand (Plan Phase 5d, Critique F41): Die
+   DLRG Univers unterschneidet das Leerzeichen vor T, Y, V, W und A (kern-Tabelle der WOFF2, fett: vor T −150 von 278
+   Einheiten, normal −180) – „Alien Total“ las sich als „AlienTotal“. .08em mehr Wortabstand lässt vor T wieder eine
+   sichtbare Lücke (208 statt 128 Einheiten); dasselbe für die übrigen Überschriften in der Hausschrift (h5/h6 der
+   Strömipedia, .start-modulname). */
+h1, h2, h3, h4 { font-family: var(--font-marke); line-height: 1.2; margin: 0 0 .5em; letter-spacing: -.01em; word-spacing: .08em; }
+.wiki-content :is(h5, h6), .wiki-editor .toastui-editor-contents :is(h5, h6) { word-spacing: .08em; }
 h1 { font-size: 1.7rem; font-weight: 700; color: var(--rot); overflow-wrap: anywhere; }   /* ein langes Wort bricht notfalls (große Systemschrift, A9) */
 h2 { font-size: 1.3rem; font-weight: 700; }
 h3 { font-size: 1.05rem; font-weight: 700; }
@@ -533,7 +538,7 @@ main.leitstelle .nutzer-rahmen:has(> table > tbody:empty) { min-height: 100vh; }
 
 /* Toast */
 #toast {
-  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+  position: fixed; left: 50%; bottom: calc(24px + var(--toast-unten, 0px)); transform: translateX(-50%);
   background: var(--anthrazit); color: var(--weiss); padding: 10px 16px; border-radius: var(--radius);
   font-weight: 600; z-index: 3000; opacity: 0; pointer-events: none; transition: opacity .2s;
   max-width: 90vw;
@@ -546,7 +551,7 @@ main.leitstelle .nutzer-rahmen:has(> table > tbody:empty) { min-height: 100vh; }
    gewinnt sie gegen "left/bottom" oben: Die Meldung klebte oben links in der Ecke und war
    durch das translateX zur Hälfte aus dem Bild geschoben. Deshalb steht sie hier noch einmal. */
 #toast[popover] {
-  inset: auto; left: 50%; bottom: 24px;
+  inset: auto; left: 50%; bottom: calc(24px + var(--toast-unten, 0px));
   margin: 0; border: 0; width: max-content; max-width: 90vw; height: auto; overflow: visible;
 }
 #toast:popover-open { display: block; }
@@ -554,6 +559,12 @@ main.leitstelle .nutzer-rahmen:has(> table > tbody:empty) { min-height: 100vh; }
    davor, statt nur der roten Fläche. */
 #toast.err { box-shadow: var(--schatten-dialog); }
 #toast.err::before { content: "⚠ "; }
+/* Meldung mit Knopf (S.toast(…, { aktion, tun }), z. B. „Rückgängig“ in der Leitstelle): nimmt Klicks an; der Knopf als
+   Textknopf in Weiß auf dem dunklen Grund. */
+#toast.show.mit-aktion { pointer-events: auto; }
+#toast .toast-aktion { margin-left: 10px; padding: 0; border: 0; background: none; font: inherit; color: var(--weiss);
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+#toast .toast-aktion:focus-visible { outline: 2px solid var(--weiss); outline-offset: 2px; }
 /* Ist ein Dialog offen, sitzt die Meldung bei ihm (Positionswerte kommen von toastPositionieren
    in common.js) statt am unteren Fensterrand – auf einem hohen Bildschirm liegt sonst viel Platz
    dazwischen, und wer auf den Dialog schaut, sieht sie nicht. ".bei-dialog" schwebt als Fahne
@@ -708,9 +719,10 @@ html.tastatur dialog[open] .dlg-body { max-height: calc(var(--vv-h, 100dvh) - 22
    Auswahlzustand ein „✓“ (designsprache.md), denn die helle Fläche allein hebt sich über dem Luftbild kaum von den
    übrigen Filtern ab. Vorgelesen wird es nicht (aria-pressed sagt dasselbe). */
 .chip.active::before { content: "✓ "; content: "✓ " / ""; }
-.chip.active.seil, .chip.active.wasser { color: var(--schwarz); }
+.chip.active:is(.seil, .wasser, .sonstiges) { color: var(--schwarz); }
 .chip.active.seil { background: var(--co-flieder-fl); border-color: var(--co-flieder-ka); box-shadow: inset 0 0 0 1px var(--co-flieder-ka), var(--schatten-karte); }
 .chip.active.wasser { background: var(--co-info-fl); border-color: var(--co-info-ka); box-shadow: inset 0 0 0 1px var(--co-info-ka), var(--schatten-karte); }
+.chip.active.sonstiges { background: var(--co-note-fl); border-color: var(--co-note-ka); box-shadow: inset 0 0 0 1px var(--co-note-ka), var(--schatten-karte); }
 /* Die Filter als Gruppe (index.html): am Rechner in der Zeile wie bisher, am Telefon eine Wischzeile (unten). */
 .karten-filter { display: flex; gap: 6px; }
 /* Zahl der Alben, die der Filter zeigt (map.js, chipZahlen; Plan Phase 2, F11): leiser als der Name. */
@@ -826,7 +838,9 @@ html.tastatur dialog[open] .dlg-body { max-height: calc(var(--vv-h, 100dvh) - 22
 .panel-head .close { background: none; border: 0; font-size: 1.5rem; line-height: 1; cursor: pointer; color: var(--anthrazit); padding: 0 4px; }
 .panel-body { flex: 1; overflow: auto; padding: 14px 16px 30px; }
 .panel-body h3 + * { margin-top: 0; }
-.contact { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: var(--fs-mittel); }
+/* Grundlinie (Plan Phase 5d, F44): Am Finger sind Telefon und E-Mail 44 px hohe Tippflächen mit dem Text in der Mitte –
+   oben ausgerichtet stand der Wert tiefer als seine Beschriftung. */
+.contact { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: var(--fs-mittel); align-items: baseline; }
 .contact dt { color: var(--grau); }
 .contact dd { margin: 0; }
 .meta { font-size: var(--fs-klein); color: var(--grau); }
@@ -1895,6 +1909,9 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
 .einst-gruppe { margin: 0 0 10px; }
 .einst-gruppe > summary .einst-zahl { margin-left: 10px; font-weight: 400; font-size: var(--fs-klein); color: var(--grau); }
 .einst-feld { margin: 12px 0; }
+/* Probemail am Ende der Gruppe „E-Mail“ (Plan Phase 5d, F47): abgesetzt von den Feldern darüber. */
+.einst-testmail { margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid var(--linie); }
+.einst-testmail .help { margin: 0 0 8px; }
 .einst-feld input[type=text], .einst-feld input[type=password], .einst-feld input[type=number], .einst-feld textarea { width: 100%; }
 .einst-feld textarea { resize: vertical; }
 .einst-feld .help { margin-top: 2px; }
@@ -2832,11 +2849,13 @@ dialog.us-dlg { width: min(640px, 96vw); }
   .login-form label.inline { min-height: 44px; }          /* „Passwort anzeigen“ (Gerätetest B9) */
   .comment-fab { padding: 11px 16px; font-size: 1rem; }
   .panel-body, .lb-side, .wiki-side { overscroll-behavior: contain; }
-  /* Der Toast lag unten – auf dem Telefon hinter der Tastatur. Oben, unter der Bauchbinde. #toast[popover] mit: Die
-     Popover-Regel oben ist genauer und setzte sonst wieder „bottom: 24px“ (Browserprüfung vor dem Merge, B4 – der Toast
-     lag über „Festschreiben“). Bei einem offenen Dialog gilt weiter #toast[popover].bei-dialog (noch genauer). */
-  #toast, #toast[popover] { bottom: auto; top: calc(var(--topbar) + 12px + env(safe-area-inset-top, 0px));
-    max-width: calc(100vw - 24px); }
+  /* Der Toast steht unten über den klebenden Leisten (--toast-unten aus common.js, Plan Phase 5d, F57) – oben verdeckte
+     er am Telefon die Reiter des Moduls, und davor lag er unten auf „Festschreiben“ (Browserprüfung vor dem Merge, B4).
+     Nur bei offener Bildschirmtastatur oben unter der Bauchbinde: unten läge er hinter der Tastatur. #toast[popover] mit:
+     Die Popover-Regel oben ist genauer. Bei einem offenen Dialog gilt weiter #toast[popover].bei-dialog (noch genauer). */
+  #toast, #toast[popover] { bottom: calc(12px + var(--sicher-unten) + var(--toast-unten, 0px)); max-width: calc(100vw - 24px); }
+  html.tastatur #toast:not(.bei-dialog) { bottom: auto; top: calc(var(--topbar) + 12px + env(safe-area-inset-top, 0px)); }
+  #toast .toast-aktion { min-height: 44px; padding: 0 4px; }
   /* Unterschrift-Dialog (Profil und Materialablage): „Leeren“, „Abbrechen“, „Übernehmen“ (B3). */
   .us-aktionen .btn { min-height: 44px; }
 }
@@ -3296,7 +3315,7 @@ main.start { container: start / inline-size; }
   background: var(--weiss); color: var(--anthrazit); text-decoration: none; }
 /* Name und Beschreibung auf derselben Höhe wie Kopf und Beschreibung der Kacheln daneben (Schrift wie h2). */
 .start-modulname { display: block; font-family: var(--font-marke); font-weight: 700; font-size: 1.05rem; line-height: 1.2;
-  letter-spacing: -.01em; margin: 0 0 4px; }
+  letter-spacing: -.01em; word-spacing: .08em; margin: 0 0 4px; }
 .start-kompakt .start-beschreibung { margin-top: -2px; }
 @media (hover: hover) and (pointer: fine) { .start-kompakt > a:hover .start-modulname { text-decoration: underline; } }
 .start-kachel h2 a { color: var(--anthrazit); text-decoration: none; }

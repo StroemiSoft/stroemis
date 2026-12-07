@@ -181,7 +181,8 @@ def test_a16_beschriftungen_d2_d3():
     assert '>✕</button>' in lies("app/templates/index.html")
     pr = lies("app/static/js/pruefungen.js")
     assert "S.reihenfolgeKnoepfe(i, n, hoch, runter)" in pr and ">Hoch</button>" not in pr and ">Nach oben</button>" not in pr
-    assert pr.count("S.entfernenKnopf(") >= 5
+    # Seit Plan Phase 5d (F26) ohne das ✕ auf den Medienkacheln (gelöscht wird im Leuchtkasten).
+    assert pr.count("S.entfernenKnopf(") >= 4
     print("A16/D2/D3 bestanden.")
 
 

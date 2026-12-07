@@ -5,9 +5,11 @@
 <main class="page breit leitstelle">
   {# Überschrift „Leitstelle“ auf beiden Reitern (Nutzer 27.10.2026, UI/UX vor dem Merge C5) – vorher „Nutzerverwaltung“
      bzw. „Einstellungen“ mit einem „i“ zur .env. Woher ein Wert kommt, sagt jetzt ein Satz über den Einstellungen (C8). Die
-     Marken der Nutzerliste erklärt die Box „Hilfe: Rechte je Modul“; je Zeile bleibt das title für die Maus. #}
+     Marken der Nutzerliste erklärt die Box „Hilfe: Rechte je Modul“; je Zeile bleibt das title für die Maus. „Testmail
+     senden“ steht seit Plan Phase 5d (F47) im Reiter „Einstellungen“ in der Gruppe „E-Mail“ (admin.js) – vorher dauerhaft
+     im Seitenkopf neben „Nutzer anlegen“. #}
   <div class="page-head"><h1>{{ modul.name.verwaltung }}</h1>
-    <div class="btn-row" id="kopf-knoepfe"><button class="btn secondary" id="btn-testmail">Testmail senden</button><button class="btn" id="btn-new-user"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Nutzer<span class="k-anlegen"> anlegen</span></span></button></div></div>
+    <div class="btn-row" id="kopf-knoepfe"><button class="btn" id="btn-new-user"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Nutzer<span class="k-anlegen"> anlegen</span></span></button></div></div>
   {# Reiter als Linie: rot gefüllt ist allein „Nutzer anlegen“ (Browserprüfung vor dem Merge, V5). #}
   <div class="c-tabs reiter-linie" role="tablist">
     <button type="button" data-reiter="nutzer" class="sel" role="tab">Nutzer</button>

@@ -49,10 +49,42 @@ window.S = (function () {
      füllt der Dialog fast den Bildschirm (Telefon), rutscht sie stattdessen in seinen oberen Rand.
      Berechnet wird das bei jedem Aufruf neu – der Dialog bewegt sich während der kurzen Anzeigezeit
      ohnehin nicht. */
+  /* Ohne Dialog steht die Meldung unten – über allem, was dort klebt (Plan Phase 5d, F57: am Telefon stand sie oben und
+     verdeckte die Reiter des Moduls; davor lag sie unten auf „Festschreiben“). Gemessen wird bei jeder Meldung, was in
+     der unteren Hälfte des Fensters fest steht oder gerade unten klebt (Abschluss- und Sammelleiste der Materialablage,
+     „Speichern“ der Einstellungen, Leiste der Einführung, „+ Album“, „Kommentieren“): ein Raster von Punkten, je Punkt
+     elementsFromPoint. Flächen, die in der oberen Hälfte beginnen (Schubladen, Karte), zählen nicht; Dialoge regelt
+     „bei-dialog“. Der Abstand vom unteren Rand bis zur obersten solchen Kante geht als --toast-unten an app.css. */
+  function leistenUnten() {
+    const h = document.documentElement.clientHeight, w = document.documentElement.clientWidth;
+    let oben = h;
+    const gesehen = new Set();
+    for (let y = h - 2; y > h / 2; y -= 16) {
+      for (const x of [0.08, 0.3, 0.5, 0.7, 0.92]) {
+        for (const el of document.elementsFromPoint(w * x, y)) {
+          if (gesehen.has(el)) continue;
+          gesehen.add(el);
+          if (el.id === "toast" || el.closest("dialog")) continue;
+          const st = getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          // Unten klebend zählt nur, wer gerade klebt (an seinem Abstand vom unteren Rand steht) – eine Knopfzeile mitten
+          // in einer kurzen Seite nicht.
+          const klebt = st.position === "sticky" && st.bottom !== "auto" && Math.abs(r.bottom + parseFloat(st.bottom) - h) <= 2;
+          if (st.position !== "fixed" && !klebt) continue;
+          if (r.top >= h / 2 && r.top < oben) oben = r.top;
+        }
+      }
+    }
+    return Math.max(0, Math.round(h - oben));
+  }
   function toastPositionieren(el) {
     const offene = document.querySelectorAll("dialog[open]");
     const dlg = offene[offene.length - 1];   // zuletzt geöffnet liegt oben (z. B. eine Rückfrage)
-    if (!dlg) { el.classList.remove("bei-dialog", "bei-dialog-innen"); return; }
+    if (!dlg) {
+      el.classList.remove("bei-dialog", "bei-dialog-innen");
+      el.style.setProperty("--toast-unten", leistenUnten() + "px");
+      return;
+    }
     const r = dlg.getBoundingClientRect();
     el.style.setProperty("--toast-x", Math.round(r.left + r.width / 2) + "px");
     el.classList.add("bei-dialog");
@@ -73,8 +105,10 @@ window.S = (function () {
      ansagt, bleibt der Toast nach dem Ausblenden geöffnet (unsichtbar, ohne Text, nimmt keine Klicks an): Eine Live-Region,
      die erst mit ihrem Text sichtbar wird, sagt Chrome nicht verlässlich an – eine, deren Text sich ändert, schon. Bei
      jeder Meldung kommt er neu nach oben (über einen inzwischen geöffneten Dialog, sonst wäre er hinter dessen
-     Abdunklung inert). */
-  function toast(msg, isError) {
+     Abdunklung inert).
+     opt.aktion/opt.tun (Plan Phase 5d, F15): ein Knopf in der Meldung, etwa „Rückgängig“ – die Meldung bleibt dann 8 s
+     stehen, nimmt Klicks an und bleibt, solange Maus oder Fokus auf ihr liegen; der Knopf schließt sie und ruft tun(). */
+  function toast(msg, isError, opt = {}) {
     const el = document.getElementById("toast");
     if (!el) return;
     // Ein Fehler unterbricht sofort (assertive), eine Bestätigung wartet, bis eine Sprechpause ist.
@@ -91,12 +125,26 @@ window.S = (function () {
       el.showPopover();
     } catch (e) { /* kein Popover */ }
     el.textContent = msg;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
+    const weg = () => {
       el.className = "";
       // Nach dem Ausblenden (Übergang 0,2 s) ohne Text – sonst fände man die alte Meldung beim Lesen der Seite.
       toastTimer = setTimeout(() => { el.textContent = ""; }, 250);
-    }, isError ? 5000 : 2800);
+    };
+    if (opt.aktion) {
+      const knopf = document.createElement("button");
+      knopf.type = "button";
+      knopf.className = "toast-aktion";
+      knopf.textContent = opt.aktion;
+      knopf.addEventListener("click", () => { clearTimeout(toastTimer); weg(); opt.tun(); });
+      el.append(" ", knopf);
+      el.classList.add("mit-aktion");
+    }
+    clearTimeout(toastTimer);
+    const ablauf = () => {
+      if (opt.aktion && (el.matches(":hover") || el.contains(document.activeElement))) { toastTimer = setTimeout(ablauf, 1000); return; }
+      weg();
+    };
+    toastTimer = setTimeout(ablauf, opt.aktion ? 8000 : isError ? 5000 : 2800);
   }
 
   /* --- Zurück schließt Overlays (UI/UX vor dem Merge, A1) ---------------------------------------------------------
@@ -652,6 +700,26 @@ window.S = (function () {
     });
     setzen();
   })();
+
+  /* --- „/“ springt in die Suche der Seite (Plan Phase 5d, Critique F61) ---------------------------------------------
+     Nummernsuche der Materialablage, Suche der Strömipedia, Katalog, Alben der Ankerplätze, Lehrgänge, Nutzer der
+     Leitstelle: das erste sichtbare Suchfeld der Seite, eins in einer Suchzeile (role="search") zuerst. Nicht in Feldern
+     und im Editor (dort tippt man „/“ bzw. öffnet die „/“-Befehle), nicht mit Strg, Alt oder Meta und nicht bei offenem
+     Dialog; ohne sichtbares Suchfeld (am Telefon hinter einer Schublade) bleibt die Taste ohne Wirkung. */
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "/" || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented || e.isComposing) return;
+    const ziel = e.target;
+    if (istEingabe(ziel) || (ziel && ziel.closest && ziel.closest("[contenteditable]:not([contenteditable=false])"))) return;
+    if (document.querySelector("dialog[open]")) return;
+    const sichtbar = (f) => f.getClientRects().length && !f.disabled && !f.closest("[inert], [hidden], dialog")
+      && getComputedStyle(f).visibility !== "hidden";
+    const felder = [...document.querySelectorAll('input[type="search"]')].filter(sichtbar);
+    const feld = felder.find((f) => f.closest("[role=search]")) || felder[0];
+    if (!feld) return;
+    e.preventDefault();
+    feld.focus();
+    feld.select();
+  });
 
   /* --- Menüs: ein Baustein für alle Module (UI/UX vor dem Merge, A3/D1) --------------------------------------------
      Vorher gab es drei Bauarten mit je eigener Logik (details.mat-menue der Materialablage, details.zeilenmenue der
