@@ -15282,3 +15282,10 @@ Filter, Toast, Festschreib-Anfrage).
   Harness mit dem neuen allgemeinen Befehl `dev-skript NAME [--ja]` (führt `scripts/dev-skripte/NAME.py` im Container
   aus). Das Skript kommt nach dem Angleichen der Produktion wieder heraus. Kein App-Code, kein Schema. Test:
   `tests/test_plan_p5d_petzl_skript.py`.
+- **Hausschrift statt Wortabstand (F41, Entscheidung des Nutzers vom 07.12.2026):** Die drei WOFF2-Dateien der DLRG
+  Univers unterschneiden das Leerzeichen nicht mehr – die Kern-Paare mit dem Leerzeichen sind aus der `kern`-Tabelle
+  entfernt (fett 14, normal und kursiv je 7: vor T, Y, V, W, A, Anführungszeichen und nach Satzzeichen); alle übrigen
+  Paare und Tabellen bleiben. „Alien Total“ steht damit wieder als zwei Wörter, ohne dass die übrigen Wortabstände
+  breiter werden. Das `word-spacing: .08em` aus Phase 5d (h1–h4, h5/h6 der Strömipedia, Modulname der Startseite) ist
+  wieder heraus. README „DLRG-Wortmarke einsetzen“ sagt, wie die Änderung bei einer neu gelieferten Schrift zu
+  wiederholen ist. Test: `tests/test_plan_p5d_navi.py` prüft die Schriftdateien.
