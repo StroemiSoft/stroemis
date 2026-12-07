@@ -94,7 +94,8 @@ def test_statisch():
     idx = lies("app/templates/index.html")
     gruppe = idx[idx.index('<div class="karten-filter" id="karten-filter" role="group" aria-label="Alben nach Art filtern">'):]
     # Seit Plan Phase 5d (F7) heißt der Filter wie die Marke („Übungsgewässer“), und „Sonstiges“ kam dazu.
-    assert gruppe.index('data-cat="sonstiges">Sonstiges</button>') < gruppe.index("</div>") < gruppe.index('id="btn-new-album"')
+    # Seit Phase 6 (F16) trägt jeder Filter aria-pressed schon in der Vorlage.
+    assert gruppe.index('data-cat="sonstiges" aria-pressed="false">Sonstiges</button>') < gruppe.index("</div>") < gruppe.index('id="btn-new-album"')
     karte = lies("app/static/js/map.js")
     assert 'filterZeile.classList.toggle("rollt-rechts", rest - links > 1);' in karte
     # B11: Die Angaben im Fuß dürfen in sich umbrechen.

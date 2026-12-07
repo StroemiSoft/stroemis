@@ -828,7 +828,7 @@ button.mat-nz-pille { border: 0; font-family: inherit; line-height: inherit; cur
 .mat-mehrzeilig { white-space: pre-line; }
 .mat-wahl3 { display: flex; gap: 0; margin: 6px 0; }
 .mat-wahl3 button { flex: 1 1 0; min-height: 46px; font: inherit; font-weight: 400; background: var(--weiss); color: var(--anthrazit);
-  border: 1px solid var(--linie); cursor: pointer; padding: 6px 8px; }
+  border: 1px solid var(--grau); cursor: pointer; padding: 6px 8px; }   /* nicht gewählt: grau umrandet wie ein Standardknopf (F16; vorher --linie, 1,4 : 1) */
 .mat-wahl3 button + button { border-left: 0; }
 @media (hover: hover) and (pointer: fine) { .mat-wahl3 button:hover { background: var(--grau-hell); } }
 /* Gewählt (Radiogruppe, UI/UX vor dem Merge B2/B11): kräftiger Rand in der Farbe der Wahl und fett – die übrigen
@@ -926,7 +926,7 @@ html:has(.mat-mit-leiste) { scroll-padding-bottom: 210px; }
 .mat-abschluss { position: sticky; bottom: 0; z-index: 6; background: var(--weiss); border-top: 2px solid var(--anthrazit);
   box-shadow: var(--schatten-leiste); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); margin: 24px 0 0; }
 .mat-ergebnis { display: flex; gap: 6px; }
-.mat-ergebnis button { flex: 1 1 0; min-height: 46px; font: inherit; font-weight: 400; border: 2px solid var(--linie); background: var(--weiss);
+.mat-ergebnis button { flex: 1 1 0; min-height: 46px; font: inherit; font-weight: 400; border: 2px solid var(--grau); background: var(--weiss);
   color: var(--anthrazit); cursor: pointer; padding: 4px 6px; }
 .mat-ergebnis button:disabled { opacity: .4; cursor: not-allowed; text-decoration: line-through; }
 /* Gewähltes Ergebnis: die gemeinsame Auswahlregel (app.css, F16) – weiß, „✓“, fett; der Rand trägt die Farbe des

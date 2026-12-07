@@ -65,6 +65,7 @@ def test_statisch():
     assert ".c-tabs.reiter-linie button.sel { background: none; border-bottom-color: var(--rot); color: var(--rot); }" in css
     # Nicht gewählt: grau umrandet, Schrift Anthrazit.
     assert ".c-tabs:not(.reiter-linie) > button { background: var(--weiss); border-color: var(--grau); color: var(--anthrazit); }" in css
+    assert re.search(r"\.mat-wahl3 button \{[^}]*border: 1px solid var\(--grau\);", mat) and re.search(r"\.mat-ergebnis button \{[^}]*border: 2px solid var\(--grau\);", mat)
     # Statusfarben nur als Rand (und Schrift), über die Stellschrauben.
     assert ".mat-wahl3 button.soll { --auswahl-farbe: var(--ok); --auswahl-schrift: var(--ok); }" in mat
     assert ".mat-ergebnis button.e-einsatzbereit { --auswahl-farbe: var(--ok); }" in mat
