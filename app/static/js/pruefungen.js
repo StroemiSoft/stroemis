@@ -1070,8 +1070,52 @@
     const frei = rahmen.clientWidth - koepfe[0].getBoundingClientRect().width;
     t.classList.toggle("waagerecht", koepfe.length > 1 && frei >= (koepfe.length - 1) * spalte);
   }
+  /* Rollrahmen der Matrizen (Neubewertung 07.12.2026), gemessen beim Zeichnen und bei jeder neuen Fenstergröße:
+     - F2: Die Bewertungsmatrix zeigt dichte Zellen (Zeichen und Ergebniswort – wer, wann, Zeit, Kriterienstand und Anhänge
+       stehen im Dialog, in „je Leistung“ und „je Teilnehmende“), sobald die Spalten in voller Form nicht alle in den
+       Rahmen passen. Vorher hing das an 900 px Inhaltsbreite (Critique 04.12.2026, F14): Bei 1024, 1280 und 1920 px waren
+       von fünf Leistungen nur zwei, drei bzw. vier ganz zu sehen, bei 768 px alle fünf. Gemessen wird immer an der vollen
+       Form (Klasse kurz weg), damit das Ergebnis nicht davon abhängt, was gerade gezeigt wird.
+     - C3/B4: Der Rahmen kennt die Breite seiner klebenden Namensspalte (--kleb-breite → scroll-padding-left,
+       pruefungen.css). Ohne sie rollte der Browser eine fokussierte Zelle nur bis an den Rand des Rahmens – also unter
+       die Namensspalte: Wer mit der Tastatur bewertete, öffnete eine Zelle, die er nicht sah (WCAG 2.4.11). 6 px dazu,
+       damit auch der Fokusring frei steht. */
+  function rahmenSetzen() {
+    $$(".table-scroll", root).forEach((rahmen) => {
+      const t = $("table", rahmen);
+      if (!t || !rahmen.clientWidth) return;
+      if (t.classList.contains("bew-matrix")) {
+        t.classList.remove("dicht");
+        t.style.setProperty("--spalte", "");
+        const dicht = Math.round(t.getBoundingClientRect().width) > rahmen.clientWidth;
+        t.classList.toggle("dicht", dicht);
+        // Bleibt in der dichten Form Platz, teilen ihn sich die Leistungsspalten (--spalte) – ohne die Vorgabe bekäme ihn
+        // zum guten Teil die Namensspalte (bei 1280 px war sie 693 px breit). Deren Breite gilt ohne das Strecken der Tabelle.
+        if (dicht) {
+          const koepfe = $$("thead th", t);
+          t.style.minWidth = "0";
+          const frei = Math.floor((rahmen.clientWidth - koepfe[0].getBoundingClientRect().width) / (koepfe.length - 1));
+          t.style.minWidth = "";
+          if (frei > 106) t.style.setProperty("--spalte", `${frei}px`);
+        }
+      }
+      rahmen.style.setProperty("--kleb-breite", `${Math.ceil($("th", t).getBoundingClientRect().width) + 6}px`);
+    });
+  }
+  /* Dazu (C3/B4): Was der Browser von selbst nicht mehr rollt, weil es schon teilweise im Rahmen steht – eine Zelle halb
+     unter der Namensspalte oder am rechten Rand angeschnitten –, holt dieser Griff beim Fokussieren ganz ins Bild. Nur
+     für den Fokus der Tastatur (:focus-visible): Bei einem Mausklick rutschte die Zelle sonst unter dem Zeiger weg, und
+     der Klick ginge daneben. Die Namensspalte selbst klebt und braucht ihn nicht. */
+  root.addEventListener("focusin", (e) => {
+    const rahmen = e.target.closest(".table-scroll"), zelle = rahmen && e.target.closest("td, th");
+    if (!zelle || !zelle.cellIndex || !e.target.matches(":focus-visible")) return;
+    const r = e.target.getBoundingClientRect();
+    const links = zelle.parentElement.cells[0].getBoundingClientRect().right + 6, rechts = rahmen.getBoundingClientRect().right - 6;
+    if (r.left < links) rahmen.scrollLeft -= links - r.left;
+    else if (r.right > rechts) rahmen.scrollLeft += Math.min(r.right - rechts, r.left - links);
+  });
   if (ANSICHT === "lehrgang") {
-    window.addEventListener("resize", () => { reiterRollen(true); vorKoepfeSetzen(); });
+    window.addEventListener("resize", () => { reiterRollen(true); vorKoepfeSetzen(); rahmenSetzen(); });
     window.addEventListener("resize", reiterObenSetzen);
     if (window.visualViewport) window.visualViewport.addEventListener("resize", reiterObenSetzen);
     new MutationObserver(reiterObenSetzen).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
@@ -1147,9 +1191,9 @@
     });
     ziel.setAttribute("aria-labelledby", `reiter-${state.reiter}`);
     reiterRollen(true);
-    if (state.reiter === "teilnehmer") { ziel.innerHTML = teilnehmerHtml(lg); vorKoepfeSetzen(); }
+    if (state.reiter === "teilnehmer") { ziel.innerHTML = teilnehmerHtml(lg); vorKoepfeSetzen(); rahmenSetzen(); }
     else if (state.reiter === "leistungen") ziel.innerHTML = leistungenHtml(lg);
-    else if (state.reiter === "bewertung") { ziel.innerHTML = bewertungHtml(lg); bewertungBinden(); }
+    else if (state.reiter === "bewertung") { ziel.innerHTML = bewertungHtml(lg); bewertungBinden(); rahmenSetzen(); }
     else if (state.reiter === "maengel") { ziel.innerHTML = maengelHtml(lg); maengelBinden(); maengelLaden(); }
   }
 
@@ -2006,7 +2050,11 @@
     const z = tn.leistungen[String(l.id)];
     const status = z ? z.status : "offen";
     const def = ZELLE[status] || ZELLE.offen;
-    const sub = z ? `${esc(kurzName(z.geprueft_von_name))} · ${esc(fmtDate(z.geprueft_am, true))}${z.letzte_zeit_sekunden != null ? ` · ${fmtZeit(z.letzte_zeit_sekunden)}` : ""}` : "";
+    // Nebenzeile in Stücken (Neubewertung 07.12.2026, F4/B13): wer, wann, gebrauchte Zeit. Die Trennpunkte zeichnet
+    // pruefungen.css zwischen die Stücke – in der schmalen Listenzelle (Telefon) stehen nur Tag mit Uhrzeit und die Zeit
+    // untereinander, ohne Namen und Jahr (beides im Dialog und im title der Zelle), statt vierzeilig in 12 px.
+    const wann = z ? esc(fmtDate(z.geprueft_am, true)).replace(/^(\d\d\.\d\d\.)(\d{4},?)/, '$1<span class="sub-jahr">$2</span>') : "";
+    const sub = z ? `<span class="sub-wer">${esc(kurzName(z.geprueft_von_name))}</span><span>${wann}</span>${z.letzte_zeit_sekunden != null ? `<span>${fmtZeit(z.letzte_zeit_sekunden)}</span>` : ""}` : "";
     // Eingefrorene Zellen (Lehrgangsergebnis vermerkt) sind gedämpft und öffnen den Dialog nur lesend.
     const gesperrt = !!tn.eingefroren;
     const titel = z ? `${def.np ? "Nachprüfung " : ""}${def.txt} – ${/in_arbeit$/.test(status) ? "angefangen" : "geprüft"} von ${z.geprueft_von_name} am ${fmtDate(z.geprueft_am, true)}${z.versuche > 1 ? ` (${z.versuche} Versuche)` : ""}`
@@ -2027,7 +2075,7 @@
     return `${auf}
       <span class="sym${def.form ? ` ${def.form}` : ""}" aria-hidden="true">${def.sym}</span>
       <span class="txt">${def.txt}${def.np ? `<span class="badge np">${wortHtml("Nachprüfung", "NP")}</span>` : ""}${anhang}${krit}</span>
-      ${opts.ohneSub ? "" : `<span class="sub">${sub}</span>`}${alsSpan ? "</span>" : "</button>"}`;
+      ${opts.ohneSub ? "" : `<span class="sub punkt-zeile">${sub}</span>`}${alsSpan ? "</span>" : "</button>"}`;
   }
 
   function bewertungHtml(lg) {

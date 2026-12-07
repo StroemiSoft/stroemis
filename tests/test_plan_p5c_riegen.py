@@ -71,8 +71,9 @@ def test_statisch():
     assert 'const kompaktMq = window.matchMedia("(max-width: 760px), (max-height: 800px)");' in js
     assert "@media (min-width: 761px) and (min-height: 801px) {\n  .pruef details.lg-kopf > summary { display: none; }\n}" in css
     assert "function bewertungNachOben() {" in js and "else bewertungNachOben();" in js
-    # F14
-    assert "@container liste (max-width: 899px) {\n  .bew-matrix .zelle :is(.sub, .anhang, .krit-stand) { display: none; }" in css
+    # F14 – seit Phase 6 (Neubewertung 07.12.2026, F2) nach Messung statt fest bis 900 px Inhaltsbreite: Klasse „dicht“.
+    assert ".bew-matrix:where(.dicht) .zelle :is(.sub, .anhang, .krit-stand) { display: none; }" in css
+    assert "function rahmenSetzen() {" in js
     # F10 (Teil)
     for zeichen in ("👍", "👎", "📎", "✅", "❌", "⬜", "✎", "⚠"):
         assert zeichen not in code and zeichen not in ohne_kommentare(css), zeichen
@@ -336,7 +337,9 @@ def test_tablet(u, laufend):
             m = json.loads(s.js(MATRIX))
             assert m["ansicht"] == "matrix" and not m["kopfOffen"] and m["zeile"], (weg, m)
             assert 0 < m["oben"] <= 768 / 3, (weg, m)
-            assert m["sub"] and m["krit"] and m["anhang"] and m["mehr"] <= 0, m        # breit genug: volle Zellen
+            # Seit Phase 6 (F2) dichte Zellen, sobald die fünf Spalten in voller Form nicht passen (hier 5 × rund 270 px in
+            # 984 px) – vorher volle Zellen, von denen zwei ganz im Bild standen.
+            assert m["spalten"] == 5 and m["ganz"] == 5 and not m["sub"] and not m["krit"] and not m["anhang"] and m["mehr"] <= 0, m
             # Hochrollen zeigt Titel und Angaben wieder.
             s.js("window.scrollTo(0, 0); true")
             assert s.warte("document.querySelector('#pruef h1').getBoundingClientRect().top > 0", 5)

@@ -252,8 +252,11 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pruef .abschnittskopf { margin-bottom: 12px; }   /* Abschnittskopf: app.css (UI/UX D5) */
 .pruef .abschnittskopf .btn-row { margin-left: auto; }
 
-/* Rollbereich für Matrizen: Die Seite selbst rollt nie seitwärts, nur diese Kiste. */
-.pruef .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0; border: 1px solid var(--linie); border-radius: var(--radius); max-width: 100%; }
+/* Rollbereich für Matrizen: Die Seite selbst rollt nie seitwärts, nur diese Kiste. scroll-padding-left in der Breite
+   der klebenden Namensspalte (--kleb-breite misst pruefungen.js, rahmenSetzen): Eine fokussierte Zelle rollt der Browser
+   damit neben die Namensspalte statt darunter (Neubewertung 07.12.2026, C3/B4 – vorher lagen 277 von 277 px verdeckt). */
+.pruef .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0; border: 1px solid var(--linie); border-radius: var(--radius); max-width: 100%;
+  scroll-padding-left: var(--kleb-breite, 0px); }
 .pruef .table-scroll table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-size: var(--fs-mittel); }
 .pruef .table-scroll th, .pruef .table-scroll td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--linie); background: var(--weiss); }
 .pruef .table-scroll th { font-size: var(--fs-klein); color: var(--grau); font-weight: 700; border-bottom: 2px solid var(--anthrazit); white-space: normal; min-width: 120px; max-width: 200px; }
@@ -406,7 +409,11 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 .zelle:is(.st-bestanden, .st-nachpruefung_bestanden) .sym { color: var(--ok); font-weight: 700; }
 .zelle:is(.st-mangelhaft, .st-nachpruefung_mangelhaft) .sym { color: var(--rot-auf-flaeche); font-weight: 700; }
 .zelle .txt { font-size: var(--fs-klein); font-weight: 700; }
-.zelle .sub { font-size: var(--fs-marke); color: var(--grau); overflow-wrap: anywhere; }
+/* Nebenzeile „wer · wann · Zeit“ in 14 px (Designsprache: Neben- und Meta-Texte in --fs-klein; vorher --fs-marke,
+   11,84 px – Neubewertung 07.12.2026, F4). In der Matrix eine Zeile; in den Listen siehe „Listenform“ unten. */
+.zelle .sub { font-size: var(--fs-klein); color: var(--grau); white-space: nowrap; }
+/* Stücke mit Trennpunkt dazwischen (B13: kein „·“ am Zeilenanfang). Der Punkt ist gezeichnet, nicht getippt. */
+.punkt-zeile > span + span::before { content: " · "; }
 .zelle.st-offen { background: var(--grau-hell); color: var(--grau); }
 .zelle.st-offen .sym { color: var(--grau); font-weight: 700; }
 .zelle.st-bestanden, .zelle.st-nachpruefung_bestanden { background: var(--co-success-fl); border-color: var(--ok); }
@@ -427,28 +434,36 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 .zelle-zeile .name { font-weight: 600; font-size: 1rem; overflow-wrap: break-word; }
 .zelle-zeile .name small { display: block; font-weight: 400; color: var(--grau); font-size: var(--fs-klein); }
 .zelle-zeile .zelle { min-height: 48px; }
-/* Dichte Zellen am Tablet hochkant (Critique 04.12.2026, F14): Bis rund 900 px Inhaltsbreite zeigt die Matrix je Zelle
-   nur Zeichen und Ergebniswort (dazu „NP“) – wer, wann, Zeit, Kriterienstand und Anhänge stehen im Dialog, in „je
-   Leistung“ und „je Teilnehmende“. Vorher war jede Zelle 236–276 px breit, bei 768 px war eine von fünf Leistungsspalten
-   ganz zu sehen. Die gewohnte Vorgabe „Matrix“ bleibt (die Alternative, unter 900 px mit „je Leistung“ zu beginnen,
-   steht im Bericht als Frage an den Nutzer). */
+/* Listenform schmal (Telefon; Neubewertung 07.12.2026, F4): In der 112 px breiten Zelle stand „wer · wann · Zeit“
+   vierzeilig. Jetzt nur Tag mit Uhrzeit und darunter die gebrauchte Zeit – ohne Namen und Jahr (beides im Dialog und im
+   title der Zelle), ohne Trennpunkte. */
+.zelle-zeile .sub { white-space: normal; }
+.zelle-zeile .sub > span { display: block; }
+.zelle-zeile .sub > span::before { content: none; }
+.zelle-zeile .sub :is(.sub-wer, .sub-jahr) { display: none; }
+/* Dichte Zellen (Critique 04.12.2026, F14; Neubewertung 07.12.2026, F2): Passen die Leistungsspalten in voller Form nicht
+   alle in den Rahmen, zeigt die Matrix je Zelle nur Zeichen und Ergebniswort (dazu „NP“) – wer, wann, Zeit,
+   Kriterienstand und Anhänge stehen im Dialog, in „je Leistung“ und „je Teilnehmende“. Die Klasse „dicht“ setzt
+   pruefungen.js (rahmenSetzen) nach Messung; bis Phase 6 galt die dichte Form fest bis 900 px Inhaltsbreite – am
+   Rechner waren dann bei 1024/1280/1920 px nur 2/3/4 von fünf Leistungen ganz zu sehen (Zelle 277 px), bei 768 px alle.
+   :where(.dicht) hält die Spezifität der Regeln wie zuvor – die Telefonregeln unten (Namensspalte 108–132 px, Zelle
+   92 px) gewinnen weiter. */
 /* Wörter, die nur in der dichten Matrix abgekürzt stehen (Plan Phase 5d, F27: „Nachprüfung“ statt „NP“, „Voraussetzungen
    offen“ statt „Vorauss. offen“, wo Platz ist); die Abkürzung erklärt das „i“ an „Bewertung“ (pruefungen.js bewertungInfo).
    Die lange Form bleibt für Vorlesehilfen im Text (unsichtbar wie .nur-vorlesen), die kurze ist aria-hidden. */
 .wort-kurz { display: none; }
-@container liste (max-width: 899px) {
-  .bew-matrix .zelle :is(.sub, .anhang, .krit-stand) { display: none; }
-  .bew-matrix .wort-kurz { display: inline; }
-  .bew-matrix .wort-lang { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%);
-    white-space: nowrap; border: 0; }
-  /* position: relative: Bezugskasten für die versteckte Langform. Ohne ihn hing sie am Dokument, ragte in den Spalten
-     rechts aus dem Rollrahmen und machte die Seite am Telefon 589 statt 390 px breit – in WebKit rollte dann die ganze
-     Seite seitwärts (Neubewertung 07.12.2026, C2/B3; Rückschritt aus Phase 5d). Die klebende Namensspalte liegt mit
-     z-index 2 weiter darüber. */
-  .bew-matrix .zelle { min-width: 100px; position: relative; }
-  .pruef .bew-matrix th + th { min-width: 0; width: 100px; }   /* Breite nach der Zelle, nicht nach der Überschrift in einer Zeile */
-  .pruef .bew-matrix :is(th, td):first-child { min-width: 132px; max-width: 176px; }
-}
+.bew-matrix:where(.dicht) .zelle :is(.sub, .anhang, .krit-stand) { display: none; }
+.bew-matrix:where(.dicht) .wort-kurz { display: inline; }
+.bew-matrix:where(.dicht) .wort-lang { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%);
+  white-space: nowrap; border: 0; }
+/* position: relative: Bezugskasten für die versteckte Langform. Ohne ihn hing sie am Dokument, ragte in den Spalten
+   rechts aus dem Rollrahmen und machte die Seite am Telefon 589 statt 390 px breit – in WebKit rollte dann die ganze
+   Seite seitwärts (Neubewertung 07.12.2026, C2/B3; Rückschritt aus Phase 5d). Die klebende Namensspalte liegt mit
+   z-index 2 weiter darüber. */
+.bew-matrix:where(.dicht) .zelle { min-width: 100px; position: relative; }
+/* Breite nach der Zelle, nicht nach der Überschrift in einer Zeile; bleibt im Rahmen Platz, setzt pruefungen.js --spalte. */
+.pruef .bew-matrix:where(.dicht) th + th { min-width: 0; max-width: none; width: var(--spalte, 100px); }
+.pruef .bew-matrix:where(.dicht) :is(th, td):first-child { min-width: 132px; max-width: 176px; }
 /* „in Arbeit“: ein halb gefüllter Kreis statt des Stifts „✎“ (F10) – gezeichnet, auf jedem Gerät gleich. */
 .zelle .sym.form-arbeit { display: block; width: 1rem; height: 1rem; margin: .1rem 0 .15rem; border: 2px solid var(--anthrazit); border-radius: 50%;
   background: linear-gradient(90deg, var(--anthrazit) 50%, transparent 50%); }
@@ -867,6 +882,22 @@ body:has(.pruef.druck) #toast { top: 12px; bottom: auto; }
     .tn-desktop { display: none; }
     .tn-mobil { display: block; }
   }
+}
+/* „je Leistung“ und „je Teilnehmende“ in breiten Zeilen (Neubewertung 07.12.2026, F3): Ab 700 px Inhaltsbreite steht
+   die Zelle einzeilig direkt neben dem Namen – Zeichen, Ergebnis, Anhänge, Kriterienstand, daneben wer, wann und die
+   Zeit. Vorher blieb sie 128 px schmal am rechten Rand, ihr Inhalt stapelte sich auf 141 px Höhe: bei 1280 × 900 standen
+   2 von 8 Personen im ersten Bild, zwischen Name und Zelle lagen rund 800 px. Die Namensspalte ist höchstens 24rem
+   breit; reicht der Platz daneben nicht (große Schrift), bricht die Zelle in sich um – ein Trennpunkt steht dabei nie am
+   Zeilenanfang (die Stücke tragen links je 1em, der Punkt steht darin; am Zeilenanfang liegt er im abgeschnittenen
+   Rand). Steht hinter den Telefonregeln, weil deren Raster bis 760 px Fensterbreite sonst gewönne. */
+@container liste (min-width: 700px) {
+  .zelle-zeile { grid-template-columns: minmax(0, min(24rem, 40%)) minmax(0, 1fr); gap: 16px; min-height: 52px; }
+  .zelle-zeile .zelle { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; gap: 2px 10px; width: fit-content; max-width: 100%;
+    min-width: 0; min-height: 40px; padding: 4px 12px; text-align: left; }
+  .zelle-zeile .sub { display: flex; flex-wrap: wrap; margin-left: -1em; clip-path: inset(0 0 0 1em); }
+  .zelle-zeile .sub > span { display: inline; position: relative; padding-left: 1em; white-space: nowrap; }
+  .zelle-zeile .sub > span + span::before { content: "·"; position: absolute; left: 0; width: 1em; text-align: center; }
+  .zelle-zeile .sub :is(.sub-wer, .sub-jahr) { display: inline; }
 }
 /* Matrix bei wenig Höhe (Gerätetest Q3, Teil X): Telefon quer (947 × 364) zeigte nur drei Zeilen – die Namensspalte
    war mit Bild, Name (44 px Tippfläche), Gliederung und „Vorauss. offen“ 91 px hoch. Bis 500 px Höhe (dieselbe Grenze
