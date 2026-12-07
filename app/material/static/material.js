@@ -132,9 +132,12 @@
      Nummer schon maskiert, etwa mit markiertem Suchtext (suche.js); sonst wird nr maskiert. */
   const nummerHtml = (label, nr, html) => `<span class="mat-ganz">${label} ${html === undefined ? esc(nr) : html}</span>`;
   /* Inventar- und Seriennummern brechen in Tabellen, Karten und Köpfen nicht am Bindestrich um („DEMO-FL-“ / „0032“; Plan
-     Phase 5d, F40; die Inventarnummer hat dafür .mat-inv). Nur ungewöhnlich lange (über 24 Zeichen) dürfen es – sonst
-     ragten sie aus ihrer Spalte. */
-  const nrHtml = (nr) => (String(nr || "").length <= 24 ? `<span class="mat-nr">${esc(nr)}</span>` : esc(nr));
+     Phase 5d, F40; die Inventarnummer hat dafür .mat-inv). Lange Seriennummern (über NR_KURZ Zeichen, bis zu 80 sind
+     erlaubt) dürfen umbrechen (.mat-nr-lang, material.css): erst an ihren Trennstellen, ohne Trennstelle an jeder Stelle –
+     eine 23-stellige Nummer in einem Stück schob die Ordnertabelle sonst bei 1280 und 1440 px über die Seite, eine noch
+     längere ohne Trennstelle brach gar nicht um (Audit vom 07.12.2026, A15; vorher lag die Grenze bei 24 Zeichen). */
+  const NR_KURZ = 16;
+  const nrHtml = (nr) => `<span class="mat-nr${String(nr || "").length > NR_KURZ ? " mat-nr-lang" : ""}">${esc(nr)}</span>`;
   // Der Trennpunkt gehört zum Stück – sonst blieb er beim Umbruch allein am Zeilenende stehen (Meine PSA am Telefon).
   const artNrHtml = (nr, html) => (nr ? ` ${nummerHtml("· Art.-Nr.", nr, html)}` : "");
   // Die Artikelnummer allein, leise hinter dem Namen (Listen, Treffer, Meldungen): ebenfalls als ein Stück – „GS-S“
@@ -244,7 +247,7 @@
      zeigt es groß. Das Bild steht außerhalb der Überschrift (die bleibt der Name, wie der Seitentitel). Ohne Foto wie
      jeder Seitenkopf. */
   const ordnerKopf = (d, inhalt) => (d.foto
-    ? `<div class="page-head mat-mit-bild">${bildLink(d.foto, d.original, `Ordnerfoto ${d.name}`, null, `<img class="mat-ordnerfoto" src="${esc(d.vorschau)}" alt="">`)}
+    ? `<div class="page-head mat-mit-bild">${bildLink(d.foto, d.original, `Ordnerfoto ${d.name}`, null, `<img class="mat-ordnerfoto" src="${esc(d.vorschau)}" alt="" width="96" height="96">`)}
         <div class="mat-ordnertitel">${inhalt}</div></div>`
     : `<div class="page-head">${inhalt}</div>`);
 
@@ -677,7 +680,7 @@
   const LUPE_KLEIN = `<svg viewBox="0 0 24 24" width="12" height="12" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"
     fill="none" stroke="currentColor" stroke-width="2.8"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>`;
   const produktFoto = (p) => (p.bild && p.vorschau ? bildLink(p.bild, p.original, `Produktbild ${produktName(p)}`, null,
-    `<span class="mat-produktfoto"><img class="mat-mini" src="${esc(p.vorschau)}" alt=""><span class="mat-lupe-marke" aria-hidden="true">${LUPE_KLEIN}</span></span>`,
+    `<span class="mat-produktfoto"><img class="mat-mini" src="${esc(p.vorschau)}" alt="" width="40" height="40"><span class="mat-lupe-marke" aria-hidden="true">${LUPE_KLEIN}</span></span>`,
     `Produktfoto groß anzeigen: ${produktName(p)}`) : "");
   const fokus = (el) => { if (el && !window.matchMedia("(pointer: coarse)").matches) el.focus(); };
   const EIN = "\u00a0\u00a0\u00a0";          // Einrückung je Ebene in Auswahllisten
@@ -2065,8 +2068,10 @@
   // Die Länge eines Artikels (Schritt 20) steht grau hinter dem Produkt – nur, wo eine hinterlegt ist. Der Name ist ein
   // roter Link auf den Artikel und hebt sich so von Bemerkung, Artikelnummer und Länge ab (Wunsch des Nutzers,
   // 23.10.2026); für die Tastatur reicht der Link der Inventar-Nr. – daher tabindex -1. Ohne Sicht (fremde Zeile im
-  // Durchgang) bleibt der Name Text.
-  const produktZelle = (a, link = true) => `${a.vorschau ? `<img class="mat-mini" src="${esc(a.vorschau)}" alt="" loading="lazy">` : ""}${link ? `<a class="mat-produktname" href="/materialablage/artikel/${a.id}" tabindex="-1">${nameHtml(a, true)}</a>${zusatzHtml(a)}${artNrKurz(a.article_no)}` : `${nameHtml(a, true)}${zusatzHtml(a)}${artNrKurz(a.article_no)}`}${a.length_m ? ` <span class="muted small mat-laenge">${esc(laengeText(a.length_m))}</span>` : ""}${demoMarke(a.demo)}`;
+  // Durchgang) bleibt der Name Text. width und height an den Bildern dieser Datei nennen den Kasten aus material.css
+  // (mat-mini 40, Mangelfotos 64, Produktbild 180 …; Audit vom 07.12.2026, A3) – ändert sich dort eine Größe, gehört sie
+  // hier nachgezogen (tests/test_audit0712_rest.py hält beides zusammen). Die Größe selbst bestimmt weiter das CSS.
+  const produktZelle = (a, link = true) => `${a.vorschau ? `<img class="mat-mini" src="${esc(a.vorschau)}" alt="" width="40" height="40" loading="lazy">` : ""}${link ? `<a class="mat-produktname" href="/materialablage/artikel/${a.id}" tabindex="-1">${nameHtml(a, true)}</a>${zusatzHtml(a)}${artNrKurz(a.article_no)}` : `${nameHtml(a, true)}${zusatzHtml(a)}${artNrKurz(a.article_no)}`}${a.length_m ? ` <span class="muted small mat-laenge">${esc(laengeText(a.length_m))}</span>` : ""}${demoMarke(a.demo)}`;
 
   /* Drei Gestalten je nach Breite des Inhalts (material.css, „Lieferung 5 – Geräte: listen“): ab 821 px alle Spalten;
      601–820 px eine engere Tabelle – Seriennummer unter der Inventar-Nr., Hersteller über dem Produkt, nächste Prüfung
@@ -2582,8 +2587,8 @@
       const weg = $(".mat-bildwahl-weg", feld);
       if (f) url = URL.createObjectURL(f);
       bild.classList.toggle("weg", !f && wahl.entfernen);
-      bild.innerHTML = f ? `<img src="${esc(url)}" alt="Vorschau: ${esc(f.name)}">`
-        : bisher ? `<img src="${esc(bisher)}" alt="Bisheriges ${esc(wort)}${wahl.entfernen ? " – wird entfernt" : ""}">`
+      bild.innerHTML = f ? `<img src="${esc(url)}" alt="Vorschau: ${esc(f.name)}" width="96" height="96">`
+        : bisher ? `<img src="${esc(bisher)}" alt="Bisheriges ${esc(wort)}${wahl.entfernen ? " – wird entfernt" : ""}" width="96" height="96">`
         : `<span class="mat-bildwahl-leer">kein ${esc(wort)}</span>`;
       // HEIC zeigt außer Safari kaum ein Browser an – hochgeladen und umgewandelt wird es trotzdem. (Ein schon ersetztes
       // Bild, dessen Adresse eben freigegeben wurde, meldet sich hier nicht mehr.)
@@ -3676,7 +3681,7 @@
       ${rueckrufBanner(a)}
       <div class="mat-pfad">${bc}</div>
       <div class="mat-artikelkopf mat-kopf-artikel">
-        ${p.bild ? bildLink(p.bild, p.original, `Produktbild ${produktName(p)}`, null, `<img class="mat-produktbild" src="${esc(p.bild_mittel || p.bild)}" alt="Produktbild ${esc(produktName(p))}">`) : '<div class="mat-produktbild leer" aria-hidden="true">kein Produktbild</div>'}
+        ${p.bild ? bildLink(p.bild, p.original, `Produktbild ${produktName(p)}`, null, `<img class="mat-produktbild" src="${esc(p.bild_mittel || p.bild)}" alt="Produktbild ${esc(produktName(p))}" width="180" height="180">`) : '<div class="mat-produktbild leer" aria-hidden="true">kein Produktbild</div>'}
         <div class="mat-artikeltitel">
           <h1><span class="mat-inv">${esc(a.inventory_no)}</span> ${verloren ? '<span class="mat-status s-gesperrt gross">verloren</span>' : statusMarke(a.status, true)}${anleitungKopf("artikel")}</h1>
           <p class="mat-produktzeile"><a href="/materialablage/katalog/produkt/${p.id}">${nameHtml(p)}</a>${zusatzHtml(p)}${artNrHtml(p.article_no)}</p>
@@ -4547,7 +4552,7 @@
     // engen Tabelle (601–820 px Inhalt) steht auch die Kategorie klein unter dem Produkt – mit eigener Spalte brauchte
     // die Liste gut 628 px und rollte bei 601–627 px Inhalt waagerecht (UI/UX vor dem Merge, B4).
     const produktZeile = (x) => `<tr><td data-l="Hersteller" class="mat-schmal-weg">${esc(x.manufacturer || "")}</td>
-          <td data-l="Produkt" class="mat-k-titel">${x.manufacturer ? `<div class="mat-schmal-zusatz small muted">${esc(x.manufacturer)}</div>` : ""}${x.vorschau ? `<img class="mat-mini" src="${esc(x.vorschau)}" alt="" loading="lazy">` : ""}<a href="/materialablage/katalog/produkt/${x.id}"><strong>${nameHtml(x, true)}${varianteHtml(x)}</strong></a>${artNrKurz(x.article_no)}${demoMarke(x.demo)}${x.category_name ? `<div class="mat-eng-zusatz small muted">${esc(x.category_name)}</div>` : ""}</td>
+          <td data-l="Produkt" class="mat-k-titel">${x.manufacturer ? `<div class="mat-schmal-zusatz small muted">${esc(x.manufacturer)}</div>` : ""}${x.vorschau ? `<img class="mat-mini" src="${esc(x.vorschau)}" alt="" width="40" height="40" loading="lazy">` : ""}<a href="/materialablage/katalog/produkt/${x.id}"><strong>${nameHtml(x, true)}${varianteHtml(x)}</strong></a>${artNrKurz(x.article_no)}${demoMarke(x.demo)}${x.category_name ? `<div class="mat-eng-zusatz small muted">${esc(x.category_name)}</div>` : ""}</td>
           <td data-l="Kategorie" class="mat-eng-weg">${esc(x.category_name || "")}</td><td data-l="Materialart" class="mat-k-halb">${esc(MATERIALART[x.material_kind])}</td>
           <td data-l="Intervall" class="mat-k-halb">${x.intervall.monate ? `${x.intervall.monate} Mon.` : "–"}</td>
           <td data-l="Lebensdauer" class="mat-k-halb">${x.lifetime_years ? `${x.lifetime_years} J.` : "–"}</td><td data-l="Bestand" class="mat-k-halb">${x.bestand}</td></tr>`;
@@ -5733,7 +5738,7 @@
     inhalt.innerHTML = `${p.demo ? '<p class="mat-demo-banner">DEMO – nicht für echte Prüfungen.</p>' : ""}
       <div class="mat-pfad">${pfadHtml(['<a href="/materialablage/katalog">Katalog</a>', ...p.kategorie_pfad.map((x) => `<a href="/materialablage/katalog?kategorie=${x.id}">${esc(x.name)}</a>`)])}</div>
       <div class="mat-artikelkopf">
-        ${p.bild ? bildLink(p.bild, p.original, `Produktbild ${produktName(p)}`, null, `<img class="mat-produktbild" src="${esc(p.bild_mittel || p.bild)}" alt="">`) : '<div class="mat-produktbild leer" aria-hidden="true">kein Produktbild</div>'}
+        ${p.bild ? bildLink(p.bild, p.original, `Produktbild ${produktName(p)}`, null, `<img class="mat-produktbild" src="${esc(p.bild_mittel || p.bild)}" alt="" width="180" height="180">`) : '<div class="mat-produktbild leer" aria-hidden="true">kein Produktbild</div>'}
         <div class="mat-artikeltitel"><h1>${nameHtml(p)}${varianteHtml(p)} ${demoMarke(p.demo)}${anleitungKopf("produkt")}</h1>
           ${DARF.verwalten ? `<div class="btn-row"><a class="btn secondary small" href="/materialablage/artikel/neu?produkt=${p.id}"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Artikel dieses Produkts<span class="k-anlegen"> anlegen</span></span></a></div>` : ""}
           ${k ? `<div class="btn-row"><button class="btn secondary small" data-act="bearbeiten">Bearbeiten</button>${produktMenue}</div>` : ""}</div>
@@ -7632,9 +7637,9 @@
       // Dateiauswahl – dort steht allein der erste (material.css). „Foto entfernen“ fragt nach und steht abgesetzt.
       // Ein optionaler Antwortpunkt nimmt kein Foto auf – nur ein altes (Entwurf von vorher) bleibt zu sehen und zu entfernen.
       const foto = x.art === "signature" || (antwort && !x.foto) ? "" : antwort ? `<div class="mat-punkt-foto">
-          ${bildLink(x.foto.web, x.foto.original, x.text, "punkte", `<img src="${esc(x.foto.vorschau)}" alt="Foto zu ${esc(x.text)}">`)}
+          ${bildLink(x.foto.web, x.foto.original, x.text, "punkte", `<img src="${esc(x.foto.vorschau)}" alt="Foto zu ${esc(x.text)}" width="64" height="64">`)}
           <button type="button" class="btn secondary small mat-foto-weg" data-act="pfoto-weg" data-rid="${x.id}">Foto entfernen</button></div>` : `<div class="mat-punkt-foto">
-          ${x.foto ? bildLink(x.foto.web, x.foto.original, x.text, "punkte", `<img src="${esc(x.foto.vorschau)}" alt="Foto zu ${esc(x.text)}">`) : ""}
+          ${x.foto ? bildLink(x.foto.web, x.foto.original, x.text, "punkte", `<img src="${esc(x.foto.vorschau)}" alt="Foto zu ${esc(x.text)}" width="64" height="64">`) : ""}
           <label class="btn secondary small mat-kamera">${x.foto ? "neues Foto" : "Foto"}<input type="file" accept="image/*" capture="environment" data-foto="${x.id}" class="mat-datei" aria-label="Foto zu ${esc(x.text)}"></label>
           <label class="btn secondary small mat-galerie">Galerie<input type="file" accept="image/*" data-foto="${x.id}" class="mat-datei" aria-label="Foto zu ${esc(x.text)} aus der Galerie wählen"></label>
           ${x.foto ? `<button type="button" class="btn secondary small mat-foto-weg" data-act="pfoto-weg" data-rid="${x.id}">Foto entfernen</button>` : ""}
@@ -7889,7 +7894,7 @@
             : istBestandteil(x) && x.art === "yesno" && x.wert ? esc(x.wert === "ja" ? "vorhanden" : "fehlt")
             : x.wert ? esc(x.wert) : '<span class="muted">–</span>'}${x.art === "yesno" && x.soll && !istBestandteil(x) ? ` <span class="muted small mat-soll">(Soll ${esc(x.soll)})</span>` : ""}${nummernLesen(x)}</td>
           <td data-l="Bemerkung">${x.notiz ? `<span class="mat-text">${esc(x.notiz)}</span>` : ""}</td>
-          <td data-l="Foto">${x.foto ? bildLink(x.foto.web, x.foto.original, `${x.text}${x.notiz ? ` – ${x.notiz}` : ""}`, "befunde", `<img class="mat-mini" src="${esc(x.foto.vorschau)}" alt="Foto">`) : ""}</td></tr>`).join("");
+          <td data-l="Foto">${x.foto ? bildLink(x.foto.web, x.foto.original, `${x.text}${x.notiz ? ` – ${x.notiz}` : ""}`, "befunde", `<img class="mat-mini" src="${esc(x.foto.vorschau)}" alt="Foto" width="40" height="40">`) : ""}</td></tr>`).join("");
       // Die Marke steht direkt unter der Überschrift „Ergebnis“ – nicht noch einmal als Zeile „Ergebnis“ (Reste, 4).
       const ergebnisBox = pr.entwurf ? `<p class="notice">Diese Prüfung ist noch offen – in Prüfung bei ${person(pr.pruefer)} seit ${esc(fmtZeit(pr.begonnen_am))}. Was hier steht, ist der aktuelle Stand des Entwurfs.</p>`
         : `<div class="mat-spalten"><section class="section"><h2>Ergebnis</h2><p class="mat-ergebnis-zeile">${ergebnisMarke(pr.ergebnis)}</p><dl class="mat-daten">
@@ -8695,7 +8700,7 @@
       if (!liste.length) { toast("Im Ordner liegt kein Artikel mehr, der nicht im Prüfdurchgang steht."); await neu(); return; }
       const such = (a) => [a.inventory_no, a.serial_no, a.manufacturer, a.model, a.description].filter(Boolean).join(" ").toLowerCase();
       const zeileHtml = (a) => `<label class="mat-zw-zeile" data-such="${esc(such(a))}"><input type="checkbox" class="da-wahl" value="${a.id}">
-        <span class="mat-zw-name"><strong class="mat-inv">${esc(a.inventory_no)}</strong> ${esc([a.manufacturer, a.model].filter(Boolean).join(" "))}${a.serial_no ? ` <span class="small muted mat-nowrap">SN ${esc(a.serial_no)}</span>` : ""}</span>
+        <span class="mat-zw-name"><strong class="mat-inv">${esc(a.inventory_no)}</strong> ${esc([a.manufacturer, a.model].filter(Boolean).join(" "))}${a.serial_no ? ` <span class="small muted">SN&nbsp;${nrHtml(a.serial_no)}</span>` : ""}</span>
         <span class="mat-zw-notiz">${esc(letztesGlied(a.pfad))} ${a.status ? statusMarke(a.status) : ""}${a.entwurf ? ` · in Prüfung bei ${esc(a.entwurf.pruefer)}` : ""}</span></label>`;
       const NICHTS = "Noch kein Artikel gewählt.";
       const mitSuche = liste.length > 6;
@@ -8929,7 +8934,7 @@
       m.links.length ? zeile("Links", m.links.map((l) => `<a href="${esc(l)}" target="_blank" rel="noopener noreferrer">${esc(kurzLink(l))}</a>`).join("<br>")) : "",
       m.note ? zeile(notizTitel, `<span class="mat-text">${esc(m.note)}</span>`) : ""].join("");
     return `${daten ? `<dl class="mat-daten mat-meldung-daten">${daten}</dl>` : ""}
-      ${m.fotos.length ? `<div class="mat-meldung-fotos">${m.fotos.map((f) => bildLink(f.web, f.original, `Foto zur Meldung ${m.manufacturer || ""} ${m.model || ""}`.trim(), `meldung-${m.id}`, `<img src="${esc(f.vorschau)}" alt="Foto zur Meldung" loading="lazy">`)).join("")}</div>` : ""}`;
+      ${m.fotos.length ? `<div class="mat-meldung-fotos">${m.fotos.map((f) => bildLink(f.web, f.original, `Foto zur Meldung ${m.manufacturer || ""} ${m.model || ""}`.trim(), `meldung-${m.id}`, `<img src="${esc(f.vorschau)}" alt="Foto zur Meldung" width="72" height="72" loading="lazy">`)).join("")}</div>` : ""}`;
   }
   // Im Produktdialog: was der Melder wusste – zum Nachschlagen, während die Felder schon vorbelegt sind.
   // Für welchen Ordner gemeldet wurde: der Pfad, wenn das Konto den Ordner sieht – sonst nur die Gliederung (Phase 2).
@@ -9428,7 +9433,7 @@
       const nr = a.felder.article_no && a.felder.article_no.wert;
       return `<section class="mat-vs-ausf"><div class="mat-vs-ausf-kopf"><div><h4>Ausführung ${a.nr}${nr ? `: <span class="mat-ganz">${esc(nr)}</span>` : ""}</h4>
         ${a.im_katalog ? `<p class="small">Steht schon im Katalog als <a href="/materialablage/katalog/produkt/${a.im_katalog.id}">${esc(a.im_katalog.name)}</a>.</p>` : ""}</div>
-        ${bild && bild.datei ? `<a class="mat-vs-bild" href="${esc(rechercheDatei(m, bild.n))}" target="_blank" rel="noopener"><img src="${esc(rechercheDatei(m, bild.n))}" alt="${esc(`Bild ${nr || `der Ausführung ${a.nr}`}`)}" loading="lazy"></a>` : ""}</div>
+        ${bild && bild.datei ? `<a class="mat-vs-bild" href="${esc(rechercheDatei(m, bild.n))}" target="_blank" rel="noopener"><img src="${esc(rechercheDatei(m, bild.n))}" alt="${esc(`Bild ${nr || `der Ausführung ${a.nr}`}`)}" width="72" height="72" loading="lazy"></a>` : ""}</div>
         ${ausfuehrungTabelle(a, kats, je)}</section>`;
     };
     // V1: Nichts anlegbar an einer offenen Meldung – ein Satz mit dem Weg; V5: „Fehlendes nachladen“ nur, wenn etwas fehlt.
@@ -9531,7 +9536,7 @@
         <div class="mat-ue-felder"><div class="field-row"><div><label for="${id("art")}">Artikelnummer des Herstellers</label><input type="text" id="${id("art")}" class="ue-art" maxlength="80" value="${esc(wert(f.article_no) || "")}" ${TASTATUR_NUMMER}${zu("article_no")}>${hilfe("article_no")}<div class="help" id="${id("art")}-hilfe"></div></div>
           <div><label for="${id("desc")}">Bemerkung</label><input type="text" id="${id("desc")}" class="ue-desc" maxlength="${BESCHREIBUNG_MAX}" value="${esc(wert(f.description) || "")}" ${TASTATUR_NAME}${zu("description")}>${hilfe("description")}</div></div>
         ${reihen.join("")}
-        ${bild && bild.anbieten ? `<label class="inline mat-ue-bild"><input type="checkbox" class="ue-bild" ${bild.vorgewaehlt ? "checked" : ""}> Bild übernehmen <img src="${esc(rechercheDatei(m, bild.n))}" alt="" loading="lazy"></label>` : ""}
+        ${bild && bild.anbieten ? `<label class="inline mat-ue-bild"><input type="checkbox" class="ue-bild" ${bild.vorgewaehlt ? "checked" : ""}> Bild übernehmen <img src="${esc(rechercheDatei(m, bild.n))}" alt="" width="56" height="56" loading="lazy"></label>` : ""}
         <p class="error mat-ue-fehler" role="alert" hidden></p></div></fieldset>`;
     };
     const titel = anlegbar.length === 1 ? "Produkt aus der Recherche anlegen" : "Produkte aus der Recherche anlegen";
@@ -9765,7 +9770,7 @@
         return `<section class="mat-vs-ausf${a.anlegbar ? "" : " nicht"}"><div class="mat-vs-ausf-kopf"><div>
           <label class="inline mat-rs-wahl"><input type="radio" name="pd-rs-nr" value="${a.nr}"${a.nr === nr ? " checked" : ""}${(fest === null ? a.anlegbar : a.nr === fest) ? "" : " disabled"}> Ausführung ${a.nr}${anr ? `: <span class="mat-ganz">${esc(anr)}</span>` : ""}</label>
           ${a.im_katalog ? `<p class="small">Steht schon im Katalog als <a href="/materialablage/katalog/produkt/${a.im_katalog.id}" target="_blank" rel="noopener">${esc(a.im_katalog.name)}</a>.</p>` : ""}</div>
-          ${bild && bild.datei ? `<a class="mat-vs-bild" href="${esc(url.datei(r, bild.n))}" target="_blank" rel="noopener"><img src="${esc(url.datei(r, bild.n))}" alt="${esc(`Bild ${anr || `der Ausführung ${a.nr}`}`)}" loading="lazy"></a>` : ""}</div>
+          ${bild && bild.datei ? `<a class="mat-vs-bild" href="${esc(url.datei(r, bild.n))}" target="_blank" rel="noopener"><img src="${esc(url.datei(r, bild.n))}" alt="${esc(`Bild ${anr || `der Ausführung ${a.nr}`}`)}" width="72" height="72" loading="lazy"></a>` : ""}</div>
           ${ausfuehrungTabelle(a, kats, je)}</section>`;
       };
       const grund = frei.length || fest !== null ? "" : "Alle Ausführungen stehen schon im Katalog – es gibt nichts zu übernehmen.";
@@ -9991,7 +9996,7 @@
         ${wahl.map((f) => `<label class="inline"><input type="checkbox" class="pd-rs-datei" value="${f.n}"${f.vorgewaehlt ? " checked" : ""}> ${esc(f.titel)} <span class="muted small">${art(f)}</span></label>`).join("")}
         ${nicht.map((f) => `<p class="small mat-ue-nicht">${f.url ? fremdLink(f.url, esc(f.titel)) : esc(f.titel)} <span class="muted">(${art(f)})</span> – ${esc(grund(f))}</p>`).join("")}
         ${!wahl.length && !nicht.length ? '<p class="help">Zu dieser Ausführung hat die Recherche keine Dokumente gefunden.</p>' : ""}
-        ${bild ? `<label class="inline mat-ue-bild"><input type="checkbox" id="pd-rs-bild"${bildWahl.datei ? "" : " checked"}> Bild aus der Recherche übernehmen <img src="${esc(url.datei(r, bild.n))}" alt="" loading="lazy"></label>` : ""}
+        ${bild ? `<label class="inline mat-ue-bild"><input type="checkbox" id="pd-rs-bild"${bildWahl.datei ? "" : " checked"}> Bild aus der Recherche übernehmen <img src="${esc(url.datei(r, bild.n))}" alt="" width="56" height="56" loading="lazy"></label>` : ""}
         <div class="mat-rs-fehler" role="alert" tabindex="-1"></div></fieldset>`;
     }
     // O4: Nach einem Teilfehler steht das Produkt schon – der Satz sagt das, darunter die fehlenden Dateien mit Link; der
@@ -10806,7 +10811,7 @@
     // Produkt zuordnen – für eine Angabe (Karte) oder für die ausgewählten Zeilen.
     function zuordnenDialogNa(titel, hilfe, vorschlaege, ziel, aktuell) {
       dialog(`<h2>${esc(titel)}</h2><p class="help">${esc(hilfe)}</p>
-        ${vorschlaege.length ? `<div class="mat-feldkopf">Vorschläge</div><div class="mat-treffer mat-na-vorschlaege">${vorschlaege.map((p, i) => `<div class="mat-treffer-produkt">${p.vorschau ? `<img class="mat-mini" src="${esc(p.vorschau)}" alt="">` : ""}<button type="button" class="mat-treffer-wahl" data-v="${i}"><strong>${esc(p.name)}</strong>${artNrKurz(p.article_no)}${demoMarke(p.demo)}</button></div>`).join("")}</div>` : ""}
+        ${vorschlaege.length ? `<div class="mat-feldkopf">Vorschläge</div><div class="mat-treffer mat-na-vorschlaege">${vorschlaege.map((p, i) => `<div class="mat-treffer-produkt">${p.vorschau ? `<img class="mat-mini" src="${esc(p.vorschau)}" alt="" width="40" height="40">` : ""}<button type="button" class="mat-treffer-wahl" data-v="${i}"><strong>${esc(p.name)}</strong>${artNrKurz(p.article_no)}${demoMarke(p.demo)}</button></div>`).join("")}</div>` : ""}
         <label for="nz-q">Produkt suchen</label>
         <div class="mat-produktwahl"><input type="search" id="nz-q" autocomplete="off" ${TASTATUR_SUCHE}><div id="nz-treffer" class="mat-treffer"></div></div>
         <div id="nz-gewaehlt" class="mat-gewaehlt" hidden></div>
@@ -11002,7 +11007,7 @@
   const tagZeit = (iso) => fmtZeit(iso).replace(",", "");         // „20.10.2026 13:05“ in der Zeit des Browsers
   // Fotos einer Meldung: Vorschau, groß die Webfassung – ein Original gibt es nicht (F4), „Original“ zeigt dieselbe.
   const mangelFotos = (m, titel) => ((m.fotos || []).length ? `<div class="mat-mangel-fotos">${m.fotos.map((f, i) => bildLink(f.web, f.web,
-    `${titel} – Foto ${i + 1}`, `mangel-${m.id}`, `<img class="mat-mini" src="${esc(f.vorschau)}" alt="">`,
+    `${titel} – Foto ${i + 1}`, `mangel-${m.id}`, `<img class="mat-mini" src="${esc(f.vorschau)}" alt="" width="64" height="64">`,
     `Foto ${i + 1} zur Mangelmeldung groß zeigen`)).join("")}</div>` : "");
 
   // Nach dem Melden steht oben, was geschah – der Toast allein ist am Telefon schnell weg.
@@ -11235,7 +11240,7 @@
       ${k.demo ? `<p class="mat-demo-banner">${DEMO_ARTIKEL}</p>` : ""}
       ${banner.map(([cls, t]) => `<p class="mat-banner ${cls}" role="note">${esc(t)}</p>`).join("")}
       <div class="mat-psa-kopf">
-        ${p.bild && p.vorschau ? bildLink(p.bild, p.bild, `Produktbild ${name}`, null, `<img class="mat-psa-bild" src="${esc(p.vorschau)}" alt="">`, `Produktbild groß zeigen: ${name}`)
+        ${p.bild && p.vorschau ? bildLink(p.bild, p.bild, `Produktbild ${name}`, null, `<img class="mat-psa-bild" src="${esc(p.vorschau)}" alt="" width="88" height="88">`, `Produktbild groß zeigen: ${name}`)
           : '<div class="mat-psa-bild leer" aria-hidden="true">kein Bild</div>'}
         <div class="mat-psa-titel">
           <h2 id="psa-${Number(k.id)}">${inv} ${k.verloren ? '<span class="mat-status s-gesperrt">verloren</span>' : statusMarke(k.status)}</h2>

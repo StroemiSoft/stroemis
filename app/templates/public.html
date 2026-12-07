@@ -16,7 +16,7 @@
 <a class="sprunglink" href="#inhalt">Zum Inhalt</a>
 <header class="bauchbinde">
   <a class="brand" href="/oeffentlich/">
-    {% if cfg.MASKOTTCHEN %}<span class="maskottchen"><img src="{{ url_for('static', filename=cfg.MASKOTTCHEN) }}" alt="strömis.de"></span>{% else %}<span class="wortmarke">{% if cfg.WORTMARKE %}<img src="{{ url_for('static', filename='img/dlrg-wortmarke.svg') }}" alt="DLRG">{% else %}DLRG{% endif %}</span>{% endif %}
+    {% if cfg.MASKOTTCHEN %}<span class="maskottchen"><img src="{{ url_for('static', filename=cfg.MASKOTTCHEN) }}" alt="strömis.de"{% if cfg.MASKOTTCHEN_MASSE %} width="{{ cfg.MASKOTTCHEN_MASSE[0] }}" height="{{ cfg.MASKOTTCHEN_MASSE[1] }}"{% endif %}></span>{% else %}<span class="wortmarke">{% if cfg.WORTMARKE %}<img src="{{ url_for('static', filename='img/dlrg-wortmarke.svg') }}" alt="DLRG">{% else %}DLRG{% endif %}</span>{% endif %}
     <span class="trenner" aria-hidden="true"></span>
     <span class="funktion">{% if dev_umgebung %}Entwicklungsserver<small>dev.strömis.de · öffentliche Strömipedia</small>{% else %}Strömungsrettung<small>strömis.de · öffentliche Strömipedia</small>{% endif %}</span>
   </a>

@@ -803,7 +803,8 @@ def klartext(content, bildtext=False):
 
     def bild(m):
         unterschrift = m.group(2) or m.group(3) or ""
-        return " ".join(t for t in ((m.group(1) if bildtext else ""), unterschrift) if t) or " "
+        alt = m.group(1) if bildtext and not ist_schmuckbild(m.group(1)) else ""      # die Marke ist keine Beschreibung
+        return " ".join(t for t in (alt, unterschrift) if t) or " "
     text = _KT_BILD_RE.sub(bild, text)
     text = _KT_LINK_RE.sub(r"\1", text)
     text = _KT_INLINE_CALLOUT_RE.sub(lambda m: m.group(2) if m.group(1).lower() in _KT_CALLOUTS else m.group(0), text)
@@ -941,6 +942,155 @@ def verzeichnis(pid):
         seiten.append({"id": r["id"], "titelzeile": bool(_UEBERSCHRIFT_RE.match(erste)),
                        "ueberschriften": [z.strip() for z in zeilen if _UEBERSCHRIFT_RE.match(z)]})
     return jsonify(seiten=seiten)
+
+
+# --- Bilder ohne Beschreibung (Audit vom 07.12.2026, A17) --------------------------------------------------------------
+# 205 von 747 Artikelbildern der Produktion hatten keinen brauchbaren Alternativtext: leer und ohne Bildunterschrift oder
+# nur der Dateiname. Entscheidung des Nutzers vom 07.12.2026: Der Editor fragt nach dem Einfügen nach der
+# „Bildbeschreibung“ (wiki.js), und eine Liste zeigt je Seite die Bilder, denen sie fehlt.
+# Ein Bild, das nichts zeigt, was der Text nicht sagt (Schmuckbild), trägt als Beschreibung genau dieses Wort:
+# ![Schmuckbild](bild.jpg). Die Leseansicht gibt es mit leerem alt aus (markdown.js, MD.istSchmuckbild), in der Liste fehlt
+# es. Die Marke steht im Alternativtext, weil der alles übersteht, was mit dem Text geschieht – Editor, „Als Markdown
+# kopieren“, Markdown- und ZIP-Export, Import; ein Zusatz an der Adresse ginge bei jeder Änderung am Bild (Breite, Drehen,
+# Ersetzen) verloren, ein Bildtitel im Editor.
+SCHMUCKBILD = "Schmuckbild"
+# Bild-Schreibweise wie imageOccurrences in wiki.js, dazu der Titel (= Bildunterschrift) und rohes <img>.
+_BILD_MD_RE = re.compile(r'!\[((?:\\.|[^\]\\])*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)')
+_BILD_HTML_RE = re.compile(r"<img\b[^<>]*>", re.IGNORECASE)
+_BILD_ATTR_RE = re.compile(r"""\b(alt|src)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""", re.IGNORECASE)
+# Was als ![…](…) im Text steht, aber kein Bild ist: Video und Ton (NICHT_BILD in wiki.js) und HTML-Bausteine.
+_KEIN_BILD_RE = re.compile(r"\.(?:mp4|m4v|mov|webm|mp3|m4a|ogg|oga|wav|html)(?:\?[^#]*)?(?:#.*)?$", re.IGNORECASE)
+_BILDENDUNG_RE = re.compile(r"\.(?:jpe?g|png|gif|webp|avif|heic|heif|svg|bmp|tiff?)$", re.IGNORECASE)
+# Namen, wie Kameras, Telefone und Bildschirmfotos sie vergeben – oder nur Ziffern und Trennzeichen, eine Prüfsumme.
+_KAMERANAME_RE = re.compile(
+    r"(?:(?:img|dsc[nf]?|pxl|mvimg|gopr|dji|cimg|sam|p)[-_ ]?\d{3,}[\w.() -]*"
+    r"|(?:screenshot|bildschirmfoto|whatsapp image|signal|image|photo|scan)[-_ ]?\d[\w.:() -]*"
+    r"|image|unnamed|untitled|unbenannt|[\d\s._-]+|[0-9a-f]{12,})", re.IGNORECASE)
+_INLINE_CODE_RE = re.compile(r"(`+)(?!`)(.+?)(?<!`)\1(?!`)")
+
+
+def ist_schmuckbild(alt):
+    return (alt or "").strip().casefold() == SCHMUCKBILD.casefold()
+
+
+def _code_maskiert(content):
+    """Der Inhalt mit Leerzeichen an der Stelle von Codeblöcken und `Code` – gleich lang, Zeile für Zeile. Ein Beispiel
+    „![…](…)“ im Code ist kein Bild (wie codeMaske in wiki.js)."""
+    raus, zaun = [], None
+    for zeile in (content or "").split("\n"):
+        m = _ZAUN_RE.match(zeile)
+        if m:
+            zaun = None if zaun and zeile.strip().startswith(zaun) else (zaun or m.group(1))
+            raus.append(" " * len(zeile))
+        elif zaun:
+            raus.append(" " * len(zeile))
+        else:
+            raus.append(_INLINE_CODE_RE.sub(lambda c: " " * len(c.group(0)), zeile))
+    return "\n".join(raus)
+
+
+def _kursivzeile(zeile):
+    """Besteht die Zeile nur aus einem kursiven Stück („*Text*“, „_Text_“, auch fett-kursiv)? So schreibt man eine
+    Bildunterschrift (markdown.js nachbearbeiten: ein kursiver Absatz direkt unter dem Bild)."""
+    t = zeile.strip(" \t>")
+    if len(t) < 3 or t[0] not in "*_" or t[-1] != t[0]:
+        return False
+    z, innen = t[0], t[1:-1]
+    if innen.startswith(z * 2) and innen.endswith(z * 2) and len(innen) > 4:
+        innen = innen[2:-2]
+    return bool(innen.strip()) and z not in innen.replace("\\" + z, "") and not innen[0].isspace() and not innen[-1].isspace()
+
+
+def _hat_unterschrift(text, anfang, ende):
+    """Steht direkt unter dem Bild an text[anfang:ende] eine Bildunterschrift? Entweder in der nächsten Zeile desselben
+    Absatzes (das Bild beendet seine Zeile) oder – steht das Bild allein in seinem Absatz – als nächster Absatz."""
+    zeilenende = text.find("\n", ende)
+    if zeilenende < 0 or text[ende:zeilenende].strip():
+        return False
+    rest = text[zeilenende + 1:].split("\n", 40)
+    if rest and rest[0].strip(" \t>"):
+        return _kursivzeile(rest[0])
+    zeilenanfang = text.rfind("\n", 0, anfang) + 1
+    if text[zeilenanfang:anfang].strip(" \t>"):
+        return False                                    # vor dem Bild steht Text: kein eigener Absatz
+    naechste = next((z for z in rest if z.strip(" \t>")), "")
+    return _kursivzeile(naechste)
+
+
+def _nur_dateiname(alt, url, namen):
+    """Ist die Beschreibung nur ein Dateiname? Mit Bildendung, wie der Name der Datei selbst (abgelegt oder beim
+    Hochladen – bis zum 07.12.2026 trug der Editor ihn als Alternativtext ein) oder wie Kameras und Bildschirmfotos
+    benennen."""
+    if _BILDENDUNG_RE.search(alt) or _KAMERANAME_RE.fullmatch(alt):
+        return True
+    datei = unquote(re.sub(r"[?#].*$", "", url)).rsplit("/", 1)[-1]
+    kandidaten = set()
+    for name in (datei, (namen or {}).get(datei) or ""):
+        name = name.strip().casefold()
+        if name:
+            kandidaten.update((name, os.path.splitext(name)[0]))
+    return alt.casefold() in kandidaten
+
+
+def bilder_ohne_beschreibung(content, namen=None):
+    """Die Bilder eines Seiteninhalts ohne brauchbare Beschreibung, in der Reihenfolge des Texts:
+    [{nr, url, art: "leer" | "dateiname", alt}]. „nr“ zählt alle Bilder der Seite ab 1 – die Leseansicht gibt dem n-ten
+    Bild die Kennung „bild:n“ (markdown.js), dorthin springt die Liste. Ohne Beschreibung ist ein Bild, dessen
+    Alternativtext leer ist und das keine Bildunterschrift hat (Titel in Anführungszeichen, <figcaption> oder ein
+    kursiver Absatz direkt darunter – dieselbe Regel wie der Audit), oder dessen Alternativtext nur ein Dateiname ist
+    (namen: abgelegter Name → Name beim Hochladen). Schmuckbilder (SCHMUCKBILD) zählen nicht; Videos, Ton und
+    HTML-Bausteine sind keine Bilder."""
+    content = content or ""
+    if "![" not in content and "<img" not in content.lower():
+        return []
+    text = _code_maskiert(content)
+    stellen = []                                        # (Anfang, Alternativtext, Adresse, hat Unterschrift)
+    for m in _BILD_MD_RE.finditer(text):
+        alt = _KT_ESCAPE_RE.sub(r"\1", content[m.start(1):m.end(1)])
+        stellen.append((m.start(), alt, m.group(2), bool(m.group(3)) or _hat_unterschrift(text, m.start(), m.end())))
+    klein = text.lower()
+    for m in _BILD_HTML_RE.finditer(text):
+        attr = {a.group(1).lower(): next(w for w in a.groups()[1:] if w is not None) for a in _BILD_ATTR_RE.finditer(m.group(0))}
+        if not attr.get("src"):
+            continue
+        auf, zu = klein.rfind("<figure", 0, m.start()), klein.find("</figure", m.end())
+        in_figur = auf >= 0 and zu >= 0 and klein.find("</figure", auf, m.start()) < 0
+        stellen.append((m.start(), html.unescape(attr.get("alt", "")), html.unescape(attr["src"]),
+                        in_figur and "<figcaption" in klein[auf:zu]))
+    out, nr = [], 0
+    for _, alt, url, unterschrift in sorted(stellen):
+        if _KEIN_BILD_RE.search(url):
+            continue
+        nr += 1
+        alt = re.sub(r"\s+", " ", alt).strip()
+        if ist_schmuckbild(alt):
+            continue
+        if not alt:
+            if not unterschrift:
+                out.append({"nr": nr, "url": re.sub(r"#.*$", "", url), "art": "leer", "alt": ""})
+        elif _nur_dateiname(alt, url, namen):
+            out.append({"nr": nr, "url": re.sub(r"#.*$", "", url), "art": "dateiname", "alt": alt})
+    return out
+
+
+@bp.get("/bilder-ohne-beschreibung")
+@wiki_required
+def bilder_liste():
+    """Je Seite die Bilder ohne Beschreibung (bilder_ohne_beschreibung) – nur Seiten, die das Konto bearbeiten darf: Dort
+    kann es die Beschreibung im Editor eintragen. Mit zahl=1 nur die Zahlen (Hinweis auf der Übersicht). Gerechnet wird
+    bei jedem Abruf aus dem Text der Seiten – wie das Verzeichnis einer Seite ohne eigenen Text, ohne abgeleitete
+    Tabelle."""
+    namen = {r["file"]: r["original_name"] for r in db.query("SELECT file, original_name FROM wiki_files")}
+    seiten = []
+    for r in db.query("SELECT * FROM wiki_pages WHERE deleted_at IS NULL AND (content LIKE '%![%' OR content LIKE '%<img%') "
+                      "ORDER BY title COLLATE NOCASE, id"):
+        bilder = bilder_ohne_beschreibung(r["content"], namen)
+        if bilder and can_edit(r) and can_read(r):     # bearbeiten schließt lesen ein – hier ausdrücklich, die Liste nennt Titel
+            seiten.append({"id": r["id"], "title": r["title"], "slug": r["slug"], "bilder": bilder})
+    zahl = sum(len(s["bilder"]) for s in seiten)
+    if request.args.get("zahl") == "1":
+        return jsonify(bilder=zahl, seiten=len(seiten))
+    return jsonify(bilder=zahl, seiten=seiten)
 
 
 @bp.post("/pages")

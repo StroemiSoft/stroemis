@@ -378,12 +378,17 @@ input[type=radio], input[type=checkbox] { accent-color: var(--anthrazit); }
 /* Text auf hellen Flächen (UI/UX A5, vorher nur in der Materialablage): Rot kommt auf --rot-hell, --grau-hell und den
    hellen Hinweisflächen nur auf 4,0–4,4 : 1, Grau auf 4,3–4,5 : 1 – unter WCAG AA (4,5 : 1). Links und Textknöpfe stehen
    dort im dunklen Rot (--rot-auf-flaeche, über 6 : 1), Nebentext in Anthrazit; auch beim Überfahren einer Tabellenzeile.
-   Neue helle Flächen mit Links oder Nebentext gehören in diese Listen. */
+   Neue helle Flächen mit Links oder Nebentext gehören in diese Listen. Seit dem Audit vom 07.12.2026 (A9 Rest – roter
+   Link in markiertem Text, 4,33 : 1) auch die Flächen im Artikel selbst: Hervorhebung (mark, auch die Marke einer
+   kommentierten Stelle), gelb hinterlegter Text, Kopfzelle, Code und der Titel einer Klappbox; steht die Fläche im Link
+   statt der Link auf der Fläche, gilt die Regel darunter. Im Editor siehe „Links auf Flächen im Editor“. */
 :is(.notice, .note-box, .mail-bericht, .inline-toc, .callout, .wiki-content blockquote, .c-quote, .diff,
+    .wiki-content :is(mark, .tc-gelb, th, code), details.accordion > summary,
     .wiki-editor .toastui-editor-contents > :is([class^="co-"], [class*=" co-"], [class*="coz-"]),
     .zelle.st-mangelhaft, .zelle.st-nachpruefung_mangelhaft,
     .mat-mangelzeile, .mat-punkt.mangel, .mat-fs-warnung, .mat-pruefergebnis.bad, .mat-austausch-liste.fehler,
     .mat-importhinweis, .mat-mangel-warnung, .mat-fs-maengel, .mat-rr-kasten) :is(a:not(.btn), .lnk) { color: var(--rot-auf-flaeche); }
+.wiki-content a:not(.btn) :is(mark, code) { color: var(--rot-auf-flaeche); }
 @media (hover: hover) and (pointer: fine) { table.list tr:hover td :is(a:not(.btn), .lnk) { color: var(--rot-auf-flaeche); } }
 :is(.callout, .zelle.st-mangelhaft, .zelle.st-nachpruefung_mangelhaft,
     .mat-mangelzeile, .mat-punkt.mangel, .mat-fs-warnung, .mat-pruefergebnis.bad, .mat-austausch-liste.fehler,
@@ -909,7 +914,9 @@ html.tastatur dialog[open] .dlg-body { max-height: calc(var(--vv-h, 100dvh) - 22
 dialog.lightbox { width: min(1200px, 97vw); border-top: 0; background: var(--anthrazit); color: var(--weiss); }
 .lb { display: grid; grid-template-columns: 1fr 340px; max-height: 92vh; }
 .lb-img { background: var(--schwarz); display: flex; align-items: center; justify-content: center; min-height: 240px; position: relative; }
-.lb-img img { max-width: 100%; max-height: 92vh; object-fit: contain; }
+/* width und height am <img> (S.webMasse, Audit 07.12.2026 A3) geben nur das Seitenverhältnis vor, solange das Bild lädt –
+   die Größe bestimmen weiter max-width und max-height. */
+.lb-img img { width: auto; height: auto; max-width: 100%; max-height: 92vh; object-fit: contain; }
 .lb-nav { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,.5); color: var(--weiss); border: 0; font-size: 2rem; padding: 8px 12px; cursor: pointer; }
 .lb-nav.prev { left: 0; } .lb-nav.next { right: 0; }
 .lb-side { background: var(--weiss); color: var(--anthrazit); padding: 16px 18px; overflow: auto; }
@@ -1015,6 +1022,24 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 /* Rot auf der Markierung erreicht 4,3 : 1 – im Titel deshalb dunkler (Kontrast AA). */
 .trefferliste .treffer-titel mark { color: var(--rot-auf-flaeche); }
 .treffer-tipps { margin: 8px 0 0; padding-left: 20px; }
+/* Liste „Bilder ohne Beschreibung“ (Audit vom 07.12.2026, A17; wiki.js zeigeBilderliste): je Seite eine Überschrift mit
+   Zahl und Pfad, darunter die Bilder als Kacheln – Vorschau auf hellem Grund, darunter die Art („ohne Beschreibung“,
+   „nur der Dateiname: …“). Die ganze Kachel ist der Link an die Stelle im Artikel. */
+.bilder-seite h2 { font-size: 1.1rem; margin: 26px 0 2px; }
+.bilder-seite h2 .badge { margin-left: 4px; vertical-align: 2px; }
+.bilderliste { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.bilderliste a { display: block; height: 100%; border: 1px solid var(--linie); border-radius: var(--radius); color: var(--anthrazit);
+  text-decoration: none; font-size: var(--fs-klein); overflow-wrap: anywhere; }
+.bilderliste a > img { display: block; width: 100%; height: 110px; object-fit: contain; background: var(--grau-hell); }
+.bilderliste a > span { display: block; padding: 6px 8px 8px; }
+@media (hover: hover) and (pointer: fine) { .bilderliste a:hover { border-color: var(--rot); color: var(--rot-auf-flaeche); } }
+/* Hinweis auf die Liste unter der Übersicht (bilderHinweis): Der Link bricht nicht mitten im Namen der Liste um. */
+#home-bilder a { white-space: nowrap; }
+/* Dialog „Bildbeschreibung“ (wiki.js beschreibungDialog): je Bild die Vorschau links, Feld und Häkchen daneben. */
+.bildtext-zeile { display: flex; gap: 12px; align-items: flex-start; margin: 14px 0 0; }
+.bildtext-zeile > img { flex: none; width: 96px; height: 72px; object-fit: contain; background: var(--grau-hell); border: 1px solid var(--linie); }
+.bildtext-zeile > div { flex: 1 1 auto; min-width: 0; }
+.bildtext-zeile label:first-child { margin-top: 0; }
 .wiki-meta { font-size: var(--fs-klein); color: var(--grau); border-bottom: 2px solid var(--anthrazit); padding-bottom: 8px; margin-bottom: 20px; }
 .wiki-content h1 { font-size: 1.7rem; margin-top: 1.2em; }
 .wiki-content h2 { font-size: 1.35rem; margin-top: 1.4em; border-bottom: 1px solid var(--linie); padding-bottom: 3px; }
@@ -1046,20 +1071,29 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 .wiki-content code { background: var(--grau-hell); padding: 1px 4px; border-radius: var(--radius); font-size: .9em; }
 .wiki-content pre { background: var(--grau-hell); padding: 10px 12px; overflow: auto; }
 .wiki-content pre code { background: none; padding: 0; }
+/* Lange Links (Audit vom 07.12.2026, A22 – bei 320 px ragten Seiten 3 bis 4 px über): Eine Adresse oder ein Dateiname
+   ohne Trennstelle bricht an jeder Stelle um. „anywhere“ statt des geerbten „break-word“, weil nur das auch die
+   Mindestbreite senkt – in Flex-Zeilen (Klappbox-Titel am Finger) und Inline-Blöcken blieb der Link sonst am Stück.
+   In Tabellen entscheidet weiter die Zelle (.lang-wort, unten): Dort zöge ein überall brechender Link seine Spalte auf
+   einen Buchstaben zusammen. Die Listen unter dem Artikel (.children-list) und der Klappbox-Titel stehen bei ihren Regeln. */
+.wiki-content a { overflow-wrap: anywhere; }
+.wiki-content :is(th, td) a { overflow-wrap: inherit; }
 /* Breite Tabellen scrollen in ihrem eigenen Bereich, statt die Textspalte aufzuschieben. */
 .table-scroll { overflow-x: auto; margin: 1em 0; }
 .table-scroll table { margin: 0; }
 /* Randhinweis (Audit vom 04.12.2026, A12 – am Telefon rollten 32 Seiten seitwärts, ohne dass man es sah): Um den Rahmen
    einer Tabelle im Artikel liegt .tabelle-rand (markdown.js nachbearbeiten); an der Kante, hinter der noch Spalten
-   kommen, steht ein schmaler Schatten (mehr-links/mehr-rechts, beim Rollen nachgeführt). Er fängt keine Tipps ab. */
+   kommen, steht ein Schatten (mehr-links/mehr-rechts, beim Rollen nachgeführt). Er fängt keine Tipps ab. Seit dem Audit
+   vom 07.12.2026 (A12 Rest – der Schatten war da, fiel aber nicht auf) 24 statt 14 px breit und an der Kante mit
+   --abdunkeln statt --abdunkeln-leicht: die äußerste Spalte liegt sichtbar im Schatten. */
 .tabelle-rand { position: relative; margin: 1em 0; }
 .tabelle-rand > .table-scroll { margin: 0; }
 .tabelle-rand::before, .tabelle-rand::after {
-  content: ""; position: absolute; top: 0; bottom: 0; width: 14px; z-index: 2; pointer-events: none;
+  content: ""; position: absolute; top: 0; bottom: 0; width: 24px; z-index: 2; pointer-events: none;
   opacity: 0; transition: opacity .15s;
 }
-.tabelle-rand::before { left: 0; background: linear-gradient(to right, var(--abdunkeln-leicht), transparent); }
-.tabelle-rand::after { right: 0; background: linear-gradient(to left, var(--abdunkeln-leicht), transparent); }
+.tabelle-rand::before { left: 0; background: linear-gradient(to right, var(--abdunkeln), transparent); }
+.tabelle-rand::after { right: 0; background: linear-gradient(to left, var(--abdunkeln), transparent); }
 .tabelle-rand.mehr-links::before, .tabelle-rand.mehr-rechts::after { opacity: 1; }
 /* Lange Wörter („Strömungsrettungsausbildung“) brechen in ihrer Zelle um, statt die Tabelle über die Spalte hinaus zu
    verbreitern (A12) – mit Trennstrich, wo die Sprache (lang="de") es kennt, und nie schmaler als 5em. Nur Zellen mit
@@ -1144,7 +1178,9 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 .callout-danger { border-color: var(--co-danger-ka); background: var(--co-danger-fl); }
 .callout-success { border-color: var(--co-success-ka); background: var(--co-success-fl); }
 .callout-note { border-color: var(--co-note-ka); background: var(--co-note-fl); }
-.children-list { margin-top: 30px; border-top: 1px solid var(--linie); padding-top: 12px; }
+/* Unterseiten, „Was hierher verweist“ und Anhänge stehen außerhalb von .wiki-content: Ein langer Titel oder Dateiname
+   bricht auch hier um, statt aus seiner Spalte über den Seitenrand zu ragen (A22). */
+.children-list { margin-top: 30px; border-top: 1px solid var(--linie); padding-top: 12px; overflow-wrap: anywhere; }
 .children-list ul { columns: 2; list-style: none; padding: 0; margin: 6px 0; }
 .children-list li { padding: 2px 0; break-inside: avoid; }
 /* Verzeichnis einer Seite ohne eigenen Text (Wunsch vom 13.11.2026): die Unterseiten als Baum in einer Spalte, je Seite
@@ -1229,8 +1265,9 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 }
 /* Das Inhaltsverzeichnis als Schublade von rechts (F13, Knopf „Inhalt“ in der Suchzeile, markdown.js inhaltEinrichten):
    wie der Seitenbaum von links – unter der Kopfleiste bis unten, höchstens 360 px breit, darunter abgedunkelt. Bis
-   1180 px: Im Lesemodus öffnet sie zwischen 1024 und 1180 px „Inhalt“ in der Pfadzeile (Plan Phase 5d, Rückfrage aus 5c –
-   dort fehlt die Spur mit der Gliederung, und die Suchzeile steht noch nicht). */
+   1180 px: Zwischen 1024 und 1180 px öffnet sie „Inhalt“ in der Artikel-Leiste – dort fehlt die Spur mit der Gliederung,
+   und die Suchzeile steht noch nicht (im Lesemodus seit Plan Phase 5d rechts in der Pfadzeile, mit Stufe seit dem Audit
+   vom 07.12.2026, A16, an der Stelle von #pg-toc – vorher lag das Verzeichnis dort nur im Menü „Mehr“). */
 .wiki-inhalt-knopf, .wiki-inhalt { display: none; }
 .wiki-head .kopfknopf.lese-inhalt-knopf { display: none; }   /* stärker als die spätere .wiki-head .kopfknopf */
 @media (max-width: 1180px) {
@@ -1247,7 +1284,8 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
   body:not(.editing) .wiki-suchzeile > .wiki-inhalt-knopf { display: inline-flex; }
 }
 @media (min-width: 1024px) and (max-width: 1180px) {
-  .wiki-shell.lesemodus .wiki-head > .lese-inhalt-knopf:not(.hidden) { display: inline-flex; margin-left: auto; flex: none; }
+  .wiki-head .kopfknopf.lese-inhalt-knopf:not(.hidden) { display: inline-flex; flex: none; }
+  .wiki-head > .lese-inhalt-knopf { margin-left: auto; }
   body:has(.wiki-inhalt.open)::after {
     content: ""; position: fixed; inset: var(--topbar) 0 0 0; background: var(--abdunkeln-leicht); z-index: 1090;
   }
@@ -1289,7 +1327,8 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 .toc { margin-bottom: 26px; }
 .toc-list { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--linie); }
 .toc-list li { margin: 0; }
-.toc-list a { display: block; padding: 3px 8px; color: var(--anthrazit); text-decoration: none; border-left: 2px solid transparent; margin-left: -2px; line-height: 1.3; }
+.toc-list a { display: block; padding: 3px 8px; color: var(--anthrazit); text-decoration: none; border-left: 2px solid transparent; margin-left: -2px; line-height: 1.3;
+  overflow-wrap: anywhere; }   /* eine Überschrift aus einem langen Wort (Adresse, Dateiname) bricht in der schmalen Spur um (A22) */
 @media (hover: hover) and (pointer: fine) { .toc-list a:hover { border-left-color: var(--rot); color: var(--rot); } }
 .toc-list .l1 a { padding-left: 18px; } .toc-list .l2 a { padding-left: 28px; font-size: var(--fs-klein); } .toc-list .l3 a { padding-left: 38px; font-size: var(--fs-klein); }
 /* Fünfte Ebene: noch eine Stufe tiefer, sonst stünde sie bündig mit der vierten. */
@@ -1411,6 +1450,8 @@ body.public .wiki-shell { grid-template-columns: 250px minmax(0, 1fr) 240px; }
 .slideshow .slide.show { opacity: 1; }
 .slideshow .slide.pan-a { animation: pan-a 20s linear forwards; }
 .slideshow .slide.pan-b { animation: pan-b 20s linear forwards; }
+/* Nach einem Durchlauf steht das letzte Bild, wo es gerade ist (auth.js; Audit vom 07.12.2026, A18). */
+.slideshow.steht .slide { animation-play-state: paused; }
 @keyframes pan-a { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.12) translate(-2%, 1.5%); } }
 @keyframes pan-b { from { transform: scale(1.12) translate(2%, -1.5%); } to { transform: scale(1) translate(0, 0); } }
 .slideshow::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(227,6,19,.25) 0%, rgba(227,6,19,.55) 55%, rgba(120,0,10,.85) 100%); }
@@ -1425,7 +1466,7 @@ body.public .wiki-shell { grid-template-columns: 250px minmax(0, 1fr) 240px; }
 details.accordion { border: 1px solid var(--linie); border-left: 4px solid var(--grau); margin: 1em 0; background: var(--weiss); }
 details.accordion > summary {
   cursor: pointer; padding: 8px 12px 8px 32px; font-weight: 600; background: var(--grau-hell);
-  position: relative; list-style: none;
+  position: relative; list-style: none; overflow-wrap: anywhere;   /* ein langes Wort im Titel bricht auch in der Flex-Zeile am Finger (A22) */
 }
 details.accordion > summary::-webkit-details-marker { display: none; }
 /* Der Pfeil wird selbst gezeichnet – der Editor zeigt denselben, dort aufgeklappt. */
@@ -2226,6 +2267,9 @@ h1.seitentitel,
 .krumen { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--fs-klein); min-width: 0; }
 .krumen .krume { display: inline-flex; align-items: center; gap: 5px; color: var(--grau); text-decoration: none; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { .krumen a.krume:hover { color: var(--rot); text-decoration: underline; } }
+/* Mit der Maus ist jede verlinkte Krume mindestens 24 × 24 px (Audit vom 07.12.2026, A4; WCAG 2.5.8; vorher 20 px hoch) –
+   die Pfadzeile ist mit ihren Knöpfen höher und bleibt, wie sie ist. Am Finger gelten 44 px (unten). */
+@media not (pointer: coarse) { .krumen a.krume { min-height: 24px; min-width: 24px; } }
 .krumen .krume[aria-current] { color: var(--schwarz); font-weight: 700; }
 .krumen .krume-icon { font-size: 1em; line-height: 1; }
 .krumen .krume-sep { color: var(--linie); }
@@ -2776,6 +2820,12 @@ dialog.us-dlg { width: min(640px, 96vw); }
 .wiki-editor .toastui-editor-ww-container .toastui-editor-contents del,
 .wiki-editor .toastui-editor-ww-container .toastui-editor-contents s { color: inherit; }
 .wiki-editor .toastui-editor-ww-container .toastui-editor-contents a:not([href*="/media/wiki/"]) { color: var(--rot); }
+/* Links auf Flächen im Editor (Audit vom 07.12.2026, A9 Rest): Die Regel darüber ist stärker als die Liste „Text auf
+   hellen Flächen“ oben – auf Callout, Zitat, Kopfzelle, Code, Hervorhebung und Klappbox-Titel stand der Link im Editor
+   deshalb weiter im hellen Rot (4,0 bis 4,4 : 1). Hier wie in der Leseansicht im dunklen Rot. */
+.wiki-editor .toastui-editor-ww-container .toastui-editor-contents
+  :is(mark, .tc-gelb, th, code, blockquote, [class^="co-"], [class*=" co-"], [class*="coz-"], .ak-titel) a:not([href*="/media/wiki/"]),
+.wiki-editor .toastui-editor-ww-container .toastui-editor-contents a:not([href*="/media/wiki/"]) :is(mark, code) { color: var(--rot-auf-flaeche); }
 .wiki-editor .toastui-editor-ww-container .toastui-editor-contents h5,
 .wiki-editor .toastui-editor-ww-container .toastui-editor-contents h6 {
   font-size: .83em; font-weight: 700; color: inherit;
@@ -3070,6 +3120,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
   .wiki-head .mode-toggle button { padding-left: 8px; padding-right: 8px; }
   /* Die Liste „Unterseiten“ unter dem Text: jeder Link eine 44-px-Zeile. */
   .children-list a { display: inline-block; padding: 12px 0; }
+  #home-bilder a { padding-top: 14px; padding-bottom: 14px; }   /* Link im Hinweissatz: 45 px Tippfläche, die Zeile bleibt (A17) */
   .seitentitel-zeile .page-icon { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; }
   .autorzeile .autor-knopf { min-height: 44px; }
   .rundknopf { width: 44px; height: 44px; }
@@ -3137,10 +3188,12 @@ dialog.us-dlg { width: min(640px, 96vw); }
 }
 /* Artikel-Leiste am Finger, wo der Text schmal ist (Gerätetest 01.11.2026, T1 – Tablet quer mit Seitenbaum und
    Kommentarspalte, Fold): „Teilen“ und „Inhaltsverzeichnis“ weichen in „⋯“ aus (pageMenu nimmt auf, was nicht zu sehen
-   ist), damit Pfad und Knöpfe in eine 62-px-Zeile passen. Kommentieren bleibt als Knopf. */
+   ist), damit Pfad und Knöpfe in eine 62-px-Zeile passen. Kommentieren bleibt als Knopf. Ist die Gliederung ausgeblendet
+   (body.toc-aus), bleibt „Inhalt“ in der Leseansicht stehen – sonst stünde weder die Spalte noch ihr Knopf da (Audit vom
+   07.12.2026, A16); im Editor bleibt es beim Menü. */
 @media (pointer: coarse) {
   @container wiki-kopf (max-width: 720px) {
-    .btn-row #pg-share, .btn-row #pg-toc { display: none; }
+    .btn-row #pg-share, body:not(.toc-aus) .btn-row #pg-toc, .editing-head .btn-row #pg-toc { display: none; }
   }
   /* Das Inhaltsverzeichnis als Dialog (FT1): jeder Abschnitt eine 44-px-Zeile. Das Zitat eines Kommentars führt zur
      Textstelle (in der Spur und im Blatt über dem Artikel, W6) – ebenfalls mindestens 44 px (vorher 27). */

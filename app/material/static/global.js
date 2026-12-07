@@ -67,7 +67,7 @@ window.MatGlobal = (function () {
                      ["Lebensende", t.lebensende && fmtTag(t.lebensende)]].filter(([, wert]) => wert);
     const sperre = t.sperre ? ` <span class="mat-status ${SPERRE[t.sperre] || "s-gesperrt"}">${esc(t.sperre)}</span>` : "";
     return `<article class="mg-karte">
-      ${t.vorschau ? `<img class="mg-bild" src="${esc(t.vorschau)}" alt="" loading="lazy">` : '<span class="mg-bild leer" aria-hidden="true"></span>'}
+      ${t.vorschau ? `<img class="mg-bild" src="${esc(t.vorschau)}" alt="" width="72" height="72" loading="lazy">` : '<span class="mg-bild leer" aria-hidden="true"></span>'}
       <div class="mg-text">
         <p class="mg-gl"><span class="mg-gl-marke"><span class="mat-vorlesen">Gliederung </span>${esc(t.gliederung || "ohne Gliederung")}</span></p>
         <p class="mg-kopf"><strong class="mg-inv">${esc(t.inventory_no)}</strong>${sperre}${t.demo ? ' <span class="mat-demo">DEMO</span>' : ""}</p>

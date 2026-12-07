@@ -15289,3 +15289,79 @@ Filter, Toast, Festschreib-Anfrage).
   breiter werden. Das `word-spacing: .08em` aus Phase 5d (h1–h4, h5/h6 der Strömipedia, Modulname der Startseite) ist
   wieder heraus. README „DLRG-Wortmarke einsetzen“ sagt, wie die Änderung bei einer neu gelieferten Schrift zu
   wiederholen ist. Test: `tests/test_plan_p5d_navi.py` prüft die Schriftdateien.
+
+## Audit vom 07.12.2026: Auslieferung, Bildbeschreibungen, Inhaltsverzeichnis, lange Nummern
+
+Ein Audit der Produktion (340 angemeldete und 3 öffentliche Seiten in 10 Größen, 15/20) nannte 15 offene Befunde.
+Gebaut sind A1, A3, A4, A9, A12, A15, A16, A17, A18, A19, A21 und A22. Entscheidungen des Nutzers vom 07.12.2026: Die
+App packt `/static` selbst (A1), die Diashow hält nach einem Durchlauf an (A18), der Editor fragt nach der
+Bildbeschreibung und eine Liste zeigt die Altfälle (A17), große Ordner bleiben, wie sie sind (A20). Nicht gebaut: A7
+(schon früher entschieden), A13 (Überschriften in Artikeln – Inhalt, kein Code). Alle Module; kein Schema.
+
+### Auslieferung, Anmeldeseite, Leitstelle, Bilder
+
+- **Packen (A1):** CSS, JavaScript, SVG, JSON und Text unter `/static/` und `/static/material/` gehen mit gzip hinaus,
+  wenn der Browser es annimmt (`app/statisch.py` – je Datei einmal je Prozess gepackt und im Speicher gehalten, neu
+  bei geänderter Datei). Eigener ETag je Fassung, `Vary: Accept-Encoding`, 304 und HEAD stimmig, Haltbarkeit wie
+  bisher; nicht gepackt werden Bilder, Schriften, Dateien unter 1 kB und Teilabrufe. Erstaufruf der Materialablage:
+  1,7 MB → 0,5 MB Text. Die Proxy-Zeile `gzip_types` ist dafür nicht mehr nötig (README „Komprimieren und
+  Zwischenspeichern“); doppelt gepackt wird nichts.
+- **CSS ohne Kommentare (A19):** Die eigenen CSS-Dateien gehen ohne Kommentare und Leerzeilen hinaus (567 → 357 kB,
+  gepackt 63 kB); die Dateien im Repository bleiben, wie sie sind, keine Regel wird umgeschrieben.
+- **Diashow der Anmeldeseite (A18):** Jedes Bild kommt einmal; danach bleibt das letzte stehen, nichts bewegt sich mehr.
+  Ein einzelnes Bild wandert nicht. Mit „Bewegung reduzieren“ steht von Anfang an ein Bild (vorher blieb die Fläche
+  leer).
+- **Leitstelle (A21):** Die Reiter „Nutzer“ und „Einstellungen“ sagen Vorlesehilfen, welcher gewählt ist
+  (`aria-selected`, `tabpanel`); Pfeil links/rechts, Pos1 und Ende wechseln – wie in den Riegenkarten.
+- **Bilder (A3):** Jedes `<img>` trägt `width` und `height` (Listen der Materialablage, Alben, Riegenkarten,
+  Profilbilder, Zeichen der Kopfleiste, Kartenkacheln; Ausnahme Unterschriften). Artikelbilder der Strömipedia laden in
+  der Breite, in der sie dastehen: Der Artikel nennt schmalere Fassungen (400, 1000, 1800 px,
+  `/media/wiki/<Bild>?b=…`, WebP unter `media/wiki_webp/`, entstehen beim ersten Abruf, Rechte wie das Bild), der
+  Browser wählt nach Anzeigebreite und Pixeldichte – auch in Tabellen und am Telefon. Ein Bild mit 2511 × 4134 px in
+  119 px lädt 130 kB statt 1,9 MB. Die Großansicht zeigt weiter das Bild selbst.
+
+### Materialablage
+
+- **Lange Seriennummern brechen um (A15):** Die Ordnertabelle ragte bei 1280 und 1440 px über die Seite, wenn eine
+  23-stellige Seriennummer ohne Trennstelle darin stand – Nummern bis 24 Zeichen blieben seit F40 in einem Stück, noch
+  längere ohne Trennstelle hatten gar keine Umbruchstelle. Jetzt bleiben Nummern bis 16 Zeichen in einer Zeile
+  (`.mat-nr`), längere dürfen umbrechen (`.mat-nr-lang`: an ihren Trennstellen, ohne Trennstelle an jeder Stelle) –
+  überall, wo `nrHtml` sie setzt (Ordner, Artikelseite, Prüfung, Prüfdurchgang, Rückrufe, Meine PSA), und neu auch im
+  Dialog „Artikel aufnehmen“, der vorher seitlich rollte. Gemessen auf DEMO mit Nummern von 23 bis 80 Zeichen:
+  126 Ordneransichten (1280 und 1440 px, mit und ohne Spalte „Prüfen“), vorher 16 mit waagerechtem Bildlauf (16 bis
+  394 px), nachher keine; keine kurze Nummer umbrochen.
+- **Brotkrumen mit der Maus 24 px hoch (A4 Rest):** Die Glieder des Ordnerpfads sind mit der Maus 26 px hoch (vorher
+  16 px; Polster mit negativem Rand, die Seite steht pixelgleich), die verlinkten Krumen der Pfadzeile in der
+  Strömipedia 24 px (vorher 20 px). Am Finger bleibt es bei 44 px. Die Häkchen der Mehrfachauswahl (20 × 16 px) und
+  der Rundknopf (22 × 22 px) haben ihre 24-px-Trefferfläche seit Plan Phase 3/4 als unsichtbares `::before` – das
+  Audit maß das Rechteck; nichts geändert, im Test über `elementFromPoint` nachgemessen.
+- **Große Ordner (A20):** bleibt, wie es ist (Entscheidung des Nutzers vom 07.12.2026).
+
+### Strömipedia
+
+- **Inhaltsverzeichnis in jeder Breite (A16):** Zwischen 1024 und 1180 px – dort fehlt die Spur rechts, und die
+  Suchzeile steht erst darunter – steht „Inhalt“ jetzt auch mit Stufe in der Artikel-Leiste und öffnet das Verzeichnis
+  als Schublade von rechts (vorher nur im Menü „Mehr“ als Dialog; im Lesemodus seit Phase 5d). Am Finger bleibt „Inhalt“
+  ab 1181 px stehen, solange die Gliederung ausgeblendet ist. Die Übung „Lesen“ führt dort über den Knopf.
+- **Randhinweis an rollenden Tabellen (A12):** 24 statt 14 px breit, an der Kante `--abdunkeln`. Er steht jetzt auch,
+  wenn die Seite in einem Reiter im Hintergrund geladen wurde – der ResizeObserver meldet dort nicht, nach 250 ms wird
+  einmal gebündelt nachgemessen (`markdown.js`, `RAND_FRIST`).
+- **Lange Links (A22):** Adressen und Dateinamen ohne Trennstelle brechen um – im Artikel (`overflow-wrap: anywhere`, in
+  Tabellen nach der Zelle), im Titel einer Klappbox, im Inhaltsverzeichnis und in den Listen „Unterseiten“, „Was
+  hierher verweist“ und „Anhänge dieser Seite“. Bei 320 px ragt keine Seite mehr über.
+- **Links auf Flächen (A9):** im dunklen Rot (`--rot-auf-flaeche`, ≥ 5,9 : 1) in Hervorhebung, an der Marke einer
+  kommentierten Stelle, in gelb hinterlegtem Text, Kopfzelle, Code und Klappbox-Titel; im Editor auch auf Callout und
+  Zitat, wo die Regel bisher unterlag.
+- **Bildbeschreibung (A17):** Nach dem Einfügen eines Bildes (Einfügemenü, Zwischenablage, Hineinziehen; mehrere in
+  einem Dialog) fragt der Editor nach der „Bildbeschreibung“ – mit „Schmuckbild – ohne Beschreibung“ und „Später“; „ALT“
+  am Bild öffnet denselben Dialog. Der Dateiname wird nicht mehr als Alternativtext eingetragen. Ein Schmuckbild steht
+  als `![Schmuckbild](…)` im Text und wird mit leerem `alt` ausgegeben.
+- **Liste „Bilder ohne Beschreibung“ (A17):** `/stroemipedia?bilder=ohne-beschreibung` zeigt je Seite, die das Konto
+  bearbeiten darf, die Bilder mit leerem Alternativtext ohne Bildunterschrift oder nur mit Dateinamen – mit Vorschau, Art
+  und Sprung an die Stelle (`bild:n`); auf der Übersicht steht ein Hinweis mit der Zahl. Schnittstelle
+  `GET /api/wiki/bilder-ohne-beschreibung` (`?zahl=1`).
+
+Tests: neu `tests/test_audit0712_rest.py`, `test_audit0712_material.py`, `test_audit0712_wiki.py`; an geänderte
+Literale angepasst `test_ladegewicht.py`, `test_geraetetest_teil1.py`, `test_plan_p5b_riegen.py`,
+`test_material_vor_merge_3.py`, `test_plan_p5d_seiten.py`, `test_plan_p4_wiki.py`, `test_wiki_geraetetest.py`,
+`test_module_nach_merge.py`.

@@ -203,6 +203,14 @@ window.MD = (function () {
     renderer(token) { return calloutHtml(token.kind, token.emoji, this.parser.parseInline(token.tokens), token.farbe); },
   };
 
+  /* Schmuckbild (Audit vom 07.12.2026, A17): Ein Bild, das nichts zeigt, was der Text nicht sagt, trägt als Beschreibung
+     genau dieses Wort – ![Schmuckbild](bild.jpg). Ausgegeben wird es mit leerem alt (Vorleseprogramme übergehen es), in
+     der Liste „Bilder ohne Beschreibung“ fehlt es. So unterscheidet es sich von einem Bild, das noch niemand beschrieben
+     hat (leeres alt im Text). Die Marke steht im Alternativtext, weil der alles übersteht, was mit dem Text geschieht:
+     Editor, „Als Markdown kopieren“, Export und Import (api_wiki.py SCHMUCKBILD – dieselbe Regel). */
+  const SCHMUCKBILD = "Schmuckbild";
+  const istSchmuckbild = (alt) => String(alt || "").trim().toLowerCase() === SCHMUCKBILD.toLowerCase();
+
   /* Bildbreite steckt als Fragment in der Adresse: ![Alt](bild.jpg#w=60%)
      Der WYSIWYG-Editor schreibt Adressen beim Speichern prozentkodiert zurück ("%" wird "%25").
      Beide Schreibweisen werden gelesen, sonst ginge die Breite beim ersten Speichern verloren. */
@@ -242,10 +250,50 @@ window.MD = (function () {
   function bildGroesse(href) {
     const w = imageWidth(href);
     const m = masseVon(href);
-    if (m && !w) return ` width="${m[0]}" height="${m[1]}"`;
-    if (m && /^\d+$/.test(w)) return ` width="${esc(w)}" height="${Math.max(1, Math.round(w * m[1] / m[0]))}"`;
-    return w ? ` width="${esc(w)}"` : "";
+    if (m && !w) return ` width="${m[0]}" height="${m[1]}"${bildQuellen(href, m, "")}`;
+    if (m && /^\d+$/.test(w)) return ` width="${esc(w)}" height="${Math.max(1, Math.round(w * m[1] / m[0]))}"${bildQuellen(href, m, w)}`;
+    // Breite in %: Das Seitenverhältnis reicht nachbearbeiten() als Stil nach (data-masse) – so steht auch hier der Platz.
+    return w ? ` width="${esc(w)}"${m ? ` data-masse="${m[0]}x${m[1]}"${bildQuellen(href, m, "")}` : ""}` : "";
   }
+
+  /* Schmalere Fassungen eines großen Artikelbildes (Audit vom 07.12.2026, A3): Der Server liefert JPEG, PNG und WebP
+     unter „?b=<Breite>“ auch in 400, 1000 und 1800 px Breite (images.WIKI_STUFEN). srcset nennt die Fassungen, die
+     deutlich schmaler sind als das Bild, und zuletzt das Bild selbst; der Browser wählt nach Anzeigebreite (sizes) und
+     Pixeldichte. sizes ist bei einer Breite in px genau sie, sonst vorerst die Lesespalte – nachbearbeiten() misst nach
+     (Tabelle, Spalten, Telefon). src bleibt das Bild selbst: für die Großansicht, das Bildmenü und Browser ohne srcset. */
+  const STUFEN = [400, 1000, 1800];
+  const LESESPALTE = 690;                  // --lesebreite in app.css
+  function bildQuellen(href, m, breitePx) {
+    const pfad = String(href).replace(/[#?].*$/, "");
+    // Leerraum oder Komma in der Adresse trennten in srcset die Einträge – dann lieber ohne.
+    if (!/\.(jpe?g|png|webp)$/i.test(pfad) || /[\s,]/.test(pfad)) return "";
+    const stufen = STUFEN.filter((s) => s <= m[0] * 0.8);
+    if (!stufen.length) return "";
+    const quellen = stufen.map((s) => `${pfad}?b=${s} ${s}w`).concat(`${pfad} ${m[0]}w`).join(", ");
+    const sizes = breitePx ? `${breitePx}px` : `(max-width: ${LESESPALTE}px) 100vw, ${LESESPALTE}px`;
+    return ` srcset="${esc(quellen)}" sizes="${esc(sizes)}"${breitePx ? "" : ' data-sizes="messen"'}`;
+  }
+  /* Die gemessene Anzeigebreite als sizes – nur für Bilder ohne Breite in px und nur, solange sie Platz einnehmen (in
+     einer zugeklappten Box bleibt die Lesespalte stehen). Greift max-height, zählt die sichtbare Breite, nicht der Kasten
+     (object-fit: contain, app.css). Läuft gleich nach dem Einsetzen: Die Bilder laden erst, wenn sie ins Bild kommen
+     (loading="lazy") – bis dahin steht die richtige Breite da. */
+  function bildSizesMessen(wurzel) {
+    wurzel.querySelectorAll('img[data-sizes="messen"]').forEach((img) => {
+      const r = img.getBoundingClientRect();
+      const b = +img.getAttribute("width"), h = +img.getAttribute("height");
+      const masse = (img.getAttribute("data-masse") || "").split("x").map(Number);
+      const verh = b > 0 && h > 0 ? b / h : masse[0] > 0 && masse[1] > 0 ? masse[0] / masse[1] : 0;
+      if (!(r.width > 0 && r.height > 0)) return;
+      const breite = Math.max(1, Math.ceil(verh ? Math.min(r.width, r.height * verh) : r.width));
+      if (img.sizes !== `${breite}px`) img.sizes = `${breite}px`;
+    });
+  }
+  // Fenster gedreht oder verbreitert: neu messen, damit der Browser bei Bedarf die breitere Fassung holt.
+  let messUhr = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(messUhr);
+    messUhr = setTimeout(() => bildSizesMessen(document), 250);
+  });
 
   /* --- Auszeichnungen, die Markdown selbst nicht kennt -----------------------------------
      Unterstreichen, Hervorheben, Hoch- und Tiefstellen gibt es in Docmost, in Markdown aber
@@ -429,7 +477,7 @@ window.MD = (function () {
         const name = href.replace(/^\/media\/wiki\//, "").replace(/#.*$/, "");
         return `<span class="html-embed-platz" data-src="${esc(href)}" data-titel="${esc(text || "")}">HTML-Baustein: ${esc(name)}</span>`;
       }
-      const img = `<img src="${esc(href)}" alt="${esc(text || "")}"${bildGroesse(href)} loading="lazy">`;
+      const img = `<img src="${esc(href)}" alt="${esc(istSchmuckbild(text) ? "" : text || "")}"${bildGroesse(href)} loading="lazy">`;
       // Der Titel eines Bildes ist die Bildunterschrift: ![Alt](bild.jpg "Unterschrift")
       return title ? `<figure>${img}<figcaption>${esc(title)}</figcaption></figure>` : img;
     },
@@ -665,8 +713,17 @@ window.MD = (function () {
       if (text) kaestchen.setAttribute("aria-label", text.length > 200 ? text.slice(0, 199).trimEnd() + "…" : text);
     });
 
+    // Bild mit Breite in %: das Seitenverhältnis als Stil, damit der Platz steht, bevor es geladen ist (eine Höhe in %
+    // gibt es nicht; Audit vom 07.12.2026, A3). „auto“ lässt nach dem Laden das Bild selbst entscheiden.
+    wurzel.querySelectorAll("img[data-masse]").forEach((img) => {
+      const [b, h] = (img.getAttribute("data-masse") || "").split("x").map(Number);
+      if (b > 0 && h > 0) img.style.aspectRatio = `auto ${b} / ${h}`;
+    });
+    bildSizesMessen(wurzel);
+
     // Bilder und Videos im Vollbild ansehen
     wurzel.querySelectorAll("img").forEach((img) => {
+      if (istSchmuckbild(img.getAttribute("alt"))) img.setAttribute("alt", "");     // rohes <img alt="Schmuckbild"> (Import)
       if (img.closest("a")) return;                     // verlinkte Bilder behalten ihren Link
       // Ein zweiter Lauf über denselben Baum hinge einen zweiten Rückruf an – und ein Klick
       // öffnete das Vollbild doppelt.
@@ -853,7 +910,11 @@ window.MD = (function () {
      Gemessen wird nur im ResizeObserver, der nach dem Layout meldet – beim ersten Zeichnen für jeden Rahmen –, und für
      alle gemeldeten Rahmen auf einmal: erst lesen, dann schreiben. Vorher maß jede Tabelle gleich nach ihrem Umbau, und
      jede Messung erzwang ein neues Layout des ganzen Artikels („Rechtesystem“ am Telefon gedrosselt: längste Aufgabe
-     rund 0,8 s; Audit B4). */
+     rund 0,8 s; Audit B4).
+     Der ResizeObserver meldet nur, solange der Browser die Seite zeichnet: Lädt sie im Hintergrund (Reiter nicht
+     vorn, Prüfwerkzeug), blieb jede rollende Tabelle ohne Hinweis, bis der Reiter nach vorn kam (Audit vom 07.12.2026,
+     A12 Rest – in einem Reiter im Hintergrund nachgestellt: 8 Tabellen, 0 Hinweise). Rahmen, die er nach RAND_FRIST
+     noch nicht gemeldet hat, werden deshalb einmal von Hand gemessen – gebündelt und erst nach dem Zeichnen, B4 bleibt. */
   const LANG_WORT = /[^\s\-‐–—/]{16,}/u;
   const randVon = (box) => {
     const rand = box.parentElement;
@@ -882,9 +943,12 @@ window.MD = (function () {
         rand.classList.toggle("mehr-rechts", rest - links > 1);
       });
   }
+  const RAND_FRIST = 250;
+  const randGemeldet = new WeakSet();
   const randBeobachter = window.ResizeObserver
     ? new ResizeObserver((eintraege) => {
       const boxen = new Set(eintraege.map((e) => e.target.closest(".table-scroll") || e.target));
+      boxen.forEach((box) => randGemeldet.add(box));
       randMessen([...boxen]);
     }) : null;
   function randhinweis(boxen) {
@@ -894,6 +958,11 @@ window.MD = (function () {
     });
     // Ohne ResizeObserver (sehr alte Browser) einmal gleich messen – auch dann gebündelt.
     if (!randBeobachter) randMessen(boxen.filter((box) => box.isConnected));
+    // Mit ihm nur, was er nach der Frist noch nicht gemeldet hat (Seite im Hintergrund, siehe oben).
+    else if (boxen.length) setTimeout(() => {
+      const offen = boxen.filter((box) => box.isConnected && !randGemeldet.has(box));
+      if (offen.length) randMessen(offen);
+    }, RAND_FRIST);
   }
 
   function enhance(root, opts) {
@@ -1645,6 +1714,7 @@ window.MD = (function () {
   }
 
   return { render, bildmasse, reinigen, entziffern, klappTitel, buildToc, tocHtml, enhance, scrollToHash, tocScrollspy, istInhaltsbild, istInhaltsmedium,
+           SCHMUCKBILD, istSchmuckbild,
            sucheVerdrahten, suchzeileEinrichten, inhaltEinrichten, titelZusaetze, mitZusatz, trefferseite, markieren,
            CALLOUTS, CALLOUT_FARBEN, ALIGNS, MARKERS, COLOR_NAMES, VIDEO_RE, AUDIO_RE, esc, allEmojis,
            fenceMask, imageWidth, embedMasse, istBaustein, bausteinElement, bausteinMasse,

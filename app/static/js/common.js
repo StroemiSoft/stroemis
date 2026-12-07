@@ -1139,6 +1139,14 @@ window.S = (function () {
      Materialablage, Nutzer V13) – ✕ zum Schließen und Entfernen, ↑/↓ für die Reihenfolge, jeweils mit Namen fürs Vorlesen.
      attrs ist fertiges Attribut-HTML, klasse die Knopfklasse. */
   const plural = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
+  /* webMasse: width und height für das <img> einer Web-Fassung (längste Kante höchstens 1800 px, images.WEB_MAX) aus
+     den Maßen des Originals – so steht der Platz im Leuchtkasten, bevor das Bild geladen ist (Audit 07.12.2026, A3).
+     Ohne Maße (ältere Zeilen, Videos ohne Angabe) leer. */
+  const webMasse = (b, h) => {
+    if (!(b > 0 && h > 0)) return "";
+    const f = Math.min(1, 1800 / Math.max(b, h));
+    return ` width="${Math.max(1, Math.round(b * f))}" height="${Math.max(1, Math.round(h * f))}"`;
+  };
   const bewegungAus = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   function rollen(el, opt = {}) {
     if (!el) return;
@@ -1297,7 +1305,7 @@ window.S = (function () {
 
   return { esc, api, toast, dialog, confirm, fmtDate, fmtCoord, CAT, titel, info, overlayVerlauf, dialogVerlauf, klassenVerlauf,
            schubladeZustand,
-           feldFehler, feldOk, fehlschlag, menue, menueSchwebend, plural, wann, rollen, weich, schliessenKnopf, entfernenKnopf,
+           feldFehler, feldOk, fehlschlag, menue, menueSchwebend, plural, wann, rollen, weich, webMasse, schliessenKnopf, entfernenKnopf,
            reihenfolgeKnoepfe, ziel, bildVerkleinern };
 })();
 

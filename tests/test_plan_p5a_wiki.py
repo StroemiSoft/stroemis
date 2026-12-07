@@ -19,6 +19,7 @@ import json
 import os
 import re
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -169,6 +170,23 @@ def da(s, ausdruck, sek=10):
     return s.warte(f"!!({ausdruck})", sek)
 
 
+def tipp(s, sel, sek=5):
+    """Wie s.klick, wartet aber bis zu sek Sekunden, bis die Mitte des Ziels frei ist: Ein Menü oder eine Leiste, die
+    mit Übergang erscheint, lässt den ersten Versuch auf einem langsamen Rechner danebengehen (CI am 07.12.2026, rot an
+    „Abbrechen“ der Zuschneide-Leiste; unter Last auch an „Verschieben“ im Seitenmenü). Liefert den letzten Befund oder
+    None; ein verfehlter erster Versuch steht im Protokoll."""
+    ende = time.monotonic() + sek
+    erster = True
+    while True:
+        befund = s.klick(sel)
+        if befund is None or time.monotonic() > ende:
+            return befund
+        if erster:
+            print("Hinweis, erster Versuch:", befund)
+            erster = False
+        s.b.warten(0.2)
+
+
 def oeffnen(s, pfad, warten="document.querySelector('.wiki-head') && document.querySelector('#tree li')"):
     s.oeffnen(pfad, warten=0.5)
     assert da(s, warten, 15), pfad
@@ -315,7 +333,8 @@ def verschieben_finger(s, u, p):
     oeffnen(s, f"/stroemipedia/{p['a2']['slug']}")
     assert s.klick("#pg-more") is None
     assert da(s, "document.querySelector('.tree-menu [data-a=\"move\"]')")
-    assert s.klick(".tree-menu [data-a=\"move\"]") is None
+    befund = tipp(s, ".tree-menu [data-a=\"move\"]")
+    assert befund is None, befund
     assert da(s, DIALOG_OFFEN)
     assert da(s, "document.activeElement.id === 'vs-ziel'"), fokus(s)
     # Tippflächen im Dialog (gemessen) und ein Tipp auf die Mitte trifft.
@@ -481,7 +500,8 @@ def zuschneiden_finger(s, p):
     s.b.warten(0.1)
     s.b.rufen("Input.dispatchTouchEvent", type="touchEnd", touchPoints=[])
     assert da(s, f"(() => {{ const r = {RAHMEN}; return r.b < 0.6 && r.b > 0.4 && r.x === 0; }})()"), s.js(RAHMEN)
-    assert s.klick(".ed-crop-leiste [data-crop=weg]") is None
+    befund = tipp(s, ".ed-crop-leiste [data-crop=weg]")
+    assert befund is None, befund
     assert da(s, "!document.querySelector('.ed-crop-rahmen')")
     fehlerfrei(s, "Zuschneiden 360")
 

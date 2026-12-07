@@ -8,7 +8,7 @@
   <section class="section">
     <h2>Profilbild{% call info("profilbild", "Profilbild") %}Es steht neben deinem Namen an jeder Seite der Strömipedia, die du erstellt oder bearbeitet hast. Ohne Bild werden die Initialen gezeigt.{% endcall %}</h2>
     <div class="profilbild">
-      <div class="pb-vorschau" id="pb-vorschau" aria-hidden="true">{% if avatar %}<img src="{{ avatar }}" alt="">{% endif %}<span class="pb-kuerzel{% if avatar %} hidden{% endif %}">{{ initialen }}</span></div>
+      <div class="pb-vorschau" id="pb-vorschau" aria-hidden="true">{% if avatar %}<img src="{{ avatar }}" alt="" width="256" height="256">{% endif %}<span class="pb-kuerzel{% if avatar %} hidden{% endif %}">{{ initialen }}</span></div>
       <div class="pb-text">
         <div class="btn-row">
           <button class="btn secondary" id="pb-waehlen" type="button">Bild wählen</button>

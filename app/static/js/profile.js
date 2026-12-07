@@ -38,7 +38,7 @@
     const kuerzel = vorschau.querySelector(".pb-kuerzel");
     let bild = vorschau.querySelector("img");
     if (url) {
-      if (!bild) { bild = document.createElement("img"); bild.alt = ""; vorschau.prepend(bild); }
+      if (!bild) { bild = document.createElement("img"); bild.alt = ""; bild.width = 256; bild.height = 256; vorschau.prepend(bild); }
       bild.src = url;
       if (kuerzel) kuerzel.classList.add("hidden");
     } else {

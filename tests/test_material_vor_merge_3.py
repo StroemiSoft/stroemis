@@ -71,7 +71,7 @@ def test_seitentitel_vom_server():
         # V5: Leitstelle – Hilfe zugeklappt, Reiter als Linie, kein btn ghost mehr.
         leit = k["adm"].get("/leitstelle").text
         assert '<details class="accordion leitstelle-hilfe">' in leit and "<summary>Hilfe: Rechte je Modul</summary>" in leit
-        assert '<div class="c-tabs reiter-linie" role="tablist">' in leit
+        assert '<div class="c-tabs reiter-linie" role="tablist" aria-label="Bereiche der Leitstelle">' in leit        # Name seit Audit 07.12.2026 (A21)
         assert "ghost" not in leit
         # V8: „☰“ nur zum Ansehen – Materialablage und Strömipedia.
         mat = c.get("/materialablage/katalog").text

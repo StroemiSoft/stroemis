@@ -96,12 +96,18 @@
 /* Slideshow auf der Anmeldeseite: zufällige Bilder aus den Spots, langsam wandernd und überblendet.
    Datenmenge (Gerätetest 01.11.2026, B1): Geladen wird nur das gezeigte und das nächste Bild – das nächste erst, wenn
    das gezeigte steht –, in der kleinen WebP-Fassung des Servers (/media/slide/…). Los geht es erst, wenn die Fläche im
-   Bild ist (am Telefon steht sie unter dem Formular), und in einem verborgenen Reiter wird nicht weitergeblättert. */
+   Bild ist (am Telefon steht sie unter dem Formular), und in einem verborgenen Reiter wird nicht weitergeblättert.
+   Ende der Bewegung (Audit vom 07.12.2026, A18 – WCAG 2.2.2; Entscheidung des Nutzers: Stopp nach einem Durchlauf, kein
+   Knopf): Jedes Bild kommt einmal; ist das letzte seinen Takt lang gezeigt, endet der Takt, und das Bild bleibt stehen,
+   wo es gerade ist (.steht hält das Wandern an). Ein einzelnes Bild steht von Anfang an. Wer „Bewegung reduzieren“
+   eingestellt hat, sieht ein stehendes Bild – vorher blieb die Fläche dann leer. */
 (function () {
   const box = document.getElementById("slideshow");
-  if (!box || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!box) return;
+  const ruhig = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const slides = box.querySelectorAll(".slide");
-  let images = [], i = 0, active = 0, vorrat = null;
+  const TAKT = 9000;
+  let images = [], i = 0, active = 0, vorrat = null, takt = null;
   function laden(n) {
     const img = new Image();
     img.decoding = "async";
@@ -114,18 +120,26 @@
     el.style.backgroundImage = `url("${img.src}")`;
     el.classList.remove("pan-a", "pan-b");
     void el.offsetWidth; // Animation neu starten
-    el.classList.add(n % 2 ? "pan-a" : "pan-b", "show");
+    // Wandern nur, wenn weitere Bilder folgen können – ein einzelnes Bild und „Bewegung reduzieren“ stehen.
+    if (takt !== null) el.classList.add(n % 2 ? "pan-a" : "pan-b");
+    el.classList.add("show");
     slides[1 - active].classList.remove("show");
+  }
+  function anhalten() {
+    clearInterval(takt);
+    takt = null;
+    box.classList.add("steht");
   }
   function next() {
     if (!images.length || document.hidden) return;
+    if (i >= images.length) { anhalten(); return; }     // ein Durchlauf ist gezeigt: das letzte Bild bleibt stehen
     const n = i;
     const { img } = vorrat && vorrat.n === n ? vorrat : laden(n);
     vorrat = null;
-    i = (n + 1) % images.length;
+    i = n + 1;
     const fertig = () => {
       zeigen(img, n);
-      if (images.length > 1) vorrat = laden(i);        // das nächste – mehr nicht
+      if (i < images.length && takt !== null) vorrat = laden(i);        // das nächste – mehr nicht
     };
     if (img.complete && img.naturalWidth) fertig();
     else { img.onload = fertig; img.onerror = () => { /* fehlt: beim nächsten Takt das folgende */ }; }
@@ -133,7 +147,11 @@
   function starten() {
     fetch("/api/public/slideshow").then((r) => r.json()).then((d) => {
       images = (d.images || []).sort(() => Math.random() - 0.5);
-      if (images.length) { box.classList.add("on"); next(); setInterval(next, 9000); }
+      if (!images.length) return;
+      box.classList.add("on");
+      if (images.length > 1 && !ruhig) takt = setInterval(next, TAKT);
+      else box.classList.add("steht");
+      next();
     }).catch(() => {});
   }
   if (!window.IntersectionObserver) { starten(); return; }

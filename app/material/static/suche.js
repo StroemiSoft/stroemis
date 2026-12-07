@@ -64,7 +64,7 @@
     const name = window.MatProdukt.nameHtml(a);
     return `<li role="option" id="mv-${i}" aria-selected="false" data-href="/materialablage/artikel/${a.id}">
       <a href="/materialablage/artikel/${a.id}" tabindex="-1">
-        ${a.vorschau ? `<img class="mv-bild" src="${esc(a.vorschau)}" alt="" loading="lazy">` : '<span class="mv-bild leer" aria-hidden="true"></span>'}
+        ${a.vorschau ? `<img class="mv-bild" src="${esc(a.vorschau)}" alt="" width="52" height="52" loading="lazy">` : '<span class="mv-bild leer" aria-hidden="true"></span>'}
         <span class="mv-text">
           <span class="mv-kopf"><strong class="mv-inv">${markiert(a.inventory_no, q)}</strong>
             <span class="mat-status s-${esc(a.status)}">${esc(STATUS[a.status] || a.status)}</span>${a.rueckruf ? ' <span class="mat-rr-marke">Rückruf</span>' : ""}${a.mangel ? ' <span class="mat-mangel-marke" title="Mangel gemeldet">Mangel</span>' : ""}${a.demo ? ' <span class="mat-demo">DEMO</span>' : ""}</span>
