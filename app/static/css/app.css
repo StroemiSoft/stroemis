@@ -1325,7 +1325,8 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 .toc { margin-bottom: 26px; }
 .toc-list { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--linie); }
 .toc-list li { margin: 0; }
-.toc-list a { display: block; padding: 3px 8px; color: var(--anthrazit); text-decoration: none; border-left: 2px solid transparent; margin-left: -2px; line-height: 1.3; }
+.toc-list a { display: block; padding: 3px 8px; color: var(--anthrazit); text-decoration: none; border-left: 2px solid transparent; margin-left: -2px; line-height: 1.3;
+  overflow-wrap: anywhere; }   /* eine Überschrift aus einem langen Wort (Adresse, Dateiname) bricht in der schmalen Spur um (A22) */
 @media (hover: hover) and (pointer: fine) { .toc-list a:hover { border-left-color: var(--rot); color: var(--rot); } }
 .toc-list .l1 a { padding-left: 18px; } .toc-list .l2 a { padding-left: 28px; font-size: var(--fs-klein); } .toc-list .l3 a { padding-left: 38px; font-size: var(--fs-klein); }
 /* Fünfte Ebene: noch eine Stufe tiefer, sonst stünde sie bündig mit der vierten. */
@@ -3112,6 +3113,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
   .wiki-head .mode-toggle button { padding-left: 8px; padding-right: 8px; }
   /* Die Liste „Unterseiten“ unter dem Text: jeder Link eine 44-px-Zeile. */
   .children-list a { display: inline-block; padding: 12px 0; }
+  #home-bilder a { padding-top: 14px; padding-bottom: 14px; }   /* Link im Hinweissatz: 45 px Tippfläche, die Zeile bleibt (A17) */
   .seitentitel-zeile .page-icon { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; }
   .autorzeile .autor-knopf { min-height: 44px; }
   .rundknopf { width: 44px; height: 44px; }

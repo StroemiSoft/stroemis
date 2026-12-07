@@ -80,6 +80,7 @@ def test_statisch():
                   ".children-list { margin-top: 30px; border-top: 1px solid var(--linie); padding-top: 12px; overflow-wrap: anywhere; }"):
         assert regel in css, regel
     assert "overflow-wrap: anywhere;" in abschnitt(css, "details.accordion > summary {", "}")
+    assert "overflow-wrap: anywhere;" in abschnitt(css, "\n.toc-list a { display: block;", "}")
     # A9: die Flächen im Artikel in der Liste „Text auf hellen Flächen“, die Fläche im Link, und der Editor.
     liste = abschnitt(css, ":is(.notice, .note-box, .mail-bericht,", "{ color: var(--rot-auf-flaeche); }")
     assert ".wiki-content :is(mark, .tc-gelb, th, code), details.accordion > summary," in liste
@@ -109,10 +110,11 @@ def test_statisch():
     assert "den Alternativtext trägst du am Bild" not in wiki and wiki.count("<h2>Bildbeschreibung</h2>") == 1
     # Der alte Dialog bleibt nur für den Titel eines Bausteins.
     assert "altDialog" not in wiki and 'titelDialog(fr, "Titel des Bausteins",' in wiki
-    assert '@bp.get("/bilder-ohne-beschreibung")' in py and "if bilder and can_edit(r):" in py
+    assert '@bp.get("/bilder-ohne-beschreibung")' in py and "if bilder and can_edit(r) and can_read(r):" in py
     assert "alt = m.group(1) if bildtext and not ist_schmuckbild(m.group(1)) else \"\"" in py
     assert '["GET", "/api/wiki/bilder-ohne-beschreibung", () => ({ bilder: 0, seiten: [] })],' in ueb
-    for regel in (".bildtext-zeile { display: flex;", ".bilderliste { list-style: none;", "#home-bilder a { white-space: nowrap; }"):
+    for regel in (".bildtext-zeile { display: flex;", ".bilderliste { list-style: none;", "#home-bilder a { white-space: nowrap; }",
+                  "  #home-bilder a { padding-top: 14px; padding-bottom: 14px; }"):
         assert regel in css, regel
     print("Statisch bestanden.")
 
@@ -314,7 +316,7 @@ def aufbauen(u):
     oben = p["abschnitt"]["id"]
     p["inhalt"] = seite("Platzhalter Gliederung", "".join(f"## Abschnitt {n}\n\n{'Text. ' * 120}\n\n" for n in "ABCD"), oben)
     p["tabellen"] = seite("Platzhalter Tabellen", f"{BREIT}\n:::info\nIm Callout:\n\n{BREIT}\n:::\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n", oben)
-    p["links"] = seite("Platzhalter Links", f"Im Text [{LANG}]({LANG}) und weiter.\n\n- [{LANG}]({LANG})\n\n"
+    p["links"] = seite("Platzhalter Links", f"Im Text [{LANG}]({LANG}) und weiter.\n\n## {LANGER_TITEL}\n\n- [{LANG}]({LANG})\n\n"
                        f":::accordion [{LANG}]({LANG})\nText\n:::\n\n| Quelle | Adresse |\n| --- | --- |\n| Platzhalter | [{LANG}]({LANG}) |\n", oben)
     p["lang"] = seite(LANGER_TITEL, f"Verweis nach [oben](/stroemipedia/{p['links']['slug']}).", p["links"]["id"])
     flaechen = ("[==Link in Hervorhebung==](https://example.org/a) und <mark>markiert mit <a href=\"https://example.org/b\">Link im mark</a></mark>.\n\n"
@@ -465,8 +467,27 @@ def a22_lange_links(u, p):
             u_ = s.js("[getComputedStyle(document.querySelector('#article p a')).overflowWrap, getComputedStyle(document.querySelector('#article td a')).overflowWrap,"
                       " getComputedStyle(document.querySelector('#article td a').closest('td')).overflowWrap, getComputedStyle(document.querySelector('#article summary')).overflowWrap]")
             assert u_[0] == "anywhere" and u_[1] == u_[2] and u_[3] == "anywhere", u_
+            # Eine Überschrift aus einem langen Wort bricht auch im Inhaltsverzeichnis um – hier in der Schublade.
+            if rolle == "wikiverwaltung" and touch:
+                assert s.klick("#wiki-inhalt-knopf") is None and da(s, "document.querySelector('#wiki-inhalt.open a')")
+                s.b.warten(0.4)
+                assert s.js("[...document.querySelectorAll('#wiki-inhalt a')].every((a) => a.scrollWidth <= a.clientWidth + 1)"
+                            " && document.getElementById('wiki-inhalt').scrollWidth <= document.getElementById('wiki-inhalt').clientWidth + 1")
+                s.taste()
+                assert da(s, "!document.querySelector('#wiki-inhalt.open')")
         finally:
             s.schliessen()
+    # … und in der Spur am Rechner (236 px): kein Eintrag breiter als sein Kasten, die Spur rollt nicht seitwärts.
+    s = u.seite("wikiverwaltung", 1280, 800, False)
+    try:
+        s.oeffnen(f"/stroemipedia/{p['links']['slug']}", warten=0.3)
+        angebot_weg(s)
+        assert da(s, "document.querySelector('.wiki-rail #toc a')", 15)
+        assert s.js("[...document.querySelectorAll('.wiki-rail #toc a')].every((a) => a.scrollWidth <= a.clientWidth + 1)"
+                    " && document.getElementById('wiki-rail').scrollWidth <= document.getElementById('wiki-rail').clientWidth + 1")
+        fehlerfrei(s, "A22 Spur 1280")
+    finally:
+        s.schliessen()
 
 
 def a9_links_auf_flaechen(u, p):
@@ -697,6 +718,9 @@ def a17_liste(u):
             n_b, n_s = soll["bilder"], soll["seiten"]
             assert hinweis.startswith(f"{n_b} Bilder auf {n_s} Seite{'' if n_s == 1 else 'n'}, die du bearbeiten darfst, haben noch keine Beschreibung"), hinweis
             assert s.js("document.querySelector('#home-bilder a').getClientRects().length") == 1      # der Link bricht nicht um
+            s.js("document.getElementById('home-bilder').scrollIntoView({ block: 'center' }); true")
+            t = s.js(f"({TREFFER})('#home-bilder .notice a')")
+            assert t["trifft"] and t["h"] >= (44 if touch else 17), (breite, t)                       # am Finger 44 px, die Zeile bleibt
             fehlerfrei(s, f"A17 Übersicht {breite}")
             assert s.klick("#home-bilder .notice a") is None
             assert da(s, "document.querySelector('.bilderliste a') && [...document.querySelectorAll('.bilderliste img')].slice(0, 2).every((i) => i.complete)", 15), breite

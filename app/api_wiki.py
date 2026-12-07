@@ -1085,7 +1085,7 @@ def bilder_liste():
     for r in db.query("SELECT * FROM wiki_pages WHERE deleted_at IS NULL AND (content LIKE '%![%' OR content LIKE '%<img%') "
                       "ORDER BY title COLLATE NOCASE, id"):
         bilder = bilder_ohne_beschreibung(r["content"], namen)
-        if bilder and can_edit(r):
+        if bilder and can_edit(r) and can_read(r):     # bearbeiten schließt lesen ein – hier ausdrücklich, die Liste nennt Titel
             seiten.append({"id": r["id"], "title": r["title"], "slug": r["slug"], "bilder": bilder})
     zahl = sum(len(s["bilder"]) for s in seiten)
     if request.args.get("zahl") == "1":
