@@ -23,7 +23,8 @@
   color: var(--anthrazit); cursor: pointer; overflow-wrap: anywhere; }
 .mf-person:focus-visible { background: var(--grau-hell); }
 @media (hover: hover) and (pointer: fine) { .mf-person:hover { background: var(--grau-hell); } }
-.mf-person:focus-visible { outline: 3px solid var(--gelb); outline-offset: -3px; }
+/* Ring der App nach innen gelegt – die Trefferliste schneidet außen ab (Neubewertung 07.12.2026, C1/B5; vorher nur gelb). */
+.mf-person:focus-visible { outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--fokus-hof); }
 .mf-treffer-leer { padding: 8px 10px; color: var(--grau); font-size: var(--fs-klein); }
 .mf-gewaehlt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 8px 10px; border: 1px solid var(--linie);
   background: var(--grau-hell); overflow-wrap: anywhere; }
@@ -42,7 +43,7 @@
 .mf-vorlage .small { color: var(--grau); }
 .mf-vorlage:has(input:checked) { border-color: var(--rot); box-shadow: inset 0 0 0 1px var(--rot); }
 .mf-vorlage:has(input:disabled) { opacity: .55; cursor: default; }
-.mf-vorlage:has(input:focus-visible) { outline: 3px solid var(--gelb); outline-offset: 2px; }
+.mf-vorlage:has(input:focus-visible) { outline: 2px solid var(--anthrazit); outline-offset: 2px; }   /* Farbe des Rings der App (C1/B5) */
 /* Warum eine Rolle nicht geht: unter den Karten, je Grund ein Satz (nicht im „i“). */
 .mf-gruende { margin: 6px 0 0; }
 .mf-gruende[hidden] { display: none; }

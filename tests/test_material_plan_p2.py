@@ -134,10 +134,11 @@ def uebersicht(u, breite, hoehe, touch):
             assert lage["kacheln"] == [] and lage["zeilen"] == ["3 neu (Eingangs­prüfung)", "3 Artikel im Bestand"], (wo, lage)
             assert not lage["nullSicht"] and lage["n"] == "2", (wo, lage)
         else:
-            assert lage["kacheln"] == ["3 Artikel im Bestand", "3 neu (Eingangs­prüfung)"] and lage["n"] == "2", (wo, lage)
+            # Seit Phase 6 (Neubewertung 07.12.2026, F17) der Bestand auch hier zuletzt – eine Reihenfolge in jeder Breite.
+            assert lage["kacheln"] == ["3 neu (Eingangs­prüfung)", "3 Artikel im Bestand"] and lage["n"] == "2", (wo, lage)
             assert lage["nullSicht"] and not lage["zeilen"], (wo, lage)
         # Plan Phase 5d, F56: ein Satz statt „0 Artikel: …“.
-        assert lage["nullzeile"] == "Nichts überfällig, bald fällig, gesperrt, am Ende der Lebensdauer oder einsatzbereit.", (wo, lage)
+        assert lage["nullzeile"] == "Nichts überfällig, gesperrt, am Ende der Lebensdauer, bald fällig oder einsatzbereit.", (wo, lage)
         assert lage["nullLinks"] == 0 and lage["alteNull"] == 0, (wo, lage)
         assert lage["seitlich"] <= 0, (wo, lage)
         s.sammeln()
@@ -166,7 +167,8 @@ def pruefungen_eng(u, breite, hoehe, touch, schmal):
         assert all(n <= 1 for _, n in m["koepfe"]), (wo, m)
         assert m["seitlich"] <= 0, (wo, m)
         if schmal:
-            assert 600 < m["inhalt"] <= 820, (wo, m)
+            # Seit Phase 6 (Neubewertung 07.12.2026, F1) ist die Liste mit Spalte „Ablage“ bis 1099 px Inhaltsbreite eng.
+            assert 600 < m["inhalt"] <= 1099, (wo, m)
             assert any(t.startswith("Inventar-Nr.") and "Seriennummer" in t and n == 1 for t, n in m["koepfe"]), (wo, m)
             assert any(t.startswith("Status") and "Nächste Prüfung" in t and n == 1 for t, n in m["koepfe"]), (wo, m)
             assert m["sortwahl"] and not m["alle"], (wo, m)
@@ -177,7 +179,7 @@ def pruefungen_eng(u, breite, hoehe, touch, schmal):
             m = s.js(mess)
             assert m["sortwahl"] and all(n <= 1 for _, n in m["koepfe"]), (wo, m)
         else:
-            assert m["inhalt"] > 820 and not m["sortwahl"], (wo, m)
+            assert m["inhalt"] > 1099 and not m["sortwahl"], (wo, m)
             assert sum(n for _, n in m["koepfe"]) == 7 and all(n == 1 for t, n in m["koepfe"] if t != "Ablage"), (wo, m)
         s.sammeln()
         assert not s.fehler, (wo, s.fehler)
@@ -306,7 +308,8 @@ def test_browser():
         for breite, hoehe, touch in ((1280, 900, False), (360, 780, True)):
             uebersicht(u, breite, hoehe, touch)
         print("F5 Übersicht bestanden.")
-        pruefungen_eng(u, 1280, 900, False, schmal=False)
+        pruefungen_eng(u, 1920, 1080, False, schmal=False)
+        pruefungen_eng(u, 1280, 900, False, schmal=True)        # 945 px neben der Ordnerleiste (Phase 6, F1)
         pruefungen_eng(u, 1100, 800, False, schmal=True)
         pruefungen_eng(u, 760, 900, True, schmal=True)
         print("F6 Sortierknöpfe bestanden.")
