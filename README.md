@@ -1925,6 +1925,25 @@ python tests/test_plan_p5c_riegen.py        # Plan Phase 5c, Riegenkarten: Rot n
                                              # (alle Spalten im Bild, gemerkte Ansicht vor Vorgabe), kein 👍/👎/📎/⬜/✅/❌/✎ mehr, Titel und
                                              # Namen im Linkstil, „zurück“ am Datum, Initialen bei 32 px im Kreis, kein Seitwärtsrollen,
                                              # Voraussetzungsköpfe waagerecht/senkrecht nach Platz, Auswahl hell mit Rand (Kontrast) (Chromium)
+python tests/test_plan_p5d_pruefung.py      # Plan Phase 5d, Prüfseite: Ergebnis, Grund und nächste Prüfung als Entwurf am Server
+                                             # (Schema 42: Dienst, Rechte, Migration 41 → 42, Trigger), Fokus auf „Foto“ nach dem
+                                             # Festschreiben-Fehler, Statuszeile zweizeilig, „Angaben zur Prüfung“ am Telefon,
+                                             # „nicht zutreffend“/„n. z.“ (Chromium 390 Touch, 1280)
+python tests/test_plan_p5d_seiten.py        # Plan Phase 5d, Materialablage: Platzhalter nach Feldbreite, Prüfformulare mit
+                                             # „Standard für alle Produkte … (n)“ (standard_n), „☰“ an einem Platz, „Freigaben
+                                             # vergeben“, Durchgang „Prüfen“/„Ausnehmen“, „in Prüfung bei dir – weiter“, Sortierung
+                                             # ohne „Vorgabe“, Brotkrume „← Elternordner“, Nummern ohne Umbruch, H1 zuerst, ein
+                                             # Linkstil, Lebensdauer/Meine PSA ohne Reiter (Chromium)
+python tests/test_plan_p5d_wiki.py          # Plan Phase 5d, Strömipedia/Startseite: Zoom im Leuchtkasten, Kopf mit Wörtern, kein „＋“,
+                                             # Umschalter ohne Rot, zweites Gerät, Lesemodus-Inhalt, Startseite ohne Wiki-Kachel
+python tests/test_plan_p5d_navi.py          # Plan Phase 5d, navi: Ankerplätze – vier Filter wie die Marke („Übungsgewässer“,
+                                             # „Sonstiges“), Liste „… auf der Karte · 1 ohne Position“, Grundlinie Telefon/E-Mail;
+                                             # Leitstelle – Rückfrage vor Verwaltung/Leitstelle, Toast mit Gegenstand und
+                                             # „Rückgängig“, Pfeiltasten speichern erst beim Verlassen, Testmail in „Einstellungen“;
+                                             # „/“ fokussiert die Suche; Toast unten; Riegenkarten – „Nachprüfung“/„NP“, Plakette
+                                             # „eingefroren“, „Löschen“ im Leuchtkasten; Anmeldeseite nennt alle Module
+python tests/test_plan_p5d_formulare.py     # Plan Phase 5d, Formulare: Petzl-Prüfpunkte des Beispielbestands neutral ohne Anrede
+                                             # (F28), Soll/kritisch/Fundstellen unverändert
 python tests/test_material_untergruppen.py   # Untergruppen (Schema 39): Normalisierung und Reihenfolge-Regel, Schnittstelle, neue Version,
                                              # Kopie, Journal, Export/Import rund (auch alte Datei ohne Feld), Prüfung, Berichtigung, PDF,
                                              # festgeschriebenes Protokoll unverändert, Trigger, Migration frisch und 38 → 39 mit Altbestand;
@@ -2082,6 +2101,11 @@ tests/
   test_plan_p5c_material.py  Materialablage am Telefon: Prüfdurchgang (eine Zählung, Nächsten offenen prüfen), Übersicht als Liste, Text 200 %
   test_plan_p5c_navi.py  „☰“ nur an Schubladen, „Inhalt“, Schreiber und Globus ohne Emoji, Ankerplätze-Leiste am Telefon, Kategoriefarben, Fuß (F10, F11, F42, F43, B11)
   test_plan_p5c_riegen.py  Riegenkarten: Rot nur im laufenden Lehrgang, Wischzeile, Tablet quer/hochkant, ✓/✗ statt Emoji, Linkstil, Initialen, Köpfe
+  test_plan_p5d_pruefung.py  Prüfseite: Abschluss als Entwurf am Server (Schema 42), Fokus auf „Foto“, Angaben zur Prüfung, „nicht zutreffend“
+  test_plan_p5d_seiten.py  Materialablage: Klartext und feste Plätze (Platzhalter, F16, F21, F32–F38, F40, F46, F53–F56; F58 in test_einfuehrung_browser)
+  test_plan_p5d_wiki.py  Leuchtkasten-Zoom, Artikelkopf mit Wörtern, Symbol, Umschalter, zweites Gerät, Lesemodus, Übersicht, Startseite (F17–F20, F39, F48–F52, F59)
+  test_plan_p5d_navi.py  Ankerplätze-Filter und Zahlen, Leitstelle (Rückfrage, Rückgängig, Tastatur, Testmail), Toast unten, „/“, Riegenkarten-Begriffe und Plakette (F7, F15, F26, F27, F44, F47, F57, F60, F61)
+  test_plan_p5d_formulare.py  Beispielbestand: Petzl-Prüfpunkte als Frage ohne Anrede, Struktur gleich, Herstellerwortlaut im Feld „wortlaut“
   test_pruefungen.py  Prüfungsbereich: Rechte, Kataloge, Import, Kopieren, Pflichtkommentar, Nachprüfung, Medien, Mängel
   test_pruefungen_import.py  Excel-Erkennung mit synthetischen Dateien
   test_material.py Materialablage: Migration, Rollen, Katalog, Ordner, Artikel, Suche, Journal, Status, Import,

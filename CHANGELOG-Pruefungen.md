@@ -947,3 +947,13 @@ Siehe CHANGELOG-Material.md, „Robustheit und Ladeverhalten: Maßnahmenplan Pha
 - Titel im Linkstil ohne „Öffnen“, Namen durchgezogen unterstrichen, „zurück“ am zurückgenommenen Haken.
 - Test: `tests/test_plan_p5c_riegen.py`.
 Siehe CHANGELOG-Material.md, „Telefon-Dichte und Riegenkarten-Sprache: Maßnahmenplan Phase 5c“.
+
+## Nachtrag (07.12.2026): Begriffe statt Kürzel, Plakette „eingefroren“, Löschen im Leuchtkasten (Maßnahmenplan Phase 5d)
+
+- Eingefrorene Personen tragen die graue Plakette „eingefroren“ hinter dem Namen (Matrix und Teilnehmende: unter dem
+  Namen bei den übrigen Plaketten) statt des Schlosses 🔒.
+- „Nachprüfung“ und „n Voraussetzungen offen“ ausgeschrieben; in der dichten Matrix (< 900 px) „NP“ und
+  „n Vorauss. offen“, erklärt im „i“ an „Bewertung“ (vorgelesen immer lang).
+- Bilder und Videos im Bewertungsdialog ohne ✕ auf der Kachel; gelöscht wird im Leuchtkasten („Löschen“, Rückfrage).
+- Test: `tests/test_plan_p5d_navi.py`.
+Siehe CHANGELOG-Material.md, „Klartext, Begriffe und Kleinigkeiten: Maßnahmenplan Phase 5d“.
