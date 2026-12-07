@@ -327,8 +327,12 @@ damit beide Ansichten dasselbe zeigen.
 ## Bilder, Videos und Anhänge
 
 Bilder gelangen über das Einfügemenü, per Ziehen und Ablegen oder durch Einfügen aus der
-Zwischenablage in den Text. Ein Klick auf ein Bild öffnet sein Menü: Breite (ein Viertel, halb,
-drei Viertel, ganz, Originalgröße oder ein genauer Wert), Ausrichtung, Alternativtext, Drehen
+Zwischenablage in den Text. Danach fragt der Dialog „Bildbeschreibung“, was das Bild zeigt – ein
+Satz für Vorleseprogramme; „Schmuckbild – ohne Beschreibung“ für ein Bild, das nichts zeigt, was
+der Text nicht sagt, „Später“ für später (das Bild steht dann in der Liste „Bilder ohne
+Beschreibung“ auf der Übersicht). Mehrere Bilder auf einmal stehen in einem Dialog.
+Ein Klick auf ein Bild öffnet sein Menü: Breite (ein Viertel, halb,
+drei Viertel, ganz, Originalgröße oder ein genauer Wert), Ausrichtung, Bildbeschreibung („ALT“), Drehen
 nach links und rechts, Zuschneiden, Ersetzen, Duplizieren, Original öffnen, Löschen. Kopieren und
 Ausschneiden funktioniert ebenfalls.
 Der Schreibstrich steht nach dem Klick unmittelbar hinter dem Bild – auch in einer Spalte, wo

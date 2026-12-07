@@ -140,11 +140,13 @@ def test_dateinamen_und_upload_meldung():
         assert muster.match(name), name
     for name in ("Knoten", "IMG_1234", "Seil 2", "Bild48698"):
         assert not muster.match(name), name
-    assert "const alt = nameOhneEndung(f.name);" in js
+    # Seit dem Audit vom 07.12.2026 (A17) heißt ein Bild gar nicht mehr nach seiner Datei – der Dialog „Bildbeschreibung“
+    # fragt danach (tests/test_audit0712_wiki.py); Video, Ton, Baustein und Datei heißen weiter nach dem Dateinamen.
+    assert 'const alt = r.kind === "image" ? "" : nameOhneEndung(f.name);' in js
     assert "mdBeschriftung(nameOhneEndung(f.name))" in js
-    assert 'const alt = r.kind === "video" ? "Video" : nameOhneEndung(file.name);' in js
-    assert js.count("hochgeladenMelden(r.kind, alt);") == 2
-    assert '"Bild hochgeladen – den Alternativtext trägst du am Bild unter „ALT“ ein."' in js
+    assert 'callback(r.url, r.kind === "video" ? "Video" : nameOhneEndung(file.name));' in js
+    assert js.count("hochgeladenMelden(r.kind);") == 2
+    assert "den Alternativtext trägst du am Bild unter „ALT“ ein" not in js
     assert 'f.name.replace(/\\.[^.]+$/, "")' not in js
 
 

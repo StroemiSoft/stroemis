@@ -1020,6 +1020,24 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 /* Rot auf der Markierung erreicht 4,3 : 1 – im Titel deshalb dunkler (Kontrast AA). */
 .trefferliste .treffer-titel mark { color: var(--rot-auf-flaeche); }
 .treffer-tipps { margin: 8px 0 0; padding-left: 20px; }
+/* Liste „Bilder ohne Beschreibung“ (Audit vom 07.12.2026, A17; wiki.js zeigeBilderliste): je Seite eine Überschrift mit
+   Zahl und Pfad, darunter die Bilder als Kacheln – Vorschau auf hellem Grund, darunter die Art („ohne Beschreibung“,
+   „nur der Dateiname: …“). Die ganze Kachel ist der Link an die Stelle im Artikel. */
+.bilder-seite h2 { font-size: 1.1rem; margin: 26px 0 2px; }
+.bilder-seite h2 .badge { margin-left: 4px; vertical-align: 2px; }
+.bilderliste { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.bilderliste a { display: block; height: 100%; border: 1px solid var(--linie); border-radius: var(--radius); color: var(--anthrazit);
+  text-decoration: none; font-size: var(--fs-klein); overflow-wrap: anywhere; }
+.bilderliste a > img { display: block; width: 100%; height: 110px; object-fit: contain; background: var(--grau-hell); }
+.bilderliste a > span { display: block; padding: 6px 8px 8px; }
+@media (hover: hover) and (pointer: fine) { .bilderliste a:hover { border-color: var(--rot); color: var(--rot-auf-flaeche); } }
+/* Hinweis auf die Liste unter der Übersicht (bilderHinweis): Der Link bricht nicht mitten im Namen der Liste um. */
+#home-bilder a { white-space: nowrap; }
+/* Dialog „Bildbeschreibung“ (wiki.js beschreibungDialog): je Bild die Vorschau links, Feld und Häkchen daneben. */
+.bildtext-zeile { display: flex; gap: 12px; align-items: flex-start; margin: 14px 0 0; }
+.bildtext-zeile > img { flex: none; width: 96px; height: 72px; object-fit: contain; background: var(--grau-hell); border: 1px solid var(--linie); }
+.bildtext-zeile > div { flex: 1 1 auto; min-width: 0; }
+.bildtext-zeile label:first-child { margin-top: 0; }
 .wiki-meta { font-size: var(--fs-klein); color: var(--grau); border-bottom: 2px solid var(--anthrazit); padding-bottom: 8px; margin-bottom: 20px; }
 .wiki-content h1 { font-size: 1.7rem; margin-top: 1.2em; }
 .wiki-content h2 { font-size: 1.35rem; margin-top: 1.4em; border-bottom: 1px solid var(--linie); padding-bottom: 3px; }

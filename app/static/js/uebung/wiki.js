@@ -269,6 +269,8 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
     ["GET", "/api/wiki/search", (m, b, z, url) => suche(z, url.searchParams.get("q"), url.searchParams.get("alle") === "1")],
     ["GET", "/api/wiki/templates", (m, b, z) => ({ pages: lebende(z).filter((p) => p.is_template).map(kurz) })],
     ["GET", "/api/wiki/users", () => ({ users: PERSONEN.map((u) => ({ id: u.id, name: u.name, gliederung: u.gliederung })) })],
+    // Liste „Bilder ohne Beschreibung“ (Audit A17): Das Übungsbild ist beschrieben – auf der Übersicht steht kein Hinweis.
+    ["GET", "/api/wiki/bilder-ohne-beschreibung", () => ({ bilder: 0, seiten: [] })],
     ["GET", "/api/wiki/favorites", (m, b, z) => ({ pages: z.favoriten.map((id) => seite(z, id)).filter(Boolean).map(kurz) })],
 
     // Seiten
