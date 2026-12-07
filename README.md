@@ -31,9 +31,7 @@ Reiter des Moduls. Nur bei offener Bildschirmtastatur stehen sie oben unter der 
 Knopf tragen (`S.toast(text, false, { aktion, tun })`, z. B. „Rückgängig“ in der Leitstelle); sie bleibt dann 8 s und
 solange Maus oder Fokus auf ihr liegen. Die Taste **„/“** springt in die Suche der Seite (Nummernsuche, Strömipedia,
 Katalog, Alben, Lehrgänge, Nutzer der Leitstelle, Startseite) – nicht in Eingabefeldern und im Editor (dort öffnet „/“
-das Einfügemenü), nicht mit Strg, Alt oder Meta und nicht bei offenem Dialog. Überschriften in der Hausschrift (DLRG
-Univers) haben .08em mehr Wortabstand: Die Schrift unterschneidet das Leerzeichen vor T, Y, V, W und A so stark, dass
-„Alien Total“ wie ein Wort aussah.
+das Einfügemenü), nicht mit Strg, Alt oder Meta und nicht bei offenem Dialog.
 
 **Kopfleiste** (rote Bauchbinde): links Zeichen und Schriftzug (führt zur Startseite), rechts die Module, für die das
 Konto freigeschaltet ist, und ganz rechts das **Profilmenü** – seit dem Maßnahmenplan vom 04.12.2026 (F9, Entscheidung
@@ -1728,6 +1726,14 @@ je Modul `tests/test_einfuehrung_<modul>.py`; Befunde nennen Ablauf, Schritt und
 Die Kopfzeile ist als rote Bauchbinde mit Wortmarke, Trennstrich und Funktionsbezeichnung aufgebaut. Bis die offizielle Wortmarke vorliegt, steht dort der Schriftzug „DLRG“ in Gelb. Die SVG-Wortmarke aus dem DLRG-Downloadbereich als `app/static/img/dlrg-wortmarke.svg` ablegen und den Container neu bauen – sie wird dann automatisch verwendet.
 
 Die Hausschrift **DLRG Univers 55 Roman** liegt als WOFF2 unter `app/static/fonts/` (Regular, Kursiv, Fett; zusammen rund 74 kB) und wird für die Bauchbinde, die Wortmarke auf der Anmeldeseite und alle Überschriften benutzt – in der Leseansicht und im Editor gleichermaßen. Der übrige Text bleibt beim Systemschnitt.
+
+Die drei Dateien sind gegenüber der gelieferten Schrift in einem Punkt verändert (Entscheidung des Nutzers vom
+07.12.2026, Critique F41): Die Kern-Paare mit dem Leerzeichen sind aus der `kern`-Tabelle entfernt (fett 14, normal und
+kursiv je 7 – vor T, Y, V, W, A, Anführungszeichen und nach Satzzeichen). Die Schrift rückte das Wort danach sonst bis
+zu 180 von 278 Einheiten an das Leerzeichen heran – „Alien Total“ las sich als ein Wort. Alle übrigen Paare und Tabellen
+sind unverändert (geprüft in `tests/test_plan_p5d_navi.py`). Wer die Schrift neu einspielt, entfernt die Paare wieder,
+etwa mit fontTools: je Datei `TTFont(pfad)`, aus `f["kern"].kernTables[0].kernTable` jedes Paar mit `space` oder
+`nonbreakingspace` löschen, `f.flavor = "woff2"`, `f.save(pfad)`.
 
 Farben nach Handbuch CD (Stand 09/2024): Rot `#e30613`, Gelb `#ffed00` (nur für die Wortmarke und als Hinweisfarbe), 80 % Schwarz `#575756` als Textfarbe, Blau `#0069b4` als Kennfarbe für Gewässer. Schrift: Univers, ersatzweise Arial (die Univers ist lizenzpflichtig und wird nicht mitgeliefert – liegt sie auf dem Rechner vor, wird sie verwendet). Es gibt nur dieses helle Farbschema – kein dunkles, auch nicht nach der Einstellung des Geräts (Entscheidung des Nutzers vom 04.12.2026, Audit A7: die App wird meist draußen bei Tageslicht benutzt; alle Kontraste sind auf das helle geprüft).
 
