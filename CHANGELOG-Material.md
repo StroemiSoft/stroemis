@@ -15266,3 +15266,26 @@ Entwurf am Server, F48 ohne Strömipedia-Kachel, F58 ein Willkommen, F47/F60/F28
 Tests: neu `tests/test_plan_p5d_pruefung.py`, `test_plan_p5d_seiten.py`, `test_plan_p5d_wiki.py`,
 `test_plan_p5d_navi.py`, `test_plan_p5d_formulare.py`; dazu angepasste ältere Tests (Literale, Startseite ohne Kachel,
 Filter, Toast, Festschreib-Anfrage).
+
+### Nachtrag (07.12.2026)
+
+- **Petzl-Prüfpunkte auf dev angleichen (Rückfrage 1 zu F28):** Neues Einmal-Skript
+  `scripts/dev-skripte/petzl_punkte_neutral.py` – nur dev (Sperre wie `dev-zuruecksetzen`, sonst Rückgabewert 2, nichts
+  geändert). Ohne Schalter ein Probelauf; mit `--ja` bekommt jedes Prüfformular, dessen aktive Version noch frühere
+  Petzl-Texte trägt („wortlaut“ bzw. „wortlaut_original“ der Petzl-Datei, je Vorlage; beim ABSORBICA nach der Gruppe),
+  über die Dienste des Formular-Editors eine neue Version mit der neutralen Fassung, die aktiv wird – Journal wie von
+  Hand (Akteur „Skript Petzl-Prüfpunkte neutral“). Titel, DEMO-Kennzeichen, Zuweisungen, eigene Punkte, Reihenfolge,
+  Gruppen, Untergruppen, Art, Pflicht und Soll bleiben; laufende Prüfungen und Protokolle behalten ihre Texte. Je
+  Formular „n von m Punkten neu gefasst“ und Hinweise auf Punkte mit Anrede ohne bekannten Text; ein zweiter Lauf meldet
+  „Nichts zu tun“. Danach Katalog exportieren und in der Produktion importieren (README „Petzl-Prüfpunkte neutral
+  angleichen“): Der Import legt dort je Formular eine neue aktive Version an. Aufruf auf dev über den Zugang des
+  Harness mit dem neuen allgemeinen Befehl `dev-skript NAME [--ja]` (führt `scripts/dev-skripte/NAME.py` im Container
+  aus). Das Skript kommt nach dem Angleichen der Produktion wieder heraus. Kein App-Code, kein Schema. Test:
+  `tests/test_plan_p5d_petzl_skript.py`.
+- **Hausschrift statt Wortabstand (F41, Entscheidung des Nutzers vom 07.12.2026):** Die drei WOFF2-Dateien der DLRG
+  Univers unterschneiden das Leerzeichen nicht mehr – die Kern-Paare mit dem Leerzeichen sind aus der `kern`-Tabelle
+  entfernt (fett 14, normal und kursiv je 7: vor T, Y, V, W, A, Anführungszeichen und nach Satzzeichen); alle übrigen
+  Paare und Tabellen bleiben. „Alien Total“ steht damit wieder als zwei Wörter, ohne dass die übrigen Wortabstände
+  breiter werden. Das `word-spacing: .08em` aus Phase 5d (h1–h4, h5/h6 der Strömipedia, Modulname der Startseite) ist
+  wieder heraus. README „DLRG-Wortmarke einsetzen“ sagt, wie die Änderung bei einer neu gelieferten Schrift zu
+  wiederholen ist. Test: `tests/test_plan_p5d_navi.py` prüft die Schriftdateien.

@@ -31,9 +31,7 @@ Reiter des Moduls. Nur bei offener Bildschirmtastatur stehen sie oben unter der 
 Knopf tragen (`S.toast(text, false, { aktion, tun })`, z. B. „Rückgängig“ in der Leitstelle); sie bleibt dann 8 s und
 solange Maus oder Fokus auf ihr liegen. Die Taste **„/“** springt in die Suche der Seite (Nummernsuche, Strömipedia,
 Katalog, Alben, Lehrgänge, Nutzer der Leitstelle, Startseite) – nicht in Eingabefeldern und im Editor (dort öffnet „/“
-das Einfügemenü), nicht mit Strg, Alt oder Meta und nicht bei offenem Dialog. Überschriften in der Hausschrift (DLRG
-Univers) haben .08em mehr Wortabstand: Die Schrift unterschneidet das Leerzeichen vor T, Y, V, W und A so stark, dass
-„Alien Total“ wie ein Wort aussah.
+das Einfügemenü), nicht mit Strg, Alt oder Meta und nicht bei offenem Dialog.
 
 **Kopfleiste** (rote Bauchbinde): links Zeichen und Schriftzug (führt zur Startseite), rechts die Module, für die das
 Konto freigeschaltet ist, und ganz rechts das **Profilmenü** – seit dem Maßnahmenplan vom 04.12.2026 (F9, Entscheidung
@@ -592,7 +590,8 @@ Vorher:
 
 1. **Katalog exportieren** (Katalog → „Katalog exportieren“ oder `material export-catalog`) und das ZIP aufheben – damit
    kommt der Katalog nach dem Zurücksetzen von dev wieder hinein (die Produktion bekommt die Import-ZIPs der
-   Katalog-Lieferungen, siehe „Inbetriebnahme in der Produktion“). Der Beispielbestand und seine DEMO-Formulare kommen mit keinem Export mit.
+   Katalog-Lieferungen, siehe „Inbetriebnahme in der Produktion“). Der Bestand kommt mit keinem Export mit; die aktiven
+   DEMO-Formulare des Beispielbestands schon (der Import nimmt „DEMO“ vorn aus dem Titel – „Formulare“ oben).
 2. Wissen, was danach gilt: Jede benutzte **Formularversion ist „benutzt“** und lässt sich nur noch über eine neue
    Version ändern. Jedes Produkt mit Artikeln lässt sich **nicht mehr löschen und seine Materialart nicht mehr
    ändern**; seine Kategorie lässt sich nicht mehr löschen. In der App lässt sich der Bestand **nicht entfernen** – auf
@@ -631,6 +630,36 @@ docker exec stroemis-dev sh -c 'kill -TERM "$(cat /tmp/bb/pid)"'
 
 Nach einem Abbruch bleibt ein Teilbestand, und kein weiterer Lauf vervollständigt ihn: Er meldet „unvollständig“ mit
 Rückgabewert 1 und legt nichts an. Neu geht es dann nach `material dev-bestand-leeren` (der Katalog bleibt).
+
+#### Petzl-Prüfpunkte neutral angleichen (nur dev, einmalig – 07.12.2026)
+
+Die Petzl-Formulare, die der Beispielbestand vor dem 06.12.2026 angelegt hat, tragen noch den Herstellerwortlaut
+(„Vergewissern Sie sich, dass …“); die Datei hat inzwischen die neutrale Fassung („Seriennummer und CE-Kennzeichnung
+vorhanden und lesbar?“). `scripts/dev-skripte/petzl_punkte_neutral.py` gleicht sie an – wie „Neue Version“ +
+„Aktivieren“ im Formular-Editor: Jedes Formular, dessen aktive Version einen früheren Petzl-Text trägt (Feld „wortlaut“
+der Datei, je Vorlage; beim ABSORBICA entscheidet die Gruppe), bekommt eine neue Version, in der nur diese Texte neu
+sind, und sie wird aktiv. Reihenfolge, Gruppen, Untergruppen, Art, Pflicht, Soll, eigene Punkte, Titel, DEMO-Kennzeichen
+und Zuweisungen bleiben; laufende Prüfungen und Protokolle behalten ihre Texte. Die Ausgabe nennt je Formular „n von m
+Punkten neu gefasst“ und Punkte mit Anrede, die keinem bekannten Text entsprechen (bleiben); ein zweiter Lauf meldet
+„Nichts zu tun“. Ohne `--ja` ist es ein Probelauf. Sperren wie `dev-zuruecksetzen` (`STROEMIS_NAME` auf `-dev`,
+`BASE_URL` in Umgebung und Anwendung auf dev oder localhost) – sonst Rückgabewert 2, nichts geändert.
+
+```bash
+# lokal (Klon, Daten in ./data):
+STROEMIS_NAME=lokal-dev BASE_URL=http://localhost:8080 python scripts/dev-skripte/petzl_punkte_neutral.py        # Probelauf
+STROEMIS_NAME=lokal-dev BASE_URL=http://localhost:8080 python scripts/dev-skripte/petzl_punkte_neutral.py --ja
+# auf dev über den eingeschränkten Zugang des Harness (Befehl „dev-skript NAME [--ja]“ für scripts/dev-skripte/NAME.py):
+ssh vps-dev dev-skript petzl_punkte_neutral
+ssh vps-dev dev-skript petzl_punkte_neutral --ja
+```
+
+Danach auf dev **Katalog → Export / Import → „Katalog exportieren“** und das ZIP in der Produktion unter **Katalog →
+Export / Import → „Katalog importieren“** einspielen. Der Probelauf des Imports muss unter „Formulare“ so viele „neu“
+zeigen, wie das Skript Formulare angeglichen hat (je eine neue Version), „Im Einzelnen“ je Formular „neue Version N,
+aktiv – gilt bisher: …“, bei den Zuweisungen „0 gesetzt, 0 gelöst“ und keinen Kasten „Achtung“; erst dann
+„Übernehmen“. Zeigt er mehr (andere Produkte, Kategorien, gelöste Zuweisungen), weicht der Katalog der Produktion von
+dev ab – erst klären. Ist die Produktion angeglichen, kommt das Skript wieder aus dem Repository (der Befehl
+`dev-skript` bleibt für spätere Einmal-Skripte).
 
 #### Nur den Bestand leeren (`dev-bestand-leeren`, nur dev)
 
@@ -1698,6 +1727,14 @@ Die Kopfzeile ist als rote Bauchbinde mit Wortmarke, Trennstrich und Funktionsbe
 
 Die Hausschrift **DLRG Univers 55 Roman** liegt als WOFF2 unter `app/static/fonts/` (Regular, Kursiv, Fett; zusammen rund 74 kB) und wird für die Bauchbinde, die Wortmarke auf der Anmeldeseite und alle Überschriften benutzt – in der Leseansicht und im Editor gleichermaßen. Der übrige Text bleibt beim Systemschnitt.
 
+Die drei Dateien sind gegenüber der gelieferten Schrift in einem Punkt verändert (Entscheidung des Nutzers vom
+07.12.2026, Critique F41): Die Kern-Paare mit dem Leerzeichen sind aus der `kern`-Tabelle entfernt (fett 14, normal und
+kursiv je 7 – vor T, Y, V, W, A, Anführungszeichen und nach Satzzeichen). Die Schrift rückte das Wort danach sonst bis
+zu 180 von 278 Einheiten an das Leerzeichen heran – „Alien Total“ las sich als ein Wort. Alle übrigen Paare und Tabellen
+sind unverändert (geprüft in `tests/test_plan_p5d_navi.py`). Wer die Schrift neu einspielt, entfernt die Paare wieder,
+etwa mit fontTools: je Datei `TTFont(pfad)`, aus `f["kern"].kernTables[0].kernTable` jedes Paar mit `space` oder
+`nonbreakingspace` löschen, `f.flavor = "woff2"`, `f.save(pfad)`.
+
 Farben nach Handbuch CD (Stand 09/2024): Rot `#e30613`, Gelb `#ffed00` (nur für die Wortmarke und als Hinweisfarbe), 80 % Schwarz `#575756` als Textfarbe, Blau `#0069b4` als Kennfarbe für Gewässer. Schrift: Univers, ersatzweise Arial (die Univers ist lizenzpflichtig und wird nicht mitgeliefert – liegt sie auf dem Rechner vor, wird sie verwendet). Es gibt nur dieses helle Farbschema – kein dunkles, auch nicht nach der Einstellung des Geräts (Entscheidung des Nutzers vom 04.12.2026, Audit A7: die App wird meist draußen bei Tageslicht benutzt; alle Kontraste sind auf das helle geprüft).
 
 ## Editor-Syntax (Markdown)
@@ -1944,6 +1981,8 @@ python tests/test_plan_p5d_navi.py          # Plan Phase 5d, navi: Ankerplätze 
                                              # „eingefroren“, „Löschen“ im Leuchtkasten; Anmeldeseite nennt alle Module
 python tests/test_plan_p5d_formulare.py     # Plan Phase 5d, Formulare: Petzl-Prüfpunkte des Beispielbestands neutral ohne Anrede
                                              # (F28), Soll/kritisch/Fundstellen unverändert
+python tests/test_plan_p5d_petzl_skript.py  # Plan Phase 5d, Nachtrag: dev-Skript petzl_punkte_neutral – Sperre, Probelauf, --ja
+                                             # (neue aktive Version, nur Texte neu, ABSORBICA nach Gruppe), zweiter Lauf, Export → Import
 python tests/test_material_untergruppen.py   # Untergruppen (Schema 39): Normalisierung und Reihenfolge-Regel, Schnittstelle, neue Version,
                                              # Kopie, Journal, Export/Import rund (auch alte Datei ohne Feld), Prüfung, Berichtigung, PDF,
                                              # festgeschriebenes Protokoll unverändert, Trigger, Migration frisch und 38 → 39 mit Altbestand;
@@ -2106,6 +2145,7 @@ tests/
   test_plan_p5d_wiki.py  Leuchtkasten-Zoom, Artikelkopf mit Wörtern, Symbol, Umschalter, zweites Gerät, Lesemodus, Übersicht, Startseite (F17–F20, F39, F48–F52, F59)
   test_plan_p5d_navi.py  Ankerplätze-Filter und Zahlen, Leitstelle (Rückfrage, Rückgängig, Tastatur, Testmail), Toast unten, „/“, Riegenkarten-Begriffe und Plakette (F7, F15, F26, F27, F44, F47, F57, F60, F61)
   test_plan_p5d_formulare.py  Beispielbestand: Petzl-Prüfpunkte als Frage ohne Anrede, Struktur gleich, Herstellerwortlaut im Feld „wortlaut“
+  test_plan_p5d_petzl_skript.py  dev-Skript Petzl-Prüfpunkte neutral: Sperre, Probelauf, neue aktive Version mit neuen Texten, zweiter Lauf, Export/Import
   test_pruefungen.py  Prüfungsbereich: Rechte, Kataloge, Import, Kopieren, Pflichtkommentar, Nachprüfung, Medien, Mängel
   test_pruefungen_import.py  Excel-Erkennung mit synthetischen Dateien
   test_material.py Materialablage: Migration, Rollen, Katalog, Ordner, Artikel, Suche, Journal, Status, Import,
