@@ -1966,8 +1966,9 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
 :is(.menue-trenner, .mat-menue-trenner) { border: 0; border-top: 2px solid var(--linie); margin: 0; }
 /* Schwebende Menüs der Strömipedia („Mehr“ am Artikel, „⋯“ der Baumzeile) stehen in Gruppen (Neubewertung vom
    07.12.2026, F7): Der Strich bekommt Luft – so liest man drei, vier Blöcke statt einer Liste aus elf gleichen Zeilen,
-   und „In den Papierkorb“ steht abgesetzt am Ende. */
-.menue-schwebend > .menue-trenner { margin: 6px 0; }
+   und „In den Papierkorb“ steht abgesetzt am Ende. 4 px: Damit passt das Menü mit allen zwölf Einträgen und vier
+   Strichen am kleinen Telefon (360 × 780, Einträge 44 px) noch unter den Knopf, ohne in sich zu rollen. */
+.menue-schwebend > .menue-trenner { margin: 4px 0; }
 @media (pointer: coarse) {
   :is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste, .menue-schwebend, .tree-menu) > :is(a, button) { min-height: 44px; }
 }

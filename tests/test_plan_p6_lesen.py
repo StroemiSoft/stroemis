@@ -74,7 +74,7 @@ def test_statisch():
         assert "`, `" in seite[a:seite.index(f'data-a="{nach}"', a)], (vor, nach)
     zeile = abschnitt(wiki, "  function treeRowMenu(anchor, page) {", "const close = S.menueSchwebend(anchor, box);")
     assert zeile.count("`, `") == 1 and zeile.index("`, `") > zeile.index('data-a="export"') and zeile.index("`, `") < zeile.index('data-a="del"')
-    assert ".menue-schwebend > .menue-trenner { margin: 6px 0; }" in css
+    assert ".menue-schwebend > .menue-trenner { margin: 4px 0; }" in css
     assert ":is(.menue-trenner, .mat-menue-trenner) { border: 0; border-top: 2px solid var(--linie); margin: 0; }" in css
     md, lese = lies("app/static/js/markdown.js"), lies("app/templates/wiki_lesemodus.html")
     # Zusatz 3: Schrift auf Gelb im dunklen Rot.
@@ -299,7 +299,7 @@ def f7_menue(u, p):
                               "icon", "template", "move", "dup", "---", "del"], m
         gruppen_ok(m, "Verwaltung 1280")
         # Abgesetzt: zwischen „Duplizieren“ und „In den Papierkorb“ liegt ein Strich mit Luft (vorher 1 px Linie).
-        assert m["papierkorb"][0] == "HR" and m["papierkorb"][1] >= 12, m
+        assert m["papierkorb"][0] == "HR" and m["papierkorb"][1] >= 10, m
         # Pfeiltasten gehen über den Strich: vom letzten der ersten Gruppe zum ersten der zweiten und zurück.
         s.js("document.querySelector('.menue-schwebend [data-a=\"watch\"]').focus(); true")
         s.taste("ArrowDown", "ArrowDown", 40)
@@ -314,7 +314,7 @@ def f7_menue(u, p):
         m = menue_auf(s, "#tree .row:has(> a.active) > .row-menu")
         assert m["reihe"] == ["child", "fav", "icon", "move", "dup", "export", "---", "del"], m
         gruppen_ok(m, "Baumzeile")
-        assert m["papierkorb"][0] == "HR" and m["papierkorb"][1] >= 12, m
+        assert m["papierkorb"][0] == "HR" and m["papierkorb"][1] >= 10, m
         menue_zu(s)
         fehlerfrei(s, "F7 Verwaltung 1280")
     finally:
@@ -343,6 +343,14 @@ def f7_menue(u, p):
         assert m["reihe"][:3] == ["share", "---", "history"] and m["reihe"][-2:] == ["---", "del"], m
         gruppen_ok(m, "Verwaltung 390")
         assert s.js("Math.min(...[...document.querySelectorAll('.menue-schwebend button')].map((b) => b.getBoundingClientRect().height))") >= 44
+        # Am kleinen Telefon (360 × 780) passen alle zwölf Einträge samt Strichen unter den Knopf – das Menü rollt nicht in sich.
+        menue_zu(s)
+        s.b.rufen("Emulation.setDeviceMetricsOverride", width=360, height=780, deviceScaleFactor=1, mobile=True)
+        assert da(s, "innerWidth === 360 && document.querySelector('#pg-more').offsetWidth", 5)
+        m = menue_auf(s, "#pg-more")
+        gruppen_ok(m, "Verwaltung 360")
+        assert len([a for a in m["reihe"] if a != "---"]) == 12, m
+        assert s.js("(() => { const m = document.querySelector('.menue-schwebend'); return m.scrollHeight <= m.clientHeight; })()"), "rollt in sich"
         # Ein Tipp auf die Mitte von „In den Papierkorb“ trifft den Eintrag – die Rückfrage folgt, nichts wird gelöscht.
         assert tipp(s, ".menue-schwebend [data-a=\"del\"]") is None
         assert da(s, "document.querySelector('dialog[open]') && /Papierkorb/.test(document.querySelector('dialog[open]').textContent)"), "Rückfrage"
