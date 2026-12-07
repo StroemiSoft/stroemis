@@ -2215,7 +2215,6 @@ table.list.mat-na-zeilen tr:has(.mat-na-wahl:checked) { background: var(--co-inf
 
 /* Dialog „Mangel melden“: der Hinweis auf die Sperre rot hinterlegt, die gesammelten Fotos als Liste. */
 .mat-mangel-warnung { border-left: 4px solid var(--rot); background: var(--rot-hell); padding: 8px 12px; margin: 6px 0 10px; }
-.mat-pflicht { color: var(--rot); }
 .mat-feld-fehler { margin: 4px 0 0; }
 #dlg textarea.ungueltig { border-color: var(--rot); box-shadow: inset 0 0 0 1px var(--rot); }
 .mat-fotoliste { margin: 8px 0 0; padding-left: 22px; font-size: var(--fs-klein); }

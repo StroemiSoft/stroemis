@@ -1162,7 +1162,7 @@
         const p = state.byId.get(r.id);
         if (!p) return "";
         return (istEntwurf(p) ? ' <span class="badge grey">Entwurf</span>' : "")
-          + (lesebeschraenkt(p) ? ' <span class="badge grey" title="Nur für freigegebene Nutzer lesbar">Lesebeschränkt</span>' : "");
+          + (lesebeschraenkt(p) ? ' <span class="badge grey" title="Nur für freigegebene Konten lesbar">Lesebeschränkt</span>' : "");
       },
       verdrahten: (root) => {
         wireLinks(root);
@@ -1578,8 +1578,8 @@
     dialog(`<h2>Ersteller ändern</h2>
       <p class="help">Der Name steht als „Von …“ unter dem Titel. Mit ihm wechseln auch seine Rechte an
         dieser Seite: löschen und Bearbeiter freigeben.${bisher ? ` Bisher: <strong>${esc(bisher.name || "unbekannt")}</strong>.` : ""}</p>
-      <input type="search" id="au-filter" placeholder="Nutzer suchen …" aria-label="Nutzer suchen">
-      <div class="user-pick" id="au-users">${liste || '<div class="muted small">Keine Nutzer gefunden.</div>'}</div>
+      <input type="search" id="au-filter" placeholder="Konto suchen …" aria-label="Konto suchen">
+      <div class="user-pick" id="au-users">${liste || '<div class="muted small">Keine Konten gefunden.</div>'}</div>
       <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button><button class="btn" id="au-ok" type="button">Übernehmen</button></div>`,
       (dlg, body) => {
         const filter = body.querySelector("#au-filter");
@@ -1589,7 +1589,7 @@
         });
         body.querySelector("#au-ok").onclick = async () => {
           const wahl = body.querySelector('input[name="au-wahl"]:checked');
-          if (!wahl) { S.feldFehler(body.querySelector('input[name="au-wahl"]') || filter, "Bitte einen Nutzer wählen."); return; }
+          if (!wahl) { S.feldFehler(body.querySelector('input[name="au-wahl"]') || filter, "Bitte ein Konto wählen."); return; }
           try {
             const r = await api(`/api/wiki/pages/${p.id}/creator`, { method: "PUT", body: { user_id: +wahl.value } });
             Object.assign(p, r.page);
@@ -1610,7 +1610,7 @@
         <span class="autorname">Von ${esc(p.created_by_name || "unbekannt")}</span>
       </button>
       <button type="button" class="rundknopf" id="pg-info" title="Angaben zur Seite" aria-label="Angaben zur Seite">${I.seite}</button>
-      ${p.read_restricted ? '<span class="rundknopf still" title="Nur für freigegebene Nutzer lesbar" aria-label="Nur für freigegebene Nutzer lesbar">🔒</span>' : ""}
+      ${p.read_restricted ? '<span class="rundknopf still" title="Nur für freigegebene Konten lesbar" aria-label="Nur für freigegebene Konten lesbar">🔒</span>' : ""}
     </div>`;
   }
 
@@ -2311,14 +2311,14 @@
     const publicLink = `${location.origin}/stroemipedia/${encodeURIComponent(p.slug)}`;
     dialog(`<h2>Teilen: ${esc(p.title)}</h2>
       ${p.can_share ? `<h3>Bearbeiten erlauben${info("Bearbeiten erlauben", `Freigegebene Redakteure und Mitglieder bearbeiten diese Seite und ihre Unterseiten. Löschen und verschieben darf keiner von beiden.${mehrDazu("bearbeiten_erlauben")}`)}</h3>
-      <input type="search" id="sh-filter" placeholder="Nutzer suchen …" aria-label="Nutzer suchen">
+      <input type="search" id="sh-filter" placeholder="Konto suchen …" aria-label="Konto suchen">
       <div class="user-pick" id="sh-users">${kandidaten.filter((u) => u.id !== p.created_by).map((u) => `
-        <label class="inline"><input type="checkbox" value="${u.id}" ${editorIds.has(u.id) ? "checked" : ""}> ${esc(u.name || "Unbenannt")} <span class="muted small">${esc(u.gliederung || "")}${mitStufe.has(u.id) ? "" : " – ohne Stufe in der Strömipedia, die Freigabe wirkt nicht"}</span></label>`).join("") || '<div class="muted small">Keine weiteren Nutzer.</div>'}</div>` : ""}
+        <label class="inline"><input type="checkbox" value="${u.id}" ${editorIds.has(u.id) ? "checked" : ""}> ${esc(u.name || "Unbenannt")} <span class="muted small">${esc(u.gliederung || "")}${mitStufe.has(u.id) ? "" : " – ohne Stufe in der Strömipedia, die Freigabe wirkt nicht"}</span></label>`).join("") || '<div class="muted small">Keine weiteren Konten.</div>'}</div>` : ""}
       ${p.can_share ? `<h3 class="abgesetzt">Lesen einschränken</h3>
       <p class="help">Normalerweise liest jeder mit Stufe in der Strömipedia jede Seite. Eingeschränkt sehen die Seite und ihre Unterseiten
-        nur noch du, die Wiki-Verwaltung und die oben freigegebenen Nutzer.</p>
+        nur noch du, die Wiki-Verwaltung und die oben freigegebenen Konten.</p>
       <label class="inline"><input type="checkbox" id="sh-restrict" ${p.read_restricted ? "checked" : ""}
-        ${p.effective_public ? "disabled" : ""}> Nur für freigegebene Nutzer lesbar</label>
+        ${p.effective_public ? "disabled" : ""}> Nur für freigegebene Konten lesbar</label>
       ${p.effective_public ? '<div class="help">Nicht möglich, solange die Seite für alle Angemeldeten freigegeben ist.</div>' : ""}` : ""}
       ${p.can_publish ? `<h3 class="abgesetzt">Für alle Angemeldeten freigeben</h3>
       <p class="help">Freigegebene Seiten lesen auch angemeldete Konten ohne Freischaltung für die Strömipedia – samt ihrer
