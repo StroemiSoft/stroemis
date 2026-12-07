@@ -15528,6 +15528,9 @@ der Critique vom 07.12.2026. Nur Oberfläche; kein Schema, keine Schnittstelle.
   Ergebnis), trägt der Rand dessen Farbe; „instand setzen“ hat den Rand in Anthrazit mit gelbem Band innen (Gelb allein
   1,2 : 1 auf Weiß). Die Ergebnisknöpfe der Riegenkarten („✓ bestanden / ✗ nicht bestanden“, „✗ mangelhaft“) bekommen
   kein zweites Häkchen. Seitenreiter bleiben Linien.
+- **Pfad am Tablet quer:** Das „✓“ machte „Lesen“ im Seitenkopf der Strömipedia 16 px breiter – am Tablet quer blieb
+  vom Pfad nur die erste Ebene. Der Umschalter hat am Finger dafür 5 statt 8 px Polster; der Pfad zeigt wieder erste
+  Ebene, „…“ und die Seite.
 - **Ankerplätze:** Die Farbe der Art steht als Punkt vor dem Namen des Filters (wie der Ring um die Bilder auf der
   Karte), nicht mehr als Füllung des gewählten Filters.
 - **Nicht gewählt:** Filter-Umschalter und die Knöpfe der Prüfung sind grau umrandet wie ein Standardknopf (vorher

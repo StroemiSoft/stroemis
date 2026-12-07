@@ -259,13 +259,19 @@ def wiki(u, seite, breite, hoehe, touch):
         s.oeffnen(f"/stroemipedia/{seite['slug']}", warten=0.5)
         angebot_weg(s)
         assert da(s, "document.querySelector('.wiki-head .mode-toggle [aria-pressed=true]')", 15)
-        g = pruefe(s, ("Umschalter", breite), ".wiki-head .mode-toggle button")
-        assert g["text"] == "Lesen", g
-        fokus(s, ("Umschalter", breite), ".wiki-head .mode-toggle [aria-pressed=true]", innen=True)
-        # Die Artikel-Leiste bleibt eine Zeile, die Seite rollt nicht waagerecht.
-        mitten = s.js("[...document.querySelectorAll('.wiki-head .btn-row > *')].filter((e) => e.getClientRects().length)"
-                      ".map((e) => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2))")
-        assert max(mitten) - min(mitten) <= 2 and not s.js("document.documentElement.scrollWidth > innerWidth"), mitten
+        sichtbar = s.js("(() => { const e = document.querySelector('.wiki-head .mode-toggle'); return !!e && e.getClientRects().length > 0; })()")
+        if sichtbar:
+            g = pruefe(s, ("Umschalter", breite), ".wiki-head .mode-toggle button")
+            assert g["text"] == "Lesen", g
+            fokus(s, ("Umschalter", breite), ".wiki-head .mode-toggle [aria-pressed=true]", innen=True)
+            # Die Artikel-Leiste bleibt eine Zeile, die Seite rollt nicht waagerecht.
+            mitten = s.js("[...document.querySelectorAll('.wiki-head .btn-row > *')].filter((e) => e.getClientRects().length)"
+                          ".map((e) => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2))")
+            assert max(mitten) - min(mitten) <= 2 and not s.js("document.documentElement.scrollWidth > innerWidth"), mitten
+        else:
+            # Seit F24 (Nachtrag zu Phase 6) steht die Artikel-Leiste bis 640 px nicht in der Leseansicht – „Bearbeiten“
+            # steht dort im Menü „⋯“ der Suchzeile (tests/test_plan_p6_kopf.py); den Umschalter prüft der Lauf bei 1280 px.
+            assert breite <= 640 and not s.js("document.documentElement.scrollWidth > innerWidth"), breite
         # Kommentarfilter „Offen / Erledigt“
         if not s.js("(() => { const e = document.querySelector('.c-tabs [data-tab]'); return !!e && e.getClientRects().length > 0; })()"):
             s.js("(document.querySelector('.cbadge') || document.querySelector('#pg-comment')).click(); true")

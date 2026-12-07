@@ -3242,7 +3242,10 @@ dialog.us-dlg { width: min(640px, 96vw); }
   .wiki-head .kopfknopf { flex: none; }
   .wiki-head .btn-row { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 2px; }
   .wiki-head .mode-toggle { margin-left: 2px; }
-  .wiki-head .mode-toggle button { padding-left: 8px; padding-right: 8px; }
+  /* Seit F16 (Nachtrag zu Phase 6) steht vor der gewählten Ansicht „✓“ – der Umschalter wurde 15 px breiter, und am
+     Tablet quer (1024 px) blieb vom Pfad nur die erste Ebene (F22: erste Ebene, „…“, Seite). 5 statt 8 px Polster geben
+     die Breite zurück; die Knöpfe bleiben 44 px hoch und breiter als 44 px. */
+  .wiki-head .mode-toggle button { padding-left: 5px; padding-right: 5px; }
   /* Die Liste „Unterseiten“ unter dem Text: jeder Link eine 44-px-Zeile. */
   .children-list a { display: inline-block; padding: 12px 0; }
   #home-bilder a { padding-top: 14px; padding-bottom: 14px; }   /* Link im Hinweissatz: 45 px Tippfläche, die Zeile bleibt (A17) */

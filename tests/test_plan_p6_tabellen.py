@@ -315,7 +315,9 @@ def fokusring(u, ids):
         nr = s.js("(() => { const k = document.querySelector('#p6-frei'), n = [...document.querySelectorAll('#mat-inhalt .mat-wahl3 button')].indexOf(k); k.click(); return n; })()")
         assert da(s, f"(() => {{ const k = document.querySelectorAll('#mat-inhalt .mat-wahl3 button')[{nr}]; if (!k || k.getAttribute('aria-checked') !== 'true') return false; k.id = 'p6-gewaehlt'; return true; }})()")
         r = ring(s, "#p6-gewaehlt", versatz=-6, hof=False, ort="wahl3 gewählt")
-        assert "inset" in r["schatten"] and "rgba(255, 237, 0" not in r["schatten"], r      # der farbige Rand bleibt
+        # Der farbige Rand der Auswahl bleibt (3 px innen); seit F16 (Nachtrag zu Phase 6) liegt der gelbe Hof des Fokusrings
+        # innen daneben – wie an jedem Knopf mit dem Ring der App (Anthrazit mit gelbem Hof).
+        assert "0px 0px 0px 3px inset" in r["schatten"], r
         s.sammeln()
         assert not s.fehler, s.fehler
     finally:
