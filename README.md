@@ -2006,6 +2006,16 @@ python tests/test_plan_p5d_formulare.py     # Plan Phase 5d, Formulare: Petzl-Pr
                                              # (F28), Soll/kritisch/Fundstellen unverändert
 python tests/test_plan_p5d_petzl_skript.py  # Plan Phase 5d, Nachtrag: dev-Skript petzl_punkte_neutral – Sperre, Probelauf, --ja
                                              # (neue aktive Version, nur Texte neu, ABSORBICA nach Gruppe), zweiter Lauf, Export → Import
+python tests/test_audit0712_rest.py         # Audit 07.12.2026, alle Module: Reiter der Leitstelle (aria-selected, Tastatur), Bildmaße und
+                                             # schmalere Artikelbilder (srcset, ?b=), gzip und CSS ohne Kommentare aus /static,
+                                             # Diashow der Anmeldeseite endet (A1, A3, A18, A19, A21)
+python tests/test_audit0712_material.py     # Audit 07.12.2026, Materialablage: lange Seriennummern (23–80 Zeichen) brechen um, kurze
+                                             # nicht – Ordnertabelle 1280/1440 ohne Bildlauf, Artikelseite, Meine PSA, Dialog „Artikel
+                                             # aufnehmen“; Brotkrumen mit der Maus ≥ 24 px, Finger 44 px; Häkchen und Rundknopf über
+                                             # elementFromPoint (A15, A4)
+python tests/test_audit0712_wiki.py         # Audit 07.12.2026, Strömipedia: „Inhalt“ in jeder Breite (A16), Randhinweis (A12), lange
+                                             # Links (A22), Links auf Flächen (A9), Bildbeschreibung nach dem Einfügen und Liste der
+                                             # Bilder ohne Beschreibung (A17)
 python tests/test_material_untergruppen.py   # Untergruppen (Schema 39): Normalisierung und Reihenfolge-Regel, Schnittstelle, neue Version,
                                              # Kopie, Journal, Export/Import rund (auch alte Datei ohne Feld), Prüfung, Berichtigung, PDF,
                                              # festgeschriebenes Protokoll unverändert, Trigger, Migration frisch und 38 → 39 mit Altbestand;
@@ -2169,6 +2179,9 @@ tests/
   test_plan_p5d_navi.py  Ankerplätze-Filter und Zahlen, Leitstelle (Rückfrage, Rückgängig, Tastatur, Testmail), Toast unten, „/“, Riegenkarten-Begriffe und Plakette (F7, F15, F26, F27, F44, F47, F57, F60, F61)
   test_plan_p5d_formulare.py  Beispielbestand: Petzl-Prüfpunkte als Frage ohne Anrede, Struktur gleich, Herstellerwortlaut im Feld „wortlaut“
   test_plan_p5d_petzl_skript.py  dev-Skript Petzl-Prüfpunkte neutral: Sperre, Probelauf, neue aktive Version mit neuen Texten, zweiter Lauf, Export/Import
+  test_audit0712_rest.py  Leitstelle-Reiter, width/height an Bildern, schmalere Fassungen der Artikelbilder, /static gepackt und CSS ohne Kommentare (CSSOM gleich), Diashow der Anmeldeseite (A1, A3, A18, A19, A21)
+  test_audit0712_material.py  Lange Seriennummern brechen um (Ordner, Artikel, Meine PSA, „Artikel aufnehmen“), Brotkrumen mit der Maus 24 px (A15, A4)
+  test_audit0712_wiki.py  Inhaltsverzeichnis in jeder Breite, Randhinweis, lange Links, Links auf Flächen, Bildbeschreibung und Liste (A16, A12, A22, A9, A17)
   test_pruefungen.py  Prüfungsbereich: Rechte, Kataloge, Import, Kopieren, Pflichtkommentar, Nachprüfung, Medien, Mängel
   test_pruefungen_import.py  Excel-Erkennung mit synthetischen Dateien
   test_material.py Materialablage: Migration, Rollen, Katalog, Ordner, Artikel, Suche, Journal, Status, Import,
