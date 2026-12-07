@@ -5551,8 +5551,15 @@
          dem Merge C12 – vorher eine weiße Fläche ohne jedes Zeichen). Ein Tipp darauf legt die erste Textzeile an und setzt
          den Cursor hinein; sonst landete das Getippte am Ende des Titels. */
       const schreibflaeche = content.querySelector(".toastui-editor-ww-container .ProseMirror");
-      // Vorleseprogramme nennen den Weg hinaus, sobald der Fokus im Text steht (B1).
-      content.querySelectorAll("#editor .ProseMirror").forEach((el) => el.setAttribute("aria-describedby", "ed-tastenhinweis"));
+      // Vorleseprogramme nennen den Weg hinaus, sobald der Fokus im Text steht (B1) – und vorher, was das ist: ein
+      // mehrzeiliges Textfeld „Seitentext“ (Folgerunde zu Phase 6; vorher ohne Rolle und Namen). ProseMirror setzt nur
+      // die Merkmale, die es selbst vergibt, neu – diese bleiben stehen.
+      content.querySelectorAll("#editor .ProseMirror").forEach((el) => {
+        el.setAttribute("role", "textbox");
+        el.setAttribute("aria-multiline", "true");
+        el.setAttribute("aria-label", "Seitentext");
+        el.setAttribute("aria-describedby", "ed-tastenhinweis");
+      });
       if (schreibflaeche) schreibflaeche.addEventListener("mousedown", (e) => {
         if (e.target !== schreibflaeche) return;
         let sicht;

@@ -909,7 +909,12 @@ dialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-inde
   overflow: hidden; border-radius: var(--radius);
 }
 .photo-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.photo-grid button.hi { outline: 4px solid var(--gelb); }
+/* Bild zur gewählten Kartenmarke: ein Rahmen INNEN im Bild – 4 px Anthrazit (7,2 : 1 auf Weiß) mit gelbem Band daran wie
+   „instand setzen“ (Folgerunde zu Phase 6; vorher 4 px Gelb außen, 1,2 : 1 als einziges Zeichen). Der Tastaturfokus
+   liegt AUSSEN (2 px Anthrazit mit gelbem Hof) – beide zugleich bleiben unterscheidbar. Als Rand gezeichnet, damit er
+   auch bei erzwungenen Farben (Hoher Kontrast) bleibt; über dem Bild, Untertitel und „ohne Ort“, ohne Klicks zu fangen. */
+.photo-grid button.hi::after { content: ""; position: absolute; inset: 0; box-sizing: border-box; border: 4px solid var(--anthrazit);
+  border-radius: inherit; box-shadow: inset 0 0 0 3px var(--gelb); pointer-events: none; }
 .photo-grid .nogeo { position: absolute; left: 4px; top: 4px; }
 .photo-grid .cap { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(60,60,59,.75); color: var(--weiss); font-size: var(--fs-marke); padding: 2px 5px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .album-list { list-style: none; margin: 0; padding: 0; }

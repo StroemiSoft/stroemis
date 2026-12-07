@@ -77,8 +77,8 @@ def maus_bloecke(css):
 # Fokuszeichen, sondern eine Hervorhebung, die zusätzlich zu Fläche, Text oder Rahmen steht – wer hier etwas ergänzt,
 # begründet es.
 GELB_DUNKEL = (".mat-lightbox .mat-lb-original:focus-visible, .mat-lightbox button:focus-visible",)
-GELB_MARKE = (".photo-grid button.hi",                                   # Bild zur gewählten Kartenmarke (Rahmen um ein Foto)
-              ".comment.flash, mark.cq.flash, .cbadge.flash",            # kurzes Aufblinken nach dem Sprung zu einem Kommentar
+# Das Bild zur gewählten Kartenmarke (.photo-grid button.hi) stand hier bis zur Folgerunde zu Phase 6 – jetzt Anthrazit.
+GELB_MARKE = (".comment.flash, mark.cq.flash, .cbadge.flash",            # kurzes Aufblinken nach dem Sprung zu einem Kommentar
               ".toastui-editor-contents a.ed-selected",                  # markierter Link im Editor (zusätzlich zur Auswahl)
               ".wiki-editor .ProseMirror-selectednode")                  # markierter Knoten im Editor
 GELB = re.compile(r"var\(--gelb\)|#ffed00|#fff466|rgb\(255,\s*237,\s*0\)|\byellow\b", re.I)

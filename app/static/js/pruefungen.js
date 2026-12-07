@@ -1757,6 +1757,13 @@
       if (ed) { const b = mdBubbleEinrichten(ed, el, dlg); bubble = b.bubble; onSelection = b.onSelection; }
       // ProseMirror verschluckt Esc (preventDefault für jede Esc-Taste) – der Dialog blieb offen, solange der Fokus in
       // der Beschreibung stand. Hier also selbst schließen, wie es Esc in jedem anderen Feld tut.
+      // Für Vorlesehilfen ein mehrzeiliges Textfeld mit dem Namen der Beschriftung darüber (Folgerunde zu Phase 6) –
+      // das <label> davor kann ohne Feld nichts benennen.
+      el.querySelectorAll(".ProseMirror").forEach((pm) => {
+        pm.setAttribute("role", "textbox");
+        pm.setAttribute("aria-multiline", "true");
+        pm.setAttribute("aria-label", "Beschreibung – Ablauf");
+      });
       el.addEventListener("keydown", (e) => {
         if (e.key === "Escape" && e.defaultPrevented && dlg.open && !e.isComposing) dlg.close();
       });
