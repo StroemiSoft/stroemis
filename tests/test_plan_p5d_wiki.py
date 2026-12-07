@@ -272,20 +272,34 @@ def kopf_rechner(u, p):
 
 
 def kopf_telefon(u, p):
-    """F18 am Telefon: Zeichen statt Wörter, 44 px, eine Zeile; F20 auch hier ohne Rot."""
+    """F18 am Telefon: Zeichen statt Wörter, 44 px, eine Zeile; F20 auch hier ohne Rot. Seit Plan Phase 6 (F24) steht
+    über einem Artikel am Telefon keine Artikel-Leiste mehr – „⋯“ steht in der Suchzeile (tests/test_plan_p6_kopf.py);
+    die Kopfzeile mit Zeichen hat dort noch der Editor."""
     s = u.seite("wikiverwaltung", 360, 780, True)
     try:
         s.oeffnen(f"/stroemipedia/{p['kind']['slug']}", warten=0.5)
         angebot_weg(s)
-        assert da(s, "document.querySelector('#pg-more')", 15)
+        assert da(s, "document.querySelector('#pg-more') && document.querySelector('#wiki-mehr').offsetWidth", 15)
+        assert not s.js("document.querySelector('#wiki-content > .wiki-head').getClientRects().length"), "Artikel-Leiste steht"
+        assert s.js("document.getElementById('wiki-mehr').innerText.trim()") == "⋯"
+        t = s.js(f"({TREFFER})('#wiki-mehr')")
+        assert t["b"] >= 44 and t["h"] >= 44 and t["trifft"], t
+        fehlerfrei(s, "Kopf 360")
+        # Editor: die Kopfzeile mit Zeichen, 44 px, eine Zeile; der Umschalter ohne Rot.
+        s.js("document.getElementById('wiki-mehr').click(); true")
+        assert da(s, "document.querySelector('.menue-schwebend [data-a=\"edit\"]')")
+        s.js("document.querySelector('.menue-schwebend [data-a=\"edit\"]').click(); true")
+        assert da(s, "document.body.classList.contains('editing') && document.querySelector('#ed-more')", 15)
         k = s.js(KOPF)
-        assert [w[:2] for w in k["worte"]] == [["pg-comment", ""], ["pg-more", "⋯"]], k
+        assert [w[:2] for w in k["worte"]] == [["pg-baum", "☰"], ["ed-more", "⋯"]], k
         assert max(k["mitten"]) - min(k["mitten"]) <= 2, k
-        for sel in ("#pg-comment", "#pg-more", "#pg-edit"):
+        for sel in ("#ed-more", "#ed-read", ".mode-toggle button.on"):
             t = s.js(f"({TREFFER})({json.dumps(sel)})")
             assert t["b"] >= 44 and t["h"] >= 44 and t["trifft"], (sel, t)
         assert s.js(UMSCHALTER)["hinter"] == "rgb(255, 255, 255)"
-        fehlerfrei(s, "Kopf 360")
+        assert s.klick("#ed-read") is None
+        assert da(s, "!document.body.classList.contains('editing') && document.querySelector('#wiki-mehr').offsetWidth", 15)
+        fehlerfrei(s, "Editor 360")
     finally:
         s.schliessen()
 
@@ -397,7 +411,12 @@ def zweites_geraet(u, p):
                    marke: m && [m.textContent, getComputedStyle(m).display] }; })()""")
         assert k == {"frei": True, "text": "Bearbeiten", "name": "Bearbeiten – du bearbeitest auf einem anderen Gerät",
                      "marke": ["Du bearbeitest auf einem anderen Gerät", "none"]}, k
-        assert b.klick("#pg-edit") is None
+        # Am Telefon steht „Bearbeiten“ im Menü „⋯“ der Suchzeile (Plan Phase 6, F24) – frei, ohne Marke.
+        assert not b.js("document.getElementById('wiki-mehr').classList.contains('schreibt')")
+        assert b.klick("#wiki-mehr") is None
+        assert da(b, "document.querySelector('.menue-schwebend [data-a=\"edit\"]') && document.activeElement.closest('.menue-schwebend')")
+        assert b.js("document.querySelector('.menue-schwebend [data-a=\"edit\"]').getAttribute('aria-disabled')") is None
+        assert b.klick(".menue-schwebend [data-a=\"edit\"]") is None
         assert da(b, "document.querySelector('dialog[open] #c-ok')")
         assert b.js("document.getElementById('c-titel').textContent") == "Du bearbeitest auf einem anderen Gerät – hier weitermachen?"
         assert b.js("document.querySelector('dialog[open] #c-ok').textContent.trim()") == "Hier weitermachen"

@@ -2062,7 +2062,7 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
 /* Am Telefon hängt das Menü der Seite an „⋯“ in der Suchzeile und beginnt mit „Bearbeiten“ und „Kommentieren“ (F24) –
    bis zu 14 Einträge. Bei wenig Höhe am Finger rücken die Striche auf 2 px heran: So passt es bei 360 × 780 weiter
    unter den Knopf, ohne in sich zu rollen. */
-@media (pointer: coarse) and (max-height: 800px) {
+@media (pointer: coarse) and (max-height: 780px) {
   .menue-schwebend > .menue-trenner { margin: 2px 0; }
 }
 @media (pointer: coarse) {

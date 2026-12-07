@@ -77,8 +77,9 @@ def test_statisch():
     assert "✏" not in code and "🌐" not in code
     # Seit Plan Phase 5d (F59) mit „du“, wenn die eigene Person auf einem anderen Gerät schreibt.
     assert 'feld.textContent = schreiber.eigen ? "Du bearbeitest auf einem anderen Gerät" : `${schreiber.name} bearbeitet`;' in wiki
-    assert '+ \'<span class="ed-schreiber-wort">bearbeitet</span>\';' in wiki
-    assert '<span class="ed-schreiber-name">${esc(String(schreiber.name || "").trim().split(/\\s+/)[0])}</span>' in wiki
+    # Der Name im Knopf „Bearbeiten“ (Telefon, 12.11.2026) ist seit Plan Phase 6 (F24) ausgebaut: Am Telefon steht die
+    # Artikel-Leiste nicht mehr, den Schreiber zeigt „⋯“ in der Suchzeile (tests/test_plan_p6_kopf.py).
+    assert "ed-schreiber" not in wiki and 'zeilenMehr.classList.toggle("schreibt", !!wer);' in wiki
     assert "const GLOBUS = '<svg viewBox=\"0 0 16 16\" aria-hidden=\"true\" focusable=\"false\">" in wiki
     css = lies("app/static/css/app.css")
     for sel in (".tree .pub", ".tree .pub.geerbt"):
@@ -274,8 +275,9 @@ def wiki_telefon(u, p):
 
 
 def schreiber(u, p):
-    """F10: Hält jemand anderes den Schreibplatz, sagt der Knopf am Telefon „Vorname“ über „bearbeitet“ – ohne ✏, in
-    einer Zeile mit den übrigen Kopfknöpfen, 44 px hoch; am Rechner die Marke „Name bearbeitet“."""
+    """F10: Hält jemand anderes den Schreibplatz, steht nirgends ein ✏ – am Rechner die Marke „Name bearbeitet“. Am
+    Telefon trug bis Plan Phase 6 der Knopf „Vorname“ über „bearbeitet“; seit F24 steht die Artikel-Leiste dort nicht
+    mehr, „⋯“ in der Suchzeile ist gelb (44 px, in einer Zeile mit Suchfeld und „☰“) und nennt den Namen zum Vorlesen."""
     name = u.sql("SELECT name FROM users WHERE email = 'admin@example.org'")[0]["name"]
     puls = {"reiter": "p5c-fremd", "page_id": p["frei"]["id"], "modus": "schreiben"}
     for breite, touch in ((344, True), (390, True), (1280, False)):
@@ -286,13 +288,16 @@ def schreiber(u, p):
             angebot_weg(s)
             assert da(s, "document.querySelector('#pg-edit') && document.querySelector('#pg-edit').disabled", 15), breite
             k = s.js("""(() => { const ed = document.getElementById('pg-edit'), m = document.getElementById('pg-praesenz');
-              const mitten = [...document.querySelectorAll('.wiki-head .btn-row > *')].filter((e) => e.getClientRects().length
-                && getComputedStyle(e).display !== 'none').map((e) => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2));
-              return { text: ed.innerText.trim(), h: Math.round(ed.getBoundingClientRect().height), mitten,
+              const mehr = document.getElementById('wiki-mehr');
+              const mitten = [...document.querySelectorAll('#wiki-suchzeile > button, #wiki-suchzeile > input')].filter((e) => e.getClientRects().length)
+                .map((e) => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2));
+              return { text: ed.innerText.trim(), h: Math.round(mehr.getBoundingClientRect().height), mitten,
+                       gelb: mehr.classList.contains('schreibt') && getComputedStyle(mehr).backgroundColor, name: mehr.getAttribute('aria-label'),
                        marke: m && m.getClientRects().length ? m.textContent : null }; })()""")
             if touch:
-                assert k["text"] == f"{name.split()[0]}\nbearbeitet" and k["marke"] is None, (breite, k)
-                assert 44 <= k["h"] <= 45 and max(k["mitten"]) - min(k["mitten"]) <= 2, (breite, k)
+                assert k["gelb"] == "rgb(255, 237, 0)" and k["marke"] is None, (breite, k)
+                assert k["name"] == f"Mehr: weitere Aktionen – {name} bearbeitet gerade", (breite, k)
+                assert 44 <= k["h"] <= 45 and len(k["mitten"]) >= 3 and max(k["mitten"]) - min(k["mitten"]) <= 2, (breite, k)
             else:
                 assert k["marke"] == f"{name} bearbeitet" and k["text"] == "Bearbeiten", (breite, k)
             assert s.js(EMOJI) == [], (breite, s.js(EMOJI))
