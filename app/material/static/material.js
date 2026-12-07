@@ -659,7 +659,9 @@
   }
   document.addEventListener("click", (e) => {
     const k = e.target.closest && e.target.closest('.btn[aria-disabled="true"]');
-    if (!k) return;
+    // data-trotzdem: Der Knopf sieht ausgegraut aus, seine Aktion sagt aber selbst, was fehlt, und führt dorthin
+    // („Festschreiben“ mit offenem Pflichtfoto – Phase 6, F33).
+    if (!k || k.hasAttribute("data-trotzdem")) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     // Gerätetest FT10: dazu ein Sprung zum fehlenden Schritt, wo der Knopf ihn nennt (data-sprung, ein Selektor im selben
@@ -994,7 +996,7 @@
   new MutationObserver(() => {
     if (kopfGeplant) return;
     kopfGeplant = true;
-    requestAnimationFrame(() => { kopfGeplant = false; kopfMehr(); sortwahlAbgleichen(); platzhalterSuchen(); trennpunkte(); });
+    requestAnimationFrame(() => { kopfGeplant = false; kopfMehr(); sortwahlAbgleichen(); platzhalterSuchen(); trennpunkte(); pfadOben(); });
   }).observe(inhalt, { childList: true, subtree: true });
   if (window.ResizeObserver) {
     let inhaltBreite = -1;
@@ -1168,6 +1170,18 @@
       sucheZeileOben.classList.toggle("ohne-feld", !mitFeld);
     }
     navAnordnen();                     // ohne Knopf und Feld hat die Navigation mehr Platz
+    pfadOben();
+  }
+  /* „☰“ allein in einer Zeile (Phase 6, F18): Auf Seiten ohne Nummernsuche (Prüfung, Produkt, Prüfformular,
+     Produktmeldungen) stand unter den Reitern eine Zeile, in der nur „☰“ stand – rund 60 px am Telefon. „☰“ bleibt an
+     seinem festen Platz (Plan Phase 5d, F21); beginnt der Inhalt mit dem Pfad bzw. „← zurück“, rückt der in dieselbe
+     Zeile rechts daneben (.mat-pfad-oben am Modul, material.css). Steht etwas anderes zuerst (DEMO-Streifen, Banner),
+     bleibt alles, wie es war. Gerechnet wird nach jedem Zeichnen und wenn sich die Breite ändert. */
+  function pfadOben() {
+    if (!sucheZeileOben) return;
+    const pfad = !sucheZeileOben.hidden && sucheZeileOben.classList.contains("ohne-feld") ? $(".mat-pfad", inhalt) : null;
+    root.classList.toggle("mat-pfad-oben", Boolean(pfad && pfad.getClientRects().length
+      && pfad.getBoundingClientRect().top - inhalt.getBoundingClientRect().top < 4));
   }
   // Als Schublade ist die geschlossene Leiste nur aus dem Bild geschoben – „inert“ nimmt sie auch aus der
   // Tab-Reihenfolge und dem Vorlesen. Neben dem Inhalt (breiter Bildschirm) ist sie immer bedienbar.
@@ -4380,8 +4394,8 @@
     let produkt = null;
     inhalt.innerHTML = `<div class="page-head"><h1>Artikel anlegen${infoKnopf("Artikel anlegen", "Neu angelegte Artikel stehen auf <strong>neu</strong>, bis ein Prüfer die Eingangsprüfung gemacht hat – erst sie gibt sie frei und setzt die erste Fälligkeit." + mehrDazu("artikel_neu"))}</h1></div>
       <div class="mat-formular">
-        <label for="an-q">Produkt aus dem Katalog</label>
-        <div class="mat-produktwahl"><input type="search" id="an-q" placeholder="Hersteller, Modell, Bemerkung, Artikelnummer …" data-kurz="Hersteller, Modell, Bemerkung …|Hersteller, Modell, Art.-Nr. …" autocomplete="off" ${TASTATUR_SUCHE}>
+        <label for="an-q">Produkt aus dem Katalog (Pflicht)</label>
+        <div class="mat-produktwahl"><input type="search" id="an-q" aria-required="true" placeholder="Hersteller, Modell, Bemerkung, Artikelnummer …" data-kurz="Hersteller, Modell, Bemerkung …|Hersteller, Modell, Art.-Nr. …" autocomplete="off" ${TASTATUR_SUCHE}>
           <div id="an-treffer" class="mat-treffer"></div></div>
         <div id="an-produkt" class="mat-gewaehlt" hidden></div>
         <p class="help">Fehlt das Produkt im Katalog? <button type="button" class="lnk" data-act="melden">Fehlendes Produkt melden</button>
@@ -7069,7 +7083,7 @@
       ${erreicht ? `<div><strong class="mat-warn">Lebensdauer erreicht am ${esc(fmtTag(ld.ende))}</strong></div>` : ""}
       ${ld.ende ? `<div>voraussichtlich ablegereif am ${esc(fmtTag(ld.ende))} · ${grenze}${gelb}</div>` : ""}
       <div class="small muted">Herstellergrenze ${esc(fmtTag(ld.herstellergrenze))} (${ld.jahre} Jahre ab Herstellung)${naechste}</div>
-      <div class="small muted">${stand} · Nutzung ${esc(ld.klasse.label)}${quelle} · fortgeschrieben bei gleicher Nutzung</div>
+      <div class="small muted">${stand} · Nutzung: ${esc(ld.klasse.label)}${quelle} · fortgeschrieben bei gleicher Nutzung</div>
       ${verlauf ? `<details class="mat-ld-verlauf"><summary>Verlauf der Berechnung anzeigen</summary>
         <div class="mat-ld-tabelle"><table class="list mat-tabelle"><thead><tr><th scope="col">Zeitraum</th><th scope="col" class="mat-be-zahl">Tage</th><th scope="col">Nutzung</th><th scope="col" class="mat-be-zahl">Jahre</th><th scope="col" class="mat-be-zahl">Verbrauch</th><th scope="col" class="mat-be-zahl">Summe</th></tr></thead><tbody>${verlauf}</tbody></table></div>
         <p class="help">Jeder Zeitraum verbraucht Tage ÷ (Jahre der Nutzungsklasse × 365,25). Ab dem Stand der letzten Prüfung schreibt strömis.de mit der zuletzt angegebenen Nutzung fort; maßgeblich ist das frühere Datum aus Nutzung und Herstellerangabe.${mehrDazu("lebensdauer")}</p></details>` : ""}
@@ -7238,7 +7252,20 @@
     let laufend = Promise.resolve();
     // Die Kette selbst schluckt Fehler (gemeldet hat sie der Aufrufer schon) – sonst stünde jeder abgelehnte Wert
     // zusätzlich als „Uncaught (in promise)“ in der Konsole.
-    const merken = (p) => { laufend = laufend.then(() => p, () => p).catch(() => {}); return p; };
+    /* Befund, Foto und Unterschrift eines Prüfpunkts gehen nicht über „felder“ (unten), sondern gleich an den Server – der
+       Speicherstand (standZeigen; Phase 6, F9) zählt sie hier mit: solange eine unterwegs ist „Wird gespeichert …“, kam
+       die letzte nicht an, „Noch nicht gespeichert“ in der Leiste (den Grund nennt der Toast, die Anzeige bleibt beim
+       Stand des Servers). */
+    let anfragenOffen = 0;
+    let anfrageFehler = false;
+    const merken = (p) => {
+      laufend = laufend.then(() => p, () => p).catch(() => {});
+      anfragenOffen += 1;
+      anfrageFehler = false;
+      standZeigen();
+      p.then(() => {}, () => { anfrageFehler = true; }).then(() => { anfragenOffen -= 1; standZeigen(); });
+      return p;
+    };
     // Was das Konto an dieser Prüfung darf, hängt am Artikel (seiner Heimat) – „darf“ kommt mit jeder Antwort neu.
     const darfHier = (r) => Boolean(pr.darf && pr.darf[r]);
     const bearbeitbar = () => pr.entwurf && pr.eigen && darfHier("pruefen");
@@ -7447,16 +7474,30 @@
     }
 
     // „Alles ist gespeichert“ nur, wenn es stimmt.
+    /* Der Satz steht am Ende des Formulars; kurz steht der Stand auch in der klebenden Abschlussleiste (#pr-stand-leiste;
+       Phase 6, F9 – nach einer Antwort mitten im Formular war sonst kein Speicherstand im Bild): „Wird gespeichert …“,
+       danach „Gespeichert HH:MM“, bei einem Fehler „Noch nicht gespeichert“. Vor der ersten Änderung steht dort nichts.
+       Angesagt wird weiter nur der Satz am Ende – die Leiste trägt den Stand für die Augen. */
+    let standWar = "";               // "", "wartet", "fehler", "gespeichert"
+    let standUhr = "";
     function standZeigen() {
       const el = $("#pr-stand");
       if (!el) return;
       let ausstehend = false;
       let fehler = null;
       felder.forEach((e) => { if (offen(e)) { ausstehend = true; if (e.fehler && !e.unterwegs) fehler = e.fehler; } });
+      if (anfragenOffen) ausstehend = true;
       el.textContent = fehler ? `Noch nicht gespeichert (${fehler}). Was du getippt hast, bleibt in diesem Fenster und geht erneut, sobald du das Feld verlässt.`
         : ausstehend ? "Wird gespeichert …"
         : "Alles ist gespeichert – du kannst die Prüfung jederzeit unterbrechen und später fortsetzen.";
       el.classList.toggle("mat-warn", Boolean(fehler));
+      const stand = fehler ? "fehler" : ausstehend ? "wartet" : anfrageFehler ? "fehler" : standWar ? "gespeichert" : "";
+      if (stand === "gespeichert" && standWar !== "gespeichert") standUhr = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+      standWar = stand;
+      const kurz = $("#pr-stand-leiste");
+      if (!kurz) return;
+      kurz.textContent = { fehler: "Noch nicht gespeichert", wartet: "Wird gespeichert …", gespeichert: `Gespeichert ${standUhr}`, "": "" }[stand];
+      kurz.classList.toggle("mat-warn", stand === "fehler");
     }
 
     /* Tastatur offen: Solange in einem Feld außerhalb der Abschlussleiste getippt wird, kleben Kopf- und
@@ -7565,8 +7606,9 @@
       if (darfBerichtigen()) knoepfe.push(`<button class="btn secondary small" type="button" data-act="berichtigen"${berGrund ? knopfAus("pr-ber-grund", berGrund) : ""}>Berichtigen</button>`);
       // Eine Aussonderung trägt ihr Ergebnis schon im Titel – die Marke steht nur unter „Ergebnis“ (B13; vorher
       // „Aussonderung M-… aussondern (ausgesondert)“ und dieselbe Marke darunter noch einmal).
-      return `${pr.artikel.demo ? `<p class="mat-demo-banner">${DEMO_ARTIKEL}</p>` : ""}
-        <div class="mat-pfad">${pfadHtml([...a.pfad.map(pfadGlied), `<a href="/materialablage/artikel/${a.id}">${esc(a.inventory_no)}</a>`])}</div>
+      // Der Pfad vor dem DEMO-Streifen: So steht er auch bei DEMO-Artikeln neben „☰“ (Phase 6, F18; pfadOben).
+      return `<div class="mat-pfad">${pfadHtml([...a.pfad.map(pfadGlied), `<a href="/materialablage/artikel/${a.id}">${esc(a.inventory_no)}</a>`])}</div>
+        ${pr.artikel.demo ? `<p class="mat-demo-banner">${DEMO_ARTIKEL}</p>` : ""}
         <div class="page-head"><h1>${esc(PRUEFART[pr.art] || pr.art)} <span class="mat-h1-zusatz mat-inv">${esc(a.inventory_no)}</span> ${pr.entwurf ? '<span class="badge">Entwurf</span>' : pr.art === "aussonderung" ? "" : ergebnisMarke(pr.ergebnis)}${anleitungKopf("pruefung")}</h1>
           ${knoepfe.length ? `<div class="mat-kopfaktion">${berGrund ? grundSatz("pr-ber-grund", berGrund) : ""}<div class="btn-row">${knoepfe.join("")}</div></div>` : ""}</div>
         ${berichtigungHinweis()}
@@ -7861,6 +7903,7 @@
       return `<div class="mat-abschluss" id="pr-abschluss" role="region" aria-label="Ergebnis und Abschluss">
         <div class="mat-abschluss-kopf"><div class="mat-abschluss-hinweis" id="pr-hinweis" aria-live="polite" data-act="hinweis-ganz"></div>
           <span class="mat-abschluss-stand" id="pr-stand-kurz"></span>
+          <span class="mat-abschluss-gespeichert" id="pr-stand-leiste" aria-hidden="true"></span>
           <button type="button" class="btn secondary small mat-abschluss-auf" data-act="zum-abschluss">Zum Abschluss</button></div>
         <div class="mat-ergebnis" role="radiogroup" aria-label="Ergebnis" aria-describedby="pr-hinweis">
           ${WAEHLBAR.map((e, i) => `<button type="button" role="radio" data-act="ergebnis" data-e="${e}" class="e-${e}" aria-checked="false" tabindex="${i ? -1 : 0}">${ERGEBNIS_TRENNBAR[e]}</button>`).join("")}</div>
@@ -7886,7 +7929,13 @@
       // Ohne Ergebnis bleibt „Festschreiben“ fokussierbar; der Grund steht in der Hinweiszeile darüber (B1). Was ein
       // Ergebnis bewirkt (sperrt, Grund Pflicht, Freiprüfung, Unterschrift), sagt der Dialog „Prüfung festschreiben“ –
       // die Zeile hier nennt nur, was noch fehlt (B2: die Leiste bleibt am Telefon niedrig).
-      knopfGrund($("#pr-ok", box), h.nutzungFehlt ? "Wähle die Nutzung seit der letzten Prüfung." : ergebnis ? "" : "Wähle ein Ergebnis.");
+      /* Auch mit Ergebnis ausgegraut, solange ein Pflichtpunkt ohne Befund oder ein Mangel ohne Foto oder Bemerkung ist
+         (Phase 6, F33) – vorher voll rot, obwohl darüber „1 Mangel ohne Foto“ stand. Ein Klick läuft dann trotzdem
+         (data-trotzdem): Die Aktion nennt die Punkte, rollt zum ersten und setzt den Fokus auf das, was fehlt. */
+      const fehlt = h.offen.length || h.ohneFoto.length || h.ohneNotiz.length;
+      knopfGrund($("#pr-ok", box), h.nutzungFehlt ? "Wähle die Nutzung seit der letzten Prüfung." : !ergebnis ? "Wähle ein Ergebnis."
+        : fehlt ? "Es fehlt noch etwas an den Prüfpunkten." : "");
+      $("#pr-ok", box).toggleAttribute("data-trotzdem", Boolean(ergebnis && !h.nutzungFehlt && fehlt));
       // Ein Tipp auf das ausgegraute „Festschreiben“ führt zum fehlenden Schritt: erst zur Nutzung, dann zum Ergebnis.
       $("#pr-ok", box).dataset.sprung = h.nutzungFehlt ? "#pr-nutzung" : ".mat-ergebnis button:not(:disabled)";
       const teile = [];
@@ -7911,6 +7960,12 @@
         n.verbraucht !== null && n.verbraucht !== undefined ? `danach ${esc(prozentText(n.verbraucht))} verbraucht` : "",
         n.ende ? `voraussichtlich ablegereif am ${esc(fmtTag(n.ende))}${grenze ? ` (maßgeblich: ${grenze})` : ""}` : ""].filter(Boolean).join(" · ");
     }
+    /* Alternativtext eines Fotos am Prüfpunkt (Neubewertung 07.12.2026, B-N1 – vorher „Foto“ an jedem Bild): wozu es gehört –
+       „Foto zum Mangel: …“ bzw. „Foto zum Prüfpunkt: …“ mit dem Text des Punkts, gekürzt auf 120 Zeichen. */
+    const fotoAlt = (x) => {
+      const text = String(x.text || "").replace(/\s+/g, " ").trim();
+      return `Foto zum ${x.befund === "mangel" ? "Mangel" : "Prüfpunkt"}: ${text.length > 120 ? `${text.slice(0, 119)}…` : text}`;
+    };
     function leseHtml() {
       const zeilen = pr.punkte.map((x) => `<tr class="${x.befund === "mangel" ? "mat-mangelzeile" : ""}">
           <td data-l="Prüfpunkt" class="mat-k-ohne">${x.gruppe || x.untergruppe ? `<span class="muted small">${esc([x.gruppe, x.untergruppe].filter(Boolean).join(" › "))}</span><br>` : ""}<span class="mat-mehrzeilig">${esc(x.text)}</span></td>
@@ -7920,7 +7975,7 @@
             : istBestandteil(x) && x.art === "yesno" && x.wert ? esc(x.wert === "ja" ? "vorhanden" : "fehlt")
             : x.wert ? esc(x.wert) : '<span class="muted">–</span>'}${x.art === "yesno" && x.soll && !istBestandteil(x) ? ` <span class="muted small mat-soll">(Soll ${esc(x.soll)})</span>` : ""}${nummernLesen(x)}</td>
           <td data-l="Bemerkung">${x.notiz ? `<span class="mat-text">${esc(x.notiz)}</span>` : ""}</td>
-          <td data-l="Foto">${x.foto ? bildLink(x.foto.web, x.foto.original, `${x.text}${x.notiz ? ` – ${x.notiz}` : ""}`, "befunde", `<img class="mat-mini" src="${esc(x.foto.vorschau)}" alt="Foto" width="40" height="40">`) : ""}</td></tr>`).join("");
+          <td data-l="Foto">${x.foto ? bildLink(x.foto.web, x.foto.original, `${x.text}${x.notiz ? ` – ${x.notiz}` : ""}`, "befunde", `<img class="mat-mini" src="${esc(x.foto.vorschau)}" alt="${esc(fotoAlt(x))}" width="40" height="40">`) : ""}</td></tr>`).join("");
       // Die Marke steht direkt unter der Überschrift „Ergebnis“ – nicht noch einmal als Zeile „Ergebnis“ (Reste, 4).
       const ergebnisBox = pr.entwurf ? `<p class="notice">Diese Prüfung ist noch offen – in Prüfung bei ${person(pr.pruefer)} seit ${esc(fmtZeit(pr.begonnen_am))}. Was hier steht, ist der aktuelle Stand des Entwurfs.</p>`
         : `<div class="mat-spalten"><section class="section"><h2>Ergebnis</h2><p class="mat-ergebnis-zeile">${ergebnisMarke(pr.ergebnis)}</p><dl class="mat-daten">
@@ -8636,7 +8691,11 @@
         if (sichtbar && d.offen && ad.pruefen && a.lock_state !== "ausgesondert") {
           knopf = `<a class="btn secondary small mat-dg-pruefen" href="/materialablage/artikel/${a.id}/pruefung/neu?durchgang=${d.id}">Prüfen</a>`;
         }
-        if (sichtbar && darf) knopf += `<button type="button" class="lnk mat-dg-ausnehmen" data-act="ausnehmen" data-id="${a.id}" data-nr="${esc(a.inventory_no)}">Ausnehmen</button>`;
+        /* Steht „Ausnehmen“ allein (wer verwaltet, aber nicht prüft), ist es ein grauer Knopf (Phase 6, F26): Als roter
+           Textknopf in jeder Zeile neben der roten Marke „überfällig“ waren 28 von 33 Elementen der Liste rot. Neben
+           „Prüfen“ bleibt es der Textknopf aus Phase 5d (F33) – zwei gleich große Knöpfe luden zum Vertippen ein. */
+        if (sichtbar && darf) knopf += knopf ? `<button type="button" class="lnk mat-dg-ausnehmen" data-act="ausnehmen" data-id="${a.id}" data-nr="${esc(a.inventory_no)}">Ausnehmen</button>`
+          : `<button type="button" class="btn secondary small" data-act="ausnehmen" data-id="${a.id}" data-nr="${esc(a.inventory_no)}">Ausnehmen</button>`;
       }
       const nummer = sichtbar ? `<a class="mat-inv" href="/materialablage/artikel/${a.id}"><strong>${esc(a.inventory_no)}</strong></a>`
         : `<strong class="mat-inv">${esc(a.inventory_no)}</strong><div class="small muted">nicht in deinem Bereich</div>`;

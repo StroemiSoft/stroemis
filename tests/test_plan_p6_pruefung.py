@@ -7,6 +7,14 @@ N1        Artikelseite, fremde offene Prüfung: „ansehen · Reservierung aufhe
           „ansehen“ trifft nicht mehr „Reservierung aufheben“ (Audit, Nachtrag).
 F19/B13   Kein Trennpunkt am Zeilenanfang: Ein Stück mit Punkt davor („· Art.-Nr. …“, „· Seriennummer …“, „· ansehen …“)
           steht nach einem Umbruch ohne den Punkt vorn in der Zeile.
+F9        Prüfung: kurzer Speicherstand in der klebenden Abschlussleiste („Wird gespeichert …“, „Gespeichert HH:MM“).
+F14       „Artikel anlegen“: das Produkt als Pflicht gekennzeichnet.
+F18       „☰“ steht nicht mehr allein in einer Zeile: Der Pfad bzw. „← zurück“ steht daneben (Prüfung, Produkt …).
+F22       Lebensdauer: „Nutzung: ohne Benutzung“ statt „Nutzung ohne Benutzung“.
+F26       Prüfdurchgang: „Ausnehmen“ allein in der Zeile ist ein grauer Knopf, kein roter Textknopf.
+F33       „Festschreiben“ ist auch ausgegraut, solange ein Mangel ohne Foto oder Bemerkung ist; ein Klick führt weiter hin.
+B-N1      Foto am Prüfpunkt mit sprechendem Alternativtext statt „Foto“.
+B8        Platzhalter „–“ leerer Lesefelder in „Artikel bearbeiten“ mit Kontrast ≥ 4,5 : 1.
 
 1. Statisch: Quelltext und CSS. 2. Browser (Chromium über tests/einfuehrung_browser.Umgebung) bei 320–430 px Touch und
 1280 × 900 Maus; keine Konsolenfehler, kein waagerechter Bildlauf. Ohne Chromium „übersprungen“ mit rc 0. Alle Inhalte
@@ -47,6 +55,25 @@ def test_statisch():
     assert js.count('${nummerHtml("Seriennummer", a.serial_no, nrHtml(a.serial_no), true)}') == 2
     assert 'mat-nowrap">· ' not in js and "} · ${nummerHtml(" not in js
     assert ".mat-tp-vorn { position: relative; left: -.6em; }" in css and ".mat-tp-vorn > .mat-tp-punkt { visibility: hidden; }" in css
+    # F9
+    assert '<span class="mat-abschluss-gespeichert" id="pr-stand-leiste" aria-hidden="true"></span>' in js
+    assert 'gespeichert: `Gespeichert ${standUhr}`' in js and ".mat-abschluss-gespeichert:empty { display: none; }" in css
+    # F14
+    assert '<label for="an-q">Produkt aus dem Katalog (Pflicht)</label>' in js and '<input type="search" id="an-q" aria-required="true"' in js
+    # F18
+    assert "function pfadOben() {" in js and 'root.classList.toggle("mat-pfad-oben",' in js
+    assert "#mat.mat-pfad-oben .mat-suchzeile.ohne-feld { position: relative; top: auto;" in css
+    # F22
+    assert "· Nutzung: ${esc(ld.klasse.label)}${quelle} ·" in js and "· Nutzung ${esc(ld.klasse.label)}" not in js
+    # F26: neben „Prüfen“ weiter der Textknopf (Phase 5d, F33), allein ein grauer Knopf.
+    assert 'knopf += knopf ? `<button type="button" class="lnk mat-dg-ausnehmen" data-act="ausnehmen"' in dg
+    assert ': `<button type="button" class="btn secondary small" data-act="ausnehmen" data-id="${a.id}"' in dg
+    # F33
+    assert 'if (!k || k.hasAttribute("data-trotzdem")) return;' in js
+    assert '$("#pr-ok", box).toggleAttribute("data-trotzdem", Boolean(ergebnis && !h.nutzungFehlt && fehlt));' in js
+    # B-N1, B8
+    assert 'alt="Foto"' not in js and 'alt="${esc(fotoAlt(x))}"' in js and "`Foto zum ${x.befund === \"mangel\" ? \"Mangel\" : \"Prüfpunkt\"}: " in js
+    assert ".mat-fest input[readonly]::placeholder { color: var(--anthrazit); opacity: 1; }" in css
     print("Statisch bestanden.")
 
 
@@ -63,6 +90,21 @@ def ohne_angebot(s):
 
 def waagerecht(s):
     return s.js("document.documentElement.scrollWidth > document.documentElement.clientWidth + 1")
+
+
+def ruhig(s, sel, sek=5):
+    """Wartet, bis das Element an seinem Platz steht (zweimal nacheinander dasselbe Rechteck) – die Abschlussleiste klappt
+    nach einer Wahl mit einem Bild Verzögerung um, ein Klick dazwischen ginge daneben."""
+    import time
+    ende, vorher = time.monotonic() + sek, None
+    while time.monotonic() < ende:
+        jetzt = s.js(f"JSON.stringify((() => {{ const b = document.querySelector({json.dumps(sel)}).getBoundingClientRect(); "
+                     "return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; })())")
+        if jetzt == vorher:
+            return True
+        vorher = jetzt
+        s.b.warten(0.2)
+    return False
 
 
 DURCHGANG = r"""(() => { const q = (sel) => document.querySelector(sel);
@@ -204,6 +246,126 @@ def artikel_fremder_entwurf(u, ids):
         s.schliessen()
 
 
+def durchgang_ausnehmen(u, ids):
+    """F26: Der Materialwart (verwaltet, prüft nicht) sieht „Ausnehmen“ als grauen Knopf – am Rechner und in der Karte
+    (44 px am Finger); kein roter Textknopf in der Liste. Der Knopf öffnet weiter den Dialog mit dem Pflichtgrund."""
+    for breite, hoehe, touch in ((1280, 900, False), (390, 844, True)):
+        s = u.seite("materialwart", breite, hoehe, touch)
+        try:
+            s.oeffnen(f"/materialablage/durchgang/{ids['rid']}", warten=0.5)
+            s.ruhe(1.0)
+            ohne_angebot(s)
+            assert da(s, "document.querySelector('#dg-liste [data-act=\"ausnehmen\"]')"), breite
+            k = s.js("""(() => { const b = [...document.querySelectorAll('#dg-liste [data-act="ausnehmen"]')];
+              const st = getComputedStyle(b[0]), r = b[0].getBoundingClientRect();
+              return { n: b.length, klassen: [...new Set(b.map((e) => e.className))], farbe: st.color, rand: st.borderTopWidth, h: Math.round(r.height),
+                       pruefen: document.querySelectorAll('#dg-liste .mat-dg-pruefen').length, lnk: document.querySelectorAll('#dg-liste .lnk').length }; })()""")
+            assert k["n"] >= 2 and k["klassen"] == ["btn secondary small"] and k["pruefen"] == 0 and k["lnk"] == 0, (breite, k)
+            assert k["farbe"] == "rgb(87, 87, 86)" and k["rand"] != "0px", (breite, k)
+            if touch:
+                assert k["h"] >= 44, (breite, k)
+            assert s.klick('#dg-liste [data-act="ausnehmen"]') is None
+            assert da(s, "document.querySelector('dialog[open] #dn-grund')"), "Dialog „ausnehmen“"
+            assert not waagerecht(s), breite
+            s.sammeln()
+            assert not s.fehler, s.fehler
+        finally:
+            s.schliessen()
+
+
+PFADZEILE = r"""(() => { const r = (e) => { if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect();
+    return { l: Math.round(b.left), r: Math.round(b.right), o: Math.round(b.top), u: Math.round(b.bottom) }; };
+  const mitte = (e) => { const b = e.getBoundingClientRect(); const t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    return Boolean(t && (t === e || e.contains(t))); };
+  const k = document.querySelector('#mat-side-auf'), p = document.querySelector('#mat-inhalt .mat-pfad');
+  const a = [...p.querySelectorAll('a')].find((e) => e.getClientRects().length);
+  return { oben: document.getElementById('mat').classList.contains('mat-pfad-oben'), knopf: r(k), link: r(a),
+           knopfTrifft: k.getClientRects().length ? mitte(k) : null, linkTrifft: mitte(a),
+           h1: r(document.querySelector('#mat-inhalt h1')) }; })()"""
+LEISTE = r"""(() => { const e = document.getElementById('pr-stand-leiste'), b = e.getBoundingClientRect(), l = document.getElementById('pr-abschluss').getBoundingClientRect();
+  return { text: e.textContent, imBild: b.height > 0 && b.top >= 0 && b.bottom <= innerHeight, inLeiste: b.top >= l.top - 1 && b.bottom <= l.bottom + 1,
+           ende: document.getElementById('pr-stand').getBoundingClientRect().top > innerHeight }; })()"""
+OK_KNOPF = r"""(() => { const k = document.getElementById('pr-ok'); return { aus: k.getAttribute('aria-disabled'), trotzdem: k.hasAttribute('data-trotzdem'),
+  deckkraft: getComputedStyle(k).opacity, hinweis: document.getElementById('pr-hinweis').textContent }; })()"""
+
+
+def pruefung(u, ids, breite, hoehe, touch):
+    """F18: „☰“ und der Zurück-Link in einer Zeile (Schublade, also unter 1024 px); F9: nach einer Antwort steht „Gespeichert
+    HH:MM“ in der klebenden Leiste im Bild, während der Satz am Formularende außerhalb liegt; F33: mit Ergebnis und einem
+    Mangel ohne Foto ist „Festschreiben“ ausgegraut – ein Klick führt wie bisher zum Foto des Punkts; ist der Mangel
+    weg, ist der Knopf frei."""
+    from einfuehrung_browser import PASSWORT, mail
+    from test_material import neuer_artikel, starten
+    wo = (breite, touch)
+    a = neuer_artikel(u.adm, ids["hms"], ids["lager"], serial_no=f"PLATZH-P6-{breite}")
+    r = starten(u._anmelden(mail("pruefer"), PASSWORT), a["id"])
+    assert r.status_code == 201, r.get_json()
+    pid = r.json["pruefung"]["id"]
+    punkt = f"#pp-{r.json['pruefung']['punkte'][0]['id']}"
+    s = u.seite("pruefer", breite, hoehe, touch)
+    try:
+        s.oeffnen(f"/materialablage/pruefung/{pid}", warten=0.5)
+        assert da(s, "document.querySelector('.mat-punkt')", 15), wo
+        ohne_angebot(s)
+        s.ruhe(0.6)
+        z = s.js(PFADZEILE)
+        if breite < 1024:
+            assert z["oben"] and z["knopfTrifft"] and z["linkTrifft"], (wo, z)
+            assert abs(z["knopf"]["o"] - z["link"]["o"]) <= 2 and z["link"]["l"] >= z["knopf"]["r"] + 6, (wo, z)
+            assert z["knopf"]["u"] - z["knopf"]["o"] >= 44 and z["h1"]["o"] >= z["knopf"]["u"], (wo, z)
+        else:
+            assert not z["oben"] and z["knopf"] is None and z["linkTrifft"], (wo, z)
+        # F9: erst nichts, nach der Antwort der kurze Stand in der Leiste.
+        st = s.js(LEISTE)
+        assert st["text"] == "" and st["ende"], (wo, st)
+        assert (befund := s.klick(f'{punkt} [data-wert="nein"]')) is None, (wo, befund)
+        assert da(s, f"document.querySelector('{punkt}.mangel')"), wo
+        assert s.warte("/^Gespeichert \\d\\d:\\d\\d$/.test(document.getElementById('pr-stand-leiste').textContent)", 10), (wo, s.js(LEISTE))
+        st = s.js(LEISTE)
+        assert st["imBild"] and st["inLeiste"] and st["ende"], (wo, st)
+        assert s.js("document.getElementById('pr-stand').textContent").startswith("Alles ist gespeichert"), wo
+        # F33: ohne Ergebnis ausgegraut (wie bisher), mit Ergebnis und offenem Pflichtfoto ebenfalls – der Klick führt hin.
+        k = s.js(OK_KNOPF)
+        assert k["aus"] == "true" and not k["trotzdem"] and "Wähle ein Ergebnis." in k["hinweis"], (wo, k)
+        s.js("document.querySelector('.mat-abschluss-ende').scrollIntoView({ block: 'end' }); true")
+        s.ruhe(1.0)
+        assert ruhig(s, '.mat-ergebnis [data-e="instandsetzen"]'), wo
+        assert (befund := s.klick('.mat-ergebnis [data-e="instandsetzen"]')) is None, (wo, befund)
+        assert da(s, "document.getElementById('pr-ok').hasAttribute('data-trotzdem')"), (wo, s.js(OK_KNOPF))
+        k = s.js(OK_KNOPF)
+        assert k["aus"] == "true" and k["deckkraft"] == "0.55" and k["hinweis"] == "1 Mangel ohne Foto · 1 Mangel ohne Bemerkung", (wo, k)
+        assert ruhig(s, "#pr-ok"), wo
+        assert (befund := s.klick("#pr-ok")) is None, (wo, befund)
+        assert s.warte(f"document.activeElement === document.querySelector('{punkt} input[data-foto][capture]')", 10), (wo, s.js(
+            "[document.activeElement.tagName, document.activeElement.className, (document.getElementById('toast') || {}).textContent]"), s.js(OK_KNOPF))
+        assert not s.js("Boolean(document.querySelector('dialog[open]'))"), wo
+        s.js(f"document.querySelector('{punkt}').scrollIntoView({{ block: 'center' }}); true")
+        s.ruhe(0.8)
+        assert (befund := s.klick(f'{punkt} [data-wert="ja"]')) is None, (wo, befund)
+        assert da(s, "!document.getElementById('pr-ok').hasAttribute('aria-disabled') && !document.getElementById('pr-ok').hasAttribute('data-trotzdem')"), (wo, s.js(OK_KNOPF))
+        assert not waagerecht(s), wo
+        s.sammeln()
+        assert not s.fehler, (wo, s.fehler)
+    finally:
+        s.schliessen()
+
+
+def artikel_anlegen(u, ids):
+    """F14: Das Produkt ist als Pflicht gekennzeichnet; leer anlegen zeigt die Meldung am Feld (wie bisher)."""
+    s = u.seite("matverwaltung", 1280, 900, False)
+    try:
+        s.oeffnen(f"/materialablage/artikel/neu?ordner={ids['lager']}", warten=0.5)
+        ohne_angebot(s)
+        assert da(s, "document.querySelector('#an-q')"), "Formular"
+        f = s.js("""(() => { const q = document.getElementById('an-q');
+          return { label: document.querySelector('label[for="an-q"]').textContent, pflicht: q.getAttribute('aria-required') }; })()""")
+        assert f == {"label": "Produkt aus dem Katalog (Pflicht)", "pflicht": "true"}, f
+        s.sammeln()
+        assert not s.fehler, s.fehler
+    finally:
+        s.schliessen()
+
+
 def test_browser():
     from einfuehrung_browser import Umgebung, uebersprungen
     if uebersprungen():
@@ -217,6 +379,17 @@ def test_browser():
         print("F5 Prüfdurchgang bestanden.")
         artikel_fremder_entwurf(u, ids)
         print("N1, F19/B13 Artikelseite bestanden.")
+        durchgang_ausnehmen(u, ids)
+        print("F26 Ausnehmen bestanden.")
+        from test_material import formular_neu
+        formular_neu(u.adm, {"kategorie_id": ids["karabiner"]}, "Platzhalter-Formular", [
+            {"gruppe": "Platzhalter Gruppe", "text": "Platzhalter Punkt 1", "art": "yesno", "soll": "ja"},
+            {"gruppe": "Platzhalter Gruppe", "text": "Platzhalter Punkt 2", "art": "yesno", "soll": "ja"}])
+        for breite, hoehe, touch in ((390, 844, True), (1280, 900, False)):
+            pruefung(u, ids, breite, hoehe, touch)
+        print("F9, F18, F33 Prüfung bestanden.")
+        artikel_anlegen(u, ids)
+        print("F14 Artikel anlegen bestanden.")
 
 
 if __name__ == "__main__":

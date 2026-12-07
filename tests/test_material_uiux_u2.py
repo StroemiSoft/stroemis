@@ -63,7 +63,9 @@ def test_b1_ausgegraute_hauptknoepfe():
     assert 'data-act="schliessen"${knopfAus("dg-abschluss", abschlussGrund)}>Durchgang abschließen' in js
     assert '${grundSatz("dg-abschluss", abschlussGrund)}' in js and '`Noch ${rest}.`' in js   # Gerätetest M3: zählt wie die Filter
     # Seit Schritt 41 fehlt zuerst die Nutzung seit der letzten Prüfung, dann das Ergebnis.
-    assert 'knopfGrund($("#pr-ok", box), h.nutzungFehlt ? "Wähle die Nutzung seit der letzten Prüfung." : ergebnis ? "" : "Wähle ein Ergebnis.");' in js
+    # Phase 6 (F33): auch mit Ergebnis ausgegraut, solange an den Prüfpunkten etwas fehlt (tests/test_plan_p6_pruefung.py).
+    assert ('knopfGrund($("#pr-ok", box), h.nutzungFehlt ? "Wähle die Nutzung seit der letzten Prüfung." : !ergebnis ? "Wähle ein Ergebnis."\n'
+            '        : fehlt ? "Es fehlt noch etwas an den Prüfpunkten." : "");') in js
     assert 'if (!ergebnis) teile.push("Wähle ein Ergebnis.");' in js
     us = lies("app/material/static/unterschrift.js")
     assert 'data-us="ok" aria-disabled="true"' in us and "Unterschreibe zuerst im Feld." in us and 'data-us="ok" disabled' not in us

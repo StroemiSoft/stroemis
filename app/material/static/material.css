@@ -862,6 +862,9 @@ button.mat-nz-pille { border: 0; font-family: inherit; line-height: inherit; cur
 .field-row.mat-stammzeile { align-items: end; }
 @media (max-width: 480px) { .field-row.mat-stammzeile { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
 .mat-fest input[readonly] { background: var(--grau-hell); color: var(--anthrazit); cursor: default; }
+/* Der Platzhalter „–“ leerer Lesefelder (Erstgebrauch, Prüfintervall …) stand in der Vorgabe des Browsers (#757575) auf
+   der grauen Fläche bei 4,15 : 1 (Neubewertung 07.12.2026, B8) – jetzt in der Schrift des Felds. */
+.mat-fest input[readonly]::placeholder { color: var(--anthrazit); opacity: 1; }
 /* Seit dem 24.10.2026: alle freigabepflichtigen Stammdaten als schreibgeschützter Block oben im Dialog „Bearbeiten“ –
    das Produkt über die ganze Breite. */
 .mat-festblock .mat-festprodukt { grid-column: 1 / -1; }
@@ -939,6 +942,22 @@ html:has(.mat-mit-leiste) { scroll-padding-bottom: 210px; }
 .mat-pruefung:not(.tippt) .mat-abschluss.kompakt .mat-abschluss-hinweis:empty + .mat-abschluss-stand { display: block; flex: 1 1 auto; min-width: 0;
   font-size: var(--fs-klein); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mat-pruefung:not(.tippt) .mat-abschluss.kompakt .mat-abschluss-auf { display: inline-flex; flex: none; margin: 0 0 0 auto; }
+/* Kurzer Speicherstand in der Leiste (Phase 6, F9; material.js, standZeigen): rechts neben dem Hinweis, vor „Zum
+   Abschluss“ – leise, in einer Zeile. Im schmalen Fenster steht er unter dem Hinweis, damit der seine Breite behält: Neben
+   „Zum Abschluss“ (44 px) kostet das keine Höhe, solange der Hinweis einzeilig ist; mit zweizeiligem Hinweis (Plan Phase
+   5d, F29) wird die eingeklappte Leiste rund 20 px höher. */
+.mat-abschluss-gespeichert { flex: none; font-size: var(--fs-klein); color: var(--grau); white-space: nowrap; }
+.mat-abschluss-gespeichert:empty { display: none; }
+/* Steht die Leiste an ihrem Platz am Formularende (nicht eingeklappt), steht der Satz „Alles ist gespeichert …“ direkt
+   darüber – der kurze Stand entfällt dort. */
+.mat-abschluss:not(.kompakt) .mat-abschluss-gespeichert { display: none; }
+.mat-abschluss-gespeichert.mat-warn { color: var(--rot); font-weight: 600; }
+@media (max-width: 560px) {
+  .mat-abschluss-kopf { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .mat-abschluss-kopf > :is(.mat-abschluss-hinweis, .mat-abschluss-stand) { grid-column: 1; grid-row: 1; }
+  .mat-abschluss-gespeichert { grid-column: 1; grid-row: 2; }
+  .mat-abschluss-kopf > .mat-abschluss-auf { grid-column: 2; grid-row: 1 / span 2; }
+}
 .mat-abschluss-ende { height: 1px; }
 
 /* Angaben zur Prüfung (Plan Phase 5d, F31; angabenHtml in material.js): breit offen und ohne die Zeile, im schmalen
@@ -2771,6 +2790,13 @@ table.list.mat-artikel tr.mat-zweig-mehr > td { padding: 10px 8px 14px; }
 /* F21: Seiten ohne Suche (Produkt, Prüfformular, Produktmeldungen, Prüfung) haben die Suchzeile mit „☰“ allein – an
    derselben Stelle wie überall; sie klebt nicht (ein einzelner Knopf wäre beim Rollen nur ein Streifen über dem Inhalt). */
 .mat-suchzeile.ohne-feld { position: static; }
+/* Phase 6, F18: „☰“ stand dort allein in seiner Zeile. Beginnt der Inhalt mit dem Pfad bzw. „← zurück“ (material.js,
+   pfadOben), steht der rechts neben „☰“: Die Zeile ist nur noch so breit wie der Knopf und nimmt keine Höhe ein, der Pfad
+   hält links Platz und ist so hoch wie der Knopf (44 px). */
+#mat.mat-pfad-oben .mat-suchzeile.ohne-feld { position: relative; top: auto; z-index: 1; width: max-content; margin: 0 0 -44px; padding: 0; background: none; }
+#mat.mat-pfad-oben .mat-suchzeile.ohne-feld > .mat-side-auf { height: 44px; min-height: 0; margin-bottom: 0; }
+#mat.mat-pfad-oben #mat-inhalt .mat-pfad { box-sizing: border-box; min-height: 44px; padding: 12px 0 12px 54px; }
+@media (pointer: coarse) { #mat.mat-pfad-oben #mat-inhalt .mat-pfad { padding-top: 0; padding-bottom: 0; } }
 /* F34: „in Prüfung bei dir – weiter“ in Listen ohne Spalte „Prüfen“ (Übersicht „Als Nächstes zu prüfen“). */
 @media (pointer: coarse) { #mat-inhalt .mat-weiter > a { display: inline-flex; align-items: center; min-height: 44px; } }
 /* F33: Prüfdurchgang – „Prüfen“ vorn, „Ausnehmen“ als Textknopf; in der Tabelle darunter, in der Karte daneben, dort
