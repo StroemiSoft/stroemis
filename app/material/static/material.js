@@ -861,8 +861,37 @@
     if (b.tagName === "A" || b.tagName === "BUTTON") e.preventDefault();
     // Den Fokus nach Esc oder „Abbrechen“ gibt dialog() oben zurück (auf den Menüknopf, wenn der Eintrag in einem
     // details.menue stand) – auch wenn der Dialog erst nach einem Laden öffnet (B5 P4-L2, B2 vor dem Merge).
-    aktionen[b.dataset.act](b, e);
+    const lauf = aktionen[b.dataset.act](b, e);
+    if (b.dataset.act === "sortieren") sortFokus(b, lauf);
   });
+  /* Nach dem Sortieren (Neubewertung 07.12.2026, C4): Die Liste wird neu gezeichnet und mit ihr Spaltenkopf, Auswahl
+     „Sortieren nach“ und Richtungsknopf – der Fokus fiel auf die Seite, der nächste Tab begann beim Sprunglink, und ein
+     zweiter Druck (Richtung umkehren) ging nicht ohne den Weg zurück zur Tabelle. Jetzt bekommt nach dem Zeichnen das
+     Bedienelement an derselben Stelle den Fokus zurück (nur, wenn er inzwischen nirgends sonst steht), und eine
+     Statuszeile sagt, wonach sortiert ist – wie in den Tabellen der Strömipedia (markdown.js). lauf: das Versprechen der
+     Aktion „sortieren“ (erfüllt, wenn neu gezeichnet ist). */
+  const sortStatus = document.createElement("p");
+  sortStatus.className = "nur-vorlesen";
+  sortStatus.id = "mat-sort-status";
+  sortStatus.setAttribute("role", "status");
+  inhalt.after(sortStatus);
+  function sortFokus(el, lauf) {
+    const wahl = el.matches("select"), richtung = el.classList.contains("mat-sortrichtung");
+    const feld = wahl ? el.value : el.dataset.feld;
+    Promise.resolve(lauf).then(() => {
+      const kopf = $$("thead th[aria-sort]", inhalt).find((th) => th.getAttribute("aria-sort") !== "none");
+      const knopf = kopf && $(".mat-sort", kopf);
+      if (knopf) {
+        const titel = knopf.firstChild.textContent.replace(/­/g, "").trim();
+        sortStatus.textContent = `Nach „${titel}“ ${kopf.getAttribute("aria-sort") === "descending" ? "absteigend" : "aufsteigend"} sortiert`;
+      }
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const ziele = (wahl ? [] : richtung ? $$(".mat-sortrichtung", inhalt) : $$(`thead .mat-sort[data-feld="${feld}"]`, inhalt))
+        .concat($$("select[data-sortwahl]", inhalt));
+      const ziel = ziele.find((x) => x.getClientRects().length);
+      if (ziel) ziel.focus({ preventScroll: true });
+    });
+  }
   /* Aktionen des Seitenkopfs am Telefon in „Mehr“ (Plan Phase 4, F18 „Wischzeile + Mehr“, 04.12.2026): Ist der Inhalt
      schmal (Container mat-seite bis 600 px, wie die Karten der Listen), stehen die grauen Knöpfe und Untermenüs aus der
      Knopfzeile neben der Überschrift in EINEM Menü „Mehr“ rechts neben ihr – vorher füllten sie am Telefon eine bis zwei
@@ -986,7 +1015,7 @@
   // „Sortieren nach“ über den Karten (kartenKopf): dieselbe Aktion wie ein Klick auf den Spaltenkopf.
   inhalt.addEventListener("change", (e) => {
     const s = e.target.closest("select[data-sortwahl]");
-    if (s && aktionen.sortieren) aktionen.sortieren({ dataset: { feld: s.value } }, e);
+    if (s && aktionen.sortieren) sortFokus(s, aktionen.sortieren({ dataset: { feld: s.value } }, e));
     // Filter „Zugeordnet an …“ im Ordner.
     const p = e.target.closest("select[data-personwahl]");
     if (p && aktionen.person) aktionen.person(p, e);
@@ -2071,20 +2100,34 @@
   // Durchgang) bleibt der Name Text. width und height an den Bildern dieser Datei nennen den Kasten aus material.css
   // (mat-mini 40, Mangelfotos 64, Produktbild 180 …; Audit vom 07.12.2026, A3) – ändert sich dort eine Größe, gehört sie
   // hier nachgezogen (tests/test_audit0712_rest.py hält beides zusammen). Die Größe selbst bestimmt weiter das CSS.
-  const produktZelle = (a, link = true) => `${a.vorschau ? `<img class="mat-mini" src="${esc(a.vorschau)}" alt="" width="40" height="40" loading="lazy">` : ""}${link ? `<a class="mat-produktname" href="/materialablage/artikel/${a.id}" tabindex="-1">${nameHtml(a, true)}</a>${zusatzHtml(a)}${artNrKurz(a.article_no)}` : `${nameHtml(a, true)}${zusatzHtml(a)}${artNrKurz(a.article_no)}`}${a.length_m ? ` <span class="muted small mat-laenge">${esc(laengeText(a.length_m))}</span>` : ""}${demoMarke(a.demo)}`;
+  // Mit Bild stehen Bild und Text nebeneinander (.mat-produkt-bild, Neubewertung 07.12.2026, F1): Der Name beginnt neben
+  // dem Bild und bricht in sich um – vorher floss er um das Bild herum („D / Classic / Straight“ in drei Teilen).
+  const produktZelle = (a, link = true) => {
+    const text = `${link ? `<a class="mat-produktname" href="/materialablage/artikel/${a.id}" tabindex="-1">${nameHtml(a, true)}</a>${zusatzHtml(a)}${artNrKurz(a.article_no)}` : `${nameHtml(a, true)}${zusatzHtml(a)}${artNrKurz(a.article_no)}`}${a.length_m ? ` <span class="muted small mat-laenge">${esc(laengeText(a.length_m))}</span>` : ""}${demoMarke(a.demo)}`;
+    return a.vorschau ? `<span class="mat-produkt-bild"><img class="mat-mini" src="${esc(a.vorschau)}" alt="" width="40" height="40" loading="lazy"><span class="mat-produkt-text">${text}</span></span>` : text;
+  };
+  /* „Ablage“ in den Listen über mehrere Ordner (Zu prüfen, Suche, Übersicht; F1): die letzten zwei Ebenen, der ganze Pfad
+     im title – der volle Pfad nahm der Spalte „Produkt“ den Platz und machte jede Zeile drei bis vier Zeilen hoch. Als
+     Karte (bis 600 px, ohne Maus) steht der ganze Pfad da (material.css, .mat-pfad-ganz). */
+  const ablageZelle = (pfad) => {
+    const glieder = String(pfad || "").split(" / ");
+    return glieder.length <= 2 ? esc(pfad || "")
+      : `<span class="mat-pfad-kurz" title="${esc(pfad)}">${esc(glieder.slice(-2).join(" / "))}</span><span class="mat-pfad-ganz">${esc(pfad)}</span>`;
+  };
 
   /* Drei Gestalten je nach Breite des Inhalts (material.css, „Lieferung 5 – Geräte: listen“): ab 821 px alle Spalten;
      601–820 px eine engere Tabelle – Seriennummer unter der Inventar-Nr., Hersteller über dem Produkt, nächste Prüfung
      unter dem Status; bis 600 px je Artikel eine Karte, ebenso zusammengefasst, unten Häkchen und „Prüfen“.
      opts.kategorie (Ordnerliste, Wunsch vom 25.10.2026): erste Spalte „Kategorie“ – eng und als Karte klein grau über
      Hersteller und Produkt; mit Kategorie bis 899 px eng, zwischen 900 und 979 px klein über dem Hersteller
-     (material.css, .mat-kat-zusatz). */
+     (material.css, .mat-kat-zusatz). opts.pfad (Spalte „Ablage“: Zu prüfen, Suche, Übersicht): bis 1099 px eng
+     (.mat-mit-ablage, Neubewertung 07.12.2026, F1). */
   function artikelTabelle(liste, opts) {
     opts = opts || {};
     const s = opts.sort || null;
     const gesperrte = opts.auswahl && liste.some((a) => a.lock_state !== "frei");
     const kat = Boolean(opts.kategorie);
-    return `${kartenKopf(kat ? ARTIKEL_SORT_KAT : ARTIKEL_SORT, s, opts.auswahl, opts.kopfVorn, opts.sortVorgabe)}<table class="list mat-tabelle mat-karten mat-artikel${kat ? " mat-mit-kategorie" : ""}">
+    return `${kartenKopf(kat ? ARTIKEL_SORT_KAT : ARTIKEL_SORT, s, opts.auswahl, opts.kopfVorn, opts.sortVorgabe)}<table class="list mat-tabelle mat-karten mat-artikel${kat ? " mat-mit-kategorie" : ""}${opts.pfad ? " mat-mit-ablage" : ""}">
       <thead><tr>${opts.auswahl ? '<th scope="col" class="mat-wahlspalte"><label class="mat-wahl-feld"><input type="checkbox" id="mat-alle" class="mat-alle" aria-label="alle auswählen"></label></th>' : ""}
         ${kat ? sortKopf("Kategorie", "kategorie", s, { klasse: "mat-schmal-weg mat-kategorie" }) : ""}${sortKopf("Inventar-Nr.", "inventar", s, { nach: kopfZusatz("Seriennummer", "schmal") })}${sortKopf("Hersteller", "hersteller", s, { klasse: "mat-schmal-weg", vor: kat ? kopfZusatz("Kategorie", "kat") : "" })}${sortKopf("Produkt", "produkt", s, { vor: `${kat ? kopfZusatz("Kategorie", "schmal") : ""}${kopfZusatz("Hersteller", "schmal")}`, nach: opts.person ? kopfZusatz("Person", "eng") : "" })}${sortKopf("Serien\u00adnummer", "serie", s, { klasse: "mat-schmal-weg" })}
         ${opts.person ? '<th scope="col" class="mat-eng-weg">Person</th>' : ""}${opts.pfad ? '<th scope="col">Ablage</th>' : ""}${sortKopf("Nächste Prüfung", "faellig", s, { klasse: "mat-schmal-weg" })}${sortKopf("Lebens\u00addauer", "lebensdauer", s, { klasse: "mat-schmal-weg mat-ld-spalte" })}${sortKopf("Status", "status", s, { nach: kopfZusatz("Nächste Prüfung", "schmal") + kopfZusatz("Lebensdauer", "ld") })}${opts.pruefen ? '<th scope="col"></th>' : ""}</tr></thead>
@@ -2109,7 +2152,7 @@
         <td data-l="Produkt" class="mat-k-ohne">${kat && a.kategorie ? `<div class="mat-schmal-zusatz small muted">${esc(a.kategorie.name)}</div>` : ""}${a.manufacturer ? `<div class="mat-schmal-zusatz small muted">${esc(a.manufacturer)}</div>` : ""}${produktZelle(a)}${opts.person && a.zugeordnet_name ? `<div class="mat-eng-zusatz small muted">${esc(a.zugeordnet_name)}</div>` : ""}</td>
         <td data-l="Seriennummer" class="mat-schmal-weg">${nrHtml(a.serial_no)}${a.serial_generated ? ' <span class="muted" title="vom System vergeben">(System)</span>' : ""}</td>
         ${opts.person ? `<td data-l="Person" class="mat-eng-weg mat-k-halb">${a.zugeordnet_name ? person(a.zugeordnet_name) : ""}</td>` : ""}
-        ${opts.pfad ? `<td data-l="Ablage">${esc(a.pfad || "")}</td>` : ""}
+        ${opts.pfad ? `<td data-l="Ablage">${ablageZelle(a.pfad)}</td>` : ""}
         <td data-l="Nächste Prüfung" class="mat-schmal-weg">${naechste(a) && a.status !== "neu" ? esc(naechste(a)) : `<span class="muted">${esc(naechste(a) || "–")}</span>`}</td>
         <td data-l="Lebensdauer" class="mat-schmal-weg mat-ld-spalte mat-be-zahl">${ldProz(a)}</td>
         <td data-l="Status" class="mat-k-marke">${statusMarke(a.status)}${empfohlenMarke(a.aussonderung_empfohlen)}${a.rueckruf ? ` <span class="mat-rr-marke" title="Rückruf: ${esc(a.rueckruf)}">Rückruf</span>` : ""}${mangelMarke(a.mangel)}${a.entwurf ? reserviertHtml(a, opts) : ""}${naechste(a) ? `<div class="mat-schmal-zusatz small${a.status === "neu" ? " muted" : ""}">${a.status === "neu" ? "" : "fällig "}${esc(naechste(a))}</div>` : ""}${a.lebensdauer_proz !== null && a.lebensdauer_proz !== undefined ? `<div class="mat-ld-zusatz small">Lebensdauer ${a.lebensdauer_proz} %</div>` : ""}</td>
@@ -2295,7 +2338,7 @@
         if (filterOffen) { const sel = $("#pr-filter .sel"); if (sel) sel.focus(); }
       },
       seite: (b) => { seite = +b.dataset.seite; zeigenIn(liste, "#pr-liste"); },
-      sortieren: (b) => { sort = sortWeiter(sort, b.dataset.feld); seite = 1; zeigenIn(liste, "#pr-liste"); },
+      sortieren: (b) => { sort = sortWeiter(sort, b.dataset.feld); seite = 1; return zeigenIn(liste, "#pr-liste"); },
       freigeben: (b) => reservierungFreigeben(+b.dataset.id, b.dataset.wer, () => Promise.all([zeigenIn(offene, "#pr-offen"), zeigenIn(liste, "#pr-liste")])),
       runde: () => rundeDialog(DATEN.ordner || null),
     };
@@ -3127,7 +3170,7 @@
         },
         "filter-weg": () => { filter = ""; kategorie = ""; person = ""; nachFilter = "#mat-artikel-titel"; zeigen(zeichnen); },
         "filter-auf": (b) => { if (leiste && filterBox) leisteOeffnen(b, $("#mat-filter-titel", filterBox)); },
-        sortieren: (b) => { sort = sortWeiter(sort, b.dataset.feld); zeigen(zeichnen); },
+        sortieren: (b) => { sort = sortWeiter(sort, b.dataset.feld); return zeigen(zeichnen); },
         // „Weitere n anzeigen“: die nächsten Artikel der Gruppe mit denselben Filtern und derselben Sortierung, angehängt
         // unter die geladenen – die Auswahl bleibt; der Fokus geht auf die erste neue Zeile.
         "gruppe-mehr": async (b) => {
@@ -4696,7 +4739,7 @@
     aktionen = {
       kategorie: (b) => katalogWahl(b.dataset.id ? +b.dataset.id : null),
       "kat-mehr": () => { if (nachladen) nachladen(); },
-      sortieren: (b) => { sort = sortWeiter(sort, b.dataset.feld); zeigen(liste); },
+      sortieren: (b) => { sort = sortWeiter(sort, b.dataset.feld); return zeigen(liste); },
       "kat-neu": () => kategorieDialog({ parent_id: kategorie }),
       "kat-bearbeiten": () => kategorieDialog(kats.find((x) => x.id === kategorie)),
       "kat-loeschen": async () => {
@@ -7004,7 +7047,7 @@
     }
     aktionen = {
       seite: (b) => { seite = +b.dataset.seite; zeigen(zeichnen); },
-      sortieren: (b) => { sort = sortWeiter(sort, b.dataset.feld); seite = 1; zeigen(zeichnen); },
+      sortieren: (b) => { sort = sortWeiter(sort, b.dataset.feld); seite = 1; return zeigen(zeichnen); },
     };
     await zeichnen();
   }
