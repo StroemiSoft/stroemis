@@ -2093,9 +2093,9 @@
     const doneList = tops.filter((c) => c.resolved);
     const shown = state.commentFilter === "done" ? doneList : open;
     commentsEl.innerHTML = `<div class="rail-title">Kommentare</div>
-      <div class="c-tabs">
-        <button type="button" class="${state.commentFilter === "done" ? "" : "sel"}" data-tab="open">Offen (${open.length})</button>
-        <button type="button" class="${state.commentFilter === "done" ? "sel" : ""}" data-tab="done">Erledigt (${doneList.length})</button>
+      <div class="c-tabs" role="group" aria-label="Kommentare nach Stand">
+        <button type="button" class="${state.commentFilter === "done" ? "" : "sel"}" data-tab="open" aria-pressed="${state.commentFilter !== "done"}">Offen (${open.length})</button>
+        <button type="button" class="${state.commentFilter === "done" ? "sel" : ""}" data-tab="done" aria-pressed="${state.commentFilter === "done"}">Erledigt (${doneList.length})</button>
       </div>
       ${shown.length ? shown.map((c) => one(c, false)).join("")
         : `<div class="muted small">${state.commentFilter === "done" ? "Nichts erledigt." : "Noch keine offenen Kommentare. Text im Artikel markieren, um eine Stelle zu kommentieren."}</div>`}`;

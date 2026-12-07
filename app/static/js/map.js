@@ -207,7 +207,8 @@
      applyFilter, also nach jeder Änderung (Hochladen, Position, Löschen, Suche). Vorgelesen „Seiltechnik, 12 Alben auf
      der Karte“; der gewählte Filter trägt aria-pressed. Alben ohne Position zählt die Liste dazu („11 Alben · 10 auf
      der Karte · 1 ohne Position“, listeZeichnen). Die Namen der Arten kommen aus CAT – dieselben Wörter wie die Marke im
-     Album (Plan Phase 5d, F7). */
+     Album (Plan Phase 5d, F7). Vor dem Namen einer Art steht ihr Farbpunkt (.chip-punkt, app.css): Die Farbe der Art ist
+     Kennzeichen, nicht mehr Füllung des gewählten Filters (Neubewertung 07.12.2026, F16). */
   const chips = [...document.querySelectorAll(".chip")];
   const filterZeile = $("#karten-filter");          // ihre Zeile (Randhinweis: filterRand)
   chips.forEach((b) => {
@@ -223,7 +224,7 @@
     }
     chips.forEach((b) => {
       const n = (alben[b.dataset.cat] || new Set()).size;
-      b.innerHTML = `${esc(b.dataset.name)}<span class="nur-vorlesen">,</span> <span class="chip-zahl">${n}</span><span class="nur-vorlesen"> ${n === 1 ? "Album" : "Alben"} auf der Karte</span>`;
+      b.innerHTML = `${b.dataset.cat ? '<span class="chip-punkt" aria-hidden="true"></span>' : ""}${esc(b.dataset.name)}<span class="nur-vorlesen">,</span> <span class="chip-zahl">${n}</span><span class="nur-vorlesen"> ${n === 1 ? "Album" : "Alben"} auf der Karte</span>`;
     });
     requestAnimationFrame(filterRand);    // nach dem Zeichnen messen, nicht mitten darin
   }

@@ -216,7 +216,9 @@ def test_stroemipedia_c2_c3_c9_c12_d13_d14_d15():
     assert 'class="btn ${k === kind ? "" : "secondary"}"' not in wiki
     assert '`<button type="button" class="btn secondary" data-k="${k}" aria-pressed="${k === kind}">' in wiki
     assert wiki.count("calloutWahl(") == 2 and wiki.count("calloutWahlBinden(") == 2
-    assert '.callout-art .btn[aria-pressed="true"]::before { content: "✓"; }' in css
+    # Seit Phase 6 (F16) steht .callout-art in der gemeinsamen Auswahlregel (Rand, „✓“, fett).
+    assert '.callout-art .btn[aria-pressed="true"]' not in css and ".mode-toggle, .callout-art, .mat-wahl3," in css
+    assert ':is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"])::before,' in css
     # Seit Plan Phase 5d (F20) grau nur neben einem roten Knopf in der Textspalte, nicht beim Bearbeiten an sich.
     assert 'const farbe = () => neueSeiteKnopf.classList.toggle("secondary",' in wiki and '#h-new"));' in wiki
     # C3: Seitensymbol mit Namen, außerhalb der Überschrift.

@@ -80,8 +80,9 @@ def test_statisch():
     assert 'const KRIT_SYM = { leer: "", ja: "✓", nein: "✗" };' in js
     assert 'bestanden: { sym: "✓", txt: "bestanden" },' in js and 'mangelhaft: { sym: "✗", txt: "mangelhaft" },' in js
     assert 'knopf("bestanden", "✓", "bestanden", "ja")}${knopf("nicht_bestanden", "✗", "nicht bestanden", "nein")}' in js
-    assert ".erg-knopf.nein.sel { background: var(--rot-hell); border-color: var(--rot-dunkel);" in css
-    assert ".bew-wahl button[data-erg=mangelhaft].sel { background: var(--rot-hell); border-color: var(--rot-dunkel);" in css
+    # Seit Phase 6 (F16): gewählt über die gemeinsame Auswahlregel in app.css – weiße Fläche, Rand in der Farbe des Ergebnisses.
+    assert (".erg-knopf.nein, .bew-wahl button[data-erg=mangelhaft] { --auswahl-farbe: var(--rot-dunkel); --auswahl-schrift: var(--rot-auf-flaeche); }"
+            in css)
     for alt in ("background: var(--rot); border-color: var(--rot); color: var(--weiss)", ".erg-knopf.nein.sel { background: var(--rot);"):
         assert alt not in css, alt
     # F25

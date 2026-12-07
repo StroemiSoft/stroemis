@@ -91,8 +91,8 @@ def test_statisch():
     assert '${p.can_edit ? `<button type="button" data-a="icon">Symbol ändern</button>` : ""}' in wiki
     assert 'if (a === "icon") return iconDialog(p.id, p.icon || "");' in wiki
     # F20: Zustand mit Rand und fett, nicht rot; „Neue Seite“ grau nur neben einem roten Knopf.
-    on = regel(css, ".mode-toggle button.on")
-    assert "--rot" not in on and "font-weight: 700;" in on and "box-shadow: inset 0 0 0 2px var(--anthrazit);" in on
+    # Seit Phase 6 (F16) über die gemeinsame Auswahlregel (weiß, Rand in Anthrazit, „✓“, fett); hier nur die Randbreite.
+    assert ".mode-toggle button.on {" not in css and ".mode-toggle button { --auswahl-breite: 2px;" in css
     assert 'document.body.classList.contains("editing")' not in wiki[wiki.index("if (neueSeiteKnopf) {"):][:900]
     # F59: Server und Client.
     api = lies("app/api_wiki.py")

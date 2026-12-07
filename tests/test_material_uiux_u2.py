@@ -97,7 +97,9 @@ def test_b2_abschlussleiste():
     # Gewählt: nicht gefüllt (kein --ok/--rot als Fläche), Rand + fett.
     for alt in ('.mat-wahl3 button.abw[aria-pressed="true"] { background: var(--rot)', ".e-aussondern_empfohlen)[aria-pressed=\"true\"] { background: var(--mat-lebensdauer)"):
         assert alt not in css
-    assert '.mat-wahl3 button.abw[aria-checked="true"] { color: var(--rot-auf-flaeche); box-shadow: inset 0 0 0 3px var(--rot-dunkel); }' in css
+    # Seit Phase 6 (F16) zeichnet die gemeinsame Auswahlregel in app.css; hier stehen nur die Stellschrauben.
+    assert '.mat-wahl3 button.abw { --auswahl-farbe: var(--rot-dunkel); --auswahl-schrift: var(--rot-auf-flaeche); }' in css
+    assert ".mat-wahl3 button { --auswahl-breite: 3px;" in css
     assert re.search(r"\.mat-wahl3 button \{[^}]*font-weight: 400;", css) and re.search(r"\.mat-ergebnis button \{[^}]*font-weight: 400;", css)
     print("B2 bestanden.")
 
