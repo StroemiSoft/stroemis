@@ -193,8 +193,9 @@ def test_uebrige_module_statisch():
     for datei in ("app/static/js/wiki.js", "app/static/js/public.js"):
         t = lies(datei)
         assert '!e.target.closest("#wiki-menu")' in t and 'e.target.id !== "wiki-menu"' not in t, datei
-    # Strömipedia, Lesemodus und public.html seit der Suchzeile (02.11.2026): nur „☰“ zu sehen, „Seiten“ zum Vorlesen.
-    for vorlage in ("app/templates/wiki.html", "app/templates/wiki_lesemodus.html", "app/templates/public.html"):
+    # Strömipedia und Lesemodus seit der Suchzeile (02.11.2026): nur „☰“ zu sehen, „Seiten“ zum Vorlesen (public.html
+    # gibt es seit Plan Phase 6, C17, nicht mehr).
+    for vorlage in ("app/templates/wiki.html", "app/templates/wiki_lesemodus.html"):
         assert 'id="wiki-menu"><span aria-hidden="true">☰</span><span class="nur-vorlesen">Seiten</span></button>' in lies(
             vorlage), vorlage
     print("Übrige Module (statisch) bestanden.")

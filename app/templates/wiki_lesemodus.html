@@ -6,7 +6,9 @@
    für alle Angemeldeten freigegeben hat (früher „öffentlich“; seit dem 01.11.2026 gibt es ohne Anmeldung keine Seite
    mehr) – über den Leser public.js und die Schnittstelle /api/public (nur mit Anmeldung). Kein Editor, kein Verlauf,
    keine Kommentare: Die Skripte dafür werden gar nicht erst geladen, und ihre Schnittstellen antworten weiter 403. #}
-<div class="wiki-shell lesemodus" data-slug="{{ slug }}" data-modus="lesemodus" data-prefix="/stroemipedia/" data-start="/stroemipedia">
+{# „uebersicht“ setzt sonst erst public.js (home): Ohne Seite in der Adresse steht die Klasse gleich da, damit der Hinweis
+   unten nicht nachrückt – er gilt nur der Übersicht (app.css, F23). #}
+<div class="wiki-shell lesemodus{% if not slug %} uebersicht{% endif %}" data-slug="{{ slug }}" data-modus="lesemodus" data-prefix="/stroemipedia/" data-start="/stroemipedia">
   <aside class="wiki-side" id="wiki-side">
     <input type="search" id="wiki-search" placeholder="Strömipedia durchsuchen …" aria-label="Freigegebene Seiten durchsuchen">
     <ul class="search-results hidden" id="search-results"></ul>

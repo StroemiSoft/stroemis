@@ -1,25 +1,19 @@
-/* Öffentliche Strömipedia: freigegebene Seiten lesen – ohne Login (public.html) und im Lesemodus für angemeldete Konten
-   ohne Stufe im Wiki (wiki_lesemodus.html). Beide lesen nur über /api/public: Was zu sehen ist, entscheidet der
-   Server an einer Stelle (api_wiki.is_public), nicht dieses Skript. */
+/* Lesemodus der Strömipedia: freigegebene Seiten lesen – für angemeldete Konten ohne Stufe im Wiki
+   (wiki_lesemodus.html). Gelesen wird nur über /api/public: Was zu sehen ist, entscheidet der Server an einer Stelle
+   (api_wiki.is_public), nicht dieses Skript. Bis zum 01.11.2026 war das auch der Leser der öffentlichen Strömipedia ohne
+   Anmeldung; ihre Vorlage public.html und die Zweige dafür sind seit Plan Phase 6 (C17) ausgebaut. */
 (function () {
   const esc = MD.esc;
   const $ = (s) => document.querySelector(s);
   const shell = $(".wiki-shell"), treeEl = $("#tree"), content = $("#wiki-content"), tocEl = $("#toc"), side = $("#wiki-side");
-  // Zurück schließt die offene Schublade (UI/UX vor dem Merge, A1) – im Lesemodus mit common.js, die öffentliche Seite hat es nicht.
-  if (window.S && S.klassenVerlauf && side) {
-    S.klassenVerlauf(side, "open", () => side.classList.remove("open"), () => getComputedStyle(side).position === "fixed");
-    // Zugeklappt inert und aria-hidden, „☰“ mit aria-expanded (Gerätetest B14).
-    if (S.schubladeZustand) S.schubladeZustand(side, "#wiki-menu");
-  } else if (side && $("#wiki-menu")) {
-    // public.html ohne common.js: „☰“ trägt seit der Suchzeile (02.11.2026) aria-expanded – es folgt der Schublade.
-    new MutationObserver(() => $("#wiki-menu").setAttribute("aria-expanded", String(side.classList.contains("open"))))
-      .observe(side, { attributes: true, attributeFilter: ["class"] });
-  }
-  const lesemodus = shell.dataset.modus === "lesemodus";
-  /* Seiten liegen unter prefix + slug, die Übersicht unter start. Im Lesemodus sind das /stroemipedia/… und
-     /stroemipedia – eine Adresse /stroemipedia/ gibt es dort nicht, ein Neuladen der Übersicht endete sonst auf der 404-Seite. */
-  const prefix = shell.dataset.prefix || (location.pathname.startsWith("/oeffentlich") ? "/oeffentlich/" : "/");
-  const start = shell.dataset.start || prefix;
+  // Zurück schließt die offene Schublade (UI/UX vor dem Merge, A1).
+  S.klassenVerlauf(side, "open", () => side.classList.remove("open"), () => getComputedStyle(side).position === "fixed");
+  // Zugeklappt inert und aria-hidden, „☰“ mit aria-expanded (Gerätetest B14).
+  S.schubladeZustand(side, "#wiki-menu");
+  /* Seiten liegen unter prefix + slug, die Übersicht unter start (wiki_lesemodus.html: /stroemipedia/… und
+     /stroemipedia – eine Adresse /stroemipedia/ gibt es nicht, ein Neuladen der Übersicht endete sonst auf der 404-Seite). */
+  const prefix = shell.dataset.prefix;
+  const start = shell.dataset.start;
   const adresse = (slug) => (slug ? prefix + slug : start);
   /* Gespeicherte interne Links: /wiki/<slug> (vor der Umbenennung vom 26.10.2026, Inhalte werden nicht umgeschrieben)
      und /stroemipedia/<slug> – beide auf das Präfix dieses Lesers umbiegen. */
@@ -27,9 +21,10 @@
     a.setAttribute("href", prefix + a.getAttribute("href").replace(/^\/(?:stroemipedia|wiki)\//, "")));
   const slugAusPfad = () => (location.pathname.startsWith(prefix) ? location.pathname.slice(prefix.length) : "");
   let stopSpy = null;
-  // „Stand 04.12.2026“ wie überall (S.fmtDate, Plan Phase 5d, F52 – vorher „4.12.2026“); public.html lädt common.js nicht.
-  const datum = (iso) => (window.S && S.fmtDate ? S.fmtDate(iso)
-    : new Date(iso).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }));
+  /* Warum hier nur ein Teil der Strömipedia steht: auf der Übersicht als Zeile über dem Text (wiki_lesemodus.html), auf
+     einem Artikel als „i“ hinter dem Stand – dort nahm die Zeile am Telefon 63 px über jedem Titel (Neubewertung vom
+     07.12.2026, F23). Derselbe Wortlaut an beiden Stellen. */
+  const HINWEIS = "Du siehst die Seiten der Strömipedia, die für alle Angemeldeten freigegeben sind. Für alle übrigen schaltet dich die Plattform-Verwaltung frei.";
 
   async function get(path) {
     let r;
@@ -64,8 +59,8 @@
     if (push) history.pushState({ slug }, "", adresse(slug) + ziel.slice(slug.length));
     show(slug);
   }
-  /* Ein Schritt im Verlauf zeigt eine andere Seite – die Trefferliste der Suchzeile gehört nicht dazu. (Im Lesemodus
-     schließt Zurück sie schon vorher als eigener Schritt, S.klassenVerlauf; public.html hat common.js nicht.) */
+  /* Ein Schritt im Verlauf zeigt eine andere Seite – die Trefferliste der Suchzeile gehört nicht dazu. (Zurück schließt
+     sie schon vorher als eigener Schritt, S.klassenVerlauf.) */
   window.addEventListener("popstate", () => {
     if (zeilenSuche) zeilenSuche.schliessen();
     ansichtAusAdresse();
@@ -133,9 +128,9 @@
     let d;
     try { d = await get(`/api/public/pages/${encodeURIComponent(slug)}`); }
     catch (e) {
-      /* Im Lesemodus sagt die Meldung, wo die Seite sonst sein könnte – für „gibt es nicht“ und „nicht öffentlich“
+      /* Die Meldung sagt, wo die Seite sonst sein könnte – für „gibt es nicht“ und „nicht öffentlich“
          wortgleich, wie die Schnittstelle selbst: Sonst ließe sich abfragen, welche internen Seiten es gibt. */
-      const text = lesemodus && e.status === 404 ? "Diese Seite gibt es nicht, oder sie steht nur in der internen Strömipedia." : e.message;
+      const text = e.status === 404 ? "Diese Seite gibt es nicht, oder sie steht nur in der internen Strömipedia." : e.message;
       content.innerHTML = `<div class="wiki-head"><h1>Seite nicht gefunden</h1></div><p class="leerzustand">${esc(text)}</p>
         <div class="btn-row"><a class="btn secondary small" href="${start}">Zur Übersicht</a></div>`;
       wire(content);
@@ -147,7 +142,7 @@
       treeEl.querySelectorAll("a.active").forEach((a) => { a.classList.remove("active"); a.removeAttribute("aria-current"); });
       // Direkt aufgerufen stand der Baum sonst leer da: dann der ganze Baum ohne offene Seite. Nach dem Laden noch
       // einmal nachsehen – ist inzwischen eine andere Seite offen, hat sie den Baum schon gezeichnet.
-      if (lesemodus && !treeEl.children.length) {
+      if (!treeEl.children.length) {
         const rows = await baumSeiten();
         if (!treeEl.children.length) tree(rows, null);
       }
@@ -167,7 +162,7 @@
     content.innerHTML = `<div class="wiki-head"><nav class="krumen" aria-label="Pfad"><span class="krume" aria-current="page"><span class="krume-text">${esc(p.title)}</span></span></nav>
       <button class="btn secondary small kopfknopf kopfknopf-wort lese-inhalt-knopf hidden" type="button" aria-controls="wiki-inhalt" aria-expanded="false">Inhalt</button></div>
       <h1 class="seitentitel">${esc(p.title)}</h1>
-      <div class="autorzeile"><span class="autorname">Stand ${datum(p.updated_at)}</span></div>
+      <div class="autorzeile"><span class="autorname">Stand ${S.fmtDate(p.updated_at)}</span>${S.info("freigegebenen Seiten", esc(HINWEIS))}</div>
       <article class="wiki-content" id="article">${html}</article>`;
     const art = $("#article");
     const first = art.firstElementChild;
@@ -195,15 +190,9 @@
     const [pages, rows] = await Promise.all([einstiegsseiten(), baumSeiten()]);
     tree(rows, null);
     tocEl.innerHTML = "";
-    // Im Lesemodus steht der Hinweis auf die Freischaltung schon über dem Text (wiki_lesemodus.html), und angemeldet
-    // ist das Konto bereits – deshalb dort ohne „anmelden“ und mit eigenem Text, wenn nichts freigegeben ist.
-    // Im Lesemodus heißt die Seite nicht noch einmal „Strömipedia“ – das stehen schon Reiter und Hinweis darüber (UI/UX vor
-    // dem Merge C5: vorher dreimal untereinander); die Pfadzeile mit nur dem Seitennamen fällt auf der Übersicht weg.
-    const titel = lesemodus ? "Freigegebene Seiten" : "Öffentliche Strömipedia";
-    const einleitung = lesemodus
-      ? "Freigegebene Inhalte aus der Strömungsrettung."
-      : `Freigegebene Inhalte aus der Strömungsrettung. Für alles Weitere: <a href="${STROEMIS.baseUrl}/login">anmelden</a>.`;
-    const leer = lesemodus ? "Derzeit sind keine Seiten für alle Angemeldeten freigegeben." : "Derzeit sind keine Seiten freigegeben.";
+    // Der Hinweis auf die Freischaltung steht hier über dem Text (wiki_lesemodus.html). Die Seite heißt nicht noch
+    // einmal „Strömipedia“ – das stehen schon Reiter und Hinweis darüber (UI/UX vor dem Merge C5: vorher dreimal
+    // untereinander); die Pfadzeile mit nur dem Seitennamen fällt auf der Übersicht weg.
     /* Die Einstiegsseiten als Karten wie auf der Übersicht der Strömipedia (wiki.js) und der Startseite: Titel, Zahl der
        Seiten, die ersten Unterseiten (/api/public/index, api_wiki.abschnitte) – vorher eine Liste. */
     // Mit dem Symbol der Seite wie auf der Startseite und der Übersicht der Strömipedia (wiki.js).
@@ -215,10 +204,10 @@
         ${(p.unterseiten || []).length ? `<ul>${p.unterseiten.map((u) => `<li>${seite(u)}</li>`).join("")}${mehr > 0
           ? `<li class="wiki-karte-mehr"><a href="${prefix}${esc(p.slug)}">… ${mehr} weitere<span class="nur-vorlesen"> ${mehr === 1 ? "Unterseite" : "Unterseiten"} von ${esc(p.title)}</span></a></li>` : ""}</ul>` : ""}</li>`;
     };
-    if (lesemodus) shell.classList.add("uebersicht");
-    content.innerHTML = `<h1 class="seitentitel">${titel}</h1>
-      <p class="help">${einleitung}</p>
-      ${pages.length ? `<ul class="wiki-karten">${pages.map(karte).join("")}</ul>` : `<p class="muted">${leer}</p>`}`;
+    shell.classList.add("uebersicht");
+    content.innerHTML = `<h1 class="seitentitel">Freigegebene Seiten</h1>
+      <p class="help">Freigegebene Inhalte aus der Strömungsrettung.</p>
+      ${pages.length ? `<ul class="wiki-karten">${pages.map(karte).join("")}</ul>` : '<p class="muted">Derzeit sind keine Seiten für alle Angemeldeten freigegeben.</p>'}`;
     wire(content);
   }
 
@@ -276,8 +265,8 @@
     });
   }
 
-  /* Artikel suchen – im Feld über dem Seitenbaum und unter 1024 px in der Suchzeile oben im Inhalt (wiki_lesemodus.html,
-     public.html; wie in der Strömipedia seit dem 02.11.2026, für den Lesemodus vom Nutzer am selben Tag bestätigt).
+  /* Artikel suchen – im Feld über dem Seitenbaum und unter 1024 px in der Suchzeile oben im Inhalt (wiki_lesemodus.html;
+     wie in der Strömipedia seit dem 02.11.2026, für den Lesemodus vom Nutzer am selben Tag bestätigt).
      Dieselbe Logik wie dort (MD.sucheVerdrahten, MD.suchzeileEinrichten in markdown.js), nur über /api/public/search:
      Gefunden werden ausschließlich freigegebene Seiten. */
   const searchInput = $("#wiki-search"), searchResults = $("#search-results");
@@ -288,8 +277,7 @@
     titel: anzeige,
     alleZeigen: (q) => sucheOeffnen(q),
     alleAdresse: suchAdresse,
-    // Im Lesemodus mit der Meldung aus common.js; public.html lädt common.js nicht – dort bleibt es still wie bisher.
-    fehler: (text) => { if (window.S && S.toast) S.toast(text, true); },
+    fehler: (text) => S.toast(text, true),
   };
   MD.sucheVerdrahten(searchInput, searchResults, artikelsuche);
   const suchzeile = $("#wiki-suchzeile");

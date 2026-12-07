@@ -5,7 +5,7 @@ python tests/test_module_pwa_kontakt.py  oder  pytest tests/test_module_pwa_kont
   2. Service Worker /sw.js: Content-Type, Versionsstempel, nur die Hinweisseite im Speicher, Bereiche, die er nicht anfasst.
   3. Hinweisseite /offline: ohne Mittel von außen, Tokens wie app.css.
   4. Einstellungen „Kontaktadresse“ und „Adresse für Fehlermeldungen“: Gruppe, Vorgaben, Prüfung, leer = entfällt, .env.
-  5. Fuß auf allen Vorlagen (angemeldet, Anmeldung, Fehlerseiten, öffentliche Strömipedia, Ersatz-Fehlerseite).
+  5. Fuß auf allen Vorlagen (angemeldet, Anmeldung, Fehlerseiten, Ersatz-Fehlerseite; public.html ist seit Plan Phase 6 entfernt).
   6. Hinweis „Entwicklungsserver“ mit der Fehleradresse aus der Einstellung.
   7. Bestandsimport: Satz mit der Kontaktadresse; Profil: Abschnitt „App“; CSS (Druck, Karte, Touch).
 Das Verhalten im Browser (Installierbarkeit, offline, Standalone, Tippflächen) ist gemessen (bericht_pwakontakt.md).
@@ -115,11 +115,9 @@ def test_manifest():
                      '<meta name="apple-mobile-web-app-status-bar-style" content="default">'):
             assert teil in seite, teil
         # Frühere öffentliche Strömipedia: Seit dem 01.11.2026 (Stufe Redakteur) leitet /oeffentlich/ ohne Anmeldung zur
-        # Anmeldung; die Vorlage public.html bleibt (kein Manifest, aber das iOS-Symbol).
+        # Anmeldung; die Vorlage public.html ist seit Plan Phase 6 (C17) entfernt.
         r = c.get("/oeffentlich/")
         assert r.status_code in (301, 302, 303) and "/login" in r.headers["Location"], (r.status_code, dict(r.headers))
-        oeff = lies("app/templates/public.html")
-        assert 'rel="manifest"' not in oeff and 'rel="apple-touch-icon"' in oeff
     # dev: eigener Name und Symbole mit Marke.
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, Umgebung(STROEMIS_NAME="stroemis-dev"):
         app = _app(tmp)
@@ -314,9 +312,8 @@ def test_fuss_auf_allen_seiten():
         assert code == 500
         assert ('<footer><p><small>Fragen: <a href="mailto:verwalter@stroemis.de">verwalter@stroemis.de</a> · '
                 'Fehler: <a href="mailto:bugs@stroemis.de">bugs@stroemis.de</a></small></p></footer>') in text
-    # Vorlagen: base.html und public.html binden den Fuß ein, alle Seiten erben von base.html.
+    # Vorlagen: base.html bindet den Fuß ein, alle Seiten erben von base.html.
     assert lies("app/templates/base.html").count('{% include "_fuss.html" %}') == 1
-    assert lies("app/templates/public.html").count('{% include "_fuss.html" %}') == 1
     for v in ("admin", "error", "index", "login", "profil", "pruefungen", "wiki", "wiki_lesemodus"):
         assert lies(f"app/templates/{v}.html").startswith('{% extends "base.html" %}'), v
     for v in ("pruefen", "seite"):

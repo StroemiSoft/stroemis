@@ -201,7 +201,7 @@ def wiki_page(slug):
 # darauf aus, dass Personen ohne Rechte im Wiki, aber mit Anmeldedaten sie lesen können.“). Alte Links und die
 # Subdomain bleiben gültige Einstiege: ohne Anmeldung zur Anmeldeseite mit Rücksprung, sonst gleich zur Seite in der
 # Strömipedia (mit Stufe die volle, ohne der Lesemodus mit den freigegebenen Seiten). Auf der Subdomain führt die
-# Weiterleitung auf BASE_URL – die Sitzung gilt nur dort. public.html bleibt liegen, wird aber nicht mehr gezeichnet.
+# Weiterleitung auf BASE_URL – die Sitzung gilt nur dort. Die Vorlage public.html gibt es seit Plan Phase 6 (C17) nicht mehr.
 
 def _frueher_oeffentlich(slug):
     ziel = module.PFAD["wiki"] + (f"/{quote(slug, safe='')}" if slug else "")

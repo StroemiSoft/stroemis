@@ -1199,7 +1199,7 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 .rev-list li { padding: 6px 0; border-bottom: 1px solid var(--linie); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .wiki-menu-btn { display: none; }
 @media (max-width: 1180px) {
-  .wiki-shell, body.public .wiki-shell.public { grid-template-columns: var(--side-w) minmax(0, 1fr); }
+  .wiki-shell { grid-template-columns: var(--side-w) minmax(0, 1fr); }
   /* Bleibt die Spur im Raster (öffentliche Seite ohne Kommentare), verschwindet sie wie bisher. */
   .wiki-shell > .wiki-rail { display: none; }
   /* Die Spur steht hier unter dem Artikel (wiki.js versetzt sie in die Textspalte): Kommentare
@@ -1218,7 +1218,7 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
   /* minmax(0, 1fr) statt 1fr: Ein "1fr" wächst mit dem breitesten Kind mit. Die Kopfzeile mit
      Pfad und Knöpfen zwang die Spalte so auf 458 px, das Dokument wurde breiter als das Fenster,
      und beim Herauszoomen hörte die Bauchbinde am alten Fensterrand auf. */
-  .wiki-shell, body.public .wiki-shell.public, body.editing .wiki-shell { grid-template-columns: minmax(0, 1fr); }
+  .wiki-shell, body.editing .wiki-shell { grid-template-columns: minmax(0, 1fr); }
   /* Zugeklappt ist die Schublade auch unsichtbar (visibility, nach der Fahrt): Sie lag sonst 320 px links vom Fenster
      als „Element außerhalb“ im Dokument, Tab-Fokus landete in ihr (Geräte-Prüfung vom 22.10.2026, C1 in P4-L1).
      Bis 360 px breit (vorher 320): übliche Titel bleiben am Telefon einzeilig, daneben bleibt ein Streifen der Seite zum
@@ -1240,7 +1240,7 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
    klebt unter der Kopfleiste wie die Suchzeile der Materialablage und ersetzt den Knopf „☰ Seiten“, das „☰“ in der
    Artikel-Leiste und in der Schublade das Suchfeld über dem Baum (kein Feld doppelt). Die Treffer liegen als Liste
    darunter über dem Text und rollen in sich. Im Editor steht sie nicht – dort bleiben „☰“ in seiner Leiste und die
-   Suche in der Schublade; ab 1024 px bleibt alles wie zuvor. Seit dem 02.11.2026 auch im Lesemodus und in public.html
+   Suche in der Schublade; ab 1024 px bleibt alles wie zuvor. Seit dem 02.11.2026 auch im Lesemodus
    (wiki_lesemodus.html, public.js – Suche über /api/public) mit denselben Regeln; „☰ Seiten“ gibt es nicht mehr. */
 .wiki-suchzeile { display: none; }
 @media (max-width: 1023px) {
@@ -1434,14 +1434,15 @@ mark.cq { background: var(--markierung); padding: 0 1px; cursor: pointer; border
 /* Kontoanfragen im Adminbereich */
 .request { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--linie); border-left: 4px solid var(--gelb); margin: 8px 0; }
 
-/* Öffentliches Wiki */
-body.public .wiki-shell { grid-template-columns: 250px minmax(0, 1fr) 240px; }
 /* Lesemodus (angemeldet, ohne Stufe im Wiki): eine ruhige Zeile über dem Text, die sagt, warum nur die öffentlichen
-   Seiten da sind. Kein Kasten und kein Rot – es ist kein Fehler, nur eine Auskunft. */
+   Seiten da sind. Kein Kasten und kein Rot – es ist kein Fehler, nur eine Auskunft. Sie steht nur auf der Übersicht
+   (Neubewertung vom 07.12.2026, F23): Über jedem Artikel nahm sie am Telefon 63 px, der Titel begann erst bei 257 px –
+   dort trägt denselben Satz ein „i“ hinter dem Stand (public.js). */
 .lesemodus-hinweis {
   margin: 0 0 14px; padding: 2px 0 2px 10px; border-left: 3px solid var(--gelb);
   color: var(--grau); font-size: var(--fs-klein); line-height: 1.4;
 }
+.wiki-shell:not(.uebersicht) .lesemodus-hinweis { display: none; }
 
 /* Anmeldeseite: Slideshow aus den Spots */
 .login-side { position: relative; overflow: hidden; }
@@ -2002,8 +2003,10 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
 .tc-blau { color: var(--wasser); }
 .tc-gruen { color: var(--ok); }
 .tc-grau { color: var(--grau); }
-/* Gelb ist Hinweisfarbe: die Schrift darauf wird rot, sonst trägt die Marke keine Aussage. */
-.tc-gelb { background: var(--gelb); color: var(--rot); font-weight: 600; padding: 0 3px; }
+/* Gelb ist Hinweisfarbe: die Schrift darauf wird rot, sonst trägt die Marke keine Aussage – im dunklen Rot wie ein Link
+   darin (Plan Phase 6, Zusatz 3): Hausrot auf Gelb kommt nur auf 4,04 : 1, --rot-auf-flaeche auf 5,94 : 1. Gilt für
+   Leseansicht, Lesemodus, Editor und die Farbauswahl; der Link darin bleibt am Unterstrich zu erkennen. */
+.tc-gelb { background: var(--gelb); color: var(--rot-auf-flaeche); font-weight: 600; padding: 0 3px; }
 .wiki-content audio { display: block; width: 100%; margin: .8em 0; }
 /* HTML-Baustein: Vorgabegröße wie eine schmale Infokarte, nicht die volle Textbreite – die
    meisten eingebetteten Seiten (Erklärgrafik, kleines Werkzeug) sind selbst schmal angelegt.
@@ -3039,7 +3042,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
    Abfrage (Safari, Desktop) überspringen den Block.
    ============================================================================ */
 @media (horizontal-viewport-segments: 2) and (min-width: 1024px) {
-  body .wiki-shell, body.public .wiki-shell.public { grid-template-columns: env(viewport-segment-right 0 0) minmax(0, 1fr); }
+  body .wiki-shell { grid-template-columns: env(viewport-segment-right 0 0) minmax(0, 1fr); }
   .wiki-side { width: auto; }
   .map-shell { --panel-w: env(viewport-segment-width 1 0); }
 }
@@ -3076,7 +3079,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
 /* Tablet quer (1024 px): Der Seitenbaum ist höchstens 260 px breit – min() gegen die am Rechner gespeicherte Breite.
    Steht hinter der 1180-px-Regel, damit es sie überstimmt; darunter ist er eine Schublade (D13, vorher 801–1024 px). */
 @media (min-width: 1024px) and (max-width: 1024px) {
-  body .wiki-shell, body.editing .wiki-shell, body.public .wiki-shell.public { grid-template-columns: min(var(--side-w), 260px) minmax(0, 1fr); }
+  body .wiki-shell, body.editing .wiki-shell { grid-template-columns: min(var(--side-w), 260px) minmax(0, 1fr); }
 }
 
 /* Dateiwahl hinter einem grauen Knopf (Wiki-Import, wie .mat-dateiwahl in der Materialablage): daneben, was gewählt ist.
@@ -3258,7 +3261,7 @@ html.tastatur .wiki-head, html.tastatur .wiki-head.editing-head { position: stat
    Lieferung nach dem Merge, Teil B (27.10.2026) – Strömipedia, Ankerplätze, Riegenkarten, Leitstelle, Anmeldung
    (nach_merge_liste Punkte 9, 10, 12, 13, 14).
    ============================================================================ */
-/* Sprunglink „Zum Inhalt“ (base.html, public.html): erster Tab-Stopp, erscheint erst mit dem Fokus über der Kopfleiste;
+/* Sprunglink „Zum Inhalt“ (base.html): erster Tab-Stopp, erscheint erst mit dem Fokus über der Kopfleiste;
    das Ziel steht direkt hinter ihr. */
 .sprunglink { position: absolute; left: 8px; top: -60px; z-index: 1300; padding: 10px 14px; background: var(--weiss);
   color: var(--anthrazit); font-weight: 700; border: 2px solid var(--anthrazit); border-radius: var(--radius);
