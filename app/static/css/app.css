@@ -724,8 +724,14 @@ html.tastatur dialog[open] .dlg-body { max-height: calc(var(--vv-h, 100dvh) - 22
 .chip.active.seil { background: var(--co-flieder-fl); border-color: var(--co-flieder-ka); box-shadow: inset 0 0 0 1px var(--co-flieder-ka), var(--schatten-karte); }
 .chip.active.wasser { background: var(--co-info-fl); border-color: var(--co-info-ka); box-shadow: inset 0 0 0 1px var(--co-info-ka), var(--schatten-karte); }
 .chip.active.sonstiges { background: var(--co-note-fl); border-color: var(--co-note-ka); box-shadow: inset 0 0 0 1px var(--co-note-ka), var(--schatten-karte); }
-/* Die Filter als Gruppe (index.html): am Rechner in der Zeile wie bisher, am Telefon eine Wischzeile (unten). */
+/* Die Filter als Gruppe (index.html): am Rechner in der Zeile wie bisher, am Telefon und neben der offenen Leiste eine
+   Wischzeile (unten). Rollt sie, blendet ihr Rand aus (map.js filterRand setzt die Klassen – in jeder Breite). */
 .karten-filter { display: flex; gap: 6px; }
+.karten-filter.rollt-rechts { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
+.karten-filter.rollt-links { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
+.karten-filter.rollt-links.rollt-rechts {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 /* Zahl der Alben, die der Filter zeigt (map.js, chipZahlen; Plan Phase 2, F11): leiser als der Name. */
 .chip-zahl { font-weight: 400; font-variant-numeric: tabular-nums; }
 
@@ -819,10 +825,14 @@ html.tastatur dialog[open] .dlg-body { max-height: calc(var(--vv-h, 100dvh) - 22
   position: absolute; top: 0; right: 0; bottom: 0; width: var(--panel-w); max-width: 100%;
   background: var(--weiss); z-index: 1000; box-shadow: var(--schatten-leiste);
   border-radius: var(--radius-gross) 0 0 var(--radius-gross);
-  transform: translateX(105%); transition: transform .2s ease-out;
+  transform: translateX(105%); transition: transform .2s ease-out, visibility 0s .2s;
   display: flex; flex-direction: column;
+  /* Zugeklappt unsichtbar, nicht nur aus dem Bild geschoben (B2; wie der Seitenbaum der Strömipedia als Schublade) –
+     dazu inert und aria-hidden aus map.js. Beim Schließen bleibt sie sichtbar, bis sie hinausgefahren ist (Verzögerung);
+     beim Öffnen ist sie sofort da – map.js setzt gleich danach den Fokus auf ihre Überschrift. */
+  visibility: hidden;
 }
-.panel.open { transform: translateX(0); }
+.panel.open { transform: translateX(0); visibility: visible; transition: transform .2s ease-out; }
 /* Die Kartenknöpfe (Zoom, Ebenen, Standort) und die Rechtehinweise stehen rechts unten – also
    dort, wo die Seitenleiste aufgeht. Ist sie offen, rücken sie neben sie statt darunter zu
    verschwinden. Auf schmalen Fenstern nimmt die Leiste die ganze Breite ein; dort bleibt es
@@ -877,6 +887,16 @@ html.tastatur dialog[open] .dlg-body { max-height: calc(var(--vv-h, 100dvh) - 22
 /* Offene Leiste am Rechner: Die Werkzeuge brechen links von ihr um, statt unter ihr zu verschwinden. */
 @media (min-width: 641px) {
   .map-shell:has(.panel.open) .map-tools { max-width: calc(100% - var(--panel-w) - 24px); }
+  /* Wenig Platz neben der Leiste (Fold offen, Tablet hochkant; Neubewertung 07.12.2026, F8): Bei 673 px bleiben 309 px –
+     die vier Filter teilten sie sich, ihre Beschriftung brach in drei Zeilen (85 statt 44 px hoch), und „Alben“ ragte
+     17 px unter die Leiste. Jetzt behält jeder Filter seine Breite in einer Zeile, die seitlich rollt, sobald sie
+     nicht passt (wie am Telefon; Polster für den Schatten der Chips), und das Suchfeld gibt nach, statt „Alben“ unter
+     die Leiste zu schieben. Passt alles (Rechner), ändert sich nichts. */
+  .map-shell:has(.panel.open) .karten-suche { min-width: 0; }
+  .map-shell:has(.panel.open) .map-tools .chip { flex: none; white-space: nowrap; }
+  .map-shell:has(.panel.open) .karten-filter { min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+    padding: 0 4px 6px; margin: 0 -4px -6px; }
+  .map-shell:has(.panel.open) .karten-filter::-webkit-scrollbar { display: none; }
 }
 @media (max-width: 640px) {
   .karten-suche { flex: 1 1 100%; }
@@ -2978,11 +2998,6 @@ dialog.us-dlg { width: min(640px, 96vw); }
   .karten-filter { flex: 1 1 100%; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
     padding: 0 4px 6px; margin: 0 -4px -6px; }
   .karten-filter::-webkit-scrollbar { display: none; }
-  .karten-filter.rollt-rechts { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
-  .karten-filter.rollt-links { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
-  .karten-filter.rollt-links.rollt-rechts {
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
-    mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
   .map-tools #btn-new-album { position: fixed; left: calc(12px + var(--sicher-links)); bottom: calc(28px + var(--sicher-unten)); }
   html.fuehrung-leiste .map-tools #btn-new-album { bottom: calc(28px + var(--sicher-unten) + var(--fuehrung-hoehe, 0px)); }
   /* Positionieren: Banner über die volle Breite; die Zoomknöpfe weichen ihm. */
@@ -3465,6 +3480,13 @@ main.start { container: start / inline-size; }
   .start-kompakt > a { min-height: 44px; }
   .start-wiki .abschnittskopf > .start-alle { display: inline-flex; align-items: center; justify-content: center;
     min-width: 44px; min-height: 44px; }
+}
+/* Schmal (Telefon; Neubewertung 07.12.2026, F6): Der Titel bekommt die ganze erste Zeile, Modul und Zeit stehen klein
+   darunter – nebeneinander blieben dem Titel bei 360 px rund 150 px, fünf von acht endeten mit „…“. Nach den
+   Touch-Regeln, damit die Ausrichtung der Spalte gilt. */
+@container start (max-width: 480px) {
+  .start-liste li > a { flex-direction: column; align-items: stretch; justify-content: center; }
+  .start-liste .start-titel { flex: none; }
 }
 
 /* --- Einführung: Angebot, Führung, Profil „Einführungen“ (app/einfuehrung.py, einfuehrung.js; Bauvorlage

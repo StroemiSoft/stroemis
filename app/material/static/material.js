@@ -773,7 +773,12 @@
                 formulare: "formulare", meldungen: "katalog", suche: "",
                 pruefung: "pruefungen", pruefung_neu: "pruefungen", durchgang: "pruefungen", durchgaenge: "pruefungen",
                 bestandsimport: "bestand", bericht: "bestand", antraege: "bestand", lebensdauer: "" };
-  $$(".mat-nav a").forEach((a) => a.classList.toggle("aktiv", a.dataset.nav === NAV[ANSICHT]));
+  // Der markierte Reiter trägt auch aria-current="page" (Neubewertung 07.12.2026, C6) – die rote Linie sagt es nur dem Auge.
+  $$(".mat-nav a").forEach((a) => {
+    const an = a.dataset.nav === NAV[ANSICHT];
+    a.classList.toggle("aktiv", an);
+    if (an) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
   if (ANSICHT === "suche" && DATEN.q) $(".mat-suche input").value = DATEN.q;
   // Ohne Freigabe im Bestand (Mitglied ohne Freigabe, Prüfer ohne Prüffreigabe) fallen nur „Prüfungen“ und „Bestand“ weg. Die
   // Nummernsuche bleibt: Über sie erreicht jeder mit Zugang die globale Seriennummernsuche.
