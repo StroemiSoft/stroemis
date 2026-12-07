@@ -56,7 +56,7 @@ def test_statisch():
     assert 'mat-nowrap">· ' not in js and "} · ${nummerHtml(" not in js
     assert ".mat-tp-vorn { position: relative; left: -.6em; }" in css and ".mat-tp-vorn > .mat-tp-punkt { visibility: hidden; }" in css
     # F9
-    assert '<span class="mat-abschluss-gespeichert" id="pr-stand-leiste" aria-hidden="true"></span>' in js
+    assert '<span class="mat-abschluss-gespeichert" id="pr-stand-leiste" role="status" aria-live="polite"></span>' in js
     assert 'gespeichert: `Gespeichert ${standUhr}`' in js and ".mat-abschluss-gespeichert:empty { display: none; }" in css
     # F14
     assert '<label for="an-q">Produkt aus dem Katalog (Pflicht)</label>' in js and '<input type="search" id="an-q" aria-required="true"' in js

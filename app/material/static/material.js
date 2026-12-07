@@ -7253,9 +7253,9 @@
     // Die Kette selbst schluckt Fehler (gemeldet hat sie der Aufrufer schon) – sonst stünde jeder abgelehnte Wert
     // zusätzlich als „Uncaught (in promise)“ in der Konsole.
     /* Befund, Foto und Unterschrift eines Prüfpunkts gehen nicht über „felder“ (unten), sondern gleich an den Server – der
-       Speicherstand (standZeigen; Phase 6, F9) zählt sie hier mit: solange eine unterwegs ist „Wird gespeichert …“, kam
-       die letzte nicht an, „Noch nicht gespeichert“ in der Leiste (den Grund nennt der Toast, die Anzeige bleibt beim
-       Stand des Servers). */
+       kurze Speicherstand in der Leiste (standZeigen; Phase 6, F9) zählt sie hier mit: solange eine unterwegs ist „Wird
+       gespeichert …“, kam die letzte nicht an, „Noch nicht gespeichert“ (den Grund nennt der Toast, die Anzeige bleibt
+       beim Stand des Servers). */
     let anfragenOffen = 0;
     let anfrageFehler = false;
     const merken = (p) => {
@@ -7477,7 +7477,7 @@
     /* Der Satz steht am Ende des Formulars; kurz steht der Stand auch in der klebenden Abschlussleiste (#pr-stand-leiste;
        Phase 6, F9 – nach einer Antwort mitten im Formular war sonst kein Speicherstand im Bild): „Wird gespeichert …“,
        danach „Gespeichert HH:MM“, bei einem Fehler „Noch nicht gespeichert“. Vor der ersten Änderung steht dort nichts.
-       Angesagt wird weiter nur der Satz am Ende – die Leiste trägt den Stand für die Augen. */
+       Die Zeile ist eine Live-Region (role="status", Designsprache „Speicherstand“) – der Satz am Ende ist keine. */
     let standWar = "";               // "", "wartet", "fehler", "gespeichert"
     let standUhr = "";
     function standZeigen() {
@@ -7486,12 +7486,13 @@
       let ausstehend = false;
       let fehler = null;
       felder.forEach((e) => { if (offen(e)) { ausstehend = true; if (e.fehler && !e.unterwegs) fehler = e.fehler; } });
-      if (anfragenOffen) ausstehend = true;
       el.textContent = fehler ? `Noch nicht gespeichert (${fehler}). Was du getippt hast, bleibt in diesem Fenster und geht erneut, sobald du das Feld verlässt.`
         : ausstehend ? "Wird gespeichert …"
         : "Alles ist gespeichert – du kannst die Prüfung jederzeit unterbrechen und später fortsetzen.";
       el.classList.toggle("mat-warn", Boolean(fehler));
-      const stand = fehler ? "fehler" : ausstehend ? "wartet" : anfrageFehler ? "fehler" : standWar ? "gespeichert" : "";
+      // Nur der kurze Stand zählt die Anfragen der Prüfpunkte mit (merken): Der Satz oben wechselte sonst bei jedem Befund
+      // zwischen ein und zwei Zeilen und verschöbe am Formularende die Leiste unter dem Zeiger.
+      const stand = fehler ? "fehler" : ausstehend || anfragenOffen ? "wartet" : anfrageFehler ? "fehler" : standWar ? "gespeichert" : "";
       if (stand === "gespeichert" && standWar !== "gespeichert") standUhr = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
       standWar = stand;
       const kurz = $("#pr-stand-leiste");
@@ -7903,7 +7904,7 @@
       return `<div class="mat-abschluss" id="pr-abschluss" role="region" aria-label="Ergebnis und Abschluss">
         <div class="mat-abschluss-kopf"><div class="mat-abschluss-hinweis" id="pr-hinweis" aria-live="polite" data-act="hinweis-ganz"></div>
           <span class="mat-abschluss-stand" id="pr-stand-kurz"></span>
-          <span class="mat-abschluss-gespeichert" id="pr-stand-leiste" aria-hidden="true"></span>
+          <span class="mat-abschluss-gespeichert" id="pr-stand-leiste" role="status" aria-live="polite"></span>
           <button type="button" class="btn secondary small mat-abschluss-auf" data-act="zum-abschluss">Zum Abschluss</button></div>
         <div class="mat-ergebnis" role="radiogroup" aria-label="Ergebnis" aria-describedby="pr-hinweis">
           ${WAEHLBAR.map((e, i) => `<button type="button" role="radio" data-act="ergebnis" data-e="${e}" class="e-${e}" aria-checked="false" tabindex="${i ? -1 : 0}">${ERGEBNIS_TRENNBAR[e]}</button>`).join("")}</div>
