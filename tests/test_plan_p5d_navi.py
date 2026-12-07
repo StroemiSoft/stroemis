@@ -12,7 +12,8 @@ F26 Riegenkarten: kein ✕ auf den Vorschaubildern, gelöscht wird im Leuchtkast
 F27 „Nachprüfung“ und „n Voraussetzungen offen“ ausgeschrieben; in der dichten Matrix „NP“/„Vorauss. offen“ mit Legende
     im „i“ an „Bewertung“ (vorgelesen immer lang).
 5c  Plakette „eingefroren“ statt 🔒.
-F41 Wortabstand für Überschriften in der DLRG Univers.
+F41 Wortabstand der DLRG Univers: Die WOFF2-Dateien unterschneiden das Leerzeichen nicht mehr (Kern-Paare mit dem
+    Leerzeichen entfernt, Entscheidung des Nutzers vom 07.12.2026) – kein zusätzliches word-spacing im CSS.
 F57 Toast unten über festen bzw. unten klebenden Leisten (nicht über den Reitern oben); bei offener Tastatur oben.
 F61 „/“ fokussiert die Suche der Seite – nicht in Feldern, nicht mit Strg, nicht bei offenem Dialog.
 
@@ -45,6 +46,22 @@ def ohne_kommentare(js):
 
 # --- 1. Statisch -------------------------------------------------------------------------------------------------------
 
+def schrift_ohne_leerzeichen_kern():
+    """F41: In keiner der drei WOFF2-Dateien der DLRG Univers steht noch ein Kern-Paar mit dem Leerzeichen (vorher fett:
+    vor T −150 von 278 Einheiten, normal −180) – alle übrigen Paare bleiben (fett 381, normal und kursiv je 332).
+    fontTools kommt mit WeasyPrint (requirements.txt)."""
+    from fontTools.ttLib import TTFont
+    for name, paare in (("bold", 381), ("italic", 332), ("regular", 332)):
+        f = TTFont(os.path.join(WURZEL, "app", "static", "fonts", f"dlrg-univers-{name}.woff2"))
+        cmap = f.getBestCmap()
+        leer = {cmap[c] for c in (0x20, 0xA0) if c in cmap}
+        assert leer and "GPOS" not in f, name
+        tabelle = f["kern"].kernTables[0].kernTable
+        assert not [k for k in tabelle if leer & set(k)], name
+        assert len(tabelle) == paare, (name, len(tabelle))
+        assert f["hmtx"][cmap[0x20]][0] == 278, name
+
+
 def test_statisch():
     idx = lies("app/templates/index.html")
     for cat, wort in (("seil", "Seiltechnik"), ("wasser", "Übungsgewässer"), ("sonstiges", "Sonstiges")):
@@ -57,7 +74,8 @@ def test_statisch():
     css = lies("app/static/css/app.css")
     assert ".chip.active.sonstiges { background: var(--co-note-fl);" in css
     assert re.search(r"\.contact \{[^}]*align-items: baseline;", css)
-    assert re.search(r"(?m)^h1, h2, h3, h4 \{[^}]*word-spacing: \.08em;", css)
+    assert "word-spacing" not in css and re.search(r"(?m)^h1, h2, h3, h4 \{[^}]*font-family: var\(--font-marke\)", css)
+    schrift_ohne_leerzeichen_kern()
     assert "#toast.show.mit-aktion { pointer-events: auto; }" in css
     assert "html.tastatur #toast:not(.bei-dialog) { bottom: auto;" in css
     # F47: nicht mehr im Seitenkopf
