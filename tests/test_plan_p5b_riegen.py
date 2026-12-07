@@ -56,7 +56,9 @@ def test_statisch():
     # Seit Plan Phase 5c (F10): Zeichen ✓/✗ statt 👍/👎, gesetzt helle Fläche, kräftiger Rand, fett – ohne eigenen Haken
     # davor (er wäre neben dem ✓ doppelt) und nicht mehr weiß auf Grün bzw. Rot.
     assert '<span class="haken" aria-hidden="true">✓</span>' not in js
-    assert ".erg-knopf.sel { font-weight: 700; }" in css and ".erg-knopf.sel { font-weight: 700; color: var(--weiss); }" not in css
+    # Seit Phase 6 (F16) fett über die gemeinsame Auswahlregel in app.css; weiterhin ohne zweites Häkchen.
+    assert '.erg-knopf[aria-pressed="true"]::before, .bew-wahl button[data-erg][aria-pressed="true"]::before { content: none; }' in css
+    assert ".erg-knopf.sel { font-weight: 700; color: var(--weiss); }" not in css
     # 5. Ankerplätze.
     idx = lies("app/templates/index.html")
     assert '<aside class="panel" id="panel" inert aria-hidden="true">' in idx and 'aria-live="polite">\n    <div class="panel-head">' not in idx

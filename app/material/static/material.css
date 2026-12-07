@@ -828,7 +828,7 @@ button.mat-nz-pille { border: 0; font-family: inherit; line-height: inherit; cur
 .mat-mehrzeilig { white-space: pre-line; }
 .mat-wahl3 { display: flex; gap: 0; margin: 6px 0; }
 .mat-wahl3 button { flex: 1 1 0; min-height: 46px; font: inherit; font-weight: 400; background: var(--weiss); color: var(--anthrazit);
-  border: 1px solid var(--linie); cursor: pointer; padding: 6px 8px; }
+  border: 1px solid var(--grau); cursor: pointer; padding: 6px 8px; }   /* nicht gewählt: grau umrandet wie ein Standardknopf (F16; vorher --linie, 1,4 : 1) */
 .mat-wahl3 button + button { border-left: 0; }
 @media (hover: hover) and (pointer: fine) { .mat-wahl3 button:hover { background: var(--grau-hell); } }
 /* Gewählt (Radiogruppe, UI/UX vor dem Merge B2/B11): kräftiger Rand in der Farbe der Wahl und fett – die übrigen
@@ -838,9 +838,12 @@ button.mat-nz-pille { border: 0; font-family: inherit; line-height: inherit; cur
    innen gelegt, weil die Knöpfe ohne Abstand aneinanderstoßen. Vorher ein eigener Ring nur in Gelb (1,21 : 1 auf Weiß).
    Am gewählten Knopf steht er mit 1 px Abstand innerhalb des farbigen Rands; der Rand (Schatten) bleibt. */
 .mat-wahl3 button:focus-visible { outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--fokus-hof); position: relative; }
-.mat-wahl3 button[aria-checked="true"] { background: var(--weiss); color: var(--schwarz); font-weight: 700; box-shadow: inset 0 0 0 3px var(--anthrazit); }
-.mat-wahl3 button.soll[aria-checked="true"] { color: var(--ok); box-shadow: inset 0 0 0 3px var(--ok); }
-.mat-wahl3 button.abw[aria-checked="true"] { color: var(--rot-auf-flaeche); box-shadow: inset 0 0 0 3px var(--rot-dunkel); }
+/* Seit F16 (Neubewertung 07.12.2026) zeichnet die gemeinsame Auswahlregel in app.css den gewählten Knopf – dazu kam
+   das „✓“; hier stehen nur noch die Stellschrauben: Rand 3 px nach innen, Rand und Schrift in der Farbe der Wahl
+   (Soll grün, Abweichung rot), der Hof des Fokus nach innen. */
+.mat-wahl3 button { --auswahl-breite: 3px; --auswahl-hof: inset 0 0 0 8px var(--fokus-hof); }
+.mat-wahl3 button.soll { --auswahl-farbe: var(--ok); --auswahl-schrift: var(--ok); }
+.mat-wahl3 button.abw { --auswahl-farbe: var(--rot-dunkel); --auswahl-schrift: var(--rot-auf-flaeche); }
 .mat-wahl3 button[aria-checked="true"]:focus-visible { outline-offset: -6px; }
 /* „n. z.“ ausgeschrieben, wo Platz ist (Plan Phase 5d, F27; NZ_TEXT in material.js): breit „nicht zutreffend“, im schmalen
    Inhalt „n. z.“ mit der Erklärung im „i“ an „Prüfpunkte“. Der lange Text bleibt dort für Bildschirmleser (wie
@@ -923,14 +926,15 @@ html:has(.mat-mit-leiste) { scroll-padding-bottom: 210px; }
 .mat-abschluss { position: sticky; bottom: 0; z-index: 6; background: var(--weiss); border-top: 2px solid var(--anthrazit);
   box-shadow: var(--schatten-leiste); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); margin: 24px 0 0; }
 .mat-ergebnis { display: flex; gap: 6px; }
-.mat-ergebnis button { flex: 1 1 0; min-height: 46px; font: inherit; font-weight: 400; border: 2px solid var(--linie); background: var(--weiss);
+.mat-ergebnis button { flex: 1 1 0; min-height: 46px; font: inherit; font-weight: 400; border: 2px solid var(--grau); background: var(--weiss);
   color: var(--anthrazit); cursor: pointer; padding: 4px 6px; }
 .mat-ergebnis button:disabled { opacity: .4; cursor: not-allowed; text-decoration: line-through; }
-.mat-ergebnis button[aria-checked="true"] { color: var(--schwarz); font-weight: 700; box-shadow: inset 0 0 0 1px var(--anthrazit); border-color: var(--anthrazit); }
-.mat-ergebnis button.e-einsatzbereit[aria-checked="true"] { background: var(--co-success-fl); border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); }
-.mat-ergebnis button.e-instandsetzen[aria-checked="true"] { background: var(--co-warning-fl); border-color: var(--gelb-dunkel); box-shadow: inset 0 0 0 1px var(--gelb-dunkel); }
-.mat-ergebnis button:is(.e-aussondern, .e-aussondern_empfohlen)[aria-checked="true"] { background: var(--rot-hell); border-color: var(--rot-dunkel);
-  box-shadow: inset 0 0 0 1px var(--rot-dunkel); color: var(--rot-auf-flaeche); }
+/* Gewähltes Ergebnis: die gemeinsame Auswahlregel (app.css, F16) – weiß, „✓“, fett; der Rand trägt die Farbe des
+   Ergebnisses (vorher dazu die Fläche getönt). „Instand setzen“: Gelb hebt sich von Weiß nicht ab (1,2 : 1, das dunkle Gelb
+   1,6 : 1) – der Rand bleibt Anthrazit, das Gelb liegt als Band innen daran. */
+.mat-ergebnis button.e-einsatzbereit { --auswahl-farbe: var(--ok); }
+.mat-ergebnis button:is(.e-aussondern, .e-aussondern_empfohlen) { --auswahl-farbe: var(--rot-dunkel); --auswahl-schrift: var(--rot-auf-flaeche); }
+.mat-ergebnis button.e-instandsetzen { --auswahl-grund: inset 0 0 0 4px var(--gelb); }
 .mat-abschluss-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
 .mat-abschluss-zeile .btn { margin-left: auto; min-height: 44px; padding-left: 22px; padding-right: 22px; }
 .mat-abschluss-hinweis { font-size: var(--fs-klein); color: var(--grau); margin-bottom: 6px; }   /* über den Knöpfen */
@@ -1057,8 +1061,7 @@ html.fuehrung-leiste .mat-pruefung:not(.tippt) .mat-abschluss.kompakt { bottom: 
 .mat-us-feld { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0; }
 .mat-us-feld .btn-row { gap: 6px; }
 .mat-us-feld .btn { min-height: 44px; }
-.mat-nz-knopf[aria-pressed="true"] { background: var(--anthrazit); border-color: var(--anthrazit); color: var(--weiss); }
-@media (hover: hover) and (pointer: fine) { .mat-nz-knopf[aria-pressed="true"]:hover { background: var(--anthrazit); border-color: var(--anthrazit); color: var(--weiss); } }
+/* „n. z.“ gewählt: die gemeinsame Auswahlregel in app.css (F16; vorher anthrazit gefüllt mit weißer Schrift). */
 @media (hover: hover) and (pointer: fine) and (min-width: 700px) {
   .mat-us-feld { margin: 0; }
   .mat-us-feld .btn { min-height: 32px; }

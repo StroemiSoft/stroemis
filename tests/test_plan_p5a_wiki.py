@@ -59,7 +59,7 @@ def test_statisch():
                  "– oberste Ebene –", "zielOptionen(zielGesperrt)", '<label for="vs-stelle">Position</label>',
                  '"An den Anfang"', "`Nach „${x.title}“`", '"Ans Ende"', 'class="btn secondary" data-close',
                  'class="btn" id="vs-ok" type="button">Verschieben</button>', 'api("/api/wiki/reorder", { method: "PUT"',
-                 "S.fehlschlag(knopf, e, ziel);", '$("#pg-more")', "> .row > a`"):
+                 "S.fehlschlag(knopf, e, ziel);", "mehrKnopf()", "> .row > a`"):
         assert teil in dlg, teil
     # Der Import nimmt dieselbe Auswahl.
     imp = abschnitt(wiki, "  function importDialog() {", "\n  }\n")
@@ -328,10 +328,11 @@ def verschieben_maus(s, u, p):
 
 
 def verschieben_finger(s, u, p):
-    """360 Touch, Seitenmenü: A2 auf die oberste Ebene ans Ende; Fokus danach auf „⋯“ der Seite."""
+    """360 Touch, Seitenmenü: A2 auf die oberste Ebene ans Ende; Fokus danach auf „⋯“ der Seite – am Telefon steht es
+    seit Plan Phase 6 (F24) in der Suchzeile (#wiki-mehr), die Artikel-Leiste entfällt dort."""
     i = {k: v["id"] for k, v in p.items() if isinstance(v, dict)}
     oeffnen(s, f"/stroemipedia/{p['a2']['slug']}")
-    assert s.klick("#pg-more") is None
+    assert s.klick("#wiki-mehr") is None
     assert da(s, "document.querySelector('.tree-menu [data-a=\"move\"]')")
     befund = tipp(s, ".tree-menu [data-a=\"move\"]")
     assert befund is None, befund
@@ -346,7 +347,7 @@ def verschieben_finger(s, u, p):
     assert s.js("document.getElementById('vs-stelle').value") == "ende"
     assert s.klick("#vs-ok") is None
     assert da(s, DIALOG_ZU)
-    assert da(s, "document.activeElement && document.activeElement.id === 'pg-more'"), fokus(s)
+    assert da(s, "document.activeElement && document.activeElement.id === 'wiki-mehr'"), fokus(s)
     t = baum(u.adm)
     assert t[i["a2"]]["parent_id"] is None, t[i["a2"]]
     assert da(s, f"document.querySelector('#tree > ul > li[data-id=\"{i['a2']}\"]')")
@@ -354,10 +355,24 @@ def verschieben_finger(s, u, p):
     fehlerfrei(s, "Verschieben 360")
 
 
+def bearbeiten(s):
+    """In den Editor: der Knopf „Bearbeiten“ der Artikel-Leiste – am Telefon (bis 640 px) steht sie seit Plan Phase 6
+    (F24) nicht mehr, dort über „⋯“ in der Suchzeile und den Eintrag „Bearbeiten“. Liefert einen Befund oder None."""
+    if s.breite > 640:
+        return s.klick("#pg-edit")
+    befund = s.klick("#wiki-mehr")
+    if befund:
+        return befund
+    if not s.warte("!!document.querySelector('.menue-schwebend [data-a=\"edit\"]')"
+                   " && !!document.activeElement.closest('.menue-schwebend')", 5):
+        return "Das Menü „⋯“ der Suchzeile öffnet nicht"
+    return s.klick(".menue-schwebend [data-a=\"edit\"]")
+
+
 def editor_bild(s, p, k="bild"):
     """Seite „Bild“ im Editor öffnen, Bild antippen/anklicken, „Bild zuschneiden“."""
     oeffnen(s, f"/stroemipedia/{p[k]['slug']}")
-    assert s.klick("#pg-edit") is None
+    assert bearbeiten(s) is None
     bild = "document.querySelector('.toastui-editor-ww-container .ProseMirror img')"
     assert da(s, f"{bild} && {bild}.complete && {bild}.getBoundingClientRect().width > 100", 15)
     assert s.klick(".toastui-editor-ww-container .ProseMirror img") is None
@@ -403,6 +418,9 @@ def zuschneiden_maus(s, u, p):
     assert name == "Bildausschnitt – Pfeiltasten verschieben, Umschalt + Pfeiltasten ändern die Größe", name
     # Kurz warten, bis nichts mehr über den Ecken liegt (das Bildmenü und ein Toast des Editors verschwinden mit
     # Übergang; im CI lag einmal etwas über der Ecke rechts unten).
+    # Das Angebot der Einführung kann nach dem Öffnen noch erscheinen und lag in der CI (07.12.2026) über der Ecke
+    # rechts unten – vor dem Messen ein zweites Mal entfernen.
+    s.js("document.querySelectorAll('.einfuehrung-angebot').forEach((e) => e.remove()); true")
     da(s, f"Object.values({ECKEN}(24)).every((e) => e.trifft)", 5)
     ecken = s.js(ECKEN + "(24)")
     assert all(e["griff"] == [16, 16] and e["flaeche"] == "24px" and e["trifft"] and e["daneben"] for e in ecken.values()), ecken

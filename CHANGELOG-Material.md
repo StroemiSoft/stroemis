@@ -15510,3 +15510,55 @@ Neu `tests/test_plan_p6_tabellen.py`, `test_plan_p6_pruefung.py`, `test_plan_p6_
 `test_plan_p5c_material.py`, `test_plan_p5c_navi.py`, `test_plan_p5c_riegen.py`, `test_plan_p5d_navi.py`,
 `test_plan_p5d_wiki.py`, `test_pruefungen_matrix.py`, `test_start_browser.py`, `test_wiki_baum_kompakt.py`,
 `test_wiki_lesemodus.py`, `test_wiki_suchzeile.py`, `test_wiki_trefferseite.py`.
+
+## Nachtrag zu Phase 6 (07.12.2026): ein Auswahlstil für Umschalter, Artikelkopf der Strömipedia am Telefon
+
+Die beiden Befunde, die Phase 6 zunächst ausgelassen hatte, auf Wunsch des Nutzers vom 07.12.2026 („baue“): F16 und F24
+der Critique vom 07.12.2026. Nur Oberfläche; kein Schema, keine Schnittstelle.
+
+### Ein Auswahlstil für Umschalter (F16)
+
+- **„Gewählt“ sieht überall gleich aus (F16):** Filter der Ankerplätze, Ansicht der Bewertung in den Riegenkarten,
+  Filter-Umschalter der Materialablage (Prüfungen, Prüfdurchgang, Meldungen, Anträge, Import, Nacharbeit), Antworten
+  und Ergebnis der Prüfung, „n. z.“ am Unterschriftsfeld, „Bearbeiten / Lesen“ und der Kommentarfilter der Strömipedia
+  zeigen den gewählten Knopf auf weißer Fläche mit kräftigem Rand in Anthrazit, „✓“ davor und fetter Schrift – eine
+  gemeinsame Regel in `app.css`, gebunden an `aria-pressed`/`aria-checked`/`aria-selected`. Vorher war „Alle“ der
+  Ankerplätze anthrazit gefüllt, die gewählte Art pastell getönt, „Matrix“ und die Filter der Materialablage rot
+  getönt, Ergebnisse grün bzw. rot getönt, „n. z.“ anthrazit gefüllt. Wo die Wahl einen Status trägt (Antwort,
+  Ergebnis), trägt der Rand dessen Farbe; „instand setzen“ hat den Rand in Anthrazit mit gelbem Band innen (Gelb allein
+  1,2 : 1 auf Weiß). Die Ergebnisknöpfe der Riegenkarten („✓ bestanden / ✗ nicht bestanden“, „✗ mangelhaft“) bekommen
+  kein zweites Häkchen. Seitenreiter bleiben Linien.
+- **Pfad am Tablet quer:** Das „✓“ machte „Lesen“ im Seitenkopf der Strömipedia 16 px breiter – am Tablet quer blieb
+  vom Pfad nur die erste Ebene. Der Umschalter hat am Finger dafür 5 statt 8 px Polster; der Pfad zeigt wieder erste
+  Ebene, „…“ und die Seite.
+- **Ankerplätze:** Die Farbe der Art steht als Punkt vor dem Namen des Filters (wie der Ring um die Bilder auf der
+  Karte), nicht mehr als Füllung des gewählten Filters.
+- **Nicht gewählt:** Filter-Umschalter und die Knöpfe der Prüfung sind grau umrandet wie ein Standardknopf (vorher
+  hellgrauer Rand mit 1,4 : 1).
+- **Tastatur:** Auf einem gewählten Knopf kommen Fokusring und gelber Hof zum Rand der Auswahl dazu (der Hof fehlte
+  dort). Der Kommentarfilter „Offen / Erledigt“ sagt Vorlesehilfen jetzt, was gewählt ist.
+
+### Strömipedia: Artikelkopf am Telefon (F24)
+
+- **Eine Leiste vor dem Titel (F24):** Am Telefon standen mit Stufe zwei Leisten vor dem Titel – die Suchzeile und die
+  Artikel-Leiste „Bearbeiten / Lesen / Kommentieren / ⋯“, zusammen sieben Bedienelemente, der Titel begann bei 206 px.
+  Bis 640 px Fensterbreite – dort trägt die Artikel-Leiste ohnehin keinen Pfad mehr – entfällt sie in der Leseansicht
+  eines Artikels. Ihre Funktionen stehen im Menü „⋯“ rechts in der Suchzeile: „Bearbeiten“, „Kommentieren“, dann die
+  Einträge von „Mehr“ in ihren Gruppen; jede Funktion bleibt zwei Tipps entfernt. Gemessen auf DEMO bei 360 und 390 px:
+  Titel bei 124 statt 206 px, vier statt sieben Bedienelemente davor. Ab 641 px (Tablet hochkant, Telefon quer), im
+  Editor und im Lesemodus bleibt alles, wie es war.
+- **Wer gerade schreibt:** „⋯“ ist dann gelb und nennt den Namen für die Vorlesehilfe; im Menü steht „Bearbeiten“
+  ausgegraut mit der Marke „Anna Muster bearbeitet“, ein Tipp sagt, worauf zu warten ist. Wer nicht bearbeiten darf,
+  liest die Marke über den Einträgen. Der Name im Knopf „Bearbeiten“ (12.11.2026) entfällt mit der Leiste.
+- **Drumherum:** Sprungziele aus „Inhalt“ landen am Telefon direkt unter der Kopfleiste (vorher 72 px tiefer); der
+  Tastaturfokus kehrt nach dem Menü zu „⋯“ zurück; bei wenig Höhe am Finger (bis 780 px) rücken die Striche im Menü
+  auf 2 px zusammen, damit es bei 360 × 780 nicht in sich rollt. Die Übung „Strömipedia“ führt am Telefon über „⋯“ zu
+  „Kommentieren“ und „Bearbeiten“.
+
+### Tests
+
+Neu `tests/test_plan_p6_stil.py` und `tests/test_plan_p6_kopf.py`. An entfernte Einzelregeln und den neuen Weg am Telefon
+angepasst `test_material_uiux_u2.py`, `test_module_uiux_u3.py`, `test_plan_p4_wiki.py`, `test_plan_p5a_wiki.py`,
+`test_plan_p5b_riegen.py`, `test_plan_p5c_navi.py`, `test_plan_p5c_riegen.py`, `test_plan_p5d_navi.py`,
+`test_plan_p5d_wiki.py`, `test_plan_p6_editor.py`, `test_plan_p6_lesen.py`, `test_wiki_kopf_schreiber.py`,
+`test_wiki_suchzeile.py`.

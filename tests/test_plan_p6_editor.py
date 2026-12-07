@@ -69,7 +69,9 @@ def test_statisch():
     assert 'el.setAttribute("aria-describedby", "ed-tastenhinweis")' in wiki
     assert "| `Esc` | den Text verlassen:" in doku
     # B15: Der Fokus folgt dem Umschalter in den Editorkopf.
-    assert 'const vomUmschalter = !!(document.activeElement && content.contains(document.activeElement)' in wiki
+    # (seit F24 auch von „⋯“ in der Suchzeile aus, über das am Telefon „Bearbeiten“ läuft)
+    assert ('const vomUmschalter = !!(document.activeElement && ((content.contains(document.activeElement)\n'
+            '      && document.activeElement.closest(".mode-toggle")) || document.activeElement === zeilenMehr));') in wiki
     assert ('if (vomUmschalter) { const an = content.querySelector(".mode-toggle button.on"); if (an) an.focus({ preventScroll: true }); }'
             in wiki)
     # F11: keine Rückfrage des Browsers mehr im Skript der Strömipedia; eine Stelle fragt, die Aufrufer geben ihren Schritt mit.
@@ -475,10 +477,24 @@ KNOPF = """(() => { const k = document.querySelector('#editor .autorzeile .rundk
            name: k.getAttribute('aria-label'), grob: matchMedia('(pointer: coarse)').matches }; })()"""
 
 
+def bearbeiten(s):
+    """In den Editor: der Knopf „Bearbeiten“ der Artikel-Leiste – am Telefon (bis 640 px) steht sie seit Plan Phase 6
+    (F24) nicht mehr, dort über „⋯“ in der Suchzeile und den Eintrag „Bearbeiten“. Liefert einen Befund oder None."""
+    if s.breite > 640:
+        return s.klick("#pg-edit")
+    befund = s.klick("#wiki-mehr")
+    if befund:
+        return befund
+    if not s.warte("!!document.querySelector('.menue-schwebend [data-a=\"edit\"]')"
+                   " && !!document.activeElement.closest('.menue-schwebend')", 5):
+        return "Das Menü „⋯“ der Suchzeile öffnet nicht"
+    return s.klick(".menue-schwebend [data-a=\"edit\"]")
+
+
 def b11_rundknopf(s, p, grob):
     """„Angaben zur Seite“ in der Autorenzeile des Editors – gemessen, nicht nur die Regel gelesen."""
     oeffnen(s, f"/stroemipedia/{p['zwei']['slug']}")
-    assert s.klick("#pg-edit") is None
+    assert bearbeiten(s) is None
     assert da(s, "document.body.classList.contains('editing') && document.querySelector('#editor .autorzeile .rundknopf')", 20)
     k = s.js(KNOPF)
     assert k["name"] == "Angaben zur Seite" and k["grob"] is grob, k

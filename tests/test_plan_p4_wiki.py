@@ -211,6 +211,7 @@ LAGE = """(() => {
   const r = (sel) => { const e = document.querySelector(sel); if (!e) return null; const b = e.getBoundingClientRect();
     return { top: b.top, bottom: b.bottom, h: b.height, w: b.width, sichtbar: getComputedStyle(e).visibility === 'visible' }; };
   return { y: scrollY, bauch: r('.bauchbinde'), zeile: r('#wiki-suchzeile'), kopf: r('.wiki-head'), knopf: r('#wiki-inhalt-knopf'),
+    titel: r('h1.seitentitel'),
     weg: document.querySelector('.wiki-shell').classList.contains('suchzeile-weg'),
     breit: document.documentElement.scrollWidth > innerWidth };
 })()"""
@@ -236,12 +237,18 @@ def warte_ruhig(s, sek=2.0):
 
 
 def suchzeile_f14(s, p, lesemodus=False):
-    """F14 am Telefon: runter → weg, 3 px hoch → da, Fokus im Feld hält sie, der Text springt nicht, Bewegung reduzieren."""
+    """F14 am Telefon: runter → weg, 3 px hoch → da, Fokus im Feld hält sie, der Text springt nicht, Bewegung reduzieren.
+    Mit Stufe steht am Telefon seit Plan Phase 6 (F24, tests/test_plan_p6_kopf.py) keine Artikel-Leiste mehr – unter der
+    Suchzeile folgt der Titel, beim Runterrollen bleibt nur die Kopfleiste. Im Lesemodus bleibt die Pfadzeile."""
     oeffnen(s, f"/stroemipedia/{p['lang']['slug']}")
     oben = s.js(LAGE)
     assert not oben["weg"] and oben["zeile"]["top"] == oben["bauch"]["bottom"], oben
-    # Die Artikel-Leiste folgt mit 12 px Abstand (im Lesemodus steht der Hinweis dazwischen).
-    assert oben["zeile"]["bottom"] < oben["kopf"]["top"] and (lesemodus or oben["kopf"]["top"] - oben["zeile"]["bottom"] < 13), oben
+    if lesemodus:
+        # Die Pfadzeile folgt unter der Suchzeile (dazwischen steht der Hinweis).
+        assert oben["zeile"]["bottom"] < oben["kopf"]["top"], oben
+    else:
+        # Keine Artikel-Leiste: Der Titel folgt mit 12 px Abstand.
+        assert oben["kopf"]["h"] == 0 and 0 < oben["titel"]["top"] - oben["zeile"]["bottom"] < 13, oben
     vorher = oben["bauch"]["h"] + oben["zeile"]["h"] + oben["kopf"]["h"]
     anker = "document.getElementById('abschnitt-3').getBoundingClientRect().top + scrollY"
     a0 = s.js(anker)
@@ -250,7 +257,7 @@ def suchzeile_f14(s, p, lesemodus=False):
     unten = s.js(LAGE)
     assert unten["weg"] and not unten["zeile"]["sichtbar"], unten
     assert unten["zeile"]["bottom"] <= unten["bauch"]["bottom"] + 0.5, unten
-    assert abs(unten["kopf"]["top"] - unten["bauch"]["bottom"]) < 0.5, unten
+    assert not lesemodus or abs(unten["kopf"]["top"] - unten["bauch"]["bottom"]) < 0.5, unten
     assert abs(s.js(anker) - a0) < 0.5, "der Text ist gesprungen"
     nachher = unten["bauch"]["h"] + unten["kopf"]["h"]
     # Ein kleines Stück hoch: wieder da, Artikel-Leiste direkt darunter.
@@ -258,7 +265,7 @@ def suchzeile_f14(s, p, lesemodus=False):
     warte_ruhig(s)
     hoch = s.js(LAGE)
     assert not hoch["weg"] and hoch["zeile"]["sichtbar"] and abs(hoch["zeile"]["top"] - hoch["bauch"]["bottom"]) < 0.5, hoch
-    assert abs(hoch["kopf"]["top"] - hoch["zeile"]["bottom"]) < 0.5, hoch
+    assert not lesemodus or abs(hoch["kopf"]["top"] - hoch["zeile"]["bottom"]) < 0.5, hoch
     # Am Seitenanfang immer da – auch nach dem Wegrollen.
     rollen(s, 1800)
     rollen(s, 0)
@@ -313,8 +320,10 @@ def inhalt_f13(s, p, lesemodus=False):
     assert da(s, INHALT_ZU)
     assert da(s, "document.activeElement && document.activeElement.id === 'abschnitt-6'", 5)
     warte_ruhig(s, 3)
+    # (kopf: Unterkante der Pfadzeile im Lesemodus; mit Stufe steht am Telefon keine Artikel-Leiste – dort die Kopfleiste)
     lage = s.js("JSON.stringify({h: document.getElementById('abschnitt-6').getBoundingClientRect().top,"
-                " kopf: document.querySelector('.wiki-head').getBoundingClientRect().bottom, hash: location.hash,"
+                " kopf: Math.max(document.querySelector('.wiki-head').getBoundingClientRect().bottom,"
+                " document.querySelector('.bauchbinde').getBoundingClientRect().bottom), hash: location.hash,"
                 " pfad: location.pathname, exp: document.getElementById('wiki-inhalt-knopf').getAttribute('aria-expanded')})")
     lage = json.loads(lage)
     assert lage["kopf"] <= lage["h"] < lage["kopf"] + 120, lage
@@ -348,9 +357,10 @@ def inhalt_f13(s, p, lesemodus=False):
     s.js("history.back(); true")
     assert da(s, INHALT_ZU) and s.js("location.pathname") == adresse
     if not lesemodus:
-        # Das „⋯“-Menü führt kein Inhaltsverzeichnis mehr, solange „Inhalt“ dasteht.
+        # Das „⋯“-Menü führt kein Inhaltsverzeichnis mehr, solange „Inhalt“ dasteht (am Telefon hängt es seit Plan
+        # Phase 6, F24, an „⋯“ in der Suchzeile).
         rollen(s, 0)
-        assert s.klick("#pg-more") is None and da(s, "document.querySelector('.tree-menu button')")
+        assert s.klick("#wiki-mehr") is None and da(s, "document.querySelector('.tree-menu button')")
         assert not s.js("!!document.querySelector('.tree-menu [data-a=\"toc\"]')")
         s.taste()
         # Das Menü gibt seinen Verlaufseintrag mit einem Schritt zurück ab – erst danach die nächste Seite laden.

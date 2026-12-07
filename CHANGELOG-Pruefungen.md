@@ -998,3 +998,11 @@ Teilnehmende“ – die 200 px sind ein Wunsch vom 04.12.2026).
   klebenden Spalte (B13).
 - Test: `tests/test_plan_p6_riegen.py`.
 Siehe CHANGELOG-Material.md, „Maßnahmenplan Phase 6: Befunde der Neubewertung vom 07.12.2026“.
+
+## Nachtrag (07.12.2026): ein Auswahlstil für Umschalter und Ergebnisknöpfe (Maßnahmenplan Phase 6, F16)
+
+- „Matrix / je Leistung / je Teilnehmende“, das Lehrgangsergebnis und die Ergebnisknöpfe im Bewertungsdialog zeigen
+  „gewählt“ wie alle Umschalter der App: weiße Fläche, kräftiger Rand, fette Schrift (vorher rot bzw. grün getönt). Die
+  Ergebnisknöpfe tragen den Rand in der Farbe des Ergebnisses und kein zweites Häkchen neben ihrem ✓ bzw. ✗.
+- Test: `tests/test_plan_p6_stil.py`.
+Siehe CHANGELOG-Material.md, „Nachtrag zu Phase 6 (07.12.2026)“.

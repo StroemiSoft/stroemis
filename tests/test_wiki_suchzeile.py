@@ -71,10 +71,15 @@ def test_aufbau():
 
 
 def test_aufbau_lesemodus_und_oeffentlich():
-    """Lesemodus (wiki_lesemodus.html): dieselbe Zeile, Zeichen für Zeichen wie in wiki.html; „☰ Seiten“ ist weg, das Feld
-    über dem Baum bleibt (ab 1024 px). Die Vorlage der früheren öffentlichen Ansicht (public.html) gibt es nicht mehr."""
+    """Lesemodus (wiki_lesemodus.html): dieselbe Zeile, Zeichen für Zeichen wie in wiki.html – bis auf „⋯“, das Menü der
+    Seite am Telefon (Plan Phase 6, F24), das es nur mit Stufe gibt; „☰ Seiten“ ist weg, das Feld über dem Baum bleibt
+    (ab 1024 px). Die Vorlage der früheren öffentlichen Ansicht (public.html) gibt es nicht mehr."""
     intern = abschnitt(lies("app/templates/wiki.html"), '<div class="wiki-suchzeile" id="wiki-suchzeile" role="search">',
                        "\n    </div>")
+    mehr = ('      <button class="btn secondary small wiki-mehr-knopf" type="button" id="wiki-mehr" aria-haspopup="menu" '
+            'title="Weitere Aktionen" aria-label="Mehr: weitere Aktionen"><span aria-hidden="true">⋯</span></button>\n')
+    assert intern.count(mehr) == 1
+    intern = intern.replace(mehr, "")
     assert not os.path.exists(os.path.join(WURZEL, "app/templates/public.html"))
     for vorlage in ("app/templates/wiki_lesemodus.html",):
         html = lies(vorlage)
