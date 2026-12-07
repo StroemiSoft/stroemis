@@ -179,7 +179,8 @@ def test_c1_c5_anmeldung_und_texte():
                       (ADM, '"Nutzerverwaltung"')):
         assert alt not in lies(pfad), (pfad, alt)
     pub = lies("app/static/js/public.js")
-    assert 'const titel = lesemodus ? "Freigegebene Seiten" : "Öffentliche Strömipedia";' in pub
+    # (Seit Plan Phase 6, C17, ohne die Weiche – die öffentliche Ansicht samt „Öffentliche Strömipedia“ ist ausgebaut.)
+    assert '<h1 class="seitentitel">Freigegebene Seiten</h1>' in pub and "Öffentliche Strömipedia" not in pub
     assert 'placeholder="Titel, Ort oder Nummer"' in lies(RK)
     print("C1/C5 Anmeldung und Texte bestanden.")
 

@@ -23,7 +23,9 @@
   let stopSpy = null;
   /* Warum hier nur ein Teil der Strömipedia steht: auf der Übersicht als Zeile über dem Text (wiki_lesemodus.html), auf
      einem Artikel als „i“ hinter dem Stand – dort nahm die Zeile am Telefon 63 px über jedem Titel (Neubewertung vom
-     07.12.2026, F23). Derselbe Wortlaut an beiden Stellen. */
+     07.12.2026, F23). Derselbe Wortlaut an beiden Stellen. Das „i“ steht in einem eigenen <span>: Als Teil der Zeile
+     (flex) wäre es selbst ein Block, und seine 44 px Tippfläche ragte aus dem 30 px breiten Kasten – so bleibt es im
+     Textfluss wie hinter jeder Überschrift. */
   const HINWEIS = "Du siehst die Seiten der Strömipedia, die für alle Angemeldeten freigegeben sind. Für alle übrigen schaltet dich die Plattform-Verwaltung frei.";
 
   async function get(path) {
@@ -162,7 +164,7 @@
     content.innerHTML = `<div class="wiki-head"><nav class="krumen" aria-label="Pfad"><span class="krume" aria-current="page"><span class="krume-text">${esc(p.title)}</span></span></nav>
       <button class="btn secondary small kopfknopf kopfknopf-wort lese-inhalt-knopf hidden" type="button" aria-controls="wiki-inhalt" aria-expanded="false">Inhalt</button></div>
       <h1 class="seitentitel">${esc(p.title)}</h1>
-      <div class="autorzeile"><span class="autorname">Stand ${S.fmtDate(p.updated_at)}</span>${S.info("freigegebenen Seiten", esc(HINWEIS))}</div>
+      <div class="autorzeile"><span class="autorname">Stand ${S.fmtDate(p.updated_at)}</span><span>${S.info("freigegebenen Seiten", esc(HINWEIS))}</span></div>
       <article class="wiki-content" id="article">${html}</article>`;
     const art = $("#article");
     const first = art.firstElementChild;

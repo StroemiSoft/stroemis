@@ -65,7 +65,8 @@ def test_statisch():
     assert "  function wann(iso) {" in common and "plural, wann, rollen," in common
     assert "const wann = S.wann;" in start_js and "function wann(" not in start_js
     assert '<span class="start-meta">${S.wann(meta(r))}</span>' in wiki and 'class="side-title">Zuletzt' not in wiki
-    assert "Stand ${datum(p.updated_at)}" in pub and "toLocaleDateString(\"de-DE\")}" not in pub
+    # (Seit Plan Phase 6, C17, ohne den Umweg über datum() – der galt public.html ohne common.js.)
+    assert "Stand ${S.fmtDate(p.updated_at)}" in pub and "toLocaleDateString" not in pub
     # F39: der Titel im Pfad des Lesemodus endet mit „…“.
     assert '<span class="krume" aria-current="page"><span class="krume-text">${esc(p.title)}</span></span>' in pub
     # F50: linksbündig.

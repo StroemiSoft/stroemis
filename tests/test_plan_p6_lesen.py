@@ -92,7 +92,7 @@ def test_statisch():
     assert '<div class="wiki-shell lesemodus{% if not slug %} uebersicht{% endif %}" data-slug="{{ slug }}"' in lese
     assert f'<p class="lesemodus-hinweis" role="note">{HINWEIS}</p>' in lese and f'const HINWEIS = "{HINWEIS}";' in pub
     assert ('<div class="autorzeile"><span class="autorname">Stand ${S.fmtDate(p.updated_at)}</span>'
-            '${S.info("freigegebenen Seiten", esc(HINWEIS))}</div>') in pub
+            '<span>${S.info("freigegebenen Seiten", esc(HINWEIS))}</span></div>') in pub
     # C16: Namen hier, Farbwerte nur im Stylesheet – je Name ein Token.
     assert ('const CALLOUT_FARBEN = Object.fromEntries(["rosa", "pfirsich", "sonne", "mint", "himmel", "flieder", "sand", "stein"]\n'
             '    .map((name) => [name, `var(--co-${name}-fl)`]));') in md
