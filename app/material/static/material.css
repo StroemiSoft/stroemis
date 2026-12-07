@@ -273,6 +273,10 @@ table.list.mat-artikel th.mat-wahlspalte, table.list.mat-artikel td.mat-wahlspal
 /* „Art.-Nr. …“ und „Seriennummer …“ im Fließtext als ein Stück (MatProdukt.nummer in material.js): rutscht ganz in die
    nächste Zeile statt am Bindestrich zu brechen; nur breiter als eine Zeile bricht es darin um – nichts rollt waagerecht. */
 .mat-ganz { display: inline-block; max-width: 100%; }
+/* Stück mit Trennpunkt davor (material.js, TP und trennpunkte; Phase 6, F19 und B13): Steht es nach einem Umbruch vorn in
+   der Zeile, ist der Punkt unsichtbar und das Stück rückt um ihn nach links – „Art.-Nr. K4053ZP“ statt „· Art.-Nr. …“. */
+.mat-tp-vorn { position: relative; left: -.6em; }
+.mat-tp-vorn > .mat-tp-punkt { visibility: hidden; }
 /* Die Beschreibung hinter dem Namen (MatProdukt.zusatzHtml in material.js, class="muted mat-zusatz"): grau wie die
    Artikelnummer in der Katalogliste und nie fett – auch in einer Überschrift oder einer halbfetten Zeile wie im
    Steckbrief; sie steht außerhalb von Link und <strong> (Wunsch vom 18.10.2026: „Entferne den | …“). */
@@ -733,6 +737,30 @@ tr.mat-entwurf a:not(.btn) { color: var(--rot-auf-flaeche); }
 /* Ohne Suche leer und ohne Höhe (Plan Phase 5c, F2): Die Zeile erscheint erst mit dem Tippen – eine Verschiebung nach
    einer Eingabe zählt nicht als Layoutsprung. */
 .mat-dg-treffer:empty { min-height: 0; margin: 0 0 10px; }
+/* Prüfdurchgang am Telefon (Phase 6, F5): Der erste Artikel begann bei 360 × 780 px erst bei y = 684 px. Im schmalen
+   Inhalt stehen Ordner, „eröffnet …“ und der Fortschritt deshalb zugeklappt in der Zeile „Angaben zum Durchgang“
+   (details.mat-pr-angaben, unten), die Filter in EINER Zeile, die seitlich rollt (Wischzeile wie die Reiter: der gewählte
+   im Bild, der ausgeblendete Rand zeigt, dass noch einer kommt – material.js, filterRollen; das Polster hält Platz für
+   den Fokusring); die Abstände dazwischen sind enger. Bei 360 × 780 px steht damit die erste Karte ganz im ersten Bild. */
+.mat-dg-angaben > p { margin-top: 0; }
+@container mat-seite (max-width: 600px) {
+  .mat-dg-angaben[open] > p { margin-bottom: 0; }
+  .mat-dg-angaben > summary { flex-wrap: nowrap; }
+  .mat-dg-angaben .mat-pr-angaben-kurz { white-space: nowrap; }
+  .mat-pr-angaben.mat-dg-angaben { margin-bottom: 8px; }
+  .mat-dg-suche { margin-top: 8px; }
+  .mat-dg-treffer:empty { margin-bottom: 6px; }
+  .c-tabs.mat-dg-filter { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain;
+    padding: 4px; margin: -4px -4px 2px; }
+  #dg-liste > .mat-kartenkopf { margin-top: 0; }
+  .c-tabs.mat-dg-filter::-webkit-scrollbar { display: none; }
+  .c-tabs.mat-dg-filter.rollt-rechts { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
+  .c-tabs.mat-dg-filter.rollt-links { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
+  .c-tabs.mat-dg-filter.rollt-links.rollt-rechts {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+}
+@container mat-seite (max-width: 340px) { .mat-dg-angaben-lang { display: none; } }
 /* Artikel aufnehmen (Wunsch vom 29.11.2026): Hinweis über der Suche, Knopf rechts daneben, am Telefon darunter. */
 .mat-dg-aufnehmen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .mat-dg-aufnehmen > span { flex: 1 1 18em; min-width: 0; }

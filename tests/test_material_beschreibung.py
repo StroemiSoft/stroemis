@@ -486,7 +486,9 @@ def test_oberflaeche_statisch():
     # Teil-Karte eines Sets und im Kopf der Seite „Set prüfen“ (beide seit dem Rückbau, Schritt 26, weg).
     # Plan Phase 5d, F40: die Nummer selbst ohne Umbruch am Bindestrich (nrHtml) – im Kopf von Prüfung und Einstieg und in
     # „Meine PSA“.
-    assert js.count("${artNrHtml(") == 4 and js.count('${nummerHtml("Seriennummer", a.serial_no, nrHtml(a.serial_no))}') == 2
+    # Phase 6 (F19/B13): Im Kopf von Prüfung und Einstieg trägt die Seriennummer ihren Trennpunkt selbst (vierter Parameter
+    # „punkt“) – er verschwindet, wenn das Stück nach einem Umbruch vorn in der Zeile steht (tests/test_plan_p6_pruefung.py).
+    assert js.count("${artNrHtml(") == 4 and js.count('${nummerHtml("Seriennummer", a.serial_no, nrHtml(a.serial_no), true)}') == 2
     assert js.count('${nummerHtml("Seriennummer", k.serial_no, nrHtml(k.serial_no))}') == 1
     assert "window.MatProdukt.artNr(a.article_no, markiert(a.article_no, q))" in suche
     assert "window.MatProdukt.artNr(t.artikelnummer)" in glob
