@@ -957,3 +957,13 @@ Siehe CHANGELOG-Material.md, „Telefon-Dichte und Riegenkarten-Sprache: Maßnah
 - Bilder und Videos im Bewertungsdialog ohne ✕ auf der Kachel; gelöscht wird im Leuchtkasten („Löschen“, Rückfrage).
 - Test: `tests/test_plan_p5d_navi.py`.
 Siehe CHANGELOG-Material.md, „Klartext, Begriffe und Kleinigkeiten: Maßnahmenplan Phase 5d“.
+
+## Nachtrag (07.12.2026): Matrix am Telefon ohne Bildlauf der Seite (Neubewertung nach Phase 5, C2/B3)
+
+- Rückschritt aus Phase 5d behoben: In der Bewertung „Matrix“ wurde die Seite am Telefon breiter als das Fenster
+  (589 statt 390 px), sobald eine „Nachprüfung“ in einer Spalte rechts außerhalb des Rollrahmens stand – die versteckte
+  Langform („Nachprüfung“ für Vorlesehilfen) hing am Dokument statt an der Zelle. In WebKit (iPhone) rollte dadurch die
+  ganze Seite samt Kopfleiste seitwärts. Die Zelle ist jetzt der Bezugskasten (`pruefungen.css`,
+  `.bew-matrix .zelle { position: relative; }`); der Rollrahmen schneidet wieder ab.
+- Test: `tests/test_plan_p5d_navi.py` (390 und 360 px, Nachprüfung in der letzten Spalte: Seite so breit wie das
+  Fenster, Langform bleibt im Text).

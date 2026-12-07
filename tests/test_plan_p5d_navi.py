@@ -414,6 +414,30 @@ def riegen(u):
             fehlerfrei(s, f"Riegenkarten {breite}")
         finally:
             s.schliessen()
+    # Am Telefon bleibt die Seite so breit wie das Fenster (Neubewertung 07.12.2026, C2/B3): Die versteckten Langformen
+    # liegen absolut – ohne Bezugskasten in der Zelle ragten sie aus dem Rollrahmen, die Seite wurde 589 px breit und
+    # rollte in WebKit seitwärts. Dazu braucht es eine Nachprüfung in einer Spalte rechts außerhalb des Rahmens.
+    c = u._anmelden("uebung-redakteur@example.invalid", "passwort1")
+    for k, erg in enumerate(("mangelhaft", "bestanden")):
+        assert c.post(f"/api/pruefungen/teilnehmer/{tids[2]}/leistungen/{lls[4]}/versuche",
+                      json={"ergebnis": erg, "kommentar": "Platzhalter", "nachpruefung": k > 0}).status_code == 201
+    for breite in (390, 360):
+        s = u.seite("redakteur", breite, 800, True)
+        try:
+            s.oeffnen(f"/riegenkarten/{lid}#bewertung", warten=0.5)
+            angebot_weg(s)
+            assert da(s, "document.querySelector('[data-act=bew-ansicht][data-a=matrix]')", 15)
+            s.js("document.querySelector('[data-act=bew-ansicht][data-a=matrix]').click(); true")
+            assert da(s, "document.querySelectorAll('.bew-matrix .badge.np .wort-lang').length === 2", 10)
+            breit = s.js("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+            assert breit[0] <= breit[1], (breite, breit)
+            # … und die Langform bleibt im Text (vorgelesen), nur unsichtbar.
+            lang = s.js("(() => { const w = document.querySelector('.bew-matrix .badge.np .wort-lang');"
+                        " const r = w.getBoundingClientRect(); return [w.textContent, getComputedStyle(w).display, Math.round(r.width)]; })()")
+            assert lang[0] == "Nachprüfung" and lang[1] != "none" and lang[2] <= 1, lang
+            fehlerfrei(s, f"Matrix {breite}")
+        finally:
+            s.schliessen()
     # Teilnehmende: Plakette bei den Plaketten unter dem Namen, nicht im Namen
     s = u.seite("redakteur", 1280, 900, False)
     try:
