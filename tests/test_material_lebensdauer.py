@@ -477,7 +477,8 @@ def test_migration():
         with app.app_context():
             from app import db
             from app.material import models
-            assert db.query("SELECT wert FROM mat_meta WHERE schluessel = 'schema_version'", one=True)["wert"] == "41"
+            assert db.query("SELECT wert FROM mat_meta WHERE schluessel = 'schema_version'", one=True)["wert"] \
+                == str(models.SCHEMA_VERSION)                                   # seit Schritt 42 nicht mehr das Ende
             assert [(r["code"], r["lifetime_years"], r["active"]) for r in db.query(
                 "SELECT * FROM mat_usage_class ORDER BY position")] == [
                 ("ohne", 10, 1), ("1-2", 8, 1), ("3-5", 7, 1), ("bis10", 6, 1), ("unbekannt", 6, 1)]

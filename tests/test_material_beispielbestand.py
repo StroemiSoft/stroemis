@@ -717,7 +717,7 @@ def test_formulare():
                 if mit_datei:
                     f = neu[kid["Seilrollen"]]
                     v = roh["Seilrollen"]
-                    assert f["title"] == f"DEMO – Prüfformular nach Petzl-Prüfbericht ({v['bezugsprodukt']}) – Seilrollen"
+                    assert f["title"] == f"DEMO – Prüfformular nach Petzl-Prüfbericht für {v['bezugsprodukt']} – Seilrollen"
                     punkte = katalog.punkte(f["id"])
                     # „kritisch“ der Petzl-Vorlage geht nicht mit (die Spalte gibt es seit Schritt 37 nicht mehr).
                     assert [(p["label"], p["group_name"], p["editor"], bool(p["mandatory"]), p["expected_value"])
@@ -733,7 +733,7 @@ def test_formulare():
                 daten, _, bericht = katalog_export.sammeln(mit_dateien=False)
                 assert sorted(x["titel"] for x in daten["formulare"]) == sorted(
                     ["Karabiner (Test)", "DEMO-Prüfformular (Platzhalter) – Testbaum"]
-                    + ([f"DEMO – Prüfformular nach Petzl-Prüfbericht ({roh['Seilrollen']['bezugsprodukt']}) – Seilrollen"]
+                    + ([f"DEMO – Prüfformular nach Petzl-Prüfbericht für {roh['Seilrollen']['bezugsprodukt']} – Seilrollen"]
                        if mit_datei else [])), daten["formulare"]
                 assert bericht["ohne_aktive"] == 1
                 assert {x["titel"]: x["demo"] for x in bericht["formular_liste"]}["Karabiner (Test)"] is False
