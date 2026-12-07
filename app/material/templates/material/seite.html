@@ -27,16 +27,19 @@
   <div class="mat-side-kopf">{% if leiste_katalog %}<a href="/materialablage/katalog">Kategorien</a>{% else %}<a href="/materialablage/bestand">Ordner</a>{% endif %}
     <button class="lnk mat-side-zu" type="button" id="mat-side-zu" aria-label="{{ 'Kategorien schließen' if leiste_katalog else 'Ordnerleiste schließen' }}">✕</button></div>
   <div id="mat-baumnav"><p class="help">Wird geladen …</p></div>
-  {# Filtermenü unter dem Baum (Wunsch vom 25.10.2026): nur die Artikelliste eines Ordners füllt und zeigt es. #}
+  {# Filtermenü unter dem Baum (Wunsch vom 25.10.2026): nur die Artikelliste eines Ordners füllt und zeigt es. Sein Titel
+     und die Titel der Gruppen sind keine Überschriften (Plan Phase 5d, F46): Die Leiste steht im Quelltext vor der Seite –
+     die Überschriftennavigation begann sonst mit „Filter“ statt mit dem Ordnernamen. Den Bereich benennt der Titel. #}
   <section class="mat-side-filter" id="mat-side-filter" aria-labelledby="mat-filter-titel" hidden>
-    <div class="mat-side-kopf"><h2 id="mat-filter-titel" tabindex="-1">Filter</h2></div>
+    <div class="mat-side-kopf"><p class="mat-side-titel" id="mat-filter-titel" tabindex="-1">Filter</p></div>
     <div id="mat-filter-inhalt"></div>
   </section>
 </aside>{% endif %}
 <main class="page breit mat" id="mat" data-ansicht="{{ ansicht }}" data-daten="{{ daten }}" data-darf="{{ darf }}" data-anleitung="{{ anleitung or '{}' }}">
   {# Passt die Zeile nicht (Telefon, Fold, Tablet hochkant), ordnet material.js sie um (navAnordnen): Die Reiter rollen
      seitlich in einer Zeile. „☰“ und die Nummernsuche stehen dann in der Suchzeile darunter (#mat-suchzeile) – auf allen
-     Seiten außer dem Katalog (eigene Suchzeile) und der Prüfung selbst (dort am Telefon ohne Suche, mit Lupe). #}
+     Seiten außer dem Katalog (eigene Suchzeile); in der Prüfung selbst steht dort nur „☰“ (die Suche bleibt hinter der
+     Lupe, am Telefon ohne Suche). #}
   {% set katalog_gruppe = ("katalog", "produkt", "formular", "formulare", "meldungen") %}
   {% if not nur_psa %}<nav class="mat-nav" aria-label="Materialablage">
     <button class="btn secondary small mat-side-auf" type="button" id="mat-side-auf" aria-controls="mat-side"
@@ -57,7 +60,7 @@
             focusable="false"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path
             d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
     <form class="mat-suche" id="mat-suche" action="/materialablage/suche" method="get" role="search">
-      <input type="search" name="q" placeholder="Inventar-, Serien-, Herstellernr." title="Inventar-, Serien- oder Herstellernummer – auch Teile davon" aria-label="Artikel suchen: Inventar-, Serien- oder Herstellernummer"
+      <input type="search" name="q" placeholder="Inventar-, Serien-, Herstellernr." data-kurz="Inventar-, Seriennr. …" title="Inventar-, Serien- oder Herstellernummer – auch Teile davon" aria-label="Artikel suchen: Inventar-, Serien- oder Herstellernummer"
              autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="search">
       <button class="btn secondary small" type="submit">Suchen</button>
     </form>{% endif %}
@@ -65,8 +68,11 @@
   {# Wie der Katalog (Wunsch vom 28.10.2026, zuerst Übersicht und Prüfungen, dann „beim Bestand das gleiche“ – damit
      alle Seiten mit Nummernsuche außer der Prüfung selbst): Solange die Leiste eine Schublade ist, stehen „☰“ und die
      Nummernsuche als Artikelsuche hier in einer Zeile, die unter der Kopfleiste klebt – dieselben Elemente aus der
-     Navigation, kein zweites Formular (material.js, leisteKnopfSetzen). Breiter bleibt die Zeile leer und verborgen. #}
-  {% if ansicht not in katalog_gruppe and ansicht != "pruefung" %}<div class="mat-suchzeile mat-suchzeile-oben" id="mat-suchzeile" hidden></div>{% endif %}{% endif %}
+     Navigation, kein zweites Formular (material.js, leisteKnopfSetzen). Breiter bleibt die Zeile leer und verborgen.
+     Seiten ohne Suche, aber mit Leiste (Produkt, Prüfformular, Produktmeldungen, Prüfung) haben dieselbe Zeile mit „☰“
+     allein, damit es überall an derselben Stelle steht (Plan Phase 5d, F21 – vorher stand es dort allein in einer Zeile
+     über den Reitern). Katalog und Prüfformulare haben ihre eigene Suchzeile. #}
+  {% if ansicht not in ("katalog", "formulare") %}<div class="mat-suchzeile mat-suchzeile-oben" id="mat-suchzeile" hidden></div>{% endif %}{% endif %}
   {# Ausgesondert, gesperrt, Lebensdauer erreicht: steht nach einem QR-Scan schon im HTML; material.js ersetzt den
      Inhalt beim Zeichnen durch die Ansicht mit ihrem eigenen Banner. #}
   {# „Wird geladen …“ hält eine Fensterhöhe frei (mat-laedt, Plan Phase 5b, B3): Der Seitenfuß stand sonst im ersten Bild
@@ -77,16 +83,21 @@
 <dialog id="dlg"><div class="dlg-body" id="dlg-body"></div></dialog>
 {# Willkommen in der Materialablage (Wunsch vom 28.10.2026): beim allerersten Besuch der Übersicht, je Konto einmal und nur,
    wer die Anleitung in der Strömipedia lesen darf (anleitung.willkommen_einmal). Mittig und modal wie der Hinweis
-   „Entwicklungsserver“; steht der noch offen, öffnet material.js das Willkommen erst nach ihm. #}
+   „Entwicklungsserver“; steht der noch offen, öffnet material.js das Willkommen erst nach ihm.
+   Plan Phase 5d, F58: EIN Willkommen mit „Übung starten · Anleitung lesen · Später“ – wird die Übung angeboten
+   (einfuehrung.js, angebotUebernehmen), füllt material.js Satz und Knopf der Übung und die Karte entfällt; vorher kamen
+   nacheinander Willkommen, Übungskarte und Toast. Ohne Angebot bleiben Anleitung und „Später“. #}
 {% if willkommen %}
 <dialog id="mat-willkommen" class="mat-willkommen" aria-labelledby="mat-willkommen-titel"><div class="dlg-body">
   <h2 id="mat-willkommen-titel">Willkommen in der Materialablage</h2>
   <p>Hier stehen PSA und Material der Strömungsrettung – und für jeden Artikel, wann er von wem mit welchem Ergebnis
     geprüft wurde und wann er wieder fällig ist.</p>
-  <p>Wie Rechte, Bestand, Prüfungen und Nachweise zusammenhängen, erklärt die Anleitung in der Strömipedia. Den Weg
-    dorthin findest du jederzeit im „i“ an der Überschrift der Übersicht.</p>
+  <p id="mat-willkommen-uebung" hidden></p>
+  <p>Wie Rechte, Bestand, Prüfungen und Nachweise zusammenhängen, erklärt die Anleitung in der Strömipedia.</p>
+  <p id="mat-willkommen-wieder">Den Weg dorthin findest du jederzeit im „i“ an der Überschrift der Übersicht.</p>
   <div class="dlg-actions"><button class="btn secondary" type="button" id="mat-willkommen-spaeter">Später</button>
-    <a class="btn" id="mat-willkommen-los" href="{{ willkommen }}" target="_blank" rel="noopener">Zur Anleitung</a></div>
+    <a class="btn" id="mat-willkommen-los" href="{{ willkommen }}" target="_blank" rel="noopener">Anleitung lesen</a>
+    <button class="btn" type="button" id="mat-willkommen-uebung-los" hidden>Übung starten</button></div>
 </div></dialog>
 {% endif %}
 {% endblock %}

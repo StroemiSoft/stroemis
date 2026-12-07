@@ -485,7 +485,8 @@ def test_oberflaeche_statisch():
     # Seit Phase 3 · L1 auch in der Karte „Meine PSA“ (artNrHtml, Seriennummer der Karte k); seit P4-L2 O1 auch in der
     # Teil-Karte eines Sets und im Kopf der Seite „Set prüfen“ (beide seit dem Rückbau, Schritt 26, weg).
     assert js.count("${artNrHtml(") == 4 and js.count('${nummerHtml("Seriennummer", a.serial_no)}') == 2
-    assert js.count('${nummerHtml("Seriennummer", k.serial_no)}') == 1
+    # Plan Phase 5d, F40: in „Meine PSA“ die Nummer selbst ohne Umbruch am Bindestrich (nrHtml).
+    assert js.count('${nummerHtml("Seriennummer", k.serial_no, nrHtml(k.serial_no))}') == 1
     assert "window.MatProdukt.artNr(a.article_no, markiert(a.article_no, q))" in suche
     assert "window.MatProdukt.artNr(t.artikelnummer)" in glob
     assert ".mat-ganz { display: inline-block; max-width: 100%; }" in css

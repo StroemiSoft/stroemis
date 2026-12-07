@@ -50,7 +50,8 @@ def test_statisch():
                                    "<h2>Als Nächstes zu prüfen</h2>", "<h2>Fälligkeiten je Ordner")]
     assert folge == sorted(folge), folge
     assert '" null"' not in ue and "mat-kachel.null" not in css and 'data-n="${mitZahl.length + 1}"' in ue
-    assert "${nullen.length && d.bestand ? `<p class=\"mat-nullzeile\">0 Artikel: ${nullen.map(([, titel]) => esc(titel)).join(\" · \")}</p>`" in ue
+    # Plan Phase 5d, F56: die Nullen als Satz („Nichts überfällig, neu, bald fällig oder gesperrt.“).
+    assert "${nullen.length && d.bestand ? `<p class=\"mat-nullzeile\">${esc(nullSatz(nullen.map(([s]) => s)))}</p>`" in ue
     assert ".mat-nullzeile { margin: 8px 0 0; font-size: var(--fs-klein); color: var(--grau); }" in css
     assert ".mat-nebeneinander { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);" in css
     # F6: Zusatzköpfe nur als Text; „Sortieren nach“ auch in der engen Tabelle.
@@ -58,9 +59,10 @@ def test_statisch():
     assert not re.search(r"kopfZusatz\([^)]*, s,", js)
     eng = css[css.index("@container mat-seite (min-width: 601px) and (max-width: 820px) {"):]
     eng = eng[:eng.index("\n}\n")]
-    assert ".mat-kartenkopf:has(.mat-sortwahl) { display: flex; margin: 6px 0 4px; }" in eng
+    # Plan Phase 5d, F35: nur, solange die Auswahl etwas bietet, das kein Spaltenkopf sortiert.
+    assert ".mat-kartenkopf:has(.mat-sortwahl:not([hidden])) { display: flex; margin: 6px 0 4px; }" in eng
     assert ".mat-kartenkopf .mat-alle-feld { display: none; }" in eng
-    assert ".mat-kartenkopf:has(.mat-sortwahl):has(+ table.mat-mit-kategorie) { display: flex;" in css
+    assert ".mat-kartenkopf:has(.mat-sortwahl:not([hidden])):has(+ table.mat-mit-kategorie) { display: flex;" in css
     # F7: Knopf im Leerzustand nur mit Recht, Anlegen-Markup, grau umrandet.
     rk = js[js.index("async function rundenKasten(ziel, mitLeer, vorab)"):js.index("const sammelPdf = ")]
     assert 'leer("Gerade läuft kein Prüfdurchgang.") + (DARF.verwalten || DARF.pruefen' in rk
@@ -134,8 +136,8 @@ def uebersicht(u, breite, hoehe, touch):
         else:
             assert lage["kacheln"] == ["3 Artikel im Bestand", "3 neu (Eingangs­prüfung)"] and lage["n"] == "2", (wo, lage)
             assert lage["nullSicht"] and not lage["zeilen"], (wo, lage)
-        assert lage["nullzeile"].startswith("0 Artikel: überfällig · bald fällig (") and lage["nullzeile"].endswith(
-            "· gesperrt · Lebensdauer erreicht · einsatzbereit"), (wo, lage)
+        # Plan Phase 5d, F56: ein Satz statt „0 Artikel: …“.
+        assert lage["nullzeile"] == "Nichts überfällig, bald fällig, gesperrt, am Ende der Lebensdauer oder einsatzbereit.", (wo, lage)
         assert lage["nullLinks"] == 0 and lage["alteNull"] == 0, (wo, lage)
         assert lage["seitlich"] <= 0, (wo, lage)
         s.sammeln()

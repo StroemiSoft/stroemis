@@ -33,7 +33,8 @@ ZEILE = '<div class="mat-suchzeile mat-suchzeile-oben" id="mat-suchzeile" hidden
 
 def _seiten(k, ids, gid, artikel, pruefung, durchgang):
     """(Pfad, mit Suchzeile oben?, mit Nummernsuche in der Navigation?) – Katalogseiten ohne Nummernsuche (26.10.2026);
-    die Zeile überall sonst außer in der Prüfung selbst (28.10.2026)."""
+    die Zeile überall sonst außer in der Prüfung selbst (28.10.2026) – seit Plan Phase 5d (F21) dort und auf den
+    Katalogseiten ohne eigene Suche auch, mit „☰“ allein."""
     return [("/materialablage", True, True), ("/materialablage/pruefungen", True, True),
             ("/materialablage/pruefungen?status=ueberfaellig", True, True),
             ("/materialablage/bestand", True, True), (f"/materialablage/ordner/{gid}", True, True),
@@ -42,15 +43,17 @@ def _seiten(k, ids, gid, artikel, pruefung, durchgang):
             (f"/materialablage/ordner/{gid}/import", True, True), (f"/materialablage/durchgang/{durchgang}", True, True),
             (f"/materialablage/artikel/{artikel}/pruefung/neu", True, True),
             ("/materialablage/durchgaenge", True, True), ("/materialablage/bestand/antraege", True, True),
-            (f"/materialablage/pruefung/{pruefung}", False, True),
-            ("/materialablage/katalog", False, False), (f"/materialablage/katalog/produkt/{ids['gurt']}", False, False),
-            ("/materialablage/katalog/meldungen", False, False)]
+            # Plan Phase 5d, F21: Prüfung, Produkt und Produktmeldungen haben die Zeile auch (dort mit „☰“ allein).
+            (f"/materialablage/pruefung/{pruefung}", True, True),
+            ("/materialablage/katalog", False, False), (f"/materialablage/katalog/produkt/{ids['gurt']}", True, False),
+            ("/materialablage/katalog/meldungen", True, False)]
 
 
 def test_markup_je_ansicht():
     """Alle Seiten mit Nummernsuche außer der Prüfung liefern die leere, verborgene Zeile zwischen Modulnavigation und
     Inhalt aus; das Formular steht genau einmal im Dokument – in der Navigation, mit Lupe, Reitern und „☰“ wie bisher
-    (material.js hängt um). Prüfung und Katalog haben keine Zeile, der Katalog weiterhin weder Nummernsuche noch Lupe."""
+    (material.js hängt um). Katalog und Prüfformulare haben keine Zeile (eigene Suchzeile), der Katalog weiterhin weder
+    Nummernsuche noch Lupe."""
     with tempfile.TemporaryDirectory() as tmp:
         app, k = umgebung(tmp)
         ids = katalog_grund(k["adm"])
@@ -85,7 +88,8 @@ def test_markup_je_ansicht():
                     # Zwischen Navigation und Inhalt – oben im Inhalt, unter den Reitern.
                     assert html.index("</nav>") < html.index(ZEILE) < html.index('<div id="mat-inhalt">'), (konto, pfad)
                     # Ein Wortlaut in Zeile und Navigation (Gerätetest T2, 01.11.2026) – vorher „Nummer suchen“ breit.
-                    assert 'placeholder="Inventar-, Serien-, Herstellernr."' in mnav, (konto, pfad)
+                    # (Seit Plan Phase 5d, F21, hat die Zeile auf Katalogseiten ohne Suche nur „☰“.)
+                    assert ('placeholder="Inventar-, Serien-, Herstellernr."' in mnav) is mit_suche, (konto, pfad)
         # Jede Seite ist mindestens einmal wirklich gezeichnet worden (die Prüfung als Prüfer, der sie begonnen hat).
         assert len(gesehen) == len(_seiten(k, ids, gid, a["id"], pruefung, durchgang)), gesehen
     print("Markup je Ansicht bestanden.")
@@ -102,7 +106,11 @@ def test_skript_haengt_um():
             '    const zeile = !schmal ? null : eigene || sucheZeileOben;') in JS
     assert 'const sucheZeileOben = $("#mat-suchzeile");' in JS
     assert "if (leiste) umhaengen(leisteAuf, zeile || matNav, true);" in JS
-    assert "umhaengen(sucheForm, zeile || matNav, false);" in JS and "sucheZeileOben.hidden = !zeile;" in JS
+    # Plan Phase 5d, F21: In der Prüfung bleibt das Formular in der Navigation; ohne Feld und ohne Leiste bleibt die Zeile
+    # verborgen, ohne Feld klebt sie nicht (.ohne-feld).
+    assert 'if (ANSICHT !== "pruefung") umhaengen(sucheForm, zeile || matNav, false);' in JS
+    assert "sucheZeileOben.hidden = !zeile || (!mitFeld && !leisteDa());" in JS
+    assert 'sucheZeileOben.classList.toggle("ohne-feld", !mitFeld);' in JS
     # Kein zweites Formular, kein zweites Feld: Das Skript baut keine Nummernsuche nach.
     assert 'class="mat-suche"' not in JS and 'name="q"' not in JS
     # Gerätetest T2 (01.11.2026): kein Umbeschriften mehr – Platzhalter, Name und title stehen in seite.html.
@@ -128,8 +136,10 @@ def test_stil():
                   ".mat-suchzeile-oben[hidden] { display: none; }",
                   ".mat-suchzeile > .mat-suche { flex: 1 1 auto; align-self: flex-start; max-width: none; min-width: 0; margin: 0 0 10px; }",
                   '.mat-suchzeile > .mat-suche > button[type="submit"] { display: none; }',
-                  "html:has(.mat-suchzeile:not([hidden])) { scroll-padding-top: calc(var(--topbar) + 74px); }",
-                  "  html:has(.mat-suchzeile:not([hidden])) { scroll-padding-top: 68px; }"):
+                  # Plan Phase 5d, F21: die Zeile mit „☰“ allein klebt nicht – kein Abstand für sie
+                  "html:has(.mat-suchzeile:not([hidden], .ohne-feld)) { scroll-padding-top: calc(var(--topbar) + 74px); }",
+                  "  html:has(.mat-suchzeile:not([hidden], .ohne-feld)) { scroll-padding-top: 68px; }",
+                  ".mat-suchzeile.ohne-feld { position: static; }"):
         assert regel in CSS, regel
     assert "html:has(.mat-suchzeile) {" not in CSS
     # Die Zeile klebt wie im Katalog (dieselbe Klasse), quer am oberen Rand.
@@ -143,18 +153,19 @@ def test_stil():
 def test_katalog_unveraendert():
     """Die Katalogzeile entsteht weiter im Inhalt (kat-q), ohne Nummernsuche – seit dem 04.11.2026 ganz oben über der
     Überschrift wie #mat-suchzeile auf den übrigen Seiten (ebenso die Suchzeile der Seite „Prüfformulare“)."""
-    assert 'inhalt.innerHTML = `<div class="mat-suchzeile mat-suchzeile-kopf"><input type="search" id="kat-q" placeholder="${katPlatzhalter()}"' in JS
+    # Plan Phase 5d, Befund 1: der Platzhalter kürzt sich nach der gemessenen Breite (data-kurz), nicht mehr bei 640 px.
+    assert 'inhalt.innerHTML = `<div class="mat-suchzeile mat-suchzeile-kopf"><input type="search" id="kat-q" placeholder="${KAT_SUCHE}" data-kurz="' in JS
     assert JS.index('mat-suchzeile-kopf"><input type="search" id="kat-q"') < JS.index('<div class="page-head"><h1>Katalog${anleitungKopf("katalog")}</h1>')
     assert 'inhalt.innerHTML = `<div class="mat-suchzeile mat-suchzeile-kopf mat-pool-suche"><input type="search" id="pool-q"' in JS
     assert ".mat-suchzeile-kopf { margin: -8px 0 10px; }" in CSS
     assert JS.index('<div id="kat-liste"><p class="help mat-laedt">Wird geladen …</p></div>`;') < JS.index("leisteKnopfSetzen();             //")
     seite = _lesen("app/material/templates/material/seite.html")
     # Nur mit Modulzugang (innerhalb von „if not nur_psa“, wie die Navigation).
-    assert '{% if ansicht not in katalog_gruppe and ansicht != "pruefung" %}' + ZEILE + "{% endif %}{% endif %}" in seite
+    assert '{% if ansicht not in ("katalog", "formulare") %}' + ZEILE + "{% endif %}{% endif %}" in seite
     # (seit dem Formular-Pool, Schritt 38, mit der Seite „Prüfformulare“)
     assert '{% set katalog_gruppe = ("katalog", "produkt", "formular", "formulare", "meldungen") %}' in seite
     assert '{% if ansicht not in katalog_gruppe %}<button class="btn secondary small mat-lupe"' in seite
-    # Die Prüfung bleibt, wie sie ist: am Telefon ohne Suche und ohne Lupe.
+    # Die Prüfung bleibt am Telefon ohne Suche und ohne Lupe (in ihrer Zeile steht nur „☰“, Plan Phase 5d, F21).
     assert '#mat[data-ansicht="pruefung"] .mat-suche { display: none; }' in CSS
     assert '@media (max-width: 640px) { #mat[data-ansicht="pruefung"] .mat-lupe { display: none; } }' in CSS
     print("Katalog und Prüfung unverändert bestanden.")

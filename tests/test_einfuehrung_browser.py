@@ -3,8 +3,10 @@ python tests/test_einfuehrung_browser.py  oder  pytest tests/test_einfuehrung_br
 
 Chromium über tests/einfuehrung_browser.py (Server im Faden, Konten je Rolle; ohne Chromium „übersprungen“ mit rc 0).
 Je 1280×900 (Maus) und 360×740 (Telefon, Touch):
-  1. Das Angebot erscheint erst nach dem Hinweis „Entwicklungsserver“ und dem Willkommen der Materialablage, nicht modal,
-     am Ende der Tab-Reihenfolge, ohne den Fokus zu nehmen; „Nicht jetzt“ → Toast und Merker „abgelehnt“.
+  1. Beim ersten Besuch der Materialablage nach dem Hinweis „Entwicklungsserver“ EIN Willkommen mit „Später · Anleitung
+     lesen · Übung starten“ (Plan Phase 5d, F58): „Später“ → Merker „abgelehnt“, keine Karte, kein Toast. Danach (Willkommen
+     schon gesehen) das Angebot als Karte, nicht modal, am Ende der Tab-Reihenfolge, ohne den Fokus zu nehmen; „Nicht
+     jetzt“ → Toast und Merker „abgelehnt“.
   2. Der Knopf im Profil führt in die Übung.
   3. Die Gerüst-Übung jedes Moduls läuft bis „Geschafft“ (Merker „erledigt“) – ohne Anfrage an /api/ (außer Merker und
      /api/me) und /media/, ohne Seite ohne Übungskennung, ohne Konsolenfehler, ohne waagerechten Bildlauf.
@@ -70,8 +72,30 @@ def _angebot_und_profil(u, breite, hoehe, touch):
         assert s.warte("document.querySelector('#mat-willkommen')?.open", 5), wo
         s.b.warten(0.8)
         assert not s.js("Boolean(document.querySelector('.einfuehrung-angebot'))"), wo
+        # Plan Phase 5d, F58: Das Willkommen nimmt das Angebot auf – drei Knöpfe, „Übung starten“ rot mit dem Fokus.
+        w = s.js("""(() => { const d = document.querySelector('#mat-willkommen');
+          return { knoepfe: [...d.querySelectorAll('.dlg-actions > *')].filter((e) => !e.hidden).map((e) => [e.textContent, e.className]),
+                   satz: d.querySelector('#mat-willkommen-uebung').textContent, satzDa: !d.querySelector('#mat-willkommen-uebung').hidden,
+                   wieder: d.querySelector('#mat-willkommen-wieder').textContent, fokus: document.activeElement.id,
+                   hoehen: [...d.querySelectorAll('.dlg-actions > *')].filter((e) => !e.hidden).map((e) => e.getBoundingClientRect().height) }; })()""")
+        assert w["knoepfe"] == [["Später", "btn secondary"], ["Anleitung lesen", "btn secondary"], ["Übung starten", "btn"]], w
+        assert w["satzDa"] and w["satz"] == ("Probier die wichtigsten Abläufe an Übungsdaten aus. Dein echter Bestand bleibt "
+                                            "unverändert. Etwa 5 Minuten, jederzeit unterbrechbar."), w
+        assert w["wieder"].startswith("Beides findest du jederzeit wieder: die Übung im Profil unter „Einführungen“"), w
+        assert w["fokus"] == "mat-willkommen-uebung-los", w
+        if touch:
+            assert min(w["hoehen"]) >= 44, w
+        # „Später“: abgelehnt wie „Nicht jetzt“ – danach weder Karte noch Toast.
         assert s.klick("#mat-willkommen-spaeter") is None
+        assert warte_merker(u, "mitglied", "material:grund", "abgelehnt"), u.merker("mitglied")
+        s.b.warten(1.5)
+        assert not s.js("Boolean(document.querySelector('.einfuehrung-angebot'))"), wo
+        assert not s.js("(document.getElementById('toast') || {}).textContent"), wo
+        # Wer das Willkommen schon gesehen hat, bekommt das Angebot als Karte (andere Module, spätere Besuche).
+        u.merker_leeren("mitglied")
+        s.oeffnen("/materialablage", warten=0.5)
         assert s.warte("Boolean(document.querySelector('.einfuehrung-angebot'))", 5), wo
+        assert not s.js("Boolean(document.querySelector('#mat-willkommen'))"), wo
         info = s.js("""(() => { const k = document.querySelector('.einfuehrung-angebot');
           const sichtbar = (e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[inert], [hidden]');
           const alle = [...document.querySelectorAll('a[href], button:not([disabled]), input, select, textarea')].filter(sichtbar);

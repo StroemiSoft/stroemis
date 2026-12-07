@@ -89,11 +89,12 @@ def test_materialablage_statisch():
     seite = lies("app/material/templates/material/seite.html")
     # B-1: Brotkrumen nur noch über pfadHtml – keine Glieder mehr mit „ / “ aneinandergehängt.
     # Seit den Resten vor dem finalen Test (2) steht auch das erste Glied in einem .mat-pfad-glied (test_material_reste).
-    assert 'const html = glieder.filter(Boolean).map((g, i) => `<span class="mat-pfad-glied">${i ? "/ " : ""}${g}</span>`);' in js
+    assert 'return liste.map((g, i) => `<span class="mat-pfad-glied">${i ? "/ " : ""}${g}</span>`).join(" ") + zurueck;' in js        # Plan Phase 5d, F38: dazu „← Elternordner“
     for m in re.finditer(r'<div class="mat-pfad">(.*)', js):
         zeile = m.group(1)
         # Formularseite (Brotkrumen der Prüfformulare, 05.11.2026): poolPfad baut sie ebenso über pfadHtml.
-        assert zeile.startswith("${pfadHtml(") or zeile.startswith("${bc}") or zeile.startswith(("${DARF.katalog ? poolPfad(", "${poolPfad(")), zeile[:80]
+        # Lebensdauer und Meine PSA (Plan Phase 5d, F54): uebersichtPfad baut sie ebenso über pfadHtml.
+        assert zeile.startswith(("${pfadHtml(", "${bc}", "${DARF.katalog ? poolPfad(", "${poolPfad(", "${uebersichtPfad(")), zeile[:80]
     pool_pfad = js[js.index("  function poolPfad("):]
     assert pool_pfad[:pool_pfad.index("\n  }\n")].count("return pfadHtml([") == 1
     assert '.map(pfadGlied).join(" / ")' not in js and "</a> / " not in js
