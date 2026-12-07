@@ -81,9 +81,10 @@ def _maus(u, lid, vids, tids):
         # 19 Spalten zu etwa 56 px und die Namensspalte (höchstens 220 px)
         assert b <= 240 + ZAHL * 60, b
         assert s.js("document.documentElement.scrollWidth <= innerWidth"), "die Seite rollt seitwärts"
-        # Die Abhakzellen etwa 56 px breit
+        # Die Abhakzellen etwa 56 px breit – nur die Spalte mit dem zurückgenommenen Haken (die zweite) ist seit Phase 6 so
+        # breit wie „genommen“ (Neubewertung 07.12.2026, F32: „zurückgenommen“ statt „zurück“, höchstens rund 80 px).
         zellen = s.js("[...document.querySelectorAll('.tn-matrix tbody tr:first-child td + td')].map((t) => t.getBoundingClientRect().width)")
-        assert len(zellen) == ZAHL and all(50 <= w <= 60 for w in zellen), zellen
+        assert len(zellen) == ZAHL and all(50 <= w <= (84 if i == 1 else 60) for i, w in enumerate(zellen)), zellen
         # Unter dem Häkchen nur das kurze Datum, Farbe nach Zustand; ohne Stempel ein leeres span statt eines Knopfs
         # (seit Plan Phase 5b, Audit B10 – vorher ein deaktivierter Knopf ohne Namen)
         z = ZELLE.format(tid=tids[0], vid=vids[0])
@@ -96,7 +97,8 @@ def _maus(u, lid, vids, tids):
         nein = s.js(f"(() => {{ const k = {ZELLE.format(tid=tids[0], vid=vids[1])}.querySelector('.vk-stand');"
                     " return [k.textContent.trim(), k.className, k.title]; })()")
         # Zurückgenommen: das Wort über dem Tag, grau (Plan Phase 5c, F24 – vorher nur das rote Datum).
-        assert re.fullmatch(r"zurück\d\d\.\d\d\.", nein[0]) and "nein" in nein[1].split() and nein[2].startswith("✗ zurückgenommen · "), nein
+        # Seit Phase 6 (F32) ausgeschrieben, mit weicher Trennstelle.
+        assert re.fullmatch(r"zurück\u00adgenommen\d\d\.\d\d\.", nein[0]) and "nein" in nein[1].split() and nein[2].startswith("✗ zurückgenommen · "), nein
         leer = s.js(f"(() => {{ const k = {ZELLE.format(tid=tids[2], vid=vids[0])}.querySelector('.vk-stand');"
                     " return [k.textContent.trim(), k.tagName]; })()")
         assert leer == ["", "SPAN"], leer
