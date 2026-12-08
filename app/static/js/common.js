@@ -783,7 +783,10 @@ window.S = (function () {
   // Die Grenzen des Bilds: das Fenster unter der Kopfleiste – auf einem Doppelbildschirm die Hälfte, in der der Knopf steht.
   // Steht das Menü in einem Rahmen, der seinen Inhalt abschneidet (overflow – die Nutzertabelle der Leitstelle rollt
   // zwischen 760 und 1 100 px Inhalt seitwärts, Gerätetest Teil X), gelten auch dessen Ränder: Die Liste öffnet dann
-  // nach oben oder rollt in sich, statt am Rahmen abgeschnitten zu werden.
+  // nach oben oder rollt in sich, statt am Rahmen abgeschnitten zu werden. Steht unten die Leiste der Einführung (Angebot
+  // oder Sprechblase, html.fuehrung-leiste), endet das Bild über ihr: Ein langes Menü lief sonst darunter, die unteren
+  // Einträge waren nicht zu tippen – jetzt rollt es in sich, und der Satz der Leiste bleibt lesbar (zweite Folgerunde zu
+  // Phase 6).
   function menueRahmen(knopf, el) {
     let links = 0;
     let rechts = document.documentElement.clientWidth;
@@ -795,6 +798,10 @@ window.S = (function () {
     const kopf = document.querySelector("header.bauchbinde");
     let oben = Math.max(0, kopf ? kopf.getBoundingClientRect().bottom : 0);
     let unten = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    const wurzel = document.documentElement;
+    if (wurzel.classList.contains("fuehrung-leiste")) {
+      unten -= parseFloat(getComputedStyle(wurzel).getPropertyValue("--fuehrung-hoehe")) || 0;
+    }
     for (let e = el && el.parentElement; e && e !== document.body; e = e.parentElement) {
       const cs = getComputedStyle(e);
       if (cs.overflowX === "visible" && cs.overflowY === "visible") continue;
@@ -916,7 +923,7 @@ window.S = (function () {
 
   /* Markup eines Menüs. opt: { text: Beschriftung des Knopfs (Vorgabe „Mehr“), klein: false für einen normal großen
      Knopf, art: bisherige Klasse ("mat-menue" | "zeilenmenue"), links: Einträge als <a> (Aussehen der Materialablage),
-     eintraege: [{ text, satz?, href?, attrs?, kurz? }] } – attrs ist fertiges Attribut-HTML (data-act …), satz eine kurze
+     eintraege: [{ text, satz?, href?, attrs? }] } – attrs ist fertiges Attribut-HTML (data-act …), satz eine kurze
      Erklärung unter dem Eintrag (höchstens eine Zeile am Telefon), href ein Ziel (sonst ein Knopf bzw. href="#").
      Leere Einträge (false, null) fallen weg; { trenner: true } zieht einen Strich vor die folgenden. Bleibt ein Eintrag,
      wird es ein Knopf mit dessen Text – außer mit alsMenue: true: Dann bleibt auch ein einzelner Eintrag im Menü, etwa
@@ -932,10 +939,8 @@ window.S = (function () {
     const attrs = (x) => (x.attrs ? ` ${x.attrs}` : "");
     if (eintraege.length === 1 && !opt.alsMenue) {
       const x = eintraege[0];
-      // kurz: ein kürzerer Knopftext, wo die Spalte schmal ist (der volle Text bleibt der Name fürs Vorlesen).
-      const name = x.kurz ? ` aria-label="${esc(x.text)}"` : "";
-      return x.href ? `<a class="btn secondary${klein}" href="${esc(x.href)}"${name}${attrs(x)}>${esc(x.kurz || x.text)}</a>`
-        : `<button type="button" class="btn secondary${klein}"${name}${attrs(x)}>${esc(x.kurz || x.text)}</button>`;
+      return x.href ? `<a class="btn secondary${klein}" href="${esc(x.href)}"${attrs(x)}>${esc(x.text)}</a>`
+        : `<button type="button" class="btn secondary${klein}"${attrs(x)}>${esc(x.text)}</button>`;
     }
     const art = opt.art ? ` ${opt.art}` : "";
     const eintrag = (x) => {

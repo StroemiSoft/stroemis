@@ -3315,6 +3315,13 @@ dialog.us-dlg { width: min(640px, 96vw); }
      Strömipedia (dort liegt die Liste in einer eigenen <ul> unter .tree) – der Ordnerbaum der Materialablage (.mat-tree)
      bleibt bei 44 px. */
   .tree > ul a { min-height: 36px; line-height: 1.25; flex-wrap: wrap; align-content: center; }
+  /* Ab 1024 px steht der Baum fest in der Leiste (Tablet quer, 1180 × 820): Dort zählte die Geräte-Prüfung 11 Zeilen
+     unter 44 px – jetzt 44 px wie jede Tippfläche (zweite Folgerunde zu Phase 6). In der Schublade darunter bleibt er
+     kompakt (Wunsch vom 02.11.2026). */
+  @media (min-width: 1024px) {
+    .tree .row, .tree > ul a { min-height: 44px; }
+    .tree .tg, .tree .row-add, .tree .row-menu { height: 44px; }
+  }
   .tree > ul li, .tree > ul > li + li { margin: 0; }
   .tree > ul li + li > .row { border-top: 1px solid var(--linie); }
   .tree > ul li:not(.leaf, .collapsed) > .row { border-bottom: 1px solid var(--linie); }
@@ -3352,6 +3359,19 @@ dialog.us-dlg { width: min(640px, 96vw); }
   .wiki-head.editing-head #ed-status { max-width: none; margin-right: auto; }
   .wiki-head.editing-head .btn-row > :not(#ed-status) { flex: none; }
 }
+/* Lange Speicherstände ab 641 px (zweite Folgerunde zu Phase 6, Punkt 3): „Nicht gespeichert – keine Berechtigung mehr“
+   schob „Mehr“ bei 1280 px 32 px über die Linie der Kopfzeile, „… die Seite wurde zwischenzeitlich geändert“ und
+   „Lade <Datei> hoch …“ bis 211 px; am Finger brach die Knopfreihe in eine zweite Zeile (Kopf 108 statt 62 px). Jetzt
+   bleibt die Knopfreihe in der Zeile, und der Stand bricht um, statt gekürzt zu werden – er bleibt ganz lesbar, zwei
+   Zeilen (Zeilenhöhe 1,15) passen in den Kopf, ohne dass er höher wird. Platz gibt zuerst der Pfad (Grundbreite 0); der Titel steht groß darunter. Die Knöpfe
+   behalten ihr Wort: Auf Zeichen umgeschaltet gewönnen sie bei 1280 px nur rund 50 px – „… zwischenzeitlich geändert“
+   bräuchte trotzdem zwei Zeilen. */
+@media (min-width: 641px) {
+  .wiki-head.editing-head .btn-row { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; }
+  .wiki-head.editing-head .btn-row > :not(#ed-status) { flex: none; }
+  .wiki-head.editing-head #ed-status { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere;
+    text-wrap: balance; line-height: 1.15; text-align: right; }
+}
 /* Wenig Höhe (Telefon quer, Tablet quer mit Tastatur – auf Android schrumpft das Fenster mit der Tastatur; iOS meldet
    sie über html.tastatur): Die Artikel-Leiste klebt nicht mehr oben, sie rollt mit dem Text weg (Gerätetest 01.11.2026,
    Q4/S1/Q1 – Bauchbinde und Leiste nahmen sonst 114 von 364 px, mit Tastatur verdeckten sie den Cursor). Die Bedingung
@@ -3370,9 +3390,13 @@ html.tastatur .wiki-head, html.tastatur .wiki-head.editing-head { position: stat
    Breite der Spalte, nicht die der Kopfzelle) bekommt die Breite der Knöpfe, „Inhalte“ rückt zusammen. */
 /* Neubewertung 07.12.2026 (F31): „Bearbeiten“ und „Mehr“ stehen nebeneinander (vorher gestapelt, jede Zeile 81–118 px
    hoch) – die Spalte ist dafür breiter, „Inhalte“ zeigt nur noch die Summe (admin.js, inhalteZelle). */
-#users .col-aktionen { width: 16%; }
+/* Zweite Folgerunde zu Phase 6 (Tablet quer, 1180 × 820, Finger): „Bearbeiten“ und „Mehr“ (98 + 81 px) ragten 13 px über
+   den Rand der Tabelle, „Reset-Mail“ der eigenen Zeile schob die Seite 8 px seitwärts (jetzt auch dort „Mehr“, admin.js).
+   Die Spalte nimmt 18 statt 16 % (E-Mail, Gliederung, „Zuletzt da“ und „Inhalte“ je 0,5 % weniger), ihr rechter Innenrand
+   entfällt – die Knöpfe schließen bündig mit der Linie über der Tabelle ab, wie „Konto anlegen“. */
+#users .col-aktionen { width: 18%; }
 @container liste (min-width: 760px) and (max-width: 1100px) {
-  main.leitstelle #users .col-aktionen { width: 176px; }
+  main.leitstelle #users .col-aktionen { width: 12.5rem; }
 }
 #users td.tabelle-aktionen .btn-row { flex-wrap: nowrap; }
 /* Die Aufzählung hinter der Summe: in der Tabelle nur zum Vorlesen (wie .nur-vorlesen), als Karte statt der Summe. */
@@ -3391,6 +3415,7 @@ html.tastatur .wiki-head, html.tastatur .wiki-head.editing-head { position: stat
 }
 @container liste (min-width: 760px) {
   main.leitstelle #users { min-width: 1100px; }
+  main.leitstelle #users td.tabelle-aktionen { padding-right: 0; }
   main.leitstelle #users :is(th, td):first-child { position: sticky; left: 0; z-index: 1; background: var(--weiss);
     box-shadow: inset -1px 0 0 var(--linie); }
   @media (hover: hover) and (pointer: fine) { main.leitstelle #users tr:hover > td:first-child { background: var(--grau-hell); } }

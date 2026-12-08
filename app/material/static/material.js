@@ -2443,7 +2443,7 @@
     // Knopf und Dialog sagen dasselbe: „Prüfdurchgang anlegen“ (Browserprüfung vor dem Merge, Verbesserung 8).
     dialog(`<h2>Prüfdurchgang anlegen</h2>
       <p class="help">Alle Artikel im gewählten Ordner und darunter (ohne ausgesonderte) kommen auf eine gemeinsame Liste. Mehrere Prüfer arbeiten sie gleichzeitig ab; wer einen Artikel öffnet, reserviert ihn.</p>
-      <label for="rd-titel">Titel</label><input type="text" id="rd-titel" maxlength="160" value="Jahresprüfung ${new Date().getFullYear()}">
+      <label for="rd-titel">Titel (Pflicht)</label><input type="text" id="rd-titel" maxlength="160" value="Jahresprüfung ${new Date().getFullYear()}">
       <label for="rd-ordner">Ordner</label><select id="rd-ordner">${wahl.html}</select>
       <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button><button class="btn" id="rd-ok" type="button">Prüfdurchgang anlegen</button></div>`,
     (dlg, body) => {
@@ -2851,7 +2851,7 @@
       <select id="od-start" aria-describedby="od-start-vorschau"><option value="">wie darüber (${darueber ? `${esc(darueber.label)}${darueber.ordner ? `, von „${esc(darueber.ordner)}“` : ", Vorgabe"}` : "Vorgabe"})</option>
         ${Object.entries(NUTZUNG).map(([k, t]) => `<option value="${esc(k)}"${o.usage_start_class === k ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>
       <p class="help mat-startklasse-vorschau" id="od-start-vorschau" role="status" aria-live="polite"></p>` : "";
-    const formular = `<label for="od-name">Name</label><input type="text" id="od-name" value="${esc(o.name || "")}" maxlength="120">
+    const formular = `<label for="od-name">Name (Pflicht)</label><input type="text" id="od-name" value="${esc(o.name || "")}" maxlength="120">
       <div class="field-row">
         <div><label for="od-kind">Art${infoKnopf("Art", ORDNERART_INFO + mehrDazu("ordnerarten"))}</label><select id="od-kind" ${oben || o.kind === "gliederung" ? "disabled" : ""}>
           ${arten.map(([k, t]) => `<option value="${k}" ${(o.kind || "standort") === k ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>
@@ -5306,7 +5306,7 @@
     const oben = kats.find((x) => x.id === k.parent_id);
     const geerbt = !!(oben && oben.laenge_wirksam);
     dialog(`<h2>${neu ? "Kategorie anlegen" : "Kategorie bearbeiten"}</h2>
-      <label for="kd-name">Name</label><input type="text" id="kd-name" value="${esc(k.name || "")}" maxlength="120">
+      <label for="kd-name">Name (Pflicht)</label><input type="text" id="kd-name" value="${esc(k.name || "")}" maxlength="120">
       <label for="kd-parent">Oberkategorie</label><select id="kd-parent"><option value="">– oberste Ebene –</option>${kategorieOptionen(kats, k.parent_id, k.id)}</select>
       <label for="kd-norm">Norm</label><input type="text" id="kd-norm" value="${esc(k.norm || "")}" maxlength="200" placeholder="z. B. EN 361" ${TASTATUR_NUMMER}>
       <div class="field-row"><div><label for="kd-art">Materialart (Vorgabe für Produkte)</label><select id="kd-art"><option value="">–</option>
@@ -5384,8 +5384,8 @@
     const beschreibung = String(p.description || "").replace(/\s+/g, " ").trim();
     const zuLang = beschreibung.length > BESCHREIBUNG_MAX;
     return `${mit("category_id") ? `<label for="pd-kat">Kategorie</label><select id="pd-kat"${zu("category_id")}><option value="">– bitte wählen –</option>${kategorieOptionen(kats, p.category_id)}</select>${q("category_id")}` : ""}
-      ${zeile([mit("manufacturer") && `<div><label for="pd-her">Hersteller</label><input type="text" id="pd-her" value="${esc(p.manufacturer || "")}" maxlength="120" ${TASTATUR_NAME}${zu("manufacturer")}>${q("manufacturer")}</div>`,
-        mit("model") && `<div><label for="pd-mod">Modell</label><input type="text" id="pd-mod" value="${esc(p.model || "")}" maxlength="160" ${TASTATUR_NAME}${zu("model")}>${q("model")}</div>`])}
+      ${zeile([mit("manufacturer") && `<div><label for="pd-her">Hersteller (Pflicht)</label><input type="text" id="pd-her" value="${esc(p.manufacturer || "")}" maxlength="120" ${TASTATUR_NAME}${zu("manufacturer")}>${q("manufacturer")}</div>`,
+        mit("model") && `<div><label for="pd-mod">Modell (Pflicht)</label><input type="text" id="pd-mod" value="${esc(p.model || "")}" maxlength="160" ${TASTATUR_NAME}${zu("model")}>${q("model")}</div>`])}
       ${mit("description") ? `<div class="field-row mat-feld-hilfe"><div><label for="pd-desc">Bemerkung</label><input type="text" id="pd-desc" value="${esc(beschreibung)}" maxlength="${BESCHREIBUNG_MAX}" ${TASTATUR_NAME} aria-describedby="pd-desc-hilfe${zuLang ? " pd-desc-alt" : ""}"></div>
         <div class="help" id="pd-desc-hilfe">Kurzer Zusatz hinter dem Namen, z. B. die Verschlussart.</div></div>
       ${zuLang ? `<div class="notice mat-beschr-alt" id="pd-desc-alt"><p><strong>Bitte kürzen:</strong> Die bisherige Bemerkung hat ${beschreibung.length} Zeichen, hinter den Namen passen höchstens ${BESCHREIBUNG_MAX}. Gespeichert wird erst, wenn sie kürzer ist – Ausführliches gehört in ein Dokument am Produkt. Bisher:</p>
@@ -5663,7 +5663,7 @@
       teil.innerHTML = `<div class="mat-bt-liste">${pos.map((x, i) => `<fieldset class="mat-bt" data-i="${i}"><legend>Position ${i + 1}</legend>
           <div class="mat-bt-kopf"><span></span>
             <div class="btn-row">${S.reihenfolgeKnoepfe(i, pos.length, `data-bt="hoch" data-i="${i}"`, `data-bt="runter" data-i="${i}"`, `Position ${i + 1}`)}${S.entfernenKnopf(`data-bt="weg" data-i="${i}"`, `Position ${i + 1} entfernen`)}</div></div>
-          <div class="field-row mat-bt-felder nur-text"><div><label for="bt-${i}-bez">Bezeichnung</label><input type="text" id="bt-${i}-bez" class="bt-bez" maxlength="${g.bezeichnung}" value="${esc(x.bezeichnung || "")}" ${TASTATUR_NAME}></div>
+          <div class="field-row mat-bt-felder nur-text"><div><label for="bt-${i}-bez">Bezeichnung (Pflicht)</label><input type="text" id="bt-${i}-bez" class="bt-bez" maxlength="${g.bezeichnung}" value="${esc(x.bezeichnung || "")}" ${TASTATUR_NAME}></div>
             <div><label for="bt-${i}-anzahl">Anzahl</label><input type="number" id="bt-${i}-anzahl" class="bt-anzahl" min="1" max="${g.anzahl}" value="${esc(String(x.anzahl || 1))}"></div></div>
           <p class="error mat-bt-fehler" hidden></p></fieldset>`).join("")}</div>
         ${pos.length ? "" : '<p class="leerzustand">Noch keine Bestandteile.</p>'}
@@ -6236,7 +6236,7 @@
         <p class="help">Im Pool von „${esc(heimatText)}“. ${f.gueltig_ab ? `Gültig ab ${esc(fmtTag(f.gueltig_ab))}.` : "Noch nie aktiviert."}
           ${f.benutzt ? " Diese Version wurde schon für Prüfungen benutzt und bleibt unverändert – Änderungen gehen über eine neue Version." : ""}</p>
         ${giltFuerHtml()}
-        ${bearbeitbar ? `<label for="fp-titel">Titel</label><input type="text" id="fp-titel" value="${esc(titelEingabe)}" maxlength="160" required>` : ""}
+        ${bearbeitbar ? `<label for="fp-titel">Titel (Pflicht)</label><input type="text" id="fp-titel" value="${esc(titelEingabe)}" maxlength="160" required>` : ""}
         <h2 class="mat-fp-punkte">Prüfpunkte${infoKnopf("Prüfpunkte", PRUEFPUNKTE_INFO + mehrDazu("pruefpunkte"))}</h2>
         ${punkteTabelle()}
         ${bearbeitbar ? `<div class="btn-row mat-knoepfe">${gruppen.length ? "" : '<button class="btn secondary" data-act="punkt-neu"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Prüfpunkt<span class="k-anlegen"> anlegen</span></span></button>'}<button class="btn secondary" data-act="gruppe-neu"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Gruppe<span class="k-anlegen"> anlegen</span></span></button></div>` : ""}
@@ -6799,7 +6799,7 @@
         // Die neue Version übernimmt die Punkte vom Server – also erst den letzten Stand dorthin.
         if (!(await gesichert())) return;
         if (f.titel) { anlegen(); return; }
-        dialog(`<h2>Neue Version</h2><label for="nv-titel">Titel</label><input type="text" id="nv-titel" maxlength="160" required>
+        dialog(`<h2>Neue Version</h2><label for="nv-titel">Titel (Pflicht)</label><input type="text" id="nv-titel" maxlength="160" required>
           <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button><button class="btn" id="nv-ok" type="button">Anlegen</button></div>`,
         (dlg, body) => {
           fokus($("#nv-titel", body));
@@ -6877,8 +6877,8 @@
     const quellen = opt.quellen || [];
     dialog(`<h2>${kopie ? "Kopie anlegen" : "Prüfformular anlegen"}</h2>
       ${kopie ? `<p>Ein neues Formular mit den Prüfpunkten von „${esc(kopie.titel || "ohne Titel")}“, Version ${kopie.version} – als Entwurf.</p>` : ""}
-      <label for="fa-kat">Kategorie (Pool)</label><select id="fa-kat"><option value="">– bitte wählen –</option>${kategorieOptionen(kats, opt.kategorie)}</select>
-      <label for="fa-titel">Titel</label><input type="text" id="fa-titel" maxlength="160" value="${esc(kopie ? `${kopie.titel || "Prüfformular"} (Kopie)` : "")}">
+      <label for="fa-kat">Kategorie (Pool, Pflicht)</label><select id="fa-kat"><option value="">– bitte wählen –</option>${kategorieOptionen(kats, opt.kategorie)}</select>
+      <label for="fa-titel">Titel (Pflicht)</label><input type="text" id="fa-titel" maxlength="160" value="${esc(kopie ? `${kopie.titel || "Prüfformular"} (Kopie)` : "")}">
       ${!kopie && quellen.length ? `<label for="fa-vorlage">Prüfpunkte übernehmen von</label><select id="fa-vorlage"><option value="">– keine, leer anlegen –</option>
         ${quellen.map((g) => `<optgroup label="${esc(g.gruppe)}">${g.formulare.map((x) => `<option value="${x.version}">${esc(x.titel || "ohne Titel")} · Version ${x.nummer}</option>`).join("")}</optgroup>`).join("")}</select>` : ""}
       <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button><button class="btn" id="fa-ok" type="button">Anlegen</button></div>`,
@@ -10286,8 +10286,8 @@
     const kats = await kategorienLaden();
     dialog(`<h2>Fehlendes Produkt melden</h2>
       <p class="help">Die Material-Verwaltung nimmt es in den Katalog auf. Du bekommst eine Mail, sobald du Artikel davon anlegen kannst.</p>
-      <div class="field-row"><div><label for="me-her">Hersteller</label><input type="text" id="me-her" maxlength="120" value="${esc(v.manufacturer || "")}" ${TASTATUR_NAME}></div>
-        <div><label for="me-mod">Modell</label><input type="text" id="me-mod" maxlength="160" value="${esc(v.model || "")}" ${TASTATUR_NAME}></div></div>
+      <div class="field-row"><div><label for="me-her">Hersteller (Pflicht)</label><input type="text" id="me-her" maxlength="120" value="${esc(v.manufacturer || "")}" ${TASTATUR_NAME}></div>
+        <div><label for="me-mod">Modell (Pflicht)</label><input type="text" id="me-mod" maxlength="160" value="${esc(v.model || "")}" ${TASTATUR_NAME}></div></div>
       <div class="field-row"><div><label for="me-art">Artikelnummer des Herstellers</label><input type="text" id="me-art" maxlength="80" value="${esc(v.article_no || "")}" ${TASTATUR_NUMMER}><div class="help" id="me-art-hilfe"></div></div>
         <div><label for="me-norm">Norm</label><input type="text" id="me-norm" maxlength="200" placeholder="z. B. EN 362" value="${esc(v.norm || "")}" ${TASTATUR_NUMMER}></div></div>
       <label for="me-kat">Kategorie</label><select id="me-kat"><option value="">– weiß ich nicht –</option>${kategorieOptionen(kats, v.category_id || null)}</select>
@@ -10435,7 +10435,7 @@
   function rueckrufDialog(p) {
     dialog(`<h2>Rückruf anlegen</h2>
       <p class="help">Für „${esc(produktName(p))}“. Der Hinweis steht danach am Produkt, an jedem betroffenen Artikel und auf der Übersicht. Gesperrt wird nichts automatisch – das tun Prüfer mit dem Grund „Rückruf“.</p>
-      <label for="rr-titel">Titel</label><input type="text" id="rr-titel" maxlength="200" placeholder="kurz, wie in der Meldung des Herstellers">
+      <label for="rr-titel">Titel (Pflicht)</label><input type="text" id="rr-titel" maxlength="200" placeholder="kurz, wie in der Meldung des Herstellers">
       <label for="rr-text">Was ist betroffen, was ist zu tun?</label><textarea id="rr-text" rows="5" maxlength="4000" placeholder="Beschreibung und Empfehlung des Herstellers"></textarea>
       <label for="rr-url">Link zur Meldung des Herstellers</label><input type="text" id="rr-url" maxlength="500" placeholder="https://…" ${TASTATUR_ADRESSE}>
       <label for="rr-serien">Betroffene Seriennummern${infoKnopf("Betroffene Seriennummern", "Groß/klein und Leerzeichen am Rand spielen keine Rolle." + mehrDazu("rueckruf"))}</label><textarea id="rr-serien" rows="4" ${TASTATUR_NUMMER} placeholder="eine je Zeile – leer lassen, wenn alle Artikel des Produkts betroffen sind"></textarea>

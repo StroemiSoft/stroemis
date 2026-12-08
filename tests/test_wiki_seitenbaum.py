@@ -135,6 +135,8 @@ def test_css_regeln():
         ".tree .row-add, .tree .row-menu { width: 44px; height: 36px; margin-left: 0; }",
         ".tree .row { min-height: 36px; }",
     ]
+    # Ab 1024 px (Baum fest in der Leiste, Tablet quer) 44 px hoch – zweite Folgerunde zu Phase 6.
+    assert umgebung(css, ".tree .tg, .tree .row-add, .tree .row-menu { height: 44px; }") == "@media (min-width: 1024px)"
     for r in finger:
         assert r in css, r
         assert umgebung(css, r) == "@media (pointer: coarse)", (r, umgebung(css, r))

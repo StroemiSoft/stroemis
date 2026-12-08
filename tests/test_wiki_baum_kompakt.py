@@ -2,7 +2,8 @@
 python tests/test_wiki_baum_kompakt.py  oder  pytest tests/test_wiki_baum_kompakt.py
 
   1. Nur unter (pointer: coarse): Zeilen 36 statt 44 px, Klappzeichen und „⋯“ 44 × 36 px, Titel mit Zeilenhöhe 1,25 und
-     6 px Polster (einzeilig mittig in genau 36 px).
+     6 px Polster (einzeilig mittig in genau 36 px) – in der Schublade (unter 1024 px). Ab 1024 px, wo der Baum fest in
+     der Leiste steht (Tablet quer), seit der zweiten Folgerunde zu Phase 6 (08.12.2026) 44 px.
   2. Trennlinien statt Abstand: feine Linie zwischen allen Zeilen (unter einer aufgeklappten Elternzeile statt über
      ihrer ersten Unterseite), vor jedem weiteren Abschnitt der obersten Ebene eine kräftigere statt 6 px Luft.
   3. „⋯“ nur in der Zeile der geöffneten Seite; sonst unsichtbar, aber für Tastatur und Vorlesehilfe erreichbar, mit dem
@@ -39,7 +40,14 @@ def test_regeln_im_finger_block():
     for r in regeln:
         assert css.count(r) == 1, r
         assert umgebung(css, r) == FINGER, (r, umgebung(css, r))
-    # Keine 44-px-Höhe mehr für Zeile, Klappzeichen und „⋯“ des Seitenbaums (die Breite bleibt 44 px).
+    # Ab 1024 px am Finger (Baum fest in der Leiste, Tablet quer) 44 px – ein Block im Finger-Block, nur die Höhen.
+    for r in (".tree .row, .tree > ul a { min-height: 44px; }", ".tree .tg, .tree .row-add, .tree .row-menu { height: 44px; }"):
+        assert css.count(r) == 1, r
+        assert umgebung(css, r) == "@media (min-width: 1024px)", (r, umgebung(css, r))
+        aussen = css.rindex("@media", 0, css.rindex("@media (min-width: 1024px) {", 0, css.index(r)))
+        assert css.startswith(FINGER, aussen), css[aussen:aussen + 40]
+        assert css.index(r) > css.index(".tree > ul a { min-height: 36px;")
+    # Sonst keine 44-px-Höhe für Zeile, Klappzeichen und „⋯“ des Seitenbaums (die Breite bleibt 44 px).
     for alt in (".tree .row { min-height: 44px; }", ".tree .row-add, .tree .row-menu { width: 44px; height: 44px;",
                 ".tree .tg { width: 44px; height: 44px;", ".tree a { padding-top: 12px; padding-bottom: 12px;"):
         assert alt not in css, alt

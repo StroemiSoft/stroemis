@@ -195,12 +195,24 @@ def oeffnen(s, pfad, warten="document.querySelector('.wiki-head') && document.qu
 
 def angebot_aus(s):
     """Das Angebot der Einführung erscheint für neue Konten – manchmal erst nach dem Laden und dann als Leiste über den
-    unteren Einträgen eines Menüs bzw. einer Ecke des Zuschnitts (CI 07.12.2026). Für die Tests ausblenden, auch wenn
-    es später kommt."""
-    s.js("(() => { if (!document.getElementById('test-ohne-angebot')) { const st = document.createElement('style');"
-         " st.id = 'test-ohne-angebot'; st.textContent = '.einfuehrung-angebot { display: none !important; }';"
-         " document.head.append(st); } document.querySelectorAll('.einfuehrung-angebot').forEach((e) => e.remove());"
-         " return true; })()")
+    unteren Einträgen eines Menüs bzw. einer Ecke des Zuschnitts (CI 07.12.2026). Für die Tests entfernen, auch wenn es
+    später kommt – samt dem Platz, den die Seite für die Leiste freihält (html.fuehrung-leiste, --fuehrung-hoehe): Seit der
+    zweiten Folgerunde zu Phase 6 enden Menüs über dieser Leiste und rollen in sich (CI 08.12.2026)."""
+    s.js("""(() => {
+      const w = document.documentElement;
+      const aus = () => {
+        document.querySelectorAll('.einfuehrung-angebot').forEach((e) => e.remove());
+        if (document.querySelector('.fuehrung-blase')) return;          // eine laufende Übung behält ihre Leiste
+        if (w.classList.contains('fuehrung-leiste')) w.classList.remove('fuehrung-leiste');
+        if (w.style.getPropertyValue('--fuehrung-hoehe')) w.style.removeProperty('--fuehrung-hoehe');
+      };
+      if (!window.testOhneAngebot) {
+        window.testOhneAngebot = new MutationObserver(aus);
+        window.testOhneAngebot.observe(document.body, { childList: true });
+        window.testOhneAngebot.observe(w, { attributes: true, attributeFilter: ['class', 'style'] });
+      }
+      aus();
+      return true; })()""")
 
 
 def taste(s, key, code, vk, mod=0, text=None):

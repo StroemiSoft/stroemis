@@ -353,7 +353,7 @@ def test_knopftexte_ohne_auslassung():
                 "Prüfdurchgang anlegen …", "Löschen …</strong>", "Übernehmen …</button>"):
         assert alt not in js, alt
     assert '<label class="btn secondary mat-bildwahl-knopf">${esc(wort)} wählen<input' in js
-    assert '{ text: "Reset-Mail senden", kurz: "Reset-Mail", attrs: \'data-act="reset"\' }' in lies("app/static/js/admin.js")   # S.menue (A3)
+    assert '{ text: "Reset-Mail senden", attrs: \'data-act="reset"\' }' in lies("app/static/js/admin.js")   # S.menue (A3)
     assert ">Seiten aus ZIP importieren</button>" in lies("app/static/js/wiki.js")
     assert "von dev in die Produktion" not in js and "Zum Sichern oder für eine andere Installation" in js
     assert ("<div class=\"abschnittskopf\"><h2>Bestandteile${infoKnopf(\"Bestandteile\", BESTANDTEILE_INFO + mehrDazu(\"bestandteile\"))}</h2>${k ? '<button class=\"btn secondary small\" "

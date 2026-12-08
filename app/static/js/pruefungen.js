@@ -1609,7 +1609,7 @@
     dlg.innerHTML = `<div class="dlg-body"><h2>Link einfügen</h2>
       <label for="lk-text">Text</label>
       <input type="text" id="lk-text" value="${esc(vorschlagText || "")}">
-      <label for="lk-url">Adresse</label>
+      <label for="lk-url">Adresse (Pflicht)</label>
       <input type="text" id="lk-url" placeholder="https://…" autocomplete="off">
       <div class="dlg-actions"><button class="btn secondary" id="lk-abbr" type="button">Abbrechen</button>
       <button class="btn" id="lk-ok" type="button">Einfügen</button></div></div>`;

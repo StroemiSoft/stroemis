@@ -15597,3 +15597,41 @@ Oberfläche und Meldungstexte; kein Schema, keine neue Schnittstelle.
 Neu `tests/test_plan_p6_folge.py`. An die entfallenen bzw. geänderten Regeln angepasst
 `test_material_recherche_reiter.py`, `test_module_letzte_offene.py`, `test_module_uiux_u1b.py`,
 `test_module_uiux_verhalten.py`, `test_plan_p6_riegen.py`, `test_plan_p6_stil.py`, `test_plan_p6_tabellen.py`.
+
+## Zweite Folgerunde zu Phase 6 (08.12.2026): Pflichtfelder, „Angemeldete“, Seitenkopf, Tablet quer, Menüs über der Einführung
+
+Fünf Punkte aus dem Bericht der Folgerunde und dem Fotonachzug der Strömipedia-Anleitung, vom Nutzer am 08.12.2026
+freigegeben („Nächste Runde“). Nur Oberfläche; kein Schema, keine neue Schnittstelle.
+
+- **„(Pflicht)“ an jedem Pflichtfeld:** „Titel (Pflicht)“ in „Album anlegen“/„Album bearbeiten“ und im Einwurf „Neues
+  Album aus n Dateien“, „E-Mail-Adresse (Pflicht)“ in „Konto anlegen“/„Konto bearbeiten“, „Titel (Pflicht)“ im
+  Prüfformular-Editor und in „Neue Version“. Beim Suchen nach Feldern, die der Server als Pflicht prüft, dazu: „Titel
+  (Pflicht)“ in „Prüfdurchgang anlegen“ und „Rückruf anlegen“, „Name (Pflicht)“ an Ordner und Kategorie, „Hersteller
+  (Pflicht)“ und „Modell (Pflicht)“ am Produkt und in „Fehlendes Produkt melden“, „Bezeichnung (Pflicht)“ an jeder
+  Position der Bestandteile, „Kategorie (Pool, Pflicht)“ und „Titel (Pflicht)“ in „Prüfformular anlegen“, „Person
+  (Pflicht)“ in „Freigabe anlegen“, „Adresse (Pflicht)“ in „Link einfügen“ der Riegenkarten und „Name (Pflicht)“ im
+  Profil. Ohne Kennzeichen bleiben Felder, die allein im Dialog stehen (Umbenennen, Begründungen, Vermerke), und die
+  Formulare der Anmeldung (dort ist jedes Feld Pflicht, das eine freiwillige heißt „(optional)“).
+- **„Angemeldete“ statt „angemeldete Nutzer“:** Die Anmeldeseite sagt „Die Inhalte sind nur nach der Anmeldung
+  sichtbar.“, das Profil „Name und Kontaktdaten sind für alle anderen Angemeldeten sichtbar, …“. „Nutzer“ steht in
+  keinem sichtbaren Text mehr.
+- **Seitenkopf der Strömipedia mit langem Speicherstand:** „Nicht gespeichert – keine Berechtigung mehr“ schob „Mehr“
+  bei 1280 px 32 px über die Linie der Kopfzeile, „… die Seite wurde zwischenzeitlich geändert“, „… bearbeitet jetzt –
+  nicht mehr gespeichert“ und „Lade <Datei> hoch …“ noch weiter; am Finger brach die Knopfreihe in eine zweite Zeile.
+  Ab 641 px bleibt die Knopfreihe jetzt in der Zeile, und der Stand bricht in zwei Zeilen um – ganz lesbar, der Kopf
+  wird höchstens 2 px höher. Am Telefon bleibt es beim Kürzen mit „…“.
+- **Tablet quer (1180 × 820, Finger):** Ab 1024 px, wo der Seitenbaum fest in der Leiste steht, sind seine Zeilen,
+  Klappzeichen und „⋯“ am Finger 44 px hoch (vorher 36 px; die Geräte-Prüfung zählte 11 Zeilen darunter). In der
+  Schublade (unter 1024 px, Telefon) bleibt der Baum kompakt mit 36 px wie seit dem 02.11.2026; mit der Maus
+  unverändert. In der Leitstelle schob „Reset-Mail“ in der Zeile des eigenen Kontos die Seite 8 px seitwärts:
+  Jetzt steht auch dort „Mehr“ (mit „Reset-Mail senden“), die Spalte „Aktionen“ nimmt 18 statt 16 % und schließt
+  bündig mit der Linie über der Tabelle ab – „Bearbeiten“ und „Mehr“ stehen in jeder Zeile ganz in ihrer Spalte.
+- **Menüs über der Leiste der Einführung:** Steht das Angebot der Einführung oder die Sprechblase einer Übung als Leiste
+  unten, endet jedes Menü über ihr und rollt in sich. Vorher lief etwa „⋯“ der Suchzeile (14 Einträge) bei 360 × 780
+  unter die Leiste – vier Einträge waren nicht zu tippen.
+
+### Tests
+
+Neu `tests/test_plan_p6_folge2.py`. An die geänderten Regeln und Texte angepasst `test_module_info_i.py`,
+`test_wiki_baum_kompakt.py`, `test_wiki_seitenbaum.py`, `test_plan_p3_ziele.py` (44 px ab 1024 px am Finger),
+`test_module_nach_merge.py`, `test_material_vor_merge_3.py`, `test_material_dg_archiv.py`.

@@ -173,7 +173,7 @@ def test_sichtbar_geblieben():
     assert '<p class="help">Alle mit Zugang zu den Ankerplätzen können es sehen.</p>' in karte   # berichtigt 01.11.2026
     assert '<p class="help">Verschickt eine Probemail über den eingerichteten Mailserver und zeigt, was er\n        dazu sagt.' in adm
     assert "Vorbelegt mit dem Sollwert – ändere nur, was abweicht." in mat                      # Anleitung in der Prüfung
-    assert "Name und Kontaktdaten sind für andere angemeldete Nutzer sichtbar" in lies(PROFIL)
+    assert "Name und Kontaktdaten sind für alle anderen Angemeldeten sichtbar" in lies(PROFIL)   # neutral seit 08.12.2026
     print("Sichtbar geblieben bestanden.")
 
 

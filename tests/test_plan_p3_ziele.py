@@ -317,6 +317,9 @@ def finger(u, liste, breite, hoehe):
                 bmin, hmin = FINGER[sel]
                 if sel == ".tree .tg" and "/materialablage" in pfad:
                     hmin = 44
+                # Ab 1024 px steht der Seitenbaum fest in der Leiste: 44 px (zweite Folgerunde zu Phase 6).
+                if sel.startswith(".tree") and breite >= 1024:
+                    hmin = 44
                 for z in ziele:
                     assert z["w"] >= bmin and z["h"] >= hmin, (titel, breite, sel, z)
                     assert not z["daneben"], (titel, breite, sel, z)

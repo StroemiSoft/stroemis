@@ -21,13 +21,13 @@
   <section class="section">
     <h2>Stammdaten</h2>
     <form id="f-profile">
-      <label for="name">Name</label>
+      <label for="name">Name (Pflicht)</label>
       <input id="name" type="text" value="{{ user.name }}" autocomplete="name">
       <label for="gliederung">Gliederung</label>
       <input id="gliederung" type="text" value="{{ user.gliederung }}" placeholder="z. B. OG Musterstadt, LV Bayern">
       <label for="phone">Telefon</label>
       <input id="phone" type="tel" value="{{ user.phone }}" autocomplete="tel">
-      <div class="help">Name und Kontaktdaten sind für andere angemeldete Nutzer sichtbar, wenn du als Ansprechpartner eingetragen bist.</div>
+      <div class="help">Name und Kontaktdaten sind für alle anderen Angemeldeten sichtbar, wenn du als Ansprechpartner eingetragen bist.</div>
       <div class="btn-row abgesetzt"><button class="btn" type="submit">Speichern</button></div>
     </form>
   </section>
