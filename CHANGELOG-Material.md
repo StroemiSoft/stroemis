@@ -15708,8 +15708,9 @@ folgt der Einstellung des Geräts; im Profil wählt man „Darstellung: System /
   Unterschrift (Zeichenfläche, Vorschau, Bilder – „wie auf Papier“). Die Hinweisseite ohne Netz hat kein Skript und folgt
   nur dem Gerät (dieselben dunklen Werte).
 - **Toast-UI-Editor:** eigene Regeln (das Blatt des Editors bleibt unverändert) für Fläche, Schrift, Rahmen, Code, Zitat,
-  Tabellen und Kontextmenü – im hellen Schema mit den Werten des Editors, im dunklen mit den Tokens; betrifft vor allem
-  die Beschreibungen der Riegenkarten, die Strömipedia färbt ihren Editor ohnehin selbst. Dialoge haben ihre Fläche als
+  Tabellen und Kontextmenü – im hellen Schema mit den Werten des Editors, im dunklen mit den Tokens; Fläche und Schrift
+  nur für die Beschreibungen der Riegenkarten (`.md-editor`), die Strömipedia färbt ihren Editor selbst (der Prüfstand
+  `tests/gleichstand.html` fand sonst Leseansicht und Editor verschieden), das Kontextmenü für beide. Dialoge haben ihre Fläche als
   Token (sonst die fast schwarze Vorgabe des Browsers). Der Toast steht im Dunkeln hell mit dunkler Schrift, ein Fehler
   rot mit weißer.
 - **Mitgeprüft (Frage 4 zu Phase 1):** Produktmeldungen über die Status-Tokens – offen blau (Information), eingepflegt

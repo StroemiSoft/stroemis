@@ -179,6 +179,14 @@ def test_feste_farben_an_den_richtigen_stellen():
     assert ".us-flaeche, .us-vorschau { color-scheme: light; }" in app
     assert ".lb-img { background: var(--schwarz-fest);" in app
     assert "dialog.lightbox { width: min(1200px, 97vw); border-top: 0; background: var(--anthrazit-fest); color: var(--weiss-fest); }" in app
+    # Toast UI: Fläche und Schrift nur für die Beschreibungen der Riegenkarten – der Editor der Strömipedia färbt sich selbst
+    # (Gleichstand von Leseansicht und Editor, tests/gleichstand.html); das Kontextmenü gilt für beide.
+    block = app[app.index("@supports", app.index(".leaflet-container {")):]
+    block = block[:block.index("\n}\n")]
+    regeln = [z.strip() for z in block.split("\n") if "toastui-editor" in z and "{" in z and not z.strip().startswith("@")]
+    assert len(regeln) >= 15, regeln
+    for z in regeln:
+        assert z.startswith(".md-editor ") or "context-menu" in z, z
     mat = ohne_kommentare(lies("app/material/static/material.css"))
     assert ".mat-lightbox img { max-width: calc(100vw - 120px); max-height: calc(100vh - 110px); background: var(--weiss-fest); }" in mat
     assert ".mat-banner { padding: 12px 16px; font-weight: 700; margin: 0 0 14px; color: var(--weiss-fest);" in mat

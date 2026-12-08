@@ -1718,29 +1718,31 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
 
 /* Toast UI im dunklen Schema (Maßnahmenplan 08.12.2026, Phase 1b): Der Editor bringt helle Farben fest mit (sein Blatt
    bleibt unverändert). Diese Regeln übernehmen im Dunkeln Fläche, Schrift, Rahmen und das Kontextmenü; im hellen Schema
-   gelten die Werte des Editors (erster Wert von light-dark). .toastui-editor-defaultUI davor macht sie genauer als das
-   Blatt des Editors, das nach app.css geladen wird. Gilt für die Beschreibungen der Riegenkarten (.md-editor); die
-   Strömipedia (.wiki-editor) setzt ihre Farben weiter unten ohnehin selbst und genauer. */
+   gelten die Werte des Editors (erster Wert von light-dark). .md-editor bzw. .toastui-editor-defaultUI davor macht sie
+   genauer als das Blatt des Editors, das nach app.css geladen wird. Fläche und Schrift nur für die Beschreibungen der
+   Riegenkarten (.md-editor) – die Strömipedia (.wiki-editor) setzt ihre Farben weiter unten selbst, und diese Regeln
+   dürfen ihr nicht dazwischenkommen (Gleichstand von Leseansicht und Editor, tests/gleichstand.html); das Kontextmenü
+   gilt für beide. */
 @supports (color: light-dark(#fff, #000)) {
-  div.toastui-editor-defaultUI { border-color: light-dark(#dadde6, var(--linie)); }
-  .toastui-editor-defaultUI .toastui-editor-ww-container { background-color: light-dark(#fff, var(--weiss)); }
-  .toastui-editor-defaultUI .toastui-editor-main-container, .toastui-editor-defaultUI .ProseMirror,
-  .toastui-editor-defaultUI .toastui-editor-contents :is(p, h1, h2, h3, h4, h5, h6, ul, ol, dir, menu, table) {
+  .md-editor div.toastui-editor-defaultUI { border-color: light-dark(#dadde6, var(--linie)); }
+  .md-editor .toastui-editor-defaultUI .toastui-editor-ww-container { background-color: light-dark(#fff, var(--weiss)); }
+  .md-editor .toastui-editor-defaultUI .toastui-editor-main-container, .md-editor .toastui-editor-defaultUI .ProseMirror,
+  .md-editor .toastui-editor-defaultUI .toastui-editor-contents :is(p, h1, h2, h3, h4, h5, h6, ul, ol, dir, menu, table) {
     color: light-dark(#222, var(--anthrazit)); }
-  .toastui-editor-defaultUI .toastui-editor-contents :is(del, blockquote, blockquote p, blockquote ul, blockquote ol) {
+  .md-editor .toastui-editor-defaultUI .toastui-editor-contents :is(del, blockquote, blockquote p, blockquote ul, blockquote ol) {
     color: light-dark(#999, var(--grau)); }
-  .toastui-editor-defaultUI .toastui-editor-contents blockquote { border-left-color: light-dark(#e5e5e5, var(--linie)); }
-  .toastui-editor-defaultUI .toastui-editor-contents h1 { border-bottom-color: light-dark(#999, var(--grau)); }
-  .toastui-editor-defaultUI .toastui-editor-contents h2 { border-bottom-color: light-dark(#dbdbdb, var(--linie)); }
-  .toastui-editor-defaultUI .toastui-editor-contents hr { border-top-color: light-dark(#eee, var(--linie)); }
-  .toastui-editor-defaultUI .toastui-editor-contents pre { background-color: light-dark(#f4f7f8, var(--grau-hell)); }
-  .toastui-editor-defaultUI .toastui-editor-contents code {
+  .md-editor .toastui-editor-defaultUI .toastui-editor-contents blockquote { border-left-color: light-dark(#e5e5e5, var(--linie)); }
+  .md-editor .toastui-editor-defaultUI .toastui-editor-contents h1 { border-bottom-color: light-dark(#999, var(--grau)); }
+  .md-editor .toastui-editor-defaultUI .toastui-editor-contents h2 { border-bottom-color: light-dark(#dbdbdb, var(--linie)); }
+  .md-editor .toastui-editor-defaultUI .toastui-editor-contents hr { border-top-color: light-dark(#eee, var(--linie)); }
+  .md-editor .toastui-editor-defaultUI .toastui-editor-contents pre { background-color: light-dark(#f4f7f8, var(--grau-hell)); }
+  .md-editor .toastui-editor-defaultUI .toastui-editor-contents code {
     background-color: light-dark(#f9f2f4, var(--grau-hell)); color: light-dark(#c1798b, var(--rot-auf-flaeche)); }
-  .toastui-editor-defaultUI .toastui-editor-contents a { color: light-dark(#4b96e6, var(--anthrazit)); }
-  .toastui-editor-defaultUI .toastui-editor-contents ul > li::before { background-color: light-dark(#ccc, var(--grau)); }
-  .toastui-editor-defaultUI .toastui-editor-contents ol > li::before { color: light-dark(#aaa, var(--grau)); }
-  .toastui-editor-defaultUI .toastui-editor-contents :is(table, td, th) { border-color: light-dark(rgba(0, 0, 0, .1), var(--linie)); }
-  .toastui-editor-defaultUI .toastui-editor-contents td.toastui-editor-cell-selected { background-color: light-dark(#d8dfec, var(--co-info-fl)); }
+  .md-editor .toastui-editor-defaultUI .toastui-editor-contents a { color: light-dark(#4b96e6, var(--anthrazit)); }
+  .md-editor .toastui-editor-defaultUI .toastui-editor-contents ul > li::before { background-color: light-dark(#ccc, var(--grau)); }
+  .md-editor .toastui-editor-defaultUI .toastui-editor-contents ol > li::before { color: light-dark(#aaa, var(--grau)); }
+  .md-editor .toastui-editor-defaultUI .toastui-editor-contents :is(table, td, th) { border-color: light-dark(rgba(0, 0, 0, .1), var(--linie)); }
+  .md-editor .toastui-editor-defaultUI .toastui-editor-contents td.toastui-editor-cell-selected { background-color: light-dark(#d8dfec, var(--co-info-fl)); }
   .toastui-editor-defaultUI .toastui-editor-context-menu {
     background-color: light-dark(#fff, var(--weiss)); border-color: light-dark(#dadde6, var(--linie)); color: light-dark(#333, var(--anthrazit)); }
   .toastui-editor-defaultUI .toastui-editor-context-menu .menu-group { border-bottom-color: light-dark(#ebedf2, var(--linie)); }
