@@ -182,8 +182,10 @@ class Umgebung:
     def merker_leeren(self, rolle):
         self.sql("DELETE FROM mat_meta WHERE schluessel = ?", (f"einfuehrung:{self.ids[rolle]}",))
 
-    def seite(self, rolle, breite=1280, hoehe=900, touch=False):
-        s = Seite(self, rolle, breite, hoehe, touch)
+    def seite(self, rolle, breite=1280, hoehe=900, touch=False, angebot=True):
+        """angebot=False: Das Übungsangebot schweigt in jedem Modul (sessionStorage „stroemis-uebung-ruhe“, wie nach
+        „Später“ im selben Reiter) – für Tests, die etwas anderes prüfen und sonst auf das Angebot tippen könnten."""
+        s = Seite(self, rolle, breite, hoehe, touch, angebot)
         self.seiten.append(s)
         return s
 
@@ -205,7 +207,7 @@ class Umgebung:
 class Seite:
     """Ein Chromium mit einem angemeldeten Konto."""
 
-    def __init__(self, umgebung, rolle, breite, hoehe, touch):
+    def __init__(self, umgebung, rolle, breite, hoehe, touch, angebot=True):
         t = treiber()
         Browser, anmelden = t.Browser, t.anmelden
         self.u, self.rolle, self.touch = umgebung, rolle, touch
@@ -215,6 +217,11 @@ class Seite:
         self.b = Browser(port=self.port, breite=breite, hoehe=hoehe, profil=self.profil, zusatz=() if touch else MAUS)
         self.b.rufen("Emulation.setDeviceMetricsOverride", width=breite, height=hoehe, deviceScaleFactor=1, mobile=touch)
         self.b.rufen("Emulation.setTouchEmulationEnabled", enabled=touch, maxTouchPoints=5 if touch else 1)
+        if not angebot:
+            from app.einfuehrung import MODULE as EINF_MODULE
+            ruhe = json.dumps(json.dumps(sorted(EINF_MODULE)))
+            self.b.rufen("Page.addScriptToEvaluateOnNewDocument",
+                         source=f"try {{ sessionStorage.setItem('stroemis-uebung-ruhe', {ruhe}); }} catch (e) {{}}")
         self.b.cookie("session", anmelden(umgebung.basis, mail(rolle), PASSWORT))
         self.anfragen = []           # (url, typ, documentURL)
         self.fehler = []             # Konsolenfehler und Ausnahmen (eigene Herkunft)
@@ -283,8 +290,11 @@ class Seite:
         raise letzter
 
     def warte(self, ausdruck, sek=10):
-        """Bis der Ausdruck etwas Wahres liefert – sonst None."""
-        ende = time.time() + sek
+        """Bis der Ausdruck etwas Wahres liefert – sonst None. Fristen ab 5 s gelten mindestens 15 s: Ein grüner Test
+        wartet ohnehin nur, bis der Ausdruck wahr ist; auf einem ausgelasteten Rechner (vier Testdateien je Runner in
+        GitHub Actions) reichten 5 s aber nicht immer, und der Lauf wurde rot, ohne dass etwas falsch war
+        (test_pruefungen_tn_bild_gross, 08.12.2026). Kürzere Fristen bleiben: Sie fragen, ob gerade etwas offen ist."""
+        ende = time.time() + (max(sek, 15) if sek >= 5 else sek)
         while time.time() < ende:
             try:
                 r = self.b.js(ausdruck)

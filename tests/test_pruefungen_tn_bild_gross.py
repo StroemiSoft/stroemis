@@ -201,6 +201,9 @@ def test_browser(u, lid, tids):
             s.taste()
             assert s.warte("!document.getElementById('lightbox').open", 5)
             # TN-Dialog: der Grund statt „256 Pixel“, bei Anna der Normalfall.
+            # Erst weg und dann neu laden: Dieselbe Adresse mit anderem „#…“ lädt nicht neu, und stand schon
+            # „#teilnehmer“ in der Adresse, geschah gar nichts – die Seite blieb in der Matrix (Wackler vom 08.12.2026).
+            s.oeffnen("/profil", warten=0.3)
             s.oeffnen(f"/riegenkarten/{lid}#teilnehmer", warten=1.0)
             for tid, text in ((tids[1], "Nur klein gespeichert"), (tids[0], "groß unter „je TN“")):
                 assert s.warte(f"!!document.querySelector('[data-act=tn-edit][data-tid=\"{tid}\"]')", 5)

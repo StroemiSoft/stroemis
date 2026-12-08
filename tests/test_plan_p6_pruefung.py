@@ -83,11 +83,6 @@ def da(s, ausdruck, sek=10):
     return s.warte(f"!!({ausdruck})", sek)
 
 
-def ohne_angebot(s):
-    s.js("document.querySelectorAll('dialog[open]').forEach((d) => d.close()); "
-         "document.querySelectorAll('.einfuehrung-angebot').forEach((e) => e.remove()); true")
-
-
 def waagerecht(s):
     return s.js("document.documentElement.scrollWidth > document.documentElement.clientWidth + 1")
 
@@ -123,11 +118,10 @@ def durchgang_telefon(u, ids):
     Karte beginnt höchstens bei y = 590 px (vorher 684 px). Aufklappen zeigt Ordner und Balken und bleibt nach einer Aktion
     offen; der letzte Filter rollt ins Bild."""
     for breite, hoehe in ((360, 780), (390, 844)):
-        s = u.seite("pruefer", breite, hoehe, True)
+        s = u.seite("pruefer", breite, hoehe, True, angebot=False)
         try:
             s.oeffnen(f"/materialablage/durchgang/{ids['rid']}", warten=0.5)
             s.ruhe(1.0)
-            ohne_angebot(s)
             assert da(s, "document.querySelector('#dg-liste tbody tr')"), "Liste"
             d = s.js(DURCHGANG)
             assert not d["offen"] and d["ordner"] is None and d["balken"] is None, d
@@ -166,10 +160,9 @@ def durchgang_telefon(u, ids):
 
 def durchgang_rechner(u, ids):
     """F5 am Rechner unverändert: Ordner und Fortschritt stehen offen da (ohne die Zeile „Angaben …“), die Filter rollen nicht."""
-    s = u.seite("pruefer", 1280, 900, False)
+    s = u.seite("pruefer", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/materialablage/durchgang/{ids['rid']}", warten=0.5)
-        ohne_angebot(s)
         assert da(s, "document.querySelector('#dg-liste tbody tr')"), "Liste"
         d = s.js(DURCHGANG)
         assert d["offen"] and d["kopf"] is None and d["ordner"] and d["balken"], d
@@ -200,13 +193,12 @@ def artikel_fremder_entwurf(u, ids):
     hoch, und ein Tipp auf die Mitte trifft den Knopf selbst. F19/B13: Kein Stück beginnt eine Zeile mit sichtbarem Punkt;
     mitten in der Zeile steht er da."""
     aid = ids["artikel"][0]
-    s = u.seite("matverwaltung", 360, 780, True)
+    s = u.seite("matverwaltung", 360, 780, True, angebot=False)
     try:
         vorn = mitten = 0
         for breite in range(320, 431, 10):
             s.b.rufen("Emulation.setDeviceMetricsOverride", width=breite, height=780, deviceScaleFactor=1, mobile=True)
             s.oeffnen(f"/materialablage/artikel/{aid}", warten=0.5)
-            ohne_angebot(s)
             assert da(s, "document.querySelector('.mat-artikeltitel p.small .lnk')"), breite
             s.ruhe(0.5)
             s.js("document.querySelector('.mat-artikeltitel p.small').scrollIntoView({ block: 'center' }); true")
@@ -229,10 +221,9 @@ def artikel_fremder_entwurf(u, ids):
     finally:
         s.schliessen()
     # Rechner: dieselben Regeln; Fenster schmaler ziehen rechnet neu (ResizeObserver am Inhalt).
-    s = u.seite("matverwaltung", 1280, 900, False)
+    s = u.seite("matverwaltung", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/materialablage/artikel/{aid}", warten=0.5)
-        ohne_angebot(s)
         assert da(s, "document.querySelector('.mat-artikeltitel p.small .lnk')"), "Rechner"
         for breite in (1280, 700, 1280):
             s.b.rufen("Emulation.setDeviceMetricsOverride", width=breite, height=900, deviceScaleFactor=1, mobile=False)
@@ -250,11 +241,10 @@ def durchgang_ausnehmen(u, ids):
     """F26: Der Materialwart (verwaltet, prüft nicht) sieht „Ausnehmen“ als grauen Knopf – am Rechner und in der Karte
     (44 px am Finger); kein roter Textknopf in der Liste. Der Knopf öffnet weiter den Dialog mit dem Pflichtgrund."""
     for breite, hoehe, touch in ((1280, 900, False), (390, 844, True)):
-        s = u.seite("materialwart", breite, hoehe, touch)
+        s = u.seite("materialwart", breite, hoehe, touch, angebot=False)
         try:
             s.oeffnen(f"/materialablage/durchgang/{ids['rid']}", warten=0.5)
             s.ruhe(1.0)
-            ohne_angebot(s)
             assert da(s, "document.querySelector('#dg-liste [data-act=\"ausnehmen\"]')"), breite
             k = s.js("""(() => { const b = [...document.querySelectorAll('#dg-liste [data-act="ausnehmen"]')];
               const st = getComputedStyle(b[0]), r = b[0].getBoundingClientRect();
@@ -302,11 +292,10 @@ def pruefung(u, ids, breite, hoehe, touch):
     assert r.status_code == 201, r.get_json()
     pid = r.json["pruefung"]["id"]
     punkt = f"#pp-{r.json['pruefung']['punkte'][0]['id']}"
-    s = u.seite("pruefer", breite, hoehe, touch)
+    s = u.seite("pruefer", breite, hoehe, touch, angebot=False)
     try:
         s.oeffnen(f"/materialablage/pruefung/{pid}", warten=0.5)
         assert da(s, "document.querySelector('.mat-punkt')", 15), wo
-        ohne_angebot(s)
         s.ruhe(0.6)
         z = s.js(PFADZEILE)
         if breite < 1024:
@@ -352,10 +341,9 @@ def pruefung(u, ids, breite, hoehe, touch):
 
 def artikel_anlegen(u, ids):
     """F14: Das Produkt ist als Pflicht gekennzeichnet; leer anlegen zeigt die Meldung am Feld (wie bisher)."""
-    s = u.seite("matverwaltung", 1280, 900, False)
+    s = u.seite("matverwaltung", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/materialablage/artikel/neu?ordner={ids['lager']}", warten=0.5)
-        ohne_angebot(s)
         assert da(s, "document.querySelector('#an-q')"), "Formular"
         f = s.js("""(() => { const q = document.getElementById('an-q');
           return { label: document.querySelector('label[for="an-q"]').textContent, pflicht: q.getAttribute('aria-required') }; })()""")
