@@ -5,6 +5,7 @@ pytest tests/test_plan_p6_folge2.py
    Prüfformular-Editor, „Neue Version“) und die beim gründlichen Suchen gefundenen (Felder, die der Server als Pflicht
    prüft). Jedes Feld mit `required` trägt „(Pflicht)“ – außer in den Formularen der Anmeldung, in denen jedes Feld
    Pflicht ist und das eine freiwillige „(optional)“ heißt.
+2. „angemeldete Nutzer“ neutral: Anmeldeseite und Profil; „Nutzer“ steht in keinem sichtbaren Text der Vorlagen mehr.
 
 Alles Platzhalter."""
 import os
@@ -75,7 +76,24 @@ def test_required_hat_kennzeichen():
     assert '<label for="reason">Begründung <span class="muted">(optional)</span></label>' in lies("app/templates/login.html")
 
 
+# --- 2. „angemeldete Nutzer“ ------------------------------------------------------------------------------------------
+
+def test_angemeldete_neutral():
+    assert '<p class="small">Die Inhalte sind nur nach der Anmeldung sichtbar.</p>' in lies("app/templates/login.html")
+    assert ("Name und Kontaktdaten sind für alle anderen Angemeldeten sichtbar, wenn du als Ansprechpartner eingetragen bist."
+            in lies("app/templates/profil.html"))
+    # In keiner Vorlage steht „Nutzer“ noch außerhalb eines Jinja-Kommentars.
+    vorlagen = os.path.join(WURZEL, "app", "templates")
+    for wurzel, _, dateien in os.walk(vorlagen):
+        for name in dateien:
+            if name.endswith(".html"):
+                rel = os.path.relpath(os.path.join(wurzel, name), WURZEL)
+                ohne = re.sub(r"\{#.*?#\}", "", lies(rel), flags=re.S)
+                assert "Nutzer" not in ohne, rel
+
+
 if __name__ == "__main__":
     test_pflicht_beschriftungen()
     test_required_hat_kennzeichen()
+    test_angemeldete_neutral()
     print("Alle Prüfungen bestanden.")
