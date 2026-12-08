@@ -291,7 +291,7 @@
         <div><label for="u-name">Name</label><input type="text" id="u-name" value="${S.esc(u.name)}"></div>
         <div><label for="u-gl">Gliederung</label><input type="text" id="u-gl" value="${S.esc(u.gliederung)}"></div>
       </div>
-      <label for="u-email">E-Mail-Adresse</label><input type="email" id="u-email" value="${S.esc(u.email)}" required>
+      <label for="u-email">E-Mail-Adresse (Pflicht)</label><input type="email" id="u-email" value="${S.esc(u.email)}" required>
       <label for="u-phone">Telefon</label><input type="tel" id="u-phone" value="${S.esc(u.phone)}">
       <label>Rechte${S.info("Rechte", `„kein Zugriff“ sperrt das Modul (in der Strömipedia: nur die für alle Angemeldeten freigegebenen Seiten lesen) · „Mitglied“ liest und arbeitet mit
         (Riegenkarten: bewertet in den eigenen Lehrgängen; Materialablage: Bestand über Freigaben je Ordner) · „Redakteur“
