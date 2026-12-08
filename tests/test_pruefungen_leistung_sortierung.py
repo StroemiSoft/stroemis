@@ -19,7 +19,8 @@ from einfuehrung_browser import Umgebung, uebersprungen  # noqa: E402
 # (Name, Vorname, Versuche) – absichtlich nicht alphabetisch angelegt
 PERSONEN = [("Weber", "Dora", []), ("Zander", "Zoe", ["bestanden"]), ("Becker", "Bert", ["mangelhaft"]),
             ("Adler", "Anton", ["bestanden"]), ("Müller", "Maria", ["mangelhaft", "bestanden"])]
-LISTE = r"[...document.querySelectorAll('.zellen-liste .zelle-zeile .tn-name')].map((e) => e.textContent.replace(/,\s*Lehrgang.*$/, '').trim())"
+# Vor dem Namen steht seit Phase 1 (08.12.2026, F11) das Zeichen „✓“/„✗“ des Lehrgangsergebnisses – abgestreift.
+LISTE = r"[...document.querySelectorAll('.zellen-liste .zelle-zeile .tn-name')].map((e) => e.textContent.replace(/,\s*Lehrgang.*$/, '').replace(/^[✓✗]/, '').trim())"
 
 
 def _lauf(u):

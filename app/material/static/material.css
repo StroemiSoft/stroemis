@@ -1121,13 +1121,10 @@ table.list.mat-ue td.mat-ue-name { padding-left: calc(6px + var(--ue-einzug)); }
 .mat-ue tr.mat-ue-oben .mat-ue-name > a { font-weight: 700; }
 .mat-ue th.mat-ue-zahl, .mat-ue td.mat-ue-zahl { text-align: center; white-space: nowrap; width: 1%; }
 .mat-ue td.mat-ue-zahl .mat-zahl { margin-left: 0; min-width: 2em; text-decoration: none; }
-/* Überfahren der Zeile (Neubewertung 07.12.2026, B6): Die Links einer Zeile werden dann dunkelrot (app.css, table.list
-   tr:hover) – die Zahlmarken behalten ihre Schrift (Weiß, auf Gelb Anthrazit), sonst stünde Dunkelrot auf der farbigen
-   Fläche (1,0 bis 1,5 : 1, „Lebensdauer erreicht“ unsichtbar). Liegt der Zeiger auf der Marke selbst, ist sie
-   unterstrichen. */
+/* Liegt der Zeiger auf der Zahlmarke selbst, ist sie unterstrichen (Neubewertung 07.12.2026, B6). Das Überfahren der
+   Zeile ändert ihre Schrift nicht mehr: Seit Phase 1 (08.12.2026) färbt app.css die Links einer überfahrenen Zeile nicht
+   mehr dunkelrot – die frühere Ausnahme „Zahl bleibt weiß“ machte die hellen Marken „neu“/„gesperrt“ unlesbar (1,05 : 1). */
 @media (hover: hover) and (pointer: fine) {
-  table.list tr:hover td a.mat-zahl { color: var(--weiss); }
-  table.list tr:hover td a.mat-zahl.s-bald_faellig { color: var(--anthrazit); }
   .mat-ue td.mat-ue-zahl a.mat-zahl:hover { text-decoration: underline; }
 }
 .mat-ue .mat-ue-tag { white-space: nowrap; }
