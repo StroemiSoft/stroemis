@@ -15805,3 +15805,28 @@ Tests: neu `test_dunkelmodus_entfernt.py` (statt `test_plan0812_p1b.py`); `test_
 angepasst auf die Grund-Tokens `test_module_uiux_u1b.py`, `test_plan0812_p1.py`, `test_material_formular_autosave.py`,
 `test_material_l5.py`, `test_material_mangel.py`, `test_plan_p4_material.py`, `test_plan_p6_folge.py`,
 `test_plan_p6_kopf.py`.
+
+## Pipeline vor dem Deploy und Testlauf (08.12.2026)
+
+Wunsch des Nutzers vom 08.12.2026: die Tests lokal und in GitHub überarbeiten und die Pipeline bis zum Deploy prüfen.
+Befund: Der Deploy der Produktion startete mit dem Push auf `main`, parallel zu den Tests – von den letzten 100
+Läufen waren 7 auf `main` rot und trotzdem ausgerollt; nach `docker compose up` prüfte niemand, ob die App startet;
+das Image wurde erst auf dem VPS gebaut; der häufigste rote Lauf war ein Zeitlimit (`test_pruefungen_import`).
+Entscheidungen des Nutzers: Deploy erst nach grünen Tests, nach dem Deploy prüfen und zurückrollen, `dev` zieht von
+selbst nach. Kein Schema, keine Änderung an der App.
+
+- **`scripts/tests.py`:** ein Testlauf für lokal und GitHub (nur Standardbibliothek): jede Datei als eigenes Skript,
+  je Kern eine, 15 min Frist; Auswahl nach Wörtern im Namen oder `--geaendert` (Tests, die eine geänderte Datei beim
+  Namen nennen; bei Abhängigkeiten, Dockerfile, gemeinsamen Helfern alles); `--teil K/N` nach Laufzeit ausgeglichen
+  (`tests/laufzeiten.json`); rote Dateien laufen einmal allein nach – grün allein heißt „wackelig“ (Warnung, Lauf grün).
+- **`tests.yml`:** Teile über `scripts/tests.py` (gleich lang statt 20–31 min Rechenzeit je Teil), Protokolle als
+  Artefakt, neuer Job „Docker-Image“ (bauen, nur lesbar und ohne Rechte starten, `/healthz`), „Tests“ sammelt ihn mit ein.
+- **`deploy.yml`:** Produktion erst nach grünem „Tests“ auf `main` für genau diesen Commit (`workflow_run`); danach
+  `dev` vorspulen und ausrollen (bei eigenen Commits auf `dev` nur eine Warnung). Push auf `dev` und „Run workflow“ wie
+  bisher.
+- **`ausrollen.yml`** (neu, von `deploy.yml` aufgerufen): auf den geprüften Commit vorspulen, Image als `:vorher`
+  merken, bauen, bis zu 90 s auf `/healthz` warten; sonst Klon und Image zurück, Lauf rot.
+- **`test_pruefungen_import`:** `test_grenzen_vor_dem_laden` misst die Zeit als Rechenzeit ohne tracemalloc und den
+  Speicher getrennt – mit tracemalloc und Wanduhr lag „leere_c“ auf dem ausgelasteten Runner bei 2,0–2,6 s (Grenze 2 s).
+- README („Automatisches Deployment“, „Tests bei jedem Pull Request“, „Entwicklungsumgebung“, „Entwicklung ohne
+  Docker“), CLAUDE.md („dev zieht mit“).

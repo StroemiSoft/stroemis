@@ -1,0 +1,116 @@
+name: Ausrollen
+
+# Rollt einen geprüften Stand auf dem VPS aus – nur von deploy.yml aufgerufen (workflow_call), nie für sich. Zwei
+# Umgebungen auf demselben VPS, jede in einem eigenen Klon des Repositories:
+#   main  →  Produktion   (strömis.de,     Ordner DEPLOY_PATH,      Port 8080)
+#   dev   →  Entwicklung  (dev.strömis.de, Ordner DEPLOY_PATH_DEV,  Port 8008)
+# Ablauf auf dem VPS: Klon auf genau den übergebenen Commit vorspulen, das laufende Image als „:vorher“ merken, neu
+# bauen und starten, dann bis zu 90 s auf /healthz warten (im Container, wie der HEALTHCHECK im Dockerfile). Wird die
+# App nicht gesund, kommen Klon und Image „:vorher“ zurück, und der Lauf wird rot – die Seite bleibt auf dem alten Stand.
+# Grenze des Zurückrollens: Hat der neue Stand beim Start schon das Datenbankschema gehoben, läuft der alte Code auf
+# dem neuen Schema – dann meldet der zweite Health-Check das ausdrücklich.
+on:
+  workflow_call:
+    inputs:
+      zweig:
+        description: main (Produktion) oder dev (Entwicklung)
+        type: string
+        required: true
+      sha:
+        description: der geprüfte Commit, der ausgerollt wird
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  ausrollen:
+    name: ${{ inputs.zweig == 'main' && 'Produktion' || 'Entwicklung' }}
+    if: inputs.zweig == 'main' || inputs.zweig == 'dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Auf dem VPS ausrollen, prüfen, bei Bedarf zurückrollen (${{ inputs.zweig }} @ ${{ inputs.sha }})
+        # Auf einen festen Stand gepinnt (Tag v1 vom 2026-10-15): Ein wanderndes Tag könnte sonst
+        # morgen anderen Code mit dem Deploy-Schlüssel ausführen. Zum Heben: neue Prüfsumme eintragen.
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1
+        env:
+          ZWEIG: ${{ inputs.zweig }}
+          SHA: ${{ inputs.sha }}
+          # Entwicklung: eigener Klon. Ohne Secret DEPLOY_PATH_DEV liegt er neben dem der Produktion
+          # (DEPLOY_PATH mit „-dev“ dahinter).
+          ZIEL: ${{ inputs.zweig == 'main' && secrets.DEPLOY_PATH || (secrets.DEPLOY_PATH_DEV || format('{0}-dev', secrets.DEPLOY_PATH)) }}
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.DEPLOY_PORT || 22 }}
+          command_timeout: 25m
+          envs: ZWEIG,ZIEL,SHA
+          script: |
+            set -e
+            case "$ZWEIG" in main|dev) ;; *) echo "Der Zweig $ZWEIG wird nicht ausgerollt." >&2; exit 1 ;; esac
+            case "$SHA" in *[!0-9a-f]*|"") echo "Ungültiger Commit „$SHA“." >&2; exit 1 ;; esac
+            if [ ! -d "$ZIEL/.git" ]; then
+              echo "Auf dem VPS gibt es unter $ZIEL noch keinen Klon für den Zweig $ZWEIG." >&2
+              echo "Einmalig einrichten: scripts/dev-einrichten.sh (siehe README, Entwicklungsumgebung)." >&2
+              exit 1
+            fi
+            cd "$ZIEL"
+            git fetch origin "$ZWEIG"
+            git checkout "$ZWEIG"
+            # Nur Commits, die auf dem Zweig liegen: der übergebene muss Vorfahr von origin/$ZWEIG sein.
+            if ! git merge-base --is-ancestor "$SHA" "origin/$ZWEIG"; then
+              echo "$SHA liegt nicht auf origin/$ZWEIG – nicht ausgerollt." >&2
+              exit 1
+            fi
+            VORHER=$(git rev-parse HEAD)
+            git merge --ff-only "$SHA"
+            # Der Container läuft als Nutzer 1000 und schreibt nach ./data. Gehört der Ordner jemand
+            # anderem (oder fehlt er – dann legt Docker ihn als root an), stürbe jeder Arbeitsprozess
+            # beim Start. Dann lieber hier abbrechen: Der laufende Container bleibt, wie er ist.
+            if [ "$(stat -c %u data 2>/dev/null)" != "1000" ]; then
+              git reset -q --hard "$VORHER"
+              echo "$ZIEL/data fehlt oder gehört nicht dem Nutzer 1000 – Deploy abgebrochen." >&2
+              echo "Einmalig:  mkdir -p '$ZIEL/data' && sudo chown -R 1000:1000 '$ZIEL/data'" >&2
+              exit 1
+            fi
+            # Das laufende Image merken, bevor der Bau „:latest“ neu vergibt.
+            IMG=$(docker compose config --images 2>/dev/null | head -n 1)
+            ALT=""
+            if [ -n "$IMG" ] && docker image inspect "$IMG" > /dev/null 2>&1; then
+              ALT="${IMG%:*}:vorher"
+              docker tag "$IMG" "$ALT"
+            fi
+            gesund() {
+              for i in $(seq 1 30); do
+                if docker compose exec -T stroemis python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)" > /dev/null 2>&1; then
+                  # Noch einmal nach 5 s: Ein Prozess, der gleich nach dem Start stirbt, soll nicht als gesund gelten.
+                  sleep 5
+                  docker compose exec -T stroemis python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)" > /dev/null 2>&1 && return 0
+                fi
+                sleep 3
+              done
+              return 1
+            }
+            if docker compose up -d --build --remove-orphans && gesund; then
+              echo "$ZWEIG läuft auf $(git rev-parse --short HEAD) und ist gesund (vorher $(git rev-parse --short "$VORHER"))."
+              docker image prune -f
+              exit 0
+            fi
+            echo "::error::$ZWEIG @ $(git rev-parse --short HEAD) wurde nicht gesund – zurück auf $(git rev-parse --short "$VORHER")." >&2
+            docker compose logs --tail 100 stroemis >&2 || true
+            git reset -q --hard "$VORHER"
+            if [ -n "$ALT" ]; then
+              docker tag "$ALT" "$IMG"
+              docker compose up -d --no-build --remove-orphans
+            else
+              docker compose up -d --build --remove-orphans
+            fi
+            if gesund; then
+              echo "Zurückgerollt: $ZWEIG läuft wieder auf $(git rev-parse --short HEAD)." >&2
+            else
+              echo "::error::Auch der alte Stand $(git rev-parse --short HEAD) wird nicht gesund (Datenbankschema schon gehoben?) – bitte sofort von Hand ansehen." >&2
+            fi
+            exit 1

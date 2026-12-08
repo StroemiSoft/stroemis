@@ -397,11 +397,29 @@ Nach einem Update gilt: Wer die Anwendung im Browser offen hat, lädt die Seite 
 
 ### Automatisches Deployment
 
-`.github/workflows/deploy.yml` verbindet sich bei jedem Push nach `main` oder `dev` (oder von Hand über „Run
-workflow“ in GitHub) per SSH mit dem VPS. `main` geht in die Produktion (Klon unter `DEPLOY_PATH`), `dev` in die
-Entwicklungsumgebung (eigener Klon, siehe unten); andere Zweige werden nie ausgerollt. Im jeweiligen Klon führt
-er `git pull`, `docker compose up -d --build --remove-orphans` und `docker image prune -f` aus – der Build
-läuft also auf dem VPS selbst, ohne Umweg über eine Registry.
+Die Pipeline seit dem 08.12.2026, vom Pull Request bis zur Produktion:
+
+1. **Pull Request** (gegen `main` oder `dev`): `tests.yml` lässt die ganze Suite in vier Teilen laufen und baut und
+   startet das Docker-Image („Tests bei jedem Pull Request“ unten). Die Pflichtprüfung `Tests` hält den Merge an, bis
+   alles grün ist; Auto-Merge führt danach von selbst zusammen.
+2. **Merge nach `main`:** `tests.yml` läuft noch einmal auf dem Merge-Commit – das ist der Stand, der wirklich
+   ausgerollt wird (der Pull Request war gegen einen älteren `main` geprüft).
+3. **Produktion:** `.github/workflows/deploy.yml` startet erst, wenn dieser Lauf grün ist (`workflow_run`), und rollt
+   genau diesen Commit aus. Rot oder abgebrochen: kein Deploy, nur eine Warnung im Lauf „Deploy“.
+4. **Entwicklung:** Danach wird `dev` auf denselben Commit vorgespult und `dev.strömis.de` ausgerollt. Hat `dev`
+   eigene Commits, bleibt es stehen (Warnung „dev nicht nachgezogen“) – dann `main` von Hand in `dev` mergen.
+
+Ein Push nach `dev` (Pull Request gegen `dev`, Vorspulen von Hand) rollt `dev.strömis.de` sofort aus; „Run workflow“
+rollt den gewählten Zweig ohne Warten auf Tests aus (Notweg). Andere Zweige werden nie ausgerollt.
+
+Ausgerollt wird in `.github/workflows/ausrollen.yml` per SSH auf dem VPS, `main` in den Klon unter `DEPLOY_PATH`,
+`dev` in den eigenen Klon (siehe unten): Klon auf den geprüften Commit vorspulen, das laufende Image als `:vorher`
+merken, `docker compose up -d --build --remove-orphans` – der Build läuft auf dem VPS selbst, ohne Umweg über eine
+Registry –, dann bis zu 90 s auf `/healthz` im Container warten (zweimal im Abstand von 5 s). Erst wenn die App gesund
+ist, räumt `docker image prune -f` auf. Wird sie nicht gesund, gehen Klon und Image auf den vorigen Stand zurück und
+der Lauf wird rot; die Seite bleibt erreichbar. Grenze: Hat der neue Stand beim Start schon das Datenbankschema
+gehoben, läuft der alte Code auf dem neuen Schema – wird auch er nicht gesund, sagt der Lauf das ausdrücklich, und es
+muss jemand von Hand auf den VPS.
 Vorher prüft er, dass `data/` dem Nutzer 1000 gehört; sonst bricht er ab, und der laufende
 Container bleibt stehen, statt durch einen ersetzt zu werden, der beim Start an fehlenden Schreibrechten stirbt.
 Läuft gerade schon ein Deploy (auch der anderen Umgebung), wartet ein zweiter statt parallel zu starten. Die SSH-Action ist auf einen festen
@@ -432,12 +450,19 @@ funktioniert unverändert genauso wie bisher.
 ### Tests bei jedem Pull Request
 
 `.github/workflows/tests.yml` (seit dem 20.11.2026) lässt die ganze Testsuite bei jedem Pull Request (auch gegen
-`dev`), bei jedem Push nach `main` und von Hand über „Run workflow“ laufen: jede `tests/test_*.py` als eigenes Skript wie
-unter „Entwicklung ohne Docker“, je Kern eine gleichzeitig, höchstens 15 Minuten je Datei. Ein Push nach `dev` löst seit
-dem 02.12.2026 keinen Lauf mehr aus – `dev` bekommt `main` per Vorspulen, derselbe Commit ist dort schon geprüft. Seit
-dem 02.12.2026 läuft die Suite in vier Teilen auf vier Runnern zugleich (Job „Teil 1“ … „Teil 4“, die Dateien reihum
-nach Namen verteilt): Auf einem Runner waren alle vier Kerne schon ausgelastet, ein Lauf dauerte zuletzt rund 18 Minuten,
-in Teilen sind es rund 7. Der Job „Tests“ sammelt die Teile ein – er ist die Pflichtprüfung. Dazu kommen Python 3.12 wie im Image, die Systempakete für
+`dev`), bei jedem Push nach `main` und von Hand über „Run workflow“ laufen – seit dem 08.12.2026 mit demselben Skript wie
+lokal, `scripts/tests.py` (unter „Entwicklung ohne Docker“): jede `tests/test_*.py` als eigenes Skript, je Kern eine
+gleichzeitig, höchstens 15 Minuten je Datei. Ein Push nach `dev` löst keinen Lauf aus – `dev` bekommt `main` per
+Vorspulen, derselbe Commit ist dort schon geprüft. Die Suite läuft in vier Teilen auf vier Runnern zugleich (Job
+„Teil 1“ … „Teil 4“): Seit dem 08.12.2026 verteilt `--teil K/4` die Dateien nach ihrer Laufzeit
+(`tests/laufzeiten.json`, gemessen in GitHub Actions; neue Dateien zählen 60 s) statt reihum nach Namen, die langen
+zuerst – die Teile sind gleich lang (je rund 25 min Rechenzeit), vorher lagen sie zwischen 20 und 31. Eine rote Datei läuft
+einmal allein nach: Grün allein heißt „wackelig“ – der Lauf bleibt grün, die Datei steht als Warnung im Lauf und in der
+Zusammenfassung; rot allein bleibt rot. Die Protokolle aller Dateien liegen sieben Tage als Artefakt `testlogs-teil-K`
+am Lauf. Der Job „Docker-Image“ baut das Image wie der VPS, startet es mit denselben Schutzschaltern wie
+`docker-compose.yml` (nur lesbar, ohne Rechte, Wegwerf-`.env`) und wartet auf `/healthz` – ein Fehler im Dockerfile oder
+beim Start fällt so vor dem Merge auf. Der Job „Tests“ sammelt veraPDF, die Teile und das Image ein – er ist die
+Pflichtprüfung, und auf `main` löst sein Grün den Deploy aus. Dazu kommen Python 3.12 wie im Image, die Systempakete für
 WeasyPrint, ffmpeg und für die Tests allein pytest 9.1.1 und poppler-utils – `test_pruefungen_import` nimmt
 `pytest.raises` auch als Skript, und `pdf_seiten` liest Protokolle mit `pdftotext` (ohne fiele es auf pypdf zurück,
 das Leerzeichen vor Satzzeichen setzt); ins Image gehört beides nicht. Die Browser-Tests und die Prüfstände
@@ -454,15 +479,16 @@ Actions sind wie beim Deploy auf feste Commits gepinnt.
 Damit ein Pull Request erst mit grünen Tests nach `main` (und damit in die Produktion) geht – auch mit Auto-Merge:
 unter **Settings → Rules → Rulesets** eine Regel für `main` mit „Require status checks to pass“ und dem Check
 `Tests` anlegen (er steht zur Auswahl, sobald der Workflow einmal gelaufen ist), dann unter **Settings → General →
-Pull Requests** „Allow auto-merge“ einschalten. Ein direkter Push nach `main` wird weiterhin sofort ausgerollt; die
-Tests laufen dann nur daneben.
+Pull Requests** „Allow auto-merge“ einschalten. Auch ein direkter Push nach `main` geht erst nach grünen Tests in die
+Produktion (`deploy.yml` wartet auf den Lauf auf `main`).
 
 ### Entwicklungsumgebung (dev.strömis.de)
 
 Der Zweig `dev` läuft genauso wie die Produktion, nur getrennt: eigener Klon auf demselben VPS, eigene `.env`,
 eigene Daten, eigener Container `stroemis-dev` auf Port 8008, erreichbar unter `https://dev.strömis.de`
-(`dev.xn--strmis-yxa.de`). Jeder Push auf `dev` rollt dort automatisch aus; was sich bewährt hat, kommt per Merge
-nach `main` und damit in die Produktion. Die Entwicklung beginnt mit leeren Daten und schickt Mails mit „(DEV)“ im
+(`dev.xn--strmis-yxa.de`). Jeder Push auf `dev` rollt dort automatisch aus, und nach jedem Deploy der Produktion
+zieht `dev` von selbst auf `main` nach (siehe „Automatisches Deployment“); was nur für `dev` gedacht ist, kommt als
+Pull Request gegen `dev`. Die Entwicklung beginnt mit leeren Daten und schickt Mails mit „(DEV)“ im
 Absendernamen.
 
 Nach jeder Anmeldung zeigt die Entwicklung einmal den Hinweis „Entwicklungsserver“ (Daten können sich ändern oder
@@ -1810,6 +1836,9 @@ der Datei eingefügt wird.
 ```bash
 pip install -r requirements.txt
 python run.py                 # http://127.0.0.1:8080, Daten in ./data
+python scripts/tests.py --geaendert   # Tests zu den eigenen Änderungen gegenüber origin/main (Name der geänderten Datei im Test)
+python scripts/tests.py material      # nur Dateien mit „material“ im Namen; ohne Wort: die ganze Suite wie in GitHub
+python scripts/tests.py --liste --geaendert  # nur zeigen, was laufen würde
 python tests/test_smoke.py    # Rauchtest über die API (Login, Upload, EXIF, Rechte, Wiki, Reset)
                               # und Härtungstest (Freigaben, alte Adressen, Anmeldebremse, Grenzen)
 python tests/test_pruefstaende_html.py  # die Prüfstände tests/*.html in Chromium (wie per Doppelklick), rot bei jeder roten Zeile

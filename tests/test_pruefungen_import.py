@@ -531,18 +531,24 @@ def xlsx_bomben():
 def test_grenzen_vor_dem_laden():
     """Was openpyxl schon beim Laden anlegt (Zellen je <c>, Felder verbundener Zellen, Links, Kommentare), wird vorher
     gezählt (_blaetter_vorpruefen): Jede Datei aus xlsx_bomben wird abgelehnt, ohne dass openpyxl lädt – in unter
-    2 s und mit wenig Speicher. Zulässige Listen mit verbundenen Kopfzellen und Links bleiben lesbar."""
+    2 s Rechenzeit und mit wenig Speicher. Zulässige Listen mit verbundenen Kopfzellen und Links bleiben lesbar.
+    Zeit und Speicher werden getrennt gemessen: tracemalloc bremst selbst stark, und die Wanduhr zählt auf einem
+    ausgelasteten Rechner (parallele Testdateien in GitHub Actions) die anderen Prozesse mit – „leere_c“ lag dort
+    mit tracemalloc bei 2,0–2,6 s und machte den Lauf rot, obwohl die Datei richtig und ohne Laden abgelehnt wurde."""
     geladen = []
     alt = pi.openpyxl.load_workbook
     pi.openpyxl.load_workbook = lambda *a, **k: geladen.append(1) or alt(*a, **k)
     try:
         for name, roh in xlsx_bomben().items():
             assert len(roh) < 40_000, (name, len(roh))
+            t0 = time.process_time()
+            with pytest.raises(ImportFehler):
+                analysieren(roh, dateiname=f"{name}.xlsx")
+            dauer = time.process_time() - t0
             tracemalloc.start()
-            t0 = time.time()
             with pytest.raises(ImportFehler) as e:
                 analysieren(roh, dateiname=f"{name}.xlsx")
-            dauer, spitze = time.time() - t0, tracemalloc.get_traced_memory()[1]
+            spitze = tracemalloc.get_traced_memory()[1]
             tracemalloc.stop()
             text = str(e.value)
             assert not geladen and dauer < 2 and spitze < 50 * 1024 * 1024, (name, dauer, spitze, text)
