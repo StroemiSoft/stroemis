@@ -87,6 +87,10 @@ def test_statisch():
     # F15
     assert 'S.toast(`${kontoName(u)}: ${m.t} → ${stufeWort(wert)}`, false, { aktion: "Rückgängig", tun: () => rechteZurueck(u, vorher) });' in admin
     assert 'S.toast("Gespeichert");\n      }\n    } catch (err) { S.toast(err.message, true); }\n    zeichneRechte' not in admin
+    # Maßnahmenplan 08.12.2026: F9 „Rückgängig“ 10 s (vorher 8 s), A27 Name des Kontos am Auswahlfeld
+    assert "toastTimer = setTimeout(ablauf, opt.aktion ? 10000 : isError ? 5000 : 2800);" in lies("app/static/js/common.js")
+    assert "const name = opts.konto ? `${m.t}: Recht von ${opts.konto.name || opts.konto.email}` : m.t;" in admin
+    assert 'aria-label="${S.esc(name)}"' in admin and 'aria-label="${S.esc(m.t)}"' not in admin
     # F60
     login = lies("app/templates/login.html")
     assert "Dazu die {{ modul.name.pruefungen }} für die Bewertung im Lehrgang und die {{ modul.name.material }}" in login
@@ -232,6 +236,9 @@ def leitstelle(u):
         uid = u.ids["mitglied"]
         zeile = f"#users tr[data-id='{uid}']"
         assert da(s, f"document.querySelector(\"{zeile} select[data-modul=material]\")", 15)
+        # A27 (Audit 08.12.2026): Das Feld nennt Modul und Konto – ohne Zeilenbezug hießen alle fünf nur nach dem Modul.
+        namen = s.js(f"[...document.querySelectorAll(\"{zeile} select[data-modul]\")].map((e) => e.getAttribute('aria-label'))")
+        assert "Materialablage: Recht von Übungskonto mitglied" in namen and all(n.endswith(": Recht von Übungskonto mitglied") for n in namen), namen
         # F47: im Seitenkopf nur „Konto anlegen“ (seit Phase 6, F12, „Konto“ statt „Nutzer“)
         assert s.js("[...document.querySelectorAll('#kopf-knoepfe button')].map((b) => b.textContent.trim())") == ["+ Konto anlegen"]
         # F15: Hochstufen fragt nach; Abbrechen ändert nichts
