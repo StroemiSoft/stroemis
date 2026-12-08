@@ -178,7 +178,8 @@ def test_f26_startseite():
 
 def test_statisch():
     js = lies("app/material/static/material.js")
-    assert "`${Number(a.lebensdauer_proz)}&nbsp;% verbraucht`" in js and "`Lebensdauer ${Number(a.lebensdauer_proz)}&nbsp;% verbraucht`" in js
+    assert "`${Number(a.lebensdauer_proz)}&nbsp;% verbraucht`" in js
+    assert '`<span class="mat-ld-wort">Lebensdauer </span>${Number(a.lebensdauer_proz)}&nbsp;% verbraucht`' in js
     assert '<span class="mat-fortschritt mat-ld-balken" aria-hidden="true">' in js
     assert "Lebensdauer ${a.lebensdauer_proz} %" not in js                     # die Zahl ohne Richtung ist weg
     for text in ('"<strong>Eingangsprüfung ausstehend</strong>"', '"<strong>Freiprüfung ausstehend</strong>"',

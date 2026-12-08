@@ -2216,7 +2216,9 @@
   const ldMini = (a, text) => `<span class="mat-ld-mini mat-ld-${esc(a.lebensdauer_farbe || (a.status === "lebensdauer" ? "rot" : "gruen"))}"><span class="mat-fortschritt mat-ld-balken" aria-hidden="true"><span style="width:${Math.max(0, Math.min(100, Number(a.lebensdauer_proz)))}%"></span></span>
     <span class="mat-ld-wert${a.status === "lebensdauer" ? " mat-warn" : ""}">${text}</span></span>`;
   const ldProz = (a) => (hatLdProz(a) ? ldMini(a, `${Number(a.lebensdauer_proz)}&nbsp;% verbraucht`) : '<span class="muted">–</span>');
-  const ldZusatz = (a) => (hatLdProz(a) ? `<div class="mat-ld-zusatz small">${ldMini(a, `Lebensdauer ${Number(a.lebensdauer_proz)}&nbsp;% verbraucht`)}</div>` : "");
+  // In der engen Tabelle nennt der Kopf „Lebensdauer“ schon – dort bleibt das Wort nur für Vorlesehilfen (material.css), die
+  // Zeile bleibt einzeilig; als Karte steht es da.
+  const ldZusatz = (a) => (hatLdProz(a) ? `<div class="mat-ld-zusatz small">${ldMini(a, `<span class="mat-ld-wort">Lebensdauer </span>${Number(a.lebensdauer_proz)}&nbsp;% verbraucht`)}</div>` : "");
   // Die Zeilen der Artikelliste – auch für Zeilen, die „weitere anzeigen“ später anhängt (Ordnerseite).
   function artikelZeilen(liste, opts) {
     // Weiche Trennstellen in den längsten Wörtern der Liste: Zwischen 821 und 900 px Inhaltsbreite (Fold aufgeklappt,

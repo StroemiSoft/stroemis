@@ -2790,6 +2790,12 @@ table.list.mat-artikel tr.mat-zweig-mehr > td { padding: 10px 8px 14px; }
 .mat-ld-mini .mat-ld-balken { flex: none; width: 40px; height: 8px; margin: 0; }
 #mat-inhalt table.list.mat-tabelle :is(th, td).mat-be-zahl.mat-ld-spalte { width: auto; white-space: normal; }
 .mat-ld-spalte .mat-ld-mini { flex-direction: column; gap: 3px; }
+/* Unter dem Status in der engen Tabelle (601–1099 px Inhalt, mit Ablage; der Kopf nennt „Lebensdauer“) ohne das Wort –
+   „Lebensdauer 66 % verbraucht“ mit Balken brach dort in eine zweite Zeile; als Karte (bis 600 px) steht es da. */
+@container mat-seite (min-width: 601px) {
+  .mat-ld-zusatz .mat-ld-wort { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap; }
+}
 /* Prüfformular: Systemfeld „Nutzung seit der letzten Prüfung“ im Abschnitt „Prüfpunkte“ vor den Punkten – Überschrift wie
    eine Gruppe der Prüfpunkte (.mat-gruppe), die Angaben in einer Karte wie ein Prüfpunkt. */
 .mat-nutzung { margin: 0 0 14px; }
