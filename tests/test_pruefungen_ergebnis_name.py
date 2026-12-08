@@ -7,7 +7,9 @@ python tests/test_pruefungen_ergebnis_name.py  oder  pytest tests/test_pruefunge
 Vorher stand in der Matrix am Namen nur das Schloss; das Ergebnis zeigten Marken („bestanden“/„nicht bestanden“) in der
 Teilnehmerliste, „je Leistung“, den Mängeln und am großen Bild. Jetzt ist der Name selbst grün bzw. rot – in der
 Teilnehmerliste, der Matrix, „je Leistung“ und „je Teilnehmende“ –, die Marken sind fort, und die Vorlesehilfe hört das
-Ergebnis als Wort. Über der letzten Zeile einer Leistungsbeschreibung lag ein Verlauf, auch wenn sie ganz dastand; jetzt
+Ergebnis als Wort. Seit dem Maßnahmenplan vom 08.12.2026 (Phase 1, F11 – Entscheidung des Nutzers) steht vor dem Namen
+zusätzlich das Zeichen „✓“ bzw. „✗“ (für Vorleseprogramme verborgen), damit die Farbe es nicht allein trägt; die Farben
+kommen aus den Status-Tokens. Über der letzten Zeile einer Leistungsbeschreibung lag ein Verlauf, auch wenn sie ganz dastand; jetzt
 endet nur eine längere nach drei Zeilen mit „…“. Geprüft in der echten App (Server im Faden) in Chromium als Leitung und
 als Ausbilder ohne Leitung; ohne Chromium übersprungen."""
 import os
@@ -25,9 +27,11 @@ LANG = " ".join(["Folgende Knoten müssen jederzeit sicher und richtig beherrsch
 # Je Person: Farbe des sichtbaren Namens und was die Vorlesehilfe dazu hört; dazu alle Marken mit „bestanden“
 NAMEN = r"""(() => { const farbe = (v) => { const d = document.createElement('span'); d.style.color = v; document.body.appendChild(d);
     const f = getComputedStyle(d).color; d.remove(); return f; };
-  const soll = { ok: farbe('var(--ok)'), rot: farbe('var(--rot-auf-flaeche)') };
+  const soll = { ok: farbe('var(--status-ok-text)'), rot: farbe('var(--status-gesperrt-text)') };
   const namen = [...document.querySelectorAll('#pruef .tn-name, #pruef .tn-kopfzeile .linkbtn')].filter((e) => e.offsetParent)
-    .map((e) => [e.textContent.replace(/,\s*Lehrgang.*$/, '').trim(), getComputedStyle(e).color, (e.querySelector('.nur-vorlesen') || {}).textContent || '']);
+    .map((e) => { const z = e.querySelector('.erg-zeichen');
+      return [e.textContent.replace(/,\s*Lehrgang.*$/, '').trim(), getComputedStyle(e).color, (e.querySelector('.nur-vorlesen') || {}).textContent || '',
+              z ? [z.textContent, z.getAttribute('aria-hidden'), e.firstChild === z] : null]; });
   const marken = [...document.querySelectorAll('#pruef .badge')].filter((b) => /bestanden/.test(b.textContent)).length;
   return { soll, namen, marken }; })()"""
 
@@ -54,20 +58,22 @@ def _lauf(u):
         assert k["marken"] == 0, (wo, k)
         farben = {"bestanden": k["soll"]["ok"], "nicht_bestanden": k["soll"]["rot"]}
         gesehen = {}
-        for text, farbe, vorlesen in k["namen"]:
+        for text, farbe, vorlesen, zeichen in k["namen"]:
             for name, vorname, erg in PERSONEN:
                 if name in text:
-                    gesehen[name] = (farbe, vorlesen)
+                    gesehen[name] = (farbe, vorlesen, zeichen)
         assert set(gesehen) == set(erwartet), (wo, k["namen"])
         for name, vorname, erg in PERSONEN:
             if name not in erwartet:
                 continue
-            farbe, vorlesen = gesehen[name]
+            farbe, vorlesen, zeichen = gesehen[name]
             if erg:
                 wort = "bestanden" if erg == "bestanden" else "nicht bestanden"
                 assert farbe == farben[erg] and vorlesen == f", Lehrgang {wort}", (wo, name, farbe, vorlesen, k["soll"])
+                # F11: das Zeichen vorn, verborgen für Vorleseprogramme
+                assert zeichen == ["✓" if erg == "bestanden" else "✗", "true", True], (wo, name, zeichen)
             else:
-                assert farbe not in farben.values() and not vorlesen, (wo, name, farbe, vorlesen)
+                assert farbe not in farben.values() and not vorlesen and zeichen is None, (wo, name, farbe, vorlesen, zeichen)
 
     alle = {p[0] for p in PERSONEN}
     for rolle in ("redakteur", "mitglied"):

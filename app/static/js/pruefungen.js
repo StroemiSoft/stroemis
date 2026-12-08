@@ -247,10 +247,14 @@
   const ERGEBNIS = { bestanden: ["bestanden", "gruen"], nicht_bestanden: ["nicht bestanden", "rot"] };
   /* Das Lehrgangsergebnis färbt den Namen – grün bestanden, rot nicht bestanden – überall im Modul; die Marken
      „bestanden“/„nicht bestanden“ daneben sind entfallen (Wunsch des Nutzers vom 13.11.2026, vorher stand in der Matrix
-     nur das Schloss). Die Farbe trägt es nicht allein: Die Vorlesehilfe hört das Ergebnis als Wort, der Tooltip nennt es. */
+     nur das Schloss). Die Farbe trägt es nicht allein: Vor dem Namen steht das Zeichen „✓“ bzw. „✗“ (Maßnahmenplan
+     08.12.2026, F11 – Entscheidung des Nutzers; für Vorleseprogramme verborgen), die Vorlesehilfe hört das Ergebnis als
+     Wort, der Tooltip nennt es. ergName: Zeichen, Name und Wort – überall, wo ein Name mit Ergebnis steht. */
   const ergKlasse = (tn) => (ERGEBNIS[tn.ergebnis] ? ` erg-${tn.ergebnis}` : "");
   const ergVorlesen = (tn) => (ERGEBNIS[tn.ergebnis] ? `<span class="nur-vorlesen">, Lehrgang ${ERGEBNIS[tn.ergebnis][0]}</span>` : "");
-  const tnNameHtml = (tn) => `<span class="tn-name${ergKlasse(tn)}"${ERGEBNIS[tn.ergebnis] ? ` title="Lehrgang ${ERGEBNIS[tn.ergebnis][0]}"` : ""}>${esc(tnName(tn))}${ergVorlesen(tn)}</span>`;
+  const ergZeichen = (tn) => (ERGEBNIS[tn.ergebnis] ? `<span class="erg-zeichen" aria-hidden="true">${tn.ergebnis === "bestanden" ? "✓" : "✗"}</span>` : "");
+  const ergName = (tn) => `${ergZeichen(tn)}${esc(tnName(tn))}${ergVorlesen(tn)}`;
+  const tnNameHtml = (tn) => `<span class="tn-name${ergKlasse(tn)}"${ERGEBNIS[tn.ergebnis] ? ` title="Lehrgang ${ERGEBNIS[tn.ergebnis][0]}"` : ""}>${ergName(tn)}</span>`;
   /* Bild, Name und ggf. die Plakette „eingefroren“ als eine Zeile. nameHtml erlaubt einen Knopf statt des Textes – gefärbt
      wird er über die Klasse der Zeile. ohneMarke: die Plakette setzt der Aufrufer selbst (unter den Namen). */
   function tnKopfHtml(tn, nameHtml, ohneMarke) {
@@ -1242,7 +1246,7 @@
     const hinweis = vor.length ? "" : `<p class="leerzustand">Noch keine Voraussetzungen angelegt${leitung ? " – über „Voraussetzungen verwalten“ oder den Import." : "."}</p>`;
     // Der Name ist für die Leitung ein Knopf (Bearbeiten), für alle anderen nur Text.
     const nameHtml = (tn) => (leitung
-      ? `<button type="button" class="linkbtn tn-name" data-act="tn-edit" data-tid="${tn.id}" title="Bearbeiten">${esc(tnName(tn))}${ergVorlesen(tn)}</button>`
+      ? `<button type="button" class="linkbtn tn-name" data-act="tn-edit" data-tid="${tn.id}" title="Bearbeiten">${ergName(tn)}</button>`
       : tnNameHtml(tn));
     // Desktop: Tabelle TN × Voraussetzungen, erste Spalte klebt.
     /* Offene Voraussetzungen zeigt die Plakette „n offen“ – die Zeile bzw. Karte ist nicht mehr zusätzlich rosa hinterlegt
@@ -1271,7 +1275,7 @@
        (Gerätetest B2). Wer sie selbst auf- oder zuklappt oder darin abhakt, behält den Zustand (state.vorKlapp). */
     const vorAuf = (tn) => (state.vorKlapp[tn.id] != null ? state.vorKlapp[tn.id] : tn.voraussetzungen_offen > 0);
     const karten = `<div class="tn-mobil">${tns.map((tn) => `<div class="tn-karte${tn.eingefroren ? " gesperrt" : ""}">
-      <div class="tn-kopf">${tnKopfHtml(tn, leitung ? `<button type="button" class="linkbtn" data-act="tn-edit" data-tid="${tn.id}">${esc(tnName(tn))}${ergVorlesen(tn)}</button>` : null, true)}
+      <div class="tn-kopf">${tnKopfHtml(tn, leitung ? `<button type="button" class="linkbtn" data-act="tn-edit" data-tid="${tn.id}">${ergName(tn)}</button>` : null, true)}
         ${frostMarke(tn)} ${offenMarke(tn)}</div>
       ${tn.gliederung || tn.geburtsdatum ? `<div class="small muted">${esc(tn.gliederung || "")}${tn.geburtsdatum ? `${tn.gliederung ? " · " : ""}geb. ${esc(fmtTag(tn.geburtsdatum))}` : ""}</div>` : ""}
       ${vor.length ? `<details class="vor-klapp" data-tid="${tn.id}"${vorAuf(tn) ? " open" : ""}>
@@ -2127,7 +2131,7 @@
       inhalt = `<div class="table-scroll"><table class="bew-matrix">
         <thead><tr><th scope="col" class="tn-kopf">Teilnehmende</th>${ls.map((l) => `<th scope="col" title="${esc(l.bezeichnung)}">${esc(l.bezeichnung)}${l.zeitansatz_sekunden != null ? `<br><span class="muted">Soll ${fmtZeit(l.zeitansatz_sekunden)}</span>` : ""}</th>`).join("")}</tr></thead>
         <tbody>${tns.map((tn) => `<tr class="${tn.eingefroren ? "gesperrt" : ""}">
-          <td>${tnKopfHtml(tn, `<button type="button" class="linkbtn" data-act="bew-zu-tn" data-tid="${tn.id}" title="Ansicht „je Teilnehmende“ für ${esc(tnName(tn))} öffnen">${esc(tnName(tn))}${ergVorlesen(tn)}</button>`, true)}<span class="tn-sub">${esc(tn.gliederung || "")}</span>
+          <td>${tnKopfHtml(tn, `<button type="button" class="linkbtn" data-act="bew-zu-tn" data-tid="${tn.id}" title="Ansicht „je Teilnehmende“ für ${esc(tnName(tn))} öffnen">${ergName(tn)}</button>`, true)}<span class="tn-sub">${esc(tn.gliederung || "")}</span>
             ${frostMarke(tn)} ${tn.voraussetzungen_offen ? `<span class="badge ${handeln(lg) ? "rot" : "grey"}" title="Voraussetzungen nicht vollständig">${tn.voraussetzungen_offen} ${wortHtml(tn.voraussetzungen_offen === 1 ? "Voraussetzung" : "Voraussetzungen", "Vorauss.")} offen</span>` : ""}</td>
           ${ls.map((l) => `<td>${zelleHtml(tn, l)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
     } else if (a === "leistung") {

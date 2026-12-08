@@ -63,15 +63,15 @@ def test_statisch():
     for alt in (".erg-knopf.sel", ".erg-knopf.ja.sel", ".erg-knopf.nein.sel", ".bew-wahl button.sel", "].sel {"):
         assert alt not in rk, alt
     # Seitenreiter bleiben Linien.
-    assert ".c-tabs.reiter-linie button.sel { background: none; border-bottom-color: var(--rot); color: var(--rot); }" in css
+    assert ".c-tabs.reiter-linie button.sel { background: none; border-bottom-color: var(--rot); color: var(--schwarz); }" in css   # Schrift seit 08.12.2026 nicht rot
     # Nicht gewählt: grau umrandet, Schrift Anthrazit.
     assert ".c-tabs:not(.reiter-linie) > button { background: var(--weiss); border-color: var(--grau); color: var(--anthrazit); }" in css
     assert re.search(r"\.mat-wahl3 button \{[^}]*border: 1px solid var\(--grau\);", mat) and re.search(r"\.mat-ergebnis button \{[^}]*border: 2px solid var\(--grau\);", mat)
     # Statusfarben nur als Rand (und Schrift), über die Stellschrauben.
-    assert ".mat-wahl3 button.soll { --auswahl-farbe: var(--ok); --auswahl-schrift: var(--ok); }" in mat
-    assert ".mat-ergebnis button.e-einsatzbereit { --auswahl-farbe: var(--ok); }" in mat
-    assert ".mat-ergebnis button.e-instandsetzen { --auswahl-grund: inset 0 0 0 4px var(--gelb); }" in mat
-    assert ".erg-knopf.ja, .bew-wahl button[data-erg=bestanden] { --auswahl-farbe: var(--ok); }" in rk
+    assert ".mat-wahl3 button.soll { --auswahl-farbe: var(--status-ok); --auswahl-schrift: var(--status-ok-text); }" in mat
+    assert ".mat-ergebnis button.e-einsatzbereit { --auswahl-farbe: var(--status-ok); }" in mat
+    assert ".mat-ergebnis button.e-instandsetzen { --auswahl-grund: inset 0 0 0 4px var(--status-warnung); }" in mat
+    assert ".erg-knopf.ja, .bew-wahl button[data-erg=bestanden] { --auswahl-farbe: var(--status-ok); }" in rk
     # Ankerplätze: Farbe der Art als Punkt; der Zustand steht von Anfang an in der Vorlage.
     assert ".chip.seil .chip-punkt { background: var(--co-flieder-ka); }" in css and ".chip.wasser .chip-punkt { background: var(--wasser); }" in css
     index = lies("app/templates/index.html")

@@ -113,6 +113,25 @@
   --fokus-hof: rgba(255, 237, 0, .6);   /* gelber Hof um den Tastaturfokus */
   --markierung: #fff3a8;                /* markierte Stelle im Text (Kommentar, Hervorhebung) */
   --ok-hell: #dff0e2;                   /* Fläche „hinzugekommen / in Ordnung“ (Versionsvergleich) */
+  /* Sicherheitszustände (Maßnahmenplan 08.12.2026, Phase 1, F55): eigene Signalfarben, nur über diese Tokens gefärbt –
+     Rot trägt sonst nur Marke (Logo, Bauchbinde, die eine Hauptaktion) und Gefahr. Je Zustand die Signalfarbe (kräftige
+     Fläche einer Marke oder eines Banners, Kante, Balken), die Schrift darauf (-auf), eine helle Fläche (-fl) und die
+     Schrift bzw. das Zeichen in der Zustandsfarbe auf Weiß und auf der hellen Fläche (-text). Nie Farbe allein: Wort oder
+     Zeichen stehen immer dabei (WCAG 1.4.1). Werte und Kontraste: Designsprache, Abschnitt Tokens; das dunkle Schema
+     (Phase 1b) setzt nur diese Werte um.
+     gesperrt – gesperrt, nicht einsetzen, Mangel, mangelhaft, überfällig, Lebensdauer erreicht. */
+  --status-gesperrt: var(--rot);              --status-gesperrt-auf: var(--weiss);
+  --status-gesperrt-fl: var(--rot-hell);      --status-gesperrt-text: var(--rot-dunkel);
+  /* warnung – bald fällig, neu (Eingangsprüfung offen), in Arbeit. Gelb mit dunkler Schrift; als Kante und Balken auf
+     Weiß das dunklere Gelb (-ka). Eine gelbe Schrift gibt es nicht. */
+  --status-warnung: var(--gelb);              --status-warnung-auf: var(--anthrazit);
+  --status-warnung-fl: var(--co-warning-fl);  --status-warnung-ka: var(--gelb-dunkel);
+  /* ok – nur „bestanden“ und „in Ordnung/einsatzbereit“. */
+  --status-ok: var(--ok);                     --status-ok-auf: var(--weiss);
+  --status-ok-fl: var(--co-success-fl);       --status-ok-text: var(--ok);
+  /* info – nur reine Information (offen, läuft, Beleg aus dem Archiv) – nie für etwas, das man nicht einsetzen darf. */
+  --status-info: var(--wasser);               --status-info-auf: var(--weiss);
+  --status-info-fl: var(--co-info-fl);        --status-info-text: var(--wasser);
 }
 
 * { box-sizing: border-box; }
@@ -131,12 +150,15 @@ body {
   background: var(--weiss);
   -webkit-font-smoothing: antialiased;
 }
-a { color: var(--rot); }
-@media (hover: hover) and (pointer: fine) { a:hover { color: var(--rot-dunkel); } }
+/* Links in Anthrazit und unterstrichen (Maßnahmenplan 08.12.2026, Phase 1, F55 – Entscheidung des Nutzers): Rot trägt nur
+   noch Marke und Gefahr. Navigation (Kopfleiste, Bäume, Reiter, Menüs, Brotkrumen) setzt den Unterstrich selbst ab. Beim
+   Überfahren dunkler und kräftiger unterstrichen, nicht rot. */
+a { color: var(--anthrazit); text-decoration: underline; text-underline-offset: .15em; }
+@media (hover: hover) and (pointer: fine) { a:hover { color: var(--schwarz); text-decoration-thickness: 2px; } }
 /* Überschriften in der Hausschrift – überall, nicht nur in der Bauchbinde. (Das Leerzeichen der WOFF2 ist seit Plan
    Phase 5d nicht mehr unterschnitten – README „Schrift“.) */
 h1, h2, h3, h4 { font-family: var(--font-marke); line-height: 1.2; margin: 0 0 .5em; letter-spacing: -.01em; }
-h1 { font-size: 1.7rem; font-weight: 700; color: var(--rot); overflow-wrap: anywhere; }   /* ein langes Wort bricht notfalls (große Systemschrift, A9) */
+h1 { font-size: 1.7rem; font-weight: 700; color: var(--anthrazit); overflow-wrap: anywhere; }   /* ein langes Wort bricht notfalls (große Systemschrift, A9) */
 h2 { font-size: 1.3rem; font-weight: 700; }
 h3 { font-size: 1.05rem; font-weight: 700; }
 p { margin: 0 0 .9em; }
@@ -265,8 +287,8 @@ h3.abgesetzt { margin-top: 18px; }
   background: none; border: 0; border-left: 4px solid transparent; color: var(--anthrazit); text-align: left;
   font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
 @media (pointer: coarse) { .nav :is(.nav-mehr-liste, .nav-profil-liste) :is(a, button) { min-height: 44px; } }   /* UI/UX A15 */
-@media (hover: hover) and (pointer: fine) { .nav :is(.nav-mehr-liste, .nav-profil-liste) :is(a, button):hover { background: var(--grau-hell); color: var(--rot-auf-flaeche); } }
-.nav :is(.nav-mehr-liste, .nav-profil-liste) a.active { border-left-color: var(--rot); color: var(--rot); }
+@media (hover: hover) and (pointer: fine) { .nav :is(.nav-mehr-liste, .nav-profil-liste) :is(a, button):hover { background: var(--grau-hell); color: var(--schwarz); } }
+.nav :is(.nav-mehr-liste, .nav-profil-liste) a.active { border-left-color: var(--rot); color: var(--schwarz); }
 .nav .nav-mehr-liste .user { display: none; }
 .bauchbinde :is(.nav-mehr-liste, .nav-profil-liste) :focus-visible { outline-color: var(--anthrazit); outline-offset: -3px; }
 /* Ohne Skript klappt nichts auf: Dann stehen „Profil“ und „Abmelden“ wie vor dem Profilmenü als Punkte in der Leiste
@@ -409,28 +431,20 @@ input[type=radio], input[type=checkbox] { accent-color: var(--anthrazit); }
 .leitstelle-hilfe .accordion-body, #bereich-nutzer > p.help, #bereich-einstellungen > p.help { max-width: var(--zeilenbreite); }
 .error { color: var(--rot); font-weight: 600; margin: 10px 0; }
 .notice { background: var(--grau-hell); border-left: 4px solid var(--gelb); padding: 10px 12px; margin: 12px 0; }
-.notice a { color: var(--rot-auf-flaeche); }
 /* Hinweiskästen über die ganze Breite (Entscheidung des Nutzers vom 01.11.2026, ersetzt V10 vom 27.10.2026): Der Kasten
    nimmt die volle Breite seiner Spalte – seit dem 02.11.2026 auch sein Text (Nutzer: „Text soll über die Breite vom
    Bildschirm gehen“; vorher blieb der Inhalt höchstens 100ch breit, ein Knopf stand dadurch neben seinem Text). Rechts
    bleibt nur der eigene Abstand (--kasten-rand); Dialoge bleiben, wie sie sind. Eigene Kästen setzen den Innenabstand
    rechts nicht selbst, sondern über --kasten-rand. */
 .notice:not(dialog *) { padding-right: var(--kasten-rand, 12px); }
-/* Text auf hellen Flächen (UI/UX A5, vorher nur in der Materialablage): Rot kommt auf --rot-hell, --grau-hell und den
-   hellen Hinweisflächen nur auf 4,0–4,4 : 1, Grau auf 4,3–4,5 : 1 – unter WCAG AA (4,5 : 1). Links und Textknöpfe stehen
-   dort im dunklen Rot (--rot-auf-flaeche, über 6 : 1), Nebentext in Anthrazit; auch beim Überfahren einer Tabellenzeile.
-   Neue helle Flächen mit Links oder Nebentext gehören in diese Listen. Seit dem Audit vom 07.12.2026 (A9 Rest – roter
-   Link in markiertem Text, 4,33 : 1) auch die Flächen im Artikel selbst: Hervorhebung (mark, auch die Marke einer
-   kommentierten Stelle), gelb hinterlegter Text, Kopfzelle, Code und der Titel einer Klappbox; steht die Fläche im Link
-   statt der Link auf der Fläche, gilt die Regel darunter. Im Editor siehe „Links auf Flächen im Editor“. */
-:is(.notice, .note-box, .mail-bericht, .inline-toc, .callout, .wiki-content blockquote, .c-quote, .diff,
-    .wiki-content :is(mark, .tc-gelb, th, code), details.accordion > summary,
-    .wiki-editor .toastui-editor-contents > :is([class^="co-"], [class*=" co-"], [class*="coz-"]),
-    .zelle.st-mangelhaft, .zelle.st-nachpruefung_mangelhaft,
-    .mat-mangelzeile, .mat-punkt.mangel, .mat-fs-warnung, .mat-pruefergebnis.bad, .mat-austausch-liste.fehler,
-    .mat-importhinweis, .mat-mangel-warnung, .mat-fs-maengel, .mat-rr-kasten) :is(a:not(.btn), .lnk) { color: var(--rot-auf-flaeche); }
-.wiki-content a:not(.btn) :is(mark, code) { color: var(--rot-auf-flaeche); }
-@media (hover: hover) and (pointer: fine) { table.list tr:hover td :is(a:not(.btn), .lnk) { color: var(--rot-auf-flaeche); } }
+/* Text auf hellen Flächen (UI/UX A5, vorher nur in der Materialablage): Grau kommt auf --rot-hell, --grau-hell und den
+   hellen Hinweisflächen nur auf 4,3–4,5 : 1 – unter WCAG AA (4,5 : 1). Nebentext steht dort in Anthrazit. Neue helle
+   Flächen mit Nebentext gehören in diese Liste. Links und Textknöpfe brauchen seit dem Maßnahmenplan vom 08.12.2026
+   (Phase 1) keine eigene Regel mehr: Sie sind überall Anthrazit (auf jeder dieser Flächen ≥ 6 : 1) – vorher Hausrot,
+   das dort nur 4,0–4,4 : 1 erreichte und deshalb ins dunkle Rot wechselte. Hervorhebung oder Code im Link übernehmen
+   die Farbe des Links (die Marke einer kommentierten Stelle hätte sonst das Schwarz des Browsers). */
+.wiki-content a:not(.btn) :is(mark, code),
+.wiki-editor .toastui-editor-ww-container .toastui-editor-contents a:not([href*="/media/wiki/"]) :is(mark, code) { color: inherit; }
 :is(.callout, .zelle.st-mangelhaft, .zelle.st-nachpruefung_mangelhaft,
     .mat-mangelzeile, .mat-punkt.mangel, .mat-fs-warnung, .mat-pruefergebnis.bad, .mat-austausch-liste.fehler,
     .mat-importhinweis.bad, .mat-mangel-warnung, .mat-fs-maengel) :is(.muted, .help, .sub, small) { color: var(--anthrazit); }
@@ -449,10 +463,10 @@ input[type=radio], input[type=checkbox] { accent-color: var(--anthrazit); }
    für Neues und Laufendes, hellgrau mit grauer Kante für Ruhendes. Dieselben Paare tragen die Materialablage
    (.mat-status.s-*, material.css), die Riegenkarten (.badge.gruen/.rot/.blau/.grey) und die Strömipedia ({status:…},
    .status-*; vorher hellgrün/hellrot mit farbiger Schrift, Rot auf Hellrot nur 4,2 : 1). */
-.badge.gruen, .status-ok { background: var(--ok); color: var(--weiss); }
-.badge.rot, .status-danger { background: var(--rot); color: var(--weiss); }
-.badge.blau { background: var(--co-info-fl); color: var(--wasser); box-shadow: inset 0 0 0 1px var(--wasser); }
-.status-warn { background: var(--gelb); color: var(--anthrazit); }
+.badge.gruen, .status-ok { background: var(--status-ok); color: var(--status-ok-auf); }
+.badge.rot, .status-danger { background: var(--status-gesperrt); color: var(--status-gesperrt-auf); }
+.badge.blau { background: var(--status-info-fl); color: var(--status-info-text); box-shadow: inset 0 0 0 1px var(--status-info); }
+.status-warn { background: var(--status-warnung); color: var(--status-warnung-auf); }
 .badge.grey, .status-grau { background: var(--grau-hell); color: var(--grau); box-shadow: inset 0 0 0 1px var(--linie); }
 /* Art eines Albums (Ankerplätze; Plan Phase 5c, F43 – vorher kräftig gefüllt, „Seiltechnik“ in --rot, das app-weit Alarm
    heißt): helle Fläche mit Kante aus der Callout-Palette, Schrift Schwarz (auf allen drei Flächen ≥ 9 : 1). Seiltechnik
@@ -997,7 +1011,7 @@ dialog.lightbox { width: min(1200px, 97vw); border-top: 0; background: var(--ant
 .lb-side h2 { font-size: 1.1rem; }
 .lb-side .close { float: right; background: none; border: 0; font-size: 1.5rem; cursor: pointer; color: var(--anthrazit); }
 @media (hover: hover) and (pointer: fine) {
-  .lb-side .close:hover, .panel-head .close:hover { color: var(--rot); }
+  .lb-side .close:hover, .panel-head .close:hover { color: var(--schwarz); }
   .lb-nav:hover { background: rgba(0,0,0,.75); }
 }
 /* Die Knöpfe unter den Bildangaben: alles, was man mit dem Bild tut, in einer Reihe – und
@@ -1082,7 +1096,7 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 .search-results .snip { color: var(--grau); font-size: var(--fs-klein); }
 /* Über dem Seitenbaum stehen die Vorschläge auf der grauen Seitenleiste: Hausrot käme dort nur auf 4,4 : 1 – wie überall
    auf --grau-hell im dunklen Rot (Neubewertung vom 07.12.2026, C5). In der Suchzeile unter 1024 px liegen sie auf Weiß. */
-.wiki-side .search-results a { color: var(--rot-auf-flaeche); }
+.wiki-side .search-results a { color: var(--anthrazit); }
 /* Trefferseite der Suche im Inhalt (markdown.js trefferseite; Befund F1 der Critique vom 04.12.2026): „Alle Treffer
    zeigen“ schließt die Vorschläge ab – ohne Fettschrift, es ist kein Artikel. Auf der Seite je Treffer Titel, Pfad und
    Ausschnitt, die Suchwörter markiert wie Hervorhebungen im Text. Die Überschrift nimmt beim Öffnen den Fokus (zum
@@ -1096,8 +1110,6 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 .treffer-pfad { margin-top: 2px; font-size: var(--fs-klein); color: var(--grau); }
 .treffer-auszug { margin: 4px 0 0; font-size: var(--fs-klein); }
 .trefferliste mark { background: var(--markierung); color: inherit; padding: 0 1px; border-radius: var(--radius); }
-/* Rot auf der Markierung erreicht 4,3 : 1 – im Titel deshalb dunkler (Kontrast AA). */
-.trefferliste .treffer-titel mark { color: var(--rot-auf-flaeche); }
 .treffer-tipps { margin: 8px 0 0; padding-left: 20px; }
 /* Liste „Bilder ohne Beschreibung“ (Audit vom 07.12.2026, A17; wiki.js zeigeBilderliste): je Seite eine Überschrift mit
    Zahl und Pfad, darunter die Bilder als Kacheln – Vorschau auf hellem Grund, darunter die Art („ohne Beschreibung“,
@@ -1117,7 +1129,7 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 @media (pointer: coarse) { .bild-eintrag > label.inline { min-height: 44px; } }
 .bilderliste a > img { display: block; width: 100%; height: 110px; object-fit: contain; background: var(--grau-hell); }
 .bilderliste a > span { display: block; padding: 6px 8px 8px; }
-@media (hover: hover) and (pointer: fine) { .bilderliste a:hover { color: var(--rot-auf-flaeche); text-decoration: underline; } }
+@media (hover: hover) and (pointer: fine) { .bilderliste a:hover { color: var(--schwarz); text-decoration: underline; } }
 /* Hinweis auf die Liste unter der Übersicht (bilderHinweis): Der Link bricht nicht mitten im Namen der Liste um. */
 #home-bilder a { white-space: nowrap; }
 /* Dialog „Bildbeschreibung“ (wiki.js beschreibungDialog): je Bild die Vorschau links, Feld und Häkchen daneben. */
@@ -1204,7 +1216,9 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
   h1:hover > .h-anchor, h2:hover > .h-anchor, h3:hover > .h-anchor, h4:hover > .h-anchor,
   h5:hover > .h-anchor { opacity: 1; }
 }
-@media (hover: hover) and (pointer: fine) { .h-anchor:hover { color: var(--rot); } }
+@media (hover: hover) and (pointer: fine) { .h-anchor:hover { color: var(--schwarz); } }
+/* Im Hinweiskasten käme das Grau nur auf 4,3–4,5 : 1 – dort Anthrazit wie die Links (bis 08.12.2026 dunkles Rot). */
+.callout .h-anchor { color: var(--anthrazit); }
 /* Ohne Maus gibt es kein Darüberfahren – auf dem Telefon stünde das Zeichen sonst nie da
    und niemand fände den Link zum Abschnitt. Dort steht es immer da, leise durch das Grau und die normale Schriftstärke:
    Das Zeichen gehört nicht zur Überschrift. Halb durchsichtig kam es auf 2 : 1, im Hinweiskasten (dunkles Rot wie jeder
@@ -1226,7 +1240,7 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
   border: 1px solid var(--linie); border-radius: var(--radius);
   background: var(--grau-hell); color: var(--anthrazit); text-decoration: none; vertical-align: middle;
 }
-@media (hover: hover) and (pointer: fine) { .wiki-content a.attachment:hover { border-color: var(--rot); color: var(--rot); } }
+@media (hover: hover) and (pointer: fine) { .wiki-content a.attachment:hover { border-color: var(--anthrazit); color: var(--schwarz); } }
 .wiki-content .att-icon { font-size: 1.15em; line-height: 1; }
 .wiki-content .att-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wiki-content .att-ext { color: var(--grau); font-size: var(--fs-marke); letter-spacing: .04em; flex: none; }
@@ -1443,7 +1457,7 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 .toc-list li { margin: 0; }
 .toc-list a { display: block; padding: 3px 8px; color: var(--anthrazit); text-decoration: none; border-left: 2px solid transparent; margin-left: -2px; line-height: 1.3;
   overflow-wrap: anywhere; }   /* eine Überschrift aus einem langen Wort (Adresse, Dateiname) bricht in der schmalen Spur um (A22) */
-@media (hover: hover) and (pointer: fine) { .toc-list a:hover { border-left-color: var(--rot); color: var(--rot); } }
+@media (hover: hover) and (pointer: fine) { .toc-list a:hover { border-left-color: var(--anthrazit); color: var(--schwarz); } }
 .toc-list .l1 a { padding-left: 18px; } .toc-list .l2 a { padding-left: 28px; font-size: var(--fs-klein); } .toc-list .l3 a { padding-left: 38px; font-size: var(--fs-klein); }
 /* Fünfte Ebene: noch eine Stufe tiefer, sonst stünde sie bündig mit der vierten. */
 .toc-list .l4 a { padding-left: 48px; font-size: var(--fs-marke); }
@@ -1479,12 +1493,13 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
    statt nach „DEMO-Plattform-“ oder „@“; nur wenn ein Name allein länger ist als die Zeile, bricht er in sich. */
 .name-einheit, .mat-name { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
 /* Textknopf (.lnk) – ein Stil für alle Module (UI/UX D9): Nebenfunktionen in einem Satz oder einer Zeile („entfernen“,
-   „Entwurf verwerfen“, „Bemerkung anlegen“, Kommentar-Aktionen), rot in --fs-klein, beim Überfahren unterstrichen. Am
+   „Entwurf verwerfen“, „Bemerkung anlegen“, Kommentar-Aktionen), in --fs-klein, Anthrazit und unterstrichen wie ein Link
+   (seit dem Maßnahmenplan vom 08.12.2026, Phase 1 – vorher rot, unterstrichen erst beim Überfahren). Am
    Finger 44 px Trefferfläche: Innenabstand oben und unten mit gleich großem negativen Außenabstand – die Zeile wird davon
    nicht höher (vorher 44 px Mindesthöhe: eine Hilfszeile mit „Entwurf verwerfen“ war am Telefon 63 px hoch). */
-.lnk { background: none; border: 0; color: var(--rot); font: inherit; font-size: var(--fs-klein); line-height: 1.25; padding: 0;
-  text-align: left; cursor: pointer; }
-@media (hover: hover) and (pointer: fine) { .lnk:hover { text-decoration: underline; } }
+.lnk { background: none; border: 0; color: var(--anthrazit); font: inherit; font-size: var(--fs-klein); line-height: 1.25; padding: 0;
+  text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: .15em; }
+@media (hover: hover) and (pointer: fine) { .lnk:hover { color: var(--schwarz); text-decoration-thickness: 2px; } }
 @media (pointer: coarse) { .lnk { padding-top: 14px; padding-bottom: 14px; margin-top: -14px; margin-bottom: -14px; } }
 /* Anleitung in der Strömipedia (S.anleitung.kopf in common.js): seit dem 02.11.2026 ein „i“ in der Überschrift (das
    Muster .info) statt des Textlinks „Anleitung“ dahinter – keine eigenen Regeln mehr. */
@@ -1496,7 +1511,7 @@ fieldset.vorlagen-wahl label.inline { display: flex; margin: 4px 0; }
 mark.cq { background: var(--markierung); padding: 0 1px; cursor: pointer; border-bottom: 2px solid var(--gelb); }
 .cbadge { cursor: pointer; font-size: .8em; margin-right: 2px; }
 .comment-fab { position: absolute; z-index: 1150; background: var(--anthrazit); color: var(--weiss); border: 0; border-radius: var(--radius); padding: 6px 12px; font: inherit; font-weight: 600; font-size: var(--fs-klein); cursor: pointer; box-shadow: var(--schatten-menue); }
-@media (hover: hover) and (pointer: fine) { .comment-fab:hover { background: var(--rot); } }
+@media (hover: hover) and (pointer: fine) { .comment-fab:hover { background: var(--schwarz); } }
 
 /* Callouts mit Emoji oben links (wie Docmost), mehrspaltige Abschnitte */
 .callout { display: flex; gap: 10px; align-items: flex-start; }
@@ -1591,7 +1606,7 @@ details.accordion > summary::before {
 }
 details.accordion[open] > summary::before { transform: translateY(-70%) rotate(45deg); }
 /* Auf der grauen Titelzeile das dunkle Rot (B8: --rot auf --grau-hell kommt nur auf 4,4 : 1). */
-@media (hover: hover) and (pointer: fine) { details.accordion > summary:hover { color: var(--rot-auf-flaeche); } }
+@media (hover: hover) and (pointer: fine) { details.accordion > summary:hover { color: var(--schwarz); } }
 details.accordion .accordion-body { padding: 10px 12px; }
 details.accordion .accordion-body > :first-child { margin-top: 0; } details.accordion .accordion-body > :last-child { margin-bottom: 0; }
 .em-row { display: flex; align-items: center; gap: 10px; }
@@ -1602,7 +1617,7 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
    Zeichenknopf kein Platz. Rot bleibt das Überfahren. */
 .em-grid .em.sel { border-color: var(--anthrazit); box-shadow: inset 0 0 0 1px var(--anthrazit); }
 .em-grid .em.sel:focus-visible { box-shadow: inset 0 0 0 1px var(--anthrazit), 0 0 0 5px var(--fokus-hof); }   /* Hof bleibt */
-@media (hover: hover) and (pointer: fine) { .em-grid .em:hover { border-color: var(--rot); background: var(--rot-hell); } }
+@media (hover: hover) and (pointer: fine) { .em-grid .em:hover { border-color: var(--anthrazit); background: var(--grau-hell); } }
 
 /* Editor: nur WYSIWYG – die eingebaute Werkzeugleiste ist abgeschaltet. */
 .wiki-editor .toastui-editor-defaultUI { display: flex; flex-direction: column; overflow: visible; }
@@ -1629,7 +1644,7 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
 /* Höhe und Lage setzt wiki.js im sichtbaren Bereich (höchstens 40 %, über dem Cursor, wenn darunter der Platz fehlt). */
 .ed-slash { position: absolute; z-index: 1300; width: 300px; max-height: 40vh; overflow: auto; background: var(--weiss); border: 1px solid var(--linie); border-radius: var(--radius-gross); box-shadow: var(--schatten-leiste); padding: 6px; }
 .ed-slash-title { font-size: var(--fs-marke); color: var(--grau); padding: 4px 8px 6px; }
-.ed-slash button.sel strong { color: var(--rot); }
+.ed-slash button.sel strong { color: var(--schwarz); }
 
 /* Editor ohne obere Toolbar; Tabellen volle Breite; Kontextmenüs für Tabellen, Blöcke und Bilder */
 /* Es gibt keine feste Werkzeugleiste mehr – der leere Balken darf auch keinen Platz
@@ -1654,7 +1669,7 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
   border: 0; border-radius: var(--radius); background: none; cursor: pointer;
   font: inherit; color: var(--anthrazit); white-space: nowrap;
 }
-@media (hover: hover) and (pointer: fine) { .ed-bubble button:hover, .ed-ctx button:hover { background: var(--grau-hell); color: var(--rot-auf-flaeche); } }
+@media (hover: hover) and (pointer: fine) { .ed-bubble button:hover, .ed-ctx button:hover { background: var(--grau-hell); color: var(--schwarz); } }
 /* An (Format liegt an, gewählte Spaltenzahl, Ausrichtung, Bildbreite): Rand in Anthrazit nach innen wie die Umschalter
    der App (F16, Folgerunde zu Phase 6 – vorher hellrot getönt); ohne „✓“, die Zeichenknöpfe sind 28 px schmal. Mit
    Tastaturfokus liegt der Ring innerhalb des Rands, der gelbe Hof außen – so bleibt „an“ dabei zu sehen. */
@@ -1841,8 +1856,8 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
 /* Antwort des Mailservers nach einer Probemail – zum Lesen und Weitergeben, deshalb als
    Kasten mit ganzem Text statt als Kurzhinweis, der nach drei Sekunden weg ist. */
 .mail-bericht { margin-top: 12px; padding: 10px 12px; border-radius: var(--radius); border-left: 5px solid var(--grau); background: var(--grau-hell); }
-.mail-bericht.ok { border-left-color: var(--ok); }
-.mail-bericht.fehler { border-left-color: var(--rot); }
+.mail-bericht.ok { border-left-color: var(--status-ok); }
+.mail-bericht.fehler { border-left-color: var(--status-gesperrt); }
 .mail-bericht p { margin: 4px 0 0; overflow-wrap: anywhere; }
 .mail-bericht .kv { margin: 8px 0 0; font-size: var(--fs-klein); }
 
@@ -1894,8 +1909,8 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
   background: none; border: 0; padding: 0 6px 0 0; font: inherit; font-size: 1em;
   line-height: 1; cursor: pointer; color: var(--grau);
 }
-.page-icon:focus-visible { color: var(--rot); }
-@media (hover: hover) and (pointer: fine) { .page-icon:hover { color: var(--rot); } }
+.page-icon:focus-visible { color: var(--schwarz); }
+@media (hover: hover) and (pointer: fine) { .page-icon:hover { color: var(--schwarz); } }
 .trash-list { list-style: none; padding: 0; margin: 12px 0 0; }
 .trash-list li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--linie); }
 .trash-list li:last-child { border-bottom: 0; }
@@ -1942,11 +1957,9 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
 @media (pointer: coarse) {
   .md-lightbox-close { top: calc(8px + var(--sicher-oben)); right: calc(12px + var(--sicher-rechts)); width: 44px; height: 44px; }
 }
-.toc-list a.active { color: var(--rot); font-weight: 700; }
+.toc-list a.active { color: var(--schwarz); font-weight: 700; }
 /* Als Schublade (unter 1181 px, „Inhalt“) liegt das Verzeichnis auf Grau – der gerade gelesene und der überfahrene
    Abschnitt dort im dunklen Rot (Neubewertung vom 07.12.2026, B8: 4,4 : 1). */
-.toc.wiki-inhalt .toc-list a.active { color: var(--rot-auf-flaeche); }
-@media (hover: hover) and (pointer: fine) { .toc.wiki-inhalt .toc-list a:hover { color: var(--rot-auf-flaeche); } }
 
 /* --- Druckansicht ----------------------------------------------------------------- */
 @media print {
@@ -1973,7 +1986,7 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
   padding: 12px calc(16px + var(--sicher-rechts)) calc(12px + var(--sicher-unten)) calc(16px + var(--sicher-links));
   border-top: 1px solid var(--linie); color: var(--grau); font-size: var(--fs-klein); line-height: 1.4; text-align: center; }
 .seitenfuss a { color: var(--grau); }
-@media (hover: hover) and (pointer: fine) { .seitenfuss a:hover { color: var(--rot-dunkel); } }
+@media (hover: hover) and (pointer: fine) { .seitenfuss a:hover { color: var(--schwarz); } }
 /* Je Angabe eine Einheit („Fragen: adresse“): Die Zeilen bricht der Fuß zwischen den Angaben (flex-wrap nach ihrer ganzen
    Breite). Passt eine allein nicht in die Zeile (Telefon mit großer Grundschrift: bei 390 px und 32 px ragte die Adresse
    1 px über den Rand, Plan Phase 5b B11, behoben in 5c), bricht sie erst nach dem Doppelpunkt und dann in der Adresse –
@@ -2013,8 +2026,8 @@ main.map-shell ~ .seitenfuss { display: none; }
 .c-tabs.reiter-linie { flex-wrap: wrap; border-bottom: 1px solid var(--linie); margin-bottom: 14px; }
 .c-tabs.reiter-linie button { flex: none; padding: 6px 12px; border: 0; border-bottom: 3px solid transparent; border-radius: 0;
   margin-bottom: -1px; font-size: inherit; font-weight: 600; color: var(--anthrazit); background: none; white-space: nowrap; }
-@media (hover: hover) and (pointer: fine) { .c-tabs.reiter-linie button:hover { color: var(--rot); } }
-.c-tabs.reiter-linie button.sel { background: none; border-bottom-color: var(--rot); color: var(--rot); }
+@media (hover: hover) and (pointer: fine) { .c-tabs.reiter-linie button:hover { color: var(--schwarz); } }
+.c-tabs.reiter-linie button.sel { background: none; border-bottom-color: var(--rot); color: var(--schwarz); }
 /* Zahl am Reiter („Teilnehmende 4“, „Mängel 2“): eine kleine Marke, grau; Offenes, das etwas verlangt, rot. */
 .reiter-zahl { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: var(--radius-pille); font-size: var(--fs-marke);
   font-weight: 700; line-height: 1.5; vertical-align: 1px; background: var(--grau-hell); color: var(--grau); }
@@ -2078,14 +2091,14 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
   color: var(--anthrazit); text-align: left; text-decoration: none; white-space: normal; cursor: pointer; }
 :is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste, .menue-schwebend, .tree-menu) > :is(a, button) + :is(a, button) {
   border-top: 1px solid var(--linie); }
-/* Überfahren und Tastaturfokus: graue Fläche, der Titel im dunklen Rot (Rot auf Grau-hell käme nur auf 4,4 : 1, A5);
+/* Überfahren und Tastaturfokus: graue Fläche, der Titel dunkler (seit dem Maßnahmenplan vom 08.12.2026 nicht mehr rot);
    der Rahmen des Tastaturfokus bleibt (vorher in der Materialablage „outline: none“ – nur ein Hof, auf Weiß unsichtbar),
    nach innen gerückt, damit die rollende Liste ihn nicht abschneidet. */
 :is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste, .menue-schwebend, .tree-menu) > :is(a, button):focus-visible {
-  background: var(--grau-hell); color: var(--rot-auf-flaeche); }
+  background: var(--grau-hell); color: var(--schwarz); }
 @media (hover: hover) and (pointer: fine) {
   :is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste, .menue-schwebend, .tree-menu) > :is(a, button):hover {
-    background: var(--grau-hell); color: var(--rot-auf-flaeche); }
+    background: var(--grau-hell); color: var(--schwarz); }
 }
 :is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste, .menue-schwebend, .tree-menu) > :is(a, button):focus-visible {
   outline-offset: -3px; box-shadow: none; }
@@ -2128,7 +2141,7 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
 .einst-kopf { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 2px; }
 .einst-kopf label { font-weight: 600; margin: 0; }
 .einst-quelle { font-size: var(--fs-marke); padding: 1px 6px; border-radius: var(--radius-pille); border: 1px solid var(--linie); color: var(--grau); }
-.einst-quelle.q-gespeichert { border-color: var(--rot); color: var(--rot-auf-flaeche); background: var(--rot-hell); }
+.einst-quelle.q-gespeichert { border-color: var(--status-info); color: var(--status-info-text); background: var(--status-info-fl); }
 .einst-schalter { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .einst-schalter input { width: auto; }
 /* Der Speichern-Knopf bleibt beim Rollen sichtbar – die Liste ist länger als ein Bildschirm. */
@@ -2162,7 +2175,7 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
   border: 1px solid var(--linie); border-radius: var(--radius-pille); box-shadow: var(--schatten-karte);
   cursor: pointer; user-select: none; white-space: nowrap; max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis;
 }
-@media (hover: hover) and (pointer: fine) { .ed-embed-griff:hover { color: var(--rot); } }
+@media (hover: hover) and (pointer: fine) { .ed-embed-griff:hover { color: var(--schwarz); } }
 .ed-embed-griff svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .ed-embed-griff svg .voll { fill: currentColor; stroke: none; }
 /* Angeklickt: derselbe Ring wie an einem gewählten Bild. */
@@ -2184,7 +2197,7 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
   .th-sort { display: inline-flex; align-items: center; justify-content: flex-end; width: 24px; height: 24px; }
 }
 @media (hover: hover) and (pointer: fine) {
-  .th-sort:hover { color: var(--rot); }
+  .th-sort:hover { color: var(--schwarz); }
 }
 .columns.cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @media (max-width: 900px) { .columns.cols-5, .columns.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -2207,8 +2220,8 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
   position: absolute; top: 0; right: 0; width: 6px; height: 100%;
   cursor: col-resize; z-index: 5;
 }
-.side-grip.dragging { background: var(--rot); opacity: .4; }
-@media (hover: hover) and (pointer: fine) { .side-grip:hover { background: var(--rot); opacity: .4; } }
+.side-grip.dragging { background: var(--anthrazit); opacity: .4; }
+@media (hover: hover) and (pointer: fine) { .side-grip:hover { background: var(--anthrazit); opacity: .4; } }
 /* Automatische Textrichtung: importierte Inhalte können auch rechtsläufig sein. */
 .wiki-content { unicode-bidi: plaintext; }
 .wiki-content p, .wiki-content li, .wiki-content td, .wiki-content th, .wiki-content blockquote { unicode-bidi: plaintext; }
@@ -2404,7 +2417,7 @@ body.toc-aus .wiki-rail .toc { display: none; }
 }
 h1.seitentitel,
 .wiki-editor .toastui-editor-contents h1:first-child {
-  font-size: 1.7rem; line-height: 1.2; font-weight: 700; color: var(--rot);
+  font-size: 1.7rem; line-height: 1.2; font-weight: 700; color: var(--anthrazit);
   letter-spacing: -.01em; margin: 0 0 .5em; padding: 0; border: 0;
 }
 /* Das Seitensymbol steht vor dem Titel, gehört aber nicht zur Überschrift (UI/UX vor dem Merge C3 – vorher las die
@@ -2416,7 +2429,7 @@ h1.seitentitel,
 /* Brotkrumen oben links – Symbol und Titel je Ebene, getrennt durch einen Schrägstrich. */
 .krumen { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--fs-klein); min-width: 0; }
 .krumen .krume { display: inline-flex; align-items: center; gap: 5px; color: var(--grau); text-decoration: none; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (hover: hover) and (pointer: fine) { .krumen a.krume:hover { color: var(--rot); text-decoration: underline; } }
+@media (hover: hover) and (pointer: fine) { .krumen a.krume:hover { color: var(--schwarz); text-decoration: underline; } }
 /* Mit der Maus ist jede verlinkte Krume mindestens 24 × 24 px (Audit vom 07.12.2026, A4; WCAG 2.5.8; vorher 20 px hoch) –
    die Pfadzeile ist mit ihren Knöpfen höher und bleibt, wie sie ist. Am Finger gelten 44 px (unten). */
 @media not (pointer: coarse) { .krumen a.krume { min-height: 24px; min-width: 24px; } }
@@ -2534,7 +2547,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
   font: inherit; font-size: var(--fs-marke); font-style: italic; font-weight: 700;
   color: var(--grau); cursor: pointer; line-height: 1;
 }
-@media (hover: hover) and (pointer: fine) { .rundknopf:hover { border-color: var(--rot); color: var(--rot); } }
+@media (hover: hover) and (pointer: fine) { .rundknopf:hover { border-color: var(--anthrazit); color: var(--schwarz); } }
 /* Der Kreis bleibt 22 px; mit der Maus fängt ein unsichtbarer Rand von 1 px eine Fläche von 24 × 24 px (Audit A4). */
 @media not (pointer: coarse) {
   .rundknopf { position: relative; }
@@ -2557,7 +2570,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
 .info-liste dd { margin: 0; color: var(--schwarz); text-align: right; }
 .info-links { margin: 0 0 12px; padding-left: 16px; font-size: var(--fs-klein); }
 .info-links a { color: var(--anthrazit); }
-@media (hover: hover) and (pointer: fine) { .info-links a:hover { color: var(--rot); } }
+@media (hover: hover) and (pointer: fine) { .info-links a:hover { color: var(--schwarz); } }
 
 /* Im Editor ist die Autorzeile ein eingehängtes Stück DOM, kein Dokumentinhalt. */
 .toastui-editor-contents .autorzeile { user-select: none; }
@@ -2589,7 +2602,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
   color: var(--anthrazit); font-weight: 700; line-height: 1.2;
   letter-spacing: -.01em; border: 0; padding: 0; margin: 0 0 .5em;
 }
-.wiki-editor .toastui-editor-contents h1 { font-size: 1.7rem; color: var(--rot); margin-top: 1.2em; }
+.wiki-editor .toastui-editor-contents h1 { font-size: 1.7rem; color: var(--anthrazit); margin-top: 1.2em; }
 .wiki-editor .toastui-editor-contents h2 { font-size: 1.35rem; margin-top: 1.4em; border-bottom: 1px solid var(--linie); padding-bottom: 3px; }
 .wiki-editor .toastui-editor-contents h3 { font-size: 1.1rem; margin-top: 1.2em; }
 .wiki-editor .toastui-editor-contents h4 { font-size: 1rem; margin-top: 1em; }
@@ -2686,7 +2699,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
   padding: 8px; background: var(--weiss); border: 1px solid var(--linie); border-radius: var(--radius-gross); box-shadow: var(--schatten-menue); }
 .ed-farben .farbe { width: 30px; height: 30px; border: 1px solid var(--linie); border-radius: var(--radius); cursor: pointer; padding: 0;
   font: inherit; font-size: var(--fs-klein); color: var(--grau); }
-@media (hover: hover) and (pointer: fine) { .ed-farben .farbe:hover { border-color: var(--rot); } }
+@media (hover: hover) and (pointer: fine) { .ed-farben .farbe:hover { border-color: var(--anthrazit); } }
 .ed-farben .farbe.on { border: 2px solid var(--anthrazit); }   /* gewählt: Anthrazit (F16, Folgerunde; vorher Rot) */
 .ed-farben .farbe.leer { background: var(--weiss); }
 /* Einzeilige Hinweiskiste in einer Tabellenzelle: In der Leseansicht steht dort ein Kästchen,
@@ -2800,7 +2813,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
 /* Zugeklappt: Pfeil nach rechts wie die geschlossene Box im Artikel, Koerper unsichtbar. Der
    Pfeil ist die Klickflaeche (die linken 30 px des Titels) – der Titeltext bleibt bearbeitbar. */
 .wiki-editor .toastui-editor-ww-container .toastui-editor-contents > .ak-zu.ak-erst::before { transform: rotate(-45deg); top: .5em; }
-@media (hover: hover) and (pointer: fine) { .wiki-editor .toastui-editor-ww-container .toastui-editor-contents > .ak-erst:hover::before { border-color: var(--rot); } }
+@media (hover: hover) and (pointer: fine) { .wiki-editor .toastui-editor-ww-container .toastui-editor-contents > .ak-erst:hover::before { border-color: var(--anthrazit); } }
 .wiki-editor .toastui-editor-ww-container .toastui-editor-contents > .ak-versteckt { display: none !important; }
 /* Zugeklappt bleiben nur Titel und die beiden Randmarken: Die Marken schrumpfen auf Strichstaerke,
    damit die Box so hoch ist wie die geschlossene Box im Artikel (dort nur Titel und Rahmen). */
@@ -2972,17 +2985,13 @@ dialog.us-dlg { width: min(640px, 96vw); }
 .wiki-editor .toastui-editor-contents .att-ext { color: var(--grau); font-size: var(--fs-marke); letter-spacing: .04em; flex: none; }
 .wiki-editor .toastui-editor-contents img { max-height: 70vh; }
 /* Farben, die Toast UI selbst setzt und die im Artikel anders aussehen: Durchgestrichenes
-   war grau statt schwarz, ein Link blau statt rot, die fünfte Überschrift so groß wie
+   war grau statt schwarz, ein Link blau statt wie im Artikel, die fünfte Überschrift so groß wie
    Fließtext statt kleiner und grau. */
 .wiki-editor .toastui-editor-ww-container .toastui-editor-contents del,
 .wiki-editor .toastui-editor-ww-container .toastui-editor-contents s { color: inherit; }
-.wiki-editor .toastui-editor-ww-container .toastui-editor-contents a:not([href*="/media/wiki/"]) { color: var(--rot); }
-/* Links auf Flächen im Editor (Audit vom 07.12.2026, A9 Rest): Die Regel darüber ist stärker als die Liste „Text auf
-   hellen Flächen“ oben – auf Callout, Zitat, Kopfzelle, Code, Hervorhebung und Klappbox-Titel stand der Link im Editor
-   deshalb weiter im hellen Rot (4,0 bis 4,4 : 1). Hier wie in der Leseansicht im dunklen Rot. */
-.wiki-editor .toastui-editor-ww-container .toastui-editor-contents
-  :is(mark, .tc-gelb, th, code, blockquote, [class^="co-"], [class*=" co-"], [class*="coz-"], .ak-titel) a:not([href*="/media/wiki/"]),
-.wiki-editor .toastui-editor-ww-container .toastui-editor-contents a:not([href*="/media/wiki/"]) :is(mark, code) { color: var(--rot-auf-flaeche); }
+/* Wie in der Leseansicht Anthrazit und unterstrichen – auch auf Callout, Zitat, Kopfzelle, Code, Hervorhebung und
+   Klappbox-Titel (≥ 6 : 1; bis zum Maßnahmenplan vom 08.12.2026 rot, auf diesen Flächen im dunklen Rot). */
+.wiki-editor .toastui-editor-ww-container .toastui-editor-contents a:not([href*="/media/wiki/"]) { color: var(--anthrazit); text-decoration: underline; }
 .wiki-editor .toastui-editor-ww-container .toastui-editor-contents h5,
 .wiki-editor .toastui-editor-ww-container .toastui-editor-contents h6 {
   font-size: .83em; font-weight: 700; color: inherit;
@@ -3609,7 +3618,7 @@ main.start { container: start / inline-size; }
   font-family: var(--font-marke); font-size: 1.45rem; line-height: 1.15; }
 .start-zeile span { min-width: 0; font-size: var(--fs-mittel); overflow-wrap: break-word; }
 /* Zahlen, die drängen (überfällig, Mängel, nicht einsatzbereit), zusätzlich rot – das Wort daneben sagt es schon. */
-.start-zeile.dringend strong { color: var(--rot); }
+.start-zeile.dringend strong { color: var(--status-gesperrt-text); }
 @media (hover: hover) and (pointer: fine) {
   .start-kachel h2 a:hover, .start-zeile:hover span { text-decoration: underline; }
   .start-zeile:hover { color: var(--anthrazit); }
@@ -3748,7 +3757,7 @@ html.fuehrung-leiste dialog[open] .dlg-body { max-height: calc(80dvh - var(--fue
 .einf-modul { margin: 0; }
 .einf-teile { display: flex; flex-wrap: wrap; gap: 6px; }
 .einf-mark { margin-left: 5px; }
-.einf-teil[data-zustand="erledigt"] .einf-mark { color: var(--ok); }
+.einf-teil[data-zustand="erledigt"] .einf-mark { color: var(--status-ok-text); }
 .einf-teil[data-zustand="unterbrochen"] .einf-mark { font-weight: 400; color: var(--grau); }
 .einf-stand { grid-column: 2; margin: 0; color: var(--grau); font-size: var(--fs-klein); }
 @container einf (max-width: 420px) {

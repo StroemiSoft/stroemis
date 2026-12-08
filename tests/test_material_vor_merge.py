@@ -400,10 +400,12 @@ def test_oberflaeche_statisch():
     assert 'const gesperrtBanner = a.status === "gesperrt" && !sperreDurchMangel && !sperreImMangel;' in js
     assert '${gesperrtBanner ? `<div class="mat-banner s-gesperrt" role="note"><p>GESPERRT' in js
     assert 'offeneMaengel.map((m, i) => mangelBanner(m, sperreImMangel && i === 0 ? sperrText || "" : null, darf.verwalten, sperreImMangel && i === 0 ? empfZeile : "")).join("")' in js
-    # Nachtrag 2: der Sperr-Banner ist rot wie der Mangel-Banner; Marke, Kachel und Zahl bleiben.
-    assert ".mat-banner.s-gesperrt { background: var(--rot); }" in css
-    assert ".s-gesperrt.mat-status { background: var(--mat-gesperrt); }" in css
-    assert ".mat-zahl.s-gesperrt { background: var(--mat-gesperrt); }" in css
+    # Nachtrag 2: der Sperr-Banner ist rot wie der Mangel-Banner. Seit dem Maßnahmenplan vom 08.12.2026 (Phase 1) sind
+    # auch Marke, Kachel und Zahl „gesperrt“ rot (--status-gesperrt; die Zahl hell mit Kante) statt Schwarz.
+    assert ".mat-banner:is(.s-gesperrt, .s-lebensdauer, .s-neu) { background: var(--status-gesperrt);" in css
+    assert ":is(.s-ueberfaellig, .s-lebensdauer, .s-gesperrt).mat-status { background: var(--status-gesperrt);" in css
+    assert ".mat-zahl.s-gesperrt { background: var(--status-gesperrt-fl); color: var(--status-gesperrt-text);" in css
+    assert "--mat-gesperrt" not in css and "--mat-lebensdauer" not in css
     print("Oberfläche (statisch) bestanden.")
 
 

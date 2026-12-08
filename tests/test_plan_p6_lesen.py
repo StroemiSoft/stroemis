@@ -30,6 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DUNKELROT = "rgb(179, 0, 14)"          # --rot-auf-flaeche
+ANTHRAZIT, SCHWARZ = "rgb(87, 87, 86)", "rgb(60, 60, 59)"   # Links bzw. gelesener Abschnitt seit dem 08.12.2026
 GRAU_HELL = "rgb(243, 243, 243)"       # --grau-hell
 GELB = "rgb(255, 237, 0)"              # --gelb
 FARBEN = ("rosa", "pfirsich", "sonne", "mint", "himmel", "flieder", "sand", "stein")
@@ -51,11 +52,10 @@ def abschnitt(text, anfang, ende):
 
 def test_statisch():
     wiki, pub, css = lies("app/static/js/wiki.js"), lies("app/static/js/public.js"), lies("app/static/css/app.css")
-    # C5/B8: Rot auf der grauen Seitenleiste und in der grauen Schublade im dunklen Rot.
-    assert ".wiki-side .search-results a { color: var(--rot-auf-flaeche); }" in css
-    assert ".toc.wiki-inhalt .toc-list a.active { color: var(--rot-auf-flaeche); }" in css
-    assert "@media (hover: hover) and (pointer: fine) { .toc.wiki-inhalt .toc-list a:hover { color: var(--rot-auf-flaeche); } }" in css
-    assert css.index(".toc-list a.active { color: var(--rot); font-weight: 700; }") < css.index(".toc.wiki-inhalt .toc-list a.active")
+    # C5/B8: auf der grauen Seitenleiste und in der grauen Schublade lesbar – seit dem Maßnahmenplan vom 08.12.2026
+    # (Phase 1) ohne Rot: Vorschläge in Anthrazit, der gelesene Abschnitt fett in Schwarz; keine Sonderregel für die Schublade.
+    assert ".wiki-side .search-results a { color: var(--anthrazit); }" in css
+    assert ".toc-list a.active { color: var(--schwarz); font-weight: 700; }" in css and ".toc.wiki-inhalt .toc-list a" not in css
     # C6: aria-current neben der Klasse, in beiden Lesern; „nicht gefunden“ nimmt beides weg.
     assert ('class="${state.current && state.current.id === p.id ? "active" : ""}"'
             '${state.current && state.current.id === p.id ? \' aria-current="page"\' : ""}>') in wiki
@@ -191,7 +191,8 @@ def suchen(s, feld, begriff):
 
 
 def c5_vorschlaege(u, p):
-    """Vorschläge über dem Seitenbaum: jeder Link im dunklen Rot auf Grau, mindestens 4,5 : 1 – mit Stufe und im Lesemodus."""
+    """Vorschläge über dem Seitenbaum: jeder Link in Anthrazit auf Grau (bis 08.12.2026 dunkles Rot), mindestens 4,5 : 1 –
+    mit Stufe und im Lesemodus."""
     for rolle in ("wikiverwaltung", "pruefer"):          # pruefer: ohne Stufe im Wiki – Lesemodus
         s = u.seite(rolle, 1280, 900, False)
         try:
@@ -201,14 +202,15 @@ def c5_vorschlaege(u, p):
             suchen(s, "#wiki-search", "Platzhalter")
             assert da(s, "document.querySelectorAll('#search-results a').length === 5", 10), rolle      # 4 Seiten + „Alle Treffer zeigen“
             k = s.js(f"{KONTRAST}('#search-results a')")
-            assert len(k) == 5 and all(x[1] == DUNKELROT and x[2] == GRAU_HELL and x[3] >= 4.5 for x in k), (rolle, k)
+            assert len(k) == 5 and all(x[1] == ANTHRAZIT and x[2] == GRAU_HELL and x[3] >= 4.5 for x in k), (rolle, k)
             fehlerfrei(s, f"C5 {rolle}")
         finally:
             s.schliessen()
 
 
 def b8_inhalt_schublade(u, p):
-    """Am Telefon liegt das Inhaltsverzeichnis als Schublade auf Grau: der gerade gelesene Abschnitt im dunklen Rot."""
+    """Am Telefon liegt das Inhaltsverzeichnis als Schublade auf Grau: der gerade gelesene Abschnitt fett in Schwarz (bis
+    08.12.2026 im dunklen Rot)."""
     for rolle in ("wikiverwaltung", "pruefer"):
         s = u.seite(rolle, 390, 844, True)
         try:
@@ -219,7 +221,7 @@ def b8_inhalt_schublade(u, p):
             assert da(s, "document.querySelector('#wiki-inhalt.open .toc-list a.active')"), rolle
             assert da(s, "Math.round(document.getElementById('wiki-inhalt').getBoundingClientRect().right) === document.documentElement.clientWidth", 3), rolle
             k = s.js(f"{KONTRAST}('#wiki-inhalt .toc-list a.active')")
-            assert len(k) == 1 and k[0][1] == DUNKELROT and k[0][2] == GRAU_HELL and k[0][3] >= 4.5, (rolle, k)
+            assert len(k) == 1 and k[0][1] == SCHWARZ and k[0][2] == GRAU_HELL and k[0][3] >= 4.5, (rolle, k)
             alle = s.js(f"{KONTRAST}('#wiki-inhalt .toc-list a')")
             assert len(alle) == 4 and all(x[3] >= 4.5 for x in alle), (rolle, alle)
             fehlerfrei(s, f"B8 {rolle}")
@@ -363,15 +365,18 @@ def f7_menue(u, p):
 
 
 def z3_gelb(u, p):
-    """Gelb hinterlegter Text: dunkles Rot auf Gelb, mindestens 4,5 : 1 – Leseansicht, Lesemodus und Editor."""
+    """Gelb hinterlegter Text: dunkles Rot auf Gelb, mindestens 4,5 : 1 – Leseansicht, Lesemodus und Editor; ein Link darin
+    seit dem 08.12.2026 in Anthrazit wie jeder Link."""
     for rolle in ("wikiverwaltung", "pruefer"):
         s = u.seite(rolle, 1280, 900, False)
         try:
             s.oeffnen(f"/stroemipedia/{p['gelb']['slug']}", warten=0.3)
             angebot_weg(s)
             assert da(s, "document.querySelectorAll('#article .tc-gelb').length === 2", 15), rolle
-            k = s.js(f"{KONTRAST}('#article .tc-gelb, #article .tc-gelb a')")
-            assert len(k) == 3 and all(x[1] == DUNKELROT and x[2] == GELB and x[3] >= 4.5 for x in k), (rolle, k)
+            k = s.js(f"{KONTRAST}('#article .tc-gelb')")
+            assert len(k) == 2 and all(x[1] == DUNKELROT and x[2] == GELB and x[3] >= 4.5 for x in k), (rolle, k)
+            k = s.js(f"{KONTRAST}('#article .tc-gelb a')")
+            assert len(k) == 1 and all(x[1] == ANTHRAZIT and x[2] == GELB and x[3] >= 4.5 for x in k), (rolle, k)
             # Der Link im gelben Text bleibt am Unterstrich zu erkennen.
             assert "underline" in s.js("getComputedStyle(document.querySelector('#article .tc-gelb a')).textDecorationLine"), rolle
             fehlerfrei(s, f"Zusatz 3 {rolle}")

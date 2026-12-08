@@ -36,6 +36,8 @@ from PIL import Image  # noqa: E402
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 H = {"X-Requested-With": "XMLHttpRequest"}
 ROT, GRAU = "rgb(227, 6, 19)", "rgb(109, 109, 108)"
+# Seit dem Maßnahmenplan vom 08.12.2026 (Phase 1): Links Anthrazit, Handlungsbedarf im dunklen Rot (--status-gesperrt-text).
+ANTHRAZIT, DUNKELROT = "rgb(87, 87, 86)", "rgb(179, 0, 14)"
 
 
 def lies(pfad):
@@ -54,8 +56,9 @@ def test_statisch():
     # F8
     assert 'const handeln = (lg) => !!lg && lg.status === "laufend";' in js
     assert '<div class="lg-hinweis${handeln(lg) ? " handeln" : ""}">' in js
-    assert ".pruef .lg-hinweis { color: var(--grau);" in css and ".pruef .lg-hinweis.handeln { color: var(--rot); font-weight: 700; }" in css
-    assert ".fortschritt .maengel.handeln { color: var(--rot); font-weight: 700; }" in css
+    # Seit dem Maßnahmenplan vom 08.12.2026 (Phase 1) über das Status-Token (dunkles Rot).
+    assert ".pruef .lg-hinweis { color: var(--grau);" in css and ".pruef .lg-hinweis.handeln { color: var(--status-gesperrt-text); font-weight: 700; }" in css
+    assert ".fortschritt .maengel.handeln { color: var(--status-gesperrt-text); font-weight: 700; }" in css
     assert '<span class="reiter-zahl${handeln(lg) ? " offen" : ""}" title="offene Mängel">' in js
     # F9: keine rosa Zeilen und Karten mehr, auch nicht in app.css.
     assert '<tr class="${tn.eingefroren ? "gesperrt" : ""}" data-tid="${tn.id}">' in js
@@ -81,7 +84,7 @@ def test_statisch():
     assert 'bestanden: { sym: "✓", txt: "bestanden" },' in js and 'mangelhaft: { sym: "✗", txt: "mangelhaft" },' in js
     assert 'knopf("bestanden", "✓", "bestanden", "ja")}${knopf("nicht_bestanden", "✗", "nicht bestanden", "nein")}' in js
     # Seit Phase 6 (F16): gewählt über die gemeinsame Auswahlregel in app.css – weiße Fläche, Rand in der Farbe des Ergebnisses.
-    assert (".erg-knopf.nein, .bew-wahl button[data-erg=mangelhaft] { --auswahl-farbe: var(--rot-dunkel); --auswahl-schrift: var(--rot-auf-flaeche); }"
+    assert (".erg-knopf.nein, .bew-wahl button[data-erg=mangelhaft] { --auswahl-farbe: var(--status-gesperrt-text); --auswahl-schrift: var(--status-gesperrt-text); }"
             in css)
     for alt in ("background: var(--rot); border-color: var(--rot); color: var(--weiss)", ".erg-knopf.nein.sel { background: var(--rot);"):
         assert alt not in css, alt
@@ -216,10 +219,10 @@ def test_liste_und_teilnehmende(u, laufend, geplant, fertig):
         je = {z["titel"]: z for z in zeilen}
         for titel in ("Platzhalter laufend", "Platzhalter geplant", "Platzhalter abgeschlossen"):
             z = je[titel]
-            assert z["farbe"] == ROT and z["linie"] == "underline" and z["oeffnen"] == 0, z      # F22
+            assert z["farbe"] == ANTHRAZIT and z["linie"] == "underline" and z["oeffnen"] == 0, z      # F22
             assert z["hinweis"] and "offenen Voraussetzungen" in z["hinweis"]["text"], z
             if titel.endswith("laufend"):
-                assert z["hinweis"]["farbe"] == ROT and z["hinweis"]["fett"] >= 700, z
+                assert z["hinweis"]["farbe"] == DUNKELROT and z["hinweis"]["fett"] >= 700, z
             else:
                 assert z["hinweis"]["farbe"] == GRAU and z["hinweis"]["fett"] <= 400, z     # F8
         assert "offener Mangel" in je["Platzhalter abgeschlossen"]["hinweis"]["text"]
@@ -246,7 +249,7 @@ def test_liste_und_teilnehmende(u, laufend, geplant, fertig):
             wort = "".join(z["text"].split("\n")[:-1]).replace("\u00ad", "").replace("-", "") if z else ""
             assert wort == "zurückgenommen" and z["farbe"] == GRAU, z            # F32: ausgeschrieben, über dem Tag
             assert z["name"].startswith("Verlauf: zurückgenommen,") and "zurückgenommen" in z["titel"], z
-            assert all(f == (ROT if rot else GRAU) for f in t["kopf"]) and t["kopf"], (lid, t)
+            assert all(f == (DUNKELROT if rot else GRAU) for f in t["kopf"]) and t["kopf"], (lid, t)
             if t["mangelZahl"]:
                 assert (t["mangelZahl"] == ROT) == rot, (lid, t)
         s.sammeln()

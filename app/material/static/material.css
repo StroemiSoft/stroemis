@@ -1,8 +1,10 @@
 /* Modul Material – Gestaltung nach dem DLRG-Handbuch Corporate Design (Farben und Schrift aus app.css).
-   Statusfarben: grün einsatzbereit, gelb bald fällig, rot überfällig, blau neu (Eingangsprüfung offen –
-   das Blau der Hinweiskästen), dunkelrot Lebensdauer erreicht, anthrazit gesperrt, grau ausgesondert –
-   überall dieselben, in Marken, Kacheln und Zählern. */
-.mat { --mat-gesperrt: var(--schwarz); --mat-lebensdauer: var(--rot-dunkel);
+   Statusfarben über die Status-Tokens aus app.css (Maßnahmenplan 08.12.2026, Phase 1): rot (--status-gesperrt)
+   gesperrt, überfällig, Lebensdauer erreicht, Mangel; gelb (--status-warnung) bald fällig und neu (Eingangsprüfung offen
+   – nicht einsetzen, deshalb kein Info-Blau mehr), grün (--status-ok) einsatzbereit, grau ausgesondert – überall
+   dieselben, in Marken, Kacheln, Zählern und Bannern. Gleiche Farbe, anderer Zustand unterscheidet sich in der Form:
+   „neu“ und bei den Zahlen „gesperrt“ hell mit Kante, die übrigen kräftig gefüllt; das Wort steht immer dabei. */
+.mat {
   /* Lesbare Breite der Stammdatenwerte (dd): 38 Geviert sind rund 75 Zeichen. Hilfe- und Erklärtexte und
      Hinweiskästen: höchstens rund 120 Zeichen je Zeile (seit dem 27.10.2026, siehe unten). */
   --mat-lesemass: 38em; }
@@ -13,8 +15,8 @@
 .mat-reiter { display: flex; flex-wrap: wrap; gap: 4px; }
 .mat-reiter > a { padding: 6px 12px; color: var(--anthrazit); text-decoration: none; font-weight: 600;
   border-bottom: 3px solid transparent; }
-@media (hover: hover) and (pointer: fine) { .mat-reiter > a:hover { color: var(--rot); } }
-.mat-reiter > a.aktiv { border-bottom-color: var(--rot); color: var(--rot); }
+@media (hover: hover) and (pointer: fine) { .mat-reiter > a:hover { color: var(--schwarz); } }
+.mat-reiter > a.aktiv { border-bottom-color: var(--rot); color: var(--schwarz); }
 /* Das Suchfeld wächst bis 360 px und gibt bis 260 px nach, bevor es umbricht – so passt es bei Telefon quer und
    Tablet hochkant noch neben die Reiter (Lieferung 5); am Rechner bleibt es 360 px breit. */
 .mat-suche { margin-left: auto; display: flex; gap: 6px; align-items: center; flex: 1 1 260px; max-width: 360px;
@@ -24,7 +26,7 @@
 
 /* Leerzustand: .leerzustand (app.css, UI/UX D6). */
 .mat-text { white-space: pre-wrap; }
-.mat-warn { color: var(--rot); font-weight: 600; }
+.mat-warn { color: var(--status-gesperrt-text); font-weight: 600; }
 .mat-pfad { font-size: var(--fs-klein); color: var(--grau); margin-bottom: 6px; }
 .mat-pfad a { color: var(--grau); }
 /* Mit der Maus ist jedes Glied mindestens 24 px hoch (vorher 16 px) und ein kurzes („NS“) 8 px breiter (Audit vom
@@ -39,23 +41,28 @@
 .mat-status { display: inline-block; font-size: var(--fs-marke); font-weight: 700; padding: 1px 8px;
   border-radius: var(--radius-pille); white-space: nowrap; color: var(--weiss); background: var(--grau); }
 .mat-status.gross { font-size: var(--fs-klein); padding: 3px 12px; }
-.s-einsatzbereit.mat-status { background: var(--ok); }
-.s-bald_faellig.mat-status { background: var(--gelb); color: var(--anthrazit); }
-.s-ueberfaellig.mat-status { background: var(--rot); }
-.s-neu.mat-status { background: var(--co-info-fl); color: var(--wasser); box-shadow: inset 0 0 0 1px var(--wasser); }
-.s-lebensdauer.mat-status { background: var(--mat-lebensdauer); }
-.s-gesperrt.mat-status { background: var(--mat-gesperrt); }
+.s-einsatzbereit.mat-status { background: var(--status-ok); color: var(--status-ok-auf); }
+.s-bald_faellig.mat-status { background: var(--status-warnung); color: var(--status-warnung-auf); }
+.s-neu.mat-status { background: var(--status-warnung-fl); color: var(--status-warnung-auf); box-shadow: inset 0 0 0 1px var(--status-warnung-ka); }
+:is(.s-ueberfaellig, .s-lebensdauer, .s-gesperrt).mat-status { background: var(--status-gesperrt); color: var(--status-gesperrt-auf); }
 .s-ausgesondert.mat-status { background: var(--grau-hell); color: var(--grau); box-shadow: inset 0 0 0 1px var(--linie); }
 /* Dieselben Farbpaare wie .badge in app.css (ein Farbsystem für alle Module, UI/UX D7). */
 
 /* Groß und unübersehbar: gesperrt, ausgesondert, Lebensdauer erreicht – auch nach einem QR-Scan */
 .mat-banner { padding: 12px 16px; font-weight: 700; margin: 0 0 14px; color: var(--weiss); letter-spacing: .01em; }
 .mat-banner.s-ausgesondert { background: var(--grau); }
-/* Sperr-Banner rot wie der Mangel-Banner (Nutzer, 26.10.2026: „Sperrungsbanner sollte dann aber auch rot sein“; Weiß
-   auf --rot 4,9 : 1). Nur der Banner – Marke, Kachel und Zahl „gesperrt“ behalten --mat-gesperrt. */
-.mat-banner.s-gesperrt { background: var(--rot); }
-.mat-banner.s-lebensdauer { background: var(--mat-lebensdauer); }
-.mat-banner.s-neu { background: var(--wasser); }
+/* „Nicht verwenden“-Banner in --status-gesperrt (Nutzer, 26.10.2026: „Sperrungsbanner sollte dann aber auch rot sein“;
+   Weiß darauf 4,9 : 1): gesperrt, Lebensdauer erreicht und seit dem Maßnahmenplan vom 08.12.2026 (Phase 1, F8) auch
+   „NEU – … Bis dahin nicht einsetzen.“ – vorher Info-Blau, das wie eine reine Auskunft aussah. Vor dem Text ein
+   gezeichnetes Verbotszeichen (Kreis mit Schrägstrich, nur Schmuck – das Wort sagt es), wie vor Mangel und Rückruf. */
+.mat-banner:is(.s-gesperrt, .s-lebensdauer, .s-neu) { background: var(--status-gesperrt); color: var(--status-gesperrt-auf); }
+.mat-banner:is(.s-gesperrt, .s-lebensdauer, .s-neu, .mat-mangel-banner, .mat-psa-ueberfaellig, .mat-rr-banner:not(.erledigt)) {
+  position: relative; padding-left: 44px; }
+.mat-banner:is(.s-gesperrt, .s-lebensdauer, .s-neu, .mat-mangel-banner, .mat-psa-ueberfaellig, .mat-rr-banner:not(.erledigt))::before {
+  content: ""; position: absolute; left: 14px; top: 13px; width: 20px; height: 20px; box-sizing: border-box;
+  border: 2.5px solid currentColor; border-radius: 50%;
+  background: linear-gradient(to top right, transparent calc(50% - 1.25px), currentColor calc(50% - 1.25px),
+    currentColor calc(50% + 1.25px), transparent calc(50% + 1.25px)); }
 /* Banner mit zweiter Zeile („Empfohlen von … am …“, UI/UX vor dem Merge B7): die Zeile leiser, Links weiß. */
 div.mat-banner.s-gesperrt > p { margin: 0 0 6px; overflow-wrap: break-word; }
 div.mat-banner.s-gesperrt > p:last-child { margin-bottom: 0; }
@@ -75,18 +82,19 @@ div.mat-banner.s-gesperrt > p:last-child { margin-bottom: 0; }
 .mat-kachel strong { font-size: 1.7rem; line-height: 1.1; font-family: var(--font-marke); }
 .mat-kachel span { font-size: var(--fs-klein); color: var(--grau); overflow-wrap: break-word; }
 .mat-kachel.gesamt { border-top-color: var(--anthrazit); }
-.mat-kachel.s-einsatzbereit { border-top-color: var(--ok); }
-.mat-kachel.s-bald_faellig { border-top-color: var(--gelb-dunkel); }
-.mat-kachel.s-ueberfaellig { border-top-color: var(--rot); }
-.mat-kachel.s-neu { border-top-color: var(--wasser); }
-.mat-kachel.s-lebensdauer { border-top-color: var(--mat-lebensdauer); }
-.mat-kachel.s-gesperrt { border-top-color: var(--mat-gesperrt); }
+.mat-kachel.s-einsatzbereit { border-top-color: var(--status-ok); }
+.mat-kachel:is(.s-bald_faellig, .s-neu) { border-top-color: var(--status-warnung-ka); }
+.mat-kachel:is(.s-ueberfaellig, .s-lebensdauer, .s-gesperrt) { border-top-color: var(--status-gesperrt); }
 
 /* Ordnerbaum */
 .mat-baum, .mat-baum ul, .mat-unterordner { list-style: none; margin: 0; padding: 0; }
 .mat-baum ul { margin-left: 14px; padding-left: 12px; border-left: 1px solid var(--linie); }
 .mat-baum li, .mat-unterordner li { padding: 4px 0; }
 .mat-knoten-name > a { font-weight: 600; }
+/* Der Ordnerbaum ist Navigation: ohne Unterstrich (Maßnahmenplan 08.12.2026, Phase 1); die Liste der Unterordner im
+   Inhalt bleibt unterstrichen wie jeder Link. */
+.mat-baum .mat-knoten-name > a { text-decoration: none; }
+@media (hover: hover) and (pointer: fine) { .mat-baum .mat-knoten-name > a:hover { text-decoration: underline; } }
 li.system > .mat-knoten .mat-knoten-name > a { font-weight: 400; color: var(--grau); }
 /* Bestandsbaum und Unterordner am Telefon (B13): die Zähler rechts neben dem Namen – der Name bricht in seiner Spalte
    um, statt die Zähler allein in eine eigene Zeile zu schieben. Breiter stehen sie wie bisher direkt hinter dem Namen. */
@@ -109,11 +117,10 @@ li.system > .mat-knoten .mat-knoten-name > a { font-weight: 400; color: var(--gr
   color: var(--anthrazit); background: var(--grau-hell); border-radius: var(--radius-pille); padding: 0 6px; }
 .mat-zahl { display: inline-block; min-width: 1.5em; text-align: center; margin-left: 4px; font-size: var(--fs-marke);
   font-weight: 700; color: var(--weiss); border-radius: var(--radius-pille); padding: 0 5px; }
-.mat-zahl.s-ueberfaellig { background: var(--rot); }
-.mat-zahl.s-neu { background: var(--wasser); }
-.mat-zahl.s-lebensdauer { background: var(--mat-lebensdauer); }
-.mat-zahl.s-gesperrt { background: var(--mat-gesperrt); }
-.mat-zahl.s-bald_faellig { background: var(--gelb); color: var(--anthrazit); }
+.mat-zahl:is(.s-ueberfaellig, .s-lebensdauer) { background: var(--status-gesperrt); color: var(--status-gesperrt-auf); }
+.mat-zahl.s-gesperrt { background: var(--status-gesperrt-fl); color: var(--status-gesperrt-text); box-shadow: inset 0 0 0 1px var(--status-gesperrt); }
+.mat-zahl.s-neu { background: var(--status-warnung-fl); color: var(--status-warnung-auf); box-shadow: inset 0 0 0 1px var(--status-warnung-ka); }
+.mat-zahl.s-bald_faellig { background: var(--status-warnung); color: var(--status-warnung-auf); }
 .mat-wahl { max-height: 55vh; overflow: auto; border: 1px solid var(--linie); padding: 6px 10px; margin-top: 8px; }
 .mat-wahl .mat-baum li { padding: 0; }
 
@@ -242,10 +249,10 @@ table.list.mat-tabelle tr[hidden] { display: none; }
 /* Sortierbare Spaltenköpfe: der ganze Kopf ist der Knopf. */
 .mat-sort { background: none; border: 0; padding: 0; font: inherit; font-weight: inherit; color: inherit; cursor: pointer;
   display: inline-flex; align-items: center; gap: 4px; text-align: left; }
-.mat-sort.an { color: var(--rot); }
-@media (hover: hover) and (pointer: fine) { .mat-sort:hover { color: var(--rot); } }
+.mat-sort.an { color: var(--schwarz); }
+@media (hover: hover) and (pointer: fine) { .mat-sort:hover { color: var(--schwarz); } }
 .mat-sort-pfeil { font-size: .7em; color: var(--grau); }
-.mat-sort.an .mat-sort-pfeil { color: var(--rot); }
+.mat-sort.an .mat-sort-pfeil { color: var(--schwarz); }
 /* Mit der Maus mindestens 24 px hoch (WCAG 2.2, 2.5.8; Audit A4, vorher 20 px): 2 px Polster oben und unten, die
    negativen Ränder nehmen sie wieder heraus – die Kopfzeile wird nicht höher. Am Finger gilt der 44-px-Streifen (unten). */
 @media not (pointer: coarse) { .mat-sort { padding: 2px 0; margin: -2px 0; } }
@@ -692,16 +699,14 @@ table.list.mat-formtabelle tr.fp-zieht-block > :is(td, th) { background: var(--c
 /* Prüfungen: Listen, Marken, Durchgänge */
 .mat-ergebnis-marke, .mat-befund { display: inline-block; font-size: var(--fs-marke); font-weight: 700; padding: 1px 8px;
   border-radius: var(--radius-pille); white-space: nowrap; }
-.mat-ergebnis-marke.e-einsatzbereit, .mat-befund.b-ok { background: var(--co-success-fl); color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); }
-.mat-ergebnis-marke.e-instandsetzen { background: var(--gelb); color: var(--anthrazit); }
-.mat-ergebnis-marke.e-aussondern, .mat-ergebnis-marke.e-aussondern_empfohlen, .mat-befund.b-mangel { background: var(--rot); color: var(--weiss); }
+.mat-ergebnis-marke.e-einsatzbereit, .mat-befund.b-ok { background: var(--status-ok-fl); color: var(--status-ok-text); box-shadow: inset 0 0 0 1px var(--status-ok); }
+.mat-ergebnis-marke.e-instandsetzen { background: var(--status-warnung); color: var(--status-warnung-auf); }
+.mat-ergebnis-marke.e-aussondern, .mat-ergebnis-marke.e-aussondern_empfohlen, .mat-befund.b-mangel { background: var(--status-gesperrt); color: var(--status-gesperrt-auf); }
 .mat-befund.b-nicht_zutreffend { background: var(--grau-hell); color: var(--grau); }
 /* Ergebnisseite einer Prüfung: die Marke direkt unter der Überschrift „Ergebnis“ (statt einer Zeile „Ergebnis“). */
 .mat-ergebnis-zeile { margin: 0 0 10px; }
 .mat-pliste tr.mat-entwurf td, .mat-pruefliste tr.mat-entwurf td { background: var(--co-info-fl); }
-/* Links auf hellblauem Grund im dunklen Rot (Kontrast wie in Hinweisen, app.css --rot-auf-flaeche). */
-tr.mat-entwurf a:not(.btn) { color: var(--rot-auf-flaeche); }
-.mat-mangelzeile td { background: var(--rot-hell); }
+.mat-mangelzeile td { background: var(--status-gesperrt-fl); }
 .mat-pruefknoepfe { margin: 10px 0 6px; }
 .mat-runden { list-style: none; padding: 0; margin: 0; }
 .mat-runden li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--linie); }
@@ -802,7 +807,7 @@ button.mat-nz-pille { border: 0; font-family: inherit; line-height: inherit; cur
   button.mat-nz-pille:active { box-shadow: inset 0 0 0 1px var(--grau); }
 }
 .mat-punkt { border: 1px solid var(--linie); border-left: 4px solid var(--linie); background: var(--weiss); padding: 10px 12px; margin: 0 0 10px; }
-.mat-punkt.mangel { border-left-color: var(--rot); background: var(--rot-hell); }
+.mat-punkt.mangel { border-left-color: var(--status-gesperrt); background: var(--status-gesperrt-fl); }
 .mat-punkt.nz { border-left-color: var(--grau-hell); }
 .mat-punkt.nz .mat-punkt-text { color: var(--grau); }
 .mat-punkt.laedt { opacity: .6; }
@@ -827,8 +832,8 @@ button.mat-nz-pille { border: 0; font-family: inherit; line-height: inherit; cur
    das „✓“; hier stehen nur noch die Stellschrauben: Rand 3 px nach innen, Rand und Schrift in der Farbe der Wahl
    (Soll grün, Abweichung rot), der Hof des Fokus nach innen. */
 .mat-wahl3 button { --auswahl-breite: 3px; --auswahl-hof: inset 0 0 0 8px var(--fokus-hof); }
-.mat-wahl3 button.soll { --auswahl-farbe: var(--ok); --auswahl-schrift: var(--ok); }
-.mat-wahl3 button.abw { --auswahl-farbe: var(--rot-dunkel); --auswahl-schrift: var(--rot-auf-flaeche); }
+.mat-wahl3 button.soll { --auswahl-farbe: var(--status-ok); --auswahl-schrift: var(--status-ok-text); }
+.mat-wahl3 button.abw { --auswahl-farbe: var(--status-gesperrt-text); --auswahl-schrift: var(--status-gesperrt-text); }
 .mat-wahl3 button[aria-checked="true"]:focus-visible { outline-offset: -6px; }
 /* „n. z.“ ausgeschrieben, wo Platz ist (Plan Phase 5d, F27; NZ_TEXT in material.js): breit „nicht zutreffend“, im schmalen
    Inhalt „n. z.“ mit der Erklärung im „i“ an „Prüfpunkte“. Der lange Text bleibt dort für Bildschirmleser (wie
@@ -917,9 +922,9 @@ html:has(.mat-mit-leiste) { scroll-padding-bottom: 210px; }
 /* Gewähltes Ergebnis: die gemeinsame Auswahlregel (app.css, F16) – weiß, „✓“, fett; der Rand trägt die Farbe des
    Ergebnisses (vorher dazu die Fläche getönt). „Instand setzen“: Gelb hebt sich von Weiß nicht ab (1,2 : 1, das dunkle Gelb
    1,6 : 1) – der Rand bleibt Anthrazit, das Gelb liegt als Band innen daran. */
-.mat-ergebnis button.e-einsatzbereit { --auswahl-farbe: var(--ok); }
-.mat-ergebnis button:is(.e-aussondern, .e-aussondern_empfohlen) { --auswahl-farbe: var(--rot-dunkel); --auswahl-schrift: var(--rot-auf-flaeche); }
-.mat-ergebnis button.e-instandsetzen { --auswahl-grund: inset 0 0 0 4px var(--gelb); }
+.mat-ergebnis button.e-einsatzbereit { --auswahl-farbe: var(--status-ok); }
+.mat-ergebnis button:is(.e-aussondern, .e-aussondern_empfohlen) { --auswahl-farbe: var(--status-gesperrt-text); --auswahl-schrift: var(--status-gesperrt-text); }
+.mat-ergebnis button.e-instandsetzen { --auswahl-grund: inset 0 0 0 4px var(--status-warnung); }
 .mat-abschluss-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
 .mat-abschluss-zeile .btn { margin-left: auto; min-height: 44px; padding-left: 22px; padding-right: 22px; }
 .mat-abschluss-hinweis { font-size: var(--fs-klein); color: var(--grau); margin-bottom: 6px; }   /* über den Knöpfen */
@@ -1011,7 +1016,7 @@ html.fuehrung-leiste .mat-pruefung:not(.tippt) .mat-abschluss.kompakt { bottom: 
 /* Festschreiben, Protokoll, Berichtigung. „Festschreiben“ ist in der Leiste und im Dialog der eine rote Knopf. */
 .mat-fs-daten { margin: 12px 0; }
 .mat-fs-daten dd { overflow-wrap: anywhere; }
-.mat-fs-warnung { border-left: 4px solid var(--rot-dunkel); background: var(--rot-hell); padding: 8px 12px; margin: 10px 0; }
+.mat-fs-warnung { border-left: 4px solid var(--status-gesperrt-text); background: var(--status-gesperrt-fl); padding: 8px 12px; margin: 10px 0; }
 .mat-fs-unterschrift { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 10px 0 4px; }
 /* Unterschrift als Bild: auf Weiß über einer Linie, wie auf dem Papier. */
 .mat-us-bild, .mat-fs-unterschrift img { display: block; height: 64px; width: auto; max-width: min(280px, 100%); object-fit: contain;
@@ -1029,8 +1034,8 @@ html.fuehrung-leiste .mat-pruefung:not(.tippt) .mat-abschluss.kompakt { bottom: 
   overflow-wrap: anywhere; }
 .mat-summe-text { border-bottom: 1px dashed var(--grau); }
 @media (hover: hover) and (pointer: fine) {
-  .mat-summe:hover { color: var(--rot); }
-  .mat-summe:hover .mat-summe-text { border-bottom-color: var(--rot); }
+  .mat-summe:hover { color: var(--schwarz); }
+  .mat-summe:hover .mat-summe-text { border-bottom-color: var(--schwarz); }
 }
 .mat-ber { border-left: 4px solid var(--wasser); background: var(--co-info-fl); padding: 10px 14px; margin: 0 0 12px; }
 .mat-ber.ersetzt { border-left-color: var(--anthrazit); background: var(--grau-hell); }
@@ -1059,10 +1064,10 @@ html.fuehrung-leiste .mat-pruefung:not(.tippt) .mat-abschluss.kompakt { bottom: 
 .mat-pruefergebnis { margin: 16px 0; padding: 12px 14px; border-radius: var(--radius-gross); border: 1px solid var(--linie); }
 .mat-pruefergebnis strong { font-size: 1.15rem; display: block; margin-bottom: 4px; }
 .mat-pruefergebnis p { margin: 4px 0; }
-.mat-pruefergebnis.ok { background: var(--co-success-fl); border-color: var(--ok); }
-.mat-pruefergebnis.ok strong { color: var(--ok); }
-.mat-pruefergebnis.bad { background: var(--rot-hell); border-color: var(--rot); }
-.mat-pruefergebnis.bad strong { color: var(--rot-dunkel); }
+.mat-pruefergebnis.ok { background: var(--status-ok-fl); border-color: var(--status-ok); }
+.mat-pruefergebnis.ok strong { color: var(--status-ok-text); }
+.mat-pruefergebnis.bad { background: var(--status-gesperrt-fl); border-color: var(--status-gesperrt); }
+.mat-pruefergebnis.bad strong { color: var(--status-gesperrt-text); }
 .mat-pruefergebnis.neutral { background: var(--grau-hell); }
 .mat-pruefergebnis.fehler { background: var(--grau-hell); border-left: 4px solid var(--gelb); }
 .mat-befehl { background: var(--grau-hell); padding: 8px 10px; border-radius: var(--radius); overflow-x: auto;
@@ -1127,8 +1132,8 @@ table.list.mat-ue td.mat-ue-name { padding-left: calc(6px + var(--ue-einzug)); }
 }
 .mat-ue .mat-ue-tag { white-space: nowrap; }
 .mat-ue .mat-ue-tag a { color: var(--anthrazit); }
-.mat-ue .mat-ue-tag a.t-ueberfaellig { color: var(--rot); font-weight: 700; }
-.mat-ue .mat-ue-tag a.t-bald_faellig { background: var(--gelb); color: var(--anthrazit); padding: 0 6px; border-radius: var(--radius-pille); }
+.mat-ue .mat-ue-tag a.t-ueberfaellig { color: var(--status-gesperrt-text); font-weight: 700; }
+.mat-ue .mat-ue-tag a.t-bald_faellig { background: var(--status-warnung); color: var(--status-warnung-auf); padding: 0 6px; border-radius: var(--radius-pille); }
 .mat-ue-klapp { display: inline-block; width: 22px; height: 22px; margin-right: 2px; padding: 0; border: 0; background: none;
   color: var(--grau); cursor: pointer; vertical-align: middle; font-size: var(--fs-marke); }
 button.mat-ue-klapp[aria-expanded="true"]::before { content: "▾"; }
@@ -1153,7 +1158,7 @@ button.mat-ue-klapp[aria-expanded="false"]::before { content: "▸"; }
 /* Lieferung 4 – rueckruf */
 /* Rückrufe: Banner am Artikel (rot, solange er für den Artikel offen ist; hell mit rotem Rand, wenn erledigt), Karten
    am Produkt, Kasten auf der Übersicht und eine kleine Marke in Artikellisten. */
-.mat-rr-banner { background: var(--rot); }
+.mat-rr-banner { background: var(--status-gesperrt); color: var(--status-gesperrt-auf); }
 .mat-rr-banner p { margin: 0 0 6px; overflow-wrap: anywhere; }
 .mat-rr-banner p:last-child { margin-bottom: 0; }
 .mat-rr-banner .mat-rr-titel { font-size: 1.05rem; letter-spacing: .02em; }
@@ -1161,19 +1166,19 @@ button.mat-ue-klapp[aria-expanded="false"]::before { content: "▸"; }
 .mat-rr-banner .mat-rr-zeile { font-size: var(--fs-klein); }
 .mat-rr-banner a { color: var(--weiss); text-decoration: underline; }
 .mat-rr-banner .btn-row { margin: 8px 0 0; }
-.mat-rr-banner .btn { background: var(--weiss); color: var(--rot-dunkel); border-color: var(--weiss); }
-@media (hover: hover) and (pointer: fine) { .mat-rr-banner .btn:hover { background: var(--rot-hell); color: var(--rot-dunkel); border-color: var(--weiss); } }
-@media (pointer: coarse) { .mat-rr-banner .btn:active { background: var(--rot-hell); color: var(--rot-dunkel); border-color: var(--weiss); } }   /* B4: nicht dunkelrot auf Rot */
-.mat-rr-banner.erledigt { background: var(--co-danger-fl); color: var(--anthrazit); border-left: 6px solid var(--rot); }
-.mat-rr-banner.erledigt a { color: var(--rot-dunkel); }
+.mat-rr-banner .btn { background: var(--weiss); color: var(--status-gesperrt-text); border-color: var(--weiss); }
+@media (hover: hover) and (pointer: fine) { .mat-rr-banner .btn:hover { background: var(--status-gesperrt-fl); color: var(--status-gesperrt-text); border-color: var(--weiss); } }
+@media (pointer: coarse) { .mat-rr-banner .btn:active { background: var(--status-gesperrt-fl); color: var(--status-gesperrt-text); border-color: var(--weiss); } }   /* B4: nicht dunkelrot auf Rot */
+.mat-rr-banner.erledigt { background: var(--status-gesperrt-fl); color: var(--anthrazit); border-left: 6px solid var(--status-gesperrt); }
+.mat-rr-banner.erledigt a { color: var(--anthrazit); }
 .mat-rr-zustand { display: inline-block; font-size: var(--fs-marke); font-weight: 700; padding: 1px 8px;
   border-radius: var(--radius-pille); white-space: nowrap; vertical-align: middle; }
-.mat-rr-zustand.offen { background: var(--gelb); color: var(--anthrazit); }
-.mat-rr-zustand.erledigt { background: var(--ok); color: var(--weiss); }
+.mat-rr-zustand.offen { background: var(--status-warnung); color: var(--status-warnung-auf); }
+.mat-rr-zustand.erledigt { background: var(--status-ok); color: var(--status-ok-auf); }
 .mat-rr-marke { display: inline-block; font-size: var(--fs-marke); font-weight: 700; padding: 1px 7px; border-radius: var(--radius-pille);
-  background: var(--rot); color: var(--weiss); text-transform: uppercase; letter-spacing: .03em; vertical-align: middle;
+  background: var(--status-gesperrt); color: var(--status-gesperrt-auf); text-transform: uppercase; letter-spacing: .03em; vertical-align: middle;
   white-space: nowrap; }
-.mat-rr-karte { border: 1px solid var(--linie); border-left: 6px solid var(--rot); padding: 12px 14px; margin: 0 0 12px;
+.mat-rr-karte { border: 1px solid var(--linie); border-left: 6px solid var(--status-gesperrt); padding: 12px 14px; margin: 0 0 12px;
   background: var(--weiss); }
 .mat-rr-karte.beendet { border-left-color: var(--grau); }
 .mat-rr-karte.beendet .mat-rr-marke { background: var(--grau); }
@@ -1182,17 +1187,15 @@ button.mat-ue-klapp[aria-expanded="false"]::before { content: "▸"; }
 .mat-rr-kopf h3 { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
 .mat-rr-karte .mat-rr-artikel { margin: 6px 0 10px; }
 .mat-rr-serien { display: inline; }
-.mat-rr-serien > summary { display: inline; cursor: pointer; color: var(--rot); }
+.mat-rr-serien > summary { display: inline; cursor: pointer; color: var(--anthrazit); text-decoration: underline; }
 .mat-rr-beendet > summary { cursor: pointer; color: var(--grau); margin: 4px 0 10px; }
-.mat-rr-kasten { border: 1px solid var(--linie); border-left: 6px solid var(--rot); padding: 10px 14px;
-  background: var(--co-danger-fl); }
+.mat-rr-kasten { border: 1px solid var(--linie); border-left: 6px solid var(--status-gesperrt); padding: 10px 14px;
+  background: var(--status-gesperrt-fl); }
 .mat-rr-kasten h2 { margin-top: 0; }
 /* Der graue Zusatz hinter dem Produkt (.mat-zusatz) käme auf dem hellroten Grund nur auf 4,48:1 – knapp unter 4,5:1
    (WCAG AA) für normale Schrift. Hier ein Viertel zum Textgrau hin abgedunkelt: 4,86:1 und weiter grau wie die
    Artikelnummer, nicht so dunkel wie der Text daneben. Kennt ein Browser color-mix() nicht, erbt er das Textgrau. */
 .mat-rr-kasten .mat-zusatz { color: color-mix(in srgb, var(--grau) 75%, var(--anthrazit)); }
-/* Links auf dem hellroten Grund im dunklen Rot (das Rot käme fett auf 4,22:1 – Geräte-Matrix P4-L1; Links app.css A5). */
-.mat-rr-kasten .mat-warn { color: var(--rot-auf-flaeche); }
 .mat-rr-liste { list-style: none; margin: 0; padding: 0; }
 .mat-rr-liste li { padding: 6px 0; border-bottom: 1px solid var(--linie); display: flex; flex-wrap: wrap; align-items: baseline;
   gap: 4px 10px; }
@@ -1265,18 +1268,17 @@ button.mat-ue-klapp[aria-expanded="false"]::before { content: "▸"; }
 .mv-bild.leer { background: var(--grau-hell); }
 .mv-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .mv-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
-.mv-inv { color: var(--rot); }
+.mv-inv { color: var(--anthrazit); font-weight: 600; }
 .mv-zeile { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Das Produkt darf zwei Zeilen haben: Die Beschreibung hinter dem Modell (grau, .mat-zusatz) unterscheidet oft
    Varianten – am Telefon fiele sie in einer Zeile ganz weg (Nachbesserung vom 18.10.2026). */
 .mv-produkt { overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical;
   -webkit-line-clamp: 2; line-clamp: 2; }
 .mv-zeile { font-size: var(--fs-klein); color: var(--grau); }
-/* Markierter Suchtext: auf Gelb kam das Grau der Zeile nur auf 4,3 : 1, das Hausrot der Inventarnummer auf 4,0 : 1
-   (Plan Phase 4, A9) – dort Anthrazit (6,0 : 1) bzw. das dunkle Rot (5,9 : 1). */
+/* Markierter Suchtext: auf Gelb kam das Grau der Zeile nur auf 4,3 : 1 (Plan Phase 4, A9) – dort Anthrazit (6,0 : 1),
+   wie die Inventarnummer (seit dem Maßnahmenplan vom 08.12.2026 nicht mehr rot). */
 .mat-vorschlaege mark { background: var(--gelb); color: var(--anthrazit); padding: 0 1px; border-radius: var(--radius); }
-.mat-vorschlaege .mv-inv mark { color: var(--rot-auf-flaeche); }
-.mv-alle a { justify-content: center; font-weight: 700; color: var(--rot); }
+.mv-alle a { justify-content: center; font-weight: 700; color: var(--anthrazit); }
 @media (pointer: coarse) { .mv-alle a { min-height: 44px; } }   /* Tippfläche nur am Finger (UI/UX A15) */
 .mv-leer { padding: 12px; color: var(--grau); font-size: var(--fs-klein); }
 @media (max-width: 640px) { .mat-vorschlaege { left: 0; right: 0; width: auto; } }
@@ -1789,7 +1791,7 @@ table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info
   .mat-alle-feld input, table.list.mat-karten .mat-wahl-feld input { margin: 0; }
   table.list.mat-karten .mat-wahl-text { display: inline; }
   /* Hinterlegte Zeilen (Mangel, Entwurf, ausgewählt) als ganze Karte, etwas über den Rand hinaus – statt Streifen je Zelle. */
-  table.list.mat-karten tr.mat-mangelzeile { background: var(--rot-hell); box-shadow: -8px 0 0 var(--rot-hell), 8px 0 0 var(--rot-hell); }
+  table.list.mat-karten tr.mat-mangelzeile { background: var(--status-gesperrt-fl); box-shadow: -8px 0 0 var(--status-gesperrt-fl), 8px 0 0 var(--status-gesperrt-fl); }
   table.list.mat-karten tr.mat-entwurf, table.list.mat-karten tr:has(.mat-wahl-art:checked) { background: var(--co-info-fl);
     box-shadow: -8px 0 0 var(--co-info-fl), 8px 0 0 var(--co-info-fl); }
   table.list.mat-karten tr:is(.mat-mangelzeile, .mat-entwurf) td { background: none; }
@@ -1831,12 +1833,9 @@ table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info
   .mat-statuszeilen strong { font-family: var(--font-marke); font-size: 1.15rem; line-height: 1.2; }
   .mat-statuszeilen span { min-width: 0; font-size: var(--fs-klein); color: var(--grau); overflow-wrap: break-word; }
   .mat-statuszeilen > li.gesamt { border-left-color: var(--anthrazit); }
-  .mat-statuszeilen .s-einsatzbereit { border-left-color: var(--ok); }
-  .mat-statuszeilen .s-bald_faellig { border-left-color: var(--gelb-dunkel); }
-  .mat-statuszeilen .s-ueberfaellig { border-left-color: var(--rot); }
-  .mat-statuszeilen .s-neu { border-left-color: var(--wasser); }
-  .mat-statuszeilen .s-lebensdauer { border-left-color: var(--mat-lebensdauer); }
-  .mat-statuszeilen .s-gesperrt { border-left-color: var(--mat-gesperrt); }
+  .mat-statuszeilen .s-einsatzbereit { border-left-color: var(--status-ok); }
+  .mat-statuszeilen :is(.s-bald_faellig, .s-neu) { border-left-color: var(--status-warnung-ka); }
+  .mat-statuszeilen :is(.s-ueberfaellig, .s-lebensdauer, .s-gesperrt) { border-left-color: var(--status-gesperrt); }
 }
 @media (pointer: coarse) {
   .mat-statuszeilen > li > a, .mat-statuszeilen > li.gesamt { min-height: 44px; box-sizing: border-box; align-items: center; }
@@ -2102,7 +2101,7 @@ table.list:is(.mat-import-zeilen, .mat-angelegt) .mat-ungeteilt { white-space: n
 .mat-na-art { display: inline-block; font-size: var(--fs-marke); font-weight: 700; padding: 1px 7px; border-radius: var(--radius-pille);
   background: var(--grau-hell); color: var(--anthrazit); white-space: nowrap; vertical-align: middle; }
 .mat-na-bem { overflow-wrap: anywhere; white-space: pre-line; }   /* „Größe: L“ und „Standort: Lager“ je eine Zeile */
-.mat-na-werte > summary { cursor: pointer; color: var(--rot); font-size: var(--fs-klein); }
+.mat-na-werte > summary { cursor: pointer; color: var(--anthrazit); font-size: var(--fs-klein); }
 .mat-na-werte .mat-daten { margin-top: 6px; grid-template-columns: minmax(90px, auto) minmax(0, 1fr); }
 .mat-na-werte dd { overflow-wrap: anywhere; }
 table.list.mat-na-zeilen tr:has(.mat-na-wahl:checked) { background: var(--co-info-fl); }
@@ -2141,13 +2140,13 @@ table.list.mat-na-zeilen tr:has(.mat-na-wahl:checked) { background: var(--co-inf
 /* Marke „Mangel“ in Listen, Suchtreffern und im Kasten der Übersicht – dieselbe Form wie „Rückruf“, dunkelrot. */
 /* „Aussonderung empfohlen“ (Schritt 28): umrandet in Dunkelrot – kein Status, ein Hinweis an den Materialwart. */
 .mat-empfohlen-marke { display: inline-block; font-size: var(--fs-marke); font-weight: 700; padding: 0 6px;
-  border: 1px solid var(--rot-dunkel); border-radius: var(--radius-pille); background: var(--weiss); color: var(--rot-dunkel);
+  border: 1px solid var(--status-gesperrt-text); border-radius: var(--radius-pille); background: var(--weiss); color: var(--status-gesperrt-text);
   text-transform: uppercase; letter-spacing: .03em; vertical-align: middle; white-space: nowrap; }
 .mat-mangel-marke { display: inline-block; font-size: var(--fs-marke); font-weight: 700; padding: 1px 7px;
-  border-radius: var(--radius-pille); background: var(--rot-dunkel); color: var(--weiss); text-transform: uppercase;
+  border-radius: var(--radius-pille); background: var(--status-gesperrt); color: var(--status-gesperrt-auf); text-transform: uppercase;
   letter-spacing: .03em; vertical-align: middle; white-space: nowrap; }
 /* Banner je offener Meldung (Artikel, Prüfung, Karte in Meine PSA): rot wie ein laufender Rückruf. */
-.mat-banner.mat-mangel-banner { background: var(--rot); }
+.mat-banner.mat-mangel-banner { background: var(--status-gesperrt); color: var(--status-gesperrt-auf); }
 /* Text über die ganze Breite wie in den Hinweiskästen (Nutzer 02.11.2026; vorher 100ch). */
 .mat-mangel-banner p { margin: 0 0 6px; overflow-wrap: anywhere; }
 .mat-mangel-banner p:last-child { margin-bottom: 0; }
@@ -2173,20 +2172,18 @@ table.list.mat-na-zeilen tr:has(.mat-na-wahl:checked) { background: var(--co-inf
 .mat-mangel-inhalt { flex: 1 1 auto; min-width: 0; }
 .mat-mangel-inhalt > p:last-child { margin-bottom: 0; }
 /* Überfällig in der Karte: das Rot der Statusmarke (eine eigene Bannerfarbe gibt es dafür sonst nicht). */
-.mat-banner.mat-psa-ueberfaellig { background: var(--rot); }
+.mat-banner.mat-psa-ueberfaellig { background: var(--status-gesperrt); color: var(--status-gesperrt-auf); }
 /* Übersicht: Kasten „Gemeldete Mängel“ wie der Rückruf-Kasten; der Kurztext in eigener Zeile. */
-.mat-mangel-kasten { border: 1px solid var(--linie); border-left: 6px solid var(--rot-dunkel); padding: 10px 14px;
-  background: var(--co-danger-fl); }
+.mat-mangel-kasten { border: 1px solid var(--linie); border-left: 6px solid var(--status-gesperrt-text); padding: 10px 14px;
+  background: var(--status-gesperrt-fl); }
 .mat-mangel-kasten h2 { margin-top: 0; }
 .mat-mangel-kasten .mat-zusatz { color: color-mix(in srgb, var(--grau) 75%, var(--anthrazit)); }
-/* Kontrast auf dem hellen Rot (Browserprüfung P4-L1): Links im dunklen Rot statt 4,2:1, Hilfetext im dunkleren Grau
-   statt 4,48:1 – beide über 4,5:1. */
-.mat-mangel-kasten a { color: var(--rot-auf-flaeche); }
+/* Kontrast auf dem hellen Rot (Browserprüfung P4-L1): Hilfetext im dunkleren Grau statt 4,48:1 – über 4,5:1. */
 .mat-mangel-kasten .help, .mat-mangel-kasten .small { color: color-mix(in srgb, var(--grau) 75%, var(--anthrazit)); }
 .mat-mangel-kasten .mat-rr-liste li { align-items: baseline; }
 .mat-mangel-kurz { flex-basis: 100%; overflow-wrap: anywhere; }
 /* Übersicht unten: „Meine PSA“; gelb, wenn etwas davon nicht einsatzbereit ist. */
-.mat-psa-kasten.dringend { background: var(--co-warning-fl); border-left-color: var(--gelb-dunkel); }
+.mat-psa-kasten.dringend { background: var(--status-warnung-fl); border-left-color: var(--status-warnung-ka); }
 /* Nach dem Melden: was geschah (Sperre, Mail) – bleibt stehen, bis neu gezeichnet wird. */
 .mat-mangel-quittung { font-weight: 600; }
 /* Artikelseite: warum „Mangel melden“ bzw. „Aussondern“ ausgegraut ist – seit dem 25.10.2026 als Satz über der
@@ -2199,14 +2196,14 @@ table.list.mat-na-zeilen tr:has(.mat-na-wahl:checked) { background: var(--co-inf
 .mat-mangel-liste p { margin: 2px 0; overflow-wrap: anywhere; }
 
 /* Dialog „Mangel melden“: der Hinweis auf die Sperre rot hinterlegt, die gesammelten Fotos als Liste. */
-.mat-mangel-warnung { border-left: 4px solid var(--rot); background: var(--rot-hell); padding: 8px 12px; margin: 6px 0 10px; }
+.mat-mangel-warnung { border-left: 4px solid var(--status-gesperrt); background: var(--status-gesperrt-fl); padding: 8px 12px; margin: 6px 0 10px; }
 .mat-feld-fehler { margin: 4px 0 0; }
 #dlg textarea.ungueltig { border-color: var(--rot); box-shadow: inset 0 0 0 1px var(--rot); }
 .mat-fotoliste { margin: 8px 0 0; padding-left: 22px; font-size: var(--fs-klein); }
 .mat-fotoliste li { overflow-wrap: anywhere; }
 .mat-bildwahl-knopf.voll { opacity: .55; cursor: not-allowed; }
 /* Festschreib-Dialog: je gemeldetem Mangel ein Häkchen mit Kurztext. */
-.mat-fs-maengel { border: 1px solid var(--rot); border-left-width: 4px; background: var(--rot-hell); padding: 8px 12px; margin: 10px 0; }
+.mat-fs-maengel { border: 1px solid var(--status-gesperrt); border-left-width: 4px; background: var(--status-gesperrt-fl); padding: 8px 12px; margin: 10px 0; }
 .mat-fs-maengel legend { font-weight: 700; padding: 0 4px; }
 .mat-fs-mangel label.inline { font-weight: 600; margin: 4px 0 0; }
 .mat-fs-mangel p { margin: 0 0 6px 30px; overflow-wrap: anywhere; }
@@ -2220,13 +2217,15 @@ table.list.mat-na-zeilen tr:has(.mat-na-wahl:checked) { background: var(--co-inf
 @container mat-seite (min-width: 900px) { .mat-psa-liste:not(.einzeln) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .mat-psa-karte { container: mat-psa-karte / inline-size; min-width: 0; border: 1px solid var(--linie);
   border-left: 6px solid var(--grau); background: var(--weiss); padding: 12px 14px; }
-.mat-psa-karte.s-einsatzbereit { border-left-color: var(--ok); }
-.mat-psa-karte.s-bald_faellig { border-left-color: var(--gelb-dunkel); }
-.mat-psa-karte.s-ueberfaellig, .mat-psa-karte.mit-mangel { border-left-color: var(--rot); }
-.mat-psa-karte.s-neu { border-left-color: var(--wasser); }
-.mat-psa-karte.s-lebensdauer { border-left-color: var(--mat-lebensdauer); }
-.mat-psa-karte.s-gesperrt { border-left-color: var(--mat-gesperrt); }
+.mat-psa-karte.s-einsatzbereit { border-left-color: var(--status-ok); }
+.mat-psa-karte:is(.s-bald_faellig, .s-neu) { border-left-color: var(--status-warnung-ka); }
+.mat-psa-karte:is(.s-ueberfaellig, .s-lebensdauer, .s-gesperrt, .mit-mangel) { border-left-color: var(--status-gesperrt); }
 .mat-psa-karte .mat-banner, .mat-psa-karte .mat-demo-banner { margin: 0 0 10px; padding: 8px 12px; font-size: var(--fs-mittel); }
+/* Verbotszeichen im engeren Banner der Karte (oben bei den Bannern): 8 px statt 12 px Rand. */
+.mat-psa-karte .mat-banner:is(.s-gesperrt, .s-lebensdauer, .s-neu, .mat-mangel-banner, .mat-psa-ueberfaellig, .mat-rr-banner:not(.erledigt)) {
+  padding-left: 40px; }
+.mat-psa-karte .mat-banner:is(.s-gesperrt, .s-lebensdauer, .s-neu, .mat-mangel-banner, .mat-psa-ueberfaellig, .mat-rr-banner:not(.erledigt))::before {
+  left: 12px; top: 9px; }
 .mat-psa-kopf { display: flex; gap: 12px; align-items: flex-start; }
 .mat-psa-kopf .mat-bildlink { flex: none; }
 .mat-psa-bild { display: block; width: 88px; height: 88px; object-fit: contain; border: 1px solid var(--linie); background: var(--weiss); }
@@ -2369,23 +2368,10 @@ table.list.mat-na-zeilen tr:has(.mat-na-wahl:checked) { background: var(--co-inf
 .mat-ue th.mat-ue-zahl { white-space: normal; }
 /* Stammdaten: Lange Werte ohne Leerzeichen („von pruefer3@example.org“) brechen notfalls im Wort um. */
 #mat-inhalt .mat-daten dd { overflow-wrap: anywhere; }
-/* Rot auf grauem Grund (Knopf-Links in Hinweisen) im dunklen Rot wie die Links in Hinweisen – das Hausrot kam dort
-   nur auf 4,4:1. */
-#mat-inhalt .notice :is(a:not(.btn), .lnk) { color: var(--rot-auf-flaeche); }
-/* Rot auf den übrigen hellen Flächen der Materialablage (Plan Phase 4, A9; gemessen mit dem Hausrot: Grau-hell 4,4 : 1,
-   Hellrot 4,2 : 1, Hellblau 4,3 : 1, Hellgrün 4,4 : 1; dunkles Rot 6,2–6,5 : 1) im dunklen Rot wie in Hinweisen (app.css, Liste „Text auf hellen
-   Flächen“): „✕“ der Ordnerleiste, Links im Kopf der Kategorie, in Berichtigungen, Meldungen, Ergebnissen von „Echtheit
-   prüfen“, Austauschlisten und dem Kasten „Meine PSA“, in ausgewählten Zeilen der Mehrfachauswahl und der gewählte
-   bzw. überfahrene Vorschlag der Nummernsuche. Die grauen Brotkrumen im Kopf der Kategorie bleiben grau (4,7 : 1). */
-.mat-side .lnk,
-.mat-katkopf :is(p, summary) :is(a:not(.btn), .lnk),
-:is(.mat-ber, .mat-meldekasten, .mat-recherche-bemerkung, .mat-austausch-liste, .mat-pruefergebnis, .mat-psa-kasten,
-    .mat-rr-banner.erledigt, .mat-ablage) :is(a:not(.btn), .lnk),
-table.list tr:is(:has(.mat-wahl-art:checked), :has(.mat-na-wahl:checked)) :is(a:not(.btn), .lnk),
-.mat-vorschlaege [aria-selected="true"] .mv-inv, .mat-vorschlaege .mv-alle[aria-selected="true"] a { color: var(--rot-auf-flaeche); }
-@media (hover: hover) and (pointer: fine) {
-  .mat-vorschlaege a:hover .mv-inv, .mat-vorschlaege .mv-alle a:hover { color: var(--rot-auf-flaeche); }
-}
+/* Links und Textknöpfe auf den hellen Flächen der Materialablage (Hinweise, Ordnerleiste, Kopf der Kategorie,
+   Berichtigungen, Meldungen, ausgewählte Zeilen, Vorschläge der Nummernsuche) brauchen seit dem Maßnahmenplan vom
+   08.12.2026 keine eigene Farbe mehr: Anthrazit erreicht auf jeder ≥ 6 : 1 (vorher Hausrot, dort 4,2–4,4 : 1, deshalb
+   dunkles Rot). */
 
 /* Am Finger: echte 44-px-Flächen statt unsichtbarem ::after – Prüfdurchgang in der Liste, Prüfsumme zum Kopieren,
    Eingabefelder und Auswahllisten in Formularen und Dialogen, im Formular-Editor Griff, „⋯“, „+ Prüfpunkt“ und
@@ -2689,7 +2675,7 @@ dialog .mat-knopfgrund { margin: 10px 0 0; }
 .mat-pool-gilt { min-width: 0; overflow-wrap: anywhere; }
 .mat-pool-aktion { text-align: right; }
 .mat-wirksam { display: block; }
-.mat-wirksam > summary { display: list-item; cursor: pointer; color: var(--rot-auf-flaeche); width: fit-content; }
+.mat-wirksam > summary { display: list-item; cursor: pointer; color: var(--anthrazit); width: fit-content; }
 .mat-wirksam-ul { margin: 4px 0 0; padding-left: 18px; }
 .mat-gilt-fuer .mat-wirksam { display: block; margin-top: 6px; }
 /* Ohne aktive Version (08.11.2026): über „Aktivieren“ und dem ausgegrauten „Zuweisen“ der Grund (.mat-kopfaktion, rechts
@@ -2764,15 +2750,18 @@ table.list.mat-artikel tr.mat-zweig-mehr > td { padding: 10px 8px 14px; }
   #mat-inhalt table.list.mat-artikel tr.mat-zweig-kopf th a { display: inline-flex; align-items: center; min-height: 44px; }
 }
 
-/* Lebensdauer nach Nutzung (Schritt 41, Skizze im Konzept). Artikelansicht: Balken in der Farbe des Stands – grün
-   (Ablegedatum nach der nächsten Fälligkeit), gelb (davor), rot (Lebensdauer erreicht); der Text sagt dasselbe. */
+/* Lebensdauer nach Nutzung (Schritt 41, Skizze im Konzept). Artikelansicht: Balken in der Farbe des Stands – neutral
+   Anthrazit (Ablegedatum nach der nächsten Fälligkeit; bis zum Maßnahmenplan vom 08.12.2026, F7, grün – „verbraucht“
+   wirkte wie „gut“), gelb (davor), rot (Lebensdauer erreicht); der Text sagt dasselbe. Die Schwellen bleiben (30.11.2026). */
 .mat-ld { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .mat-ld-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .mat-ld .mat-ld-balken { width: min(260px, 100%); height: 12px; margin: 0; }
-.mat-ld-gelb .mat-ld-balken > span { background: var(--gelb-dunkel); }
-.mat-ld-rot .mat-ld-balken > span { background: var(--rot); }
+.mat-ld .mat-ld-balken > span { background: var(--anthrazit); }
+/* Gelb hebt sich vom Balkengrund nicht ab (1,5 : 1) – eine Kante in Anthrazit zeigt, wie weit er reicht. */
+.mat-ld-gelb .mat-ld-balken > span { background: var(--status-warnung-ka); box-shadow: inset 0 0 0 1px var(--anthrazit); }
+.mat-ld-rot .mat-ld-balken > span { background: var(--status-gesperrt); }
 .mat-ld-verlauf { margin-top: 4px; }
-.mat-ld-verlauf > summary { cursor: pointer; color: var(--rot-dunkel); font-size: var(--fs-klein); }
+.mat-ld-verlauf > summary { cursor: pointer; color: var(--anthrazit); font-size: var(--fs-klein); }
 .mat-ld-tabelle { overflow-x: auto; max-width: 100%; }
 .tabelle-rand.mat-ld-rand { margin: 0; }              /* Schatten am Rand, solange seitlich Spalten kommen (material.js, rollRahmen) */
 .mat-ld-tabelle table { margin: 6px 0; font-size: var(--fs-klein); }
@@ -2875,6 +2864,5 @@ table.list.mat-runde thead th:first-child { white-space: nowrap; }
    wo keine ist, an jeder Stelle (anywhere zählt auch für die Mindestbreite der Spalte; break-word täte das nicht, die
    Tabelle bliebe so breit wie die Nummer). Kurze bleiben in einer Zeile. */
 .mat-nr.mat-nr-lang { white-space: normal; overflow-wrap: anywhere; }
-/* F53: „ansehen“ und „Reservierung aufheben“ im Artikelkopf in einem Stil – Textknopf (.lnk) auch als Link. */
-/* Niedrige Spezifität: Beim Überfahren unterstreicht die Regel .lnk aus app.css wie beim Knopf. */
-a.lnk { text-decoration: none; }
+/* F53: „ansehen“ und „Reservierung aufheben“ im Artikelkopf in einem Stil – Textknopf (.lnk) auch als Link; seit dem
+   Maßnahmenplan vom 08.12.2026 beide unterstrichen wie jeder Link (app.css, .lnk). */

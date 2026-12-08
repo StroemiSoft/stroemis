@@ -83,8 +83,10 @@ def test_statisch():
     assert '<h1>${nameHtml(p)}${varianteHtml(p)} ${demoMarke(p.demo)}' in js
     assert ".mat-zusatz.mat-variante { font-weight: inherit; color: inherit; }" in css
     # A9: Kontrast in material.css (app.css baut Paket I).
-    assert ".mat-side .lnk," in css and ".mat-vorschlaege mark { background: var(--gelb); color: var(--anthrazit);" in css
-    assert ".mat-vorschlaege .mv-inv mark { color: var(--rot-auf-flaeche); }" in css
+    assert ".mat-vorschlaege mark { background: var(--gelb); color: var(--anthrazit);" in css
+    # Seit dem Maßnahmenplan vom 08.12.2026 (Phase 1) sind Links, Textknöpfe und die Inventarnummer Anthrazit – keine
+    # dunkelroten Sonderregeln auf Flächen mehr.
+    assert ".mat-side .lnk," not in css and ".mv-inv mark" not in css and ".mv-inv { color: var(--anthrazit);" in css
     # A11: Name an der Art (und am Soll) jedes Prüfpunkts.
     assert '<select class="fp-art" aria-label="Art von Prüfpunkt ${nr}">' in js
     assert '<select class="fp-soll" aria-label="Soll von Prüfpunkt ${nr}">' in js and 'placeholder="optional" aria-label="Soll von Prüfpunkt ${nr}">' in js
@@ -373,7 +375,7 @@ def kontrast(u, ids):
                     s.js("document.querySelector('#mat-side-auf').click(); true")
                     s.b.warten(0.5)
                     zu = s.js("(() => { const z = document.querySelector('#mat-side-zu'); return z.getClientRects().length ? getComputedStyle(z).color : null; })()")
-                    assert zu == "rgb(179, 0, 14)", (pfad, zu)          # --rot-auf-flaeche
+                    assert zu == "rgb(87, 87, 86)", (pfad, zu)          # Anthrazit wie jeder Textknopf (seit 08.12.2026)
                 if schritt == "wahl" and not touch:
                     s.js("(() => { const c = document.querySelector('.mat-wahl-art'); c.click(); return true; })()")
                 if schritt == "suche":
