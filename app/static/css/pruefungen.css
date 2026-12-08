@@ -84,7 +84,7 @@
    beim Überfahren. */
 .linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--anthrazit); font-weight: 600; cursor: pointer; text-align: left;
   text-decoration: underline; text-underline-offset: 3px; }
-@media (hover: hover) and (pointer: fine) { .linkbtn:hover { color: var(--rot); } }
+@media (hover: hover) and (pointer: fine) { .linkbtn:hover { text-decoration-thickness: 2px; } }   /* nicht rot – die Farbe trägt das Ergebnis */
 
 /* --- Teilnehmende: Profilbild, Plakette „eingefroren“, Lehrgangsergebnis ------------------
    Der Kreis vor dem Namen: Profilbild oder Initialen, 28 px, rund – dieselbe Form wie die
@@ -107,8 +107,8 @@
 .tn-bild.gross { width: 76px; height: 76px; font-size: min(1.7rem, 30px); }
 /* Ein echtes Bild ist antippbar (Leuchtkasten); der Rahmen zeigt es beim Überfahren und im Fokus. */
 .tn-bild.klick { cursor: zoom-in; }
-.tn-bild.klick:focus-visible { outline: 2px solid var(--rot); outline-offset: 1px; }
-@media (hover: hover) and (pointer: fine) { .tn-bild.klick:hover { outline: 2px solid var(--rot); outline-offset: 1px; } }
+.tn-bild.klick:focus-visible { outline: 2px solid var(--anthrazit); outline-offset: 1px; }
+@media (hover: hover) and (pointer: fine) { .tn-bild.klick:hover { outline: 2px solid var(--anthrazit); outline-offset: 1px; } }
 /* Groß heißt groß (Wunsch des Nutzers, 04.12.2026): bis 720 px breit, höchstens so hoch, wie der Leuchtkasten es
    erlaubt (92vh, am Telefon 55vh – app.css), ganzes Bild ohne Zuschnitt aus der großen Fassung (bild_gross). Ältere
    Bilder gibt es nur mit 256 px; sie werden hochgerechnet statt klein zu bleiben. */
@@ -126,13 +126,16 @@ h2.dlg-tn .tn-kopfzeile { gap: 8px; }
 h2.dlg-tn .tn-bild { width: max(32px, 2rem); height: max(32px, 2rem); font-size: var(--fs-klein); }
 p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 /* Zähler im Kopf: „3 bestanden · 1 nicht bestanden“ */
-.erg-zaehler .ja { color: var(--ok); }
-.erg-zaehler .nein { color: var(--rot); }
+.erg-zaehler .ja { color: var(--status-ok-text); }
+.erg-zaehler .nein { color: var(--status-gesperrt-text); }
 /* Lehrgangsergebnis am Namen (Wunsch vom 13.11.2026): grün bestanden, rot nicht bestanden – statt der Marken
    daneben, überall im Modul. Rot in der dunklen Fassung, damit es auch auf den grauen Zeilen eingefrorener Personen
-   gut lesbar bleibt. */
-:is(.tn-name, .erg-wort).erg-bestanden, .tn-kopfzeile.erg-bestanden :is(.tn-name, .linkbtn) { color: var(--ok); }
-:is(.tn-name, .erg-wort).erg-nicht_bestanden, .tn-kopfzeile.erg-nicht_bestanden :is(.tn-name, .linkbtn) { color: var(--rot-auf-flaeche); }
+   gut lesbar bleibt. Nie über die Farbe allein (Maßnahmenplan 08.12.2026, Phase 1, F11 – Entscheidung des Nutzers):
+   davor das Zeichen „✓“ bzw. „✗“ (.erg-zeichen, für Vorleseprogramme verborgen – sie hören das Wort, pruefungen.js
+   ergVorlesen); es steht auch im Druck, wo die Farbe fehlen kann. */
+:is(.tn-name, .erg-wort).erg-bestanden, .tn-kopfzeile.erg-bestanden :is(.tn-name, .linkbtn) { color: var(--status-ok-text); }
+:is(.tn-name, .erg-wort).erg-nicht_bestanden, .tn-kopfzeile.erg-nicht_bestanden :is(.tn-name, .linkbtn) { color: var(--status-gesperrt-text); }
+.erg-zeichen { font-weight: 700; text-decoration: none; display: inline-block; margin-right: .25em; }
 .erg-wort { font-weight: 600; }
 /* Spalte „Lehrgang“: zwei runde Knöpfe (Leitung) oder das Ergebnis als Wort; darunter wer und wann. */
 .erg-block { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 104px; }
@@ -150,19 +153,19 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   transition: transform .1s ease;
 }
 .erg-knopf .sym { font-size: 1.1rem; line-height: 1; font-weight: 700; }
-.erg-knopf.ja .sym { color: var(--ok); }
-.erg-knopf.nein .sym { color: var(--rot-auf-flaeche); }
+.erg-knopf.ja .sym { color: var(--status-ok-text); }
+.erg-knopf.nein .sym { color: var(--status-gesperrt-text); }
 @media (hover: hover) and (pointer: fine) {
   .erg-knopf:hover { transform: scale(1.06); }
-  .erg-knopf.ja:hover { border-color: var(--ok); }
-  .erg-knopf.nein:hover { border-color: var(--rot-dunkel); }
+  .erg-knopf.ja:hover { border-color: var(--status-ok); }
+  .erg-knopf.nein:hover { border-color: var(--status-gesperrt-text); }
 }
 /* Gewählt: die gemeinsame Auswahlregel in app.css (Neubewertung 07.12.2026, F16) – weiße Fläche, fett, kräftiger Rand
    in der Farbe des Ergebnisses (vorher dazu die Fläche getönt). Kein zusätzliches „✓“: Der Knopf trägt schon das Zeichen
    seines Ergebnisses (✓ bestanden, ✗ nicht bestanden) – ein zweites Häkchen stünde vor dem „✗“. */
 .erg-knopf, .bew-wahl button { --auswahl-breite: 2px; }
-.erg-knopf.ja, .bew-wahl button[data-erg=bestanden] { --auswahl-farbe: var(--ok); }
-.erg-knopf.nein, .bew-wahl button[data-erg=mangelhaft] { --auswahl-farbe: var(--rot-dunkel); --auswahl-schrift: var(--rot-auf-flaeche); }
+.erg-knopf.ja, .bew-wahl button[data-erg=bestanden] { --auswahl-farbe: var(--status-ok); }
+.erg-knopf.nein, .bew-wahl button[data-erg=mangelhaft] { --auswahl-farbe: var(--status-gesperrt-text); --auswahl-schrift: var(--status-gesperrt-text); }
 .erg-knopf[aria-pressed="true"]::before, .bew-wahl button[data-erg][aria-pressed="true"]::before { content: none; }
 .erg-knopf:disabled { cursor: progress; }
 .erg-von, .erg-leer { font-size: var(--fs-marke); color: var(--grau); }
@@ -215,18 +218,18 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .fortschritt { font-size: var(--fs-klein); color: var(--grau); min-width: 140px; }
 .fortschritt .balken { height: 8px; background: var(--grau-hell); border-radius: var(--radius-pille); overflow: hidden; margin: 3px 0; }
 .fortschritt .balken > span { display: block; height: 100%; background: var(--anthrazit); border-radius: var(--radius-pille); }
-.fortschritt .balken > span.voll { background: var(--ok); }
+.fortschritt .balken > span.voll { background: var(--status-ok); }
 /* Offene Mängel und Voraussetzungen: rot und fett nur im laufenden Lehrgang (.handeln, pruefungen.js handeln – F8), sonst
    grau wie der übrige Nebentext. */
 .fortschritt .maengel { color: var(--grau); }
-.fortschritt .maengel.handeln { color: var(--rot); font-weight: 700; }
+.fortschritt .maengel.handeln { color: var(--status-gesperrt-text); font-weight: 700; }
 
 /* --- Lehrgangsliste -------------------------------------------------------------------- */
 .pruef .filter { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 0 14px; }
 .pruef .filter input[type=search] { flex: 1 1 220px; width: auto; }
 .pruef .filter select { width: auto; flex: 0 0 auto; }
-/* Der Titel ist der Link der Zeile – im Linkstil der App (rot, unterstrichen, wie die Inventarnummer in der
-   Materialablage), nicht mehr als fetter anthrazitfarbener Text mit „Öffnen“ daneben (Critique 04.12.2026, F22). */
+/* Der Titel ist der Link der Zeile – im Linkstil der App (unterstrichen; seit dem Maßnahmenplan vom 08.12.2026
+   Anthrazit statt rot), nicht mehr als Text mit „Öffnen“ daneben (Critique 04.12.2026, F22). */
 .pruef table.list td .titel { font-weight: 700; font-size: 1rem; overflow-wrap: anywhere; }
 .pruef table.list td .nummer { color: var(--grau); font-size: var(--fs-klein); }
 /* Gerätetest F2: Status in einer Zeile (feste Spalte für „abgeschlossen“), offene Mängel und Voraussetzungen unter dem
@@ -234,7 +237,7 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 #lg-tabelle col.lg-status-spalte { width: 9.5em; }
 #lg-tabelle td[data-l=Status] .badge { white-space: nowrap; overflow-wrap: normal; }
 .pruef .lg-hinweis { color: var(--grau); font-size: var(--fs-klein); margin-top: 2px; }
-.pruef .lg-hinweis.handeln { color: var(--rot); font-weight: 700; }   /* nur im laufenden Lehrgang (F8) */
+.pruef .lg-hinweis.handeln { color: var(--status-gesperrt-text); font-weight: 700; }   /* nur im laufenden Lehrgang (F8) */
 /* Lehrgänge als Karten (unter 760 px Inhaltsbreite; Neubewertung 07.12.2026, F20): Eine Karte war 301–344 px hoch, neun
    Zeilen mit Feld-Etiketten („Lehrgang:“, „Datum:“, „Status:“, „Teilnehmende:“, „Fortschritt:“). Jetzt ohne Etiketten:
    der Titel mit dem Menü „Mehr“ daneben, Nummer und Ort in einer Zeile, darunter Datum, Status und „n Teilnehmende“ in
@@ -300,10 +303,10 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
    erfüllt); der volle Stempel steht im title und im Namen des Knopfs, ein Tipp aufs Datum öffnet den Verlauf. Die
    Telefon-Karten (.vk-zeile) zeigen ihn weiter ganz. */
 .vk { display: flex; flex-direction: column; align-items: center; gap: 2px; width: fit-content; min-width: 50px; margin: 0 auto; }
-.vk input[type=checkbox] { width: 28px; height: 28px; margin: 0; accent-color: var(--ok); cursor: pointer; flex: none; }
+.vk input[type=checkbox] { width: 28px; height: 28px; margin: 0; accent-color: var(--status-ok); cursor: pointer; flex: none; }
 .vk-stempel { background: none; border: 0; padding: 0; font: inherit; font-size: var(--fs-klein); line-height: 1.25; color: var(--grau); text-align: center; cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums; }
-@media (hover: hover) and (pointer: fine) { .vk-stempel:hover { color: var(--rot); text-decoration: underline; } }
-.vk-stempel.ja { color: var(--ok); }
+@media (hover: hover) and (pointer: fine) { .vk-stempel:hover { color: var(--schwarz); text-decoration: underline; } }
+.vk-stempel.ja { color: var(--status-ok-text); }
 /* Zurückgenommen: grau mit dem Wort „zurück“ über dem Tag statt eines roten Datums (Critique 04.12.2026, F24). */
 .vk-stempel.nein { color: var(--grau); }
 /* „zurückgenommen“ (Neubewertung 07.12.2026, F32 – vorher „zurück“, am Telefon stand es schon ausgeschrieben): bricht an
@@ -371,13 +374,13 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 /* Kasten (in 44 px), Beschriftung, „Verlauf“ in einer Zeile; reicht der Platz nicht (Text 200 %, Audit B11), rückt
    „Verlauf“ rechtsbündig in eine eigene Zeile, statt die Karte seitwärts rollen zu lassen. Vorher ein Raster 44px 1fr auto. */
 .vk-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding: 4px 0; border-top: 1px solid var(--linie); min-height: 48px; }
-.vk-zeile input[type=checkbox] { flex: none; width: 30px; height: 30px; margin: 0 7px; accent-color: var(--ok); }
+.vk-zeile input[type=checkbox] { flex: none; width: 30px; height: 30px; margin: 0 7px; accent-color: var(--status-ok); }
 .vk-zeile .vk-text { flex: 1 1 8em; min-width: 0; overflow-wrap: break-word; font-size: var(--fs-mittel); cursor: pointer; padding: 8px 0; }
 .vk-zeile .vk-text small { display: block; font-size: var(--fs-mittel); color: var(--grau); }   /* W2: 14 px statt 12 px */
 .vk-zeile .vk-text small:empty { display: none; }
 /* W1: Solange die Antwort fehlt, steht „Wird gespeichert …“ unter dem Kasten. */
 .vk-stand.speichert { color: var(--anthrazit); font-style: italic; }
-.vk-zeile .vk-text small.ja { color: var(--ok); }
+.vk-zeile .vk-text small.ja { color: var(--status-ok-text); }
 .vk-zeile .vk-text small.nein { color: var(--grau); }   /* zurückgenommen (F24) */
 .vk-zeile .vk-verlauf { min-height: 44px; margin-left: auto; }   /* Text statt „🕓“ (Knopfregel, nach_merge_liste Punkt 13) */
 
@@ -436,9 +439,11 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 }
 @media (hover: hover) and (pointer: fine) { .zelle:hover { border-color: var(--anthrazit); } }
 .zelle .sym { font-size: 1.35rem; line-height: 1; }
-/* ✓ grün, ✗ dunkelrot (seit Plan Phase 5c statt 👍/👎) – dieselben Farben wie das Wort darunter. */
-.zelle:is(.st-bestanden, .st-nachpruefung_bestanden) .sym { color: var(--ok); font-weight: 700; }
-.zelle:is(.st-mangelhaft, .st-nachpruefung_mangelhaft) .sym { color: var(--rot-auf-flaeche); font-weight: 700; }
+/* ✓ grau, ✗ dunkelrot (seit Plan Phase 5c statt 👍/👎) – dieselben Farben wie das Wort darunter. „bestanden“ ist der
+   Normalfall und tritt zurück: weiße Zelle mit grauem Rand, graues ✓, Wort in Anthrazit; „mangelhaft“ hebt sich als
+   rote Zelle ab (Maßnahmenplan 08.12.2026, Phase 1, F12 – vorher war auch „bestanden“ grün getönt und grün umrandet). */
+.zelle:is(.st-bestanden, .st-nachpruefung_bestanden) .sym { color: var(--grau); font-weight: 700; }
+.zelle:is(.st-mangelhaft, .st-nachpruefung_mangelhaft) .sym { color: var(--status-gesperrt-text); font-weight: 700; }
 .zelle .txt { font-size: var(--fs-klein); font-weight: 700; }
 /* Nebenzeile „wer · wann · Zeit“ in 14 px (Designsprache: Neben- und Meta-Texte in --fs-klein; vorher --fs-marke,
    11,84 px – Neubewertung 07.12.2026, F4). In der Matrix eine Zeile; in den Listen siehe „Listenform“ unten. */
@@ -453,12 +458,10 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 .punkt-zeile.umbruch > span + span::before { content: "·"; position: absolute; left: 0; width: 1em; text-align: center; }
 .zelle.st-offen { background: var(--grau-hell); color: var(--grau); }
 .zelle.st-offen .sym { color: var(--grau); font-weight: 700; }
-.zelle.st-bestanden, .zelle.st-nachpruefung_bestanden { background: var(--co-success-fl); border-color: var(--ok); }
-.zelle.st-bestanden .txt, .zelle.st-nachpruefung_bestanden .txt { color: var(--ok); }
-.zelle.st-mangelhaft, .zelle.st-nachpruefung_mangelhaft { background: var(--rot-hell); border-color: var(--rot); }
-.zelle.st-mangelhaft .txt, .zelle.st-nachpruefung_mangelhaft .txt { color: var(--rot-auf-flaeche); }
+.zelle.st-mangelhaft, .zelle.st-nachpruefung_mangelhaft { background: var(--status-gesperrt-fl); border-color: var(--status-gesperrt); }
+.zelle.st-mangelhaft .txt, .zelle.st-nachpruefung_mangelhaft .txt { color: var(--status-gesperrt-text); }
 /* Versuch in Arbeit (14.11.2026): angefangen, noch ohne Bewertung – gelbe Fläche, gestrichelter Rand. */
-.zelle.st-in_arbeit, .zelle.st-nachpruefung_in_arbeit { background: var(--co-warning-fl); border-style: dashed; border-color: var(--co-warning-ka); }
+.zelle.st-in_arbeit, .zelle.st-nachpruefung_in_arbeit { background: var(--status-warnung-fl); border-style: dashed; border-color: var(--status-warnung-ka); }
 /* Listenform („je Leistung“ / „je TN“): Name links, Status rechts – eine Zeile je Eintrag. */
 .zellen-liste { list-style: none; margin: 0; padding: 0; }
 .zellen-liste li { border-bottom: 1px solid var(--linie); }
@@ -505,8 +508,8 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 .zelle .sym.form-arbeit { display: block; width: 1rem; height: 1rem; margin: .1rem 0 .15rem; border: 2px solid var(--anthrazit); border-radius: 50%;
   background: linear-gradient(90deg, var(--anthrazit) 50%, transparent 50%); }
 /* "je TN": der Leistungstitel selbst färbt sich mit dem Ergebnis – "offen" bleibt ohne Regel neutral. */
-.leist-titel.st-bestanden, .leist-titel.st-nachpruefung_bestanden { color: var(--ok); }
-.leist-titel.st-mangelhaft, .leist-titel.st-nachpruefung_mangelhaft { color: var(--rot); }
+.leist-titel.st-bestanden, .leist-titel.st-nachpruefung_bestanden { color: var(--status-ok-text); }
+.leist-titel.st-mangelhaft, .leist-titel.st-nachpruefung_mangelhaft { color: var(--status-gesperrt-text); }
 
 /* Banner: irgendwo läuft eine Stoppuhr. Sticky unter der Bauchbinde, damit man sie findet. */
 .su-banner {
@@ -535,11 +538,11 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
 
 /* Ein bisheriger Versuch: Ergebnis groß, Kommentar, Medien, dann die Abnahmezeile. */
 .versuch-karte { border: 1px solid var(--linie); border-left: 5px solid var(--grau); border-radius: var(--radius); padding: 8px 12px; margin: 0 0 8px; }
-.versuch-karte.bestanden { border-left-color: var(--ok); }
-.versuch-karte.mangelhaft { border-left-color: var(--rot); }
+.versuch-karte.bestanden { border-left-color: var(--status-ok); }
+.versuch-karte.mangelhaft { border-left-color: var(--status-gesperrt); }
 .versuch-karte .vk-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-weight: 700; }
-.versuch-karte .vk-kopf .erg.bestanden { color: var(--ok); }
-.versuch-karte .vk-kopf .erg.mangelhaft { color: var(--rot); }
+.versuch-karte .vk-kopf .erg.bestanden { color: var(--status-ok-text); }
+.versuch-karte .vk-kopf .erg.mangelhaft { color: var(--status-gesperrt-text); }
 .versuch-karte .vk-kopf .erg.in-arbeit { color: var(--grau); font-style: italic; }
 /* Automatisch speichern: der Stand links neben „Schließen“. */
 .bw-fuss { align-items: center; }
@@ -592,11 +595,11 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
   overflow-wrap: normal; word-break: keep-all; white-space: nowrap;
 }
 .bew-wahl button .sym { font-size: 1.6rem; line-height: 1; }
-.bew-wahl button[data-erg=bestanden] .sym { color: var(--ok); }
-.bew-wahl button[data-erg=mangelhaft] .sym { color: var(--rot-auf-flaeche); }
+.bew-wahl button[data-erg=bestanden] .sym { color: var(--status-ok-text); }
+.bew-wahl button[data-erg=mangelhaft] .sym { color: var(--status-gesperrt-text); }
 @media (hover: hover) and (pointer: fine) {
-  .bew-wahl button[data-erg=bestanden]:hover { border-color: var(--ok); }
-  .bew-wahl button[data-erg=mangelhaft]:hover { border-color: var(--rot-dunkel); }
+  .bew-wahl button[data-erg=bestanden]:hover { border-color: var(--status-ok); }
+  .bew-wahl button[data-erg=mangelhaft]:hover { border-color: var(--status-gesperrt-text); }
 }
 /* Gewählt: wie die Ergebnisknöpfe oben (.erg-knopf) über die gemeinsame Auswahlregel in app.css (F16) – weiß, fett,
    kräftiger Rand in der Farbe des Ergebnisses, ohne zweites Häkchen. */
@@ -616,18 +619,18 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
 .krit-zeile .krit-text { flex: 1 1 auto; overflow-wrap: anywhere; }
 .krit-zeile .krit-wort { flex: none; font-size: var(--fs-klein); font-weight: 700; white-space: nowrap; }
 .krit-zeile .krit-wort:empty { display: none; }
-.krit-zeile.ja { border-color: var(--co-success-ka); background: var(--co-success-fl); }
-.krit-zeile.ja .krit-sym { background: var(--ok); border-color: var(--ok); color: var(--weiss); }
-.krit-zeile.ja .krit-wort { color: var(--ok); }
-.krit-zeile.nein { border-color: var(--co-danger-ka); background: var(--co-danger-fl); }
-.krit-zeile.nein .krit-sym { border-color: var(--rot-dunkel); color: var(--rot-auf-flaeche); }
-.krit-zeile.nein .krit-wort { color: var(--rot-auf-flaeche); }
+.krit-zeile.ja { border-color: var(--status-ok); background: var(--status-ok-fl); }
+.krit-zeile.ja .krit-sym { background: var(--status-ok); border-color: var(--status-ok); color: var(--status-ok-auf); }
+.krit-zeile.ja .krit-wort { color: var(--status-ok-text); }
+.krit-zeile.nein { border-color: var(--status-gesperrt); background: var(--status-gesperrt-fl); }
+.krit-zeile.nein .krit-sym { border-color: var(--status-gesperrt-text); color: var(--status-gesperrt-text); }
+.krit-zeile.nein .krit-wort { color: var(--status-gesperrt-text); }
 /* Lese-Ansicht (Bisherige Versuche, Alle Bewertungen, Mängel, Druck „je TN“): kompakte Marken
    statt der großen Knöpfe – hier wird nichts mehr angetippt. */
 .kriterien-ergebnis { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-klein); }
 .kriterien-ergebnis li { position: relative; }   /* Bezugskasten für „erfüllt“/„nicht erfüllt“ (.nur-vorlesen) – wie .abschluss oben */
-.kriterien-ergebnis li.ja { color: var(--ok); }
-.kriterien-ergebnis li.nein { color: var(--rot); }
+.kriterien-ergebnis li.ja { color: var(--status-ok-text); }
+.kriterien-ergebnis li.nein { color: var(--status-gesperrt-text); }
 /* In "je TN" folgt die Liste direkt auf die Knopfzeile, außerhalb des Knopfs – mit deren Innenabstand. */
 .zellen-liste .kriterien-ergebnis { padding: 0 4px 8px; }
 .pruef-dlg textarea.fehler, .pruef-dlg input.fehler { border-color: var(--rot); outline: 2px solid var(--rot); }
@@ -665,8 +668,8 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
 .tn-gruppe :is(h2, h3) { border-bottom: 1px solid var(--linie); padding-bottom: 4px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tn-gruppe h2 { font-size: 1.05rem; }
 .tn-gruppe :is(h2, h3) .badge { vertical-align: baseline; }
-.mangel-karte { border: 1px solid var(--linie); border-left: 5px solid var(--rot); border-radius: var(--radius); padding: 8px 12px; margin: 0 0 8px; }
-.mangel-karte.gut { border-left-color: var(--ok); }
+.mangel-karte { border: 1px solid var(--linie); border-left: 5px solid var(--status-gesperrt); border-radius: var(--radius); padding: 8px 12px; margin: 0 0 8px; }
+.mangel-karte.gut { border-left-color: var(--status-ok); }
 .mangel-karte .mk-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .mangel-karte .mk-kopf .leistung { font-weight: 700; font-size: 1rem; }
 .mangel-karte .mk-kopf .badge { margin-left: auto; }
@@ -727,8 +730,8 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
 /* Verlauf-Dialog: Liste der Zustände, neueste oben. */
 .verlauf-liste { list-style: none; margin: 8px 0; padding: 0; }
 .verlauf-liste li { padding: 6px 0; border-bottom: 1px solid var(--linie); font-size: var(--fs-mittel); }
-.verlauf-liste li .ja { color: var(--ok); font-weight: 700; }
-.verlauf-liste li .nein { color: var(--rot); font-weight: 700; }
+.verlauf-liste li .ja { color: var(--status-ok-text); font-weight: 700; }
+.verlauf-liste li .nein { color: var(--status-gesperrt-text); font-weight: 700; }
 .verlauf-liste li .quelle { color: var(--grau); font-size: var(--fs-klein); }
 
 /* Lightbox-Bildunterschrift – die Seitenleiste des Leuchtkastens aus app.css wird nur knapp gefüllt. */

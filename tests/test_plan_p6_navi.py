@@ -82,7 +82,7 @@ def test_statisch():
     assert '.nav-mehr-knopf[aria-expanded="true"], .nav-profil-knopf[aria-expanded="true"] { background: var(--rot-dunkel); }' in css
     offline = lies("app/templates/offline.html")
     assert ".bauchbinde .name small { display: block; font-weight: 400; font-size: .74rem; }" in offline
-    assert "details.accordion > summary:hover { color: var(--rot-auf-flaeche); }" in css
+    assert "details.accordion > summary:hover { color: var(--schwarz); }" in css   # nicht rot (Maßnahmenplan 08.12.2026)
     # C9: Der Dialog verweist auf die Überschrift, die map.js in beiden Fassungen (Ansicht, Formular) zeichnet.
     assert '<dialog id="lightbox" class="lightbox" aria-labelledby="lb-titel">' in lies("app/templates/index.html")
     assert karte.count('<h2 id="lb-titel">') == 2

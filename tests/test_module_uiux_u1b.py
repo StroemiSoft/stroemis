@@ -69,17 +69,20 @@ def test_a5_text_auf_hellen_flaechen():
     regel = css[css.index("/* Text auf hellen Flächen (UI/UX A5"):]
     regel = regel[:regel.index("{ color: var(--anthrazit); }")]
     # .tn-karte.offen und die roten Zeilen der Teilnehmenden gibt es seit Plan Phase 5c (F9) nicht mehr.
-    for flaeche in (".notice", ".callout", "table.list tr:hover td", ".zelle.st-mangelhaft",
-                    ".mat-mangelzeile", ".mat-importhinweis", ".mat-rr-kasten"):
+    for flaeche in (".callout", ".zelle.st-mangelhaft", ".mat-mangelzeile", ".mat-importhinweis.bad", ".mat-fs-maengel"):
         assert flaeche in regel, flaeche
-    assert ":is(a:not(.btn), .lnk) { color: var(--rot-auf-flaeche); }" in regel
+    # Links und Textknöpfe sind seit dem Maßnahmenplan vom 08.12.2026 (Phase 1) überall Anthrazit – keine eigene Regel
+    # für Flächen mehr.
+    assert ":is(a:not(.btn), .lnk) { color: var(--rot-auf-flaeche); }" not in css
     assert ":is(.muted, .help, .sub, small)" in regel
     # Die 13 Stellen: Avatare, Matrix, „hier gesetzt“, Diff, Editorleiste, Kopfleiste „Mehr“, btn danger beim Überfahren.
+    # Seit dem Maßnahmenplan vom 08.12.2026 (Phase 1): „hier gesetzt“ ist reine Information (blau), Editorleiste und
+    # Menüs beim Überfahren dunkler statt rot.
     for stelle in (".btn.danger:hover { background: var(--rot-hell); color: var(--rot-auf-flaeche); }",
-                   ".einst-quelle.q-gespeichert { border-color: var(--rot); color: var(--rot-auf-flaeche);",
+                   ".einst-quelle.q-gespeichert { border-color: var(--status-info); color: var(--status-info-text);",
                    ".diff del { background: var(--rot-hell); color: var(--rot-auf-flaeche); }",
-                   ".ed-bubble button:hover, .ed-ctx button:hover { background: var(--grau-hell); color: var(--rot-auf-flaeche); }",
-                   "button:hover { background: var(--grau-hell); color: var(--rot-auf-flaeche); }"):
+                   ".ed-bubble button:hover, .ed-ctx button:hover { background: var(--grau-hell); color: var(--schwarz); }",
+                   "button:hover { background: var(--grau-hell); color: var(--schwarz); }"):
         assert stelle in css, stelle
     # „An“ in der Editorleiste und der geöffnete Rundknopf tragen seit der Folgerunde zu Phase 6 (F16) einen Rand in
     # Anthrazit statt Rot auf Hellrot.
@@ -87,7 +90,7 @@ def test_a5_text_auf_hellen_flaechen():
     assert ".rundknopf.on { border-color: var(--anthrazit);" in css
     assert css.count("background: var(--rot-hell); color: var(--rot-auf-flaeche); font-size") == 3   # Avatare, Profilbild
     assert "background: var(--rot-hell); color: var(--rot-auf-flaeche); font-size: 1.7rem" in css      # Profilbild
-    assert ".zelle.st-mangelhaft .txt, .zelle.st-nachpruefung_mangelhaft .txt { color: var(--rot-auf-flaeche); }" in rk
+    assert ".zelle.st-mangelhaft .txt, .zelle.st-nachpruefung_mangelhaft .txt { color: var(--status-gesperrt-text); }" in rk
     assert "background: var(--rot-hell); color: var(--rot-auf-flaeche); font-size: var(--fs-marke)" in rk     # .tn-bild
     # Kein Rot auf Rot-hell mehr als Schrift.
     for datei in (css, rk, mat):
@@ -107,7 +110,7 @@ def test_a6_a7_a14_einzeiler():
     assert ".k-text { position: relative; }" in css
     assert "input[type=radio], input[type=checkbox] { accent-color: var(--anthrazit); }" in css
     # Ausnahme: die Häkchen der Riegenkarten-Voraussetzungen bleiben grün.
-    assert lies(RK_CSS).count("accent-color: var(--ok);") == 2
+    assert lies(RK_CSS).count("accent-color: var(--status-ok);") == 2
     print("A6, A7, A14 bestanden.")
 
 
@@ -145,7 +148,7 @@ def test_a8_tippflaechen():
 
 def test_a9_grosse_schrift():
     css = lies(APP_CSS)
-    assert "h1 { font-size: 1.7rem; font-weight: 700; color: var(--rot); overflow-wrap: anywhere; }" in css
+    assert "h1 { font-size: 1.7rem; font-weight: 700; color: var(--anthrazit); overflow-wrap: anywhere; }" in css   # seit 08.12.2026
     assert ".c-tabs.reiter-linie { flex-wrap: wrap;" in css
     assert "color: var(--anthrazit); background: none; white-space: nowrap; }" in css
     print("A9 bestanden.")
@@ -228,8 +231,8 @@ def test_d6_leerzustand():
 
 def test_d7_statusmarken():
     css = lies(APP_CSS)
-    assert ".badge.gruen, .status-ok { background: var(--ok); color: var(--weiss); }" in css
-    assert ".badge.rot, .status-danger { background: var(--rot); color: var(--weiss); }" in css
+    assert ".badge.gruen, .status-ok { background: var(--status-ok); color: var(--status-ok-auf); }" in css
+    assert ".badge.rot, .status-danger { background: var(--status-gesperrt); color: var(--status-gesperrt-auf); }" in css
     assert ".badge.grey, .status-grau { background: var(--grau-hell); color: var(--grau); box-shadow: inset 0 0 0 1px var(--linie); }" in css
     assert ".badge.rot {" not in lies(RK_CSS)
     t = tokens()

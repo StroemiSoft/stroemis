@@ -39,7 +39,7 @@
   font-weight: 700; line-height: 1.5; }
 .mg-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
 .mg-kopf .mat-demo { margin-left: 0; }
-.mg-inv { color: var(--rot); }
+.mg-inv { color: var(--anthrazit); font-weight: 600; }   /* wie .mv-inv – nicht rot (Maßnahmenplan 08.12.2026) */
 .mg-produkt { font-weight: 600; }
 .mg-daten { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 10px; margin: 6px 0;
   font-size: var(--fs-klein); }
@@ -64,7 +64,7 @@
 .mat-vorschlaege .mv-global > button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%;
   min-height: 56px; padding: 8px 12px; border: 0; background: none; font: inherit; color: var(--anthrazit);
   text-align: left; cursor: pointer; overflow-wrap: anywhere; }
-.mat-vorschlaege .mv-global strong { color: var(--rot); }
+.mat-vorschlaege .mv-global strong { color: var(--schwarz); }
 .mat-vorschlaege .mv-global[aria-selected="true"] > button { background: var(--grau-hell); }
 @media (hover: hover) and (pointer: fine) { .mat-vorschlaege .mv-global > button:hover { background: var(--grau-hell); } }
 .mat-vorschlaege .mv-global .mv-zeile { white-space: normal; }

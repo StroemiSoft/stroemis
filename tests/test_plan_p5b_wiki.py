@@ -421,11 +421,12 @@ def telefon(u, p):
     try:
         oeffnen(s, f"/stroemipedia/{p['tab']['slug']}")
         rand_pruefen(s, "360")
-        # B5 am Finger: „#“ sichtbar in Grau, im Hinweiskasten im dunklen Rot der Links dort; „⇅“ (das „＋“ entfiel mit F19).
+        # B5 am Finger: „#“ sichtbar in Grau, im Hinweiskasten in Anthrazit wie die Links (seit 08.12.2026, vorher dunkles Rot);
+        # „⇅“ (das „＋“ entfiel mit F19).
         werte = {sel: kontrast(s, sel) for sel in ("#article > h2 .h-anchor", "#article .callout .h-anchor",
                                                    "#article th .th-sort")}
         assert all(w["k"] >= 4.5 and w["deck"] == 1 for w in werte.values()), werte
-        assert s.js("getComputedStyle(document.querySelector('#article .callout .h-anchor')).color") == "rgb(179, 0, 14)"
+        assert s.js("getComputedStyle(document.querySelector('#article .callout .h-anchor')).color") == "rgb(87, 87, 86)"
         # Tippfläche des Sortierknopfs gemessen, ein Tipp auf die Mitte trifft ihn.
         k = s.js("(() => { const k = document.querySelector('#article th .th-sort'); k.scrollIntoView({ block: 'center' });"
                  " const b = k.getBoundingClientRect();"

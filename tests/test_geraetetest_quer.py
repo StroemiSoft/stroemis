@@ -55,7 +55,8 @@ def test_b4_hover_nur_mit_maus():
     app = lies(APP)
     assert ".btn:disabled { opacity: .55;" in app and ".btn.secondary:disabled { background: var(--weiss);" in app
     assert ":is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste, .menue-schwebend, .tree-menu) > :is(a, button):focus-visible {\n  background: var(--grau-hell);" in app
-    assert "table.list tr:hover td :is(a:not(.btn), .lnk) { color: var(--rot-auf-flaeche); }" in app
+    # Links in überfahrenen Tabellenzeilen brauchen seit dem 08.12.2026 keine eigene Farbe mehr (überall Anthrazit).
+    assert "table.list tr:hover td :is(a:not(.btn), .lnk)" not in app
     # Am Finger: :active statt des festhängenden :hover.
     finger = app[app.index("/* Überfahren nur mit der Maus (Gerätetest B4)"):]
     finger = finger[:finger.index("\n}\n")]

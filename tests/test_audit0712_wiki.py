@@ -33,7 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DUNKELROT = "rgb(179, 0, 14)"          # --rot-auf-flaeche
+ANTHRAZIT = "rgb(87, 87, 86)"          # Links seit dem Maßnahmenplan vom 08.12.2026 (vorher --rot-auf-flaeche auf Flächen)
 LANG = "https://www.example.org/platzhalter/pfad_ohne_trennstelle_" + "abcdefghij" * 9 + ".html"
 LANGER_TITEL = "Platzhalterseitentitelohnetrennstelle_mit_sehr_vielen_Zeichen_2026_v2.pdf"
 BREIT = ("| Stufe | Lesen | Kommentieren | Bearbeiten | Anlegen | Freigeben | Veröffentlichen | Importieren |\n"
@@ -81,14 +81,12 @@ def test_statisch():
         assert regel in css, regel
     assert "overflow-wrap: anywhere;" in abschnitt(css, "details.accordion > summary {", "}")
     assert "overflow-wrap: anywhere;" in abschnitt(css, "\n.toc-list a { display: block;", "}")
-    # A9: die Flächen im Artikel in der Liste „Text auf hellen Flächen“, die Fläche im Link, und der Editor.
-    liste = abschnitt(css, ":is(.notice, .note-box, .mail-bericht,", "{ color: var(--rot-auf-flaeche); }")
-    assert ".wiki-content :is(mark, .tc-gelb, th, code), details.accordion > summary," in liste
-    assert ".wiki-content a:not(.btn) :is(mark, code) { color: var(--rot-auf-flaeche); }" in css
-    editor = abschnitt(css, "/* Links auf Flächen im Editor", "{ color: var(--rot-auf-flaeche); }")
-    for teil in (':is(mark, .tc-gelb, th, code, blockquote, [class^="co-"], [class*=" co-"], [class*="coz-"], .ak-titel) a:not(',
-                 'a:not([href*="/media/wiki/"]) :is(mark, code)'):
-        assert teil in editor, teil
+    # A9: Links auf Flächen – seit dem Maßnahmenplan vom 08.12.2026 (Phase 1) überall Anthrazit, auch im Editor; keine
+    # eigene Regel mehr für Flächen. Hervorhebung und Code im Link übernehmen die Farbe des Links.
+    assert "a { color: var(--anthrazit); text-decoration: underline;" in css and "{ color: var(--rot-auf-flaeche); }" not in css
+    assert ('.wiki-content a:not(.btn) :is(mark, code),\n.wiki-editor .toastui-editor-ww-container .toastui-editor-contents '
+            'a:not([href*="/media/wiki/"]) :is(mark, code) { color: inherit; }') in css
+    assert ('.toastui-editor-contents a:not([href*="/media/wiki/"]) { color: var(--anthrazit); text-decoration: underline; }') in css
     # A17: ein Dialog für alle Wege; der Dateiname wird nirgends mehr zur Beschreibung; die Marke an einer Stelle je Sprache.
     py, ueb = lies("app/api_wiki.py"), lies("app/static/js/uebung/wiki.js")
     assert 'const SCHMUCKBILD = "Schmuckbild";' in md and 'SCHMUCKBILD = "Schmuckbild"' in py
@@ -492,7 +490,7 @@ def a22_lange_links(u, p):
 
 def a9_links_auf_flaechen(u, p):
     """Jeder Linktext auf der Seite mit allen Flächen hat mindestens 4,5 : 1 – Leseansicht (mit Marke der kommentierten
-    Stelle), Lesemodus und Editor; auf Flächen steht das dunkle Rot."""
+    Stelle), Lesemodus und Editor; Links stehen überall in Anthrazit (seit dem 08.12.2026, vorher auf Flächen dunkelrot)."""
     for rolle in ("wikiverwaltung", "pruefer"):
         s = u.seite(rolle, 1280, 900, False)
         try:
@@ -507,7 +505,7 @@ def a9_links_auf_flaechen(u, p):
             farbe = {x[0]: x[1] for x in k}
             for text in ("Link in Hervorhebung", "Link im mark", "Link in Gelb", "link im code", "Link im Kopf", "Link im Titel",
                          "Link im Zitat", "Link flieder") + (("Link in Zelle",) if rolle == "wikiverwaltung" else ()):
-                assert farbe[text] == DUNKELROT, (rolle, text, farbe[text])
+                assert farbe[text] == ANTHRAZIT, (rolle, text, farbe[text])
             fehlerfrei(s, f"A9 {rolle}")
             if rolle == "wikiverwaltung":
                 s.js("document.getElementById('pg-edit').click(); true")
@@ -517,7 +515,7 @@ def a9_links_auf_flaechen(u, p):
                 assert len(k) >= 18 and all(x[2] >= 4.5 for x in k), [x for x in k if x[2] < 4.5]
                 farbe = {x[0]: x[1] for x in k}
                 for text in ("Link in Hervorhebung", "link im code", "Link im Kopf", "Link im Zitat", "Link info", "Link flieder", "Link im Titel"):
-                    assert farbe[text] == DUNKELROT, (text, farbe[text])
+                    assert farbe[text] == ANTHRAZIT, (text, farbe[text])
                 fehlerfrei(s, "A9 Editor")
         finally:
             s.schliessen()

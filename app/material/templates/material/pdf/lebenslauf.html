@@ -76,7 +76,8 @@ table.ereignisse .aenderung .feld { color: var(--grau); }
 
 {% block kopfzeile %}
 {%- if hinweis %}
-<div class="kasten{{ ' rot' if zustand.status in ('ausgesondert', 'gesperrt', 'lebensdauer') }}">
+{#- „NEU – … Bis dahin nicht einsetzen.“ rot wie gesperrt (Maßnahmenplan 08.12.2026, Phase 1, F8; vorher grau). #}
+<div class="kasten{{ ' rot' if zustand.status in ('ausgesondert', 'gesperrt', 'lebensdauer', 'neu') }}">
   <div class="titel">{{ hinweis.titel }}</div>
   <div class="text">{{ hinweis.text }}</div>
 </div>

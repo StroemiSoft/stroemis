@@ -150,10 +150,10 @@ def test_statisch():
     assert "  .mat-nebeneinander table.list.mat-mit-ablage th.mat-schmal-weg, .mat-nebeneinander table.list.mat-mit-ablage td.mat-schmal-weg { display: none; }" in css
     assert ".mat-produkt-bild { display: flex; align-items: flex-start; gap: 8px; }" in css
     assert ".mat-pfad-ganz { display: none; }" in css
-    # B6: nur mit der Maus; die Marke behält ihre Schrift.
+    # B6: nur mit der Maus; die Marke behält ihre Schrift – seit Phase 1 (08.12.2026) ohne eigene Regel für die
+    # überfahrene Zeile (app.css färbt deren Links nicht mehr; festes Weiß machte „neu“/„gesperrt“ unlesbar).
     maus = maus_bloecke(css)
-    assert "table.list tr:hover td a.mat-zahl { color: var(--weiss); }" in maus
-    assert "table.list tr:hover td a.mat-zahl.s-bald_faellig { color: var(--anthrazit); }" in maus
+    assert "tr:hover td a.mat-zahl {" not in css and "tr:hover td a.mat-zahl." not in css
     assert ".mat-ue td.mat-ue-zahl a.mat-zahl:hover { text-decoration: underline; }" in maus
 
 
@@ -496,8 +496,9 @@ MARKEN = r"""(() => { const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).
 
 
 def zahlmarken(u, ids):
-    """B6: Liegt der Zeiger auf einer Zeile von „Fälligkeiten je Ordner“, bleibt die Zahl in der Marke weiß (vorher
-    Dunkelrot auf der farbigen Fläche, 1,0–1,5 : 1); auf der Marke selbst ist sie unterstrichen."""
+    """B6: Liegt der Zeiger auf einer Zeile von „Fälligkeiten je Ordner“, behält die Zahl in der Marke ihre Schrift mit
+    mindestens 4,5 : 1 (vorher Dunkelrot auf der farbigen Fläche, 1,0–1,5 : 1; seit Phase 1 vom 08.12.2026 sind die Marken
+    „neu“/„gesperrt“ hell mit dunkler Schrift – darum kein festes Weiß mehr); auf der Marke selbst ist sie unterstrichen."""
     s = u.seite("materialwart", 1280, 900, False)
     try:
         s.oeffnen("/materialablage", warten=0.5)
@@ -508,7 +509,7 @@ def zahlmarken(u, ids):
           return { name: [n.left + 8, n.top + n.height / 2], marke: [m.left + m.width / 2, m.top + m.height / 2] }; })()""")
         s.b.rufen("Input.dispatchMouseEvent", type="mouseMoved", x=p["name"][0], y=p["name"][1])
         marken = s.warte(f"(() => {{ const m = {MARKEN}; return m.length ? m : null; }})()", 5)
-        assert marken and all(m["farbe"] == "rgb(255, 255, 255)" and m["kontrast"] >= 4.5 and not m["unterstrichen"] for m in marken), marken
+        assert marken and all(m["kontrast"] >= 4.5 and not m["unterstrichen"] for m in marken), marken
         s.b.rufen("Input.dispatchMouseEvent", type="mouseMoved", x=p["marke"][0], y=p["marke"][1])
         marken = s.warte(f"(() => {{ const m = {MARKEN}; return m.some((x) => x.zeiger) ? m : null; }})()", 5)
         assert marken and all(m["kontrast"] >= 4.5 for m in marken) and [m for m in marken if m["zeiger"]][0]["unterstrichen"], marken

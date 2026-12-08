@@ -169,7 +169,7 @@ def test_uebrige_module_statisch():
     assert '<td class="mail" data-l="E-Mail">${mailUmbruch(u.email)}</td>' in admin
     app_css = lies("app/static/css/app.css")
     assert "#users td.mail { overflow-wrap: break-word; }" in app_css
-    assert ".c-tabs.reiter-linie button.sel { background: none; border-bottom-color: var(--rot); color: var(--rot); }" in app_css
+    assert ".c-tabs.reiter-linie button.sel { background: none; border-bottom-color: var(--rot); color: var(--schwarz); }" in app_css
     assert "#users .btn, #users .recht-wahl { min-height: 44px; }" in app_css
     # Menüeinträge (auch das Zeilenmenü) seit UI/UX D4 im gemeinsamen Menübaustein, am Finger 44 px.
     assert ".zeilenmenue-liste, .menue-schwebend, .tree-menu) > :is(a, button) { min-height: 44px; }" in app_css

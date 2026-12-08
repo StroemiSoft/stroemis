@@ -1022,3 +1022,16 @@ Siehe CHANGELOG-Material.md, „Folgerunde zu Phase 6 (07.12.2026)“.
 - „Link einfügen“ (Beschreibung der Prüfungsleistung) kennzeichnet „Adresse (Pflicht)“.
 - Test: `tests/test_plan_p6_folge2.py`.
 Siehe CHANGELOG-Material.md, „Zweite Folgerunde zu Phase 6 (08.12.2026)“.
+
+## Sicherheitszustände (08.12.2026, Maßnahmenplan vom 08.12.2026, Phase 1)
+
+Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md; hier, was die Riegenkarten betrifft. Kein Schema.
+- Lehrgangsergebnis am Namen (F11, Entscheidung des Nutzers): Die Namensfarbe grün/rot bleibt, davor steht das Zeichen
+  „✓“ bzw. „✗“ (`.erg-zeichen`, `aria-hidden`; Vorleseprogramme hören weiter „, Lehrgang bestanden“) – in der Liste der
+  Teilnehmenden, der Matrix, „je Leistung“, „je Teilnehmende“, im Bild- und Bewertungsdialog und im Druck.
+- Bewertungsmatrix (F12): „bestanden“ ohne grüne Fläche und ohne grünen Rand, das „✓“ grau, das Wort in Anthrazit;
+  „✗ mangelhaft“ bleibt die rote Zelle mit Wort. Leistungstitel „je TN“, Versuchskarten, Zähler, Kriterien, Verlauf und
+  Mängelkarten färben über die Status-Tokens (Grün nur „bestanden“, Rot nur „mangelhaft / nicht bestanden“).
+- Rot entlastet: Titel der Lehrgangsliste als Link in Anthrazit; Name als Knopf beim Überfahren kräftiger unterstrichen
+  statt rot; Hinweise auf Handlungsbedarf im laufenden Lehrgang im dunklen Rot (`--status-gesperrt-text`).
+- Test: `tests/test_plan0812_p1.py`, `tests/test_pruefungen_ergebnis_name.py` (Zeichen).

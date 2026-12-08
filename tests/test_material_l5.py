@@ -387,9 +387,10 @@ def test_geraete_nachbesserung():
     wurzel = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     lies = lambda rel: open(os.path.join(wurzel, rel), encoding="utf-8").read()  # noqa: E731
     js, css, app = lies("app/material/static/material.js"), lies("app/material/static/material.css"), lies("app/static/css/app.css")
-    # Kontrast: Rot auf hellem Grund über ein Token, nicht als Einzelfarbe.
+    # Kontrast: Rot auf hellem Grund über ein Token, nicht als Einzelfarbe. Links in Hinweisen brauchen seit dem
+    # Maßnahmenplan vom 08.12.2026 (Phase 1) keine eigene Farbe mehr – sie sind überall Anthrazit.
     assert "--rot-auf-flaeche: var(--rot-dunkel);" in app
-    assert ".notice a { color: var(--rot-auf-flaeche); }" in app
+    assert ".notice a {" not in app and "a { color: var(--anthrazit);" in app
     # Gewählter Filter-Umschalter: seit F16 (Nachtrag zu Phase 6) die gemeinsame Auswahlregel – Schrift dunkel auf Weiß
     # statt Rot auf hellem Rot.
     assert re.search(r":is\(\.karten-filter, \.c-tabs:not\(\.reiter-linie\)[^{]*\{[^}]*color: var\(--auswahl-schrift, var\(--schwarz\)\)", app)
@@ -480,7 +481,7 @@ def test_geraete_nachbesserung_zwei():
     for ansicht in ("pruefung", "pruefung_neu", "artikel_neu", "formular"):
         assert f'[data-ansicht="{ansicht}"]' in css
     assert "--mat-kastenmass" not in css and "#mat-inhalt .notice { max-width" not in css      # seit dem 25.10.2026
-    assert "#mat-inhalt .notice :is(a:not(.btn), .lnk) { color: var(--rot-auf-flaeche); }" in css   # ohne .mat-wikizeile seit 04.11.2026
+    assert "#mat-inhalt .notice :is(a:not(.btn), .lnk)" not in css   # seit dem 08.12.2026 Anthrazit wie jeder Link
     # V7: Artikelnummern als ein Stück – keine nackte, leise Artikelnummer mehr.
     assert 'const artNrKurz = (nr) => (nr ? ` <span class="muted mat-ganz">${esc(nr)}</span>` : "");' in js
     assert not re.search(r'<span class="muted">\$\{esc\(\w+(\.\w+)?\.article_no', js)
