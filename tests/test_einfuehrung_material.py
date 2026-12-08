@@ -248,13 +248,15 @@ LEBENSDAUER_JS = """(async () => {
 })()"""
 
 
-def _gegen_server(a, angaben):
+def _gegen_server(a, angaben, heute):
     """Die Rechnung des Servers (lebensdauer.rechnen) für einen Übungsartikel: Herstellung, festgeschriebene Prüfungen als
-    (Tag, Klasse), Herstellerlebensdauer 10 Jahre (tests/test_einfuehrung_katalog.py), Vorgabe 3–5x als Startklasse."""
+    (Tag, Klasse), Herstellerlebensdauer 10 Jahre (tests/test_einfuehrung_katalog.py), Vorgabe 3–5x als Startklasse.
+    heute ist der Tag des Browsers: Die Übung rechnet in der Ortszeit des Geräts, der Server in deutscher Zeit – in GitHub
+    läuft Chromium in UTC, zwischen Mitternacht und 1 bzw. 2 Uhr lägen beide sonst einen Tag auseinander."""
     from datetime import date
     from app.material.services import erster_tag, lebensdauer
     r = lebensdauer.rechnen(erster_tag(a["manufactured_on"]), None, [(date.fromisoformat(t), k) for t, k in angaben], 10,
-                            "3-5", jahre=JAHRE)
+                            "3-5", heute=date.fromisoformat(heute), jahre=JAHRE)
     ld = a["lebensdauer"]
     assert ld["berechnet"] == r["rechnung"] == a["retire_by"] and ld["herstellergrenze"] == r["nach_hersteller"], (ld, r)
     assert abs(ld["verbraucht"] - r["verbraucht_heute"]) < 1e-9 and ld["grenze"] == r["grenze"], (ld, r)
@@ -294,15 +296,15 @@ def test_lebensdauer():
         with u.app.app_context():
             g = r["gurt"]
             alt = g["pruefungen"][0]["datum"]
-            rg = _gegen_server(g, [(alt, "1-2")])
+            heute = r["seil"]["last_inspected_on"]      # in der Übung heute festgeschrieben – der Tag des Browsers
+            rg = _gegen_server(g, [(alt, "1-2")], heute)
             assert g["lebensdauer"]["klasse"]["code"] == "1-2" and g["lebensdauer"]["klasse_quelle"] == "angabe", g["lebensdauer"]
             assert g["lebensdauer"]["stand_pruefung"] == alt and r["proz"] == round(100 * rg["verbraucht_heute"]), r["proz"]
             n = r["nutzung"]
             assert n["wahl"] == "3-5" and n["vorbelegt"]["code"] == "3-5" and n["letzte"]["code"] == "1-2", n
             assert n["zeitraum"]["ab"] == "pruefung" and set(n["vorschau"]) == set(JAHRE), n
             se = r["seil"]
-            heute = se["last_inspected_on"]
-            rs = _gegen_server(se, [(se["pruefungen"][1]["datum"], "1-2"), (heute, "3-5")])
+            rs = _gegen_server(se, [(se["pruefungen"][1]["datum"], "1-2"), (heute, "3-5")], heute)
             assert n["vorschau"]["3-5"]["ende"] == rs["rechnung"], (n["vorschau"], rs)
             assert r["fest"]["klasse"] == "3-5" and r["fest"]["ende"] == rs["rechnung"], r["fest"]
         # Der neue Artikel mit Lebensdauer: Herstellung Pflicht (bestand.HERSTELLUNG_PFLICHT) und ein Schritt dafür.
