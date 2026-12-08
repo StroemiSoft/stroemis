@@ -466,7 +466,9 @@ def medien(art, dateiname):
 @api.get("/start")
 @requires_zugang
 def start():
-    """Die Übersicht – alle Zahlen über das, was das Konto sieht. „erinnerungen“: der Laufstand der Erinnerungsmails
+    """Die Übersicht – alle Zahlen über das, was das Konto sieht. „naechste“: die ersten zehn gesperrten und fälligen
+    Artikel nach Dringlichkeit (bestand.NAECHSTE, „Als Nächstes zu prüfen“; Maßnahmenplan 08.12.2026, Phase 3, F25),
+    „faellig_gesamt“ deren Zahl. „erinnerungen“: der Laufstand der Erinnerungsmails
     (erinnerung.stand) nur für die Material-Verwaltung (die Plattform-Verwaltung eingeschlossen), sonst null.
     „nacharbeit“: offene Nacharbeit aus Bestandsimporten je Zielordner, den das Konto verwaltet (sonst leer).
     „maengel“: gemeldete Mängel im eigenen Bereich, nach denen noch kein Prüfer geprüft hat (höchstens 50, dazu
@@ -480,7 +482,7 @@ def start():
     alle = bestand.baum()
     maengel, maengel_gesamt = mangel.offene_liste()
     gliederungen = [o for o in alle if o["kind"] == "gliederung" and not o["system_kind"] and not o.get("nur_pfad")]
-    naechste, faellig = bestand.faellige(pro_seite=10)
+    naechste, faellig = bestand.faellige(nur=bestand.NAECHSTE, pro_seite=10)
     z = bestand.zaehlung()
     return jsonify(darf=darf_alles(), zaehlung=z, bestand=sum(z[s] for s in st.BESTAND),
                    ordner_uebersicht=ueberblick.ordner_uebersicht(alle),

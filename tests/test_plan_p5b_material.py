@@ -64,7 +64,8 @@ def test_statisch():
     assert "  #mat-inhalt .mat-baum li { padding: 0; }" in regel
     assert ("  #mat-inhalt :is(.mat-baum .mat-knoten-name, table.mat-diff td, dl.mat-daten > dd, ul.mat-doks > li, p.mat-alle,\n"
             "    p.mat-produktzeile) > a:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }") in regel
-    assert '<p class="mat-alle"><a href="/materialablage/pruefungen">Alle ${d.faellig_gesamt} anzeigen →</a></p>' in js
+    # Seit dem Maßnahmenplan vom 08.12.2026 (Phase 3, F25) mit den gesperrten, wenn es welche gibt.
+    assert '<p class="mat-alle"><a href="/materialablage/pruefungen${z.gesperrt ? `?status=${NAECHSTE}` : ""}">Alle ${d.faellig_gesamt} anzeigen →</a></p>' in js
     app_css = lies("app/static/css/app.css")
     assert "@media (pointer: coarse) { .fehler-weg > a { display: inline-flex; align-items: center; min-height: 44px; } }" in app_css
     assert '<p class="fehler-weg">{% if zurueck %}' in lies("app/templates/error.html")

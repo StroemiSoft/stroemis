@@ -184,10 +184,13 @@ def test_zaehlung_je_ordner():
             r = f.get("/api/material/faellig", query_string={"ordner": z["id"]})
             assert r.json["gesamt"] == sum(z["zaehlung"][s] for s in ("ueberfaellig", "lebensdauer", "neu", "bald_faellig"))
             assert r.json["ordner"]["id"] == z["id"] and r.json["ordner"]["pfad"][-1]["name"] == z["name"]
-        # „Fällig“ umfasst Lebensdauer erreicht – wie das rote Abzeichen der Ordnerleiste; die erste Seite der Übersicht
-        # stellt sie gleich hinter die überfälligen.
-        assert start["faellig_gesamt"] == 2 + 1 + 1 + 1
-        assert [x["status"] for x in start["naechste"]][:3] == ["ueberfaellig", "ueberfaellig", "lebensdauer"], start["naechste"]
+        # „Fällig“ umfasst Lebensdauer erreicht – wie das rote Abzeichen der Ordnerleiste. „Als Nächstes zu prüfen“ zeigt
+        # dazu die gesperrten, nach Dringlichkeit: gesperrt, überfällig (ohne Fälligkeit zuerst), Lebensdauer erreicht,
+        # bald fällig, neu (Maßnahmenplan 08.12.2026, Phase 3, F25 – vorher ohne gesperrte, neu vor bald fällig).
+        assert start["faellig_gesamt"] == 2 + 2 + 1 + 1 + 1
+        assert [x["status"] for x in start["naechste"]] == ["gesperrt", "gesperrt", "ueberfaellig", "ueberfaellig",
+                                                          "lebensdauer", "bald_faellig", "neu"], start["naechste"]
+        assert [x["id"] for x in start["naechste"]][2:4] == [ohne_datum["id"], ueber["id"]], start["naechste"]
     print("Zählung je Ordner bestanden.")
 
 

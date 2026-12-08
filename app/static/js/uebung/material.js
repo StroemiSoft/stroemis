@@ -334,6 +334,7 @@
                 article_no: p.article_no, material_kind: p.material_kind, kategorie: { id: p.category_id, name: p.category_name },
                 vorschau: p.vorschau, lock_state: a.lock_state, last_inspected_on: a.last_inspected_on, next_due_on: a.next_due_on,
                 retire_by: a.retire_by, length_m: null, laenge_text: "", status: st, status_text: STATUS[st], lebensdauer_proz: lebensdauerProz(z, a),
+                lebensdauer_farbe: lebensdauerProz(z, a) === null ? null : lebensdauerFarbe(a),
                 mangel: a.maengel.some((m) => m.offen), aussonderung_empfohlen: false, rueckruf: null, zugeordnet_name: null,
                 entwurf: e ? { id: e.id, pruefer: e.pruefer, pruefer_id: e.pruefer_id } : null, demo: false, darf: ordnerDarf() };
     if (mitPfad) k.pfad = pfadText(z, a.folder_id);
@@ -447,12 +448,16 @@
     const r = a.lock_state === "ausgesondert" ? null : lebensdauerRechnung(z, a, produktVon(z, a.product_id));
     return r && !r.fehlt ? Math.round(100 * r.verbraucht_heute) : null;
   }
+  // Farbe des Balkens wie lebensdauer.farbe: rot erreicht, gelb vor der nächsten Fälligkeit, sonst grün (Anthrazit).
+  function lebensdauerFarbe(a) {
+    return !a.retire_by ? null : a.retire_by <= tag(0) ? "rot" : a.next_due_on && a.retire_by < a.next_due_on ? "gelb" : "gruen";
+  }
   // Das Feld „Lebensdauer“ der Artikelseite (lebensdauer.artikel_json).
   function lebensdauerJson(z, a, p) {
     const r = lebensdauerRechnung(z, a, p);
     if (!r) return null;
     const ende = a.retire_by;
-    const farbe = !ende ? null : ende <= tag(0) ? "rot" : a.next_due_on && ende < a.next_due_on ? "gelb" : "gruen";
+    const farbe = lebensdauerFarbe(a);
     const out = { ende, festgeschrieben: Boolean(ende), jahre: p.lifetime_years, quelle: p.lifetime_source,
                   rest_tage: ende ? Math.max(0, tageZwischen(tag(0), ende)) : null, vorgezogen: false, naechste: a.next_due_on, farbe };
     if (r.fehlt) return Object.assign(out, { fehlt: "Herstelldatum fehlt", berechnet: null });
@@ -514,7 +519,12 @@
   function startJson(z) {
     const n = nullen();
     z.artikel.forEach((a) => { n[status(a)] += 1; });
-    const faellig = z.artikel.filter((a) => ["ueberfaellig", "neu", "bald_faellig", "lebensdauer"].includes(status(a)));
+    // „Als Nächstes zu prüfen“ wie bestand.NAECHSTE: gesperrt und fällig, nach Dringlichkeit, dann Fälligkeit (ohne Datum
+    // zuerst) und Inventarnummer (Maßnahmenplan 08.12.2026, Phase 3, F25).
+    const RANG = ["gesperrt", "ueberfaellig", "lebensdauer", "bald_faellig", "neu"];
+    const faellig = z.artikel.filter((a) => RANG.includes(status(a))).sort((x, y) => RANG.indexOf(status(x)) - RANG.indexOf(status(y))
+      || (x.next_due_on ? 1 : 0) - (y.next_due_on ? 1 : 0) || String(x.next_due_on || "").localeCompare(String(y.next_due_on || ""))
+      || x.inventory_no.localeCompare(y.inventory_no));
     const zeilen = z.ordner.filter((o) => !o.system_kind).map((o) => {
       const zz = zaehlung(z, o.id);
       const ids = zweig(z, o.id);
