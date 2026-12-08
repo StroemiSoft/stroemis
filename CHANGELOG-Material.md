@@ -15747,3 +15747,38 @@ geändert und den Rückweg darum nicht gesehen. „Rückgängig“ für Rechte g
 
 Tests: `test_plan_p5d_navi.py` prüft zusätzlich die 10 s, den Namen am Feld (statisch) und die fünf Feldnamen einer
 Zeile in der Leitstelle (Browser).
+
+## Lebensdauer und Fälligkeit: Maßnahmenplan vom 08.12.2026, Phase 3
+
+Critique vom 08.12.2026 (alle P1): In Listen stand die Lebensdauer nur als „66 %“ – verbraucht oder übrig? (F6); nächste
+Prüfung und Lebensdauer standen auf der Artikelseite erst in Zeile 9 bzw. 11 der Stammdaten (F19); „Als Nächstes zu
+prüfen“ zeigte bei vielen Eingangsprüfungen nur neue Artikel nach Inventarnummer, die gesperrten gar nicht (F25); auf der
+Startseite fehlten gesperrte Artikel und „Lebensdauer erreicht“, die Eingangsprüfungen standen als große Zahl wie die
+dringendste Aufgabe da (F26). Schwellen der Lebensdauer unverändert, kein Schema.
+
+- **F6 (Richtung):** Spalte „Lebensdauer“ der Artikellisten (Ordner, Zu prüfen, Suche, Übersicht) zeigt „66 % verbraucht“
+  mit einem kleinen Balken in den Farben des Felds der Artikelansicht (Anthrazit; gelb, wenn das Ablegedatum vor der
+  nächsten Fälligkeit liegt; rot, wenn die Lebensdauer erreicht ist). Wort und Zahl tragen es, der Balken ist Zugabe
+  (für Vorlesehilfen verborgen). In der Spalte darf „verbraucht“ unter die Zahl rutschen; in der engen Tabelle und als
+  Karte steht unter dem Status „Lebensdauer 66 % verbraucht“. Die Artikelzeilen der Schnittstelle tragen dafür
+  `lebensdauer_farbe` (`gruen`/`gelb`/`rot`, ohne Lebensdauer `null`; dieselbe Regel wie `lebensdauer.farbe`).
+- **F19 (Artikelkopf):** Unter der Seriennummer eine Zeile aus ganzen Stücken, die am Telefon als Ganzes umbrechen:
+  „Nächste Prüfung 24.10.2027 · Lebensdauer 66,0 % verbraucht“ (mit kleinem Balken). Neu bzw. nie geprüft
+  „Eingangsprüfung ausstehend“, gesperrt und verloren „Freiprüfung ausstehend“, überfällig „Prüfung überfällig seit …“,
+  gelb zusätzlich „ablegereif am …“, rot „Lebensdauer erreicht“, ohne Herstelldatum „Lebensdauer: Herstelldatum fehlt“;
+  ausgesondert keine Zeile (der Banner sagt es). Die Stammdaten bleiben die vollständige Liste.
+- **F25 (Reihenfolge):** „Als Nächstes zu prüfen“ nimmt die gesperrten Artikel dazu (`bestand.NAECHSTE`) und ordnet nach
+  Dringlichkeit: gesperrt › überfällig › Lebensdauer erreicht › bald fällig › neu (`bestand.DRINGLICHKEIT`), in jeder
+  Gruppe nach Fälligkeit (ohne Datum zuerst), dann Inventarnummer. Dieselbe Reihenfolge gilt für „Zu prüfen“ ohne
+  gewählte Sortierung (dort ohne gesperrte, „neu“ jetzt hinter „bald fällig“). „Alle n anzeigen →“ zählt die gesperrten
+  mit und führt, wenn es welche gibt, zu „Zu prüfen“ mit dem Filter „alles Fällige und gesperrte“. Die Übung ordnet ihre
+  Übersicht ebenso.
+- **F26 (Startseite):** „Zu erledigen“ beginnt mit „n Artikel gesperrt“, „Artikel am Ende der Lebensdauer“ folgt hinter
+  „überfällig“ (beide dringend, Zahl rot); die Eingangsprüfungen stehen als eine Zeile „n Artikel ohne Eingangsprüfung“
+  mit „x von y geprüft“ und kleinem Balken (y: alle Artikel außer ausgesonderten, x: davon mit abgeschlossener Prüfung –
+  `bestand.geprueft_im_bestand`, dieselbe Sicht wie die Zahlen). Die Reihenfolge steht weiter nur in `start.ZU_ERLEDIGEN`.
+
+Tests: neu `test_plan0812_p3.py` (Reihenfolge, Farbe in Listen, Startseite, statisch, Browser 1280/390 px hell und
+dunkel mit gemessenen Tippflächen); angepasst `test_material_ueberblick.py` (Reihenfolge und Zahl der Übersicht),
+`test_module_startseite.py` (gesperrt und Fortschritt unter „Zu erledigen“), `test_plan_p5b_material.py` (Link „Alle n
+anzeigen“).
