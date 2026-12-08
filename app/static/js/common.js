@@ -106,8 +106,8 @@ window.S = (function () {
      die erst mit ihrem Text sichtbar wird, sagt Chrome nicht verlässlich an – eine, deren Text sich ändert, schon. Bei
      jeder Meldung kommt er neu nach oben (über einen inzwischen geöffneten Dialog, sonst wäre er hinter dessen
      Abdunklung inert).
-     opt.aktion/opt.tun (Plan Phase 5d, F15): ein Knopf in der Meldung, etwa „Rückgängig“ – die Meldung bleibt dann 8 s
-     stehen, nimmt Klicks an und bleibt, solange Maus oder Fokus auf ihr liegen; der Knopf schließt sie und ruft tun(). */
+     opt.aktion/opt.tun (Plan Phase 5d, F15): ein Knopf in der Meldung, etwa „Rückgängig“ – die Meldung bleibt dann 10 s
+     (Maßnahmenplan 08.12.2026, F9 – vorher 8 s) stehen, nimmt Klicks an und bleibt, solange Maus oder Fokus auf ihr liegen; der Knopf schließt sie und ruft tun(). */
   function toast(msg, isError, opt = {}) {
     const el = document.getElementById("toast");
     if (!el) return;
@@ -144,7 +144,7 @@ window.S = (function () {
       if (opt.aktion && (el.matches(":hover") || el.contains(document.activeElement))) { toastTimer = setTimeout(ablauf, 1000); return; }
       weg();
     };
-    toastTimer = setTimeout(ablauf, opt.aktion ? 8000 : isError ? 5000 : 2800);
+    toastTimer = setTimeout(ablauf, opt.aktion ? 10000 : isError ? 5000 : 2800);
   }
 
   /* --- Zurück schließt Overlays (UI/UX vor dem Merge, A1) ---------------------------------------------------------

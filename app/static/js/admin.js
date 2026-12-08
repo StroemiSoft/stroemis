@@ -63,7 +63,10 @@
     if (m.k !== "verwaltung" && voll) { wert = ST.verwaltung; aus = true; titel = ERGIBT_SICH; }
     if (m.k === "verwaltung" && opts.eigenes) { aus = true; titel = "Dein eigenes Konto: Die Verwaltung kannst du dir nicht selbst entziehen."; }
     const stufen = stufenVon(m);
-    return `<select class="recht-wahl" data-modul="${m.k}"${opts.id ? ` id="${opts.id}"` : ""} aria-label="${S.esc(m.t)}"
+    /* Der Name sagt, wessen Recht es ist (Audit 08.12.2026, A27): In der Tabelle stehen je Zeile fünf Felder, die sonst
+       alle nur „Strömipedia“, „Materialablage“ … hießen – ohne Zeilenbezug für Vorlesehilfen. */
+    const name = opts.konto ? `${m.t}: Recht von ${opts.konto.name || opts.konto.email}` : m.t;
+    return `<select class="recht-wahl" data-modul="${m.k}"${opts.id ? ` id="${opts.id}"` : ""} aria-label="${S.esc(name)}"
       title="${S.esc(titel)}"${aus ? " disabled" : ""}>${stufen.map(([v, l]) => `<option value="${v}"${v === wert ? " selected" : ""}>${l}</option>`).join("")}</select>`;
   }
 

@@ -15730,3 +15730,20 @@ dem Gerät, Druck hell, keine Kontrastverstöße auf Profil, Start- und Fehlerse
 `test_material_formular_autosave.py`, `test_material_l5.py`, `test_material_mangel.py`, `test_module_uiux_u1b.py`
 (Prüfung auf freie Hex-Farben ohne die Blöcke des dunklen Schemas), `test_plan0812_p1.py`, `test_plan_p4_material.py`,
 `test_plan_p6_folge.py`, `test_plan_p6_kopf.py`, `test_plan_p6_lesen.py`.
+
+## Leitstelle: Maßnahmenplan vom 08.12.2026, Phase 2
+
+Phase 2 des Plans war kleiner als geschätzt. Die Prüfung vom 08.12.2026 lief nur lesend, sie hat also nie ein Recht
+geändert und den Rückweg darum nicht gesehen. „Rückgängig“ für Rechte gibt es seit Plan Phase 5d (F15).
+
+- **F9 (Rückweg):** Die Meldung mit „Rückgängig“ bleibt 10 s statt 8 s stehen (Entscheidung des Nutzers vom 08.12.2026:
+  sofort wirksam, kein Speichern-Knopf je Zeile). Das gilt für jede Meldung mit Knopf (`S.toast` mit `aktion`). Sie bleibt
+  weiter stehen, solange Maus oder Fokus auf ihr liegen.
+- **A27 (Bezug für Vorlesehilfen):** Die Auswahlfelder der Rechte nennen das Konto: „Materialablage: Recht von <Name>“.
+  Vorher hießen die fünf Felder jeder Zeile nur nach dem Modul.
+- **A17 (Bildbeschreibungen):** Hier ist nichts zu bauen. Der Editor fragt seit dem Audit vom 07.12.2026 beim Einfügen
+  nach einer Beschreibung und weist Dateinamen ab. Die Liste „Bilder ohne Beschreibung“ (mit Eintragen direkt in der
+  Liste) gibt es seit Phase 6. Offen ist nur Inhaltsarbeit: 214 Bilder auf 30 Seiten nachtragen.
+
+Tests: `test_plan_p5d_navi.py` prüft zusätzlich die 10 s, den Namen am Feld (statisch) und die fünf Feldnamen einer
+Zeile in der Leitstelle (Browser).
