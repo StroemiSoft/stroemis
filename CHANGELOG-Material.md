@@ -15830,3 +15830,27 @@ selbst nach. Kein Schema, keine Änderung an der App.
   Speicher getrennt – mit tracemalloc und Wanduhr lag „leere_c“ auf dem ausgelasteten Runner bei 2,0–2,6 s (Grenze 2 s).
 - README („Automatisches Deployment“, „Tests bei jedem Pull Request“, „Entwicklungsumgebung“, „Entwicklung ohne
   Docker“), CLAUDE.md („dev zieht mit“).
+
+## Testabdeckung und Laufzeit (08.12.2026)
+
+Wunsch des Nutzers vom 08.12.2026: prüfen, ob die Tests genug oder zu viel abdecken, und optimieren, was getestet
+wird. Gemessen über die ganze Suite (177 Dateien, je Datei ein eigener Kontext in coverage):
+
+- **Abdeckung:** 93 % der Zeilen in `app/` laufen in mindestens einem Test. Was fehlt, sind fast nur Fehlerzweige (volle
+  Platte, kaputte Dateien) und Videoumwandlung (lokal ohne ffmpeg; in GitHub mit). Fachlich offen war der Aufnahmeort
+  aus EXIF außerhalb von Nord/Ost – dafür neu `test_images_gps.py`.
+- **Zu viel?** 57 Testdateien decken keine Zeile ab, die nicht auch eine andere abdeckt; 104 Dateien reichten für
+  dieselben Zeilen. Gelöscht wird deshalb nichts: Diese Dateien prüfen andere Werte und Randfälle auf denselben
+  Zeilen, oder CSS und JS, die coverage nicht sieht. Rund 11 % aller Prüfungen vergleichen wörtlichen CSS-, JS- oder
+  HTML-Quelltext – schnell, aber sie brechen bei jedem Umbau (beim Entfernen des Dunkelmodus acht Dateien nur wegen
+  umbenannter Tokens). Die Suite ist nach Geschichte (Plan-Phasen, Audits, Gerätetests) statt nach Funktion gegliedert.
+- **Laufzeit:** Passwort-Hashing (scrypt, 0,13 s je Konto) war der größte Posten – `tests/lauf/sitecustomize.py` hasht im
+  Testlauf mit einer Runde PBKDF2 (`test_material_mangel` 129 → 53 s, `test_material_antrag` 125 → 63 s,
+  `test_material_trennung` 126 → 41 s). App und Produktion unverändert.
+- **Wackler:** `Seite.warte` in `tests/einfuehrung_browser.py` – Fristen ab 5 s gelten mindestens 15 s (grüne Tests
+  warten nur, bis die Bedingung stimmt); `test_pruefungen_tn_bild_gross` öffnet vor `/riegenkarten/<id>#teilnehmer`
+  erst eine andere Seite (dieselbe Adresse mit anderem „#…“ lud nicht neu, die Seite blieb in der Matrix);
+  `Umgebung.seite(…, angebot=False)` setzt vor jedem Laden die Ruhe des Übungsangebots
+  (`test_plan_p6_pruefung` tippte auf das verzögert erscheinende Angebot statt auf „OK“; der Behelf `ohne_angebot`
+  entfiel).
+- **Messen:** `scripts/tests.py --abdeckung` (Gesamt, schwächste Dateien, Testdateien ohne eigene Zeile).

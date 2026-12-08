@@ -11,6 +11,7 @@ GitHub als Warnung), damit der Wackler behoben wird statt sich zu verstecken. Nu
   python scripts/tests.py --geaendert           # nur, was die Änderungen gegenüber origin/main berühren
   python scripts/tests.py --teil 2/4            # Teil 2 von 4 (GitHub Actions), nach Laufzeit ausgeglichen
   python scripts/tests.py --liste --geaendert   # nur zeigen, welche Dateien laufen würden
+  python scripts/tests.py --abdeckung           # dazu Testabdeckung von app/ (braucht das Paket coverage)
 
 Laufzeiten: tests/laufzeiten.json (Sekunden je Datei, gemessen in GitHub Actions) verteilt die Dateien auf die Teile
 und startet die langen zuerst; unbekannte Dateien zählen 60 s. --laufzeiten-schreiben trägt die Zeiten dieses Laufs ein.
@@ -95,12 +96,18 @@ def teil(dateien, k, n, zeiten):
     return teile[k - 1]
 
 
+ABDECKUNG = None            # Pfad der coverage-Einstellungen, wenn --abdeckung
+
+
 def lauf(name, logs, umgebung):
     log = os.path.join(logs, name + ".log")
     t0 = time.time()
+    befehl = [sys.executable, os.path.join("tests", name + ".py")]
+    if ABDECKUNG:   # je Testdatei ein eigener Kontext – so zeigt die Auswertung, welche Zeilen nur sie abdeckt
+        befehl[1:1] = ["-m", "coverage", "run", f"--rcfile={ABDECKUNG}", f"--context={name}"]
     with open(log, "w", encoding="utf-8") as fh:
         try:
-            rc = subprocess.run([sys.executable, os.path.join("tests", name + ".py")], cwd=WURZEL, stdout=fh,
+            rc = subprocess.run(befehl, cwd=WURZEL, stdout=fh,
                                 stderr=subprocess.STDOUT, env=umgebung, timeout=FRIST).returncode
         except subprocess.TimeoutExpired:
             fh.write(f"\n### Abgebrochen nach {FRIST} s ###\n")
@@ -111,6 +118,53 @@ def lauf(name, logs, umgebung):
 def ende(log, zeilen):
     with open(log, encoding="utf-8", errors="replace") as fh:
         return "".join(fh.readlines()[-zeilen:])
+
+
+def abdeckung_einrichten(logs):
+    try:
+        import coverage  # noqa: F401
+    except ImportError:
+        sys.exit("--abdeckung braucht das Paket coverage (pip install coverage) – nicht in requirements.txt, weil nur hier.")
+    rc = os.path.join(logs, "coveragerc")
+    with open(rc, "w", encoding="utf-8") as fh:
+        fh.write(f"[run]\nsource = app\ndata_file = {os.path.join(logs, '.coverage')}\nparallel = True\n"
+                 "omit =\n    app/static/*\n    app/templates/*\n    app/*/templates/*\n    app/*/static/*\n")
+    return rc
+
+
+def abdeckung_auswerten(rc, logs, zeiten):
+    """Gesamt und je Datei von app/, die schwächsten Dateien, und Testdateien ohne eine Zeile, die nur sie abdecken –
+    Kandidaten zum Zusammenlegen, keine zum Löschen: Sie prüfen oft andere Werte auf denselben Zeilen, oder CSS/JS."""
+    import collections
+    import coverage
+    cov = coverage.Coverage(config_file=rc)
+    cov.combine(data_paths=[logs], keep=False)
+    cov.save()
+    with open(os.path.join(logs, "abdeckung.txt"), "w", encoding="utf-8") as fh:
+        gesamt = cov.report(file=fh, skip_empty=True, include=["*.py"])
+    daten = cov.get_data()
+    je_test, zeilen_je_datei = collections.defaultdict(set), {}
+    for datei in daten.measured_files():
+        if not datei.endswith(".py"):
+            continue
+        rel = os.path.relpath(datei, WURZEL)
+        ausfuehrbar = cov.analysis2(datei)[1]
+        gelaufen = daten.lines(datei) or []
+        zeilen_je_datei[rel] = (len(ausfuehrbar), len(set(gelaufen)))
+        for zeile, kontexte in daten.contexts_by_lineno(datei).items():
+            for k in kontexte:
+                if k:
+                    je_test[k].add((rel, zeile))
+    wie_oft = collections.Counter(x for s in je_test.values() for x in s)
+    eigen = {t: sum(1 for x in s if wie_oft[x] == 1) for t, s in je_test.items()}
+    print(f"\nAbdeckung app/: {gesamt:.1f} % (je Datei: {os.path.join(logs, 'abdeckung.txt')})")
+    print("Schwächste Dateien:")
+    for rel, (a, g) in sorted(zeilen_je_datei.items(), key=lambda x: x[1][1] / max(x[1][0], 1))[:8]:
+        print(f"  {100 * g / max(a, 1):5.1f} %  {rel} ({a - g} Zeilen ohne Test)")
+    ohne = sorted((t for t, n in eigen.items() if n == 0), key=lambda t: -zeiten.get(t, UNBEKANNT))
+    print(f"{len(ohne)} Testdateien ohne eigene Zeile (Zusammenlegen prüfen, nicht blind löschen):")
+    for t in ohne[:15]:
+        print(f"  {t} ({zeiten.get(t, UNBEKANNT)} s)")
 
 
 def main():
@@ -124,6 +178,8 @@ def main():
     ap.add_argument("--logs", metavar="ORDNER", help="Protokolle hierhin (Vorgabe: neuer Ordner unter /tmp)")
     ap.add_argument("--liste", action="store_true", help="nur die Auswahl zeigen, nichts ausführen")
     ap.add_argument("--laufzeiten-schreiben", action="store_true", help="gemessene Zeiten in tests/laufzeiten.json")
+    ap.add_argument("--echtes-hashing", action="store_true", help="Passwörter wie in der Produktion (scrypt) hashen")
+    ap.add_argument("--abdeckung", action="store_true", help="Testabdeckung von app/ messen (Paket coverage)")
     a = ap.parse_args()
 
     dateien = alle_dateien()
@@ -146,7 +202,15 @@ def main():
 
     logs = a.logs or tempfile.mkdtemp(prefix="stroemis-tests-")
     os.makedirs(logs, exist_ok=True)
-    umgebung = dict(os.environ, PYTHONUNBUFFERED="1")
+    global ABDECKUNG
+    if a.abdeckung:
+        ABDECKUNG = abdeckung_einrichten(logs)
+    # tests/lauf/sitecustomize.py: billiges Passwort-Hashing nur im Testlauf (Begründung dort).
+    einschub = os.path.join(TESTS, "lauf")
+    umgebung = dict(os.environ, PYTHONUNBUFFERED="1",
+                    PYTHONPATH=os.pathsep.join(p for p in (einschub, os.environ.get("PYTHONPATH", "")) if p))
+    if a.echtes_hashing:
+        umgebung["PYTHONPATH"] = os.environ.get("PYTHONPATH", "")
     print(f"{len(dateien)} Testdateien, {a.jobs} gleichzeitig, Protokolle in {logs}", flush=True)
     t_start, gemessen, rot = time.time(), {}, []
     with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
@@ -182,7 +246,9 @@ def main():
         else:
             print(f"\n===== {name} – letzte 60 Zeilen ({log}) =====\n{ende(log, 60)}")
 
-    if a.laufzeiten_schreiben:
+    if ABDECKUNG:
+        abdeckung_auswerten(ABDECKUNG, logs, zeiten)
+    if a.laufzeiten_schreiben and not ABDECKUNG:   # unter coverage laufen die Dateien langsamer
         zeiten.update(gemessen)
         with open(LAUFZEITEN, "w", encoding="utf-8") as fh:
             json.dump(dict(sorted(zeiten.items())), fh, indent=1, ensure_ascii=False)

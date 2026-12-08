@@ -462,7 +462,15 @@ Zusammenfassung; rot allein bleibt rot. Die Protokolle aller Dateien liegen sieb
 am Lauf. Der Job „Docker-Image“ baut das Image wie der VPS, startet es mit denselben Schutzschaltern wie
 `docker-compose.yml` (nur lesbar, ohne Rechte, Wegwerf-`.env`) und wartet auf `/healthz` – ein Fehler im Dockerfile oder
 beim Start fällt so vor dem Merge auf. Der Job „Tests“ sammelt veraPDF, die Teile und das Image ein – er ist die
-Pflichtprüfung, und auf `main` löst sein Grün den Deploy aus. Dazu kommen Python 3.12 wie im Image, die Systempakete für
+Pflichtprüfung, und auf `main` löst sein Grün den Deploy aus.
+
+Was `scripts/tests.py` für alle Testdateien gleich einrichtet (seit dem 08.12.2026, Abschnitt „Testabdeckung und
+Laufzeit“ im CHANGELOG): `tests/lauf/sitecustomize.py` kommt über `PYTHONPATH` in jeden Testprozess und hasht Passwörter
+mit einer Runde PBKDF2 statt scrypt – die Suite legt Hunderte Konten an, scrypt kostete je Konto 0,13 s und in den
+schweren Dateien rund die Hälfte der Laufzeit; App und Produktion bleiben bei scrypt (`--echtes-hashing` schaltet es
+auch für die Tests ab). Im Browser-Helfer (`tests/einfuehrung_browser.py`) gelten Wartefristen ab 5 s mindestens 15 s
+(ein grüner Test wartet nur, bis die Bedingung stimmt), und `Umgebung.seite(…, angebot=False)` lässt das Übungsangebot
+schweigen, wo ein Test etwas anderes prüft. Dazu kommen Python 3.12 wie im Image, die Systempakete für
 WeasyPrint, ffmpeg und für die Tests allein pytest 9.1.1 und poppler-utils – `test_pruefungen_import` nimmt
 `pytest.raises` auch als Skript, und `pdf_seiten` liest Protokolle mit `pdftotext` (ohne fiele es auf pypdf zurück,
 das Leerzeichen vor Satzzeichen setzt); ins Image gehört beides nicht. Die Browser-Tests und die Prüfstände
@@ -1839,6 +1847,7 @@ python run.py                 # http://127.0.0.1:8080, Daten in ./data
 python scripts/tests.py --geaendert   # Tests zu den eigenen Änderungen gegenüber origin/main (Name der geänderten Datei im Test)
 python scripts/tests.py material      # nur Dateien mit „material“ im Namen; ohne Wort: die ganze Suite wie in GitHub
 python scripts/tests.py --liste --geaendert  # nur zeigen, was laufen würde
+python scripts/tests.py --abdeckung   # dazu Testabdeckung von app/ je Datei und Testdateien ohne eigene Zeile (pip install coverage)
 python tests/test_smoke.py    # Rauchtest über die API (Login, Upload, EXIF, Rechte, Wiki, Reset)
                               # und Härtungstest (Freigaben, alte Adressen, Anmeldebremse, Grenzen)
 python tests/test_pruefstaende_html.py  # die Prüfstände tests/*.html in Chromium (wie per Doppelklick), rot bei jeder roten Zeile
@@ -2273,6 +2282,7 @@ tests/
   test_plan_p6_folge2.py  Zweite Folgerunde zu Phase 6: „(Pflicht)“ an jedem Pflichtfeld, „Angemeldete“, Speicherstand im Seitenkopf, Tablet quer (Seitenbaum, Leitstelle), Menüs über der Leiste der Einführung
   test_plan0812_p1.py  Maßnahmenplan 08.12.2026, Phase 1: Status-Tokens (Kontrast), Rot entlastet, Banner „NEU“, Lebensdauerbalken, Zeichen am Namen, Matrix, Statusklassen
   test_dunkelmodus_entfernt.py  Dunkelmodus entfernt (08.12.2026): kein dunkles Schema, keine Wahl „Darstellung“ im Profil; Kontraste hell, Produktmeldungen, Fortschritt
+  test_images_gps.py  Aufnahmeort aus EXIF: Süd/West negativ, Höhe unter dem Meeresspiegel, 0/0 und Unmögliches kein Ort, kaputte Angaben ohne Fehler
   test_plan0812_p3.py  Maßnahmenplan 08.12.2026, Phase 3: Reihenfolge „Als Nächstes zu prüfen“, Lebensdauer „verbraucht“ mit Balken, Artikelkopf, Startseite „Zu erledigen“
   test_pruefungen.py  Prüfungsbereich: Rechte, Kataloge, Import, Kopieren, Pflichtkommentar, Nachprüfung, Medien, Mängel
   test_pruefungen_import.py  Excel-Erkennung mit synthetischen Dateien
