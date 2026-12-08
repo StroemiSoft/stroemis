@@ -15784,3 +15784,24 @@ Tests: neu `test_plan0812_p3.py` (Reihenfolge, Farbe in Listen, Startseite, stat
 dunkel mit gemessenen Tippflächen); angepasst `test_material_ueberblick.py` (Reihenfolge und Zahl der Übersicht),
 `test_module_startseite.py` (gesperrt und Fortschritt unter „Zu erledigen“), `test_plan_p5b_material.py` (Link „Alle n
 anzeigen“).
+
+## Dunkelmodus entfernt (08.12.2026)
+
+Wunsch des Nutzers vom 08.12.2026: strömis.de hat wieder nur das helle Schema. Phase 1b des Maßnahmenplans vom
+08.12.2026 (Abschnitt „Dunkelmodus“ oben) ist damit zurückgenommen; was Phase 1b am hellen Bild geändert hat, bleibt.
+Kein Schema, keine neue Schnittstelle.
+
+- **Weg:** der `@supports`-Block mit `light-dark()` und `color-scheme` in `app.css`, die Regeln für den Toast-UI-Editor
+  im Dunkeln, `color-scheme: light` an Karte, Kartensuche und Unterschrift, das Kopfskript in `base.html`,
+  `S.farbschema` in `common.js`, der Abschnitt „Darstellung“ (System / Hell / Dunkel) im Profil samt `profile.js`, und
+  `@media (prefers-color-scheme: dark)` auf der Offline-Seite. Ein gespeicherter Eintrag `stroemis-farbschema` im Browser
+  wirkt nicht mehr.
+- **Tokens:** `--weiss-fest`, `--anthrazit-fest`, `--schwarz-fest` und `--rot-text` sind wieder in `--weiss`,
+  `--anthrazit`, `--schwarz` und `--rot` aufgegangen (gleiche Werte, das helle Bild ändert sich nicht).
+- **Bleibt aus Phase 1b:** `--ok-hell` #e3f1e6 (Kontrast), Status der Produktmeldungen über die Status-Tokens
+  („abgelehnt“ grau), Fortschritt des Prüfdurchgangs neutral bis „voll“, weiße Dialogfläche statt „Canvas“.
+
+Tests: neu `test_dunkelmodus_entfernt.py` (statt `test_plan0812_p1b.py`); `test_plan0812_p3.py` nur noch hell;
+angepasst auf die Grund-Tokens `test_module_uiux_u1b.py`, `test_plan0812_p1.py`, `test_material_formular_autosave.py`,
+`test_material_l5.py`, `test_material_mangel.py`, `test_plan_p4_material.py`, `test_plan_p6_folge.py`,
+`test_plan_p6_kopf.py`.

@@ -250,7 +250,7 @@ def test_d8_reiter():
     assert 'Teilnehmende<span class="reiter-zahl">${lg.tn_anzahl}</span>' in rk
     # Rot nur im laufenden Lehrgang (Plan Phase 5c, F8).
     assert '<span class="reiter-zahl${handeln(lg) ? " offen" : ""}" title="offene Mängel">' in rk and "badge rot\">${lg.offene_maengel}" not in rk
-    assert ".reiter-zahl.offen { background: var(--rot); color: var(--weiss-fest); }" in css
+    assert ".reiter-zahl.offen { background: var(--rot); color: var(--weiss); }" in css
     mat = lies("app/material/static/material.js")
     assert mat.count('<div class="c-tabs reiter-linie mat-reiter" role="tablist"') == 2
     print("D8 bestanden.")

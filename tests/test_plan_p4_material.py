@@ -83,7 +83,7 @@ def test_statisch():
     assert '<h1>${nameHtml(p)}${varianteHtml(p)} ${demoMarke(p.demo)}' in js
     assert ".mat-zusatz.mat-variante { font-weight: inherit; color: inherit; }" in css
     # A9: Kontrast in material.css (app.css baut Paket I).
-    assert ".mat-vorschlaege mark { background: var(--gelb); color: var(--anthrazit-fest);" in css
+    assert ".mat-vorschlaege mark { background: var(--gelb); color: var(--anthrazit);" in css
     # Seit dem Maßnahmenplan vom 08.12.2026 (Phase 1) sind Links, Textknöpfe und die Inventarnummer Anthrazit – keine
     # dunkelroten Sonderregeln auf Flächen mehr.
     assert ".mat-side .lnk," not in css and ".mv-inv mark" not in css and ".mv-inv { color: var(--anthrazit);" in css

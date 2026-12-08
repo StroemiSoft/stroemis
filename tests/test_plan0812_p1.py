@@ -62,7 +62,7 @@ def test_f55_tokens_und_kontrast():
     roh = lies(APP_CSS)
     for name, wert in (("--status-gesperrt", "var(--rot)"), ("--status-gesperrt-text", "var(--rot-dunkel)"),
                        ("--status-gesperrt-fl", "var(--rot-hell)"), ("--status-warnung", "var(--gelb)"),
-                       ("--status-warnung-auf", "var(--anthrazit-fest)"), ("--status-warnung-ka", "var(--gelb-dunkel)"),
+                       ("--status-warnung-auf", "var(--anthrazit)"), ("--status-warnung-ka", "var(--gelb-dunkel)"),
                        ("--status-ok", "var(--ok)"), ("--status-info", "var(--wasser)"), ("--status-info-fl", "var(--co-info-fl)")):
         assert f"{name}: {wert};" in roh, name
     for z in ZUSTAENDE:
