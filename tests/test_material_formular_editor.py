@@ -311,7 +311,7 @@ def eine_gruppe(u, kategorie, breite, hoehe, touch):
         {"gruppe": "Gruppe A", "text": "Platzhalter 1", "art": "yesno", "soll": "nein"},
         {"gruppe": "Gruppe A", "text": "Platzhalter 2", "art": "yesno", "soll": "ja"}]})
     assert r.status_code == 201, r.get_json()
-    s = u.seite("matverwaltung", breite, hoehe, touch)
+    s = u.seite("matverwaltung", breite, hoehe, touch, angebot=False)
     try:
         oeffnen(s, r.json["formular"]["id"])
         assert s.js("document.querySelectorAll('#fp-tabelle tr.fp-gruppenzeile').length") == 1
@@ -354,7 +354,7 @@ def oeffnen(s, fid):
 
 def ablauf(u, kategorie, breite, hoehe, touch):
     fid = formular_anlegen(u, kategorie)
-    s = u.seite("matverwaltung", breite, hoehe, touch)
+    s = u.seite("matverwaltung", breite, hoehe, touch, angebot=False)
     try:
         oeffnen(s, fid)
         assert struktur(s) == [["Gruppe A", ["Platzhalter 1", "Platzhalter 2"], False],
@@ -523,7 +523,7 @@ def ablauf(u, kategorie, breite, hoehe, touch):
         s.schliessen()
 
     # Nur lesen (Mitglied): dieselben Zwischenzeilen, ohne Griff, Menü und Felder.
-    m = u.seite("mitglied", breite, hoehe, touch)
+    m = u.seite("mitglied", breite, hoehe, touch, angebot=False)
     try:
         oeffnen(m, fid)
         koepfe = m.js("[...document.querySelectorAll('#fp-tabelle tr.fp-gruppenzeile th')].map((t) => t.textContent.trim())")
@@ -577,7 +577,7 @@ def pruefung_und_xss(u, ids, fid):
     pid = r.json["pruefung"]["id"]
     assert "Platzhalter neu\nAbsatz zwei" in [x["text"] for x in r.json["pruefung"]["punkte"]]
     for breite, hoehe, touch in GROESSEN:
-        s = u.seite("pruefer", breite, hoehe, touch)
+        s = u.seite("pruefer", breite, hoehe, touch, angebot=False)
         try:
             s.oeffnen(f"/materialablage/pruefung/{pid}", warten=0.6)
             assert s.warte("!!document.querySelector('.mat-punkt-text')")

@@ -545,7 +545,7 @@ def zuschneiden_finger(s, p):
 
 def uebung(u):
     """Übung (Redakteur): „Verschieben“ steht an der eigenen Übungsseite, ändert aber nichts – Antwort am Feld."""
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         vorher = reorder_anfragen(u)
         s.oeffnen(u.adresse("wiki", "redakteur"), warten=0.5)
@@ -575,7 +575,7 @@ def test_browser():
         return
     with Umgebung() as u:
         p, _ = aufbauen(u)
-        s = u.seite("redakteur", 1280, 900, False)
+        s = u.seite("redakteur", 1280, 900, False, angebot=False)
         try:
             verschieben_maus(s, u, p)
             print("Verschieben 1280 bestanden.")
@@ -583,7 +583,7 @@ def test_browser():
             print("Zuschneiden 1280 bestanden.")
         finally:
             s.schliessen()
-        s = u.seite("redakteur", 360, 780, True)
+        s = u.seite("redakteur", 360, 780, True, angebot=False)
         try:
             verschieben_finger(s, u, p)
             print("Verschieben 360 bestanden.")

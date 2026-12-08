@@ -206,7 +206,7 @@ EMOJI = r"""(() => { const re = /[\u{1F300}-\u{1F511}\u{1F513}-\u{1FAFF}☀-⛿�
 def test_liste_und_teilnehmende(u, laufend, geplant, fertig):
     if uebersprungen():
         return
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         s.oeffnen("/riegenkarten", warten=0.5)
         angebot_weg(s)
@@ -257,7 +257,7 @@ def test_liste_und_teilnehmende(u, laufend, geplant, fertig):
     finally:
         s.schliessen()
     # Telefon: Karten ohne rosa Fläche, Plakette bleibt.
-    s = u.seite("redakteur", 360, 780, True)
+    s = u.seite("redakteur", 360, 780, True, angebot=False)
     try:
         s.oeffnen(f"/riegenkarten/{laufend[0]}#teilnehmer", warten=0.5)
         angebot_weg(s)
@@ -284,7 +284,7 @@ REITER = """JSON.stringify((() => { const l = document.querySelector('.c-tabs.re
 def test_reiter_telefon(u, laufend):
     if uebersprungen():
         return
-    s = u.seite("redakteur", 360, 780, True)
+    s = u.seite("redakteur", 360, 780, True, angebot=False)
     try:
         s.oeffnen(f"/riegenkarten/{laufend[0]}#teilnehmer", warten=0.5)
         angebot_weg(s)
@@ -328,7 +328,7 @@ def test_tablet(u, laufend):
     lid = laufend[0]
     # Quer (1024 × 768): kompakter Kopf, die Seite rollt zu den Reitern, die Matrix beginnt im oberen Drittel – geöffnet
     # über die Adresse und über den Reiter.
-    s = u.seite("redakteur", 1024, 768, True)
+    s = u.seite("redakteur", 1024, 768, True, angebot=False)
     try:
         for weg in ("adresse", "reiter"):
             if weg == "reiter":
@@ -354,7 +354,7 @@ def test_tablet(u, laufend):
     finally:
         s.schliessen()
     # Hochkant (768 × 1024): Vorgabe Matrix mit dichten Zellen – alle fünf Leistungsspalten ganz im Bild.
-    s = u.seite("redakteur", 768, 1024, True)
+    s = u.seite("redakteur", 768, 1024, True, angebot=False)
     try:
         s.oeffnen(f"/riegenkarten/{lid}#bewertung", warten=0.5)
         angebot_weg(s)
@@ -372,7 +372,7 @@ def test_tablet(u, laufend):
     finally:
         s.schliessen()
     # Rechner (1280 × 900): kein kompakter Kopf, nichts rollt von selbst.
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/riegenkarten/{lid}#bewertung", warten=0.5)
         angebot_weg(s)
@@ -388,7 +388,7 @@ def test_zeichen(u, laufend):
     if uebersprungen():
         return
     lid, tids, _, lls = laufend
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/riegenkarten/{lid}#bewertung", warten=0.5)
         angebot_weg(s)
@@ -457,7 +457,7 @@ def test_initialen_und_text_200(u, laufend):
         return
     lid = laufend[0]
     for schrift in (16, 32):
-        s = u.seite("redakteur", 390, 844, True)
+        s = u.seite("redakteur", 390, 844, True, angebot=False)
         try:
             s.b.rufen("Page.setFontSizes", fontSizes={"standard": schrift, "fixed": schrift})
             gesehen = 0
@@ -501,7 +501,7 @@ def test_f25_und_auswahl(u, laufend, geplant):
         return
     from test_plan_p5b_riegen import KONTRAST
     lid, tids, _, lls = laufend
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         # F25: drei Voraussetzungen bei 1280 px waagerecht, ohne Rollen; ein schmales Fenster dreht sie (Messung bei resize).
         s.oeffnen(f"/riegenkarten/{lid}#teilnehmer", warten=0.5)

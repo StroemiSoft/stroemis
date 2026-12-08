@@ -209,7 +209,7 @@ def test_c3_fokus(u, d):
     if uebersprungen():
         return
     lid = d["breit"][0]
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         bewertung(s, lid, "matrix", erst=True)
         r = json.loads(s.js(RAHMEN))
@@ -270,7 +270,7 @@ MATRIX = """JSON.stringify((() => { const t = document.querySelector('.bew-matri
 def test_f2_matrix(u, d):
     if uebersprungen():
         return
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         erst = True
         for breite, hoehe in ((1024, 768), (1280, 900), (1920, 1080)):
@@ -327,7 +327,7 @@ def test_f3_f4_listen(u, d):
     if uebersprungen():
         return
     lid = d["fuenf"][0]
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         for a in ("leistung", "tn"):
             bewertung(s, lid, a, erst=a == "leistung")
@@ -361,7 +361,7 @@ def test_f3_f4_listen(u, d):
     finally:
         s.schliessen()
     # Telefon: nur Tag mit Uhrzeit und die Zeit, untereinander und ohne Namen; die Seite rollt nicht seitwärts.
-    s = u.seite("redakteur", 360, 780, True)
+    s = u.seite("redakteur", 360, 780, True, angebot=False)
     try:
         for a in ("leistung", "tn"):
             bewertung(s, lid, a, erst=a == "leistung")
@@ -398,7 +398,7 @@ def test_dialoge(u, d):
         return
     lid, tids, lls = d["fuenf"]
     # 1280 × 640 px mit der Maus: Die Dialoge sind höher als das Fenster hergibt, ihr Inhalt rollt.
-    s = u.seite("redakteur", 1280, 640, False)
+    s = u.seite("redakteur", 1280, 640, False, angebot=False)
     try:
         s.oeffnen("/riegenkarten", warten=0.5)
         angebot_weg(s)
@@ -465,7 +465,7 @@ def test_teilnehmende_maengel(u, d):
     if uebersprungen():
         return
     lid, tids, _ = d["fuenf"]
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         # F32: „zurückgenommen“ über dem Tag, grau, in seiner Zelle; der volle Stempel bleibt in Name und title.
         s.oeffnen(f"/riegenkarten/{lid}#teilnehmer", warten=0.5)
@@ -530,7 +530,7 @@ def test_telefon(u, d):
     if uebersprungen():
         return
     lid, tids, _ = d["fuenf"]
-    s = u.seite("redakteur", 360, 780, True)
+    s = u.seite("redakteur", 360, 780, True, angebot=False)
     try:
         # F20: Karten der Lehrgangsliste.
         s.oeffnen("/riegenkarten", warten=0.5)

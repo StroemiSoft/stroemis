@@ -153,7 +153,7 @@ def fokus(s, wo, sel, innen=False):
 
 
 def karte(u, breite, hoehe, touch):
-    s = u.seite("redakteur", breite, hoehe, touch)
+    s = u.seite("redakteur", breite, hoehe, touch, angebot=False)
     try:
         s.oeffnen("/ankerplaetze", warten=0.5)
         angebot_weg(s)
@@ -175,7 +175,7 @@ def karte(u, breite, hoehe, touch):
 
 
 def riegen(u, lid, breite, hoehe, touch):
-    s = u.seite("redakteur", breite, hoehe, touch)
+    s = u.seite("redakteur", breite, hoehe, touch, angebot=False)
     try:
         s.oeffnen(f"/riegenkarten/{lid}#bewertung", warten=0.5)
         angebot_weg(s)
@@ -218,7 +218,7 @@ def material(u, ids, breite, hoehe, touch):
     r = starten(u._anmelden(mail("pruefer"), PASSWORT), a["id"])
     assert r.status_code == 201, r.get_json()
     pid = r.json["pruefung"]["id"]
-    s = u.seite("pruefer", breite, hoehe, touch)
+    s = u.seite("pruefer", breite, hoehe, touch, angebot=False)
     try:
         s.oeffnen("/materialablage/pruefungen", warten=0.5)
         angebot_weg(s)
@@ -255,7 +255,7 @@ def material(u, ids, breite, hoehe, touch):
 
 
 def wiki(u, seite, breite, hoehe, touch):
-    s = u.seite("redakteur", breite, hoehe, touch)
+    s = u.seite("redakteur", breite, hoehe, touch, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{seite['slug']}", warten=0.5)
         angebot_weg(s)

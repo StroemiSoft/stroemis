@@ -218,7 +218,7 @@ GRENZE = {"Prüfungen": 620, "Bestand": 270}
 
 
 def je_seite(u, ids, breite, hoehe, touch, rolle, rechner):
-    s = u.seite(rolle, breite, hoehe, touch)
+    s = u.seite(rolle, breite, hoehe, touch, angebot=False)
     erg = {}
     try:
         for titel, pfad, warten in seiten(ids):
@@ -276,7 +276,7 @@ def je_seite(u, ids, breite, hoehe, touch, rolle, rechner):
 def mehr_bedienen(u):
     """375 Touch, Material-Verwaltung: „Mehr“ auf „Prüfungen“ öffnen, „Prüfdurchgang anlegen“ öffnet den Dialog, Esc gibt
     den Fokus an „Mehr“ zurück; Statusfilter auf- und zuklappen, Filter wählen und zurücksetzen."""
-    s = u.seite("matverwaltung", 375, 812, True)
+    s = u.seite("matverwaltung", 375, 812, True, angebot=False)
     try:
         s.oeffnen("/materialablage/pruefungen", warten=0.8)
         assert da(s, "document.querySelector('#pr-liste table')")
@@ -322,7 +322,7 @@ def mehr_bedienen(u):
         assert not s.fehler, s.fehler
     finally:
         s.schliessen()
-    s = u.seite("matverwaltung", 1280, 900, False)
+    s = u.seite("matverwaltung", 1280, 900, False, angebot=False)
     try:
         s.oeffnen("/materialablage/pruefungen", warten=0.8)
         assert da(s, "document.querySelector('#pr-liste table')")
@@ -336,7 +336,7 @@ def mehr_bedienen(u):
 
 def variante(u, ids):
     """F20: In der Katalogliste steht die Variante im fetten Link, auf der Produktseite in der Schrift der Überschrift."""
-    s = u.seite("materialwart", 1280, 900, False)
+    s = u.seite("materialwart", 1280, 900, False, angebot=False)
     try:
         s.oeffnen("/materialablage/katalog", warten=0.8)
         assert da(s, "document.querySelector('#kat-liste table')")
@@ -362,7 +362,7 @@ def kontrast(u, ids):
     """A9: Auf allen geprüften Seiten kein Link oder Textknopf unter 4,5 : 1 (groß: 3 : 1) – mit offener Ordnerleiste
     (Schublade, „✕“), im Kopf einer Kategorie, mit ausgewähltem Häkchen und mit den Vorschlägen der Nummernsuche."""
     for breite, touch in ((1280, False), (375, True)):
-        s = u.seite("matverwaltung", breite, 900, touch)
+        s = u.seite("matverwaltung", breite, 900, touch, angebot=False)
         try:
             for pfad, schritt in (("/materialablage", None), (f"/materialablage/ordner/{ids['gid']}", "wahl"),
                                   (f"/materialablage/katalog?kategorie={ids['karabiner']}", None), ("/materialablage/pruefungen", "suche"),
@@ -393,7 +393,7 @@ def kontrast(u, ids):
 
 def editor(u, ids):
     """A11: Jede Auswahl „Art“ im Prüfformular-Editor hat einen eigenen Namen."""
-    s = u.seite("matverwaltung", 1280, 900, False)
+    s = u.seite("matverwaltung", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/materialablage/katalog/formular/{ids['version']}", warten=0.8)
         assert da(s, "document.querySelector('select.fp-art')")
@@ -422,7 +422,7 @@ HAKEN_ALT = """.mat-wahl-feld::before { content: none !important; } .mat-wahl-fe
 def haken(u, ids):
     """Häkchen der Mehrfachauswahl (Ordner, Materialwart): mit der Maus trifft ein Klick auf jede Stelle eines Quadrats von
     22 px um das Kästchen das Häkchen; Kästchen und Zeilen stehen wie ohne die Fläche. Am Finger 44 px."""
-    s = u.seite("materialwart", 1280, 900, False)
+    s = u.seite("materialwart", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/materialablage/ordner/{ids['gid']}", warten=0.8)
         assert da(s, "document.querySelector('.mat-wahl-art')")
@@ -442,7 +442,7 @@ def haken(u, ids):
         assert not s.fehler, s.fehler
     finally:
         s.schliessen()
-    s = u.seite("materialwart", 375, 812, True)
+    s = u.seite("materialwart", 375, 812, True, angebot=False)
     try:
         s.oeffnen(f"/materialablage/ordner/{ids['gid']}", warten=0.8)
         assert da(s, "document.querySelector('.mat-wahl-art')")

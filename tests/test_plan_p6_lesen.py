@@ -194,7 +194,7 @@ def c5_vorschlaege(u, p):
     """Vorschläge über dem Seitenbaum: jeder Link in Anthrazit auf Grau (bis 08.12.2026 dunkles Rot), mindestens 4,5 : 1 –
     mit Stufe und im Lesemodus."""
     for rolle in ("wikiverwaltung", "pruefer"):          # pruefer: ohne Stufe im Wiki – Lesemodus
-        s = u.seite(rolle, 1280, 900, False)
+        s = u.seite(rolle, 1280, 900, False, angebot=False)
         try:
             s.oeffnen(f"/stroemipedia/{p['inhalt']['slug']}", warten=0.3)
             angebot_weg(s)
@@ -212,7 +212,7 @@ def b8_inhalt_schublade(u, p):
     """Am Telefon liegt das Inhaltsverzeichnis als Schublade auf Grau: der gerade gelesene Abschnitt fett in Schwarz (bis
     08.12.2026 im dunklen Rot)."""
     for rolle in ("wikiverwaltung", "pruefer"):
-        s = u.seite(rolle, 390, 844, True)
+        s = u.seite(rolle, 390, 844, True, angebot=False)
         try:
             s.oeffnen(f"/stroemipedia/{p['inhalt']['slug']}", warten=0.3)
             angebot_weg(s)
@@ -237,7 +237,7 @@ def c6_seitenbaum(u, p):
     """Genau die offene Seite trägt im Baum aria-current="page" – sie wandert beim Blättern mit; Übersicht und „Seite
     nicht gefunden“ haben keine."""
     for rolle in ("wikiverwaltung", "pruefer"):
-        s = u.seite(rolle, 1280, 900, False)
+        s = u.seite(rolle, 1280, 900, False, angebot=False)
         try:
             s.oeffnen(f"/stroemipedia/{p['inhalt']['slug']}", warten=0.3)
             angebot_weg(s)
@@ -291,7 +291,7 @@ def gruppen_ok(m, wo):
 def f7_menue(u, p):
     """„Mehr“ am Artikel: Gruppen verfolgen · ausgeben · Seite · Papierkorb; je Konto fällt weg, was es nicht darf."""
     slug = p["inhalt"]["slug"]
-    s = u.seite("wikiverwaltung", 1280, 900, False)
+    s = u.seite("wikiverwaltung", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{slug}", warten=0.3)
         angebot_weg(s)
@@ -322,7 +322,7 @@ def f7_menue(u, p):
     finally:
         s.schliessen()
     # Mitglied: liest und kommentiert – keine Gruppe „Seite“, kein Papierkorb, also auch kein Strich am Ende.
-    s = u.seite("mitglied", 1280, 900, False)
+    s = u.seite("mitglied", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{slug}", warten=0.3)
         angebot_weg(s)
@@ -337,7 +337,7 @@ def f7_menue(u, p):
     # Telefon: „Teilen“ weicht ins Menü aus und bildet mit dem, was sonst in der Leiste steht, die erste Gruppe; das Menü
     # bleibt im Bild, jeder Eintrag 44 px hoch. Seit F24 (tests/test_plan_p6_kopf.py) steht die Artikel-Leiste am Telefon
     # nicht mehr: Das Menü hängt an „⋯“ in der Suchzeile und beginnt mit „Bearbeiten“ und „Kommentieren“.
-    s = u.seite("wikiverwaltung", 390, 844, True)
+    s = u.seite("wikiverwaltung", 390, 844, True, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{slug}", warten=0.3)
         angebot_weg(s)
@@ -368,7 +368,7 @@ def z3_gelb(u, p):
     """Gelb hinterlegter Text: dunkles Rot auf Gelb, mindestens 4,5 : 1 – Leseansicht, Lesemodus und Editor; ein Link darin
     seit dem 08.12.2026 in Anthrazit wie jeder Link."""
     for rolle in ("wikiverwaltung", "pruefer"):
-        s = u.seite(rolle, 1280, 900, False)
+        s = u.seite(rolle, 1280, 900, False, angebot=False)
         try:
             s.oeffnen(f"/stroemipedia/{p['gelb']['slug']}", warten=0.3)
             angebot_weg(s)
@@ -426,7 +426,7 @@ def c10_ansage(u, p):
     und im Lesemodus; sie nimmt keinen Platz."""
     for rolle in ("wikiverwaltung", "pruefer"):
         for b, h, touch, feld, liste in ((1280, 900, False, "#wiki-search", "#search-results"), (390, 844, True, "#zeilen-suche", "#zeilen-treffer")):
-            s = u.seite(rolle, b, h, touch)
+            s = u.seite(rolle, b, h, touch, angebot=False)
             try:
                 s.oeffnen(f"/stroemipedia/{p['inhalt']['slug']}", warten=0.3)
                 angebot_weg(s)
@@ -471,7 +471,7 @@ LESE = """(() => { const r = (e) => (e && e.getClientRects().length ? { oben: Ma
 def f23_lesemodus_hinweis(u, p):
     """Lesemodus am Telefon (360 × 780): Der Hinweis steht nur auf der Übersicht; am Artikel beginnt der Titel höher und
     ein „i“ hinter dem Stand trägt den Satz. Mit Stufe gibt es weder Zeile noch „i“."""
-    s = u.seite("pruefer", 360, 780, True)
+    s = u.seite("pruefer", 360, 780, True, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{p['inhalt']['slug']}", warten=0.3)
         assert da(s, "document.querySelector('h1.seitentitel') && document.querySelector('#tree a.active')", 15)
@@ -511,7 +511,7 @@ def f23_lesemodus_hinweis(u, p):
         fehlerfrei(s, "F23 Übersicht 360")
     finally:
         s.schliessen()
-    s = u.seite("wikiverwaltung", 360, 780, True)
+    s = u.seite("wikiverwaltung", 360, 780, True, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{p['inhalt']['slug']}", warten=0.3)
         angebot_weg(s)
@@ -524,7 +524,7 @@ def f23_lesemodus_hinweis(u, p):
 def c17_lesemodus_steht(u, p):
     """Ohne public.html: Die alte Adresse /oeffentlich/<seite> führt das Konto ohne Stufe in den Lesemodus; Baum, Suche über
     dem Baum, Inhaltsverzeichnis und die Schublade am Telefon arbeiten, ohne Fehler in der Konsole."""
-    s = u.seite("pruefer", 1280, 900, False)
+    s = u.seite("pruefer", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/oeffentlich/{p['inhalt']['slug']}", warten=0.3)
         assert da(s, f"location.pathname === '/stroemipedia/{p['inhalt']['slug']}' && document.querySelector('#tree a.active')", 15)
@@ -535,7 +535,7 @@ def c17_lesemodus_steht(u, p):
         fehlerfrei(s, "C17 1280")
     finally:
         s.schliessen()
-    s = u.seite("pruefer", 390, 844, True)
+    s = u.seite("pruefer", 390, 844, True, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{p['inhalt']['slug']}", warten=0.3)
         assert da(s, "document.querySelector('#wiki-menu') && document.querySelector('#wiki-menu').offsetWidth && document.querySelector('#tree li')", 15)

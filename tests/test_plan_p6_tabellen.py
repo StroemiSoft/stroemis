@@ -271,7 +271,7 @@ def fokusring(u, ids):
     """C1: An jedem der zehn Bausteine steht mit der Tastatur der Ring der App – 2 px Anthrazit (7,2 : 1 auf Weiß), nie
     Gelb. Sortierkopf, Klappknopf und „Ja/Nein/n. z.“ an der echten Seite; die übrigen an Markup wie aus dem Skript
     (Dialoge und Importe bräuchten sonst je einen eigenen Aufbau)."""
-    s = u.seite("materialwart", 1280, 900, False)
+    s = u.seite("materialwart", 1280, 900, False, angebot=False)
     try:
         s.oeffnen("/materialablage/pruefungen", warten=0.5)
         assert da(s, "document.querySelector('#mat-inhalt thead button.mat-sort')")
@@ -299,7 +299,7 @@ def fokusring(u, ids):
     finally:
         s.schliessen()
     # „Ja / Nein / nicht zutreffend“ in einer begonnenen Prüfung: frei mit Hof innen, gewählt innerhalb des farbigen Rands.
-    s = u.seite("pruefer", 1280, 900, False)
+    s = u.seite("pruefer", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/materialablage/artikel/{ids['artikel'][0]}/pruefung/neu", warten=0.5)
         assert da(s, "[...document.querySelectorAll('#mat-inhalt button')].some((b) => b.textContent.trim() === 'Prüfung beginnen')")
@@ -323,7 +323,7 @@ def fokusring(u, ids):
     finally:
         s.schliessen()
     # Riegenkarten (pruefungen.css) und Strömipedia (app.css): Personenwahl im Lehrgang, Dateiwahl des Imports.
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         s.oeffnen("/riegenkarten", warten=0.5)
         assert da(s, "document.querySelector('main')")
@@ -358,7 +358,7 @@ def sortieren(u, ids):
     """C4: Enter auf dem Sortierkopf – danach steht der Fokus wieder auf dem Kopf derselben Spalte (nicht auf body), ein
     zweites Enter kehrt die Richtung um, und die Statuszeile nennt Spalte und Richtung. Ebenso im Ordner, im Katalog und
     über den Karten (360 px): Auswahl „Sortieren nach“ und Richtungsknopf."""
-    s = u.seite("materialwart", 1280, 900, False)
+    s = u.seite("materialwart", 1280, 900, False, angebot=False)
     try:
         for pfad, feld, titel in (("/materialablage/pruefungen", "inventar", "Inventar-Nr."),
                                   (f"/materialablage/ordner/{ids['regal']}", "inventar", "Inventar-Nr."),
@@ -383,7 +383,7 @@ def sortieren(u, ids):
         assert not s.fehler, s.fehler
     finally:
         s.schliessen()
-    s = u.seite("materialwart", 360, 740, True)
+    s = u.seite("materialwart", 360, 740, True, angebot=False)
     try:
         s.oeffnen("/materialablage/pruefungen", warten=0.5)
         assert da(s, "document.querySelector('#mat-inhalt select[data-sortwahl]')")
@@ -432,7 +432,7 @@ def tabellen(u, ids):
     title. Bei 1920 px die volle Tabelle; in der Übersicht bei 1920 px (neben „Fälligkeiten je Ordner“) wieder die enge;
     als Karte (360 px) der ganze Pfad."""
     eng = ["Inventar-Nr.", "Produkt", "Ablage", "Status"]
-    s = u.seite("pruefer", 1280, 900, False)
+    s = u.seite("pruefer", 1280, 900, False, angebot=False)
     try:
         for pfad in ("/materialablage/pruefungen", "/materialablage/suche?q=PLATZH", "/materialablage"):
             s.oeffnen(pfad, warten=0.5)
@@ -450,7 +450,7 @@ def tabellen(u, ids):
         assert not s.fehler, s.fehler
     finally:
         s.schliessen()
-    s = u.seite("pruefer", 1920, 1080, False)
+    s = u.seite("pruefer", 1920, 1080, False, angebot=False)
     try:
         s.oeffnen("/materialablage/pruefungen", warten=0.5)
         assert da(s, "document.querySelector('#mat-inhalt table.mat-mit-ablage tbody tr[data-id]')")
@@ -472,7 +472,7 @@ def tabellen(u, ids):
         assert not s.fehler, s.fehler
     finally:
         s.schliessen()
-    s = u.seite("pruefer", 360, 740, True)
+    s = u.seite("pruefer", 360, 740, True, angebot=False)
     try:
         s.oeffnen("/materialablage/pruefungen", warten=0.5)
         assert da(s, "document.querySelector('#mat-inhalt table.mat-mit-ablage tbody tr[data-id]')")
@@ -499,7 +499,7 @@ def zahlmarken(u, ids):
     """B6: Liegt der Zeiger auf einer Zeile von „Fälligkeiten je Ordner“, behält die Zahl in der Marke ihre Schrift mit
     mindestens 4,5 : 1 (vorher Dunkelrot auf der farbigen Fläche, 1,0–1,5 : 1; seit Phase 1 vom 08.12.2026 sind die Marken
     „neu“/„gesperrt“ hell mit dunkler Schrift – darum kein festes Weiß mehr); auf der Marke selbst ist sie unterstrichen."""
-    s = u.seite("materialwart", 1280, 900, False)
+    s = u.seite("materialwart", 1280, 900, False, angebot=False)
     try:
         s.oeffnen("/materialablage", warten=0.5)
         assert da(s, "document.querySelector('#mat-ue a.mat-zahl')")
@@ -540,7 +540,7 @@ ROLLRAHMEN = """(() => { const k = document.querySelector('#mat-inhalt .mat-ld-t
 
 def kleinigkeiten_rechner(u, ids):
     """C12, B12, F17, F29, B13 (Name), B16 und C15 (Textabstände) bei 1280 px."""
-    s = u.seite("matverwaltung", 1280, 900, False)
+    s = u.seite("matverwaltung", 1280, 900, False, angebot=False)
     try:
         # C12: Prüfungen (Zu prüfen, offene Prüfungen), Ordner, Prüfformular, Prüfdurchgang – nirgends eine leere Kopfzelle.
         for pfad, da_ist in (("/materialablage/pruefungen", "#mat-inhalt table.mat-artikel thead th"),
@@ -594,7 +594,7 @@ def kleinigkeiten_rechner(u, ids):
     finally:
         s.schliessen()
     # B16: der Satz „Formular: …“ vor einer Prüfung – vorher eine Zeile über die ganze Spalte (720 px).
-    s = u.seite("pruefer", 1280, 900, False)
+    s = u.seite("pruefer", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/materialablage/artikel/{ids['artikel'][1]}/pruefung/neu", warten=0.5)
         assert da(s, "document.querySelector('#mat-inhalt .mat-formular > p:not([class])')")
@@ -611,7 +611,7 @@ def kleinigkeiten_rechner(u, ids):
 
 def kleinigkeiten_schmal(u, ids, kacheln):
     """F17 und B13 (Auswahl) am Telefon, B16 und C15 am Tablet hochkant."""
-    s = u.seite("matverwaltung", 360, 740, True)
+    s = u.seite("matverwaltung", 360, 740, True, angebot=False)
     try:
         s.oeffnen("/materialablage", warten=0.5)
         assert da(s, "document.querySelector('#mat-inhalt .mat-statuszeilen > li')")
@@ -635,7 +635,7 @@ def kleinigkeiten_schmal(u, ids, kacheln):
         assert not s.fehler, s.fehler
     finally:
         s.schliessen()
-    s = u.seite("matverwaltung", 768, 1024, True)
+    s = u.seite("matverwaltung", 768, 1024, True, angebot=False)
     try:
         # B16: „Geprüft wird nach …“ am Produkt.
         s.oeffnen(f"/materialablage/katalog/produkt/{ids['gurt']}", warten=0.5)
@@ -661,7 +661,7 @@ def kleinigkeiten_schmal(u, ids, kacheln):
     finally:
         s.schliessen()
     # Passt die Tabelle (1280 px), gibt es weder Schatten noch einen zusätzlichen Tab-Stopp.
-    s = u.seite("matverwaltung", 1280, 900, False)
+    s = u.seite("matverwaltung", 1280, 900, False, angebot=False)
     try:
         s.oeffnen("/materialablage/lebensdauer", warten=0.5)
         assert da(s, "document.querySelector('#mat-inhalt .tabelle-rand > .mat-ld-tabelle')")

@@ -231,7 +231,7 @@ def aufbauen(u):
 def kopf_rechner(u, p):
     """F18, F19, F20 am Rechner (1280, Maus): Wörter in den Kopfknöpfen, eine Zeile, Pfad mindestens mit der ersten
     Ebene; kein „＋“; „Symbol ändern“ im Menü; Umschalter ohne Rot, „Neue Seite“ rot – auch im Editor."""
-    s = u.seite("wikiverwaltung", 1280, 900, False)
+    s = u.seite("wikiverwaltung", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{p['kind']['slug']}", warten=0.5)
         angebot_weg(s)
@@ -275,7 +275,7 @@ def kopf_telefon(u, p):
     """F18 am Telefon: Zeichen statt Wörter, 44 px, eine Zeile; F20 auch hier ohne Rot. Seit Plan Phase 6 (F24) steht
     über einem Artikel am Telefon keine Artikel-Leiste mehr – „⋯“ steht in der Suchzeile (tests/test_plan_p6_kopf.py);
     die Kopfzeile mit Zeichen hat dort noch der Editor."""
-    s = u.seite("wikiverwaltung", 360, 780, True)
+    s = u.seite("wikiverwaltung", 360, 780, True, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{p['kind']['slug']}", warten=0.5)
         angebot_weg(s)
@@ -313,7 +313,7 @@ LEUCHTKASTEN = """(() => { const b = document.querySelector('.md-lightbox'); if 
 def leuchtkasten(u, p):
     """F17 am Telefon (Touch): Doppeltipp zoomt und zurück, zwei Finger zoomen, vergrößert verschiebt ein Finger; ein
     Tipp daneben schließt. Am Rechner: Doppelklick, „+“, „0“, Esc."""
-    s = u.seite("wikiverwaltung", 390, 844, True)
+    s = u.seite("wikiverwaltung", 390, 844, True, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{p['bild']['slug']}", warten=0.5)
         angebot_weg(s)
@@ -360,7 +360,7 @@ def leuchtkasten(u, p):
         fehlerfrei(s, "Leuchtkasten 390")
     finally:
         s.schliessen()
-    s = u.seite("wikiverwaltung", 1280, 900, False)
+    s = u.seite("wikiverwaltung", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{p['bild']['slug']}", warten=0.5)
         angebot_weg(s)
@@ -390,8 +390,8 @@ def zweites_geraet(u, p):
     """F59: Dieselbe Person (Wiki-Verwaltung) hat die Seite am Rechner im Editor offen und schreibt; am Telefon sagt
     „Bearbeiten“ nicht ihren Namen, sondern fragt, ob es hier weitergehen soll. Danach ist der Rechner im Lesen (mit
     gespeichertem Text) und das Telefon im Editor – mit diesem Text."""
-    a = u.seite("wikiverwaltung", 1280, 900, False)
-    b = u.seite("wikiverwaltung", 390, 844, True)
+    a = u.seite("wikiverwaltung", 1280, 900, False, angebot=False)
+    b = u.seite("wikiverwaltung", 390, 844, True, angebot=False)
     try:
         a.oeffnen(f"/stroemipedia/{p['kind']['slug']}", warten=0.5)
         angebot_weg(a)
@@ -440,7 +440,7 @@ def zweites_geraet(u, p):
 
 def lesemodus(u, p):
     """F39/F52 am Telefon; zwischen 1024 und 1180 px „Inhalt“ in der Pfadzeile (Schublade von rechts)."""
-    s = u.seite("pruefer", 390, 844, True)
+    s = u.seite("pruefer", 390, 844, True, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{p['kind']['slug']}", warten=0.5)
         angebot_weg(s)
@@ -454,7 +454,7 @@ def lesemodus(u, p):
     finally:
         s.schliessen()
     for breite, touch in ((1100, False), (1024, True)):
-        s = u.seite("pruefer", breite, 800, touch)
+        s = u.seite("pruefer", breite, 800, touch, angebot=False)
         try:
             s.oeffnen(f"/stroemipedia/{p['kind']['slug']}", warten=0.5)
             angebot_weg(s)
@@ -474,7 +474,7 @@ def lesemodus(u, p):
         finally:
             s.schliessen()
     # Ab 1181 px steht die Gliederung in der Spur – kein Knopf.
-    s = u.seite("pruefer", 1280, 800, False)
+    s = u.seite("pruefer", 1280, 800, False, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{p['kind']['slug']}", warten=0.5)
         angebot_weg(s)
@@ -488,7 +488,7 @@ def lesemodus(u, p):
 def uebersicht_und_start(u, p):
     """F50/F51 auf der Übersicht; Startseite: kurzer Platzhalter am schmalen Feld, keine Kachel der Strömipedia, das Modul
     unter „Zu erledigen“ nur bei mehreren Modulen."""
-    s = u.seite("wikiverwaltung", 1280, 900, False)
+    s = u.seite("wikiverwaltung", 1280, 900, False, angebot=False)
     try:
         for titel in ("Platzhalter Zwei", "Platzhalter Drei", "Platzhalter Vier"):
             assert u.adm.post("/api/wiki/pages", json={"title": titel, "content": f"# {titel}"}).status_code == 201
@@ -521,7 +521,7 @@ def uebersicht_und_start(u, p):
             assert u.adm.put(f"/api/admin/users/{u.ids['leitung']}", json={"rechte": {"verwaltung": 3}}).status_code == 200
             u.sql("INSERT INTO users (email, password_hash, name, active, status, created_at) VALUES "
                   "('anfrage@example.org', 'x', 'Anfrage Platzhalter', 0, 'pending', '2026-11-01T10:00:00+00:00')")
-        s = u.seite("leitung", breite, 844, touch)
+        s = u.seite("leitung", breite, 844, touch, angebot=False)
         try:
             s.oeffnen("/", warten=0.5)
             angebot_weg(s)

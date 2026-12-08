@@ -71,7 +71,7 @@ def test_browser(u, lid):
     if uebersprungen():
         print("übersprungen – kein Chromium")
         return
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
 
     def taste(name):
         code, nr = PFEILE[name]

@@ -235,7 +235,7 @@ def zeilen_seiten(lid, kid, aid):
 def zeilenlaenge(u, liste, breite, hoehe, touch):
     bericht = []
     for rolle, pfad, titel, warten, sels in liste:
-        s = u.seite(rolle, breite, hoehe, touch)
+        s = u.seite(rolle, breite, hoehe, touch, angebot=False)
         try:
             s.oeffnen(pfad, warten=1.0)
             s.ruhe(1.0)
@@ -277,7 +277,7 @@ MENUE = r"""(() => [...document.querySelectorAll('.leistung-karte')].map((k) => 
 def loeschen(u, lid, breite, hoehe, touch):
     """„Löschen“ steht im „Mehr“ jeder Leistungskarte; Abbrechen in der Rückfrage lässt die Leistung stehen, „Löschen“
     löscht sie. Am Finger sind „Mehr“ und der Eintrag mindestens 44 px hoch, mit der Maus mindestens 24 px."""
-    s = u.seite("redakteur", breite, hoehe, touch)
+    s = u.seite("redakteur", breite, hoehe, touch, angebot=False)
     try:
         s.oeffnen(f"/riegenkarten/{lid}#leistungen", warten=1.0)
         s.ruhe(1.0)
@@ -331,7 +331,7 @@ ENGLISCH = re.compile(r"\b(Zoom in|Zoom out|Layers|Close popup|Marker|A JavaScri
 
 
 def karte_und_album(u, aid, breite, hoehe, touch):
-    s = u.seite("redakteur", breite, hoehe, touch)
+    s = u.seite("redakteur", breite, hoehe, touch, angebot=False)
     try:
         # Erst die Karte ohne offenes Album (am Telefon deckt das Album sie zu): Tippflächen der Kartenknöpfe.
         s.oeffnen("/ankerplaetze", warten=1.0)

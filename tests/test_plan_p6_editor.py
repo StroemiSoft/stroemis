@@ -727,7 +727,7 @@ def test_browser():
     with Umgebung() as u:
         r = u._anmelden(mail("redakteur"), PASSWORT)
         p = {"text": seite(r, "Platzhalter Text", TEXT), "zwei": seite(r, "Platzhalter Zwei", "# Platzhalter Zwei\n\nPlatzhalter Absatz.\n")}
-        s = u.seite("redakteur", 1280, 900, False)
+        s = u.seite("redakteur", 1280, 900, False, angebot=False)
         try:
             b1_tastatur(s, p)
             print("B1 und B15 Tastatur bestanden.")
@@ -739,7 +739,7 @@ def test_browser():
             print("B11 Maus bestanden.")
         finally:
             s.schliessen()
-        s = u.seite("redakteur", 390, 800, True)
+        s = u.seite("redakteur", 390, 800, True, angebot=False)
         try:
             b11_rundknopf(s, p, True)
             print("B11 Finger bestanden.")
@@ -751,7 +751,7 @@ def test_browser():
                                                      ("Platzhalter c.png", (240, 220, 0)), ("Platzhalter d.png", (60, 160, 60)))]
         p["bilder"] = bilder_seite(r, "Platzhalter Bilder", p["urls"])
         p["bild_b"] = seite(r, "Platzhalter Bild B", f"# Platzhalter Bild B\n\n![]({p['urls'][0]})\n")
-        s = u.seite("redakteur", 1280, 900, False)
+        s = u.seite("redakteur", 1280, 900, False, angebot=False)
         try:
             z1_liste_maus(s, u, p, r, v)
             print("Zusatz 1 Liste 1280 bestanden.")
@@ -764,7 +764,7 @@ def test_browser():
         p["davor"] = seite(v, "Platzhalter Block davor", f"![Platzhalter: Bild über dem Titel]({p['urls'][3]})\n\n# Platzhalter Block davor\n\n"
                                                          "Platzhalter Absatz.\n\n## Platzhalter Abschnitt\n\nPlatzhalter Text.\n", p["sammlung"]["id"])
         assert v.put(f"/api/wiki/pages/{p['sammlung']['id']}/share", json={"is_public": True, "public_children": True}).status_code == 200
-        s = u.seite("wikiverwaltung", 1280, 900, False)
+        s = u.seite("wikiverwaltung", 1280, 900, False, angebot=False)
         try:
             z2_lesen(s, p)
             z2_verzeichnis(s, p)
@@ -773,7 +773,7 @@ def test_browser():
             print("Zusatz 2 Editor bestanden.")
         finally:
             s.schliessen()
-        s = u.seite("pruefer", 1280, 900, False)
+        s = u.seite("pruefer", 1280, 900, False, angebot=False)
         try:
             z2_lesen(s, p, lesemodus=True)
             assert s.js("!!document.querySelector('.wiki-shell.lesemodus')"), "Lesemodus"
@@ -781,7 +781,7 @@ def test_browser():
         finally:
             s.schliessen()
         p["bild_c"] = seite(v, "Platzhalter Bild C", f"# Platzhalter Bild C\n\n![]({p['urls'][2]})\n\n![]({p['urls'][3]})\n")
-        s = u.seite("wikiverwaltung", 360, 780, True)
+        s = u.seite("wikiverwaltung", 360, 780, True, angebot=False)
         try:
             z1_liste_finger(s, p, v)
             print("Zusatz 1 Liste 360 bestanden.")

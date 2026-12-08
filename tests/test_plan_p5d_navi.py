@@ -169,7 +169,7 @@ TOAST = """(async () => { S.toast('Platzhalter-Meldung'); await new Promise((r) 
 
 def karte(u):
     # F7 am Rechner: vier Filter, Zahlen, Liste
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         s.oeffnen("/ankerplaetze", warten=0.5)
         angebot_weg(s)
@@ -199,7 +199,7 @@ def karte(u):
     finally:
         s.schliessen()
     # F44 und F57 am Telefon
-    s = u.seite("redakteur", 390, 844, True)
+    s = u.seite("redakteur", 390, 844, True, angebot=False)
     try:
         s.oeffnen("/ankerplaetze", warten=0.5)
         angebot_weg(s)
@@ -391,7 +391,7 @@ MATRIX = """(() => { const m = document.querySelector('.bew-matrix');
 def riegen(u):
     lid, tids, lls = lehrgang(u)
     for breite, touch, np, vor in ((1280, False, "Nachprüfung", "1 Voraussetzung offen"), (768, True, "NP", "1 Vorauss. offen")):
-        s = u.seite("redakteur", breite, 1000, touch)
+        s = u.seite("redakteur", breite, 1000, touch, angebot=False)
         try:
             s.oeffnen(f"/riegenkarten/{lid}#bewertung", warten=0.5)
             angebot_weg(s)
@@ -432,7 +432,7 @@ def riegen(u):
         assert c.post(f"/api/pruefungen/teilnehmer/{tids[2]}/leistungen/{lls[4]}/versuche",
                       json={"ergebnis": erg, "kommentar": "Platzhalter", "nachpruefung": k > 0}).status_code == 201
     for breite in (390, 360):
-        s = u.seite("redakteur", breite, 800, True)
+        s = u.seite("redakteur", breite, 800, True, angebot=False)
         try:
             s.oeffnen(f"/riegenkarten/{lid}#bewertung", warten=0.5)
             angebot_weg(s)
@@ -449,7 +449,7 @@ def riegen(u):
         finally:
             s.schliessen()
     # Teilnehmende: Plakette bei den Plaketten unter dem Namen, nicht im Namen
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/riegenkarten/{lid}#teilnehmende", warten=0.5)
         angebot_weg(s)

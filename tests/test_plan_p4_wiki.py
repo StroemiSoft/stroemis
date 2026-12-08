@@ -438,7 +438,7 @@ def listen_f17(u, p):
     for k in ("ha", "hb"):
         assert c.put(f"/api/wiki/pages/{p[k]['id']}/favorite", json={"favorite": True}).status_code == 200
         assert c.get(f"/api/wiki/pages/{p[k]['slug']}").status_code == 200
-    s = u.seite("mitglied", 1280, 900, False)
+    s = u.seite("mitglied", 1280, 900, False, angebot=False)
     try:
         oeffnen(s, f"/stroemipedia/{p['ziel']['slug']}", "document.querySelector('#pg-backlinks a')")
         verweise = s.js("[...document.querySelectorAll('#pg-backlinks a')].map((a) => a.textContent.trim())")
@@ -455,7 +455,7 @@ def listen_f17(u, p):
         fehlerfrei(s, "F17 Listen")
     finally:
         s.schliessen()
-    s = u.seite("wikiverwaltung", 1280, 900, False)
+    s = u.seite("wikiverwaltung", 1280, 900, False, angebot=False)
     try:
         oeffnen(s, f"/stroemipedia/{p['hg']['slug']}")
         assert da(s, f"document.title === {json.dumps(f'Halten ({GEHEIM}) – Strömipedia – strömis.de')}"), s.js("document.title")
@@ -477,7 +477,7 @@ def krumen_f22(u, p):
     Wort und nehmen dem Pfad Platz: Am Tablet quer (1024 px, Touch) weicht der Mittelteil „…“ (vorher kürzte er sich nur),
     mit der Maus bei 1280 px (Baum und Spur daneben) bleibt nur die erste Ebene (.nur-erste)."""
     for breite in (1024, 1280):
-        s = u.seite("wikiverwaltung", breite, 900, breite == 1024)
+        s = u.seite("wikiverwaltung", breite, 900, breite == 1024, angebot=False)
         try:
             oeffnen(s, f"/stroemipedia/{p['lang']['slug']}")
             s.b.warten(0.3)
@@ -503,7 +503,7 @@ def test_browser():
         return
     with Umgebung() as u:
         p = aufbauen(u)
-        s = u.seite("mitglied", 360, 780, True)
+        s = u.seite("mitglied", 360, 780, True, angebot=False)
         try:
             hoehen = suchzeile_f14(s, p)
             print(f"F14 bestanden (klebende Leisten {hoehen[0]} → {hoehen[1]} px).")
@@ -515,14 +515,14 @@ def test_browser():
         finally:
             s.schliessen()
         listen_f17(u, p)
-        s = u.seite("mitglied", 1280, 900, False)
+        s = u.seite("mitglied", 1280, 900, False, angebot=False)
         try:
             titel_f17(s, p)
         finally:
             s.schliessen()
         print("F17 bestanden.")
         # Lesemodus (Konto ohne Stufe in der Strömipedia): nur freigegebene Seiten zählen.
-        s = u.seite("pruefer", 390, 844, True)
+        s = u.seite("pruefer", 390, 844, True, angebot=False)
         try:
             oeffnen(s, f"/stroemipedia/{p['lang']['slug']}")
             assert s.js("document.querySelector('.wiki-shell').dataset.modus") == "lesemodus"

@@ -113,7 +113,7 @@ def grundbestand(u):
 
 def uebersicht(u, breite, hoehe, touch):
     wo = f"{breite}×{hoehe}{' Touch' if touch else ''}"
-    s = u.seite("materialwart", breite, hoehe, touch)
+    s = u.seite("materialwart", breite, hoehe, touch, angebot=False)
     try:
         s.oeffnen("/materialablage", warten=0.3)
         assert da(s, "document.querySelector('.mat-statuskacheln')"), wo
@@ -151,7 +151,7 @@ def pruefungen_eng(u, breite, hoehe, touch, schmal):
     """Prüfungen: je sichtbarem Spaltenkopf höchstens ein Sortierknopf; in der engen Tabelle „Sortieren nach“ sichtbar
     (ohne „alle auswählen“) und wirksam, in der vollen nicht."""
     wo = f"{breite}×{hoehe}{' Touch' if touch else ''}"
-    s = u.seite("materialwart", breite, hoehe, touch)
+    s = u.seite("materialwart", breite, hoehe, touch, angebot=False)
     try:
         s.oeffnen("/materialablage/pruefungen", warten=0.3)
         assert da(s, "document.querySelector('#pr-liste table.mat-artikel')"), wo
@@ -189,7 +189,7 @@ def pruefungen_eng(u, breite, hoehe, touch, schmal):
 
 def leerzustand(u, rolle, knopf, breite=1280, hoehe=900, touch=False):
     wo = f"{rolle} {breite}×{hoehe}{' Touch' if touch else ''}"
-    s = u.seite(rolle, breite, hoehe, touch)
+    s = u.seite(rolle, breite, hoehe, touch, angebot=False)
     try:
         s.oeffnen("/materialablage/pruefungen", warten=0.3)
         assert da(s, "document.querySelector('#pr-runden .leerzustand')"), wo
@@ -218,7 +218,7 @@ def leerzustand(u, rolle, knopf, breite=1280, hoehe=900, touch=False):
 
 def leiste(u, breite, hoehe, touch, soll):
     wo = f"{breite}×{hoehe}{' Touch' if touch else ''}"
-    s = u.seite("materialwart", breite, hoehe, touch)
+    s = u.seite("materialwart", breite, hoehe, touch, angebot=False)
     try:
         s.oeffnen("/materialablage", warten=0.3)
         assert da(s, "document.querySelector('#mat-side .mat-tree a')"), wo
@@ -266,7 +266,7 @@ def alben(u):
 
 def chips(u, breite, hoehe, touch):
     wo = f"{breite}×{hoehe}{' Touch' if touch else ''}"
-    s = u.seite("redakteur", breite, hoehe, touch)
+    s = u.seite("redakteur", breite, hoehe, touch, angebot=False)
     lesen = """[...document.querySelectorAll('.map-tools .chip')].map((c) => [c.textContent.replace(/\\s+/g, ' ').trim(),
       c.querySelector('.chip-zahl') && c.querySelector('.chip-zahl').innerText, c.getAttribute('aria-pressed'),
       Math.round(c.getBoundingClientRect().height)])"""
@@ -325,7 +325,7 @@ def test_browser():
         # Mit laufendem Durchgang steht er auf der Übersicht zwischen Kacheln und „Als Nächstes zu prüfen“.
         r = u.adm.post(f"{API}/durchgaenge", json={"folder_id": gid, "titel": "Platzhalter-Durchgang"})
         assert r.status_code == 201, r.get_json()
-        s = u.seite("materialwart", 1280, 900, False)
+        s = u.seite("materialwart", 1280, 900, False, angebot=False)
         try:
             s.oeffnen("/materialablage", warten=0.3)
             assert da(s, "document.querySelector('#mat-runden .mat-runden')")

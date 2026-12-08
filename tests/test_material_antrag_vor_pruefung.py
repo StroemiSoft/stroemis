@@ -94,7 +94,7 @@ def test_browser():
         freigeben(u.adm, gid, u.ids["pruefer"], "lesen")
         freigeben(u.adm, gid, u.ids["pruefer"], "pruefen")
         iid = neuer_artikel(u.adm, ids["hms"], gid, serial_no="PH-VOR")["id"]
-        s = u.seite("pruefer", 1280, 900)
+        s = u.seite("pruefer", 1280, 900, angebot=False)
         try:
             s.oeffnen(f"/materialablage/artikel/{iid}", warten=1.0)
             s.js("[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Nicht jetzt')?.click()")

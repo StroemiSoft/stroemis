@@ -297,7 +297,7 @@ def bilder_browser(u):
     assert r.status_code == 201, r.get_json()
     slug = r.json["page"]["slug"]
     for breite, hoehe, touch in ((1280, 900, False), (360, 800, True)):
-        s = u.seite("wikiverwaltung", breite, hoehe, touch)
+        s = u.seite("wikiverwaltung", breite, hoehe, touch, angebot=False)
         try:
             s.oeffnen(f"/stroemipedia/{slug}", warten=1.0)
             assert s.warte("document.querySelectorAll('.wiki-content img').length === 5", 15), "Bilder fehlen"
@@ -340,7 +340,7 @@ def bilder_browser(u):
 
 def karte_browser(u):
     """Kacheln der Karte und die Liste der Alben: kein <img> ohne width und height."""
-    s = u.seite("redakteur", 1280, 900)
+    s = u.seite("redakteur", 1280, 900, angebot=False)
     try:
         s.oeffnen("/ankerplaetze", warten=1.0)
         assert s.warte("document.querySelectorAll('#map img.leaflet-tile').length > 0", 15), "keine Kacheln"
@@ -512,7 +512,7 @@ REGELN = """(async () => {
 
 def statisch_browser(u):
     """Chromium: Die eigenen CSS-Dateien kommen gepackt und ohne Kommentare – und ergeben dieselben Regeln wie die Quelle."""
-    s = u.seite("matverwaltung", 1280, 900)
+    s = u.seite("matverwaltung", 1280, 900, angebot=False)
     try:
         s.oeffnen("/materialablage", warten=1.0)
         assert s.warte("document.readyState === 'complete'", 15)
@@ -589,7 +589,7 @@ def diashow_browser(u):
     fotos = [p["id"] for p in r.json["photos"]]
 
     def anmeldeseite(ruhig=False):
-        s = u.seite("mitglied", 1280, 900)
+        s = u.seite("mitglied", 1280, 900, angebot=False)
         s.b.rufen("Network.clearBrowserCookies")                      # die Anmeldeseite sieht nur, wer nicht angemeldet ist
         s.b.rufen("Page.addScriptToEvaluateOnNewDocument", source=UHR)
         if ruhig:

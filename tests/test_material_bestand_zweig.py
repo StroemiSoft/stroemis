@@ -374,7 +374,7 @@ def _vorbereiten(s, pfad):
 
 def _ablauf(u, d, breite, hoehe, touch, bilder):
     from test_material_formular_editor import flaeche, klick, tippflaechen
-    s = u.seite("materialwart", breite, hoehe, touch)
+    s = u.seite("materialwart", breite, hoehe, touch, angebot=False)
     name = f"{breite}{'-touch' if touch else ''}"
     try:
         _vorbereiten(s, f"/materialablage/ordner/{d['gid']}")
@@ -471,7 +471,7 @@ def test_browser():
                 assert r.status_code == 200, r.get_json()
             print(f"Ordnerseite mit Zweig {breite}×{hoehe}{' Touch' if touch else ''}: bestanden ({time.time() - los:.1f} s)")
         # Leerzustand: ein leerer Ordner.
-        s = u.seite("materialwart", 360, 740, True)
+        s = u.seite("materialwart", 360, 740, True, angebot=False)
         try:
             _vorbereiten(s, f"/materialablage/ordner/{d['leer']}")
             assert s.js("document.querySelector('.leerzustand').textContent.trim()") == "Hier liegen keine Artikel."

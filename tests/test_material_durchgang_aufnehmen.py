@@ -193,10 +193,11 @@ def _ablauf(u, ids, gid):
     rid = r.json["durchgang"]["id"]
     zwei = neuer_artikel(u.adm, ids["gurt"], gid, serial_no="PH-2", manufactured_on="2025-01")
     drei = neuer_artikel(u.adm, ids["gurt"], gid, serial_no="PH-3", manufactured_on="2025-01")
-    s = u.seite("pruefer", 1280, 900)
+    # Ohne Übungsangebot: Es erscheint verzögert, und sein „Nicht jetzt“ überschrieb einmal die Meldung „2 Artikel …
+    # aufgenommen“ im selben Meldungsfeld (Wackler vom 08.12.2026; vorher klickte der Test „Nicht jetzt“ einmal beim Laden).
+    s = u.seite("pruefer", 1280, 900, angebot=False)
     try:
         s.oeffnen(f"/materialablage/durchgang/{rid}", warten=1.0)
-        s.js("[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Nicht jetzt')?.click()")
         assert s.warte("!!document.querySelector('.mat-dg-aufnehmen')", sek=15), "Hinweis „Artikel aufnehmen“ fehlt"
         assert s.js("document.querySelector('.mat-dg-aufnehmen span').textContent").startswith("2 Artikel liegen im Ordner")
         # Dialog: beide Artikel, ohne Wahl gesperrt; „alle auswählen“ → „2 aufnehmen“.

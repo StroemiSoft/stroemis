@@ -605,7 +605,7 @@ def test_browser():
         pr = entwurf(p, g)
         messwert(p, pr)
         for breite in (1280, 360):
-            s = u.seite("pruefer", breite, 900, touch=breite < 400)
+            s = u.seite("pruefer", breite, 900, touch=breite < 400, angebot=False)
             try:
                 s.oeffnen(f"/materialablage/artikel/{g}", warten=1.0)
                 s.js("[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Nicht jetzt')?.click()")
