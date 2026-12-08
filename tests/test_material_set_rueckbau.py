@@ -31,12 +31,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JETZT = "2026-10-01T08:00:00+00:00"
 
 
-def roh(app):
-    """Eine rohe Verbindung zur Datenbank der App mit ihren Pragmas (Fremdschlüssel, rekursive Trigger)."""
-    conn = sqlite3.connect(app.config["DB_PATH"])
-    conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute("PRAGMA recursive_triggers = ON")
-    return conn
+from mat_welt import roh  # noqa: E402,F401  (seit Dezember 2026 dort; hier weitergereicht)
 
 
 def abgewiesen(conn, befehl, args=(), text=None):

@@ -1,14 +1,14 @@
 """Gerätetest vom 01.11.2026, Teil 4 „Materialablage“ (Auftrag planung/geraetetest/auftrag_geraetetest.md):
 python tests/test_material_geraetetest4.py  oder  pytest tests/test_material_geraetetest4.py
 
-  W3/M3 Prüfdurchgang: Suche (Nummer/Name) und „QR-Code scannen“ über der Liste, Vorgabe „offen“, eine Zählweise.
-  FT4   Ausnehmen und Einbeziehen melden sich mit einem Toast.
   M1    Abschlussleiste der Prüfung beim Scrollen eingeklappt, am Ende des Formulars voll.
   FT10  Tipp auf das ausgegraute „Festschreiben“: Satz hervorgehoben und Sprung zum fehlenden Schritt.
   FT9   Filter der Prüfungen mit aria-pressed, Links der Übersicht springen zur Liste.
   B13   Bestandsbaum am Telefon: nur „überfällig“, keine Marken unter dem Namen.
   T2    Ein Platzhalter der Nummernsuche in Zeile und Navigation.
-Das Verhalten im Browser (Messungen, Fotos) steht in planung/geraetetest/bericht_teil4.md. Die Prüfungen hier lesen nur
+W3/M3 (Prüfdurchgang: Suche, „QR-Code scannen“, Vorgabe „offen“, eine Zählweise) und FT4 (Ausnehmen und Einbeziehen
+mit Toast) prüft seit Dezember 2026 test_mat_durchgang_browser.py als Ablauf im Browser. Das Verhalten im Browser
+(Messungen, Fotos) steht in planung/geraetetest/bericht_teil4.md. Die Prüfungen hier lesen nur
 Skript, Stil und Vorlage – Inhalte gibt es keine."""
 import os
 import re
@@ -27,62 +27,6 @@ def lies(pfad):
 def abschnitt(text, anfang, ende):
     i = text.index(anfang)
     return text[i:text.index(ende, i)]
-
-
-def test_w3_durchgang_suche_und_vorgabe():
-    js = lies(MAT)
-    dg = abschnitt(js, "  async function durchgangAnsicht() {", "  /* --- Produktmeldungen")
-    # Vorgabe „offen“ beim ersten Laden, solange es Offenes gibt; danach bleibt die Wahl.
-    assert "let filter = null;" in dg
-    assert 'if (filter === null) filter = d.offen && d.zaehlung.offen ? "offen" : "";' in dg
-    # Suchfeld und Trefferzeile stehen fest, nur die Liste wird neu gezeichnet (Fokus bleibt im Feld).
-    assert '<input type="search" id="dg-suche"' in dg and 'aria-describedby="dg-treffer"' in dg
-    assert '<p class="small mat-dg-treffer" id="dg-treffer" aria-live="polite"></p>' in dg
-    assert 'feld.addEventListener("input", () => { suche = feld.value; listeZeichnen(); });' in dg
-    assert "function listeZeichnen()" in dg and '<div id="dg-liste"></div>' in dg
-    # Jedes Wort muss vorkommen; Nummern ohne Bindestriche und Leerzeichen.
-    assert "woerter.every((w) => text.includes(w) || dicht(text).includes(dicht(w)))" in dg
-    for feld in ("a.inventory_no", "a.serial_no", "a.article_no", "a.manufacturer", "a.model", "a.description"):
-        assert feld in abschnitt(dg, "function trifft(a, woerter)", "return woerter.every")
-    # QR-Code: Foto mit capture, nur mit BarcodeDetector und Finger; Etikett über die eigene Adresse /m/<token>.
-    assert 'const SCAN = "BarcodeDetector" in window && window.matchMedia("(pointer: coarse)").matches;' in dg
-    assert '<input type="file" accept="image/*" capture="environment" id="dg-qr" class="mat-datei">' in dg
-    assert "await new window.BarcodeDetector().detect(await createImageBitmap(datei))" in dg
-    assert 'await fetch(`/m/${token}`, { method: "HEAD", credentials: "same-origin" })' in dg
-    assert r"/^\/materialablage\/artikel\/(\d+)$/" in dg
-    # Kein Kamerabild in der Seite – die Kamerafreigabe der App bleibt aus.
-    assert "getUserMedia" not in js
-    assert 'camera=()' in lies("app/__init__.py")
-    # Filter als Umschalter mit aria-pressed und Zahl auch an „alle“.
-    assert 'class="c-tabs mat-filter mat-dg-filter" role="group" aria-label="Stand"' in dg
-    assert 'aria-pressed="${f === filter}">${esc(t)} (${z[f || "gesamt"]})</button>' in dg
-    assert 'b.setAttribute("aria-pressed", String(an))' in dg
-    print("W3 Durchgang bestanden.")
-
-
-def test_m3_eine_zaehlweise():
-    js = lies(MAT)
-    f = abschnitt(js, "  function fortschritt(z, kopf) {", "  /* Artikelliste als Tabelle")
-    assert "`${z.erledigt} erledigt + ${z.ausgenommen} ausgenommen = ${fertig} von ${z.gesamt} fertig`" in f   # Tooltip in Listen
-    assert 'const restSatz = (z, und) => [z.offen ? `${z.offen} offen` : "", z.in_pruefung ? `${z.in_pruefung} in Prüfung` : ""]' in f
-    # Listen „n von m fertig · k in Prüfung“; im Kopf des Durchgangs seit Plan Phase 5c (F3) nur „n von m fertig“ am
-    # Balken – die Rechnung entfällt, die übrigen Zahlen stehen an den Filtern. Der Grund am ausgegrauten „Durchgang
-    # abschließen“ mit denselben Wörtern.
-    assert '<span class="mat-dg-fortschritt">${fortschritt(z, true)}</span>' in js and "${fortschritt(r.zaehlung)}" in js
-    assert 'const rest = restSatz(z, " und ");' in js and "`Noch ${rest}.`" in js
-    assert "${fertig}/${z.gesamt}" not in js and "offen oder in Prüfung." not in js
-    print("M3 eine Zählweise bestanden.")
-
-
-def test_ft4_ausnehmen_einbeziehen_melden_sich():
-    js = lies(MAT)
-    assert "dlg.close(); toast(`${b.dataset.nr} ausgenommen`); await neu();" in js
-    assert "toast(`${b.dataset.nr} wieder einbezogen`); await neu();" in js
-    assert 'data-act="einbeziehen" data-id="${a.id}" data-nr="${esc(a.inventory_no)}">Einbeziehen</button>' in js
-    # Der Toast meldet Erfolg als role="status" (common.js; seit Teil 1 setzt toast() die Rolle nur bei einem Wechsel).
-    common = lies("app/static/js/common.js")
-    assert 'const rolle = isError ? "alert" : "status";' in common and 'el.setAttribute("role", rolle);' in common
-    print("FT4 bestanden.")
 
 
 def test_m1_leiste_eingeklappt():

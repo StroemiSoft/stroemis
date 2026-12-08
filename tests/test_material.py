@@ -15,27 +15,16 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from PIL import Image  # noqa: E402
 
-H = {"X-Requested-With": "XMLHttpRequest"}
-
-
-def _heute():
-    """Der Kalendertag, mit dem der Server rechnet (deutsche Zeit) – nicht der des Testrechners."""
-    from app.material.services import heute
-    return heute()
+# Die Grundbausteine (Konten, Gliederung, Katalog, Prüfung, PDF-Text) stehen seit Dezember 2026 in tests/mat_welt.py –
+# hier weitergereicht, weil viele Testdateien sie von hier importieren.
+from mat_welt import (_KONTEN, NUTZUNG_TEST, NUTZUNG_TEST_JAHRE, H, _flach, _heute, _konten, _seitenzahl,  # noqa: E402,F401
+                      abschluss, anmelden, festschreiben, formular_neu, freigeben, gliederung, katalog_grund, make_app,
+                      mails_abfangen, mails_zurueck, neuer_artikel, neues_konto, nutzung_setzen, pdf_seiten,
+                      protokoll_zeile, pruef_formulare, standardfreigaben, starten, umgebung, unterschreiben,
+                      unterschrift_daten, unterschrift_hinterlegen, zweiter_pruefer)
 
 
 PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
-
-
-def make_app(tmp):
-    os.environ.update({
-        "DATA_DIR": tmp, "COOKIE_SECURE": "false", "BASE_URL": "https://strömis.de",
-        "ADMIN_EMAIL": "admin@example.org", "ADMIN_PASSWORD": "geheim123", "VIDEOPFLEGE": "0",
-    })
-    from app import create_app
-    app = create_app()
-    app.config["TESTING"] = True
-    return app
 
 
 def import_abwarten(c, r, sekunden=120):
@@ -56,214 +45,6 @@ def jpeg(breite=320, hoehe=240):
     Image.new("RGB", (breite, hoehe), (200, 30, 30)).save(buf, "JPEG")
     buf.seek(0)
     return buf
-
-
-def unterschrift_daten(text="T", breite=420, hoehe=160):
-    """Eine gezeichnete Unterschrift als data:-URL, wie sie das Signatur-Pad liefert (PNG mit Alpha)."""
-    import base64
-    from PIL import ImageDraw
-    bild = Image.new("RGBA", (breite, hoehe), (0, 0, 0, 0))
-    zeichnen = ImageDraw.Draw(bild)
-    zeichnen.line([(20, 120), (80, 40), (140, 110), (200, 50), (260, 115), (330, 60)], fill=(10, 20, 90, 255), width=6)
-    zeichnen.text((30, 130), text, fill=(10, 20, 90, 255))
-    buf = io.BytesIO()
-    bild.save(buf, "PNG")
-    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
-
-
-def unterschreiben(c):
-    """Eigene Unterschrift im Profil hinterlegen – ohne sie lässt sich nichts festschreiben (Lieferung 3)."""
-    r = c.put("/api/material/unterschrift", json={"bild": unterschrift_daten()})
-    assert r.status_code == 200 and r.json["unterschrift"].startswith("data:image/png;base64,"), r.get_json()
-
-
-def anmelden(app, mail, pw):
-    c = app.test_client()
-    r = c.post("/api/auth/login", json={"email": mail, "password": pw})
-    assert r.status_code == 200, (mail, r.get_json())
-    return c
-
-
-def mails_abfangen(dienst, f=None):
-    """Mails eines Dienstes (Modul mit HINTERGRUND) direkt statt im Hintergrund und über den Ersatz der Nahtstelle des
-    Versand-Wrappers (mailprotokoll.versand): f(an, betreff, text) -> bool sagt, ob der „Mailserver“ die Mail annimmt
-    (ohne f: jede). Echte Mails gehen nie hinaus; ein Mailserver gilt als eingerichtet (mailprotokoll.MAILSERVER).
-    Liefert den alten Stand für mails_zurueck."""
-    from app.material.services import mailprotokoll
-    alt = (dienst, dienst.HINTERGRUND, mailprotokoll.versand, mailprotokoll.MAILSERVER)
-    dienst.HINTERGRUND = lambda fn, *a: fn(*a)
-    mailprotokoll.versand = lambda an, betreff, text: ((True, "angenommen (Test)") if f is None or f(an, betreff, text)
-                                                      else (False, "abgewiesen (Test)"))
-    mailprotokoll.MAILSERVER = lambda: True
-    return alt
-
-
-def mails_zurueck(alt):
-    from app.material.services import mailprotokoll
-    dienst, dienst.HINTERGRUND, mailprotokoll.versand, mailprotokoll.MAILSERVER = alt
-
-
-# Je App (umgebung): der Client der Verwaltung, die Kennungen der Testkonten und das Grundrecht, das jedes von ihnen
-# an jeder neuen Gliederung bekommt (gliederung) – so, wie Schritt 8 der Migration die Stufen aus Phase 1 in Freigaben
-# umgesetzt hat. Seit Phase 2 gibt es Bestand nur über Freigaben je Ordner.
-_KONTEN = {}
-
-
-def _konten(app):
-    return _KONTEN.setdefault(app, {"adm": None, "ids": {}, "grund": {}})
-
-
-def neues_konto(app, mail, grund=None, stufe=None, **felder):
-    """Ein Konto über die Nutzerverwaltung anlegen und anmelden – mit Namen (ohne Namen kein Modulzugang), wenn felder
-    nichts anderes sagt. grund: „lesen“ oder „verwalten“ – das Konto bekommt es an jeder Gliederung, die gliederung()
-    danach anlegt. stufe: Stufe in der Materialablage – Vorgabe 1 (Mitglied, wie neue Konten) mit Namen, 0 ohne; ein
-    „material“ in felder["rechte"] geht vor. Liefert (Client, Kennung)."""
-    adm = _konten(app)["adm"]
-    daten = dict({"email": mail, "password": "passwort1", "name": mail.split("@")[0]}, **felder)
-    rechte = dict(daten.get("rechte") or {})
-    rechte.setdefault("material", (1 if (daten.get("name") or "").strip() else 0) if stufe is None else stufe)
-    daten["rechte"] = rechte
-    r = adm.post("/api/admin/users", json=daten)
-    assert r.status_code == 201, (mail, r.get_json())
-    uid = r.json["user"]["id"]
-    _konten(app)["ids"][mail.split("@")[0]] = uid
-    if grund:
-        _konten(app)["grund"][uid] = grund
-    return anmelden(app, mail, "passwort1"), uid
-
-
-def umgebung(tmp):
-    """Admin plus je ein Konto für jede Rolle des Moduls. Stufen und Häkchen werden über die Nutzerverwaltung vergeben –
-    so ist dieser Weg mitgeprüft; die Rechte am Bestand vergibt gliederung() als Freigaben. katalog ist die
-    Material-Verwaltung (Stufe 2, keine Plattform-Verwaltung); der Materialwart hat Stufe 1 – mit 2 wäre er
-    Material-Verwaltung und sähe alles, die Trennungstests prüften dann nichts mehr. nutzer hat keine Stufe."""
-    app = make_app(tmp)
-    adm = anmelden(app, "admin@example.org", "geheim123")
-    _KONTEN.pop(app, None)
-    _konten(app)["adm"] = adm
-    k = {"adm": adm}
-    k["katalog"], k["katalog_id"] = neues_konto(app, "katalog@example.org", "lesen", rechte={"material": 3})
-    k["wart"], k["wart_id"] = neues_konto(app, "wart@example.org", "verwalten", rechte={"material": 1})
-    k["fuehrung"], k["fuehrung_id"] = neues_konto(app, "fuehrung@example.org", "lesen", rechte={"material": 1})
-    k["pruefer"], k["pruefer_id"] = neues_konto(app, "pruefer@example.org", "lesen", mat_pruefer=True,
-                                                urkundennummer="1012-4711")
-    k["nutzer"], k["nutzer_id"] = neues_konto(app, "nutzer@example.org", stufe=0)
-    # Prüfer und Materialwart hinterlegen ihre Unterschrift: Festschreiben und Aussondern brauchen sie. Der Materialwart
-    # verwaltet vor der ersten Gliederung noch nichts und darf deshalb noch nicht unterschreiben (darf_unterschreiben) –
-    # seine kommt über den Dienst.
-    unterschreiben(k["pruefer"])
-    unterschrift_hinterlegen(app, k["wart_id"])
-    return app, k
-
-
-def unterschrift_hinterlegen(app, uid):
-    """Wie PUT /api/material/unterschrift (mit Journal unter dem Namen des Kontos), aber ohne Modulzugang."""
-    from flask import g
-    with app.test_request_context():
-        from app import db
-        from app.material.services import unterschrift
-        g.user = db.query("SELECT * FROM users WHERE id = ?", (uid,), one=True)
-        unterschrift.setzen(g.user, unterschrift_daten())
-
-
-def freigeben(adm, fid, uid, recht, bis=None):
-    """Eine Freigabe direkt in die Datenbank schreiben (Vergeben über die Oberfläche ist Sache des Reiters „Freigaben“
-    in „Ordner bearbeiten“). Ein Grundrecht (lesen, verwalten) ersetzt ein vorhandenes am selben Ordner, eine
-    Prüffreigabe die vorhandene; ohne bis läuft eine Prüffreigabe bis heute + 365 Tage, ein Grundrecht unbefristet.
-    bis: date oder 'JJJJ-MM-TT'. Liefert die Kennung der Zeile."""
-    if recht == "pruefen" and bis is None:
-        bis = _heute() + timedelta(days=365)
-    bis = bis.isoformat() if hasattr(bis, "isoformat") else bis
-    with adm.application.app_context():
-        from app import db
-        von = db.query("SELECT id FROM users WHERE recht_verwaltung = 3 ORDER BY id LIMIT 1", one=True)
-        arten = ("lesen", "verwalten") if recht in ("lesen", "verwalten") else (recht,)
-        with db.transaction():
-            db.execute(f"DELETE FROM mat_folder_grant WHERE folder_id = ? AND user_id = ? "
-                       f"AND permission IN ({','.join('?' * len(arten))})", (fid, uid, *arten))
-            return db.execute("INSERT INTO mat_folder_grant (folder_id, user_id, permission, valid_until, granted_by, "
-                              "created_at) VALUES (?,?,?,?,?,?)", (fid, uid, recht, bis, von["id"] if von else None,
-                                                                   db.now()))
-
-
-def standardfreigaben(adm, fid):
-    """Die Freigaben der Testkonten an einer Gliederung: ihr Grundrecht (umgebung, neues_konto) und für jedes Konto mit
-    Häkchen „Prüfer“ – auch Admin und Materialwart, falls ein Test es setzt – eine Prüffreigabe."""
-    k = _konten(adm.application)
-    for uid, recht in k["grund"].items():
-        freigeben(adm, fid, uid, recht)
-    with adm.application.app_context():
-        from app import db
-        haekchen = [r["id"] for r in db.query("SELECT id FROM users WHERE mat_pruefer = 1 ORDER BY id")]
-    for uid in haekchen:
-        freigeben(adm, fid, uid, "pruefen")
-
-
-def katalog_grund(adm):
-    """Zwei Kategorien und drei Produkte (textil, Metall, sonstiges) für die Tests."""
-    r = adm.post("/api/material/kategorien", json={"name": "PSA gegen Absturz"})
-    assert r.status_code == 201, r.get_json()
-    psa = r.json["kategorie"]["id"]
-    r = adm.post("/api/material/kategorien", json={"name": "Gurte", "parent_id": psa, "norm": "EN 361",
-                                                   "default_material_kind": "textil", "default_interval_months": 12})
-    assert r.status_code == 201, r.get_json()
-    gurte = r.json["kategorie"]["id"]
-    r = adm.post("/api/material/kategorien", json={"name": "Karabiner", "parent_id": psa, "norm": "EN 362",
-                                                   "default_material_kind": "metall_hardware"})
-    karabiner = r.json["kategorie"]["id"]
-    r = adm.post("/api/material/produkte", json={"category_id": gurte, "manufacturer": "Testwerk", "model": "Gurt Alpha",
-                                                 "article_no": "GA-100", "material_kind": "textil", "lifetime_years": 10})
-    assert r.status_code == 201, r.get_json()
-    gurt = r.json["produkt"]["id"]
-    r = adm.post("/api/material/produkte", json={"category_id": karabiner, "manufacturer": "Testwerk",
-                                                 "model": "HMS Beta", "article_no": "HB-7", "material_kind": "metall_hardware",
-                                                 "interval_months": 12})
-    assert r.status_code == 201, r.get_json()
-    hms = r.json["produkt"]["id"]
-    return {"psa": psa, "gurte": gurte, "karabiner": karabiner, "gurt": gurt, "hms": hms}
-
-
-# Lebensdauer nach Nutzung (Schritt 41): Die Tests aus der Zeit davor rechnen mit „ohne Benutzung“ – als Startklasse
-# jeder Gliederung aus gliederung() und als Nutzung jeder Prüfung über abschluss()/festschreiben() (nutzung=… überschreibt,
-# nutzung=None setzt keine) –, und gliederung() stellt „ohne Benutzung“ in der Wertetabelle auf NUTZUNG_TEST_JAHRE: Die
-# Nutzung reicht dann über jede Herstellerangabe hinaus, und das Lebensende ist wie vorher genau Herstellung +
-# Lebensdauer (Grenze „hersteller“). Die Rechnung mit den Startwerten prüft test_material_lebensdauer.py.
-NUTZUNG_TEST = "ohne"
-NUTZUNG_TEST_JAHRE = 50
-
-
-def nutzung_setzen(c, pid, nutzung=NUTZUNG_TEST):
-    """Die Nutzung am Entwurf, wenn sein Formular sie verlangt und noch keine gewählt ist – auch, wenn nur die Startklasse
-    des Ordners vorausgewählt ist (vorbelegt, seit 30.11.2026) – still: ein fremder oder festgeschriebener Entwurf
-    antwortet ohnehin mit seinem Fehler beim Festschreiben."""
-    if nutzung is None:
-        return
-    r = c.get(f"/api/material/pruefungen/{pid}")
-    n = r.get_json().get("pruefung", {}).get("nutzung") if r.status_code == 200 else None
-    if n and n.get("pflicht") and (not n.get("wahl") or n.get("vorbelegt")):
-        c.put(f"/api/material/pruefungen/{pid}", json={"nutzung": nutzung})
-
-
-def gliederung(c, name="OG Musterstadt", standard=True):
-    """Eine Gliederung auf oberster Ebene mit ihren Systemordnern – angelegt von der Verwaltung, denn nur sie darf das
-    seit Phase 2. c: irgendein Client der App (er bestimmt nur die App). standard: die Testkonten bekommen dort ihre
-    Freigaben (standardfreigaben); ohne sie hat die Gliederung keinen Verwalter außer der Verwaltung – so entsteht eine
-    fremde Gliederung. Liefert (Kennung, {"gesperrt": …, "ausgesondert": …})."""
-    adm = _konten(c.application)["adm"] or c
-    r = adm.post("/api/material/ordner", json={"name": name, "kind": "gliederung"})
-    assert r.status_code == 201, r.get_json()
-    gid = r.json["ordner"]["id"]
-    if standard:
-        standardfreigaben(adm, gid)
-    with adm.application.app_context():
-        from app import db
-        system = {o["system_kind"]: o["id"] for o in db.query(
-            "SELECT id, system_kind FROM mat_folder WHERE parent_id = ? AND system_kind IS NOT NULL", (gid,))}
-        # Startklasse NUTZUNG_TEST und ihre Jahre (oben) direkt, ohne Journal – die Gliederung ist eben angelegt, es gibt
-        # nichts nachzurechnen.
-        db.execute("UPDATE mat_folder SET usage_start_class = ? WHERE id = ?", (NUTZUNG_TEST, gid))
-        db.execute("UPDATE mat_usage_class SET lifetime_years = ? WHERE code = ?", (NUTZUNG_TEST_JAHRE, NUTZUNG_TEST))
-    return gid, system
 
 
 # --- 1. Migration -----------------------------------------------------------------------------------
@@ -1104,78 +885,6 @@ def test_review_befunde():
 
 # --- Lieferung 2: Prüfung ---------------------------------------------------------------------------------
 
-def formular_neu(c, ziel, titel, punkte, aktivieren=True):
-    """Ein Prüfformular wie bis Schema 37 „generisch“ ({"kategorie_id"}) bzw. „spezifisch“ ({"produkt_id"}): seit dem
-    Formular-Pool (Schritt 38) ein neues Formular im Pool der Kategorie (bzw. der Kategorie des Produkts), aktiviert und
-    als Standard der Kategorie bzw. dem Produkt zugewiesen; aktivieren=False lässt es als Entwurf ohne Zuweisung.
-    Liefert die Kennung der Version."""
-    if "kategorie_id" in ziel:
-        kid, wem = ziel["kategorie_id"], {"kategorien": [ziel["kategorie_id"]], "produkte": []}
-    else:
-        r = c.get(f"/api/material/produkte/{ziel['produkt_id']}")
-        assert r.status_code == 200, r.get_json()
-        kid, wem = r.json["produkt"]["category_id"], {"kategorien": [], "produkte": [ziel["produkt_id"]]}
-    r = c.post("/api/material/formular-pool", json={"kategorie_id": kid, "titel": titel, "punkte": punkte})
-    assert r.status_code == 201, r.get_json()
-    fid = r.json["formular"]["id"]
-    if aktivieren:
-        assert c.post(f"/api/material/formulare/{fid}/aktivieren", json={}).status_code == 200
-        r = c.put(f"/api/material/formular-pool/{r.json['formular']['formular_id']}/zuweisung", json=wem)
-        assert r.status_code == 200, r.get_json()
-    return fid
-
-
-def pruef_formulare(kp, ids):
-    """Aktive Formulare: Standard für Gurte, dem Gurt Alpha zugewiesen (geht dem Standard vor), Standard für
-    Karabiner. Inhalte erfunden, nur für den Test."""
-    def form(ziel, titel, punkte):
-        return formular_neu(kp, ziel, titel, punkte)
-    # „kritisch“ an einigen Punkten: so sendeten Formular-Editor und Katalogdateien bis zum 03.11.2026 – seitdem übergangen.
-    return {
-        "generisch": form({"kategorie_id": ids["gurte"]}, "Gurt generisch", [
-            {"gruppe": "Band", "text": "Testpunkt generisch", "art": "yesno", "soll": "nein", "kritisch": True}]),
-        "spezifisch": form({"produkt_id": ids["gurt"]}, "Gurt spezifisch", [
-            {"gruppe": "Band", "text": "Testpunkt Schnitt", "art": "yesno", "soll": "nein", "kritisch": True},
-            {"gruppe": "Band", "text": "Testpunkt Kennzeichnung", "art": "yesno", "soll": "ja"},
-            {"text": "Testpunkt Messwert", "art": "number"},
-            {"text": "Testpunkt Bemerkung", "art": "text", "pflicht": False}]),
-        "karabiner": form({"kategorie_id": ids["karabiner"]}, "Karabiner generisch", [
-            {"text": "Testpunkt Verschluss", "art": "yesno", "soll": "ja", "kritisch": True},
-            {"text": "Testpunkt Verschleiß", "art": "yesno", "soll": "nein"}]),
-    }
-
-
-def neuer_artikel(c, produkt_id, ordner_id, **felder):
-    r = c.post("/api/material/artikel", json=dict(felder, product_id=produkt_id, folder_id=ordner_id))
-    assert r.status_code == 201, r.get_json()
-    return r.json["artikel"]
-
-
-def zweiter_pruefer(app, adm):
-    """Eine zweite Prüferin mit denselben Freigaben wie „pruefer“: lesen und pruefen an jeder Gliederung – an den
-    schon vorhandenen gleich, an späteren über gliederung()."""
-    c, uid = neues_konto(app, "pruefer2@example.org", "lesen", name="Prüferin Zwei", mat_pruefer=True,
-                         urkundennummer="1012-4712")
-    with app.app_context():
-        from app import db
-        vorhanden = [r["id"] for r in db.query("SELECT id FROM mat_folder WHERE parent_id IS NULL AND kind = 'gliederung' "
-                                               "AND system_kind IS NULL")]
-    for gid in vorhanden:
-        freigeben(adm, gid, uid, "lesen")
-        freigeben(adm, gid, uid, "pruefen")
-    unterschreiben(c)
-    return c
-
-
-def starten(c, iid, **d):
-    return c.post(f"/api/material/artikel/{iid}/pruefungen", json=d)
-
-
-def abschluss(c, pid, **d):
-    nutzung_setzen(c, pid, d.pop("nutzung", NUTZUNG_TEST))
-    return c.post(f"/api/material/pruefungen/{pid}/festschreiben", json=d)
-
-
 def punkte_von(pr):
     return {x["text"]: x["id"] for x in pr["punkte"]}
 
@@ -1449,98 +1158,6 @@ def test_anhang_scan():
         assert p1.delete(f"/api/material/pruefungen/{pid}", headers=H).status_code == 200
         assert all(k["fuehrung"].get(x).status_code == 404 for x in rest)
     print("Anhangtest bestanden.")
-
-
-def test_durchgang():
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        pruef_formulare(k["katalog"], ids)
-        w, p1 = k["wart"], k["pruefer"]
-        p2 = zweiter_pruefer(app, k["adm"])
-        gid, system = gliederung(w)
-        fahrzeug = w.post("/api/material/ordner", json={"name": "Fahrzeug", "kind": "fahrzeug", "parent_id": gid}).json["ordner"]["id"]
-        a = neuer_artikel(w, ids["hms"], fahrzeug, serial_no="A")
-        b = neuer_artikel(w, ids["hms"], fahrzeug, serial_no="B")
-        c = neuer_artikel(w, ids["hms"], gid, serial_no="C")
-        # Eröffnen: Materialwart oder Prüfer (und die Material-Verwaltung) – nicht Führungskraft oder Nutzer.
-        for x in (k["fuehrung"], k["nutzer"]):
-            assert x.post("/api/material/durchgaenge", json={"folder_id": gid, "titel": "Jahresprüfung"}).status_code == 403
-        assert w.post("/api/material/durchgaenge", json={"folder_id": gid}).status_code == 400
-        assert w.post("/api/material/durchgaenge", json={"folder_id": system["gesperrt"], "titel": "x"}).status_code == 409
-        r = w.post("/api/material/durchgaenge", json={"folder_id": gid, "titel": "Jahresprüfung 2027"})
-        assert r.status_code == 201, r.get_json()
-        rid = r.json["durchgang"]["id"]
-        assert r.json["durchgang"]["zaehlung"] == {"gesamt": 3, "offen": 3, "in_pruefung": 0, "erledigt": 0, "ausgenommen": 0}
-        # Ein Artikel steht höchstens in einem offenen Durchgang.
-        r = p1.post("/api/material/durchgaenge", json={"folder_id": fahrzeug, "titel": "Fahrzeugcheck"})
-        assert r.status_code == 409 and "Jahresprüfung 2027" in r.json["error"], r.get_json()
-        # Wer einen Artikel öffnet, reserviert ihn; die anderen sehen „in Prüfung bei …“.
-        r = starten(p1, a["id"], durchgang_id=rid)
-        assert r.status_code == 201 and r.json["pruefung"]["round_id"] == rid
-        pid_a = r.json["pruefung"]["id"]
-        r = starten(p2, a["id"], durchgang_id=rid)
-        assert r.status_code == 409 and "In Prüfung bei pruefer" in r.json["error"], r.get_json()
-        d = k["fuehrung"].get(f"/api/material/durchgaenge/{rid}").json["durchgang"]
-        zeile = {x["id"]: x for x in d["artikel"]}
-        assert zeile[a["id"]]["zustand"] == "in_pruefung" and zeile[a["id"]]["entwurf"]["pruefer"] == "pruefer"
-        assert d["zaehlung"]["in_pruefung"] == 1 and not d["abschliessbar"]
-        # Abschließen geht erst, wenn alles geprüft oder ausgenommen ist.
-        r = w.post(f"/api/material/durchgaenge/{rid}/abschliessen", json={})
-        assert r.status_code == 409 and "offen" in r.json["error"], r.get_json()
-        # Eine liegen gebliebene Reservierung hebt der Materialwart auf – nicht die andere Prüferin,
-        # nicht die Führungskraft.
-        assert p2.delete(f"/api/material/pruefungen/{pid_a}", headers=H).status_code == 403
-        assert k["fuehrung"].delete(f"/api/material/pruefungen/{pid_a}", headers=H).status_code == 403
-        assert w.delete(f"/api/material/pruefungen/{pid_a}", headers=H).status_code == 200
-        journal_a = w.get(f"/api/material/artikel/{a['id']}").json["artikel"]["journal"]
-        assert any(e["action"] == "reservierung_freigegeben" for e in journal_a)
-        r = starten(p2, a["id"], durchgang_id=rid)
-        assert r.status_code == 201, r.get_json()
-        assert abschluss(p2, r.json["pruefung"]["id"], ergebnis="einsatzbereit").status_code == 200
-        # Ausnehmen braucht einen Grund; ein geprüfter Artikel lässt sich nicht mehr ausnehmen.
-        aus = f"/api/material/durchgaenge/{rid}/ausnehmen"
-        assert w.post(aus, json={"item_id": b["id"]}).status_code == 400
-        assert w.post(aus, json={"item_id": a["id"], "grund": "x"}).status_code == 409
-        assert k["fuehrung"].post(aus, json={"item_id": b["id"], "grund": "x"}).status_code == 403
-        assert w.post(aus, json={"item_id": b["id"], "grund": "nicht auffindbar"}).status_code == 200
-        # Ausgenommen heißt: nicht in diesem Durchgang prüfen – bis er wieder einbezogen ist.
-        assert starten(p1, b["id"], durchgang_id=rid).status_code == 409
-        assert w.post(f"/api/material/durchgaenge/{rid}/einbeziehen", json={"item_id": b["id"]}).status_code == 200
-        assert w.post(aus, json={"item_id": b["id"], "grund": "nicht auffindbar"}).status_code == 200
-        # Ohne Angabe des Durchgangs ordnet das System eine Prüfung dem offenen Durchgang des Artikels zu.
-        r = starten(p1, c["id"])
-        assert r.json["pruefung"]["round_id"] == rid, r.get_json()
-        pid_c = r.json["pruefung"]["id"]
-        d = w.get(f"/api/material/durchgaenge/{rid}").json["durchgang"]
-        assert d["zaehlung"] == {"gesamt": 3, "offen": 0, "in_pruefung": 1, "erledigt": 1, "ausgenommen": 1}
-        assert w.post(f"/api/material/durchgaenge/{rid}/abschliessen", json={}).status_code == 409
-        assert abschluss(p1, pid_c, ergebnis="einsatzbereit").status_code == 200
-        d = w.get(f"/api/material/durchgaenge/{rid}").json["durchgang"]
-        assert d["abschliessbar"] and {x["name"] for x in d["pruefer"]} == {"pruefer", "Prüferin Zwei"}
-        assert {x["urkunde"] for x in d["pruefer"]} == {"1012-4711", "1012-4712"}
-        assert not d["loeschbar"]
-        r = p1.post(f"/api/material/durchgaenge/{rid}/abschliessen", json={})
-        assert r.status_code == 200 and not r.json["durchgang"]["offen"], r.get_json()
-        assert w.post(aus, json={"item_id": a["id"], "grund": "x"}).status_code == 409
-        # Danach ist der Weg frei für den nächsten Durchgang; ein leerer lässt sich wieder löschen.
-        r = p1.post("/api/material/durchgaenge", json={"folder_id": fahrzeug, "titel": "Nachprüfung"})
-        assert r.status_code == 201, r.get_json()
-        rid2 = r.json["durchgang"]["id"]
-        assert r.json["durchgang"]["zaehlung"]["gesamt"] == 2
-        assert {x["id"] for x in w.get("/api/material/durchgaenge").json["durchgaenge"]} == {rid, rid2}
-        assert w.delete(f"/api/material/durchgaenge/{rid2}", headers=H).status_code == 200
-        assert w.get(f"/api/material/durchgaenge/{rid2}").status_code == 404
-        assert w.delete(f"/api/material/durchgaenge/{rid}", headers=H).status_code == 409
-        assert k["fuehrung"].get(f"/materialablage/durchgang/{rid}").status_code == 200
-        # Wird ein Artikel eines offenen Durchgangs ausgesondert, nimmt das System ihn mit Grund heraus.
-        rid3 = w.post("/api/material/durchgaenge", json={"folder_id": fahrzeug, "titel": "Dritter"}).json["durchgang"]["id"]
-        assert p1.post(f"/api/material/artikel/{b['id']}/sperren", json={"grund": "verlust"}).status_code == 200
-        assert w.post(f"/api/material/artikel/{b['id']}/aussondern", json={"grund": "verlust"}).status_code == 200
-        d = w.get(f"/api/material/durchgaenge/{rid3}").json["durchgang"]
-        zeile = {x["id"]: x for x in d["artikel"]}
-        assert zeile[b["id"]]["zustand"] == "ausgenommen" and "ausgesondert" in zeile[b["id"]]["ausnahme"]["grund"]
-    print("Durchgangstest bestanden.")
 
 
 def test_review_lieferung2():
@@ -2104,66 +1721,6 @@ def test_produktmeldung_loeschen():
     print("Meldungs-Löschtest bestanden.")
 
 
-def test_durchgang_abbrechen():
-    """Ein Durchgang lässt sich vorzeitig beenden: Ohne Abgeschlossenes verschwindet er, sonst endet er als
-    „abgebrochen“. Offene Prüfungen darin laufen als einzelne Prüfungen weiter."""
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        pruef_formulare(k["katalog"], ids)
-        w, p1 = k["wart"], k["pruefer"]
-        gid, _ = gliederung(w)
-        a = neuer_artikel(w, ids["hms"], gid, serial_no="A")
-        b = neuer_artikel(w, ids["hms"], gid, serial_no="B")
-        c = neuer_artikel(w, ids["hms"], gid, serial_no="C")
-        # Nur ein Entwurf darin: Abbrechen entfernt den Durchgang, der Entwurf läuft einzeln weiter.
-        rid = w.post("/api/material/durchgaenge", json={"folder_id": gid, "titel": "Versehen"}).json["durchgang"]["id"]
-        pid_a = starten(p1, a["id"], durchgang_id=rid).json["pruefung"]["id"]
-        for x in (k["fuehrung"], k["nutzer"]):          # die Material-Verwaltung dürfte (verwaltet überall)
-            assert x.post(f"/api/material/durchgaenge/{rid}/abbrechen", json={}).status_code == 403
-        r = w.post(f"/api/material/durchgaenge/{rid}/abbrechen", json={})
-        assert r.status_code == 200 and r.json["durchgang"] is None, r.get_json()
-        assert w.get(f"/api/material/durchgaenge/{rid}").status_code == 404
-        assert p1.get(f"/api/material/pruefungen/{pid_a}").json["pruefung"]["round_id"] is None
-        # Mit Geprüftem endet er als abgebrochen: Geprüftes bleibt, der Rest steht darin als nicht geprüft.
-        rid = w.post("/api/material/durchgaenge", json={"folder_id": gid, "titel": "Jahresprüfung"}).json["durchgang"]["id"]
-        assert p1.get(f"/api/material/pruefungen/{pid_a}").json["pruefung"]["round_id"] == rid   # übernommen
-        r = starten(p1, b["id"], durchgang_id=rid)
-        assert abschluss(p1, r.json["pruefung"]["id"], ergebnis="einsatzbereit").status_code == 200
-        r = p1.post(f"/api/material/durchgaenge/{rid}/abbrechen", json={})
-        assert r.status_code == 200, r.get_json()
-        d = r.json["durchgang"]
-        assert not d["offen"] and d["abgebrochen"] and d["zaehlung"] == {
-            "gesamt": 3, "offen": 0, "in_pruefung": 0, "erledigt": 1, "ausgenommen": 0, "nicht_geprueft": 2}, d
-        zustand = {x["id"]: x["zustand"] for x in w.get(f"/api/material/durchgaenge/{rid}").json["durchgang"]["artikel"]}
-        assert zustand == {a["id"]: "nicht_geprueft", b["id"]: "erledigt", c["id"]: "nicht_geprueft"}, zustand
-        # Der Entwurf ist wieder eine einzelne Prüfung: abschließbar, zählt aber nicht mehr zum Durchgang.
-        assert p1.get(f"/api/material/pruefungen/{pid_a}").json["pruefung"]["round_id"] is None
-        assert abschluss(p1, pid_a, ergebnis="einsatzbereit").status_code == 200
-        d = w.get(f"/api/material/durchgaenge/{rid}").json["durchgang"]
-        assert d["zaehlung"]["erledigt"] == 1 and d["zaehlung"]["nicht_geprueft"] == 2, d["zaehlung"]
-        # Vorbei ist vorbei; ein normal abgeschlossener Durchgang heißt weiter nicht „abgebrochen“.
-        assert w.post(f"/api/material/durchgaenge/{rid}/abbrechen", json={}).status_code == 409
-        assert w.post(f"/api/material/durchgaenge/{rid}/abschliessen", json={}).status_code == 409
-        assert w.post(f"/api/material/durchgaenge/{rid}/ausnehmen", json={"item_id": c["id"], "grund": "x"}).status_code == 409
-        with app.app_context():
-            from app import db
-            aktionen = [x["action"] for x in db.query("SELECT action FROM mat_audit WHERE entity = 'round' AND entity_id = ? "
-                                                      "ORDER BY id", (rid,))]
-            entwurf = [x["action"] for x in db.query("SELECT action FROM mat_audit WHERE entity = 'inspection' AND entity_id = ? "
-                                                     "ORDER BY id", (pid_a,))]
-        # Seit Lieferung 3 bekommt auch ein abgebrochener Durchgang sein Sammelprotokoll („festgeschrieben“).
-        assert aktionen[0] == "eroeffnet" and aktionen[-2:] == ["abgebrochen", "festgeschrieben"], aktionen
-        assert entwurf.count("geaendert") == 2, entwurf
-        rid2 = w.post("/api/material/durchgaenge", json={"folder_id": gid, "titel": "Neu"}).json["durchgang"]["id"]
-        for x in (a, b, c):
-            pid = starten(p1, x["id"], durchgang_id=rid2).json["pruefung"]["id"]
-            assert abschluss(p1, pid, ergebnis="einsatzbereit").status_code == 200
-        d = w.post(f"/api/material/durchgaenge/{rid2}/abschliessen", json={}).json["durchgang"]
-        assert not d["offen"] and not d["abgebrochen"] and d["zaehlung"]["nicht_geprueft"] == 0, d
-    print("Abbruchtest bestanden.")
-
-
 def test_artikelnummer_eindeutig():
     """Eine Artikelnummer gibt es je Hersteller nur einmal – Schreibweise egal, leer zählt nicht; bei einem anderen
     Hersteller ist sie ein anderes Produkt (Entscheidung vom 22.10.2026: Petzl und Rock Exotica vergeben beide P53
@@ -2390,26 +1947,6 @@ def pdfa_pruefer():
     return None
 
 
-def pdf_seiten(pfad):
-    """Text je Seite – mit pdftotext (poppler-utils), wie im Auftrag; fehlt es, mit pypdf."""
-    import shutil
-    import subprocess
-    if shutil.which("pdftotext"):
-        return [subprocess.run(["pdftotext", "-q", "-f", str(i), "-l", str(i), pfad, "-"], capture_output=True,
-                               check=True).stdout.decode("utf-8", "replace") for i in range(1, _seitenzahl(pfad) + 1)]
-    from pypdf import PdfReader
-    return [s.extract_text() or "" for s in PdfReader(pfad).pages]
-
-
-def _seitenzahl(pfad):
-    from pypdf import PdfReader
-    return len(PdfReader(pfad).pages)
-
-
-def _flach(text):
-    return " ".join(text.split())
-
-
 def pdf_layout_seiten(pfad):
     """Text je Seite in der Anordnung der Seite (pdftotext -layout; fehlt es, pypdf im Layout-Modus): Die Zellen
     einer Tabellenzeile stehen in einer Textzeile, in der Reihenfolge der Spalten."""
@@ -2447,19 +1984,6 @@ def befund_zeile(seiten, punkt):
     treffer = [z for s in seiten for z in s.splitlines() if muster.search(z)]
     assert len(treffer) == 1, (punkt, treffer)
     return treffer[0]
-
-
-def protokoll_zeile(app, pid=None, rid=None):
-    with app.app_context():
-        from app import db
-        if rid:
-            return db.query("SELECT * FROM mat_round WHERE id = ?", (rid,), one=True)
-        return db.query("SELECT * FROM mat_inspection WHERE id = ?", (pid,), one=True)
-
-
-def festschreiben(c, pid, **d):
-    nutzung_setzen(c, pid, d.pop("nutzung", NUTZUNG_TEST))
-    return c.post(f"/api/material/pruefungen/{pid}/festschreiben", json=d)
 
 
 def test_festschreiben():
@@ -2775,66 +2299,6 @@ def test_aussonderungsprotokoll():
         r = k["fuehrung"].get(f"/materialablage/pruefung/{aid}/pdf")
         assert r.status_code == 200 and r.mimetype == "application/pdf"
     print("Aussonderungsprotokolltest bestanden.")
-
-
-def test_sammelprotokoll():
-    """Abschluss eines Durchgangs: Sammelprotokoll mit allen Artikeln, Ausnahmen, Prüfern samt Urkundennummer
-    und den Einzelprotokollen; danach ist der Durchgang unveränderlich. Auch ein Abbruch bekommt eins."""
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        pruef_formulare(k["katalog"], ids)
-        w, p1 = k["wart"], k["pruefer"]
-        p2 = zweiter_pruefer(app, k["adm"])
-        gid, _ = gliederung(w)
-        artikel = [neuer_artikel(w, ids["hms"], gid) for _ in range(3)]
-        rid = w.post("/api/material/durchgaenge", json={"folder_id": gid, "titel": "Jahresprüfung Test"}).json["durchgang"]["id"]
-        einzel = []
-        for c, x in ((p1, artikel[0]), (p2, artikel[1])):
-            pid = starten(c, x["id"], durchgang_id=rid).json["pruefung"]["id"]
-            assert festschreiben(c, pid, ergebnis="einsatzbereit").status_code == 200
-            einzel.append(protokoll_zeile(app, pid))
-        assert w.post(f"/api/material/durchgaenge/{rid}/ausnehmen",
-                      json={"item_id": artikel[2]["id"], "grund": "nicht auffindbar"}).status_code == 200
-        r = w.post(f"/api/material/durchgaenge/{rid}/abschliessen", json={})
-        assert r.status_code == 200, r.get_json()
-        d = r.json["durchgang"]
-        jahr = _heute().year
-        assert d["protokoll"]["id"] == f"S-{jahr}-{rid:06d}" and d["protokoll"]["url"] == f"/materialablage/durchgang/{rid}/sammelprotokoll"
-        zeile = protokoll_zeile(app, rid=rid)
-        pfad = os.path.join(tmp, zeile["pdf_path"])
-        seiten = pdf_seiten(pfad)
-        stempel = f"SHA-256 (erste {zeile['pdf_hashed_bytes']} Bytes): {zeile['pdf_sha256']}"
-        assert all(stempel in _flach(s) for s in seiten)
-        text = _flach(" ".join(seiten))
-        for x in artikel:
-            assert x["inventory_no"] in text, x["inventory_no"]
-        for e in einzel:
-            assert e["protocol_id"] in text and e["file_sha256"] in text.replace(" ", ""), e["protocol_id"]
-        assert "pruefer" in text and "1012-4711" in text and "Prüferin Zwei" in text and "1012-4712" in text
-        assert "nicht auffindbar" in text and "Jahresprüfung Test" in text
-        r = k["fuehrung"].get(f"/materialablage/durchgang/{rid}/sammelprotokoll")
-        assert r.status_code == 200 and r.mimetype == "application/pdf"
-        # Abgeschlossen heißt unveränderlich – auch in der Datenbank.
-        conn = sqlite3.connect(os.path.join(tmp, "stroemis.db"))
-        for sql in (f"UPDATE mat_round SET title = 'x' WHERE id = {rid}", f"DELETE FROM mat_round WHERE id = {rid}",
-                    f"DELETE FROM mat_round_item WHERE round_id = {rid}",
-                    f"UPDATE mat_round_item SET excluded_reason = 'y' WHERE round_id = {rid}"):
-            try:
-                conn.execute(sql)
-                raise AssertionError("abgeschlossenen Durchgang geändert: " + sql)
-            except sqlite3.IntegrityError as exc:
-                assert "unveränderlich" in str(exc), exc
-        conn.close()
-        # Ein abgebrochener Durchgang: Sammelprotokoll mit „nicht geprüft“.
-        rid2 = w.post("/api/material/durchgaenge", json={"folder_id": gid, "titel": "Abbruch Test"}).json["durchgang"]["id"]
-        pid = starten(p1, artikel[0]["id"], durchgang_id=rid2).json["pruefung"]["id"]
-        assert festschreiben(p1, pid, ergebnis="einsatzbereit").status_code == 200
-        r = w.post(f"/api/material/durchgaenge/{rid2}/abbrechen", json={})
-        assert r.status_code == 200 and r.json["durchgang"]["protokoll"]["id"] == f"S-{jahr}-{rid2:06d}", r.get_json()
-        text = _flach(" ".join(pdf_seiten(os.path.join(tmp, protokoll_zeile(app, rid=rid2)["pdf_path"]))))
-        assert "abgebrochen" in text and "nicht geprüft" in text, text[:800]
-    print("Sammelprotokolltest bestanden.")
 
 
 def test_unterschrift():
@@ -3386,14 +2850,12 @@ if __name__ == "__main__":
     test_pruefung()
     test_sperre_und_aussonderung()
     test_anhang_scan()
-    test_durchgang()
     test_review_lieferung2()
     test_review_lieferung2_robust()
     test_listen_und_formular()
     test_migration_lieferung2()
     test_produktmeldung()
     test_produktmeldung_loeschen()
-    test_durchgang_abbrechen()
     test_artikelnummer_eindeutig()
     test_produkt_variante()
     test_monatsangaben()
@@ -3401,7 +2863,6 @@ if __name__ == "__main__":
     test_berichtigung()
     test_pruefseite()
     test_aussonderungsprotokoll()
-    test_sammelprotokoll()
     test_unterschrift()
     test_unterschriftsfeld()
     test_lieferung2_bestand()

@@ -9,20 +9,16 @@ import re
 import sys
 import tempfile
 from collections import Counter
-from contextlib import contextmanager
 from datetime import timedelta
 from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_material import (H, PDF, _heute, festschreiben, gliederung, jpeg, katalog_grund,  # noqa: E402
-                           neuer_artikel, pruef_formulare, starten, umgebung, mails_abfangen, mails_zurueck)
-
-
-def ordner_neu(c, parent_id, name, kind="standort"):
-    r = c.post("/api/material/ordner", json={"name": name, "kind": kind, "parent_id": parent_id})
-    assert r.status_code == 201, r.get_json()
-    return r.json["ordner"]["id"]
+                           neuer_artikel, pruef_formulare, starten, umgebung)
+# ordner_neu und ohne_post stehen seit Dezember 2026 in tests/mat_welt.py – hier weitergereicht (viele Dateien holen sie von hier).
+from mat_welt import ohne_post  # noqa: E402,F401
+from mat_welt import ordner as ordner_neu  # noqa: E402,F401
 
 
 def zustand(app, iid, **felder):
@@ -36,17 +32,6 @@ def sperren(p, iid, grund="rueckruf"):
     r = p.post(f"/api/material/artikel/{iid}/sperren", json={"grund": grund, "text": "Testsperre"})
     assert r.status_code == 200, r.get_json()
     return r.json["artikel"]
-
-
-@contextmanager
-def ohne_post():
-    """Mails der Produktmeldungen nicht verschicken, sondern verwerfen (wie in test_material.test_produktmeldung)."""
-    from app.material.services import meldung
-    alt = mails_abfangen(meldung, lambda an, betreff, inhalt: True)
-    try:
-        yield
-    finally:
-        mails_zurueck(alt)
 
 
 # --- 1. Zählung je Ordner ---------------------------------------------------------------------------------

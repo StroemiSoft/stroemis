@@ -7,7 +7,8 @@ F16/F36   Prüfformulare: „Standard für alle Produkte der Kategorie ohne eige
           der Titel nicht noch einmal im Kopf; „gilt für“ nur bei Formularen, die Produkten zugewiesen sind.
 F21       „☰“ an festem Platz: links in der Zeile unter den Reitern – auch auf Produkt- und Prüfseite (dort allein).
 F32       Prüfungen ohne Prüfrecht, mit Verwaltung: Link „Freigaben vergeben“ statt „… unter Ordner → Bearbeiten → …“.
-F33       Prüfdurchgang: „Prüfen“ vorn und breit, „Ausnehmen“ als Textknopf; das Wort des Stands nur unter „alle“.
+F33       Prüfdurchgang: „Prüfen“ vorn und breit, „Ausnehmen“ als Textknopf; das Wort des Stands nur unter „alle“ (im
+          Browser seit Dezember 2026 in test_mat_durchgang_browser.py).
 F34       „Als Nächstes zu prüfen“: die eigene offene Prüfung als Link „in Prüfung bei dir – weiter“.
 F35       „Sortieren nach“ nennt die echte Ordnung statt „Vorgabe“; über einer Tabelle nur, was kein Spaltenkopf sortiert.
 F37       Artikelseite am Telefon: Inventarnummer, Status und Hauptaktion zuerst, das Bild klein daneben.
@@ -247,32 +248,6 @@ def pruefungen_link(u, ids):
         s.schliessen()
 
 
-def durchgang(u, ids):
-    """F33: Karten am Telefon (Filter „offen“): kein „Stand“, „Prüfen“ breit vorn, „Ausnehmen“ als Textknopf daneben
-    (44 px am Finger); unter „alle“ steht der Stand wieder da."""
-    s = u.seite("pruefer", 390, 844, True, angebot=False)
-    try:
-        s.oeffnen(f"/materialablage/durchgang/{ids['rid']}", warten=0.5)
-        s.ruhe(1.0)
-        ohne_angebot(s)
-        assert da(s, "document.querySelector('.mat-runde .mat-dg-ausnehmen')"), "Liste"
-        k = s.js("""(() => { const z = document.querySelector('.mat-runde tbody tr:has(.mat-dg-ausnehmen)');
-          const r = (e) => { const q = e.getBoundingClientRect(); return { l: q.left, r: q.right, w: q.width, h: q.height, o: q.top }; };
-          return { stand: Boolean(z.querySelector('td[data-l="Stand"]')), pruefen: r(z.querySelector('.mat-dg-pruefen')),
-                   aus: r(z.querySelector('.mat-dg-ausnehmen')), ausKlasse: z.querySelector('.mat-dg-ausnehmen').className,
-                   optionen: [...document.querySelector('#mat-sortwahl').options].map((o) => o.text) }; })()""")
-        assert not k["stand"] and k["ausKlasse"] == "lnk mat-dg-ausnehmen", k
-        assert k["pruefen"]["l"] < k["aus"]["l"] and k["pruefen"]["w"] > 2 * k["aus"]["w"] and k["aus"]["h"] >= 44 and k["pruefen"]["h"] >= 44, k
-        assert k["optionen"][0] == "Stand und Ablage" and "Stand" not in k["optionen"], k
-        assert s.klick('[data-act="filter"][data-f=""]') is None
-        assert da(s, "document.querySelector('.mat-runde td[data-l=\"Stand\"]')"), "Stand unter „alle“"
-        assert not waagerecht(s)
-        s.sammeln()
-        assert not s.fehler, s.fehler
-    finally:
-        s.schliessen()
-
-
 def uebersicht_weiter(u, ids):
     """F34: Die eigene offene Prüfung führt aus „Als Nächstes zu prüfen“ hinein; F56: die Nullen als Satz."""
     s = u.seite("pruefer", 390, 844, True, angebot=False)
@@ -428,8 +403,6 @@ def test_browser():
         print("F21 „☰“ bestanden.")
         pruefungen_link(u, ids)
         print("F32 Freigaben vergeben bestanden.")
-        durchgang(u, ids)
-        print("F33 Durchgang bestanden.")
         sortierung(u, ids)
         print("F35 Sortierung bestanden.")
         artikel_telefon(u, ids)

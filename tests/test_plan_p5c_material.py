@@ -15,10 +15,11 @@ F4  Übersicht am Telefon (Kachelrahmen < 570 px): statt der Kacheln eine Liste 
     Bestand zuletzt; dieselben Links wie die Kacheln. Ab Tablet bleiben die Kacheln.
 B11 (Rest aus 5b) 390 px mit 32 px Grundschrift: auf den Seiten der Materialablage kein seitlicher Überlauf; Tippflächen
     bleiben 44 px. Der Seitenfuß ist app-weit und nicht Teil dieses Pakets (Paket „Navigation“) – ausgeblendet.
+F2/F3 im Browser (Durchgang in drei Größen, „Nächsten offenen Artikel prüfen“) stehen seit Dezember 2026 in
+    test_mat_durchgang_browser.py (durchgang_ansicht, naechster).
 
-1. Statisch: Quelltext und CSS. 2. Browser (Chromium über tests/einfuehrung_browser.Umgebung): Durchgang und Übersicht
-bei 390 × 844 Touch, 768 × 1024 Touch und 1280 × 900 Maus; der Ablauf „Prüfen → Festschreiben → Nächsten offenen
-Artikel prüfen“ am Telefon; CLS ≤ 0,1 auf Übersicht und Durchgang (wie Phase 5b, am Telefon mit gedrosselter CPU und
+1. Statisch: Quelltext und CSS. 2. Browser (Chromium über tests/einfuehrung_browser.Umgebung): Übersicht bei 390 × 844
+Touch, 768 × 1024 Touch und 1280 × 900 Maus; CLS ≤ 0,1 auf Übersicht und Durchgang (wie Phase 5b, am Telefon mit gedrosselter CPU und
 150 ms Latenz); keine Konsolenfehler. Ohne Chromium „übersprungen“ mit rc 0. Alle Inhalte sind Platzhalter."""
 import datetime
 import json
@@ -128,166 +129,6 @@ def aufbauen(u):
     fertig = r.json["durchgang"]["id"]
     assert u.adm.post(f"{API}/durchgaenge/{fertig}/ausnehmen", json={"item_id": a["id"], "grund": "Platzhalter"}).status_code == 200
     return {"gid": gid, "rid": rid, "fertig": fertig, "artikel": [x["id"] for x in artikel]}
-
-
-DG_LAGE = r"""(() => {
-  const sicht = (e) => e && e.getClientRects().length > 0;
-  const karte = document.querySelector('#dg-liste tbody tr');
-  const liste = document.getElementById('dg-liste');
-  // Text vor der Liste ohne die Filter und ohne das „i“ (das zählt nichts).
-  const vorher = [...document.querySelectorAll('#mat-inhalt > *')].filter((e) => e.compareDocumentPosition(liste) & Node.DOCUMENT_POSITION_FOLLOWING)
-    .filter((e) => !e.matches('.mat-dg-filter')).map((e) => { const k = e.cloneNode(true); k.querySelectorAll('.info-text').forEach((x) => x.remove()); return k.textContent; }).join(' ');
-  const kopf = document.querySelector('#mat-inhalt .page-head');
-  return { karte: karte ? Math.round(karte.getBoundingClientRect().top + scrollY) : null,
-           kacheln: document.querySelectorAll('#mat-inhalt .mat-kachel').length,
-           balken: [...document.querySelectorAll('#mat-inhalt .mat-dg-fortschritt')].filter(sicht).map((e) => e.textContent.replace(/\s+/g, ' ').trim()),
-           chips: [...document.querySelectorAll('.mat-dg-filter button')].map((b) => b.textContent.trim()),
-           vorher: vorher.replace(/\s+/g, ' '),
-           hilfe: [...document.querySelectorAll('#mat-inhalt p.help')].filter(sicht).map((e) => e.textContent).join(' | '),
-           kopfKnoepfe: kopf ? [...kopf.querySelectorAll('.btn')].map((b) => b.textContent.trim()) : [],
-           ende: [...document.querySelectorAll('.mat-dg-ende .btn')].map((b) => b.textContent.trim()),
-           grund: (document.getElementById('dg-abschluss') || {}).textContent || '',
-           endeNachListe: Boolean(document.querySelector('.mat-dg-ende') && (liste.compareDocumentPosition(document.querySelector('.mat-dg-ende')) & Node.DOCUMENT_POSITION_FOLLOWING)),
-           seitlich: document.documentElement.scrollWidth - document.documentElement.clientWidth };
-})()"""
-
-
-def zahlen(u, rid):
-    z = u.adm.get(f"{API}/durchgaenge/{rid}").json["durchgang"]["zaehlung"]
-    return z
-
-
-def durchgang_ansicht(u, ids, breite, hoehe, touch, rolle="pruefer"):
-    """Zählung, Lage der ersten Karte, Erklärung im „i“, Knöpfe am Ende (bzw. im Kopf, wenn abschließbar)."""
-    s = u.seite(rolle, breite, hoehe, touch, angebot=False)
-    wo = (rolle, breite)
-    try:
-        s.oeffnen(f"/materialablage/durchgang/{ids['rid']}", warten=0.5)
-        assert da(s, "document.querySelector('#dg-liste tbody tr')", 15), wo
-        ohne_angebot(s)
-        m = s.js(DG_LAGE)
-        z = zahlen(u, ids["rid"])
-        assert m["kacheln"] == 0, (wo, m)
-        fertig = z["erledigt"] + z["ausgenommen"]
-        assert m["balken"] == [f"{fertig} von {z['gesamt']} fertig"], (wo, m["balken"])
-        assert m["chips"] == [f"alle ({z['gesamt']})", f"offen ({z['offen']})", f"in Prüfung ({z['in_pruefung']})",
-                              f"erledigt ({z['erledigt']})", f"ausgenommen ({z['ausgenommen']})"], (wo, m["chips"])
-        # Genau eine Zählung: vor der Liste (ohne Filter) keine Zahl zu offen, in Prüfung, erledigt, ausgenommen.
-        assert not re.search(r"\d+ (offen|in Prüfung|erledigt|ausgenommen)", m["vorher"]), (wo, m["vorher"])
-        assert "erledigt +" not in m["vorher"] and "Jeder öffnet" not in m["hilfe"], (wo, m)
-        # Knöpfe am Ende der Seite, nach der Liste; im Kopf keine; der Grund über dem ausgegrauten Knopf.
-        assert m["kopfKnoepfe"] == [] and m["ende"] == ["Durchgang abbrechen", "Durchgang abschließen"] and m["endeNachListe"], (wo, m)
-        assert m["grund"] == f"Noch {z['offen']} offen und {z['in_pruefung']} in Prüfung.", (wo, m["grund"])
-        assert s.js("document.querySelector('.mat-dg-ende [data-act=\"schliessen\"]').getAttribute('aria-disabled')") == "true"
-        assert m["seitlich"] <= 0, (wo, "waagerecht")
-        if breite <= 400:
-            assert m["karte"] is not None and m["karte"] <= hoehe, (wo, "erste Karte nicht im ersten Bild", m["karte"])
-        # Erklärung im „i“ an der Überschrift: Tipp bzw. Klick öffnet sie.
-        assert s.klick("#mat-inhalt h1 .info-knopf") is None
-        assert da(s, "[...document.querySelectorAll('#mat-inhalt h1 .info-text')].some((t) => !t.hidden && t.textContent.includes('reserviert ihn damit'))"), wo
-        if touch:
-            g = s.js("(() => { const r = document.querySelector('#mat-inhalt h1 .info-knopf').getBoundingClientRect(); return [r.width, r.height]; })()")
-            assert g[0] >= 44 and g[1] >= 44, (wo, g)
-        s.taste()
-        # „Durchgang abbrechen“ am Ende erreichbar: Tipp auf die Mitte trifft ihn, die Rückfrage öffnet, Esc schließt.
-        s.js("document.querySelector('.mat-dg-ende').scrollIntoView({ block: 'center' }); true")
-        s.b.warten(0.3)
-        assert s.klick('.mat-dg-ende [data-act="abbrechen"]') is None
-        assert da(s, "document.querySelector('dialog[open]')"), wo
-        s.taste()
-        assert da(s, "!document.querySelector('dialog[open]')"), wo
-        # Abschließbar: die Knöpfe stehen im Kopf, nicht am Ende.
-        s.oeffnen(f"/materialablage/durchgang/{ids['fertig']}", warten=0.5)
-        assert da(s, "document.querySelector('#dg-liste tbody tr, #dg-liste .leerzustand')", 15), wo
-        f = s.js(DG_LAGE)
-        assert f["kopfKnoepfe"] == ["Durchgang abbrechen", "Durchgang abschließen"] and f["ende"] == [], (wo, f)
-        assert s.js("document.querySelector('.page-head [data-act=\"schliessen\"]').hasAttribute('aria-disabled')") is False
-        s.sammeln()
-        assert not s.fehler, (wo, s.fehler)
-        print(f"  Durchgang {rolle} {breite}: erste Karte bei {m['karte']} px, Filter {m['chips']}")
-        return m["karte"]
-    finally:
-        s.schliessen()
-
-
-def festschreiben(s):
-    """Ergebnis „einsatzbereit“ wählen und festschreiben – am Telefon unter Last auf jeden Zustand gewartet: die Wahl ist
-    angekommen, der Knopf frei; öffnet der Dialog nicht, ein zweiter Tipp (der erste kann in eine Speicherung fallen)."""
-    if s.js("!!document.querySelector('#pr-nutzung')"):
-        assert s.waehlen("#pr-nutzung", "ohne") is None
-    # Die Leiste klappt beim Hinunterrollen auf – ein Tipp in die Bewegung hält nur den Bildlauf an; dann noch einmal.
-    gewaehlt = "document.querySelector('.mat-ergebnis [data-e=einsatzbereit]').getAttribute('aria-checked') === 'true'"
-    for _ in range(3):
-        s.js("document.querySelector('.mat-abschluss-ende').scrollIntoView({ block: 'end' }); true")
-        s.ruhe(1.0)
-        assert s.klick('.mat-ergebnis [data-e="einsatzbereit"]') is None
-        if s.warte(f"!!({gewaehlt})", sek=5):
-            break
-    assert da(s, f"({gewaehlt}) && !document.querySelector('#pr-ok').hasAttribute('aria-disabled')", 15), ("Ergebnis nicht gewählt", s.js(
-        "[document.querySelector('#pr-ok').outerHTML.slice(0, 200), (document.querySelector('#pr-hinweis') || {}).textContent, scrollY]"))
-    for _ in range(2):
-        s.js("document.querySelector('#pr-ok').scrollIntoView({ block: 'center' }); true")
-        s.ruhe(0.3)
-        assert s.klick("#pr-ok") is None
-        if s.warte("!!document.querySelector('dialog[open] #fs-ok')", sek=15):
-            break
-    else:
-        raise AssertionError("Festschreib-Dialog fehlt")
-    assert s.klick("dialog[open] #fs-ok") is None
-
-
-def pruefen_bis_zurueck(s, rid, iid):
-    """„Prüfen“ in der Liste → „Prüfung beginnen“ → festschreiben → zurück im Durchgang. Liefert den Hinweis."""
-    link = f'a[href="/materialablage/artikel/{iid}/pruefung/neu?durchgang={rid}"]'
-    assert da(s, f"document.querySelector({json.dumps(link)})", 15), ("„Prüfen“ fehlt", iid)
-    s.js(f"document.querySelector({json.dumps(link)}).scrollIntoView({{ block: 'center' }}); true")
-    s.b.warten(0.3)
-    assert s.klick(link) is None
-    assert da(s, "document.querySelector('[data-act=\"beginnen\"]')", 15)
-    assert s.klick('[data-act="beginnen"]') is None
-    assert s.warte(f"location.pathname.startsWith('/materialablage/pruefung/') && location.search === '?durchgang={rid}'"
-                   " && !!document.querySelector('#pr-ok')", sek=15), s.js("location.href")
-    festschreiben(s)
-    assert s.warte(f"location.pathname === '/materialablage/durchgang/{rid}' && !!document.querySelector('#dg-liste tbody tr')", sek=20), s.js("location.href")
-    assert da(s, "document.getElementById('dg-weiter')", 10), "kein Angebot „Nächsten offenen Artikel prüfen“"
-    return s.js("""(() => { const w = document.getElementById('dg-weiter'), a = w.querySelector('a.btn');
-      return { text: w.textContent.replace(/\\s+/g, ' ').trim(), href: a.getAttribute('href'), rolle: w.getAttribute('role'), knopf: a.textContent.trim(),
-               oben: Math.round(w.getBoundingClientRect().top + scrollY), h: a.getBoundingClientRect().height }; })()""")
-
-
-def naechster(u, ids):
-    """Am Telefon: den zweiten offenen Artikel der Liste prüfen – angeboten wird der dritte; den letzten offenen prüfen –
-    angeboten wird wieder der erste (in Prüfung beim Prüfer zählt nicht)."""
-    rid = ids["rid"]
-    offen = [a["id"] for a in u.adm.get(f"{API}/durchgaenge/{rid}").json["durchgang"]["artikel"] if a["zustand"] == "offen"]
-    assert len(offen) >= 4, offen
-    nr = {r["id"]: r["inventory_no"] for r in u.sql("SELECT id, inventory_no FROM mat_item")}
-    s = u.seite("pruefer", *TELEFON, True, angebot=False)
-    try:
-        s.oeffnen(f"/materialablage/durchgang/{rid}", warten=0.5)
-        assert da(s, "document.querySelector('#dg-liste tbody tr')", 15)
-        ohne_angebot(s)
-        w = pruefen_bis_zurueck(s, rid, offen[1])
-        assert w["href"] == f"/materialablage/artikel/{offen[2]}/pruefung/neu?durchgang={rid}", (w, offen)
-        assert w["knopf"] == "Nächsten offenen Artikel prüfen" and w["rolle"] == "status" and w["h"] >= 44, w
-        protokoll = u.sql("SELECT protocol_id FROM mat_inspection WHERE item_id = ? AND completed_at IS NOT NULL", (offen[1],))[0]["protocol_id"]
-        assert w["text"].startswith(f"{nr[offen[1]]}: Festgeschrieben – Protokoll {protokoll}. Als Nächstes offen: {nr[offen[2]]}"), w
-        # Neu laden: kein Angebot mehr (die Meldung gilt einmal).
-        s.oeffnen(f"/materialablage/durchgang/{rid}", warten=0.5)
-        assert da(s, "document.querySelector('#dg-liste tbody tr')", 15)
-        assert not s.js("!!document.getElementById('dg-weiter')")
-        # Der letzte offene: angeboten wird wieder der erste.
-        w = pruefen_bis_zurueck(s, rid, offen[-1])
-        assert w["href"] == f"/materialablage/artikel/{offen[0]}/pruefung/neu?durchgang={rid}", (w, offen)
-        # Das Angebot führt zum Artikel.
-        assert s.klick("#dg-weiter a.btn") is None
-        assert s.warte(f"location.pathname === '/materialablage/artikel/{offen[0]}/pruefung/neu' && location.search === '?durchgang={rid}'", 15), s.js("location.href")
-        assert da(s, "document.querySelector('[data-act=\"beginnen\"]')", 15)
-        s.sammeln()
-        assert not s.fehler, s.fehler
-    finally:
-        s.schliessen()
-    print("  Nächsten offenen Artikel prüfen: zweiter → dritter, letzter → erster")
 
 
 UE_LAGE = r"""(() => {
@@ -435,17 +276,12 @@ def test_browser():
         return
     with Umgebung() as u:
         ids = aufbauen(u)
-        for breite, hoehe, touch in ((*TELEFON, True), (768, 1024, True), (1280, 900, False)):
-            durchgang_ansicht(u, ids, breite, hoehe, touch)
-        print("F2/F3 Durchgang bestanden.")
         uebersicht(u, ids)
         print("F4 Übersicht bestanden.")
         text_200(u, ids)
         print("B11 Text 200 % bestanden.")
         cls(u, ids)
         print("CLS bestanden.")
-        naechster(u, ids)
-        print("F2 Nächsten offenen Artikel prüfen bestanden.")
 
 
 if __name__ == "__main__":

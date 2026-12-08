@@ -9,8 +9,8 @@ requires_folder (404 für Fremdes wie für Unbekanntes, 403 nur bei sichtbarem G
 Formular und JSON).
 
 Paket A1R ergänzt die Durchsetzung in Diensten und Inhalten (8.2/2–11): nichts aus B in irgendeiner Antwort an A
-(Pfad und Inhalt der Anfrage, tabellengetrieben gegen url_map), Vererbung und Heimat, Verschieben und Durchgänge, eine
-Heimat beim Gliederungswechsel, kein Abziehen, Produktjournal, Dubletten, Prüfsicht – und mit Paket D die Meldungen,
+(Pfad und Inhalt der Anfrage, tabellengetrieben gegen url_map), Vererbung und Heimat, Verschieben (mit Durchgängen seit
+Dezember 2026 in test_mat_durchgang.py), eine Heimat beim Gliederungswechsel, kein Abziehen, Produktjournal, Dubletten, Prüfsicht – und mit Paket D die Meldungen,
 Rückrufe (Antwort, Mail) und die Personenzuordnung in der Prüfsicht. Die Felder im Inhalt umfassen auch die Routen der
 Pakete B und D (user_id bei Freigabe und Zuordnung, ids beim Zuordnen).
 
@@ -39,47 +39,9 @@ from test_material_ueberblick import (MEHRDEUTIG, MULTIPART, SCHREIBEN, _stand, 
 
 # --- Aufbau (für alle Tests dieser Datei und die, die dazukommen) ------------------------------------------------
 
-def zwei_gliederungen(tmp):
-    """Zwei Gliederungen nebeneinander. A („OG Musterstadt“) mit den Konten aus umgebung und ihren Standardfreigaben
-    (wart verwaltet, fuehrung und katalog lesen, pruefer liest und prüft); B („OG Nachbarstadt“) mit eigenem Verwalter
-    wart_b und eigener Prüferin pruefer_b – niemand aus A hat dort eine Freigabe. Je Gliederung ein Lager mit einem
-    Karabiner (aktives Formular); in B dazu ein Prüfdurchgang über das Lager und ein Entwurf der Prüferin darin.
-
-    Liefert ein SimpleNamespace: app, k (Konten aus umgebung), adm, ids (Katalog), a/b (Gliederungen), sys_a/sys_b
-    (Systemordner), lager_a/lager_b, art_a/art_b (Artikel als JSON), wart_a (= k["wart"]), wart_b, wart_b_id,
-    pruefer_b, pruefer_b_id, durchgang_b, entwurf_b."""
-    app, k = umgebung(tmp)
-    adm = k["adm"]
-    ids = katalog_grund(adm)
-    pruef_formulare(k["katalog"], ids)
-    a, sys_a = gliederung(adm, "OG Musterstadt")
-    b, sys_b = gliederung(adm, "OG Nachbarstadt", standard=False)
-    wart_b, wart_b_id = neues_konto(app, "wart_b@example.org", name="Wart Nachbarstadt")
-    pruefer_b, pruefer_b_id = neues_konto(app, "pruefer_b@example.org", name="Prüferin Nachbarstadt", mat_pruefer=True,
-                                          urkundennummer="1012-9001")
-    freigeben(adm, b, wart_b_id, "verwalten")
-    freigeben(adm, b, pruefer_b_id, "lesen")
-    freigeben(adm, b, pruefer_b_id, "pruefen")
-    lager_a = ordner_neu(k["wart"], a, "Lager Musterstadt")
-    lager_b = ordner_neu(wart_b, b, "Lager Nachbarstadt")
-    art_a = neuer_artikel(k["wart"], ids["hms"], lager_a, serial_no="TEST-A-0001")
-    art_b = neuer_artikel(wart_b, ids["hms"], lager_b, serial_no="TEST-B-0001")
-    r = wart_b.post("/api/material/durchgaenge", json={"folder_id": lager_b, "titel": "Testdurchgang Nachbarstadt"})
-    assert r.status_code == 201, r.get_json()
-    durchgang_b = r.json["durchgang"]["id"]
-    r = starten(pruefer_b, art_b["id"], durchgang_id=durchgang_b)
-    assert r.status_code == 201, r.get_json()
-    return SimpleNamespace(app=app, k=k, adm=adm, ids=ids, a=a, sys_a=sys_a, b=b, sys_b=sys_b, lager_a=lager_a,
-                           lager_b=lager_b, art_a=art_a, art_b=art_b, wart_a=k["wart"], wart_b=wart_b,
-                           wart_b_id=wart_b_id, pruefer_b=pruefer_b, pruefer_b_id=pruefer_b_id,
-                           durchgang_b=durchgang_b, entwurf_b=r.json["pruefung"]["id"])
-
-
-def sql(app, befehl, args=()):
-    """Direkt in die Datenbank schreiben (Altfälle, Ablauf) – mit Commit."""
-    with app.app_context():
-        from app import db
-        db.execute(befehl, args)
+# zwei_gliederungen, sql, zeilen und gleich_wie_unbekannt stehen seit Dezember 2026 in tests/mat_welt.py – hier
+# weitergereicht, weil viele Testdateien sie von hier importieren.
+from mat_welt import gleich_wie_unbekannt, sql, zeilen, zwei_gliederungen  # noqa: E402,F401
 
 
 def endversion():
@@ -88,24 +50,12 @@ def endversion():
     return str(models.SCHEMA_VERSION)
 
 
-def zeilen(app, abfrage, args=()):
-    with app.app_context():
-        from app import db
-        return db.query(abfrage, args)
-
-
 def sicht_von(app, uid):
     """Die Sicht eines Kontos – in einem eigenen Anwendungskontext, also frisch gerechnet."""
     with app.app_context():
         from app import db
         from app.material.services import rechte
         return rechte.sicht(db.query("SELECT * FROM users WHERE id = ?", (uid,), one=True))
-
-
-def gleich_wie_unbekannt(r, unbekannt):
-    """Fremdes antwortet wie Unbekanntes: gleicher Status, gleicher Text."""
-    assert r.status_code == unbekannt.status_code == 404, (r.status_code, r.get_json(), unbekannt.get_json())
-    assert r.get_json() == unbekannt.get_json(), (r.get_json(), unbekannt.get_json())
 
 
 # --- 8.2/1: Migration 7 → 8 -------------------------------------------------------------------------------------
@@ -1647,90 +1597,6 @@ def test_vererbung_und_heimat():
 
 # --- 8.2/5: Verschieben und Durchgänge (Kritik 1) ----------------------------------------------------------------------
 
-def test_verschieben_und_durchgaenge():
-    """Ein offener Durchgang in A, X wird nach B verschoben: In A ist X „verschoben am …“ ausgenommen (A schließt ab),
-    B eröffnet ohne Konflikt einen eigenen, die Prüfung aus B hängt an Bs Durchgang, und As Sammelprotokoll nennt weder
-    Pfad noch Prüferin aus B. Einbeziehen in A: 409; Bs Prüfung mit As durchgang_id: 404 wie unbekannt. Ebenso innerhalb
-    einer Gliederung – ein offener Entwurf verliert dabei seinen Durchgang."""
-    with tempfile.TemporaryDirectory() as tmp:
-        t = zwei_gliederungen(tmp)
-        app, k, w, ids = t.app, t.k, t.wart_a, t.ids
-        x = t.art_a["id"]
-        y = neuer_artikel(w, ids["hms"], t.a, serial_no="TEST-A-0002")["id"]
-        r = w.post("/api/material/durchgaenge", json={"folder_id": t.a, "titel": "Testdurchgang Musterstadt"})
-        assert r.status_code == 201 and r.json["durchgang"]["zaehlung"]["gesamt"] == 2, r.get_json()
-        r_a = r.json["durchgang"]["id"]
-        pid = starten(k["pruefer"], y, durchgang_id=r_a).json["pruefung"]["id"]
-        assert festschreiben(k["pruefer"], pid, ergebnis="einsatzbereit").status_code == 200
-        halle_b = ordner_neu(t.wart_b, t.b, "Halle Nachbarstadt")
-        r = t.adm.post("/api/material/artikel/verschieben", json={"ids": [x], "folder_id": halle_b})
-        assert r.status_code == 200, r.get_json()
-        # In A: ausgenommen mit Grund, ohne Link (A sieht X nicht mehr), Pfad nicht aus B.
-        d = w.get(f"/api/material/durchgaenge/{r_a}").json["durchgang"]
-        zeile = next(a for a in d["artikel"] if not a["sichtbar"])
-        assert zeile["zustand"] == "ausgenommen" and zeile["ausnahme"]["von"] == "System", zeile
-        assert zeile["ausnahme"]["grund"] == f"verschoben am {_heute().strftime('%d.%m.%Y')} – nicht mehr im Bereich des Durchgangs"
-        assert zeile["pfad"] == "(aus dem Bereich des Durchgangs verschoben)" and "id" not in zeile, zeile
-        assert d["zaehlung"]["ausgenommen"] == 1 and d["abschliessbar"], d["zaehlung"]
-        assert "Nachbarstadt" not in json.dumps(d, ensure_ascii=False)
-        r = w.post(f"/api/material/durchgaenge/{r_a}/einbeziehen", json={"item_id": x})
-        assert r.status_code == 409 and "nicht mehr im Bereich" in r.json["error"], r.get_json()
-        # Auch y, in A schon geprüft, geht nach B: Die erledigte Zeile bleibt in A als Nachweis stehen (nicht
-        # ausgenommen) – und sperrt Bs neuen Durchgang trotzdem nicht (1.7 Nr. 6).
-        r = t.adm.post("/api/material/artikel/verschieben", json={"ids": [y], "folder_id": halle_b})
-        assert r.status_code == 200, r.get_json()
-        z_a = w.get(f"/api/material/durchgaenge/{r_a}").json["durchgang"]["zaehlung"]
-        assert (z_a["erledigt"], z_a["ausgenommen"], z_a["offen"]) == (1, 1, 0), z_a
-        # B: eigener Durchgang ohne Konflikt; As Durchgang taugt dort nicht (404 wie unbekannt); die Prüfung hängt an B.
-        r = t.wart_b.post("/api/material/durchgaenge", json={"folder_id": halle_b, "titel": "Testdurchgang Halle"})
-        assert r.status_code == 201 and r.json["durchgang"]["zaehlung"]["gesamt"] == 2, r.get_json()
-        r_b = r.json["durchgang"]["id"]
-        gleich_wie_unbekannt(starten(t.pruefer_b, x, durchgang_id=r_a), starten(t.pruefer_b, x, durchgang_id=999999))
-        r = starten(t.pruefer_b, x)
-        assert r.status_code == 201 and r.json["pruefung"]["round_id"] == r_b, r.get_json()
-        assert r.json["pruefung"]["durchgang"] == {"id": r_b, "titel": "Testdurchgang Halle",
-                                                   "ordner": "OG Nachbarstadt / Halle Nachbarstadt", "sichtbar": True}
-        unterschreiben(t.pruefer_b)
-        assert festschreiben(t.pruefer_b, r.json["pruefung"]["id"], ergebnis="einsatzbereit").status_code == 200
-        # A schließt ab; das Sammelprotokoll nennt nichts aus B.
-        r = w.post(f"/api/material/durchgaenge/{r_a}/abschliessen", json={})
-        assert r.status_code == 200, r.get_json()
-        text = _flach(" ".join(pdf_seiten(os.path.join(tmp, protokoll_zeile(app, rid=r_a)["pdf_path"]))))
-        for fremd in ("Nachbarstadt", "1012-9001", "Prüferin"):
-            assert fremd not in text, (fremd, text[:2000])
-        assert "aus dem Bereich des Durchgangs verschoben" in text, text[:2000]
-        assert "pruefer" in text and "1012-4711" in text
-
-        # Innerhalb einer Gliederung: vom Lager ins Fahrzeug – ein offener Entwurf verliert seinen Durchgang.
-        lager2 = ordner_neu(w, t.a, "Lager Zwei")
-        fahrzeug = ordner_neu(w, t.a, "Fahrzeug Eins", "fahrzeug")
-        z = neuer_artikel(w, ids["hms"], lager2, serial_no="TEST-A-0003")["id"]
-        neuer_artikel(w, ids["hms"], lager2, serial_no="TEST-A-0004")
-        r = w.post("/api/material/durchgaenge", json={"folder_id": lager2, "titel": "Testdurchgang Lager Zwei"})
-        assert r.status_code == 201, r.get_json()
-        r_l = r.json["durchgang"]["id"]
-        entwurf = starten(k["pruefer"], z, durchgang_id=r_l).json["pruefung"]["id"]
-        assert w.post("/api/material/artikel/verschieben", json={"ids": [z], "folder_id": fahrzeug}).status_code == 200
-        d = w.get(f"/api/material/durchgaenge/{r_l}").json["durchgang"]
-        zeile = next(a for a in d["artikel"] if a.get("id") == z)
-        assert zeile["sichtbar"] and zeile["zustand"] == "ausgenommen" and zeile["ausnahme"]["grund"].startswith("verschoben am")
-        assert zeile["pfad"] == "(aus dem Bereich des Durchgangs verschoben)", zeile
-        pr = k["pruefer"].get(f"/api/material/pruefungen/{entwurf}").json["pruefung"]
-        assert pr["round_id"] is None and pr["durchgang"] is None and pr["entwurf"], pr
-        assert zeilen(app, "SELECT 1 FROM mat_audit WHERE entity = 'inspection' AND entity_id = ? AND action = 'geaendert'",
-                      (entwurf,))
-        r = w.post(f"/api/material/durchgaenge/{r_l}/einbeziehen", json={"item_id": z})
-        assert r.status_code == 409 and "nicht mehr im Bereich" in r.json["error"], r.get_json()
-        # Zurück ins Lager: dann lässt er sich wieder einbeziehen – aber nicht, solange er anderswo offen steht.
-        assert w.post("/api/material/artikel/verschieben", json={"ids": [z], "folder_id": lager2}).status_code == 200
-        r = w.post("/api/material/durchgaenge", json={"folder_id": t.a, "titel": "Testdurchgang Gliederung"})
-        assert r.status_code == 409 and "Testdurchgang Lager Zwei" in r.json["error"], r.get_json()
-        assert w.post(f"/api/material/durchgaenge/{r_l}/einbeziehen", json={"item_id": z}).status_code == 200
-        pr = k["pruefer"].get(f"/api/material/pruefungen/{entwurf}").json["pruefung"]
-        assert pr["round_id"] == r_l, pr                       # der offene Entwurf zählt wieder hier
-    print("Verschieben und Durchgänge bestanden.")
-
-
 # --- 8.2/6: Eine Heimat (Kritik 2) -------------------------------------------------------------------------------------
 
 def test_eine_heimat():
@@ -2230,7 +2096,6 @@ if __name__ == "__main__":
     test_nichts_aus_b()
     test_felder_im_inhalt()
     test_vererbung_und_heimat()
-    test_verschieben_und_durchgaenge()
     test_eine_heimat()
     test_kein_abziehen()
     test_produktjournal()
