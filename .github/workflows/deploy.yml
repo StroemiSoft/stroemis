@@ -1,14 +1,22 @@
 name: Deploy
 
-# Baut und startet den Docker-Compose-Stack auf dem VPS neu – bei jedem Push, oder von Hand über
-# "Run workflow". Zwei Umgebungen auf demselben VPS, jede in einem eigenen Klon des Repositories:
-#   main  →  Produktion   (strömis.de,     Ordner DEPLOY_PATH,      Port 8080)
-#   dev   →  Entwicklung  (dev.strömis.de, Ordner DEPLOY_PATH_DEV,  Port 8008)
-# Der Build läuft auf dem VPS selbst (kein Registry-Umweg nötig); siehe README.md, Abschnitte
-# "Automatisches Deployment" und "Entwicklungsumgebung" für die einmalige Einrichtung.
+# Wann was ausgerollt wird (Ablauf: ausrollen.yml – vorspulen, bauen, /healthz abwarten, sonst zurückrollen):
+#   main → Produktion  erst, wenn der Lauf „Tests“ für genau diesen Commit auf main grün ist (workflow_run). Ein roter
+#                      oder abgebrochener Lauf rollt nichts aus. Seit dem 08.12.2026 – vorher startete der Deploy mit
+#                      dem Push, parallel zu den Tests, und rote Stände gingen in die Produktion.
+#   dev                zieht danach von selbst nach: Liegt dev nur hinter dem ausgerollten Commit, wird es vorgespult
+#                      und dev.strömis.de ausgerollt. Hat dev eigene Commits, bleibt es stehen (Warnung) – dann main von
+#                      Hand in dev mergen (README, Entwicklungsumgebung).
+#   Push auf dev       rollt dev.strömis.de aus (Pull Requests gegen dev, Vorspulen von Hand).
+#   „Run workflow“     rollt den gewählten Zweig (main oder dev) auf seinem neuesten Stand aus – der Notweg, ohne
+#                      auf Tests zu warten.
 on:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+    branches: [main]
   push:
-    branches: [main, dev]
+    branches: [dev]
   workflow_dispatch:
 
 # Läuft ein Deploy noch, wartet der nächste statt parallel zu starten – auch zwischen Produktion und
@@ -18,46 +26,98 @@ concurrency:
   group: deploy
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
-  deploy:
-    # Andere Zweige werden nie ausgerollt – auch nicht über "Run workflow".
-    if: github.ref_name == 'main' || github.ref_name == 'dev'
+  # Was ausgerollt wird: Zweig und Commit je Auslöser. Für main über die Tests nur ein Push auf main in diesem
+  # Repository (kein Pull Request aus einem fremden Zweig, der zufällig „main“ heißt) und nur bei Grün.
+  plan:
+    name: Was wird ausgerollt?
     runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      zweig: ${{ steps.p.outputs.zweig }}
+      sha: ${{ steps.p.outputs.sha }}
+      nachziehen: ${{ steps.p.outputs.nachziehen }}
     steps:
-      - name: Auf dem VPS git pull und docker compose up --build ausführen (${{ github.ref_name }})
-        # Auf einen festen Stand gepinnt (Tag v1 vom 2026-10-15): Ein wanderndes Tag könnte sonst
-        # morgen anderen Code mit dem Deploy-Schlüssel ausführen. Zum Heben: neue Prüfsumme eintragen.
-        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1
+      - id: p
         env:
-          ZWEIG: ${{ github.ref_name }}
-          # Entwicklung: eigener Klon. Ohne Secret DEPLOY_PATH_DEV liegt er neben dem der Produktion
-          # (DEPLOY_PATH mit „-dev“ dahinter).
-          ZIEL: ${{ github.ref_name == 'main' && secrets.DEPLOY_PATH || (secrets.DEPLOY_PATH_DEV || format('{0}-dev', secrets.DEPLOY_PATH)) }}
+          EREIGNIS: ${{ github.event_name }}
+          REF: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          T_ERGEBNIS: ${{ github.event.workflow_run.conclusion }}
+          T_EREIGNIS: ${{ github.event.workflow_run.event }}
+          T_ZWEIG: ${{ github.event.workflow_run.head_branch }}
+          T_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          T_SHA: ${{ github.event.workflow_run.head_sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          case "$EREIGNIS" in
+            workflow_run)
+              if [ "$T_ERGEBNIS" = success ] && [ "$T_EREIGNIS" = push ] && [ "$T_ZWEIG" = main ] && [ "$T_REPO" = "$REPO" ]; then
+                echo "zweig=main" >> "$GITHUB_OUTPUT"; echo "sha=$T_SHA" >> "$GITHUB_OUTPUT"; echo "nachziehen=ja" >> "$GITHUB_OUTPUT"
+                echo "Tests auf main grün für $T_SHA → Produktion, danach dev."
+              else
+                echo "Tests: $T_ERGEBNIS ($T_EREIGNIS auf $T_ZWEIG) – nichts ausgerollt."
+                if [ "$T_EREIGNIS" = push ] && [ "$T_ERGEBNIS" != success ]; then
+                  echo "::warning title=Kein Deploy::Tests auf main nicht grün ($T_ERGEBNIS) – $T_SHA wurde nicht ausgerollt."
+                fi
+              fi ;;
+            push|workflow_dispatch)
+              case "$REF" in
+                main|dev) echo "zweig=$REF" >> "$GITHUB_OUTPUT"; echo "sha=$SHA" >> "$GITHUB_OUTPUT"; echo "$EREIGNIS → $REF @ $SHA" ;;
+                *) echo "::error::Der Zweig $REF wird nie ausgerollt."; exit 1 ;;
+              esac ;;
+          esac
+
+  ausrollen:
+    needs: plan
+    if: needs.plan.outputs.zweig != ''
+    uses: ./.github/workflows/ausrollen.yml
+    with:
+      zweig: ${{ needs.plan.outputs.zweig }}
+      sha: ${{ needs.plan.outputs.sha }}
+    secrets: inherit
+
+  # dev auf den gerade ausgerollten Commit vorspulen – nur, wenn dev keine eigenen Commits hat. Gepusht wird mit dem
+  # GITHUB_TOKEN; ein solcher Push startet keinen neuen Workflow, deshalb rollt der nächste Job dev selbst aus.
+  dev-nachziehen:
+    name: dev nachziehen
+    needs: [plan, ausrollen]
+    if: needs.plan.outputs.nachziehen == 'ja'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      vorgespult: ${{ steps.v.outputs.vorgespult }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          host: ${{ secrets.DEPLOY_HOST }}
-          username: ${{ secrets.DEPLOY_USER }}
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          port: ${{ secrets.DEPLOY_PORT || 22 }}
-          envs: ZWEIG,ZIEL
-          script: |
-            set -e
-            case "$ZWEIG" in main|dev) ;; *) echo "Der Zweig $ZWEIG wird nicht ausgerollt." >&2; exit 1 ;; esac
-            if [ ! -d "$ZIEL/.git" ]; then
-              echo "Auf dem VPS gibt es unter $ZIEL noch keinen Klon für den Zweig $ZWEIG." >&2
-              echo "Einmalig einrichten: scripts/dev-einrichten.sh (siehe README, Entwicklungsumgebung)." >&2
-              exit 1
-            fi
-            cd "$ZIEL"
-            git fetch origin "$ZWEIG"
-            git checkout "$ZWEIG"
-            git merge --ff-only "origin/$ZWEIG"
-            # Der Container läuft als Nutzer 1000 und schreibt nach ./data. Gehört der Ordner jemand
-            # anderem (oder fehlt er – dann legt Docker ihn als root an), stürbe jeder Arbeitsprozess
-            # beim Start. Dann lieber hier abbrechen: Der laufende Container bleibt, wie er ist.
-            if [ "$(stat -c %u data 2>/dev/null)" != "1000" ]; then
-              echo "$ZIEL/data fehlt oder gehört nicht dem Nutzer 1000 – Deploy abgebrochen." >&2
-              echo "Einmalig:  mkdir -p '$ZIEL/data' && sudo chown -R 1000:1000 '$ZIEL/data'" >&2
-              exit 1
-            fi
-            docker compose up -d --build --remove-orphans
-            docker image prune -f
+          fetch-depth: 0
+      - id: v
+        env:
+          SHA: ${{ needs.plan.outputs.sha }}
+        run: |
+          git fetch -q origin dev
+          if [ "$(git rev-parse origin/dev)" = "$SHA" ]; then
+            echo "dev steht schon auf $SHA."
+            echo "vorgespult=nein" >> "$GITHUB_OUTPUT"
+          elif git merge-base --is-ancestor origin/dev "$SHA"; then
+            git push origin "$SHA:refs/heads/dev"
+            echo "dev vorgespult auf $SHA."
+            echo "vorgespult=ja" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning title=dev nicht nachgezogen::dev hat eigene Commits – main von Hand in dev mergen (README, Entwicklungsumgebung)."
+            echo "vorgespult=nein" >> "$GITHUB_OUTPUT"
+          fi
+
+  dev-ausrollen:
+    needs: [plan, dev-nachziehen]
+    if: needs.dev-nachziehen.outputs.vorgespult == 'ja'
+    uses: ./.github/workflows/ausrollen.yml
+    with:
+      zweig: dev
+      sha: ${{ needs.plan.outputs.sha }}
+    secrets: inherit

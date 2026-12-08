@@ -126,39 +126,56 @@ jobs:
       # 15 Minuten. Was nur auf dem Entwicklungsrechner liegt, entfällt: die Kopie einer Datenbank auf Stand 7
       # (MATERIAL_KOPIE_STAND_7) und die Wiki-Artikel unter /home/harness. Am Ende stehen die Protokolle der roten
       # Dateien aufklappbar im Log.
+      # Derselbe Lauf wie lokal (scripts/tests.py): Teil K von N nach den Laufzeiten in tests/laufzeiten.json
+      # ausgeglichen, lange Dateien zuerst, je Kern eine gleichzeitig, höchstens 15 Minuten je Datei. Rote Dateien laufen
+      # einmal allein nach; grün allein heißt „wackelig“ (Warnung, Lauf grün), rot allein heißt rot.
       - name: Testsuite (Teil ${{ matrix.teil }})
         env:
           TEILE: ${{ strategy.job-total }}
           INDEX: ${{ strategy.job-index }}
-        run: |
-          logs="$RUNNER_TEMP/testlogs"
-          mkdir -p "$logs"
-          LC_ALL=C ls tests/test_*.py | awk -v n="$TEILE" -v k="$INDEX" '(NR - 1) % n == k' > "$RUNNER_TEMP/dateien"
-          LOGS="$logs" xargs -P "$(nproc)" -n 1 sh -c '
-            n=$(basename "$1" .py); s=$(date +%s)
-            if timeout 900 python "$1" > "$LOGS/$n.log" 2>&1; then
-              echo "ok      $n ($(( $(date +%s) - s )) s)"
-            else
-              rc=$?; touch "$LOGS/$n.rot"
-              echo "ROT     $n (Rückgabewert $rc, $(( $(date +%s) - s )) s)"
-            fi' _ < "$RUNNER_TEMP/dateien"
-          rot=0
-          for f in "$logs"/*.rot; do
-            [ -e "$f" ] || continue
-            rot=$((rot + 1)); n=$(basename "$f" .rot)
-            echo "::group::$n – letzte 300 Zeilen"
-            tail -n 300 "$logs/$n.log"
-            echo "::endgroup::"
-            echo "::error title=$n::$n ist rot (Protokoll oben aufklappen)"
-          done
-          echo "Teil $((INDEX + 1)) von $TEILE: $(wc -l < "$RUNNER_TEMP/dateien") von $(ls tests/test_*.py | wc -l) Testdateien, davon $rot rot."
-          [ "$rot" -eq 0 ]
+        run: python scripts/tests.py --teil "$((INDEX + 1))/$TEILE" --logs "$RUNNER_TEMP/testlogs"
+      - name: Protokolle
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: testlogs-teil-${{ matrix.teil }}
+          path: ${{ runner.temp }}/testlogs
+          retention-days: 7
 
-  # Die Pflichtprüfung „Tests“ (Settings → Rules) – grün nur, wenn veraPDF da war und jeder Teil grün ist. Ein
+  # Das Image, das der VPS beim Deploy baut, hier schon einmal: bauen, mit denselben Schutzschaltern wie in
+  # docker-compose.yml starten (nur lesbar, ohne Rechte) und auf /healthz warten. Ein kaputtes Dockerfile, ein Paket,
+  # das sich im Image nicht installiert, oder ein Fehler beim Start fällt so vor dem Merge auf – nicht erst auf dem VPS.
+  image:
+    name: Docker-Image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Bauen
+        run: docker build -t stroemis-ci .
+      - name: Starten und auf /healthz warten
+        run: |
+          mkdir -p "$RUNNER_TEMP/data" && sudo chown 1000:1000 "$RUNNER_TEMP/data"
+          printf 'SECRET_KEY=%s\nADMIN_EMAIL=admin@example.org\nADMIN_PASSWORD=ci-passwort-123\nBASE_URL=http://127.0.0.1:8080\nCOOKIE_SECURE=false\n' \
+            "$(openssl rand -hex 24)" > "$RUNNER_TEMP/env"
+          docker run -d --name stroemis-ci --env-file "$RUNNER_TEMP/env" -v "$RUNNER_TEMP/data:/data" --read-only \
+            --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true -p 8080:8080 stroemis-ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/healthz > /dev/null; then echo "gesund nach $((i * 3)) s"; exit 0; fi
+            sleep 3
+          done
+          docker logs stroemis-ci 2>&1 | tail -n 100
+          echo "::error title=Docker-Image::Container nach 90 s nicht gesund (/healthz)"
+          exit 1
+
+  # Die Pflichtprüfung „Tests“ (Settings → Rules) – grün nur, wenn veraPDF da war, jeder Teil grün ist und das Image
+  # startet. Auf main löst ihr grünes Ende den Deploy aus (deploy.yml, workflow_run). Ein
   # abgebrochener Lauf (neuer Push, siehe concurrency) bleibt abgebrochen.
   tests:
     name: Tests
-    needs: [verapdf, teile]
+    needs: [verapdf, teile, image]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -167,6 +184,7 @@ jobs:
         env:
           VERAPDF: ${{ needs.verapdf.result }}
           TEILE: ${{ needs.teile.result }}
+          IMAGE: ${{ needs.image.result }}
         run: |
-          echo "veraPDF holen: $VERAPDF · Teile: $TEILE"
-          [ "$VERAPDF" = success ] && [ "$TEILE" = success ]
+          echo "veraPDF holen: $VERAPDF · Teile: $TEILE · Docker-Image: $IMAGE"
+          [ "$VERAPDF" = success ] && [ "$TEILE" = success ] && [ "$IMAGE" = success ]
