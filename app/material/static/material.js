@@ -2108,7 +2108,8 @@
     const proz = z.gesamt ? Math.round((100 * fertig) / z.gesamt) : 0;
     const rechnung = z.ausgenommen ? `${z.erledigt} erledigt + ${z.ausgenommen} ausgenommen = ${fertig} von ${z.gesamt} fertig`
       : `${fertig} von ${z.gesamt} erledigt`;
-    return `<span class="mat-fortschritt"${kopf ? ' aria-hidden="true"' : ` title="${esc(rechnung)}"`}><span style="width:${proz}%"></span></span>
+    // Voll (alles fertig) grün, sonst neutral (material.css).
+    return `<span class="mat-fortschritt"${kopf ? ' aria-hidden="true"' : ` title="${esc(rechnung)}"`}><span${z.gesamt && fertig >= z.gesamt ? ' class="voll"' : ""} style="width:${proz}%"></span></span>
       <span class="small">${fertig} von ${z.gesamt} fertig${!kopf && z.in_pruefung ? ` · ${z.in_pruefung} in Prüfung` : ""}</span>`;
   }
   // Was einen laufenden Durchgang noch vom Abschluss trennt – mit denselben Wörtern wie die Filter.

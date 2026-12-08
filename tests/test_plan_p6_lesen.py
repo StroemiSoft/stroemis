@@ -78,7 +78,7 @@ def test_statisch():
     assert ":is(.menue-trenner, .mat-menue-trenner) { border: 0; border-top: 2px solid var(--linie); margin: 0; }" in css
     md, lese = lies("app/static/js/markdown.js"), lies("app/templates/wiki_lesemodus.html")
     # Zusatz 3: Schrift auf Gelb im dunklen Rot.
-    assert ".tc-gelb { background: var(--gelb); color: var(--rot-auf-flaeche); font-weight: 600; padding: 0 3px; }" in css
+    assert ".tc-gelb { background: var(--gelb); color: var(--rot-dunkel); font-weight: 600; padding: 0 3px; }" in css
     # C10: die Ansage steht von Anfang an (leer) hinter der Liste; Zahl, Einzahl, „Keine Treffer“; geleert mit der Liste.
     such = abschnitt(md, "  function sucheVerdrahten(feld, liste, {", "\n  }\n")
     assert ('const ansage = document.createElement("p");\n    ansage.className = "nur-vorlesen";\n'

@@ -62,7 +62,7 @@ def test_f55_tokens_und_kontrast():
     roh = lies(APP_CSS)
     for name, wert in (("--status-gesperrt", "var(--rot)"), ("--status-gesperrt-text", "var(--rot-dunkel)"),
                        ("--status-gesperrt-fl", "var(--rot-hell)"), ("--status-warnung", "var(--gelb)"),
-                       ("--status-warnung-auf", "var(--anthrazit)"), ("--status-warnung-ka", "var(--gelb-dunkel)"),
+                       ("--status-warnung-auf", "var(--anthrazit-fest)"), ("--status-warnung-ka", "var(--gelb-dunkel)"),
                        ("--status-ok", "var(--ok)"), ("--status-info", "var(--wasser)"), ("--status-info-fl", "var(--co-info-fl)")):
         assert f"{name}: {wert};" in roh, name
     for z in ZUSTAENDE:
@@ -108,7 +108,7 @@ def test_f8_banner_neu():
     # Lebenslauf-PDF: Kasten „NEU“ rot wie gesperrt.
     assert "zustand.status in ('ausgesondert', 'gesperrt', 'lebensdauer', 'neu')" in lies("app/material/templates/material/pdf/lebenslauf.html")
     # Marke, Kachel und Zahl „neu“: gelb (hell mit Kante), nicht mehr Info-Blau.
-    assert ".s-neu.mat-status { background: var(--status-warnung-fl); color: var(--status-warnung-auf); box-shadow: inset 0 0 0 1px var(--status-warnung-ka); }" in css
+    assert ".s-neu.mat-status { background: var(--status-warnung-fl); color: var(--anthrazit); box-shadow: inset 0 0 0 1px var(--status-warnung-ka); }" in css
     assert ".mat-kachel:is(.s-bald_faellig, .s-neu) { border-top-color: var(--status-warnung-ka); }" in css
     assert ".mat-zahl.s-neu { background: var(--status-warnung-fl);" in css
 

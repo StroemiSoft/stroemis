@@ -20,6 +20,7 @@
       --anthrazit: #575756;
       --grau: #6d6d6c;
       --weiss: #ffffff;
+      --weiss-fest: #ffffff;
       --font: Univers, "Univers Next", "Univers LT Std", Arial, Helvetica, sans-serif;
       --topbar: 52px;
       --radius: 2px;
@@ -29,10 +30,20 @@
       --sicher-links: env(safe-area-inset-left, 0px);
       --sicher-rechts: env(safe-area-inset-right, 0px);
     }
+    /* Dunkles Schema (Phase 1b): Die Seite hat kein Skript und folgt deshalb nur dem Gerät, nicht der Wahl im Profil.
+       Dieselben dunklen Werte wie in app.css (light-dark(), zweiter Wert) – ein Test hält beide gleich. */
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --anthrazit: #d9d9d6;
+        --grau: #a8a8a4;
+        --weiss: #1e1e1d;
+      }
+    }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: var(--font); font-size: 15px; line-height: 1.45; color: var(--anthrazit); background: var(--weiss); }
     .bauchbinde { height: calc(var(--topbar) + var(--sicher-oben)); padding: var(--sicher-oben) calc(16px + var(--sicher-rechts)) 0 calc(16px + var(--sicher-links));
-      background: var(--rot); color: var(--weiss); display: flex; align-items: center; gap: 12px; }
+      background: var(--rot); color: var(--weiss-fest); display: flex; align-items: center; gap: 12px; }
     .bauchbinde img { height: 44px; width: auto; display: block; }
     .bauchbinde .trenner { width: 2px; height: 30px; background: var(--gelb); opacity: .9; }
     .bauchbinde .name { font-weight: 600; line-height: 1.15; }
@@ -41,7 +52,7 @@
     h1 { font-size: 1.7rem; font-weight: 700; color: var(--anthrazit); line-height: 1.2; margin: 0 0 .5em; }   /* wie app.css (Phase 1, 08.12.2026) */
     p { margin: 0 0 .9em; }
     .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 18px; margin-top: 6px;
-      border-radius: var(--radius); background: var(--rot); color: var(--weiss); font-weight: 700; text-decoration: none; }
+      border-radius: var(--radius); background: var(--rot); color: var(--weiss-fest); font-weight: 700; text-decoration: none; }
     @media (hover: hover) and (pointer: fine) { .btn:hover { background: var(--rot-dunkel); } }
     @media (pointer: coarse) { .btn:active { background: var(--rot-dunkel); } }
     :focus-visible { outline: 2px solid var(--anthrazit); outline-offset: 2px; box-shadow: 0 0 0 5px var(--fokus-hof); }

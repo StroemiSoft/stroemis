@@ -13,6 +13,23 @@
     } catch (err) { S.toast(err.message, true); }
   });
 
+  /* Darstellung (Phase 1b): wirkt sofort, ohne Speichern-Knopf – gespeichert je Gerät (S.farbschema), der Toast nennt
+     die Wahl. Der gewählte Knopf trägt aria-pressed (Auswahlzustand aus app.css). */
+  const NAMEN = { system: "System", hell: "Hell", dunkel: "Dunkel" };
+  const wahl = document.querySelector(".farbschema-wahl");
+  const zeigeWahl = (w) => wahl.querySelectorAll("button[data-schema]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.schema === w)));
+  zeigeWahl(S.farbschema.lesen());
+  wahl.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-schema]");
+    if (!b || b.getAttribute("aria-pressed") === "true") return;
+    const gespeichert = S.farbschema.setzen(b.dataset.schema);
+    zeigeWahl(b.dataset.schema);
+    S.toast(gespeichert ? `Darstellung: ${NAMEN[b.dataset.schema]}`
+      : `Darstellung: ${NAMEN[b.dataset.schema]} – nur für diese Seite, der Browser speichert hier nichts`);
+  });
+  // Wechselt die Wahl in einem anderen Fenster, zieht der Umschalter hier nach.
+  window.addEventListener("storage", () => zeigeWahl(S.farbschema.lesen()));
+
   /* Profilbild. Der Dateiwähler bleibt verborgen und wird über den Knopf ausgelöst – ein
      nacktes <input type="file"> fällt sonst aus dem Formularbild der übrigen Seite. */
   const vorschau = document.getElementById("pb-vorschau");

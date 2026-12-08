@@ -37,6 +37,14 @@
   --weiss: #ffffff;
   --wasser: #0069b4;      /* DLRG-Blau */
   --ok: #2b7a3d;
+  /* Rot als Schrift (Fehler, Warnsatz, „Pflicht“, Stoppuhr): im hellen Schema das Hausrot, im dunklen eine hellere Stufe –
+     das Hausrot erreicht auf der dunklen Fläche nur 3,4 : 1. Rote Flächen (Kopfleiste, Hauptknopf, Banner) bleiben --rot. */
+  --rot-text: var(--rot);
+  /* In beiden Schemata gleich (dunkles Schema unten): Weiß als Schrift auf Rot, auf Fotos und dunklen Überlagerungen,
+     Anthrazit als Schrift auf Gelb, Schwarz hinter Fotos und Videos. --weiss und --anthrazit tragen im dunklen Schema ihre Rolle (Fläche, Text). */
+  --weiss-fest: #ffffff;
+  --anthrazit-fest: #575756;
+  --schwarz-fest: #3c3c3b;
   --font: Univers, "Univers Next", "Univers LT Std", Arial, Helvetica, sans-serif;
   --font-marke: "DLRG Univers", Univers, "Univers Next", Arial, Helvetica, sans-serif;
   --topbar: 52px;
@@ -112,7 +120,8 @@
   --abdunkeln-stark: rgba(60, 60, 59, .96);   /* Plan Phase 5d, F17: vorher .9 – der Text dahinter blieb lesbar */
   --fokus-hof: rgba(255, 237, 0, .6);   /* gelber Hof um den Tastaturfokus */
   --markierung: #fff3a8;                /* markierte Stelle im Text (Kommentar, Hervorhebung) */
-  --ok-hell: #dff0e2;                   /* Fläche „hinzugekommen / in Ordnung“ (Versionsvergleich) */
+  --ok-hell: #e3f1e6;                   /* Fläche „hinzugekommen / in Ordnung“ (Versionsvergleich; Phase 1b: vorher #dff0e2,
+                                           Grün darauf nur 4,48 : 1) */
   /* Sicherheitszustände (Maßnahmenplan 08.12.2026, Phase 1, F55): eigene Signalfarben, nur über diese Tokens gefärbt –
      Rot trägt sonst nur Marke (Logo, Bauchbinde, die eine Hauptaktion) und Gefahr. Je Zustand die Signalfarbe (kräftige
      Fläche einer Marke oder eines Banners, Kante, Balken), die Schrift darauf (-auf), eine helle Fläche (-fl) und die
@@ -120,11 +129,11 @@
      Zeichen stehen immer dabei (WCAG 1.4.1). Werte und Kontraste: Designsprache, Abschnitt Tokens; das dunkle Schema
      (Phase 1b) setzt nur diese Werte um.
      gesperrt – gesperrt, nicht einsetzen, Mangel, mangelhaft, überfällig, Lebensdauer erreicht. */
-  --status-gesperrt: var(--rot);              --status-gesperrt-auf: var(--weiss);
+  --status-gesperrt: var(--rot);              --status-gesperrt-auf: var(--weiss-fest);
   --status-gesperrt-fl: var(--rot-hell);      --status-gesperrt-text: var(--rot-dunkel);
   /* warnung – bald fällig, neu (Eingangsprüfung offen), in Arbeit. Gelb mit dunkler Schrift; als Kante und Balken auf
      Weiß das dunklere Gelb (-ka). Eine gelbe Schrift gibt es nicht. */
-  --status-warnung: var(--gelb);              --status-warnung-auf: var(--anthrazit);
+  --status-warnung: var(--gelb);              --status-warnung-auf: var(--anthrazit-fest);
   --status-warnung-fl: var(--co-warning-fl);  --status-warnung-ka: var(--gelb-dunkel);
   /* ok – nur „bestanden“ und „in Ordnung/einsatzbereit“. */
   --status-ok: var(--ok);                     --status-ok-auf: var(--weiss);
@@ -132,6 +141,62 @@
   /* info – nur reine Information (offen, läuft, Beleg aus dem Archiv) – nie für etwas, das man nicht einsetzen darf. */
   --status-info: var(--wasser);               --status-info-auf: var(--weiss);
   --status-info-fl: var(--co-info-fl);        --status-info-text: var(--wasser);
+}
+
+/* Dunkles Schema (Maßnahmenplan 08.12.2026, Phase 1b – Entscheidung des Nutzers vom 08.12.2026): Es folgt der
+   Einstellung des Geräts; im Profil wählt man „System / Hell / Dunkel“, gespeichert je Gerät (localStorage). Ein kleines
+   Skript im Kopf von base.html setzt data-farbschema="hell|dunkel" an <html>, bevor gezeichnet wird; „System“ setzt
+   nichts. Jedes Farb-Token, das sich ändert, steht hier EINMAL als light-dark(<Wert wie oben>, <dunkler Wert>) – welcher
+   Wert gilt, entscheidet color-scheme: am Wurzelelement nach Gerät oder Wahl, und wo etwas hell bleiben muss (Druck,
+   Karte, Unterschrift auf Papier), setzt die Stelle nur color-scheme: light. Browser ohne light-dark() (Safari vor
+   17.5) bleiben hell: Der ganze Block steht in @supports. Der erste Wert gleicht dem in :root oben (Test
+   tests/test_plan0812_p1b.py).
+   Im dunklen Schema tragen die Grund-Tokens ihre Rolle, nicht ihren Farbnamen: --weiss ist die Grundfläche,
+   --grau-hell die abgesetzte Fläche, --anthrazit der Text, --schwarz der kräftige Text, --grau der Nebentext. Rot als
+   Marke bleibt (Kopfleiste, Hauptknopf, Banner mit weißer Schrift), Gelb als Signal ebenso (Schrift darauf dunkel);
+   Rot, Blau und Grün als Schrift bekommen eine hellere Stufe (≥ 4,5 : 1 auf jeder dunklen Fläche). Grün und Blau als
+   Fläche tragen im Dunkeln dunkle Schrift (--status-ok-auf, --status-info-auf = --weiss). Werte und Kontraste:
+   Designsprache, Abschnitt Tokens. Neue Farben nur als Token mit hellem und dunklem Wert. */
+@supports (color: light-dark(#fff, #000)) {
+  :root { color-scheme: light dark; }
+  :root[data-farbschema="hell"] { color-scheme: light; }
+  :root[data-farbschema="dunkel"] { color-scheme: dark; }
+  :root {
+    --rot-hell: light-dark(#fdeaec, #3d1b1e);
+    --rot-auf-flaeche: light-dark(var(--rot-dunkel), #ff8c91);
+    --rot-text: light-dark(var(--rot), #ff8c91);
+    --anthrazit: light-dark(#575756, #d9d9d6);
+    --schwarz: light-dark(#3c3c3b, #f3f3f1);
+    --grau: light-dark(#6d6d6c, #a8a8a4);
+    --grau-hell: light-dark(#f3f3f3, #2b2b2a);
+    --linie: light-dark(#dadada, #4b4b49);
+    --weiss: light-dark(#ffffff, #1e1e1d);
+    --wasser: light-dark(#0069b4, #5eaee8);
+    --ok: light-dark(#2b7a3d, #5dbe74);
+    --schatten-menue: 0 6px 20px light-dark(rgba(0, 0, 0, .2), rgba(0, 0, 0, .6));
+    --schatten-dialog: 0 10px 40px light-dark(rgba(0, 0, 0, .3), rgba(0, 0, 0, .7));
+    --schatten-karte: 0 1px 4px light-dark(rgba(0, 0, 0, .35), rgba(0, 0, 0, .7));
+    --schatten-leiste: 0 8px 24px light-dark(rgba(0, 0, 0, .22), rgba(0, 0, 0, .6));
+    --co-info-fl: light-dark(#eaf2f9, #172a3b);
+    --co-warning-fl: light-dark(#fffbd6, #38330f);
+    --co-success-fl: light-dark(#e9f5ec, #1b3122);
+    --co-rosa-fl: light-dark(#fde8ee, #3d2029);
+    --co-pfirsich-fl: light-dark(#fdeee0, #3b2a1b);
+    --co-sonne-fl: light-dark(#fdf6d8, #37321a);
+    --co-mint-fl: light-dark(#e4f5ea, #1c3426);
+    --co-himmel-fl: light-dark(#e4f0fa, #1a2c3c);
+    --co-flieder-fl: light-dark(#efe6f7, #2e2439);
+    --co-sand-fl: light-dark(#f3ede3, #332d24);
+    --co-stein-fl: light-dark(#f0f0f0, #2e2e2d);
+    --abdunkeln-leicht: light-dark(rgba(60, 60, 59, .35), rgba(0, 0, 0, .5));
+    --abdunkeln: light-dark(rgba(60, 60, 59, .55), rgba(0, 0, 0, .7));
+    --abdunkeln-stark: light-dark(rgba(60, 60, 59, .96), rgba(10, 10, 10, .96));
+    --markierung: light-dark(#fff3a8, #5c5200);
+    --ok-hell: light-dark(#e3f1e6, #21402a);
+    --status-gesperrt-text: light-dark(var(--rot-dunkel), #ff8c91);
+  }
+  /* Gedruckt wird immer hell – auch wenn das Gerät dunkel ist oder „Dunkel“ gewählt ist. */
+  @media print { :root, :root[data-farbschema] { color-scheme: light; } }
 }
 
 * { box-sizing: border-box; }
@@ -166,7 +231,7 @@ img { max-width: 100%; }
 /* Tastaturfokus: Gelb allein war auf Weiß unsichtbar (1,2:1). Ein anthrazitfarbener Ring
    mit gelbem Hof ist auf Weiß, Rot und Gelb zu sehen. */
 :focus-visible { outline: 2px solid var(--anthrazit); outline-offset: 2px; box-shadow: 0 0 0 5px var(--fokus-hof); }
-.bauchbinde :focus-visible { outline-color: var(--weiss); box-shadow: none; }
+.bauchbinde :focus-visible { outline-color: var(--weiss-fest); box-shadow: none; }
 .hidden { display: none !important; }
 /* Wiederkehrende Abstände statt Inline-Stil (UI/UX D12): ein Block, der sich vom vorigen absetzt (Knopfzeile unter einem
    Formular, Zeile unter einer Liste), eine Zwischenüberschrift in einem Panel oder Dialog; Text mit seinen Zeilen. */
@@ -182,7 +247,7 @@ h3.abgesetzt { margin-top: 18px; }
   position: sticky; top: 0; z-index: 1200;
   height: var(--kopf-hoehe);
   background: var(--rot);
-  color: var(--weiss);
+  color: var(--weiss-fest);
   display: flex; align-items: stretch; gap: 8px;
   padding: 0 12px 0 0;
 }
@@ -190,9 +255,9 @@ h3.abgesetzt { margin-top: 18px; }
 .brand {
   display: flex; align-items: center; gap: 12px;
   padding: 0 18px;
-  color: var(--weiss); text-decoration: none;
+  color: var(--weiss-fest); text-decoration: none;
 }
-@media (hover: hover) and (pointer: fine) { .brand:hover { color: var(--weiss); } }
+@media (hover: hover) and (pointer: fine) { .brand:hover { color: var(--weiss-fest); } }
 .wortmarke { color: var(--gelb); font-weight: 700; font-size: 1.45rem; letter-spacing: .02em; line-height: 1; display: flex; align-items: center; }
 .wortmarke img { height: 24px; width: auto; display: block; }
 /* Eigenes Zeichen statt Schriftzug. Es ist hochformatig bis quadratisch, deshalb richtet es
@@ -212,21 +277,21 @@ h3.abgesetzt { margin-top: 18px; }
 .nav a, .nav button { white-space: nowrap; flex: none; }
 .nav a {
   display: flex; align-items: center; padding: 0 12px;
-  color: var(--weiss); text-decoration: none; font-weight: 600;
+  color: var(--weiss-fest); text-decoration: none; font-weight: 600;
   border-bottom: 4px solid transparent;
 }
 /* Überfahren und geöffnet dunkler statt heller (Neubewertung 07.12.2026, C11/B8): Weiß auf dem aufgehellten Rot kam nur
    auf 4,3–4,5 : 1, auf --rot-dunkel sind es 7,4 : 1. Gilt für Links, Knöpfe („Mehr“, Profil) und den Finger (:active). */
-@media (hover: hover) and (pointer: fine) { .nav a:hover { background: var(--rot-dunkel); color: var(--weiss); } }
+@media (hover: hover) and (pointer: fine) { .nav a:hover { background: var(--rot-dunkel); color: var(--weiss-fest); } }
 .nav a.active { border-bottom-color: var(--gelb); }
 /* 85 % Weiß auf Rot ergab nur 3,8:1 – der eigene Name stand blasser da als jede Schaltfläche; auch 95 % blieben mit
    4,48 : 1 knapp darunter, jetzt volles Weiß (4,9 : 1; Audit B5). */
 /* Abstand zu „Profil“ als Rand (das Leerzeichen am Ende des Namens fällt im Flex-Element weg, trennt aber beim
    Vorlesen): Steht „Profil“ ohne Namen im Menü „Mehr“, rückte ein festes Leerzeichen davor es sonst ein. Der Name
    steht so kräftig wie „Profil“ dahinter – ein Link, eine Schriftstärke (Geräte-Prüfung vom 21.10.2026). */
-.nav .user { color: var(--weiss); font-weight: inherit; margin-right: .278em; }
+.nav .user { color: var(--weiss-fest); font-weight: inherit; margin-right: .278em; }
 .nav button {
-  background: none; border: 0; color: var(--weiss); font: inherit; font-weight: 600;
+  background: none; border: 0; color: var(--weiss-fest); font: inherit; font-weight: 600;
   padding: 0 12px; cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) { .nav button:hover { background: var(--rot-dunkel); } }
@@ -296,12 +361,12 @@ h3.abgesetzt { margin-top: 18px; }
 @media (scripting: none) {
   .nav-profil, .nav-profil-liste[hidden] { display: contents; }
   .nav .nav-profil-knopf { display: none; }
-  .nav .nav-profil-liste :is(a, button) { width: auto; padding: 0 12px; color: var(--weiss);
+  .nav .nav-profil-liste :is(a, button) { width: auto; padding: 0 12px; color: var(--weiss-fest);
     border-left: 0; border-bottom: 4px solid transparent; }
-  .nav .nav-profil-liste a.active { border-bottom-color: var(--gelb); color: var(--weiss); }
-  .bauchbinde .nav-profil-liste :focus-visible { outline-color: var(--weiss); outline-offset: 2px; }
+  .nav .nav-profil-liste a.active { border-bottom-color: var(--gelb); color: var(--weiss-fest); }
+  .bauchbinde .nav-profil-liste :focus-visible { outline-color: var(--weiss-fest); outline-offset: 2px; }
   @media (hover: hover) and (pointer: fine) {
-    .nav .nav-profil-liste :is(a, button):hover { background: var(--rot-dunkel); color: var(--weiss); }
+    .nav .nav-profil-liste :is(a, button):hover { background: var(--rot-dunkel); color: var(--weiss-fest); }
   }
 }
 /* Wenig Höhe (Gerätetest 01.11.2026, Q1): Telefon und Tablet quer, ein niedriges Fenster oder eine offene Bildschirm-
@@ -331,32 +396,32 @@ html.tastatur .bauchbinde { position: relative; z-index: 1080; }
 /* --- Bausteine --------------------------------------------------------- */
 .btn {
   display: inline-flex; align-items: center; gap: 6px;
-  background: var(--rot); color: var(--weiss);
+  background: var(--rot); color: var(--weiss-fest);
   border: 1px solid var(--rot); border-radius: var(--radius);
   padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer;
   text-decoration: none; line-height: 1.2; white-space: nowrap;   /* ein Knopf bricht nie in sich um */
 }
-@media (hover: hover) and (pointer: fine) { .btn:hover { background: var(--rot-dunkel); border-color: var(--rot-dunkel); color: var(--weiss); } }
-.btn:disabled { opacity: .55; cursor: default; background: var(--rot); border-color: var(--rot); color: var(--weiss); }
-@media (hover: hover) and (pointer: fine) { .btn:disabled:hover { opacity: .55; cursor: default; background: var(--rot); border-color: var(--rot); color: var(--weiss); } }
+@media (hover: hover) and (pointer: fine) { .btn:hover { background: var(--rot-dunkel); border-color: var(--rot-dunkel); color: var(--weiss-fest); } }
+.btn:disabled { opacity: .55; cursor: default; background: var(--rot); border-color: var(--rot); color: var(--weiss-fest); }
+@media (hover: hover) and (pointer: fine) { .btn:disabled:hover { opacity: .55; cursor: default; background: var(--rot); border-color: var(--rot); color: var(--weiss-fest); } }
 /* Ausgegraute Hauptknöpfe mit Grund (UI/UX B1): aria-disabled sieht aus wie disabled, bleibt aber fokussierbar – app-weit,
    damit es auch auf Seiten ohne material.css wirkt (Profil, Unterschrift-Pad). */
-.btn[aria-disabled="true"] { opacity: .55; cursor: default; background: var(--rot); border-color: var(--rot); color: var(--weiss); }
-@media (hover: hover) and (pointer: fine) { .btn[aria-disabled="true"]:hover { opacity: .55; cursor: default; background: var(--rot); border-color: var(--rot); color: var(--weiss); } }
+.btn[aria-disabled="true"] { opacity: .55; cursor: default; background: var(--rot); border-color: var(--rot); color: var(--weiss-fest); }
+@media (hover: hover) and (pointer: fine) { .btn[aria-disabled="true"]:hover { opacity: .55; cursor: default; background: var(--rot); border-color: var(--rot); color: var(--weiss-fest); } }
 .btn.secondary[aria-disabled="true"] { background: var(--weiss); color: var(--anthrazit); border-color: var(--anthrazit); }
 @media (hover: hover) and (pointer: fine) { .btn.secondary[aria-disabled="true"]:hover { background: var(--weiss); color: var(--anthrazit); border-color: var(--anthrazit); } }
 .btn.secondary { background: var(--weiss); color: var(--anthrazit); border-color: var(--anthrazit); }
 @media (hover: hover) and (pointer: fine) { .btn.secondary:hover { background: var(--grau-hell); } }
 .btn.secondary:disabled { background: var(--weiss); color: var(--anthrazit); border-color: var(--anthrazit); }
 @media (hover: hover) and (pointer: fine) { .btn.secondary:disabled:hover { background: var(--weiss); color: var(--anthrazit); border-color: var(--anthrazit); } }
-.btn.danger { background: var(--weiss); color: var(--rot); border-color: var(--rot); }
+.btn.danger { background: var(--weiss); color: var(--rot-text); border-color: var(--rot); }
 @media (hover: hover) and (pointer: fine) { .btn.danger:hover { background: var(--rot-hell); color: var(--rot-auf-flaeche); } }
 .btn.small { padding: 5px 10px; font-size: var(--fs-klein); }
 /* Überfahren nur mit der Maus (Gerätetest B4): Chrome unter Android hält :hover nach einem Tipp fest – der Knopf blieb
    dunkelrot, bis man woanders hintippte. Alle :hover-Regeln stehen deshalb in (hover: hover) and (pointer: fine); am
    Finger zeigt :active dieselbe Farbe, solange der Finger liegt, und endet mit dem Loslassen. :focus-visible bleibt. */
 @media (pointer: coarse) {
-  .btn:active:not(:disabled, [aria-disabled="true"]) { background: var(--rot-dunkel); border-color: var(--rot-dunkel); color: var(--weiss); }
+  .btn:active:not(:disabled, [aria-disabled="true"]) { background: var(--rot-dunkel); border-color: var(--rot-dunkel); color: var(--weiss-fest); }
   .btn.secondary:active:not(:disabled, [aria-disabled="true"]) { background: var(--grau-hell); border-color: var(--anthrazit); color: var(--anthrazit); }
   .btn.danger:active:not(:disabled, [aria-disabled="true"]) { background: var(--rot-hell); border-color: var(--rot); color: var(--rot-auf-flaeche); }
   .nav a:active, .nav button:active { background: var(--rot-dunkel); }
@@ -429,7 +494,7 @@ input[type=radio], input[type=checkbox] { accent-color: var(--anthrazit); }
 /* Hilfetexte der Leitstelle höchstens etwa 70 Zeichen je Zeile (--zeilenbreite, Maßnahmenplan F15; vorher 100ch = rund
    120 Zeichen nach V10 vom 27.10.2026). */
 .leitstelle-hilfe .accordion-body, #bereich-nutzer > p.help, #bereich-einstellungen > p.help { max-width: var(--zeilenbreite); }
-.error { color: var(--rot); font-weight: 600; margin: 10px 0; }
+.error { color: var(--rot-text); font-weight: 600; margin: 10px 0; }
 .notice { background: var(--grau-hell); border-left: 4px solid var(--gelb); padding: 10px 12px; margin: 12px 0; }
 /* Hinweiskästen über die ganze Breite (Entscheidung des Nutzers vom 01.11.2026, ersetzt V10 vom 27.10.2026): Der Kasten
    nimmt die volle Breite seiner Spalte – seit dem 02.11.2026 auch sein Text (Nutzer: „Text soll über die Breite vom
@@ -457,7 +522,7 @@ input[type=radio], input[type=checkbox] { accent-color: var(--anthrazit); }
   padding: 1px 8px; border-radius: var(--radius-pille); vertical-align: middle;
   white-space: nowrap; text-transform: none; letter-spacing: 0;   /* nicht von einem Zwischentitel erben */
 }
-.badge { background: var(--gelb); color: var(--anthrazit); }
+.badge { background: var(--gelb); color: var(--anthrazit-fest); }
 /* Statusmarken – ein Farbsystem für alle Module (UI/UX D7): kräftig gefüllt mit weißer Schrift für Zustände (grün = in
    Ordnung/abgeschlossen, rot = Mangel/überfällig/veraltet), gelb für Hinweise und „bald/offen“, hellblau mit blauer Kante
    für Neues und Laufendes, hellgrau mit grauer Kante für Ruhendes. Dieselben Paare tragen die Materialablage
@@ -600,7 +665,7 @@ main.leitstelle .nutzer-rahmen:has(> table > tbody:empty) { min-height: 100vh; }
   max-width: 90vw;
 }
 #toast.show { opacity: 1; }
-#toast.err { background: var(--rot); }
+#toast.err { background: var(--rot); color: var(--weiss-fest); }
 /* Als Popover bringt der Browser eigene Vorgaben mit (Rahmen, Mitte, Canvas-Farben) – die
    müssen weichen, sonst sitzt der Toast als weißer Kasten in der Bildmitte. "inset: auto"
    räumt dabei aber auch die eigene Platzierung ab, und weil diese Regel die genauere ist,
@@ -618,9 +683,9 @@ main.leitstelle .nutzer-rahmen:has(> table > tbody:empty) { min-height: 100vh; }
 /* Meldung mit Knopf (S.toast(…, { aktion, tun }), z. B. „Rückgängig“ in der Leitstelle): nimmt Klicks an; der Knopf als
    Textknopf in Weiß auf dem dunklen Grund. */
 #toast.show.mit-aktion { pointer-events: auto; }
-#toast .toast-aktion { margin-left: 10px; padding: 0; border: 0; background: none; font: inherit; color: var(--weiss);
+#toast .toast-aktion { margin-left: 10px; padding: 0; border: 0; background: none; font: inherit; color: inherit;
   text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-#toast .toast-aktion:focus-visible { outline: 2px solid var(--weiss); outline-offset: 2px; }
+#toast .toast-aktion:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 /* Ist ein Dialog offen, sitzt die Meldung bei ihm (Positionswerte kommen von toastPositionieren
    in common.js) statt am unteren Fensterrand – auf einem hohen Bildschirm liegt sonst viel Platz
    dazwischen, und wer auf den Dialog schaut, sieht sie nicht. ".bei-dialog" schwebt als Fahne
@@ -638,6 +703,7 @@ dialog {
   border: 0; border-top: 6px solid var(--rot); border-radius: var(--radius); padding: 0;
   width: min(560px, 94vw); color: var(--anthrazit);
   box-shadow: var(--schatten-dialog);
+  background: var(--weiss);   /* statt „Canvas“ des Browsers – im dunklen Schema sonst fast schwarz (Phase 1b) */
 }
 dialog::backdrop { background: var(--abdunkeln); }
 dialog .dlg-body { padding: 18px 20px 20px; max-height: 80vh; max-height: 80dvh; overflow: auto; overscroll-behavior: contain; }
@@ -722,7 +788,7 @@ dialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-inde
 /* --- Anmeldung --------------------------------------------------------- */
 .login-shell { min-height: calc(100vh - var(--kopf-hoehe)); display: grid; grid-template-columns: 1fr minmax(340px, 33%); }
 .login-side {
-  background: var(--rot); color: var(--weiss); padding: 48px 40px;
+  background: var(--rot); color: var(--weiss-fest); padding: 48px 40px;
   display: flex; flex-direction: column; justify-content: flex-end;
 }
 .login-marke { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
@@ -731,7 +797,7 @@ dialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-inde
 .login-marke .maskottchen img { height: 96px; }
 .login-marke .trenner { height: 46px; }
 .login-marke .funktion { font-size: 1.3rem; }
-.login-side h1 { color: var(--weiss); font-weight: 700; font-size: 2.2rem; }
+.login-side h1 { color: var(--weiss-fest); font-weight: 700; font-size: 2.2rem; }
 .login-side p { max-width: 38ch; font-size: 1.05rem; }
 .login-form {
   padding: 48px 40px; max-width: 420px; width: 100%; margin: 0 auto;
@@ -802,8 +868,9 @@ dialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-inde
   /* Unten in der Karte: Oben brach die Werkzeugleiste auf schmalen Fenstern in zwei Zeilen
      um und lag dann unter dem Banner. */
   position: absolute; left: 50%; transform: translateX(-50%); bottom: 28px; z-index: 950;
-  background: var(--gelb); color: var(--anthrazit); border-radius: var(--radius);
+  background: var(--gelb); color: var(--anthrazit-fest); border-radius: var(--radius);
   padding: 10px 14px; box-shadow: var(--schatten-karte);
+  color-scheme: light;   /* liegt auf der hellen Karte – Feld und Knöpfe darin bleiben hell (Phase 1b) */
   /* Umbrechen erlaubt: Auf schmalen Fenstern liefen Suchfeld und Knöpfe sonst aus dem Bild.
      Der Text darf schrumpfen, die Bedienelemente nicht. */
   display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; max-width: calc(100% - 24px);
@@ -820,8 +887,8 @@ dialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-inde
 .map-shell.drop-aktiv::after {
   content: attr(data-drop); position: absolute; inset: 12px; z-index: 990; pointer-events: none;
   display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px;
-  border: 3px dashed var(--weiss); border-radius: var(--radius); background: rgba(0, 105, 180, .38);
-  color: var(--weiss); font-weight: 700; font-size: 1.25rem; text-shadow: 0 1px 3px rgba(0, 0, 0, .5);
+  border: 3px dashed var(--weiss-fest); border-radius: var(--radius); background: rgba(0, 105, 180, .38);
+  color: var(--weiss-fest); font-weight: 700; font-size: 1.25rem; text-shadow: 0 1px 3px rgba(0, 0, 0, .5);
 }
 .panel.drop-ziel { outline: 3px dashed var(--wasser); outline-offset: -8px; }
 .nahe-liste { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
@@ -872,12 +939,15 @@ dialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-inde
 .cluster-marker .cm .count {
   position: absolute; right: -6px; bottom: -6px; z-index: 2;
   min-width: 26px; height: 26px; padding: 0 7px; border-radius: var(--radius-pille);
-  background: var(--gelb); color: var(--anthrazit); font-weight: 800; font-size: var(--fs-klein);
+  background: var(--gelb); color: var(--anthrazit-fest); font-weight: 800; font-size: var(--fs-klein);
   display: flex; align-items: center; justify-content: center;
   box-shadow: 0 0 0 2px var(--weiss), var(--schatten-karte);
 }
 @media (hover: hover) and (pointer: fine) { .cluster-marker:hover .cm { transform: scale(1.06); } }
-.leaflet-container { font-family: var(--font); }
+/* Die Karte bleibt im dunklen Schema hell (Phase 1b): Die Kacheln ändern sich nicht, und Bedienung, Zuordnung und
+   Bildmarken von Leaflet bringen eigene helle Farben mit – mit color-scheme: light nehmen auch unsere Regeln darin die
+   hellen Werte (sonst stand helle Schrift auf den weißen Knöpfen). */
+.leaflet-container { font-family: var(--font); color-scheme: light; }
 .leaflet-control-layers, .leaflet-bar { border: 1px solid var(--linie) !important; border-radius: var(--radius) !important; box-shadow: var(--schatten-karte) !important; }
 .leaflet-bar a { color: var(--anthrazit); }
 .locate-me { font-weight: 700; font-size: 15px; }
@@ -931,7 +1001,7 @@ dialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-inde
 .photo-grid button.hi::after { content: ""; position: absolute; inset: 0; box-sizing: border-box; border: 4px solid var(--anthrazit);
   border-radius: inherit; box-shadow: inset 0 0 0 3px var(--gelb); pointer-events: none; }
 .photo-grid .nogeo { position: absolute; left: 4px; top: 4px; }
-.photo-grid .cap { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(60,60,59,.75); color: var(--weiss); font-size: var(--fs-marke); padding: 2px 5px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.photo-grid .cap { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(60,60,59,.75); color: var(--weiss-fest); font-size: var(--fs-marke); padding: 2px 5px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .album-list { list-style: none; margin: 0; padding: 0; }
 .album-list li { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--linie); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .album-list li:hover { background: var(--grau-hell); } }
@@ -999,13 +1069,13 @@ dialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-inde
 }
 
 /* Bild-Detail (Lightbox) */
-dialog.lightbox { width: min(1200px, 97vw); border-top: 0; background: var(--anthrazit); color: var(--weiss); }
+dialog.lightbox { width: min(1200px, 97vw); border-top: 0; background: var(--anthrazit-fest); color: var(--weiss-fest); }
 .lb { display: grid; grid-template-columns: 1fr 340px; max-height: 92vh; }
-.lb-img { background: var(--schwarz); display: flex; align-items: center; justify-content: center; min-height: 240px; position: relative; }
+.lb-img { background: var(--schwarz-fest); display: flex; align-items: center; justify-content: center; min-height: 240px; position: relative; }
 /* width und height am <img> (S.webMasse, Audit 07.12.2026 A3) geben nur das Seitenverhältnis vor, solange das Bild lädt –
    die Größe bestimmen weiter max-width und max-height. */
 .lb-img img { width: auto; height: auto; max-width: 100%; max-height: 92vh; object-fit: contain; }
-.lb-nav { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,.5); color: var(--weiss); border: 0; font-size: 2rem; padding: 8px 12px; cursor: pointer; }
+.lb-nav { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,.5); color: var(--weiss-fest); border: 0; font-size: 2rem; padding: 8px 12px; cursor: pointer; }
 .lb-nav.prev { left: 0; } .lb-nav.next { right: 0; }
 .lb-side { background: var(--weiss); color: var(--anthrazit); padding: 16px 18px; overflow: auto; }
 .lb-side h2 { font-size: 1.1rem; }
@@ -1424,9 +1494,9 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
     scroll-margin-top: calc(var(--topbar) + var(--wiki-suchzeile, 0px) + 8px);
   }
 }
-.wiki-mehr-knopf.schreibt, .wiki-mehr-knopf.schreibt:active { background: var(--gelb); border-color: var(--anthrazit); color: var(--anthrazit); }
+.wiki-mehr-knopf.schreibt, .wiki-mehr-knopf.schreibt:active { background: var(--gelb); border-color: var(--anthrazit-fest); color: var(--anthrazit-fest); }
 @media (hover: hover) and (pointer: fine) {
-  .wiki-mehr-knopf.schreibt:hover { background: var(--gelb); border-color: var(--anthrazit); color: var(--anthrazit); }
+  .wiki-mehr-knopf.schreibt:hover { background: var(--gelb); border-color: var(--anthrazit-fest); color: var(--anthrazit-fest); }
 }
 /* Im Menü: der Name wie die Marke der Leiste – im Eintrag „Bearbeiten“ bzw., wer nicht bearbeiten darf, als Zeile davor. */
 .menue-schwebend .praesenz { display: block; width: fit-content; max-width: 100%; margin: 4px 0 0; overflow: hidden; text-overflow: ellipsis;
@@ -1538,7 +1608,7 @@ mark.cq { background: var(--markierung); padding: 0 1px; cursor: pointer; border
    Editor, und beide Ansichten zeigen dieselben Abstände. */
 .columns .col { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 0; align-content: start; }
 .columns .col > :first-child { margin-top: 0; }
-.wiki-content video { display: block; max-width: 100%; max-height: 70vh; margin: .6em 0; background: var(--schwarz); }
+.wiki-content video { display: block; max-width: 100%; max-height: 70vh; margin: .6em 0; background: var(--schwarz-fest); }
 .wiki-content.boxed { border: 1px solid var(--linie); padding: 12px; max-height: 50vh; overflow: auto; }
 
 /* Editor (Toast UI) im Look der Seite */
@@ -1584,11 +1654,11 @@ mark.cq { background: var(--markierung); padding: 0 1px; cursor: pointer; border
 @keyframes pan-a { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.12) translate(-2%, 1.5%); } }
 @keyframes pan-b { from { transform: scale(1.12) translate(2%, -1.5%); } to { transform: scale(1) translate(0, 0); } }
 .slideshow::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(227,6,19,.25) 0%, rgba(227,6,19,.55) 55%, rgba(120,0,10,.85) 100%); }
-.login-side-text a { color: var(--weiss); text-decoration: underline; }
+.login-side-text a { color: var(--weiss-fest); text-decoration: underline; }
 
 /* Karte: Video-Kennzeichnung */
 .thumb-marker .tm { position: relative; }
-.thumb-marker .play, .photo-grid .play { position: absolute; right: 3px; bottom: 3px; background: rgba(0,0,0,.6); color: var(--weiss); font-size: var(--fs-marke); line-height: 1; padding: 3px 4px; border-radius: var(--radius); }
+.thumb-marker .play, .photo-grid .play { position: absolute; right: 3px; bottom: 3px; background: rgba(0,0,0,.6); color: var(--weiss-fest); font-size: var(--fs-marke); line-height: 1; padding: 3px 4px; border-radius: var(--radius); }
 .lb-img video { max-width: 100%; max-height: 92vh; }
 
 /* Einklappbare Boxen, Emoji-Auswahl */
@@ -1646,6 +1716,39 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
 .ed-slash-title { font-size: var(--fs-marke); color: var(--grau); padding: 4px 8px 6px; }
 .ed-slash button.sel strong { color: var(--schwarz); }
 
+/* Toast UI im dunklen Schema (Maßnahmenplan 08.12.2026, Phase 1b): Der Editor bringt helle Farben fest mit (sein Blatt
+   bleibt unverändert). Diese Regeln übernehmen im Dunkeln Fläche, Schrift, Rahmen und das Kontextmenü; im hellen Schema
+   gelten die Werte des Editors (erster Wert von light-dark). .toastui-editor-defaultUI davor macht sie genauer als das
+   Blatt des Editors, das nach app.css geladen wird. Gilt für die Beschreibungen der Riegenkarten (.md-editor); die
+   Strömipedia (.wiki-editor) setzt ihre Farben weiter unten ohnehin selbst und genauer. */
+@supports (color: light-dark(#fff, #000)) {
+  div.toastui-editor-defaultUI { border-color: light-dark(#dadde6, var(--linie)); }
+  .toastui-editor-defaultUI .toastui-editor-ww-container { background-color: light-dark(#fff, var(--weiss)); }
+  .toastui-editor-defaultUI .toastui-editor-main-container, .toastui-editor-defaultUI .ProseMirror,
+  .toastui-editor-defaultUI .toastui-editor-contents :is(p, h1, h2, h3, h4, h5, h6, ul, ol, dir, menu, table) {
+    color: light-dark(#222, var(--anthrazit)); }
+  .toastui-editor-defaultUI .toastui-editor-contents :is(del, blockquote, blockquote p, blockquote ul, blockquote ol) {
+    color: light-dark(#999, var(--grau)); }
+  .toastui-editor-defaultUI .toastui-editor-contents blockquote { border-left-color: light-dark(#e5e5e5, var(--linie)); }
+  .toastui-editor-defaultUI .toastui-editor-contents h1 { border-bottom-color: light-dark(#999, var(--grau)); }
+  .toastui-editor-defaultUI .toastui-editor-contents h2 { border-bottom-color: light-dark(#dbdbdb, var(--linie)); }
+  .toastui-editor-defaultUI .toastui-editor-contents hr { border-top-color: light-dark(#eee, var(--linie)); }
+  .toastui-editor-defaultUI .toastui-editor-contents pre { background-color: light-dark(#f4f7f8, var(--grau-hell)); }
+  .toastui-editor-defaultUI .toastui-editor-contents code {
+    background-color: light-dark(#f9f2f4, var(--grau-hell)); color: light-dark(#c1798b, var(--rot-auf-flaeche)); }
+  .toastui-editor-defaultUI .toastui-editor-contents a { color: light-dark(#4b96e6, var(--anthrazit)); }
+  .toastui-editor-defaultUI .toastui-editor-contents ul > li::before { background-color: light-dark(#ccc, var(--grau)); }
+  .toastui-editor-defaultUI .toastui-editor-contents ol > li::before { color: light-dark(#aaa, var(--grau)); }
+  .toastui-editor-defaultUI .toastui-editor-contents :is(table, td, th) { border-color: light-dark(rgba(0, 0, 0, .1), var(--linie)); }
+  .toastui-editor-defaultUI .toastui-editor-contents td.toastui-editor-cell-selected { background-color: light-dark(#d8dfec, var(--co-info-fl)); }
+  .toastui-editor-defaultUI .toastui-editor-context-menu {
+    background-color: light-dark(#fff, var(--weiss)); border-color: light-dark(#dadde6, var(--linie)); color: light-dark(#333, var(--anthrazit)); }
+  .toastui-editor-defaultUI .toastui-editor-context-menu .menu-group { border-bottom-color: light-dark(#ebedf2, var(--linie)); }
+  .toastui-editor-defaultUI .toastui-editor-context-menu li.disabled { color: light-dark(#c9ccd5, var(--grau)); }
+  @media (hover: hover) and (pointer: fine) {
+    .toastui-editor-defaultUI .toastui-editor-context-menu li:not(.disabled):hover { background-color: light-dark(#dff4ff, var(--grau-hell)); }
+  }
+}
 /* Editor ohne obere Toolbar; Tabellen volle Breite; Kontextmenüs für Tabellen, Blöcke und Bilder */
 /* Es gibt keine feste Werkzeugleiste mehr – der leere Balken darf auch keinen Platz
    beanspruchen, sonst beginnt der Text im Editor 46 px tiefer als in der Ansicht. */
@@ -1674,7 +1777,7 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
    der App (F16, Folgerunde zu Phase 6 – vorher hellrot getönt); ohne „✓“, die Zeichenknöpfe sind 28 px schmal. Mit
    Tastaturfokus liegt der Ring innerhalb des Rands, der gelbe Hof außen – so bleibt „an“ dabei zu sehen. */
 .ed-bubble button.on, .ed-ctx button.on { color: var(--schwarz); box-shadow: inset 0 0 0 2px var(--anthrazit); }
-.ed-ctx button.danger { color: var(--rot); }
+.ed-ctx button.danger { color: var(--rot-text); }
 .ed-bubble svg, .ed-ctx svg, .ed-grip svg {
   width: 16px; height: 16px; display: block; flex: none; pointer-events: none;
   fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
@@ -1943,15 +2046,15 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
 .md-lightbox.gross img:active { cursor: grabbing; }
 .md-lightbox-hinweis {
   position: absolute; left: 50%; bottom: calc(10px + var(--sicher-unten)); transform: translateX(-50%); margin: 0;
-  max-width: calc(100% - 32px); padding: 4px 12px; border-radius: var(--radius-pille); background: var(--anthrazit);
-  color: var(--weiss); font-size: var(--fs-klein); text-align: center; pointer-events: none; transition: opacity .2s; z-index: 1;
+  max-width: calc(100% - 32px); padding: 4px 12px; border-radius: var(--radius-pille); background: var(--anthrazit-fest);
+  color: var(--weiss-fest); font-size: var(--fs-klein); text-align: center; pointer-events: none; transition: opacity .2s; z-index: 1;
 }
 .md-lightbox.gross .md-lightbox-hinweis { opacity: 0; }
 .md-lightbox-close {
   /* Kerbe und Kamera (Telefon quer) bleiben frei. Mit der Maus 36 px wie bisher, am Finger 44 px – das × bleibt dabei
      an derselben Stelle. Gilt auch für die Großansicht in der Materialablage (dialog.mat-lightbox). */
   position: absolute; top: calc(12px + var(--sicher-oben)); right: calc(16px + var(--sicher-rechts)); width: 36px; height: 36px;
-  background: none; border: 0; color: var(--weiss); font-size: 2rem; line-height: 1; cursor: pointer;
+  background: none; border: 0; color: var(--weiss-fest); font-size: 2rem; line-height: 1; cursor: pointer;
   z-index: 1;   /* über dem vergrößerten Bild (transform legt es sonst darüber) */
 }
 @media (pointer: coarse) {
@@ -2031,7 +2134,7 @@ main.map-shell ~ .seitenfuss { display: none; }
 /* Zahl am Reiter („Teilnehmende 4“, „Mängel 2“): eine kleine Marke, grau; Offenes, das etwas verlangt, rot. */
 .reiter-zahl { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: var(--radius-pille); font-size: var(--fs-marke);
   font-weight: 700; line-height: 1.5; vertical-align: 1px; background: var(--grau-hell); color: var(--grau); }
-.reiter-zahl.offen { background: var(--rot); color: var(--weiss); }
+.reiter-zahl.offen { background: var(--rot); color: var(--weiss-fest); }
 
 /* Info zu einem Begriff (common.js, S.info; Jinja-Makro „info“ in templates/_makros.html; designsprache „Info-Symbol
    „i““, seit 27.10.2026 app-weit): gekringeltes „i“ hinter einem Begriff, im DLRG-Blau, ohne Rahmen; die Info als
@@ -2148,14 +2251,16 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
 .einst-aktionen { position: sticky; bottom: 0; background: var(--weiss); padding: 10px 0; border-top: 1px solid var(--linie); align-items: center; }
 .ed-stats { margin-top: 8px; text-align: right; }
 /* Textfarben – nur die Hausfarben aus dem Handbuch CD */
-.tc-rot { color: var(--rot); }
+.tc-rot { color: var(--rot-text); }
 .tc-blau { color: var(--wasser); }
 .tc-gruen { color: var(--ok); }
 .tc-grau { color: var(--grau); }
 /* Gelb ist Hinweisfarbe: die Schrift darauf wird rot, sonst trägt die Marke keine Aussage – im dunklen Rot wie ein Link
    darin (Plan Phase 6, Zusatz 3): Hausrot auf Gelb kommt nur auf 4,04 : 1, --rot-auf-flaeche auf 5,94 : 1. Gilt für
    Leseansicht, Lesemodus, Editor und die Farbauswahl; der Link darin bleibt am Unterstrich zu erkennen. */
-.tc-gelb { background: var(--gelb); color: var(--rot-auf-flaeche); font-weight: 600; padding: 0 3px; }
+.tc-gelb { background: var(--gelb); color: var(--rot-dunkel); font-weight: 600; padding: 0 3px; }
+/* Ein Link im gelb hinterlegten Text bleibt im dunklen Schema dunkel (Phase 1b) – Anthrazit wäre dort hell auf Gelb. */
+.tc-gelb a { color: var(--anthrazit-fest); }
 .wiki-content audio { display: block; width: 100%; margin: .8em 0; }
 /* HTML-Baustein: Vorgabegröße wie eine schmale Infokarte, nicht die volle Textbreite – die
    meisten eingebetteten Seiten (Erklärgrafik, kleines Werkzeug) sind selbst schmal angelegt.
@@ -2255,7 +2360,7 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
    blitzt eine feine Linie auf, damit man ihn findet und ziehen kann. */
 .toastui-editor-contents .sek-marke {
   display: flex; align-items: center; height: 6px;
-  border: 0; padding: 0; margin: .35em 0; line-height: 1; color: var(--rot);
+  border: 0; padding: 0; margin: .35em 0; line-height: 1; color: var(--rot-text);
 }
 .toastui-editor-contents .sek-marke::after {
   content: ""; flex: 1; border-top: 1px solid currentColor; opacity: 0; transition: opacity .12s;
@@ -2371,13 +2476,13 @@ details:is(.menue, .mat-menue, .zeilenmenue)[open] > summary::after { transform:
 body.toc-aus .wiki-rail .toc { display: none; }
 /* Der Speicherstand steht links neben den Knöpfen – ruhig, außer es klemmt. */
 .wiki-head #ed-status { flex: none; white-space: nowrap; }
-.wiki-head #ed-status.warn { color: var(--rot); font-weight: 600; }
+.wiki-head #ed-status.warn { color: var(--rot-text); font-weight: 600; }
 /* „Anna bearbeitet“ – steht links in der Knopfreihe, damit es beim Lesen auffällt, bevor
    jemand auf Bearbeiten drückt. */
 .praesenz {
   display: inline-flex; align-items: center; gap: 4px; margin-right: 4px;
   padding: 3px 8px; border-radius: var(--radius-pille); white-space: nowrap;
-  background: var(--gelb); color: var(--anthrazit); font-size: var(--fs-marke); font-weight: 600;
+  background: var(--gelb); color: var(--anthrazit-fest); font-size: var(--fs-marke); font-weight: 600;
 }
 .wiki-head .kopfknopf {
   width: 30px; height: 30px; padding: 0; font-size: 15px; line-height: 1;
@@ -2459,6 +2564,8 @@ h1.seitentitel,
 }
 @media (hover: hover) and (pointer: fine) { .autorzeile .autor-knopf:hover .autorname { color: var(--anthrazit); text-decoration: underline; } }
 
+/* Darstellung (Phase 1b): drei Kästen wie die Filter-Umschalter, nicht über die ganze Breite. */
+.farbschema-wahl { max-width: 360px; }
 /* Profilseite: Bild links, Erklärung und Knöpfe rechts. */
 .profilbild { display: flex; align-items: center; gap: 16px; margin: 12px 0 0; }
 .profilbild .pb-vorschau {
@@ -2473,6 +2580,9 @@ h1.seitentitel,
    wie auf Papier; Linie und Platzhalter liegen über der Zeichenfläche und kommen nicht ins Bild – und die
    hinterlegte Unterschrift im Profil. Hier statt in material.css, weil das Profil sie auch braucht. */
 dialog.us-dlg { width: min(640px, 96vw); }
+/* Die Zeichenfläche und die Vorschau bleiben im dunklen Schema hell (color-scheme: light – Linie, Platzhalter und Fläche
+   nehmen dann die hellen Werte): Die Tinte ist dunkel, und so steht sie später auch im Protokoll. */
+.us-flaeche, .us-vorschau { color-scheme: light; }
 .us-flaeche { position: relative; margin: 12px 0 0; border: 1px solid var(--grau); border-radius: var(--radius); background: var(--weiss); }
 .us-canvas { display: block; width: 100%; height: 210px; touch-action: none; cursor: crosshair;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -2482,7 +2592,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
   color: var(--grau); pointer-events: none; font-size: var(--fs-mittel); }
 .us-platzhalter[hidden] { display: none; }
 .us-bisher { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; }
-.us-bisher img { height: 34px; width: auto; max-width: 160px; }
+.us-bisher img { height: 34px; width: auto; max-width: 160px; background: var(--weiss-fest); }
 .us-aktionen [data-us="leeren"] { margin-right: auto; }
 @media (max-width: 480px) {
   .us-canvas { height: 180px; }
@@ -3006,7 +3116,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
   display: block; width: 100%; margin: .8em 0;
 }
 .wiki-editor .toastui-editor-ww-container .toastui-editor-contents video {
-  display: block; max-width: 100%; max-height: 70vh; margin: .6em 0; background: var(--schwarz);
+  display: block; max-width: 100%; max-height: 70vh; margin: .6em 0; background: var(--schwarz-fest);
 }
 .wiki-editor .toastui-editor-contents video, .wiki-editor .toastui-editor-contents audio { max-width: 100%; }
 .wiki-editor .toastui-editor-contents p > em:only-child { color: var(--grau); font-size: .9em; }
@@ -3153,7 +3263,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
   .lb-side { overflow: auto; }
   .lb.editing .lb-img { display: none; }
   .lb-side .close { position: absolute; top: 8px; right: 8px; float: none; z-index: 2; width: 44px; height: 44px;
-                    background: rgba(0, 0, 0, .55); color: var(--weiss); border-radius: 50%; }
+                    background: rgba(0, 0, 0, .55); color: var(--weiss-fest); border-radius: 50%; }
   .lb.editing .lb-side .close { background: var(--grau-hell); color: var(--anthrazit); }
 }
 /* Ganz schmale Telefone: die Navigation der Bauchbinde rückt zusammen. Die Schrift bleibt 15 px (Gerätetest B12) –

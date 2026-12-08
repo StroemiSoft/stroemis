@@ -250,7 +250,7 @@ def test_d8_reiter():
     assert 'Teilnehmende<span class="reiter-zahl">${lg.tn_anzahl}</span>' in rk
     # Rot nur im laufenden Lehrgang (Plan Phase 5c, F8).
     assert '<span class="reiter-zahl${handeln(lg) ? " offen" : ""}" title="offene Mängel">' in rk and "badge rot\">${lg.offene_maengel}" not in rk
-    assert ".reiter-zahl.offen { background: var(--rot); color: var(--weiss); }" in css
+    assert ".reiter-zahl.offen { background: var(--rot); color: var(--weiss-fest); }" in css
     mat = lies("app/material/static/material.js")
     assert mat.count('<div class="c-tabs reiter-linie mat-reiter" role="tablist"') == 2
     print("D8 bestanden.")
@@ -274,6 +274,20 @@ def test_d10_namen():
     print("D10 bestanden.")
 
 
+def ohne_dunkelbloecke(css):
+    """CSS ohne die Blöcke „@supports (color: light-dark(#fff, #000)) { … }“ (dunkles Schema, Phase 1b)."""
+    kopf = "@supports (color: light-dark(#fff, #000)) {"
+    while kopf in css:
+        start = css.index(kopf)
+        tiefe = 0
+        for i in range(css.index("{", start), len(css)):
+            tiefe += {"{": 1, "}": -1}.get(css[i], 0)
+            if tiefe == 0:
+                break
+        css = css[:start] + css[i + 1:]
+    return css
+
+
 def test_d11_tokens():
     t = tokens()
     for name in ("--abdunkeln-leicht", "--abdunkeln", "--abdunkeln-stark", "--fokus-hof", "--markierung", "--ok-hell"):
@@ -284,7 +298,10 @@ def test_d11_tokens():
             css = css[css.index("\n}\n", css.index(":root {")):]
         # Schriftgrößen von .7 bis .93rem nur als Token
         assert not re.search(r"font-size: *\.(7|7\d|8\d?|9[0-3]?)rem", css), datei
-        # keine freien Hex-Farben außer den DEMO-Streifen (bewusst nicht) und den Masken (#000 = deckend)
+        # keine freien Hex-Farben außer den DEMO-Streifen (bewusst nicht) und den Masken (#000 = deckend). Die Blöcke des
+        # dunklen Schemas (Phase 1b, @supports mit light-dark()) zählen nicht: Dort stehen die dunklen Werte der Tokens
+        # und, für den Toast-UI-Editor, als erster Wert die hellen Farben seines eigenen Blatts.
+        css = ohne_dunkelbloecke(css)
         hex_ = [h for h in re.findall(r"#[0-9a-fA-F]{3,6}\b", css) if h.lower() not in ("#fff8a6", "#000")]
         assert not hex_, (datei, hex_)
         assert not re.search(r"border-radius: *[0-9]+px", css.replace("50%", "")), datei

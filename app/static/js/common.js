@@ -1352,6 +1352,37 @@ window.S = (function () {
    in Vorlagen „stufe“): 2 heißt seit Schritt 33 Redakteur, Verwaltung ist 3. S.stufe(modul) liest die wirksame Stufe
    des angemeldeten Kontos aus STROEMIS.user.rechte. Was ein Konto im Einzelnen darf (eigene Seite, eigenes Album, Leitung),
    sagt der Server je Gegenstand (can_edit, darf_leiten …) – die Stufe entscheidet hier nur, ob ein Anlegen-Knopf steht. */
+/* Farbschema dieses Geräts (Maßnahmenplan 08.12.2026, Phase 1b): „system“, „hell“ oder „dunkel“ in localStorage
+   (stroemis-farbschema, nicht im Konto). base.html setzt die Wahl vor dem ersten Zeichnen als data-farbschema an <html>;
+   hier setzt das Profil sie beim Umschalten, und andere offene Fenster ziehen nach (Ereignis „storage“). „System“ löscht
+   den Eintrag – app.css folgt dann dem Gerät. Ohne Speicher (privates Fenster, gesperrt) gilt die Wahl nur für die
+   Seite: setzen() meldet dann false. */
+window.S.farbschema = (function () {
+  const SCHLUESSEL = "stroemis-farbschema";
+  const WAHL = ["system", "hell", "dunkel"];
+  function lesen() {
+    try {
+      const w = localStorage.getItem(SCHLUESSEL);
+      return w === "hell" || w === "dunkel" ? w : "system";
+    } catch (e) { return "system"; }
+  }
+  function anwenden(w) {
+    if (w === "hell" || w === "dunkel") document.documentElement.setAttribute("data-farbschema", w);
+    else document.documentElement.removeAttribute("data-farbschema");
+  }
+  function setzen(w) {
+    if (!WAHL.includes(w)) return false;
+    anwenden(w);
+    try {
+      if (w === "system") localStorage.removeItem(SCHLUESSEL);
+      else localStorage.setItem(SCHLUESSEL, w);
+      return true;
+    } catch (e) { return false; }
+  }
+  window.addEventListener("storage", (e) => { if (e.key === SCHLUESSEL || e.key === null) anwenden(lesen()); });
+  return { lesen, setzen };
+})();
+
 window.S.STUFE = Object.freeze({ kein: 0, mitglied: 1, redakteur: 2, verwaltung: 3 });
 window.S.stufe = (modul) => {
   const u = window.STROEMIS && window.STROEMIS.user;
