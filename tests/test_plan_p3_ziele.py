@@ -253,7 +253,7 @@ def maus(u, liste):
     mit den alten Maßen; jedes th mit passendem scope."""
     gesehen = set()
     for rolle, pfad, titel, warten, ansicht in liste:
-        s = u.seite(rolle, 1280, 900, False)
+        s = u.seite(rolle, 1280, 900, False, angebot=False)
         try:
             oeffnen(s, pfad, warten, ansicht)
             m = s.js(f"({MESSEN})({json.dumps(ZIELE)}, 24, 22)")
@@ -309,7 +309,7 @@ def finger(u, liste, breite, hoehe):
     for rolle, pfad, titel, warten, ansicht in liste:
         if breite < 760 and titel in ("Riegenkarten", "Bewertung", "Ordner"):
             warten = "document.body"
-        s = u.seite(rolle, breite, hoehe, True)
+        s = u.seite(rolle, breite, hoehe, True, angebot=False)
         try:
             oeffnen(s, pfad, warten, ansicht if breite >= 760 else None)
             m = s.js(f"({MESSEN})({json.dumps(list(FINGER))}, 44, 0)")
@@ -365,7 +365,7 @@ def taste(s, art):
 def stapel(u, touch=False):
     breite, hoehe = (360, 740) if touch else (1280, 900)
     for art in ("Enter", "Leertaste"):
-        s = u.seite("redakteur", breite, hoehe, touch)
+        s = u.seite("redakteur", breite, hoehe, touch, angebot=False)
         try:
             s.oeffnen("/ankerplaetze", warten=1.0)
             assert da(s, "document.querySelectorAll('.cluster-marker').length >= 2"), s.js(STAPEL)
@@ -392,7 +392,7 @@ def stapel(u, touch=False):
         return
     # Auffächern: zwei Bilder auf einem Punkt – nach der Taste stehen beide einzeln da.
     for art in ("Enter", "Leertaste"):
-        s = u.seite("redakteur", 1280, 900, False)
+        s = u.seite("redakteur", 1280, 900, False, angebot=False)
         try:
             s.oeffnen("/ankerplaetze", warten=1.0)
             assert da(s, "document.querySelectorAll('.cluster-marker').length >= 2")

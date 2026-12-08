@@ -178,7 +178,7 @@ def groesse(s, breite, hoehe, slug):
 def kopf_messen(u, p):
     """Telefon: eine Leiste vor dem Titel, vier Bedienelemente, „⋯“ 44 × 44 px; Tablet hochkant und Rechner: wie zuvor."""
     slug = p["lang"]["slug"]
-    s = u.seite("wikiverwaltung", 360, 780, True)
+    s = u.seite("wikiverwaltung", 360, 780, True, angebot=False)
     try:
         for breite, hoehe in ((360, 780), (390, 844), (640, 900)):
             groesse(s, breite, hoehe, slug)
@@ -202,7 +202,7 @@ def kopf_messen(u, p):
         fehlerfrei(s, "Kopf 768")
     finally:
         s.schliessen()
-    s = u.seite("wikiverwaltung", 1280, 900, False)
+    s = u.seite("wikiverwaltung", 1280, 900, False, angebot=False)
     try:
         artikel(s, slug)
         k = s.js(KOPF)
@@ -219,7 +219,7 @@ def menue_telefon(u, p):
     """„⋯“ der Suchzeile: „Bearbeiten“, „Kommentieren“, dann die Gruppen von „Mehr“ – jeder Eintrag 44 px; „Kommentieren“
     öffnet den Dialog, „Bearbeiten“ den Editor, „Lesen“ führt zurück."""
     slug = p["lang"]["slug"]
-    s = u.seite("wikiverwaltung", 360, 780, True)
+    s = u.seite("wikiverwaltung", 360, 780, True, angebot=False)
     try:
         artikel(s, slug)
         m = menue_auf(s, "#wiki-mehr")
@@ -263,7 +263,7 @@ def menue_telefon(u, p):
     finally:
         s.schliessen()
     # Mitglied: liest und kommentiert – „Kommentieren“ zuerst, kein „Bearbeiten“.
-    s = u.seite("mitglied", 390, 844, True)
+    s = u.seite("mitglied", 390, 844, True, angebot=False)
     try:
         artikel(s, slug)
         k = s.js(KOPF)
@@ -288,7 +288,7 @@ def schreiber(u, p):
     slug, pid = p["lang"]["slug"], p["lang"]["id"]
     name = u.sql("SELECT name FROM users WHERE email = 'admin@example.org'")[0]["name"]
     puls(u, pid)
-    s = u.seite("wikiverwaltung", 390, 844, True)
+    s = u.seite("wikiverwaltung", 390, 844, True, angebot=False)
     try:
         artikel(s, slug)
         assert da(s, "document.querySelector('#wiki-mehr.schreibt')", 10), "Marke"
@@ -315,7 +315,7 @@ def schreiber(u, p):
     finally:
         s.schliessen()
     puls(u, pid)
-    s = u.seite("mitglied", 390, 844, True)
+    s = u.seite("mitglied", 390, 844, True, angebot=False)
     try:
         artikel(s, slug)
         assert da(s, "document.querySelector('#wiki-mehr.schreibt')", 10), "Marke Mitglied"
@@ -338,7 +338,7 @@ def eingabetaste(s):
 def tastatur(u, p):
     """Schmales Fenster mit Tastatur (600 px, Maus): Esc gibt den Fokus an „⋯“ zurück; der Weg in den Editor landet auf
     dem gedrückten Umschalter, der Weg zurück auf „⋯“."""
-    s = u.seite("wikiverwaltung", 600, 800, False)
+    s = u.seite("wikiverwaltung", 600, 800, False, angebot=False)
     try:
         artikel(s, p["lang"]["slug"])
         assert da(s, f"{SICHTBAR}('#wiki-mehr')", 5)
@@ -368,7 +368,7 @@ def tastatur(u, p):
 def sprung(u, p):
     """Ein Sprung aus „Inhalt“ legt die Überschrift am Telefon dicht unter die Kopfleiste (die Suchzeile rollt beim
     Runterrollen weg) – nicht mehr 72 px tiefer für eine Leiste, die dort nicht steht."""
-    s = u.seite("wikiverwaltung", 390, 844, True)
+    s = u.seite("wikiverwaltung", 390, 844, True, angebot=False)
     try:
         artikel(s, p["lang"]["slug"])
         assert da(s, f"{SICHTBAR}('#wiki-inhalt-knopf')", 5)

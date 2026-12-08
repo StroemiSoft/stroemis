@@ -216,7 +216,7 @@ def baum_pruefen(s, wo):
 
 
 def wiki_rechner(u, p):
-    s = u.seite("wikiverwaltung", 1280, 900, False)
+    s = u.seite("wikiverwaltung", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{p['kind']['slug']}", warten=0.5)
         angebot_weg(s)
@@ -248,7 +248,7 @@ def wiki_rechner(u, p):
 
 
 def wiki_telefon(u, p):
-    s = u.seite("wikiverwaltung", 390, 844, True)
+    s = u.seite("wikiverwaltung", 390, 844, True, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{p['frei']['slug']}", warten=0.5)
         angebot_weg(s)
@@ -284,7 +284,7 @@ def schreiber(u, p):
     puls = {"reiter": "p5c-fremd", "page_id": p["frei"]["id"], "modus": "schreiben"}
     for breite, touch in ((344, True), (390, True), (1280, False)):
         assert u.adm.post("/api/wiki/praesenz", json=puls).status_code == 200
-        s = u.seite("wikiverwaltung", breite, 800, touch)
+        s = u.seite("wikiverwaltung", breite, 800, touch, angebot=False)
         try:
             s.oeffnen(f"/stroemipedia/{p['frei']['slug']}", warten=0.5)
             angebot_weg(s)
@@ -312,7 +312,7 @@ def schreiber(u, p):
 def lesemodus(u, p):
     """Konto ohne Stufe im Wiki: am Rechner kein „☰“, die Gliederung heißt „Inhalt“; am Telefon „☰“ nur für den Baum."""
     for breite, touch in ((1280, False), (390, True)):
-        s = u.seite("pruefer", breite, 844, touch)
+        s = u.seite("pruefer", breite, 844, touch, angebot=False)
         try:
             s.oeffnen(f"/stroemipedia/{p['frei']['slug']}", warten=0.5)
             angebot_weg(s)
@@ -341,7 +341,7 @@ KARTE = """(() => { const r = (e) => e.getBoundingClientRect();
 
 def karte_telefon(u):
     for breite, hoehe in ((390, 844), (360, 780)):
-        s = u.seite("redakteur", breite, hoehe, True)
+        s = u.seite("redakteur", breite, hoehe, True, angebot=False)
         try:
             s.oeffnen("/ankerplaetze", warten=0.5)
             angebot_weg(s)
@@ -375,7 +375,7 @@ def karte_telefon(u):
             s.schliessen()
     # Große Schrift: Die Filter passen nicht mehr – sie rollen in ihrer Zeile, statt umzubrechen; Randhinweis rechts, nach
     # dem Rollen ans Ende links. Die Leiste wächst nur um die größere Schrift, nicht um Zeilen.
-    s = u.seite("redakteur", 360, 780, True)
+    s = u.seite("redakteur", 360, 780, True, angebot=False)
     try:
         s.b.rufen("Page.setFontSizes", fontSizes={"standard": 24, "fixed": 24})
         s.oeffnen("/ankerplaetze", warten=0.5)
@@ -392,7 +392,7 @@ def karte_telefon(u):
 
 def karte_farben(u):
     """F43: Marken der Art im Album und gewählter Filter in derselben Farbe, nie Rot, Schrift ≥ 4,5 : 1."""
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         s.oeffnen("/ankerplaetze", warten=0.5)
         angebot_weg(s)
@@ -433,7 +433,7 @@ def seitenfuss(u):
     """B11: Bei 390 px und 32 px Grundschrift ragt keine Adresse über den Rand; bei 16 px steht jede Angabe in EINER Zeile
     (Wort und Adresse auf einer Höhe) wie bisher."""
     for schrift in (32, 16):
-        s = u.seite("redakteur", 390, 844, True)
+        s = u.seite("redakteur", 390, 844, True, angebot=False)
         try:
             s.b.rufen("Page.setFontSizes", fontSizes={"standard": schrift, "fixed": schrift})
             for pfad in ("/", "/stroemipedia"):

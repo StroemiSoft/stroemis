@@ -15854,3 +15854,11 @@ wird. Gemessen über die ganze Suite (177 Dateien, je Datei ein eigener Kontext 
   (`test_plan_p6_pruefung` tippte auf das verzögert erscheinende Angebot statt auf „OK“; der Behelf `ohne_angebot`
   entfiel).
 - **Messen:** `scripts/tests.py --abdeckung` (Gesamt, schwächste Dateien, Testdateien ohne eigene Zeile).
+
+## Übungsangebot in Browser-Tests abgeschaltet (08.12.2026)
+
+`test_material_durchgang_aufnehmen` wackelte: Das verzögert erscheinende Übungsangebot speicherte sein „Nicht jetzt“ im
+selben Augenblick, in dem der Test „2 aufnehmen“ klickte, und überschrieb die Meldung „2 Artikel … aufgenommen“. Dasselbe
+Muster (einmal beim Laden „Nicht jetzt“ klicken) stand in 37 weiteren Browser-Testdateien. Sie öffnen ihre Seiten jetzt
+mit `Umgebung.seite(…, angebot=False)` (207 Aufrufe); wo ein Test das Angebot selbst prüft (`test_plan_p6_folge2`,
+Menü über der Leiste des Angebots; die Dateien `test_einfuehrung*`), bleibt es an. Kein Code der App geändert.

@@ -296,7 +296,7 @@ def rollenkarte(s):
 
 def kartenmarke(u, alben):
     """Punkt 3: Rahmen innen, Anthrazit mit gelbem Band; mit Fokus kommt der Ring außen dazu."""
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/ankerplaetze#album={alben[0]}", warten=0.5)
         angebot_weg(s)
@@ -332,7 +332,7 @@ SCHREIBFLAECHE = """JSON.stringify([...document.querySelectorAll('#editor .Prose
 def editor(u, seite):
     """Punkt 4 und 5b: Name und Rolle der Schreibfläche (Bearbeiten und neue Seite), „an“ in der Textleiste,
     „Angaben zur Seite“ geöffnet."""
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{seite['slug']}", warten=0.5)
         angebot_weg(s)
@@ -375,7 +375,7 @@ def editor(u, seite):
     finally:
         s.schliessen()
     # Neue Seite: dieselbe Schreibfläche.
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{seite['slug']}", warten=0.5)
         angebot_weg(s)

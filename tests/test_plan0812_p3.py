@@ -257,7 +257,7 @@ def test_browser():
         a = bestand_aufbauen(u.adm, p, u.app, ids, lager)
         for breite, hoehe, touch in ((1280, 900, False), (390, 844, True)):
             wo = f"{breite} px{' Touch' if touch else ''}"
-            s = u.seite("materialwart", breite, hoehe, touch=touch)
+            s = u.seite("materialwart", breite, hoehe, touch=touch, angebot=False)
             try:
                 def oeffnen(pfad, warten_auf):
                     s.oeffnen(pfad, warten=1.0)

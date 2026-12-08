@@ -63,7 +63,7 @@ def _mit_schluessel(u, server):
     from test_ki import Attrappe, einsetzen
     from test_material_recherche import antworter
     ids, lager, zeile = _aufbau(u)
-    s = u.seite("matverwaltung", 1280, 900)
+    s = u.seite("matverwaltung", 1280, 900, angebot=False)
     try:
         _dialog_oeffnen(s, lager)
         # Reiter „Produkt“ und „Recherche“, kein „Bestandteile“; Start im Reiter „Produkt“
@@ -112,7 +112,7 @@ def _mit_schluessel(u, server):
 
 def _ohne_schluessel(u):
     _, lager, _ = _aufbau(u)
-    s = u.seite("matverwaltung", 1280, 900)
+    s = u.seite("matverwaltung", 1280, 900, angebot=False)
     try:
         _dialog_oeffnen(s, lager)
         assert s.js(REITER) == [] and not s.js("!!document.getElementById('pd-teil-recherche')")

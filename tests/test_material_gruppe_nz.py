@@ -316,7 +316,7 @@ def ablauf(u, ids, gid, breite, hoehe, touch):
     assert r.status_code == 201, r.get_json()
     pid, n = r.json["pruefung"]["id"], ids_von(r.json["pruefung"])
     karte = lambda t: f"#pp-{n[t]}"   # noqa: E731
-    s = u.seite("pruefer", breite, hoehe, touch)
+    s = u.seite("pruefer", breite, hoehe, touch, angebot=False)
     try:
         s.oeffnen(f"/materialablage/pruefung/{pid}", warten=0.6)
         assert s.warte("!!document.querySelector('.mat-punkt-text')")

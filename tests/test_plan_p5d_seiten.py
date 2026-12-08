@@ -166,7 +166,7 @@ def aufbauen(u):
 
 
 def formulare_liste(u, ids):
-    s = u.seite("matverwaltung", 1280, 900, False)
+    s = u.seite("matverwaltung", 1280, 900, False, angebot=False)
     try:
         s.oeffnen("/materialablage/katalog/formulare", warten=0.5)
         ohne_angebot(s)
@@ -187,7 +187,7 @@ def formulare_liste(u, ids):
 
 def platzhalter(u, ids):
     for breite, hoehe in ((344, 740), (360, 740), (390, 844)):
-        s = u.seite("matverwaltung", breite, hoehe, True)
+        s = u.seite("matverwaltung", breite, hoehe, True, angebot=False)
         try:
             for pfad in ("/materialablage", "/materialablage/katalog", "/materialablage/katalog/formulare",
                          f"/materialablage/artikel/neu?ordner={ids['gid']}"):
@@ -211,7 +211,7 @@ def burger_platz(u, ids):
     """F21: „☰“ überall links in der Zeile unter den Reitern – Übersicht, Produkt, Prüfung (Prüfer), Katalog."""
     for rolle, pfade in (("matverwaltung", ("/materialablage", f"/materialablage/katalog/produkt/{ids['gurt']}", "/materialablage/katalog")),
                          ("pruefer", (f"/materialablage/pruefung/{ids['pid']}",))):
-        s = u.seite(rolle, 390, 844, True)
+        s = u.seite(rolle, 390, 844, True, angebot=False)
         try:
             lagen = []
             for pfad in pfade:
@@ -231,7 +231,7 @@ def burger_platz(u, ids):
 def pruefungen_link(u, ids):
     """F32: Der Materialwart (verwaltet, prüft nicht) bekommt den Link „Freigaben vergeben“ – er öffnet den Ordner im
     Reiter „Freigaben“."""
-    s = u.seite("materialwart", 1280, 900, False)
+    s = u.seite("materialwart", 1280, 900, False, angebot=False)
     try:
         s.oeffnen("/materialablage/pruefungen", warten=0.5)
         ohne_angebot(s)
@@ -250,7 +250,7 @@ def pruefungen_link(u, ids):
 def durchgang(u, ids):
     """F33: Karten am Telefon (Filter „offen“): kein „Stand“, „Prüfen“ breit vorn, „Ausnehmen“ als Textknopf daneben
     (44 px am Finger); unter „alle“ steht der Stand wieder da."""
-    s = u.seite("pruefer", 390, 844, True)
+    s = u.seite("pruefer", 390, 844, True, angebot=False)
     try:
         s.oeffnen(f"/materialablage/durchgang/{ids['rid']}", warten=0.5)
         s.ruhe(1.0)
@@ -275,7 +275,7 @@ def durchgang(u, ids):
 
 def uebersicht_weiter(u, ids):
     """F34: Die eigene offene Prüfung führt aus „Als Nächstes zu prüfen“ hinein; F56: die Nullen als Satz."""
-    s = u.seite("pruefer", 390, 844, True)
+    s = u.seite("pruefer", 390, 844, True, angebot=False)
     try:
         s.oeffnen("/materialablage", warten=0.5)
         s.ruhe(1.0)
@@ -305,7 +305,7 @@ SORTWAHL = r"""(() => { const s = document.querySelector('#mat-sortwahl'); if (!
 def sortierung(u, ids):
     """F35: echte Ordnung statt „Vorgabe“; über einer Tabelle nur Felder ohne eigenen Kopf (dazu die gewählte)."""
     for breite, hoehe, touch in ((390, 844, True), (768, 1024, True), (1280, 900, False)):
-        s = u.seite("matverwaltung", breite, hoehe, touch)
+        s = u.seite("matverwaltung", breite, hoehe, touch, angebot=False)
         try:
             s.oeffnen(f"/materialablage/ordner/{ids['gid']}", warten=0.5)
             s.ruhe(1.0)
@@ -335,7 +335,7 @@ def artikel_telefon(u, ids):
     ohne Umbruch; „ansehen“ und „Reservierung aufheben“ (fremde offene Prüfung, Material-Verwaltung) in einem Stil."""
     aid = ids["artikel"][0]
     for breite, hoehe, touch in ((360, 740, True), (1280, 900, False)):
-        s = u.seite("matverwaltung", breite, hoehe, touch)
+        s = u.seite("matverwaltung", breite, hoehe, touch, angebot=False)
         try:
             s.oeffnen(f"/materialablage/artikel/{aid}", warten=0.5)
             s.ruhe(1.0)
@@ -372,7 +372,7 @@ def artikel_telefon(u, ids):
 def ordner_ansicht(u, ids):
     """F46: Die erste Überschrift ist die H1 (nicht „Filter“). F40: Seriennummern in der engen Tabelle in einer Zeile."""
     for breite, hoehe, touch in ((768, 1024, True), (1280, 900, False)):
-        s = u.seite("matverwaltung", breite, hoehe, touch)
+        s = u.seite("matverwaltung", breite, hoehe, touch, angebot=False)
         try:
             s.oeffnen(f"/materialablage/ordner/{ids['gid']}", warten=0.5)
             s.ruhe(1.0)
@@ -394,7 +394,7 @@ def lebensdauer_psa(u):
     """F54, F55: Lebensdauer (Material-Verwaltung) und Meine PSA (Mitglied mit Modulzugang) ohne markierten Reiter, mit
     Brotkrume „Übersicht / …“; die Rechenregel als Satz, die Formel im „i“."""
     for rolle, pfad, name in (("matverwaltung", "/materialablage/lebensdauer", "Lebensdauer"), ("mitglied", "/materialablage/meine-psa", "Meine PSA")):
-        s = u.seite(rolle, 1280, 900, False)
+        s = u.seite(rolle, 1280, 900, False, angebot=False)
         try:
             s.oeffnen(pfad, warten=0.5)
             ohne_angebot(s)

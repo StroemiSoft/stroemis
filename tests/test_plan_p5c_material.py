@@ -159,7 +159,7 @@ def zahlen(u, rid):
 
 def durchgang_ansicht(u, ids, breite, hoehe, touch, rolle="pruefer"):
     """Zählung, Lage der ersten Karte, Erklärung im „i“, Knöpfe am Ende (bzw. im Kopf, wenn abschließbar)."""
-    s = u.seite(rolle, breite, hoehe, touch)
+    s = u.seite(rolle, breite, hoehe, touch, angebot=False)
     wo = (rolle, breite)
     try:
         s.oeffnen(f"/materialablage/durchgang/{ids['rid']}", warten=0.5)
@@ -262,7 +262,7 @@ def naechster(u, ids):
     offen = [a["id"] for a in u.adm.get(f"{API}/durchgaenge/{rid}").json["durchgang"]["artikel"] if a["zustand"] == "offen"]
     assert len(offen) >= 4, offen
     nr = {r["id"]: r["inventory_no"] for r in u.sql("SELECT id, inventory_no FROM mat_item")}
-    s = u.seite("pruefer", *TELEFON, True)
+    s = u.seite("pruefer", *TELEFON, True, angebot=False)
     try:
         s.oeffnen(f"/materialablage/durchgang/{rid}", warten=0.5)
         assert da(s, "document.querySelector('#dg-liste tbody tr')", 15)
@@ -316,7 +316,7 @@ def uebersicht(u, ids):
     assert [s for s, _ in erwartet][:2] == ["ueberfaellig", "gesperrt"], erwartet      # die Testdaten decken die Reihenfolge ab
     werte = {}
     for breite, hoehe, touch in ((*TELEFON, True), (768, 1024, True), (1280, 900, False)):
-        s = u.seite("materialwart", breite, hoehe, touch)
+        s = u.seite("materialwart", breite, hoehe, touch, angebot=False)
         wo = ("Übersicht", breite)
         try:
             s.oeffnen("/materialablage", warten=0.5)
@@ -372,7 +372,7 @@ def text_200(u, ids):
     seiten = ["/materialablage", "/materialablage/pruefungen", "/materialablage/bestand", f"/materialablage/ordner/{ids['gid']}",
               "/materialablage/katalog", f"/materialablage/artikel/{ids['artikel'][3]}", f"/materialablage/durchgang/{ids['rid']}"]
     for schrift in (32, 16):
-        s = u.seite("materialwart", *TELEFON, True)
+        s = u.seite("materialwart", *TELEFON, True, angebot=False)
         try:
             s.b.rufen("Page.setFontSizes", fontSizes={"standard": schrift, "fixed": schrift})
             for pfad in seiten:
@@ -400,7 +400,7 @@ def cls(u, ids):
     from test_plan_p5b_material import BEOBACHTER, CLS_GRENZE, GERAETE, laden_messen
     werte = {}
     for name, breite, hoehe, touch, mobil, drossel, latenz in GERAETE:
-        s = u.seite("materialwart", breite, hoehe, touch)
+        s = u.seite("materialwart", breite, hoehe, touch, angebot=False)
         try:
             s.b.rufen("Emulation.setDeviceMetricsOverride", width=breite, height=hoehe, deviceScaleFactor=1, mobile=mobil)
             s.b.rufen("Page.addScriptToEvaluateOnNewDocument", source=BEOBACHTER)

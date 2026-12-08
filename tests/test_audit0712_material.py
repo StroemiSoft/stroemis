@@ -144,7 +144,7 @@ def ordner_breit(u, ids):
     Tabelle endet in ihrer Spalte; lange Nummern dürfen umbrechen, kurze stehen in einer Zeile."""
     for rolle in ("matverwaltung", "pruefer"):
         for breite in (1280, 1440):
-            s = u.seite(rolle, breite, 900, False)
+            s = u.seite(rolle, breite, 900, False, angebot=False)
             try:
                 for fid in (ids["lager"], ids["gid"]):
                     s.oeffnen(f"/materialablage/ordner/{fid}", warten=0.5)
@@ -173,7 +173,7 @@ def ordner_schmal(u, ids):
     """A15 an den übrigen Gestalten der Liste: enge Tabelle (768 Touch, „SN …“ unter der Inventarnummer) und Karten (360
     Touch) – kein Bildlauf, kurze Nummern in einer Zeile."""
     for breite, hoehe in ((768, 1024), (360, 740)):
-        s = u.seite("matverwaltung", breite, hoehe, True)
+        s = u.seite("matverwaltung", breite, hoehe, True, angebot=False)
         try:
             s.oeffnen(f"/materialablage/ordner/{ids['lager']}", warten=0.5)
             assert da(s, "document.querySelector('#mat-inhalt table.mat-artikel .mat-nr')"), breite
@@ -192,7 +192,7 @@ def artikel_psa_dialog(u, ids):
     """A15: Artikelseite der 80-stelligen Nummer (360 Touch, 1280 Maus), Meine PSA des Mitglieds (360 Touch) und der Dialog
     „Artikel aufnehmen“ im Prüfdurchgang (360 Touch, 1280 Maus) – nichts ragt hinaus, der Dialog rollt nicht seitlich."""
     for breite, hoehe, touch in ((360, 740, True), (1280, 900, False)):
-        s = u.seite("matverwaltung", breite, hoehe, touch)
+        s = u.seite("matverwaltung", breite, hoehe, touch, angebot=False)
         try:
             s.oeffnen(f"/materialablage/artikel/{ids['artikel'][LANG_80]}", warten=0.5)
             assert da(s, "document.querySelector('.mat-artikeltitel .mat-nr')"), breite
@@ -217,7 +217,7 @@ def artikel_psa_dialog(u, ids):
             assert not s.fehler, s.fehler
         finally:
             s.schliessen()
-    s = u.seite("mitglied", 360, 740, True)
+    s = u.seite("mitglied", 360, 740, True, angebot=False)
     try:
         s.oeffnen("/materialablage/meine-psa", warten=0.5)
         assert da(s, "document.querySelector('#mat-inhalt .mat-nr')")
@@ -262,7 +262,7 @@ def brotkrumen_material(u, ids):
     for breite, pfad, erwartet in ((1280, f"/materialablage/ordner/{ids['lager']}", ["Bestand", "Übung Gliederung"]),
                                    (1280, f"/materialablage/artikel/{aid}", ["Übung Gliederung", "Platzhalter Lager"]),
                                    (560, f"/materialablage/artikel/{aid}", ["← Platzhalter Lager"])):
-        s = u.seite("matverwaltung", breite, 900 if breite > 600 else 800, False)
+        s = u.seite("matverwaltung", breite, 900 if breite > 600 else 800, False, angebot=False)
         try:
             s.oeffnen(pfad, warten=0.5)
             assert da(s, "document.querySelector('#mat-inhalt .mat-pfad a') && document.querySelector('#mat-inhalt h1')"), pfad
@@ -279,7 +279,7 @@ def brotkrumen_material(u, ids):
             assert not s.fehler, s.fehler
         finally:
             s.schliessen()
-    s = u.seite("matverwaltung", 360, 740, True)
+    s = u.seite("matverwaltung", 360, 740, True, angebot=False)
     try:
         s.oeffnen(f"/materialablage/artikel/{aid}", warten=0.5)
         assert da(s, "document.querySelector('#mat-inhalt .mat-pfad-zurueck a')")
@@ -295,7 +295,7 @@ def brotkrumen_wiki(u, ids):
     Pfadzeile ist so hoch wie ohne die Regel, der Text steht, wo er stand. Am Finger (Tablet) 44 px wie bisher."""
     blatt = ids["seiten"][2]
     for breite in (1280, 1440):
-        s = u.seite("mitglied", breite, 900, False)
+        s = u.seite("mitglied", breite, 900, False, angebot=False)
         try:
             s.oeffnen(f"/stroemipedia/{blatt}", warten=0.5)
             assert da(s, "document.querySelector('.wiki-head .krumen a.krume')"), breite
@@ -310,7 +310,7 @@ def brotkrumen_wiki(u, ids):
             assert not s.fehler, s.fehler
         finally:
             s.schliessen()
-    s = u.seite("mitglied", 1024, 768, True)
+    s = u.seite("mitglied", 1024, 768, True, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{blatt}", warten=0.5)
         assert da(s, "document.querySelector('.wiki-head .krumen a.krume')")
@@ -333,7 +333,7 @@ FLAECHE = r"""((sel) => [...document.querySelectorAll(sel)].filter((e) => e.getC
 def haken_rundknopf(u, ids):
     """A4: Die Zeilen-Häkchen im Ordner (Label 20 × 16 px) und der Rundknopf (22 × 22 px) sind mit der Maus auf 24 × 24 px
     zu treffen – die Fläche liegt in ::before (Plan Phase 3/4), deshalb misst ein Audit über das Rechteck sie nicht."""
-    s = u.seite("matverwaltung", 1280, 900, False)
+    s = u.seite("matverwaltung", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/materialablage/ordner/{ids['gid']}", warten=0.5)
         assert da(s, "document.querySelector('#mat-inhalt .mat-wahl-art')")
@@ -343,7 +343,7 @@ def haken_rundknopf(u, ids):
         assert all(x["kasten"][0] < 24 and x["kasten"][1] < 24 for x in h), ("das Label ist jetzt selbst 24 px groß – Test und Bericht anpassen", h)
     finally:
         s.schliessen()
-    s = u.seite("mitglied", 1280, 900, False)
+    s = u.seite("mitglied", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{ids['seiten'][2]}", warten=0.5)
         assert da(s, "document.querySelector('.rundknopf')")

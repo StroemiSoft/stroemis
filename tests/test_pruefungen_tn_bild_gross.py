@@ -159,7 +159,7 @@ def test_browser(u, lid, tids):
         print("übersprungen – kein Chromium")
         return
     for breite, hoehe, touch, block in ((1280, 900, False, 200), (360, 780, True, 140)):
-        s = u.seite("redakteur", breite, hoehe, touch)
+        s = u.seite("redakteur", breite, hoehe, touch, angebot=False)
         try:
             s.oeffnen(f"/riegenkarten/{lid}#bewertung", warten=1.0)
             s.ruhe(1.0)
@@ -218,7 +218,7 @@ def test_browser(u, lid, tids):
         finally:
             s.schliessen()
     # Verkleinern vor dem Hochladen: feine Streifen werden grau statt treppig.
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/riegenkarten/{lid}", warten=1.0)
         v = json.loads(s.js(STREIFEN))
@@ -228,7 +228,7 @@ def test_browser(u, lid, tids):
     finally:
         s.schliessen()
     # Druckansicht „je TN“ behält 104 px.
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         tid = u.adm.get(f"/api/pruefungen/lehrgaenge/{lid}").json["lehrgang"]["teilnehmer"][0]["id"]
         s.oeffnen(f"/riegenkarten/{lid}/druck?ansicht=tn&teilnehmer={tid}", warten=1.0)

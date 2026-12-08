@@ -226,7 +226,7 @@ MARKEN = """(() => { const p = document.getElementById('panel').getBoundingClien
 
 def leiste(u, daten):
     """B2 und BN2 am Rechner."""
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         s.oeffnen("/ankerplaetze", warten=0.5)
         angebot_weg(s)
@@ -288,7 +288,7 @@ FILTER = """(() => { const r = (e) => e.getBoundingClientRect(), zeile = documen
 def filter_neben_leiste(u, daten):
     """F8: Fold offen (673 px) und Tablet hochkant (768 px) mit offener Liste und offenem Album; am Rechner unverändert."""
     for breite, hoehe in ((673, 841), (768, 1024)):
-        s = u.seite("redakteur", breite, hoehe, True)
+        s = u.seite("redakteur", breite, hoehe, True, angebot=False)
         try:
             for was in ("liste", "album"):
                 s.oeffnen("/profil", warten=0.3)     # nur der Anker zu ändern lädt die Karte nicht neu
@@ -311,7 +311,7 @@ def filter_neben_leiste(u, daten):
             fehlerfrei(s, f"Filter {breite}")
         finally:
             s.schliessen()
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         s.oeffnen("/ankerplaetze", warten=0.5)
         angebot_weg(s)
@@ -334,7 +334,7 @@ LISTE = """(() => [...document.querySelectorAll('#start-neu')].map((h) => [...h.
 
 def neu_und_geaendert(u):
     """F6: am Telefon zweizeilig (der Titel hat die ganze Breite), am Rechner einzeilig wie bisher."""
-    s = u.seite("redakteur", 360, 780, True)
+    s = u.seite("redakteur", 360, 780, True, angebot=False)
     try:
         s.oeffnen("/", warten=0.5)
         assert da(s, "document.querySelector('#start-neu')", 15)
@@ -348,7 +348,7 @@ def neu_und_geaendert(u):
         fehlerfrei(s, "Startseite 360")
     finally:
         s.schliessen()
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         s.oeffnen("/", warten=0.5)
         assert da(s, "document.querySelector('#start-neu')", 15)
@@ -486,7 +486,7 @@ def kopfleiste_und_menues(u):
 
 def grossansicht_und_ziele(u, daten):
     """C9 = B9 (Name und Fokus der Großansicht) und B10 (Mausziele in der Leiste)."""
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/ankerplaetze#album={daten['alben'][0]}", warten=0.5)
         angebot_weg(s)
@@ -543,7 +543,7 @@ INFO = """(async (oben, zeilen) => { document.querySelectorAll('.p6-info').forEa
 def info_nach_oben(u):
     """B17: mitten im Fenster nach unten (wie bisher); am unteren Rand nach oben; passt sie nirgends, rollt sie in sich."""
     for breite, hoehe, touch in ((1280, 900, False), (390, 844, True)):
-        s = u.seite("redakteur", breite, hoehe, touch)
+        s = u.seite("redakteur", breite, hoehe, touch, angebot=False)
         try:
             s.oeffnen("/profil", warten=0.5)
             assert da(s, "window.S && S.info && document.querySelector('main')", 10)
@@ -563,7 +563,7 @@ def info_nach_oben(u):
 
 def anmeldung(u):
     """C12: Nach einem Fehlversuch tragen beide Felder aria-invalid; die nächste Eingabe nimmt es weg."""
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         s.b.rufen("Network.clearBrowserCookies")
         s.oeffnen("/login", warten=0.5)

@@ -129,7 +129,7 @@ def kopf(u, seiten):
     """Je Größe eine eigene Seite: Den Schreibplatz einer Seite hält das Konto nach dem Verlassen noch kurz."""
     for (breite, hoehe, touch), seite in zip(((1024, 768, False), (1280, 800, False), (1440, 900, False),
                                               (1920, 1080, False), (1024, 768, True), (1180, 820, True)), seiten):
-        s = u.seite("redakteur", breite, hoehe, touch)
+        s = u.seite("redakteur", breite, hoehe, touch, angebot=False)
         try:
             s.oeffnen(f"/stroemipedia/{seite['slug']}", warten=0.5)
             angebot_weg(s)
@@ -180,7 +180,7 @@ BAUM = """JSON.stringify([...document.querySelectorAll('#wiki-side .tree .row')]
 
 def baum(u, seite):
     # Telefon: in der Schublade bleibt der Baum kompakt (36 px, Wunsch vom 02.11.2026).
-    s = u.seite("redakteur", 360, 780, True)
+    s = u.seite("redakteur", 360, 780, True, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{seite['slug']}", warten=0.5)
         angebot_weg(s)
@@ -192,7 +192,7 @@ def baum(u, seite):
         assert zeilen and all(36 <= z["zeile"] < 44 and (z["klapp"] is None or z["klapp"] == 36) for z in zeilen), zeilen
     finally:
         s.schliessen()
-    s = u.seite("redakteur", 1180, 820, True)
+    s = u.seite("redakteur", 1180, 820, True, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{seite['slug']}", warten=0.5)
         angebot_weg(s)
@@ -208,7 +208,7 @@ def baum(u, seite):
     finally:
         s.schliessen()
     # Mit der Maus bleiben die Zeilen niedrig (unter 44 px).
-    s = u.seite("redakteur", 1280, 800, False)
+    s = u.seite("redakteur", 1280, 800, False, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{seite['slug']}", warten=0.5)
         angebot_weg(s)
@@ -290,7 +290,7 @@ def menues(u, seite):
     for breite, hoehe in ((360, 780), (390, 844)):
         # Mit dem Angebot: ein neues Konto der Verwaltung (14 Einträge im „⋯“).
         u.merker_leeren("wikiverwaltung")
-        s = u.seite("wikiverwaltung", breite, hoehe, True)
+        s = u.seite("wikiverwaltung", breite, hoehe, True)  # mit Angebot: geprüft wird das Menü über seiner Leiste
         try:
             s.oeffnen(f"/stroemipedia/{seite['slug']}", warten=0.5)
             assert da(s, "document.querySelector('.einfuehrung-angebot.als-leiste') && document.documentElement.classList.contains('fuehrung-leiste')", 15)
@@ -300,7 +300,7 @@ def menues(u, seite):
         finally:
             s.schliessen()
         # Mit laufender Übung (Teil „Verwaltung“): die Sprechblase steht als Leiste unten.
-        s = u.seite("wikiverwaltung", breite, hoehe, True)
+        s = u.seite("wikiverwaltung", breite, hoehe, True, angebot=False)
         try:
             s.oeffnen(u.adresse("wiki", "verwaltung"))
             if s.warte("document.querySelector('#dev-hinweis')?.open", 1):

@@ -209,7 +209,7 @@ def cls_browser(u, ids):
     from einfuehrung_browser import treiber
     werte = {}
     for name, breite, hoehe, touch, mobil, drossel, latenz in GERAETE:
-        s = u.seite("materialwart", breite, hoehe, touch)
+        s = u.seite("materialwart", breite, hoehe, touch, angebot=False)
         try:
             s.b.rufen("Emulation.setDeviceMetricsOverride", width=breite, height=hoehe, deviceScaleFactor=1, mobile=mobil)
             s.b.rufen("Page.addScriptToEvaluateOnNewDocument", source=BEOBACHTER)
@@ -260,7 +260,7 @@ FLAECHEN = r"""((sel) => [...document.querySelectorAll(sel)].filter((a) => a.get
 
 
 def tippflaechen(u, ids):
-    s = u.seite("materialwart", 390, 844, True)
+    s = u.seite("materialwart", 390, 844, True, angebot=False)
     try:
         assert s.js("matchMedia('(pointer: coarse)').matches")
         for pfad, sel, mindestens in (

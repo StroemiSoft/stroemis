@@ -171,7 +171,7 @@ def riegen_medien(u):
     r = u.adm.post(f"/api/pruefungen/versuche/{vid}/medien", data={"files": [(jpeg(), "IMG_Platzhalter_1.jpg"), (jpeg(), "Platzhalter-2.jpg")]},
                    headers=H, content_type="multipart/form-data")
     assert r.status_code in (200, 201), r.get_json()
-    s = u.seite("leitung", 1280, 900, False)
+    s = u.seite("leitung", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/riegenkarten/{lid}#bewertung", warten=1.0)
         s.ruhe(1.0)
@@ -210,7 +210,7 @@ def zeilenbreite(u, ids):
               ("matverwaltung", "/materialablage/katalog/formulare", "document.querySelector('#mat-inhalt h1')")]
     bericht = []
     for rolle, pfad, warten in seiten:
-        s = u.seite(rolle, 1280, 900, False)
+        s = u.seite(rolle, 1280, 900, False, angebot=False)
         try:
             s.oeffnen(pfad, warten=1.0)
             s.ruhe(1.0)
@@ -250,7 +250,7 @@ def kartenkopf(u, ids):
     """360 × 780 Touch: Ordner – „alle auswählen“ und „Sortieren nach“ in einer Zeile, Auswahl ≥ 100 px; sortiert rücken
     Auswahl und Richtung darunter. Prüfungen – „Filter“ und Auswahl in einer Zeile, auch sortiert (Auswahl lesbar breit,
     vorher 24 px), die Richtung darunter. Tippflächen 44 px."""
-    s = u.seite("materialwart", 360, 780, True)
+    s = u.seite("materialwart", 360, 780, True, angebot=False)
     try:
         s.oeffnen(f"/materialablage/ordner/{ids['gid']}", warten=1.0)
         s.ruhe(1.0)
@@ -285,7 +285,7 @@ def kartenkopf(u, ids):
     finally:
         s.schliessen()
     # Am Rechner steht „alle auswählen“ im Tabellenkopf, nicht über der Tabelle.
-    s = u.seite("materialwart", 1280, 900, False)
+    s = u.seite("materialwart", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/materialablage/ordner/{ids['gid']}", warten=1.0)
         assert da(s, "document.querySelector('#mat-inhalt table.mat-artikel')"), "Ordner 1280"
@@ -315,7 +315,7 @@ def leiste(u):
     quelle = ef[ef.index("  const klebt = (n) =>"):ef.index("  function freieFlaeche(el) {")]
     alt = quelle.replace('if (klebt(n) && !n.matches("th, td")) return', "if (klebt(n)) return")
     assert alt != quelle
-    s = u.seite("mitglied", 1280, 900, False)
+    s = u.seite("mitglied", 1280, 900, False, angebot=False)
     try:
         s.oeffnen("/", warten=0.5)
         assert s.js(AUFBAU)
@@ -335,7 +335,7 @@ def leiste(u):
 def uebung_text(u):
     """Übung Materialwart, Ablauf „Prüfdurchgang“: am Telefon „Mehr“, am Rechner „Prüfdurchgänge“."""
     for breite, hoehe, touch, menue in ((360, 780, True, "„Mehr“"), (1280, 900, False, "„Prüfdurchgänge“")):
-        s = u.seite("materialwart", breite, hoehe, touch)
+        s = u.seite("materialwart", breite, hoehe, touch, angebot=False)
         try:
             s.oeffnen(u.adresse("material", "materialwart", 0), warten=1.0)
             ablauf = s.warte("window.S && S.einfuehrung && S.einfuehrung.teile('material').materialwart"

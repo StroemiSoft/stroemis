@@ -175,7 +175,7 @@ def test_profilbild_am_finger(u, lid, tids):
     namen = {"Profilbild von Anna Platzhalter vergrößern", "Profilbild von Bernd Beispiel-Langername vergrößern"}
     # Telefon, Tablet (Tabelle), Telefon quer (Matrix bei wenig Höhe).
     for breite, hoehe in ((360, 780), (1024, 768), (844, 390)):
-        s = u.seite("redakteur", breite, hoehe, True)
+        s = u.seite("redakteur", breite, hoehe, True, angebot=False)
         try:
             gesehen = 0
             for pfad, ansichten in ((f"/riegenkarten/{lid}#teilnehmer", [None]), (f"/riegenkarten/{lid}#bewertung", ["matrix", "leistung"]),
@@ -210,7 +210,7 @@ def test_profilbild_am_finger(u, lid, tids):
         finally:
             s.schliessen()
     # Mit der Maus bleibt das Bild 28 px groß, ohne Fläche darüber hinaus.
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/riegenkarten/{lid}#teilnehmer", warten=0.5)
         angebot_weg(s)
@@ -235,7 +235,7 @@ def test_semantik(u, lid, tids, vids):
     if uebersprungen():
         print("übersprungen – kein Chromium")
         return
-    s = u.seite("redakteur", 1024, 768, True)
+    s = u.seite("redakteur", 1024, 768, True, angebot=False)
     try:
         s.oeffnen(f"/riegenkarten/{lid}#teilnehmer", warten=0.5)
         angebot_weg(s)
@@ -286,7 +286,7 @@ def test_text_200(u, lid):
         print("übersprungen – kein Chromium")
         return
     for schrift in (32, 16):
-        s = u.seite("redakteur", 390, 844, True)
+        s = u.seite("redakteur", 390, 844, True, angebot=False)
         try:
             s.b.rufen("Page.setFontSizes", fontSizes={"standard": schrift, "fixed": schrift})
             for teil, ansichten in (("teilnehmer", [None]), ("bewertung", ["matrix", "leistung", "tn"]), ("maengel", [None])):
@@ -332,7 +332,7 @@ def test_kontrast(u, lid, tids):
     if uebersprungen():
         print("übersprungen – kein Chromium")
         return
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         s.oeffnen(f"/riegenkarten/{lid}#bewertung", warten=0.5)
         angebot_weg(s)
@@ -362,7 +362,7 @@ def test_kontrast(u, lid, tids):
     finally:
         s.schliessen()
     # Telefon: Karten eingefrorener Personen und die Liste „je Leistung“.
-    s = u.seite("redakteur", 390, 844, True)
+    s = u.seite("redakteur", 390, 844, True, angebot=False)
     try:
         s.oeffnen(f"/riegenkarten/{lid}#teilnehmer", warten=0.5)
         angebot_weg(s)
@@ -389,7 +389,7 @@ def test_ankerplaetze(u):
     if uebersprungen():
         print("übersprungen – kein Chromium")
         return
-    s = u.seite("redakteur", 1280, 900, False)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
 
     def zustand():
         return json.loads(s.js(ANKER))

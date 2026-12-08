@@ -271,7 +271,7 @@ def ablauf(u, iid, breite, hoehe, touch):
     ids = {x["text"]: x["id"] for x in r.json["pruefung"]["punkte"]}
     wo = (breite, touch)
     schmal = breite < 600
-    s = u.seite("pruefer", breite, hoehe, touch)
+    s = u.seite("pruefer", breite, hoehe, touch, angebot=False)
     try:
         s.oeffnen(f"/materialablage/pruefung/{pid}", warten=0.5)
         assert da(s, "document.querySelector('.mat-punkt')", 15), wo
@@ -313,7 +313,7 @@ def ablauf(u, iid, breite, hoehe, touch):
         assert da(s, "document.querySelector('.mat-punkt')", 15), wo
         ohne_angebot(s)
         assert s.warte(f"JSON.stringify({GEWAEHLT}) === '[\"instandsetzen\"]'", 15), (wo, s.js(GEWAEHLT))
-        s2 = u.seite("pruefer", 1280, 900, False)
+        s2 = u.seite("pruefer", 1280, 900, False, angebot=False)
         try:
             s2.oeffnen(f"/materialablage/pruefung/{pid}", warten=0.5)
             assert s2.warte(f"JSON.stringify({GEWAEHLT}) === '[\"instandsetzen\"]'", 15), (wo, "zweite Sitzung", s2.js(GEWAEHLT))

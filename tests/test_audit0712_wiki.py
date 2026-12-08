@@ -336,7 +336,7 @@ def a16_erreichbar(u, p):
     """Bei 768 bis 1280 px steht in jeder Ansicht die Spalte oder genau ein Knopf „Inhalt“; der Knopf der Artikel-Leiste
     öffnet die Schublade von rechts, Esc gibt ihm den Fokus zurück, das Menü „Mehr“ führt dann kein Inhaltsverzeichnis."""
     for rolle in ("wikiverwaltung", "mitglied", "pruefer"):          # pruefer: ohne Stufe im Wiki – Lesemodus
-        s = u.seite(rolle, 1280, 800, False)
+        s = u.seite(rolle, 1280, 800, False, angebot=False)
         try:
             for b in (768, 1023, 1024, 1100, 1180, 1181, 1279, 1280):
                 breite(s, b)
@@ -373,7 +373,7 @@ def a16_erreichbar(u, p):
         finally:
             s.schliessen()
     # Am Finger: 1024 px (Tablet quer) mit 44 px; ab 1181 px bleibt „Inhalt“ stehen, solange die Gliederung ausgeblendet ist.
-    s = u.seite("wikiverwaltung", 1024, 768, True)
+    s = u.seite("wikiverwaltung", 1024, 768, True, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{p['inhalt']['slug']}", warten=0.3)
         angebot_weg(s)
@@ -417,7 +417,7 @@ def a12_randhinweis(u, p):
     """Der Hinweis steht an jeder rollenden Tabelle direkt nach dem Laden (375 und 320 px), ist 24 px breit und an der
     Kante mit --abdunkeln gefüllt; meldet der ResizeObserver nicht (Seite im Hintergrund), misst die Frist nach."""
     for rolle in ("wikiverwaltung", "pruefer"):
-        s = u.seite(rolle, 375, 800, True)
+        s = u.seite(rolle, 375, 800, True, angebot=False)
         try:
             for b in (375, 320):
                 breite(s, b)
@@ -446,7 +446,7 @@ def a22_lange_links(u, p):
     """320 px, Finger und Maus, mit Stufe und im Lesemodus: kein waagerechter Bildlauf, kein Link ragt über den Rand – auch
     im Klappbox-Titel und in den Listen unter dem Artikel; in der Tabelle erbt der Link den Umbruch der Zelle."""
     for rolle, touch in (("wikiverwaltung", True), ("wikiverwaltung", False), ("pruefer", True)):
-        s = u.seite(rolle, 320, 800, touch)
+        s = u.seite(rolle, 320, 800, touch, angebot=False)
         try:
             for seite in ("links", "lang"):
                 s.oeffnen(f"/stroemipedia/{p[seite]['slug']}", warten=0.3)
@@ -476,7 +476,7 @@ def a22_lange_links(u, p):
         finally:
             s.schliessen()
     # … und in der Spur am Rechner (236 px): kein Eintrag breiter als sein Kasten, die Spur rollt nicht seitwärts.
-    s = u.seite("wikiverwaltung", 1280, 800, False)
+    s = u.seite("wikiverwaltung", 1280, 800, False, angebot=False)
     try:
         s.oeffnen(f"/stroemipedia/{p['links']['slug']}", warten=0.3)
         angebot_weg(s)
@@ -492,7 +492,7 @@ def a9_links_auf_flaechen(u, p):
     """Jeder Linktext auf der Seite mit allen Flächen hat mindestens 4,5 : 1 – Leseansicht (mit Marke der kommentierten
     Stelle), Lesemodus und Editor; Links stehen überall in Anthrazit (seit dem 08.12.2026, vorher auf Flächen dunkelrot)."""
     for rolle in ("wikiverwaltung", "pruefer"):
-        s = u.seite(rolle, 1280, 900, False)
+        s = u.seite(rolle, 1280, 900, False, angebot=False)
         try:
             s.oeffnen(f"/stroemipedia/{p['flaechen']['slug']}", warten=0.3)
             angebot_weg(s)
@@ -576,7 +576,7 @@ def a17_einfuegen(u):
     r = u.adm.post("/api/wiki/pages", json={"title": "Platzhalter Bilder", "content": "# Platzhalter Bilder\n\nErster Absatz.\n\nZweiter Absatz.\n"})
     assert r.status_code == 201, r.get_json()
     p = r.json["page"]
-    s = u.seite("wikiverwaltung", 1280, 900, False)
+    s = u.seite("wikiverwaltung", 1280, 900, False, angebot=False)
     try:
         editor_oeffnen(s, p["slug"])
         # A: „Bild“ im Einfügemenü (Dateiauswahl)
@@ -669,7 +669,7 @@ def a17_einfuegen(u):
     finally:
         s.schliessen()
     # Am Telefon: derselbe Dialog mit Tippflächen ab 44 px; der Titel nimmt den Fokus (keine Tastatur über dem Dialog).
-    s = u.seite("wikiverwaltung", 390, 844, True)
+    s = u.seite("wikiverwaltung", 390, 844, True, angebot=False)
     try:
         editor_oeffnen(s, p["slug"])
         einfuegen(s, ["Platzhalter Telefon.jpg"])
@@ -707,7 +707,7 @@ def a17_liste(u):
     soll = u.adm.get("/api/wiki/bilder-ohne-beschreibung?zahl=1").json
     assert soll["bilder"] >= 2 and soll["seiten"] >= 1, soll
     for breite, hoehe, touch in ((1280, 900, False), (390, 844, True)):
-        s = u.seite("wikiverwaltung", breite, hoehe, touch)
+        s = u.seite("wikiverwaltung", breite, hoehe, touch, angebot=False)
         try:
             s.oeffnen("/stroemipedia", warten=0.3)
             angebot_weg(s)
@@ -746,7 +746,7 @@ def a17_liste(u):
         finally:
             s.schliessen()
     # Mitglied ohne Bearbeitungsrecht: kein Hinweis, die Liste ist leer – mit Satz und Weg zurück.
-    s = u.seite("mitglied", 1280, 900, False)
+    s = u.seite("mitglied", 1280, 900, False, angebot=False)
     try:
         s.oeffnen("/stroemipedia", warten=0.3)
         angebot_weg(s)
@@ -762,7 +762,7 @@ def a17_liste(u):
     finally:
         s.schliessen()
     # Lesemodus: die Adresse zeigt die Übersicht der freigegebenen Seiten – keine Liste, keine Anfrage an die interne Schnittstelle.
-    s = u.seite("pruefer", 1280, 900, False)
+    s = u.seite("pruefer", 1280, 900, False, angebot=False)
     try:
         s.oeffnen("/stroemipedia?bilder=ohne-beschreibung", warten=0.8)
         assert da(s, "document.querySelector('.wiki-shell.lesemodus #wiki-content > *')", 15)

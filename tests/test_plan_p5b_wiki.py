@@ -391,7 +391,7 @@ def baum_pruefen(s, wo, gekuerzt=True):
 
 
 def rechner(u, p):
-    s = u.seite("wikiverwaltung", 1280, 900, False)
+    s = u.seite("wikiverwaltung", 1280, 900, False, angebot=False)
     try:
         oeffnen(s, f"/stroemipedia/{p['tab']['slug']}")
         rand_pruefen(s, "1280")
@@ -417,7 +417,7 @@ def rechner(u, p):
 
 
 def telefon(u, p):
-    s = u.seite("wikiverwaltung", 360, 780, True)
+    s = u.seite("wikiverwaltung", 360, 780, True, angebot=False)
     try:
         oeffnen(s, f"/stroemipedia/{p['tab']['slug']}")
         rand_pruefen(s, "360")
@@ -453,7 +453,7 @@ def telefon(u, p):
 
 def lesemodus(u, p):
     """Konto ohne Stufe im Wiki: public.js mit demselben markdown.js – Sortierknöpfe, Randhinweis, Inhaltsverzeichnis."""
-    s = u.seite("pruefer", 1280, 900, False)
+    s = u.seite("pruefer", 1280, 900, False, angebot=False)
     try:
         oeffnen(s, f"/stroemipedia/{p['tab']['slug']}")
         assert s.js("document.querySelector('.wiki-shell').dataset.modus === 'lesemodus'"), "kein Lesemodus"
