@@ -15682,3 +15682,50 @@ Neu `tests/test_plan0812_p1.py` (statisch). An die geänderten Regeln angepasst:
 `test_material_vor_merge.py`, `test_material_vor_merge_3.py`, `test_module_uiux_u1b.py`, `test_plan_p4_material.py`,
 `test_plan_p5b_wiki.py`, `test_plan_p5c_riegen.py`, `test_plan_p5d_seiten.py`, `test_plan_p6_lesen.py`,
 `test_plan_p6_navi.py`, `test_plan_p6_stil.py`, `test_pruefungen_ergebnis_name.py` (Zeichen am Namen).
+
+## Dunkelmodus: Maßnahmenplan vom 08.12.2026, Phase 1b
+
+Entscheidung des Nutzers vom 08.12.2026 (hebt das „Nein“ vom 04.12.2026 auf): strömis.de bekommt ein dunkles Schema. Es
+folgt der Einstellung des Geräts; im Profil wählt man „Darstellung: System / Hell / Dunkel“, gespeichert je Gerät
+(localStorage), nicht im Konto. Kein Schema, keine neue Schnittstelle. Aufgebaut auf den Status-Tokens aus Phase 1.
+
+- **Umschalten ohne Aufblitzen:** Ein Skript mit CSP-Nonce im Kopf von `base.html`, vor dem Stylesheet, setzt die Wahl
+  als `data-farbschema="hell|dunkel"` an `<html>`, bevor gezeichnet wird; „System“ (nichts gespeichert, oder kein
+  Speicher) setzt nichts. `S.farbschema` in `common.js` setzt und liest die Wahl; andere offene Fenster ziehen über das
+  Ereignis „storage“ nach.
+- **Tokens:** In `app.css` steht jedes Farb-Token, das sich ändert, einmal als `light-dark(<Wert wie in :root>,
+  <dunkler Wert>)` in einem `@supports`-Block; `color-scheme` am Wurzelelement folgt dem Gerät bzw. der Wahl (damit auch
+  Formularelemente und Rollbalken), gedruckt wird immer hell. Flächen dunkelgrau (#1e1e1d, abgesetzt #2b2b2a), Text hell
+  (#d9d9d6, Nebentext #a8a8a4); Rot als Marke bleibt (Kopfleiste, Hauptknopf, rote Banner mit weißer Schrift), Gelb als
+  Signal mit dunkler Schrift; Rot, Blau und Grün als Schrift eine hellere Stufe (≥ 6 : 1), Grün und Blau als Fläche mit
+  dunkler Schrift. Hinweis- und Pastellflächen, Markierung, Schatten und Abdunkelung haben dunkle Werte. Neu:
+  `--weiss-fest`, `--anthrazit-fest`, `--schwarz-fest` (in beiden Schemata gleich: Schrift auf Rot und Fotos, Schrift auf
+  Gelb, Fläche hinter Fotos und Videos) und `--rot-text` (Rot als Schrift: Fehler, Warnsätze, „Pflicht“, Stoppuhr);
+  `--status-gesperrt-auf` ist `--weiss-fest`, `--status-warnung-auf` `--anthrazit-fest`. Browser ohne `light-dark()`
+  (Safari vor 17.5) bleiben hell.
+- **Bleibt hell:** Druck, PDFs, E-Mails; Fotos und Produktbilder stehen auf festem Weiß, Leuchtkästen auf festem Dunkel;
+  die Karte samt Bedienung, Bildmarken und Ortungsbanner (`color-scheme: light` – die Kacheln ändern sich nicht); die
+  Unterschrift (Zeichenfläche, Vorschau, Bilder – „wie auf Papier“). Die Hinweisseite ohne Netz hat kein Skript und folgt
+  nur dem Gerät (dieselben dunklen Werte).
+- **Toast-UI-Editor:** eigene Regeln (das Blatt des Editors bleibt unverändert) für Fläche, Schrift, Rahmen, Code, Zitat,
+  Tabellen und Kontextmenü – im hellen Schema mit den Werten des Editors, im dunklen mit den Tokens; betrifft vor allem
+  die Beschreibungen der Riegenkarten, die Strömipedia färbt ihren Editor ohnehin selbst. Dialoge haben ihre Fläche als
+  Token (sonst die fast schwarze Vorgabe des Browsers). Der Toast steht im Dunkeln hell mit dunkler Schrift, ein Fehler
+  rot mit weißer.
+- **Mitgeprüft (Frage 4 zu Phase 1):** Produktmeldungen über die Status-Tokens – offen blau (Information), eingepflegt
+  grün, abgelehnt grau (erledigt, keine Gefahr; vorher rot). Der Fortschritt eines Prüfdurchgangs füllt sich Anthrazit und
+  wird erst grün, wenn alles fertig ist (wie in den Riegenkarten). Zahlblasen offener Meldungen und Mängel, Fehlermeldungen
+  und der Versionsvergleich sind in beiden Schemata lesbar; „hinzugekommen“ erreichte hell nur 4,48 : 1 – die Fläche
+  `--ok-hell` ist etwas heller (4,55 : 1, dunkel 5,0 : 1).
+- **Profil:** Abschnitt „Darstellung“ unter „Stammdaten“ mit drei Umschaltern (Auswahl = Rand + ✓ + fett, `aria-pressed`),
+  wirkt sofort ohne Speichern-Knopf, Toast „Darstellung: Dunkel“; ohne Speicher gilt die Wahl nur für die Seite (der Toast
+  sagt es).
+
+### Tests
+
+Neu `tests/test_plan0812_p1b.py` (statisch: Block gleich `:root`, Kontraste in beiden Schemata, feste Farben auf Rot und
+Gelb, Kopfskript, Profil, Offline-Seite, Meldungen und Fortschritt; Browser: Umschalten, Seitenwechsel, „System“ folgt
+dem Gerät, Druck hell, keine Kontrastverstöße auf Profil, Start- und Fehlerseite). An die geänderten Regeln angepasst:
+`test_material_formular_autosave.py`, `test_material_l5.py`, `test_material_mangel.py`, `test_module_uiux_u1b.py`
+(Prüfung auf freie Hex-Farben ohne die Blöcke des dunklen Schemas), `test_plan0812_p1.py`, `test_plan_p4_material.py`,
+`test_plan_p6_folge.py`, `test_plan_p6_kopf.py`, `test_plan_p6_lesen.py`.
