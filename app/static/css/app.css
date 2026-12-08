@@ -3715,6 +3715,12 @@ main.start { container: start / inline-size; }
 .start-erledigen { margin: 0 0 12px; }
 .start-erledigen .start-zeilen { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); column-gap: 28px; }
 .start-zeile .start-modul { display: block; color: var(--grau); font-size: var(--fs-klein); }
+/* Fortschritt der Eingangsprüfungen unter „Artikel ohne Eingangsprüfung“ (start.js, fortschrittHtml; Maßnahmenplan
+   08.12.2026, Phase 3, F26): „112 von 680 geprüft“ klein und grau, davor ein Balken in Anthrazit wie der Fortschritt in
+   der Materialablage (.mat-fortschritt) – Zahl und Wort tragen es, der Balken ist Zugabe. */
+.start-zeile .start-fortschritt { display: flex; align-items: center; gap: 6px; color: var(--grau); font-size: var(--fs-klein); }
+.start-zeile .start-balken { flex: none; width: 80px; height: 8px; background: var(--grau-hell); border: 1px solid var(--linie); }
+.start-zeile .start-balken > span { display: block; height: 100%; background: var(--anthrazit); }
 .start-erledigt { margin: 0 0 12px; }
 .start-kompakt > a { display: block; padding: 10px 14px 12px; border: 1px solid var(--linie); border-top: 4px solid var(--anthrazit);
   background: var(--weiss); color: var(--anthrazit); text-decoration: none; }
