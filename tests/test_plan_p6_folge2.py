@@ -9,6 +9,9 @@ pytest tests/test_plan_p6_folge2.py
 3. Seitenkopf des Editors: Lange Speicherstände brechen ab 641 px um, statt die Knöpfe über die Kopfzeile zu schieben –
    im Browser alle langen Stände bei 1024/1280/1440/1920 px mit der Maus und 1024/1180 px am Finger: kein Knopf rechts
    über der Kopfzeile, Stand ganz zu sehen (nicht abgeschnitten), Knopfreihe in einer Zeile.
+4. Tablet quer (1180 × 820, Finger): (a) Seitenbaum der Strömipedia mit 44 px hohen Zeilen, Klappzeichen und „⋯“ (mit der
+   Maus unverändert niedrig); (b) Leitstelle ohne waagerechten Bildlauf – beim eigenen Konto „Mehr“ statt „Reset-Mail“,
+   „Bearbeiten“ und „Mehr“ stehen in ihrer Spalte.
 
 Alles Platzhalter. Ohne Chromium wird der Browserteil übersprungen (rc 0)."""
 import json
@@ -144,6 +147,91 @@ def kopf(u, seiten):
             s.schliessen()
 
 
+# --- 4. Tablet quer ----------------------------------------------------------------------------------------------------
+
+def test_tablet_statisch():
+    css = lies("app/static/css/app.css")
+    for regel in (".tree .tg { width: 44px; height: 44px;", ".tree .row-add, .tree .row-menu { width: 44px; height: 44px;",
+                  ".tree .row { min-height: 44px; }", ".tree > ul a { min-height: 44px;"):
+        assert css.count(regel) == 1, regel
+        # im Block für den Finger (die Maus behält ihre niedrigen Zeilen)
+        assert css.rindex("@media (pointer: coarse) {", 0, css.index(regel)) > css.rindex("\n}\n", 0, css.index(regel)), regel
+    assert not re.search(r"\.tree[^{}]*\{[^}]*\b36px", css)
+    admin = lies("app/static/js/admin.js")
+    assert 'S.menue({ art: "zeilenmenue", alsMenue: true, eintraege: [{ text: "Reset-Mail senden", attrs: \'data-act="reset"\' },' in admin
+    assert "kurz" not in lies("app/static/js/common.js")[lies("app/static/js/common.js").index("function menue(opt) {"):][:1500]
+    assert "#users .col-aktionen { width: 18%; }" in css
+    assert "main.leitstelle #users td.tabelle-aktionen { padding-right: 0; }" in css
+    # Die Spalten der Tabelle ergeben mit den Aktionen 100 %.
+    cols = re.search(r"<colgroup>(.*?)</colgroup>", lies("app/templates/admin.html")).group(1)
+    assert abs(sum(float(x) for x in re.findall(r"width:([\d.]+)%", cols)) + 18 - 100) < 0.01, cols
+
+
+BAUM = """JSON.stringify([...document.querySelectorAll('#wiki-side .tree .row')].filter((r) => r.getClientRects().length).map((r) => {
+  const a = r.querySelector(':scope > a'), tg = r.querySelector(':scope > .tg'), h = (e) => e && e.getClientRects().length ? Math.round(e.getBoundingClientRect().height) : null;
+  return { zeile: h(r), titel: h(a), klapp: h(tg) }; }))"""
+
+
+def baum(u, seite):
+    s = u.seite("redakteur", 1180, 820, True)
+    try:
+        s.oeffnen(f"/stroemipedia/{seite['slug']}", warten=0.5)
+        angebot_weg(s)
+        assert da(s, "document.querySelectorAll('#wiki-side .tree .row').length >= 2", 15)
+        zeilen = json.loads(s.js(BAUM))
+        assert zeilen and all(z["zeile"] >= 44 and z["titel"] >= 44 and (z["klapp"] is None or z["klapp"] >= 44) for z in zeilen), zeilen
+        # Tipp auf die Mitte einer Zeile trifft ihren Titel.
+        assert s.js("""(() => { const a = document.querySelector('#wiki-side .tree .row > a'), r = a.getBoundingClientRect();
+          return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).closest('a') === a; })()""")
+        assert s.js("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+        s.sammeln()
+        assert not s.fehler, s.fehler
+    finally:
+        s.schliessen()
+    # Mit der Maus bleiben die Zeilen niedrig (unter 44 px).
+    s = u.seite("redakteur", 1280, 800, False)
+    try:
+        s.oeffnen(f"/stroemipedia/{seite['slug']}", warten=0.5)
+        angebot_weg(s)
+        assert da(s, "document.querySelectorAll('#wiki-side .tree .row').length >= 2", 15)
+        zeilen = json.loads(s.js(BAUM))
+        assert zeilen and all(z["zeile"] < 44 for z in zeilen), zeilen
+    finally:
+        s.schliessen()
+
+
+LEITSTELLE = """JSON.stringify((() => { const t = document.querySelector('#users').getBoundingClientRect();
+  return { seite: document.documentElement.scrollWidth - document.documentElement.clientWidth, rechts: Math.round(t.right),
+    zeilen: [...document.querySelectorAll('#users tbody tr')].map((tr) => { const td = tr.querySelector('td.tabelle-aktionen').getBoundingClientRect();
+      const k = [...tr.querySelectorAll('td.tabelle-aktionen .btn-row > *')].map((e) => e.getBoundingClientRect());
+      return { texte: [...tr.querySelectorAll('td.tabelle-aktionen .btn-row > *')].map((e) => (e.querySelector('summary') || e).textContent.trim()),
+        ueber: Math.round(Math.max(...k.map((r) => r.right)) - td.right), oben: new Set(k.map((r) => Math.round(r.top))).size,
+        hoehe: Math.min(...k.map((r) => Math.round(r.height))) }; }) }; })())"""
+
+
+def leitstelle(u):
+    for breite, hoehe, touch in ((1180, 820, True), (1280, 800, False), (1024, 768, True)):
+        s = u.seite_admin(breite, hoehe, touch)
+        try:
+            s.oeffnen("/leitstelle", warten=0.5)
+            angebot_weg(s)
+            assert da(s, "document.querySelectorAll('#users tbody tr td.tabelle-aktionen').length >= 3", 15)
+            m = json.loads(s.js(LEITSTELLE))
+            assert m["seite"] <= 0, (breite, m)
+            for z in m["zeilen"]:
+                assert z["texte"] == ["Bearbeiten", "Mehr"] and z["ueber"] <= 0 and z["oben"] == 1, (breite, z)
+                assert z["hoehe"] >= (44 if touch else 24), (breite, z)
+            # Das Menü der eigenen Zeile hat den einen Eintrag „Reset-Mail senden“.
+            eigene = "[...document.querySelectorAll('#users tbody tr')].find((tr) => tr.querySelector('td.mail').textContent.startsWith('admin@'))"
+            s.js(f"{eigene}.querySelector('details.zeilenmenue > summary').click(); true")
+            assert da(s, f"{eigene}.querySelector('details[open] .zeilenmenue-liste button')", 5)
+            assert s.js(f"[...{eigene}.querySelectorAll('details[open] .zeilenmenue-liste button')].map((b) => b.textContent).join('|')") == "Reset-Mail senden"
+            s.sammeln()
+            assert not s.fehler, s.fehler
+        finally:
+            s.schliessen()
+
+
 def da(s, ausdruck, sek=10):
     return s.warte(f"!!({ausdruck})", sek)
 
@@ -155,11 +243,28 @@ def angebot_weg(s):
 
 
 def test_browser():
-    from einfuehrung_browser import Umgebung, uebersprungen
+    from einfuehrung_browser import Seite, Umgebung, uebersprungen
     if uebersprungen():
         print("Browser übersprungen – kein Chromium")
         return
+
+    class Admin(Seite):
+        """Die Leitstelle braucht die Plattform-Verwaltung (admin@example.org aus make_app)."""
+        def __init__(self, u, breite, hoehe, touch):
+            import einfuehrung_browser as eb
+            alt = eb.mail, eb.PASSWORT
+            eb.mail, eb.PASSWORT = (lambda _r: "admin@example.org"), "geheim123"
+            try:
+                super().__init__(u, "admin", breite, hoehe, touch)
+            finally:
+                eb.mail, eb.PASSWORT = alt
+
     with Umgebung() as u:
+        def seite_admin(breite, hoehe, touch=False):
+            s = Admin(u, breite, hoehe, touch)
+            u.seiten.append(s)
+            return s
+        u.seite_admin = seite_admin
         c = u._anmelden("uebung-redakteur@example.invalid", "passwort1")
         seiten = []
         for n in range(6):
@@ -169,6 +274,14 @@ def test_browser():
             seiten.append(r.json["page"])
         kopf(u, seiten)
         print("Seitenkopf mit langem Speicherstand bestanden.")
+        # Eine Unterseite, damit der Baum ein Klappzeichen hat.
+        r = c.post("/api/wiki/pages", json={"title": "Platzhalter Unterseite", "parent_id": seiten[0]["id"],
+                                            "content": "# Platzhalter Unterseite\n\nPlatzhaltertext."})
+        assert r.status_code == 201, r.get_json()
+        baum(u, seiten[0])
+        print("Seitenbaum am Tablet quer bestanden.")
+        leitstelle(u)
+        print("Leitstelle am Tablet quer bestanden.")
 
 
 if __name__ == "__main__":
@@ -176,5 +289,6 @@ if __name__ == "__main__":
     test_required_hat_kennzeichen()
     test_angemeldete_neutral()
     test_kopf_statisch()
+    test_tablet_statisch()
     test_browser()
     print("Alle Prüfungen bestanden.")

@@ -152,7 +152,10 @@
 
   /* Zeilenaktionen nach der Knopfregel (Browserprüfung vor dem Merge, V5): „Bearbeiten“ als grauer Knopf, die seltenen
      „Reset-Mail senden“ und „Löschen“ im Zeilenmenü „Mehr“ – vorher drei rote Textlinks (btn ghost) je Zeile. Schließen
-     per Klick daneben, Escape oder Eintrag: app-weit in common.js (seit der Lieferung nach dem Merge auch Riegenkarten). */
+     per Klick daneben, Escape oder Eintrag: app-weit in common.js (seit der Lieferung nach dem Merge auch Riegenkarten).
+     Beim eigenen Konto bleibt nur „Reset-Mail senden“ – auch das steht im Menü (alsMenue), nicht als eigener Knopf: Der
+     war breiter als „Mehr“ und schob am Tablet quer (1180 px, Finger) die Seite 8 px seitwärts (zweite Folgerunde zu
+     Phase 6); so sieht jede Zeile gleich aus. */
   // Eine E-Mail steht als Einheit (name-einheit, UI/UX D10): ganz in die nächste Zeile; passt sie allein nicht in die
   // schmale Spalte, bricht sie am „@“ (V5), erst ein Teil, der allein nicht passt, im Wort.
   const mailUmbruch = (mail) => `<span class="name-einheit">${S.esc(mail).replace(/@/, "<wbr>@")}</span>`;
@@ -193,7 +196,7 @@
         <td class="small u-inhalte" data-l="Inhalte">${inhalteZelle(u)}</td>
         <td class="tabelle-aktionen"><div class="btn-row">
           <button class="btn secondary small" data-act="edit">Bearbeiten</button>
-          ${S.menue({ art: "zeilenmenue", eintraege: [{ text: "Reset-Mail senden", kurz: "Reset-Mail", attrs: 'data-act="reset"' },
+          ${S.menue({ art: "zeilenmenue", alsMenue: true, eintraege: [{ text: "Reset-Mail senden", attrs: 'data-act="reset"' },
             u.id !== STROEMIS.user.id && { text: "Löschen", attrs: 'data-act="delete"' }] })}
         </div></td>
       </tr>`).join("");

@@ -916,7 +916,7 @@ window.S = (function () {
 
   /* Markup eines Menüs. opt: { text: Beschriftung des Knopfs (Vorgabe „Mehr“), klein: false für einen normal großen
      Knopf, art: bisherige Klasse ("mat-menue" | "zeilenmenue"), links: Einträge als <a> (Aussehen der Materialablage),
-     eintraege: [{ text, satz?, href?, attrs?, kurz? }] } – attrs ist fertiges Attribut-HTML (data-act …), satz eine kurze
+     eintraege: [{ text, satz?, href?, attrs? }] } – attrs ist fertiges Attribut-HTML (data-act …), satz eine kurze
      Erklärung unter dem Eintrag (höchstens eine Zeile am Telefon), href ein Ziel (sonst ein Knopf bzw. href="#").
      Leere Einträge (false, null) fallen weg; { trenner: true } zieht einen Strich vor die folgenden. Bleibt ein Eintrag,
      wird es ein Knopf mit dessen Text – außer mit alsMenue: true: Dann bleibt auch ein einzelner Eintrag im Menü, etwa
@@ -932,10 +932,8 @@ window.S = (function () {
     const attrs = (x) => (x.attrs ? ` ${x.attrs}` : "");
     if (eintraege.length === 1 && !opt.alsMenue) {
       const x = eintraege[0];
-      // kurz: ein kürzerer Knopftext, wo die Spalte schmal ist (der volle Text bleibt der Name fürs Vorlesen).
-      const name = x.kurz ? ` aria-label="${esc(x.text)}"` : "";
-      return x.href ? `<a class="btn secondary${klein}" href="${esc(x.href)}"${name}${attrs(x)}>${esc(x.kurz || x.text)}</a>`
-        : `<button type="button" class="btn secondary${klein}"${name}${attrs(x)}>${esc(x.kurz || x.text)}</button>`;
+      return x.href ? `<a class="btn secondary${klein}" href="${esc(x.href)}"${attrs(x)}>${esc(x.text)}</a>`
+        : `<button type="button" class="btn secondary${klein}"${attrs(x)}>${esc(x.text)}</button>`;
     }
     const art = opt.art ? ` ${opt.art}` : "";
     const eintrag = (x) => {

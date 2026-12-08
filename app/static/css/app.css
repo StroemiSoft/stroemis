@@ -3252,8 +3252,8 @@ dialog.us-dlg { width: min(640px, 96vw); }
   .wiki-side .btn-row .btn.small, .wiki-menu-btn { min-height: 44px; min-width: 44px; padding: 9px 12px; }
   .wiki-inhalt-knopf { min-height: 44px; min-width: 44px; padding: 9px 12px; }   /* „Inhalt“ in der Suchzeile (F13) */
   .wiki-mehr-knopf { min-height: 44px; min-width: 44px; padding: 9px 12px; }     /* „⋯“ in der Suchzeile (F24) */
-  .tree .row-add, .tree .row-menu { width: 44px; height: 36px; margin-left: 0; }
-  .tree .row { min-height: 36px; }
+  .tree .row-add, .tree .row-menu { width: 44px; height: 44px; margin-left: 0; }
+  .tree .row { min-height: 44px; }
   /* Der Kopfknopf ☰ schrumpfte in der Kopfzeile (flex-wrap: nowrap) auf 15 px – nicht mehr; passen die Knöpfe mit
      44 px nicht mehr in die Zeile (Telefon hochkant), brechen sie in eine zweite um. */
   .wiki-head .kopfknopf { flex: none; }
@@ -3285,11 +3285,12 @@ dialog.us-dlg { width: min(640px, 96vw); }
      44 × 44 px Tippfläche über einer nur 24 px breiten Spalte – je 10 px ragen links in die Einrückung und rechts über den
      Rand des Titels (darüber gelegt); vorher nahm der Knopf volle 44 px je Ebene, und tiefe Titel brachen nach 9 Zeichen um.
      Klappzeichen und „⋯“ stehen auf Höhe der ersten Titelzeile; je Ebene 18 px Einzug (vorher 21) – das Klappzeichen
-     der Unterseite steht dann knapp vor dem Titel der Elternseite. Seit dem 02.11.2026 sind Klappzeichen und „⋯“ nur
-     noch 36 px hoch wie die Zeile (Seitenbaum am Finger kompakter, unten). */
+     der Unterseite steht dann knapp vor dem Titel der Elternseite. Vom 02.11. bis 08.12.2026 waren Klappzeichen und „⋯“
+     nur 36 px hoch wie die Zeile (Seitenbaum am Finger kompakter, unten); seit der zweiten Folgerunde zu Phase 6 wieder
+     44 px. */
   .tree { --baum-spalte: 24px; --baum-einzug: 18px; }
   .tree .row { align-items: flex-start; }
-  .tree .tg { width: 44px; height: 36px; margin: 0 -10px; position: relative; z-index: 1; }
+  .tree .tg { width: 44px; height: 44px; margin: 0 -10px; position: relative; z-index: 1; }
   /* Der Baum reicht in den rechten Innenrand der Leiste (12 px): „⋯“ steht am Rand, so viel mehr Platz für jeden Titel.
      Die Liste selbst wird breiter, nicht nur der Knopf – sonst ragte „⋯“ aus seiner Zeile (Geräte-Prüfung, U). */
   .tree { margin-right: -12px; }
@@ -3305,8 +3306,10 @@ dialog.us-dlg { width: min(640px, 96vw); }
   .tree a { padding-top: 6px; padding-bottom: 6px; padding-left: 8px; }
   .tree .baum-titel { white-space: normal; text-overflow: clip; overflow-wrap: break-word; hyphens: auto; flex-basis: 0; }
   /* Seitenbaum am Finger kompakter (Nutzer 02.11.2026: „Der Baum ist schwer zu lesen“ – entschieden „36 px mit
-     Trennlinien“ und „⋯ nur an der offenen Seite“): Zeilen 36 statt 44 px – bewusste Ausnahme von der 44-px-Regel, WCAG
-     2.5.8 (24 px) bleibt erfüllt. Ein einzeiliger Titel steht mittig in genau 36 px, ein umbrochener läuft mit
+     Trennlinien“ und „⋯ nur an der offenen Seite“): Zeilen erst 36 statt 44 px. Seit der zweiten Folgerunde zu Phase 6
+     (08.12.2026) wieder 44 px wie jede Tippfläche – am Tablet quer (1180 × 820) steht der Baum dauerhaft in der Leiste,
+     und die Geräte-Prüfung zählte 11 Zeilen unter 44 px; Linien und „⋯ nur an der offenen Seite“ bleiben, die Maus
+     behält ihre niedrigen Zeilen. Ein einzeiliger Titel steht mittig in genau 44 px, ein umbrochener läuft mit
      Zeilenhöhe 1,25 und 6 px Polster (flex-wrap nur, damit align-content mittig setzen darf; der Titel bleibt mit
      flex-basis 0 neben dem Symbol). Statt Abstand trennt eine feine Linie jede Zeile von der vorigen; zwischen einer
      aufgeklappten Seite und ihrer ersten Unterseite liegt sie unter der Elternzeile. So beginnt jede Linie an der
@@ -3314,7 +3317,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
      jedem weiteren Abschnitt der obersten Ebene steht eine kräftigere Linie statt der 6 px Luft. Nur im Seitenbaum der
      Strömipedia (dort liegt die Liste in einer eigenen <ul> unter .tree) – der Ordnerbaum der Materialablage (.mat-tree)
      bleibt bei 44 px. */
-  .tree > ul a { min-height: 36px; line-height: 1.25; flex-wrap: wrap; align-content: center; }
+  .tree > ul a { min-height: 44px; line-height: 1.25; flex-wrap: wrap; align-content: center; }
   .tree > ul li, .tree > ul > li + li { margin: 0; }
   .tree > ul li + li > .row { border-top: 1px solid var(--linie); }
   .tree > ul li:not(.leaf, .collapsed) > .row { border-bottom: 1px solid var(--linie); }
@@ -3383,9 +3386,13 @@ html.tastatur .wiki-head, html.tastatur .wiki-head.editing-head { position: stat
    Breite der Spalte, nicht die der Kopfzelle) bekommt die Breite der Knöpfe, „Inhalte“ rückt zusammen. */
 /* Neubewertung 07.12.2026 (F31): „Bearbeiten“ und „Mehr“ stehen nebeneinander (vorher gestapelt, jede Zeile 81–118 px
    hoch) – die Spalte ist dafür breiter, „Inhalte“ zeigt nur noch die Summe (admin.js, inhalteZelle). */
-#users .col-aktionen { width: 16%; }
+/* Zweite Folgerunde zu Phase 6 (Tablet quer, 1180 × 820, Finger): „Bearbeiten“ und „Mehr“ (98 + 81 px) ragten 13 px über
+   den Rand der Tabelle, „Reset-Mail“ der eigenen Zeile schob die Seite 8 px seitwärts (jetzt auch dort „Mehr“, admin.js).
+   Die Spalte nimmt 18 statt 16 % (E-Mail, Gliederung, „Zuletzt da“ und „Inhalte“ je 0,5 % weniger), ihr rechter Innenrand
+   entfällt – die Knöpfe schließen bündig mit der Linie über der Tabelle ab, wie „Konto anlegen“. */
+#users .col-aktionen { width: 18%; }
 @container liste (min-width: 760px) and (max-width: 1100px) {
-  main.leitstelle #users .col-aktionen { width: 176px; }
+  main.leitstelle #users .col-aktionen { width: 12.5rem; }
 }
 #users td.tabelle-aktionen .btn-row { flex-wrap: nowrap; }
 /* Die Aufzählung hinter der Summe: in der Tabelle nur zum Vorlesen (wie .nur-vorlesen), als Karte statt der Summe. */
@@ -3404,6 +3411,7 @@ html.tastatur .wiki-head, html.tastatur .wiki-head.editing-head { position: stat
 }
 @container liste (min-width: 760px) {
   main.leitstelle #users { min-width: 1100px; }
+  main.leitstelle #users td.tabelle-aktionen { padding-right: 0; }
   main.leitstelle #users :is(th, td):first-child { position: sticky; left: 0; z-index: 1; background: var(--weiss);
     box-shadow: inset -1px 0 0 var(--linie); }
   @media (hover: hover) and (pointer: fine) { main.leitstelle #users tr:hover > td:first-child { background: var(--grau-hell); } }

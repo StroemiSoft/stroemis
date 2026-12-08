@@ -161,8 +161,9 @@ def test_uebrige_module_statisch():
     admin = lies("app/static/js/admin.js")
     assert 'S.titel(name === "nutzer" ? "Konten" : "Einstellungen", "verwaltung");' in admin   # Überschrift „Leitstelle“ (UI/UX C5)
     assert "ghost" not in admin.replace("(btn ghost)", "")
-    # Zeilenmenü seit UI/UX vor dem Merge (A3) über S.menue – beim eigenen Konto bleibt ein Eintrag, dann ein Knopf.
-    assert 'S.menue({ art: "zeilenmenue", eintraege: [{ text: "Reset-Mail senden", kurz: "Reset-Mail", attrs: \'data-act="reset"\' },' in admin
+    # Zeilenmenü seit UI/UX vor dem Merge (A3) über S.menue – seit der zweiten Folgerunde zu Phase 6 auch beim eigenen
+    # Konto (ein Eintrag) ein Menü, kein Knopf „Reset-Mail“.
+    assert 'S.menue({ art: "zeilenmenue", alsMenue: true, eintraege: [{ text: "Reset-Mail senden", attrs: \'data-act="reset"\' },' in admin
     # Seit UI/UX D10 als Einheit (name-einheit), Umbruch nur noch am „@“.
     assert 'const mailUmbruch = (mail) => `<span class="name-einheit">${S.esc(mail).replace(/@/, "<wbr>@")}</span>`;' in admin
     assert '<td class="mail" data-l="E-Mail">${mailUmbruch(u.email)}</td>' in admin

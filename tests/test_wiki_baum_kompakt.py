@@ -1,8 +1,8 @@
 """Seitenbaum der Strömipedia am Finger kompakter (Nutzer 02.11.2026, planung/seitenbaum-kompakt/auftrag.md):
 python tests/test_wiki_baum_kompakt.py  oder  pytest tests/test_wiki_baum_kompakt.py
 
-  1. Nur unter (pointer: coarse): Zeilen 36 statt 44 px, Klappzeichen und „⋯“ 44 × 36 px, Titel mit Zeilenhöhe 1,25 und
-     6 px Polster (einzeilig mittig in genau 36 px).
+  1. Nur unter (pointer: coarse): Zeilen erst 36 px, seit der zweiten Folgerunde zu Phase 6 (08.12.2026) wieder 44 px,
+     Klappzeichen und „⋯“ 44 × 44 px, Titel mit Zeilenhöhe 1,25 und 6 px Polster (einzeilig mittig in genau 44 px).
   2. Trennlinien statt Abstand: feine Linie zwischen allen Zeilen (unter einer aufgeklappten Elternzeile statt über
      ihrer ersten Unterseite), vor jedem weiteren Abschnitt der obersten Ebene eine kräftigere statt 6 px Luft.
   3. „⋯“ nur in der Zeile der geöffneten Seite; sonst unsichtbar, aber für Tastatur und Vorlesehilfe erreichbar, mit dem
@@ -23,12 +23,12 @@ FINGER = "@media (pointer: coarse)"
 def test_regeln_im_finger_block():
     css = lies("app/static/css/app.css")
     regeln = [
-        ".tree .row { min-height: 36px; }",
-        ".tree .row-add, .tree .row-menu { width: 44px; height: 36px; margin-left: 0; }",
-        ".tree .tg { width: 44px; height: 36px; margin: 0 -10px; position: relative; z-index: 1; }",
+        ".tree .row { min-height: 44px; }",
+        ".tree .row-add, .tree .row-menu { width: 44px; height: 44px; margin-left: 0; }",
+        ".tree .tg { width: 44px; height: 44px; margin: 0 -10px; position: relative; z-index: 1; }",
         ".tree a { padding-top: 6px; padding-bottom: 6px; padding-left: 8px; }",
         ".tree .baum-titel { white-space: normal; text-overflow: clip; overflow-wrap: break-word; hyphens: auto; flex-basis: 0; }",
-        ".tree > ul a { min-height: 36px; line-height: 1.25; flex-wrap: wrap; align-content: center; }",
+        ".tree > ul a { min-height: 44px; line-height: 1.25; flex-wrap: wrap; align-content: center; }",
         ".tree > ul li, .tree > ul > li + li { margin: 0; }",
         ".tree > ul li + li > .row { border-top: 1px solid var(--linie); }",
         ".tree > ul li:not(.leaf, .collapsed) > .row { border-bottom: 1px solid var(--linie); }",
@@ -39,9 +39,10 @@ def test_regeln_im_finger_block():
     for r in regeln:
         assert css.count(r) == 1, r
         assert umgebung(css, r) == FINGER, (r, umgebung(css, r))
-    # Keine 44-px-Höhe mehr für Zeile, Klappzeichen und „⋯“ des Seitenbaums (die Breite bleibt 44 px).
-    for alt in (".tree .row { min-height: 44px; }", ".tree .row-add, .tree .row-menu { width: 44px; height: 44px;",
-                ".tree .tg { width: 44px; height: 44px;", ".tree a { padding-top: 12px; padding-bottom: 12px;"):
+    # Seit der zweiten Folgerunde zu Phase 6 (08.12.2026) wieder 44 px hoch (Tablet quer, Geräte-Prüfung) – keine
+    # 36-px-Höhe mehr; das Polster des Titels bleibt bei 6 px (er steht mittig in der Zeile).
+    for alt in (".tree .row { min-height: 36px; }", ".tree .row-add, .tree .row-menu { width: 44px; height: 36px;",
+                ".tree .tg { width: 44px; height: 36px;", ".tree > ul a { min-height: 36px;", ".tree a { padding-top: 12px; padding-bottom: 12px;"):
         assert alt not in css, alt
     # Die kräftigere Linie steht nach der feinen (gleiche Spezifität, die spätere gewinnt).
     assert css.index(".tree > ul > li + li > .row { border-top: 2px") > css.index(".tree > ul li + li > .row { border-top: 1px")
@@ -114,7 +115,8 @@ def test_doku():
     assert "gebaut 02.11.2026 (kein Schemaschritt)" in abschnitt
     assert "36 px mit Trennlinien" in abschnitt and "⋯ nur an der offenen Seite" in abschnitt
     readme = lies("README.md")
-    assert "36 px" in readme[readme.index("Seitenbaum"):]
+    # Seit der zweiten Folgerunde zu Phase 6 (08.12.2026) wieder 44 px; die 36 px stehen als Geschichte daneben.
+    assert "Zeilen 44 px (vom 02.11. bis 08.12.2026 nur 36 px" in readme[readme.index("Seitenbaum"):]
 
 
 if __name__ == "__main__":

@@ -237,8 +237,9 @@ def test_stylesheet_regeln():
     assert ".pruef .help:not(.notice, .notice *), .pruef .beschreibung-kopf .md," in pcss and ".pruef :is(.help, .notice)" not in pcss
     assert "ghost" not in pcss
     admin = lies("app/templates/admin.html")
-    # Seit Phase 6 (F31) schmaler: „Inhalte“ zeigt nur die Summe, die Aktionen stehen nebeneinander und brauchen mehr Platz.
-    assert '<col style="width:10%"><col style="width:11.5%"><col style="width:10.5%">' in admin
+    # Seit Phase 6 (F31) schmaler: „Inhalte“ zeigt nur die Summe, die Aktionen stehen nebeneinander und brauchen mehr Platz
+    # (seit der zweiten Folgerunde zu Phase 6 18 % – E-Mail 11 statt 11,5 %, Gliederung 10 statt 10,5 %).
+    assert '<col style="width:10%"><col style="width:11%"><col style="width:10%">' in admin
     assert '<main class="page breit leitstelle">' in admin
     print("Stylesheet-Regeln bestanden.")
 
