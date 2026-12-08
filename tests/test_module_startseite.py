@@ -229,6 +229,8 @@ def test_rechte_je_rolle():
             # Drei neue Artikel warten auf die Eingangsprüfung – wie die Statuskachel „neu“ der Übersicht.
             assert zahlen_modul(d, "material") == {"neu": 3} and kachel(d, "material")["zeilen"] == []
             assert erledigen(d, "material")[0]["href"] == "/materialablage/pruefungen?status=neu#zu-pruefen"
+            # Mit dem Fortschritt der Eingangsprüfungen (Maßnahmenplan 08.12.2026, Phase 3, F26): noch keiner geprüft.
+            assert (erledigen(d, "material")[0]["bestand"], erledigen(d, "material")[0]["geprueft"]) == (3, 0)
             nichts_fremdes(d, geheim_titel + intern_titel + ("/riegenkarten", "/leitstelle"))
         # „Meine PSA“ ohne Modulzugang: eine eigene Kachel, kein Bestand.
         zuordnen(t, t.art[0], t.person_id)
@@ -264,14 +266,17 @@ def test_zahlen_materialablage_wie_uebersicht():
         for c in (t.adm, t.w, t.k["pruefer"], t.k["fuehrung"], t.k["katalog"]):
             u = c.get("/api/material/start").json
             d = c.get("/api/start").json
-            soll = {"ueberfaellig": u["zaehlung"]["ueberfaellig"], "neu": u["zaehlung"]["neu"],
+            soll = {"gesperrt": u["zaehlung"]["gesperrt"], "ueberfaellig": u["zaehlung"]["ueberfaellig"],
+                    "lebensdauer": u["zaehlung"]["lebensdauer"], "neu": u["zaehlung"]["neu"],
                     "bald_faellig": u["zaehlung"]["bald_faellig"], "maengel": u["maengel_gesamt"],
                     "antraege": u["antraege_offen"]}
             z = zahlen_modul(d, "material")
             assert z == {a: n for a, n in soll.items() if n}, (z, soll)
-            assert z["ueberfaellig"] == 1 and z["bald_faellig"] == 1 and z["maengel"] == 1
+            # Die Meldung sperrt – seit Phase 3 des Maßnahmenplans vom 08.12.2026 (F26) steht der gesperrte Artikel vorn.
+            assert z["ueberfaellig"] == 1 and z["bald_faellig"] == 1 and z["maengel"] == 1 and z["gesperrt"] == 1
             z = zeilen_modul(d, "material")
             assert z["ueberfaellig"]["href"] == "/materialablage/pruefungen?status=ueberfaellig#zu-pruefen"
+            assert z["gesperrt"]["href"] == "/materialablage/pruefungen?status=gesperrt#zu-pruefen"
             assert z["bald_faellig"]["href"] == "/materialablage/pruefungen?status=bald_faellig#zu-pruefen"
             assert z["bald_faellig"]["tage"] == u["schwelle_tage"] and z["maengel"]["href"] == "/materialablage"
         # Die Kachel ruft dieselben Dienste wie die Übersicht – nichts ist neu gerechnet.
@@ -489,9 +494,10 @@ def test_zu_erledigen():
         arten = [z["art"] for z in offen]
         # Nach Dringlichkeit (start.ZU_ERLEDIGEN), die dringenden zuerst und markiert.
         assert {"ueberfaellig", "maengel", "lehrgang_maengel", "bald_faellig", "anfragen", "leistungen_offen"} <= set(arten), arten
-        assert arten == sorted(arten, key=start.ZU_ERLEDIGEN.index) and arten[0] == "ueberfaellig", arten
+        # Die Meldung sperrt den Artikel: gesperrt steht vor allem (Maßnahmenplan 08.12.2026, Phase 3, F26).
+        assert arten == sorted(arten, key=start.ZU_ERLEDIGEN.index) and arten[:2] == ["gesperrt", "ueberfaellig"], arten
         assert [z["dringend"] for z in offen] == sorted((z["dringend"] for z in offen), reverse=True)
-        assert {z["art"] for z in offen if z["dringend"]} == {"ueberfaellig", "maengel", "lehrgang_maengel"}
+        assert {z["art"] for z in offen if z["dringend"]} == {"gesperrt", "ueberfaellig", "maengel", "lehrgang_maengel"}
         z = {x["art"]: x for x in offen}
         assert (z["lehrgang_maengel"]["zahl"], z["leistungen_offen"]["zahl"]) == (1, 1)
         assert z["lehrgang_maengel"]["href"] == f"/riegenkarten/{lg['id']}#maengel"

@@ -280,6 +280,10 @@ table.list.mat-artikel th.mat-wahlspalte, table.list.mat-artikel td.mat-wahlspal
   font-size: var(--fs-klein); background: var(--grau-hell); }
 .mat-artikeltitel h1 { margin-bottom: 4px; }
 .mat-produktzeile { margin: 0 0 6px; font-size: 1.05rem; }
+/* Nächste Prüfung und Lebensdauer im Artikelkopf (material.js, kopfFaellig; Maßnahmenplan 08.12.2026, Phase 3, F19):
+   eine Zeile unter der Seriennummer, ganze Stücke mit Trennpunkt. */
+.mat-kopf-faellig { margin: -4px 0 8px; }
+.mat-kopf-faellig .mat-ld-mini { display: inline-flex; flex-wrap: nowrap; vertical-align: middle; }
 /* „Art.-Nr. …“ und „Seriennummer …“ im Fließtext als ein Stück (MatProdukt.nummer in material.js): rutscht ganz in die
    nächste Zeile statt am Bindestrich zu brechen; nur breiter als eine Zeile bricht es darin um – nichts rollt waagerecht. */
 .mat-ganz { display: inline-block; max-width: 100%; }
@@ -2759,6 +2763,8 @@ table.list.mat-artikel tr.mat-zweig-mehr > td { padding: 10px 8px 14px; }
 .mat-ld-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .mat-ld .mat-ld-balken { width: min(260px, 100%); height: 12px; margin: 0; }
 .mat-ld .mat-ld-balken > span { background: var(--anthrazit); }
+/* Dieselben Farben im kleinen Balken der Listen und des Artikelkopfs (.mat-ld-mini, Maßnahmenplan 08.12.2026, Phase 3). */
+.mat-ld-mini .mat-ld-balken > span { background: var(--anthrazit); }
 /* Gelb hebt sich vom Balkengrund nicht ab (1,5 : 1) – eine Kante in Anthrazit zeigt, wie weit er reicht. */
 .mat-ld-gelb .mat-ld-balken > span { background: var(--status-warnung-ka); box-shadow: inset 0 0 0 1px var(--anthrazit); }
 .mat-ld-rot .mat-ld-balken > span { background: var(--status-gesperrt); }
@@ -2776,6 +2782,19 @@ table.list.mat-artikel tr.mat-zweig-mehr > td { padding: 10px 8px 14px; }
 .mat-ld-zusatz { display: none; }
 @container mat-seite (max-width: 820px) {
   table.list.mat-tabelle .mat-ld-zusatz { display: block; }
+}
+/* Maßnahmenplan 08.12.2026, Phase 3, F6: „66 % verbraucht“ mit kleinem Balken (material.js, ldMini) – in der Spalte der
+   Balken über dem Wert, „verbraucht“ darf unter die Zahl rutschen (die Spalte nimmt sich nur so viel Breite, wie frei
+   ist); unter dem Status und im Artikelkopf der Balken vor dem Text. */
+.mat-ld-mini { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.mat-ld-mini .mat-ld-balken { flex: none; width: 40px; height: 8px; margin: 0; }
+#mat-inhalt table.list.mat-tabelle :is(th, td).mat-be-zahl.mat-ld-spalte { width: auto; white-space: normal; }
+.mat-ld-spalte .mat-ld-mini { flex-direction: column; gap: 3px; }
+/* Unter dem Status in der engen Tabelle (601–1099 px Inhalt, mit Ablage; der Kopf nennt „Lebensdauer“) ohne das Wort –
+   „Lebensdauer 66 % verbraucht“ mit Balken brach dort in eine zweite Zeile; als Karte (bis 600 px) steht es da. */
+@container mat-seite (min-width: 601px) {
+  .mat-ld-zusatz .mat-ld-wort { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap; }
 }
 /* Prüfformular: Systemfeld „Nutzung seit der letzten Prüfung“ im Abschnitt „Prüfpunkte“ vor den Punkten – Überschrift wie
    eine Gruppe der Prüfpunkte (.mat-gruppe), die Angaben in einer Karte wie ein Prüfpunkt. */

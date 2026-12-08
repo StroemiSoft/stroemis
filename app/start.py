@@ -52,10 +52,12 @@ FEHLERSEITE_MAX = 5             # zuletzt besuchte Ziele auf der Seite „Seite 
 # einsatzbereit, offener Mangel im Lehrgang – DRINGEND, rot), dann was den Bestand aufhält (neu: vor der Eingangsprüfung
 # nicht einsatzbereit, wie psa.DRINGEND), was auf eine Entscheidung wartet (Änderungsanträge, Kontoanfragen), was bald
 # fällig wird, zuletzt die Arbeit im laufenden Lehrgang. Reine Bestandszahlen (Alben, laufende Lehrgänge,
-# zugeordnete PSA) und „neu seit deinem letzten Besuch“ bleiben in der Kachel.
-ZU_ERLEDIGEN = ("ueberfaellig", "maengel", "psa_dringend", "lehrgang_maengel", "neu", "antraege", "anfragen",
-                "bald_faellig", "leistungen_offen")
-DRINGEND = {"ueberfaellig", "maengel", "psa_dringend", "lehrgang_maengel"}
+# zugeordnete PSA) und „neu seit deinem letzten Besuch“ bleiben in der Kachel. Seit dem Maßnahmenplan vom 08.12.2026
+# (Phase 3, F26) stehen gesperrte Artikel ganz vorn und „Lebensdauer erreicht“ hinter „überfällig“ (beide dringend);
+# die Eingangsprüfungen bleiben eine Zeile, mit dem Fortschritt „n von m geprüft“ (_material_kachel).
+ZU_ERLEDIGEN = ("gesperrt", "ueberfaellig", "lebensdauer", "maengel", "psa_dringend", "lehrgang_maengel", "neu",
+                "antraege", "anfragen", "bald_faellig", "leistungen_offen")
+DRINGEND = {"gesperrt", "ueberfaellig", "lebensdauer", "maengel", "psa_dringend", "lehrgang_maengel"}
 
 
 # --- Wer die Startseite bekommt --------------------------------------------------------------------------------------
@@ -211,19 +213,25 @@ def _pruefungen_kachel(uid):
 
 def _material_kachel(user):
     """Mit Bestand im eigenen Bereich dieselben Zahlen wie die Übersicht der Materialablage (GET /api/material/start):
-    überfällig, neu (Eingangsprüfung offen) und bald fällig aus bestand.zaehlung (wie ihre Statuskacheln), gemeldete
-    Mängel aus mangel.anzahl_offen (= „maengel_gesamt“),
-    zu entscheidende Änderungsanträge aus antrag.zu_entscheiden. Ohne Bestand die eigene PSA (psa.kurz, wie der Kasten
-    der Übersicht)."""
+    gesperrt, überfällig, Lebensdauer erreicht, neu (Eingangsprüfung offen) und bald fällig aus bestand.zaehlung (wie
+    ihre Statuskacheln), gemeldete Mängel aus mangel.anzahl_offen (= „maengel_gesamt“),
+    zu entscheidende Änderungsanträge aus antrag.zu_entscheiden. „neu“ trägt dazu den Fortschritt der Eingangsprüfungen:
+    „bestand“ (alle Artikel außer ausgesonderten, wie „Artikel im Bestand“) und „geprueft“ (davon mit abgeschlossener
+    Prüfung, bestand.geprueft_im_bestand). Ohne
+    Bestand die eigene PSA (psa.kurz, wie der Kasten der Übersicht)."""
     from .material.services import antrag, bestand, mangel, psa
     from .material.services import rechte as mat_rechte
     from .material.services import status as st
     pfad = module.PFAD["material"]
     if mat_rechte.sicht(user).irgendwo("lesen"):
         z = bestand.zaehlung()
+        im_bestand = sum(z[s] for s in st.BESTAND)
         return _kachel("material", [
+            _zeile("gesperrt", z["gesperrt"], "/materialablage/pruefungen?status=gesperrt#zu-pruefen"),
             _zeile("ueberfaellig", z["ueberfaellig"], "/materialablage/pruefungen?status=ueberfaellig#zu-pruefen"),
-            _zeile("neu", z["neu"], "/materialablage/pruefungen?status=neu#zu-pruefen"),
+            _zeile("lebensdauer", z["lebensdauer"], "/materialablage/pruefungen?status=lebensdauer#zu-pruefen"),
+            _zeile("neu", z["neu"], "/materialablage/pruefungen?status=neu#zu-pruefen",
+                   bestand=im_bestand, geprueft=bestand.geprueft_im_bestand()),
             _zeile("bald_faellig", z["bald_faellig"], "/materialablage/pruefungen?status=bald_faellig#zu-pruefen",
                    tage=st.schwelle_tage()),
             _zeile("maengel", mangel.anzahl_offen(), pfad),

@@ -1703,7 +1703,7 @@
       ${nullen.length && d.bestand ? `<p class="mat-nullzeile">${esc(nullSatz(nullen.map(([s]) => s)))}</p>` : ""}</div>
       <div id="mat-runden"></div>
       <div class="mat-nebeneinander"><section class="section"><h2>Als Nächstes zu prüfen</h2>
-        ${d.naechste.length ? artikelTabelle(d.naechste, { pfad: true }) + (d.faellig_gesamt > d.naechste.length ? `<p class="mat-alle"><a href="/materialablage/pruefungen">Alle ${d.faellig_gesamt} anzeigen →</a></p>` : "")
+        ${d.naechste.length ? artikelTabelle(d.naechste, { pfad: true }) + (d.faellig_gesamt > d.naechste.length ? `<p class="mat-alle"><a href="/materialablage/pruefungen${z.gesperrt ? `?status=${NAECHSTE}` : ""}">Alle ${d.faellig_gesamt} anzeigen →</a></p>` : "")
           : leer("Nichts fällig.")}
       </section>
       <section class="section"><h2>Fälligkeiten je Ordner${d.ordner_uebersicht.length || ausgeblendet.length ? infoKnopf("Fälligkeiten je Ordner", ordnerUebersichtInfo(d.ordner_uebersicht) + mehrDazu("faelligkeiten_je_ordner")) : ""}</h2>
@@ -2206,9 +2206,19 @@
       ${opts.gruppen ? gruppenKoerper(liste, opts) : `<tbody>${artikelZeilen(liste, opts)}</tbody>`}</table>
       ${gesperrte ? '<p class="help mat-wahl-hinweis">Graue Kästchen: Gesperrte und ausgesonderte Artikel bleiben in ihrem Systemordner und lassen sich nicht verschieben.</p>' : ""}`;
   }
-  // Spalte „Lebensdauer“ (Schritt 41): Verbrauch heute in ganzen Prozent (lebensdauer.prozent), ohne Lebensdauer „–“.
-  const ldProz = (a) => (a.lebensdauer_proz === null || a.lebensdauer_proz === undefined ? '<span class="muted">–</span>'
-    : `<span class="mat-ld-wert${a.status === "lebensdauer" ? " mat-warn" : ""}">${a.lebensdauer_proz} %</span>`);
+  /* Spalte „Lebensdauer“ (Schritt 41): Verbrauch heute in ganzen Prozent (lebensdauer.prozent), ohne Lebensdauer „–“.
+     Seit dem Maßnahmenplan vom 08.12.2026 (Phase 3, F6) mit Richtung – „66 % verbraucht“ statt „66 %“, das sich auch als
+     „übrig“ lesen ließ – und einem kleinen Balken in den Farben des Felds der Artikelansicht (lebensdauer.farbe: Anthrazit,
+     gelb vor der nächsten Fälligkeit, rot erreicht; ohne Angabe nach dem Status). Zahl und Wort tragen es, der Balken ist
+     Zugabe (aria-hidden). In der Spalte darf „verbraucht“ unter die Zahl rutschen; unter dem Status (enge Tabelle, Karte)
+     steht „Lebensdauer 66 % verbraucht“ (ldZusatz). */
+  const hatLdProz = (a) => a.lebensdauer_proz !== null && a.lebensdauer_proz !== undefined;
+  const ldMini = (a, text) => `<span class="mat-ld-mini mat-ld-${esc(a.lebensdauer_farbe || (a.status === "lebensdauer" ? "rot" : "gruen"))}"><span class="mat-fortschritt mat-ld-balken" aria-hidden="true"><span style="width:${Math.max(0, Math.min(100, Number(a.lebensdauer_proz)))}%"></span></span>
+    <span class="mat-ld-wert${a.status === "lebensdauer" ? " mat-warn" : ""}">${text}</span></span>`;
+  const ldProz = (a) => (hatLdProz(a) ? ldMini(a, `${Number(a.lebensdauer_proz)}&nbsp;% verbraucht`) : '<span class="muted">–</span>');
+  // In der engen Tabelle nennt der Kopf „Lebensdauer“ schon – dort bleibt das Wort nur für Vorlesehilfen (material.css), die
+  // Zeile bleibt einzeilig; als Karte steht es da.
+  const ldZusatz = (a) => (hatLdProz(a) ? `<div class="mat-ld-zusatz small">${ldMini(a, `<span class="mat-ld-wort">Lebensdauer </span>${Number(a.lebensdauer_proz)}&nbsp;% verbraucht`)}</div>` : "");
   // Die Zeilen der Artikelliste – auch für Zeilen, die „weitere anzeigen“ später anhängt (Ordnerseite).
   function artikelZeilen(liste, opts) {
     // Weiche Trennstellen in den längsten Wörtern der Liste: Zwischen 821 und 900 px Inhaltsbreite (Fold aufgeklappt,
@@ -2227,7 +2237,7 @@
         ${opts.pfad ? `<td data-l="Ablage">${ablageZelle(a.pfad)}</td>` : ""}
         <td data-l="Nächste Prüfung" class="mat-schmal-weg">${naechste(a) && a.status !== "neu" ? esc(naechste(a)) : `<span class="muted">${esc(naechste(a) || "–")}</span>`}</td>
         <td data-l="Lebensdauer" class="mat-schmal-weg mat-ld-spalte mat-be-zahl">${ldProz(a)}</td>
-        <td data-l="Status" class="mat-k-marke">${statusMarke(a.status)}${empfohlenMarke(a.aussonderung_empfohlen)}${a.rueckruf ? ` <span class="mat-rr-marke" title="Rückruf: ${esc(a.rueckruf)}">Rückruf</span>` : ""}${mangelMarke(a.mangel)}${a.entwurf ? reserviertHtml(a, opts) : ""}${naechste(a) ? `<div class="mat-schmal-zusatz small${a.status === "neu" ? " muted" : ""}">${a.status === "neu" ? "" : "fällig "}${esc(naechste(a))}</div>` : ""}${a.lebensdauer_proz !== null && a.lebensdauer_proz !== undefined ? `<div class="mat-ld-zusatz small">Lebensdauer ${a.lebensdauer_proz} %</div>` : ""}</td>
+        <td data-l="Status" class="mat-k-marke">${statusMarke(a.status)}${empfohlenMarke(a.aussonderung_empfohlen)}${a.rueckruf ? ` <span class="mat-rr-marke" title="Rückruf: ${esc(a.rueckruf)}">Rückruf</span>` : ""}${mangelMarke(a.mangel)}${a.entwurf ? reserviertHtml(a, opts) : ""}${naechste(a) ? `<div class="mat-schmal-zusatz small${a.status === "neu" ? " muted" : ""}">${a.status === "neu" ? "" : "fällig "}${esc(naechste(a))}</div>` : ""}${ldZusatz(a)}</td>
         ${opts.pruefen ? `<td class="tabelle-aktionen">${pruefKnopf(a)}</td>` : ""}</tr>`).join("");
   }
   /* Reserviert durch eine offene Prüfung: „in Prüfung bei …“. Die eigene heißt „in Prüfung bei dir – weiter“ und führt in
@@ -2286,10 +2296,12 @@
   }
 
   /* --- Fällige Prüfungen ------------------------------------------------------------------------ */
+  // Alles Fällige – wie bestand.FAELLIG auf dem Server (überfällig, Lebensdauer erreicht, neu, bald fällig).
+  const FAELLIG = "ueberfaellig,lebensdauer,neu,bald_faellig";
+  // „Als Nächstes zu prüfen“ der Übersicht – bestand.NAECHSTE: dazu die gesperrten (Maßnahmenplan 08.12.2026, Phase 3, F25).
+  const NAECHSTE = `gesperrt,${FAELLIG}`;
   async function pruefungen() {
     const params = new URLSearchParams(location.search);
-    // Alles Fällige – wie bestand.FAELLIG auf dem Server (überfällig, Lebensdauer erreicht, neu, bald fällig).
-    const FAELLIG = "ueberfaellig,lebensdauer,neu,bald_faellig";
     let filter = params.get("status") || FAELLIG;
     // Aus dem Ordner mit dem Filter „Zugeordnet an …“: nur Artikel dieser Person (der Server wendet ihn nur an, wo das
     // Grundrecht gilt).
@@ -2322,7 +2334,7 @@
       const gesetzt = filter !== FAELLIG;
       const filterKnopf = `<button type="button" class="btn secondary small mat-filterklappe-knopf" data-act="filter-klappe" aria-expanded="${filterOffen}"
           aria-controls="pr-filter">${gesetzt ? "Filter (1)" : "Filter"}</button>`;
-      const filterHtml = `<div class="mat-filterklappe${filterOffen ? " offen" : ""}">${gesetzt ? `<p class="small mat-gefiltert mat-filterklappe-stand">Gefiltert: Status „${esc((FILTER.find(([f]) => f === filter) || [null, statusName(filter)])[1])}“ – <button type="button" class="lnk" data-act="filter" data-f="${FAELLIG}">Filter zurücksetzen</button></p>` : ""}
+      const filterHtml = `<div class="mat-filterklappe${filterOffen ? " offen" : ""}">${gesetzt ? `<p class="small mat-gefiltert mat-filterklappe-stand">Gefiltert: Status „${esc((FILTER.find(([f]) => f === filter) || (filter === NAECHSTE ? [null, "alles Fällige und gesperrte"] : [null, statusName(filter)]))[1])}“ – <button type="button" class="lnk" data-act="filter" data-f="${FAELLIG}">Filter zurücksetzen</button></p>` : ""}
         <div class="c-tabs mat-filter" role="group" aria-label="Status" id="pr-filter">${FILTER.map(([f, t]) => `<button type="button" data-act="filter" data-f="${f}" class="${f === filter ? "sel" : ""}" aria-pressed="${f === filter}">${esc(t)}</button>`).join("")}</div></div>`;
       $("#pr-liste").innerHTML = `${ordnerZeile}${personZeile}
         ${d.artikel.length ? `${filterHtml}${artikelTabelle(d.artikel, { pfad: true, pruefen: d.artikel.some((a) => a.darf && a.darf.pruefen), sort,
@@ -3787,6 +3799,27 @@
     // Telefon begann der Artikel erst bei 56 % der Höhe. Die Marke „Aussonderung empfohlen“ am Titel entfällt hier (der
     // Banner sagt es); in Listen bleibt sie.
     const empfZeile = empf ? `<p class="mat-banner-zeile">Empfohlen von ${person(empf.pruefer || "Prüfer")} am ${esc(fmtTag(empf.datum))} (<a href="/materialablage/pruefung/${Number(empf.pruefung)}">${empf.protokoll_id ? `Protokoll ${esc(empf.protokoll_id)}` : "Prüfung ansehen"}</a>)${empf.grund ? `: ${esc(empf.grund)}` : ""}. Aussondern kann der Materialwart.</p>` : "";
+    /* Nächste Prüfung und Lebensdauer im Kopf, bei Status und Seriennummer (Maßnahmenplan 08.12.2026, Phase 3, F19) – vorher
+       standen beide nur tief in den Stammdaten (Zeile 9 bzw. 11). Kompakt in einer Zeile aus ganzen Stücken, die am
+       Telefon als Ganzes umbrechen (mat-tp, trennpunkte): „Nächste Prüfung 24.10.2027 · Lebensdauer 66 % verbraucht“,
+       neu „Eingangsprüfung ausstehend“, gesperrt „Freiprüfung ausstehend“, überfällig „Prüfung überfällig seit …“; gelb
+       zusätzlich „ablegereif am …“, rot „Lebensdauer erreicht“. Ausgesondert keine Zeile (der Banner sagt es). Die
+       Stammdaten bleiben die vollständige Liste. */
+    const kopfFaellig = (() => {
+      if (aus) return "";
+      const ld = a.lebensdauer;
+      const stuecke = [gesperrt ? "<strong>Freiprüfung ausstehend</strong>" : a.status === "neu" || !a.last_inspected_on ? "<strong>Eingangsprüfung ausstehend</strong>"
+        : a.status === "ueberfaellig" ? `<strong class="mat-warn">Prüfung überfällig${a.next_due_on ? ` seit ${esc(fmtTag(a.next_due_on))}` : ""}</strong>`
+        : a.next_due_on ? `Nächste Prüfung <strong>${esc(fmtTag(a.next_due_on))}</strong>` : 'Nächste Prüfung <span class="mat-warn">keine</span>'];
+      if (ld && !ld.ausgesondert) {
+        const farbe = ld.farbe || "gruen";
+        if (ld.fehlt) stuecke.push(`Lebensdauer: <span class="mat-warn">${esc(ld.fehlt)}</span>`);
+        else if (farbe === "rot") stuecke.push(ldMini({ lebensdauer_proz: 100, lebensdauer_farbe: "rot", status: "lebensdauer" }, "Lebensdauer erreicht"));
+        else stuecke.push(ldMini({ lebensdauer_proz: 100 * (ld.verbraucht || 0), lebensdauer_farbe: farbe }, `Lebensdauer ${esc(prozentText(ld.verbraucht))} verbraucht`));
+        if (farbe === "gelb" && ld.ende) stuecke.push(`<strong>ablegereif am ${esc(fmtTag(ld.ende))}</strong>`);
+      }
+      return `<p class="mat-kopf-faellig">${stuecke.map((x, i) => `<span class="mat-ganz${i ? " mat-tp" : ""}">${i ? TP : ""}${x}</span>`).join(" ")}</p>`;
+    })();
     const zuordnung = darf.grund ? zeile("Zugeordnet an", `${zu ? `${esc(zu.name)}${zu.gliederung ? ` <span class="muted">· ${esc(zu.gliederung)}</span>` : ""}${zu.aktiv ? "" : ' <span class="muted">(deaktiviert)</span>'}`
       : '<span class="muted">–</span>'}${zuKnoepfe}`) : "";
     seitenTitel(a.inventory_no);
@@ -3805,6 +3838,7 @@
           <h1><span class="mat-inv">${esc(a.inventory_no)}</span> ${verloren ? '<span class="mat-status s-gesperrt gross">verloren</span>' : statusMarke(a.status, true)}${anleitungKopf("artikel")}</h1>
           <p class="mat-produktzeile"><a href="/materialablage/katalog/produkt/${p.id}">${nameHtml(p)}</a>${zusatzHtml(p)}${artNrHtml(p.article_no)}</p>
           <p>Seriennummer <strong>${nrHtml(a.serial_no)}</strong>${a.serial_generated ? ' <span class="badge grey">vom System vergeben</span><span class="help mat-sn-hinweis">Der Hersteller vergibt keine Seriennummer – diese Nummer bitte dauerhaft am Artikel anbringen.</span>' : ""}</p>
+          ${kopfFaellig}
           ${aus || darf.pruefen ? "" : DARF.qualifiziert || DARF.pruefer_haekchen ? `<p class="notice small">${pruefHinweis(a)}</p>` : ""}
           ${schonGemeldet ? `<p class="help mat-schon-gemeldet" id="mat-schon-gemeldet">Du hast am ${esc(S.fmtDate(a.mangel_eigen_offen))} schon gemeldet – ein Prüfer sieht es sich an.${darf.verwalten ? "" : " Ergänzungen bitte direkt an den Materialwart."}</p>` : ""}
           ${aussondernNein ? `<p class="help mat-aussondern-hilfe" id="mat-aussondern-hilfe">${esc(aussondernNein)}</p>` : ""}

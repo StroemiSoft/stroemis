@@ -1023,6 +1023,7 @@ def artikel_kurz(i, stichtag=None):
     from . import mangel, rueckruf
     s = st.status(i, stichtag)
     darf = rechte.rechte_artikel(i)
+    ld_proz = lebensdauer.prozent(i)
     return {"id": i["id"], "inventory_no": i["inventory_no"], "serial_no": i["serial_no"],
             "serial_generated": bool(i["serial_generated"]), "folder_id": i["folder_id"],
             "product_id": i["product_id"], "manufacturer": i.get("manufacturer"), "model": i.get("model"),
@@ -1040,8 +1041,10 @@ def artikel_kurz(i, stichtag=None):
             "rueckruf": rueckruf.offene_artikel().get(i["id"]),
             "mangel": i["id"] in mangel.offene_artikel(),
             "aussonderung_empfohlen": _empfohlen(i),
-            # Lebensdauer nach Nutzung (Schritt 41): Verbrauch heute in ganzen Prozent, ohne Lebensdauer None.
-            "lebensdauer_proz": lebensdauer.prozent(i),
+            # Lebensdauer nach Nutzung (Schritt 41): Verbrauch heute in ganzen Prozent, ohne Lebensdauer None; dazu die Farbe
+            # des Balkens wie in der Artikelansicht (lebensdauer.farbe – Maßnahmenplan 08.12.2026, Phase 3, F6).
+            "lebensdauer_proz": ld_proz,
+            "lebensdauer_farbe": lebensdauer.farbe(i) if ld_proz is not None else None,
             "darf": darf, "zugeordnet_name": _zugeordnet_name(i) if darf["grund"] else None}
 
 
@@ -1449,11 +1452,17 @@ def sammelprotokolle_set(fid):
 # (die Prüfung endet mit „aussondern empfohlen“ oder „instandsetzen“), neu (Eingangsprüfung) und bald fällig. Dieselbe
 # Regel wie das rote Abzeichen der Ordnerleiste, das überfällig und Lebensdauer erreicht zusammen zählt.
 FAELLIG = ("ueberfaellig", "lebensdauer", "neu", "bald_faellig")
+# „Als Nächstes zu prüfen“ auf der Übersicht (Maßnahmenplan 08.12.2026, Phase 3, F25): das Fällige und davor die
+# gesperrten Artikel – sie warten auf eine Freiprüfung oder die Aussonderung.
+NAECHSTE = ("gesperrt",) + FAELLIG
+# Reihenfolge nach Dringlichkeit (F25): gesperrt, überfällig, Lebensdauer erreicht, bald fällig, neu – vorher standen die
+# neuen vor „bald fällig“, und viele Eingangsprüfungen schoben alles Übrige aus den ersten Zeilen.
+DRINGLICHKEIT = ("gesperrt", "ueberfaellig", "lebensdauer", "bald_faellig", "neu")
 
 
 def faellige(ordner_id=None, nur=FAELLIG, seite=1, pro_seite=100, sort=None, richtung="auf", zugeordnet=None):
-    """Artikel, die geprüft werden müssen – überfällige zuerst, dann die am Lebensende, dann neue
-    (Eingangsprüfung), dann nach Datum; oder nach einer gewählten Spalte. Nur, was das Konto sieht; zugeordnet: nur
+    """Artikel, die geprüft werden müssen – nach Dringlichkeit (DRINGLICHKEIT), in jeder Gruppe nach Fälligkeit (ohne
+    Datum zuerst), dann Inventarnummer; oder nach einer gewählten Spalte. Nur, was das Konto sieht; zugeordnet: nur
     Artikel dieser Person, soweit das Grundrecht gilt."""
     from .search import sortierung
     params = st.parameter()
@@ -1470,8 +1479,8 @@ def faellige(ordner_id=None, nur=FAELLIG, seite=1, pro_seite=100, sort=None, ric
         params["ordner"] = ordner_id
     where = "WHERE " + " AND ".join(bedingungen)
     gesamt = db.query(f"SELECT COUNT(*) AS n FROM mat_item i {where}", params, one=True)["n"]
-    reihe = (f"CASE {st.status_sql('i')} WHEN 'ueberfaellig' THEN 0 WHEN 'lebensdauer' THEN 1 WHEN 'neu' THEN 2 "
-             f"WHEN 'bald_faellig' THEN 3 ELSE 4 END")
+    reihe = (f"CASE {st.status_sql('i')} "
+             + " ".join(f"WHEN '{x}' THEN {n}" for n, x in enumerate(DRINGLICHKEIT)) + f" ELSE {len(DRINGLICHKEIT)} END")
     ordnung = sortierung(artikel_sortierung(), sort, richtung,
                          f"{reihe}, i.next_due_on IS NOT NULL, i.next_due_on, i.inventory_no")
     rows = db.query(ARTIKEL_LISTE_SQL + where + f" ORDER BY {ordnung} LIMIT :lim OFFSET :off",
@@ -1496,4 +1505,11 @@ def zaehlung(ordner_ids=None):
     for r in db.query(f"SELECT {st.status_sql('i')} AS s, COUNT(*) AS n FROM mat_item i {where} GROUP BY s", params):
         z[r["s"]] = r["n"]
     return z
+
+
+def geprueft_im_bestand():
+    """Artikel im Bestand (nicht ausgesondert), die das Konto sieht und die schon eine abgeschlossene Prüfung haben – der
+    Fortschritt der Eingangsprüfungen auf der Startseite („n von m geprüft“; Maßnahmenplan 08.12.2026, Phase 3, F26)."""
+    return db.query("SELECT COUNT(*) AS n FROM mat_item i WHERE i.lock_state <> 'ausgesondert' "
+                    f"AND i.last_inspected_on IS NOT NULL AND {rechte.artikel_filter('i')}", one=True)["n"]
 

@@ -43,8 +43,10 @@
     laufend: ["laufender Lehrgang", "laufende Lehrgänge"],
     leistungen_offen: ["Leistung noch nicht abgenommen", "Leistungen noch nicht abgenommen"],
     lehrgang_maengel: ["offener Mangel", "offene Mängel"],
+    gesperrt: ["Artikel gesperrt", "Artikel gesperrt"],
     ueberfaellig: ["Artikel überfällig", "Artikel überfällig"],
-    neu: ["Artikel neu (Eingangsprüfung)", "Artikel neu (Eingangsprüfung)"],
+    lebensdauer: ["Artikel am Ende der Lebensdauer", "Artikel am Ende der Lebensdauer"],
+    neu: ["Artikel ohne Eingangsprüfung", "Artikel ohne Eingangsprüfung"],
     bald_faellig: ["Artikel bald fällig", "Artikel bald fällig"],
     maengel: ["gemeldeter Mangel", "gemeldete Mängel"],
     antraege: ["offener Änderungsantrag", "offene Änderungsanträge"],
@@ -53,13 +55,22 @@
     anfragen: ["offene Kontoanfrage", "offene Kontoanfragen"],
   };
 
+  /* Fortschritt der Eingangsprüfungen unter der Zeile „Artikel ohne Eingangsprüfung“ (Maßnahmenplan 08.12.2026, Phase 3,
+     F26): „112 von 680 geprüft“ mit einem kleinen Balken – Zahl und Wort tragen es, der Balken ist Zugabe. Vorher stand
+     nur die große Zahl da und wirkte wie die dringendste Aufgabe. */
+  function fortschrittHtml(z) {
+    if (z.art !== "neu" || !z.bestand) return "";
+    const anteil = Math.max(0, Math.min(100, (100 * Number(z.geprueft)) / Number(z.bestand)));
+    return `<span class="start-fortschritt"><span class="start-balken" aria-hidden="true"><span style="width:${anteil.toFixed(1)}%"></span></span>${Number(z.geprueft)} von ${Number(z.bestand)} geprüft</span>`;
+  }
+
   // mitModul: unter „Zu erledigen“ das Modul unter dem Wort – nur, wenn die Zeilen aus mehreren Modulen stammen (F49).
   function zeileHtml(z, mitModul) {
     const w = ZEILE[z.art] || ["", ""];
     const wort = (z.zahl === 1 ? w[0] : w[1]) + (z.art === "bald_faellig" && z.tage != null ? ` (${Number(z.tage)} Tage)` : "");
     const modul = mitModul && z.modulname ? `<span class="start-modul">${esc(z.modulname)}</span>` : "";
     return `<li><a class="start-zeile${z.dringend ? " dringend" : ""}" href="${esc(z.href)}"><strong>${Number(z.zahl)}</strong>
-      <span>${esc(wort)}${modul}</span></a></li>`;
+      <span>${esc(wort)}${fortschrittHtml(z)}${modul}</span></a></li>`;
   }
 
   /* „Zu erledigen“: eine Liste über alle Module in der Reihenfolge des Servers (dringendes zuerst). Unter jeder Zeile steht
