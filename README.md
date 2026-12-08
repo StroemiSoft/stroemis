@@ -1844,7 +1844,7 @@ der Datei eingefügt wird.
 ```bash
 pip install -r requirements.txt
 python run.py                 # http://127.0.0.1:8080, Daten in ./data
-python scripts/tests.py --geaendert   # Tests zu den eigenen Änderungen gegenüber origin/main (Name der geänderten Datei im Test)
+python scripts/tests.py --geaendert   # Tests zu den eigenen Änderungen gegenüber origin/main (Name der geänderten Datei im Test; bei Helfern in tests/ alle, die sie importieren)
 python scripts/tests.py material      # nur Dateien mit „material“ im Namen; ohne Wort: die ganze Suite wie in GitHub
 python scripts/tests.py --liste --geaendert  # nur zeigen, was laufen würde
 python scripts/tests.py --abdeckung   # dazu Testabdeckung von app/ je Datei und Testdateien ohne eigene Zeile (pip install coverage)
