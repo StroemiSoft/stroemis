@@ -15759,8 +15759,10 @@ dringendste Aufgabe da (F26). Schwellen der Lebensdauer unverändert, kein Schem
 - **F6 (Richtung):** Spalte „Lebensdauer“ der Artikellisten (Ordner, Zu prüfen, Suche, Übersicht) zeigt „66 % verbraucht“
   mit einem kleinen Balken in den Farben des Felds der Artikelansicht (Anthrazit; gelb, wenn das Ablegedatum vor der
   nächsten Fälligkeit liegt; rot, wenn die Lebensdauer erreicht ist). Wort und Zahl tragen es, der Balken ist Zugabe
-  (für Vorlesehilfen verborgen). In der Spalte darf „verbraucht“ unter die Zahl rutschen; in der engen Tabelle und als
-  Karte steht unter dem Status „Lebensdauer 66 % verbraucht“. Die Artikelzeilen der Schnittstelle tragen dafür
+  (für Vorlesehilfen verborgen). In der Spalte darf „verbraucht“ unter die Zahl rutschen (der Balken ist 40 px breit –
+  48 px las die Prüfung der Touch-Regeln als Tippfläche); als Karte steht unter dem Status „Lebensdauer 66 % verbraucht“,
+  in der engen Tabelle (deren Kopf „Lebensdauer“ schon nennt) „66 % verbraucht“ – das Wort bleibt dort nur für
+  Vorlesehilfen, sonst brach die Zeile um. Die Artikelzeilen der Schnittstelle tragen dafür
   `lebensdauer_farbe` (`gruen`/`gelb`/`rot`, ohne Lebensdauer `null`; dieselbe Regel wie `lebensdauer.farbe`).
 - **F19 (Artikelkopf):** Unter der Seriennummer eine Zeile aus ganzen Stücken, die am Telefon als Ganzes umbrechen:
   „Nächste Prüfung 24.10.2027 · Lebensdauer 66,0 % verbraucht“ (mit kleinem Balken). Neu bzw. nie geprüft
