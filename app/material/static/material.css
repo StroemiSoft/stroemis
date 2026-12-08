@@ -2787,7 +2787,7 @@ table.list.mat-artikel tr.mat-zweig-mehr > td { padding: 10px 8px 14px; }
    Balken über dem Wert, „verbraucht“ darf unter die Zahl rutschen (die Spalte nimmt sich nur so viel Breite, wie frei
    ist); unter dem Status und im Artikelkopf der Balken vor dem Text. */
 .mat-ld-mini { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
-.mat-ld-mini .mat-ld-balken { flex: none; width: 48px; height: 8px; margin: 0; }
+.mat-ld-mini .mat-ld-balken { flex: none; width: 40px; height: 8px; margin: 0; }
 #mat-inhalt table.list.mat-tabelle :is(th, td).mat-be-zahl.mat-ld-spalte { width: auto; white-space: normal; }
 .mat-ld-spalte .mat-ld-mini { flex-direction: column; gap: 3px; }
 /* Prüfformular: Systemfeld „Nutzung seit der letzten Prüfung“ im Abschnitt „Prüfpunkte“ vor den Punkten – Überschrift wie
