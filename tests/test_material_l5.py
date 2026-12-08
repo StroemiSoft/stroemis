@@ -395,7 +395,7 @@ def test_geraete_nachbesserung():
     # statt Rot auf hellem Rot.
     assert re.search(r":is\(\.karten-filter, \.c-tabs:not\(\.reiter-linie\)[^{]*\{[^}]*color: var\(--auswahl-schrift, var\(--schwarz\)\)", app)
     # Kopfleiste: Name so kräftig wie „Profil“; kurze Punkte am Finger 44 px breit.
-    assert ".nav .user { color: var(--weiss-fest); font-weight: inherit;" in app
+    assert ".nav .user { color: var(--weiss); font-weight: inherit;" in app
     assert ".nav > a, .nav > button { min-width: 44px; justify-content: center; }" in app
     # Tippflächen: echte Flächen; die Sortierköpfe stehen nicht mehr in der ::after-Liste.
     block = css[css.index("/* Nachbesserung nach der Geräte-Prüfung vom 21.10.2026"):]

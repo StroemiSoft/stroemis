@@ -7,11 +7,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#e30613">
-  {# Farbschema (Maßnahmenplan 08.12.2026, Phase 1b): die Wahl dieses Geräts aus dem Profil („Hell“ oder „Dunkel“) als
-     data-farbschema an <html>, bevor gezeichnet wird – sonst blitzte die Seite im anderen Schema auf. „System“ (nichts
-     gespeichert, oder kein Speicher) setzt nichts; app.css folgt dann der Einstellung des Geräts. Dieselbe Prüfung macht
-     common.js (S.farbschema) beim Umschalten. #}
-  <script nonce="{{ csp_nonce }}">try { var farbschema = localStorage.getItem("stroemis-farbschema"); if (farbschema === "hell" || farbschema === "dunkel") document.documentElement.setAttribute("data-farbschema", farbschema); } catch (e) { /* ohne Speicher: wie System */ }</script>
   <title>{% if uebung_teil %}Übung · {% endif %}{% block title %}strömis.de{% endblock %}</title>
   <meta name="robots" content="noindex">
   <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">

@@ -90,7 +90,7 @@ def test_statisch():
     css = lies("app/material/static/material.css")
     assert ".mat-speicherstand { flex: 0 1 auto; min-width: 0; max-width: 40ch; text-align: right; color: var(--grau); font-size: var(--fs-klein); }" in css
     assert ".page-head .btn-row.fp-kopfknoepfe { margin-left: auto; flex-wrap: nowrap; }" in css
-    assert ".mat-speicherstand.mat-warn { color: var(--rot-text); }" in css
+    assert ".mat-speicherstand.mat-warn { color: var(--rot); }" in css
     # Übung: wartet auf das automatische Speichern, kein Klick auf „Speichern“.
     uebung = lies("app/static/js/uebung/material.js")
     assert "[data-act=speichern]" not in uebung and 'ziel: "#fp-stand"' in uebung

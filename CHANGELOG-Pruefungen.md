@@ -1046,3 +1046,11 @@ Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md; hier, was die Riegen
 - Beschreibungs-Editor (Toast UI) im Dialog „Prüfungsleistung anlegen/bearbeiten“: im Dunkeln dunkle Fläche und helle
   Schrift (eigene Regeln in app.css), hell unverändert.
 - Test: `tests/test_plan0812_p1b.py`.
+
+## Dunkelmodus entfernt (08.12.2026)
+
+Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md; hier, was die Riegenkarten betrifft. Kein Schema.
+- Die Riegenkarten sind wieder nur hell. Stoppuhr „überschritten“, hängender Versuch und Fehlertexte wieder über
+  `--rot`, Stoppuhr-Banner über `--anthrazit`, Diktat „an“ über `--weiss` (gleiche Farben wie bisher im hellen Bild).
+- Der Beschreibungs-Editor (Toast UI) hat keine eigenen Regeln für das dunkle Schema mehr.
+- Test: `tests/test_dunkelmodus_entfernt.py`.

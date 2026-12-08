@@ -49,7 +49,7 @@
 /* Dieselben Farbpaare wie .badge in app.css (ein Farbsystem für alle Module, UI/UX D7). */
 
 /* Groß und unübersehbar: gesperrt, ausgesondert, Lebensdauer erreicht – auch nach einem QR-Scan */
-.mat-banner { padding: 12px 16px; font-weight: 700; margin: 0 0 14px; color: var(--weiss-fest); letter-spacing: .01em; }
+.mat-banner { padding: 12px 16px; font-weight: 700; margin: 0 0 14px; color: var(--weiss); letter-spacing: .01em; }
 .mat-banner.s-ausgesondert { background: var(--grau); color: var(--weiss); }
 /* „Nicht verwenden“-Banner in --status-gesperrt (Nutzer, 26.10.2026: „Sperrungsbanner sollte dann aber auch rot sein“;
    Weiß darauf 4,9 : 1): gesperrt, Lebensdauer erreicht und seit dem Maßnahmenplan vom 08.12.2026 (Phase 1, F8) auch
@@ -67,12 +67,12 @@
 div.mat-banner.s-gesperrt > p { margin: 0 0 6px; overflow-wrap: break-word; }
 div.mat-banner.s-gesperrt > p:last-child { margin-bottom: 0; }
 .mat-banner .mat-banner-zeile { font-weight: 400; font-size: var(--fs-klein); }
-.mat-banner .mat-banner-zeile a { color: var(--weiss-fest); text-decoration: underline; }
+.mat-banner .mat-banner-zeile a { color: var(--weiss); text-decoration: underline; }
 .mat-demo { display: inline-block; font-size: var(--fs-marke); font-weight: 700; padding: 1px 6px; margin-left: 6px;
   background: repeating-linear-gradient(45deg, var(--gelb), var(--gelb) 6px, #fff8a6 6px, #fff8a6 12px);
-  color: var(--anthrazit-fest); border: 1px solid var(--gelb-dunkel); vertical-align: middle; }
+  color: var(--anthrazit); border: 1px solid var(--gelb-dunkel); vertical-align: middle; }
 .mat-demo-banner { background: repeating-linear-gradient(45deg, var(--gelb), var(--gelb) 12px, #fff8a6 12px, #fff8a6 24px);
-  border: 2px solid var(--gelb-dunkel); color: var(--anthrazit-fest); padding: 10px 14px; font-weight: 700; margin: 0 0 14px; }
+  border: 2px solid var(--gelb-dunkel); color: var(--anthrazit); padding: 10px 14px; font-weight: 700; margin: 0 0 14px; }
 
 /* Übersicht */
 .mat-kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 6px 0 10px; }
@@ -142,7 +142,7 @@ table.list.mat-formtabelle { table-layout: fixed; }
 .page-head .btn-row.fp-kopfknoepfe { margin-left: auto; flex-wrap: nowrap; }
 .fp-kopfknoepfe > :not(.mat-speicherstand) { flex: none; align-self: baseline; }
 .mat-speicherstand { flex: 0 1 auto; min-width: 0; max-width: 40ch; text-align: right; color: var(--grau); font-size: var(--fs-klein); }
-.mat-speicherstand.mat-warn { color: var(--rot-text); }
+.mat-speicherstand.mat-warn { color: var(--rot); }
 /* Untergruppen (Schritt 39): eine Stufe tiefer als die Gruppe – Einzug statt neuer Farbe. In der Tabelle rücken Punkte,
    Hinweis und „+ Prüfpunkt“ einer Untergruppe bis unter ihren Namen (hinter ihrem Griff), ohne Bearbeiten um 24 px; als
    Karte (unten) rückt die ganze Zeile ein. Hier vor den Kartenregeln, damit die gleich spezifischen Karten gewinnen. */
@@ -275,7 +275,7 @@ table.list.mat-artikel th.mat-wahlspalte, table.list.mat-artikel td.mat-wahlspal
 
 /* Artikel und Produkt */
 .mat-artikelkopf { display: flex; gap: 18px; align-items: flex-start; margin: 4px 0 8px; }
-.mat-produktbild { width: 180px; height: 180px; object-fit: contain; border: 1px solid var(--linie); background: var(--weiss-fest); }
+.mat-produktbild { width: 180px; height: 180px; object-fit: contain; border: 1px solid var(--linie); background: var(--weiss); }
 .mat-produktbild.leer { display: flex; align-items: center; justify-content: center; color: var(--grau);
   font-size: var(--fs-klein); background: var(--grau-hell); }
 .mat-artikeltitel h1 { margin-bottom: 4px; }
@@ -431,7 +431,7 @@ table.list.mat-artikel th.mat-wahlspalte, table.list.mat-artikel td.mat-wahlspal
 /* Zahl der offenen Meldungen als Blase oben rechts am Knopf „Meldungen“ – nur, wenn es welche gibt. */
 .mat-mit-zahl { position: relative; }
 .mat-meldezahl { position: absolute; top: -9px; right: -9px; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box;
-  border-radius: var(--radius-pille); background: var(--rot); color: var(--weiss-fest); box-shadow: 0 0 0 2px var(--weiss);
+  border-radius: var(--radius-pille); background: var(--rot); color: var(--weiss); box-shadow: 0 0 0 2px var(--weiss);
   font-size: var(--fs-marke); font-weight: 700; line-height: 20px; text-align: center; pointer-events: none; }
 .mat-meldezahl[hidden] { display: none; }
 .mat-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 14px; }
@@ -444,7 +444,7 @@ table.list.mat-artikel th.mat-wahlspalte, table.list.mat-artikel td.mat-wahlspal
 .mat-meldung-daten { margin-bottom: 8px; }
 .mat-meldung-daten a { overflow-wrap: anywhere; }
 .mat-meldung-fotos { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 8px; }
-.mat-meldung-fotos img { width: 72px; height: 72px; object-fit: contain; background: var(--weiss-fest); border: 1px solid var(--linie); }
+.mat-meldung-fotos img { width: 72px; height: 72px; object-fit: contain; background: var(--weiss); border: 1px solid var(--linie); }
 .mat-meldung-ergebnis { margin: 6px 0; }
 .mat-meldung .btn-row { margin-top: 8px; }
 .mat-mstatus { display: inline-block; font-size: var(--fs-marke); font-weight: 700; padding: 1px 8px; border-radius: var(--radius-pille); }
@@ -503,7 +503,7 @@ html.fuehrung-leiste dialog:has(.mat-vorschlag) .dlg-body { max-height: min(80dv
 .mat-vs-ausf-kopf { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .mat-vs-ausf-kopf p { margin: 0; }
 .mat-vs-bild { flex: none; }
-.mat-vs-bild img { display: block; width: 72px; height: 72px; object-fit: contain; background: var(--weiss-fest); border: 1px solid var(--linie); }
+.mat-vs-bild img { display: block; width: 72px; height: 72px; object-fit: contain; background: var(--weiss); border: 1px solid var(--linie); }
 .mat-vs-liste { margin: 4px 0 8px; padding-left: 1.2em; overflow-wrap: anywhere; }
 .mat-beleg { display: inline-block; margin-top: 2px; font-size: var(--fs-marke); font-weight: 700; padding: 1px 8px; border-radius: var(--radius-pille);
   background: var(--co-note-fl); color: var(--grau); box-shadow: inset 0 0 0 1px var(--linie); }
@@ -515,7 +515,7 @@ html.fuehrung-leiste dialog:has(.mat-vorschlag) .dlg-body { max-height: min(80dv
 .mat-ue-ausf legend { font-weight: 600; padding: 0 4px; }
 .mat-ue-ausf.aus > :not(legend, .mat-ue-an) { opacity: .55; }
 .mat-ue-ausf.nicht { color: var(--grau); }
-.mat-ue-bild img { width: 56px; height: 56px; object-fit: contain; border: 1px solid var(--linie); background: var(--weiss-fest); }
+.mat-ue-bild img { width: 56px; height: 56px; object-fit: contain; border: 1px solid var(--linie); background: var(--weiss); }
 .mat-ue-nicht { margin: 6px 0; overflow-wrap: anywhere; }
 /* Reiter „Recherche“ im Produktdialog (22.11.2026): dieselben Bausteine wie „Vorschlag ansehen“ im schmalen
    Produktdialog. Eigener Container (nicht .mat-vorschlag – das machte den ganzen Dialog breit, auch versteckt); die
@@ -856,7 +856,7 @@ button.mat-nz-pille { border: 0; font-family: inherit; line-height: inherit; cur
 .mat-punkt .mat-pwert { width: 100%; margin: 4px 0; font-size: 16px; }
 .mat-punkt .mat-pnotiz { width: 100%; margin-top: 8px; font-size: 16px; }
 .mat-punkt-foto { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
-.mat-punkt-foto img { width: 64px; height: 64px; object-fit: contain; background: var(--weiss-fest); border: 1px solid var(--linie); }
+.mat-punkt-foto img { width: 64px; height: 64px; object-fit: contain; background: var(--weiss); border: 1px solid var(--linie); }
 .mat-kamera { cursor: pointer; }
 /* Dateiauswahl hinter einem Knopf: nur optisch versteckt, damit sie per Tastatur erreichbar bleibt. */
 .mat-datei { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip: rect(0 0 0 0); }
@@ -888,7 +888,7 @@ button.mat-nz-pille { border: 0; font-family: inherit; line-height: inherit; cur
 .mat-dokzeile.fehler { border-color: var(--rot); }
 .mat-dokzeile-name { grid-column: 1 / -1; font-weight: 600; overflow-wrap: anywhere; }
 .mat-dokzeile .dm-url, .mat-dokzeile .dm-status { grid-column: 1 / -1; }
-.mat-dokzeile .dm-status { color: var(--rot-text); font-size: var(--fs-klein); font-weight: 600; }
+.mat-dokzeile .dm-status { color: var(--rot); font-size: var(--fs-klein); font-weight: 600; }
 .mat-dokzeile input, .mat-dokzeile select { margin: 0; min-width: 0; width: 100%; }
 @media (max-width: 560px) {
   .mat-dokzeile { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
@@ -897,7 +897,7 @@ button.mat-nz-pille { border: 0; font-family: inherit; line-height: inherit; cur
 /* Das Dateifeld ist unsichtbar, der Knopf (label) trägt den Ring der App (C1/B5; vorher nur gelb). */
 label:has(> .mat-datei:focus-visible) { outline: 2px solid var(--anthrazit); outline-offset: 2px; box-shadow: 0 0 0 5px var(--fokus-hof); }
 label:has(> .mat-datei) { position: relative; }
-.mat-pflicht { color: var(--rot-text); font-weight: 700; font-size: var(--fs-klein); }
+.mat-pflicht { color: var(--rot); font-weight: 700; font-size: var(--fs-klein); }
 /* Am Rechner (Maus, genug Breite) dürfen die Prüfpunkte dichter stehen: niedrigere, schmalere Umschalter,
    Foto und „+ Bemerkung“ in derselben Zeile – so passen mehr Kriterien auf einen Bildschirm. Am Telefon bleiben
    die großen Umschalter für die Bedienung mit einer Hand. */
@@ -962,7 +962,7 @@ html:has(.mat-mit-leiste) { scroll-padding-bottom: 210px; }
 /* Steht die Leiste an ihrem Platz am Formularende (nicht eingeklappt), steht der Satz „Alles ist gespeichert …“ direkt
    darüber – der kurze Stand entfällt dort. */
 .mat-abschluss:not(.kompakt) .mat-abschluss-gespeichert { display: none; }
-.mat-abschluss-gespeichert.mat-warn { color: var(--rot-text); font-weight: 600; }
+.mat-abschluss-gespeichert.mat-warn { color: var(--rot); font-weight: 600; }
 @media (max-width: 560px) {
   .mat-abschluss-kopf { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .mat-abschluss-kopf > :is(.mat-abschluss-hinweis, .mat-abschluss-stand) { grid-column: 1; grid-row: 1; }
@@ -995,7 +995,7 @@ html:has(.mat-mit-leiste) { scroll-padding-bottom: 210px; }
    Mehrfachauswahl über ihr statt dahinter – sonst wären Ergebnis und „Festschreiben“ in der Übung zum Prüfen verdeckt. */
 html.fuehrung-leiste :is(.mat-abschluss, .mat-sammel) { bottom: var(--fuehrung-hoehe, 0px); }
 html.fuehrung-leiste .mat-pruefung:not(.tippt) .mat-abschluss.kompakt { bottom: calc(var(--fuehrung-hoehe, 0px) - var(--mat-leiste-weg, 0px)); }
-.mat-abschluss-hinweis.warn { color: var(--rot-text); font-weight: 600; }
+.mat-abschluss-hinweis.warn { color: var(--rot); font-weight: 600; }
 /* Am Rechner auch die Leiste niedriger – nach den Grundregeln, damit sie gilt (siehe Prüfpunkte oben). */
 @media (hover: hover) and (pointer: fine) and (min-width: 700px) {
   .mat-abschluss { padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
@@ -1029,8 +1029,8 @@ html.fuehrung-leiste .mat-pruefung:not(.tippt) .mat-abschluss.kompakt { bottom: 
 .mat-fs-unterschrift { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 10px 0 4px; }
 /* Unterschrift als Bild: auf Weiß über einer Linie, wie auf dem Papier. */
 .mat-us-bild, .mat-fs-unterschrift img { display: block; height: 64px; width: auto; max-width: min(280px, 100%); object-fit: contain;
-  object-position: left bottom; background: var(--weiss-fest); border-bottom: 1px solid var(--anthrazit); padding: 2px 6px 4px; }
-.mat-us-mini { display: block; height: 34px; width: auto; max-width: 140px; background: var(--weiss-fest); }
+  object-position: left bottom; background: var(--weiss); border-bottom: 1px solid var(--anthrazit); padding: 2px 6px 4px; }
+.mat-us-mini { display: block; height: 34px; width: auto; max-width: 140px; background: var(--weiss); }
 .mat-us-fehlt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;
   background: var(--grau-hell); border-left: 4px solid var(--gelb); padding: 10px 12px; margin: 10px 0 0; }
 .mat-protokoll-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0 0 12px; }
@@ -1094,14 +1094,14 @@ html.fuehrung-leiste .mat-pruefung:not(.tippt) .mat-abschluss.kompakt { bottom: 
    alle Befunde einer Prüfung – lassen sich mit den Pfeilen oder den Pfeiltasten durchblättern. */
 .mat-bildlink img { cursor: zoom-in; }
 .mat-lightbox figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 100%; }
-.mat-lightbox img { max-width: calc(100vw - 120px); max-height: calc(100vh - 110px); background: var(--weiss-fest); }
-.mat-lightbox figcaption { color: var(--weiss-fest); font-size: var(--fs-klein); text-align: center; cursor: default;
+.mat-lightbox img { max-width: calc(100vw - 120px); max-height: calc(100vh - 110px); background: var(--weiss); }
+.mat-lightbox figcaption { color: var(--weiss); font-size: var(--fs-klein); text-align: center; cursor: default;
   display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; max-width: 90vw; }
-.mat-lightbox .mat-lb-original { color: var(--weiss-fest); text-decoration: underline; }
+.mat-lightbox .mat-lb-original { color: var(--weiss); text-decoration: underline; }
 .mat-lightbox .mat-lb-original:focus-visible, .mat-lightbox button:focus-visible { outline: 3px solid var(--gelb); outline-offset: 2px; }
 .mat-lightbox .mat-lb-zahl { opacity: .8; }
 .mat-lb-pfeil { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 64px; border: 0;
-  background: rgba(0,0,0,.25); color: var(--weiss-fest); font-size: 2.6rem; line-height: 1; cursor: pointer; border-radius: var(--radius); }
+  background: rgba(0,0,0,.25); color: var(--weiss); font-size: 2.6rem; line-height: 1; cursor: pointer; border-radius: var(--radius); }
 @media (hover: hover) and (pointer: fine) { .mat-lb-pfeil:hover { background: rgba(0,0,0,.45); } }
 /* Die Pfeile halten Kerbe und Wischleiste frei (Variablen aus app.css :root, am Rechner 0) – wie das Schließen
    (.md-lightbox-close in app.css). Die Großansicht selbst: Abschnitt „Geräte: pruefform“. */
@@ -1170,7 +1170,7 @@ button.mat-ue-klapp[aria-expanded="false"]::before { content: "▸"; }
 .mat-rr-banner .mat-rr-titel { font-size: 1.05rem; letter-spacing: .02em; }
 .mat-rr-banner .mat-rr-text, .mat-rr-banner .mat-rr-zeile { font-weight: 400; }
 .mat-rr-banner .mat-rr-zeile { font-size: var(--fs-klein); }
-.mat-rr-banner a { color: var(--weiss-fest); text-decoration: underline; }
+.mat-rr-banner a { color: var(--weiss); text-decoration: underline; }
 .mat-rr-banner .btn-row { margin: 8px 0 0; }
 .mat-rr-banner .btn { background: var(--weiss); color: var(--status-gesperrt-text); border-color: var(--weiss); }
 @media (hover: hover) and (pointer: fine) { .mat-rr-banner .btn:hover { background: var(--status-gesperrt-fl); color: var(--status-gesperrt-text); border-color: var(--weiss); } }
@@ -1270,7 +1270,7 @@ button.mat-ue-klapp[aria-expanded="false"]::before { content: "▸"; }
   color: var(--anthrazit); text-decoration: none; }
 .mat-vorschlaege [aria-selected="true"] > a { background: var(--grau-hell); }
 @media (hover: hover) and (pointer: fine) { .mat-vorschlaege a:hover { background: var(--grau-hell); } }
-.mv-bild { flex: 0 0 52px; width: 52px; height: 52px; object-fit: contain; background: var(--weiss-fest); border: 1px solid var(--linie); }
+.mv-bild { flex: 0 0 52px; width: 52px; height: 52px; object-fit: contain; background: var(--weiss); border: 1px solid var(--linie); }
 .mv-bild.leer { background: var(--grau-hell); }
 .mv-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .mv-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
@@ -1283,7 +1283,7 @@ button.mat-ue-klapp[aria-expanded="false"]::before { content: "▸"; }
 .mv-zeile { font-size: var(--fs-klein); color: var(--grau); }
 /* Markierter Suchtext: auf Gelb kam das Grau der Zeile nur auf 4,3 : 1 (Plan Phase 4, A9) – dort Anthrazit (6,0 : 1),
    wie die Inventarnummer (seit dem Maßnahmenplan vom 08.12.2026 nicht mehr rot). */
-.mat-vorschlaege mark { background: var(--gelb); color: var(--anthrazit-fest); padding: 0 1px; border-radius: var(--radius); }
+.mat-vorschlaege mark { background: var(--gelb); color: var(--anthrazit); padding: 0 1px; border-radius: var(--radius); }
 .mv-alle a { justify-content: center; font-weight: 700; color: var(--anthrazit); }
 @media (pointer: coarse) { .mv-alle a { min-height: 44px; } }   /* Tippfläche nur am Finger (UI/UX A15) */
 .mv-leer { padding: 12px; color: var(--grau); font-size: var(--fs-klein); }
@@ -1600,7 +1600,7 @@ html.fuehrung-leiste:has(.mat-pruefung.tippt) { scroll-padding-bottom: calc(12px
    Finger 44 px, mit der Maus 36 px wie im Wiki) und Pfeile (bei „Fotos groß zeigen“) halten Kerbe und Rundung frei. */
 dialog.mat-lightbox, html.tastatur dialog.mat-lightbox[open] { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none;
   max-height: none; margin: 0; padding: 24px; border: 0; border-radius: 0; box-shadow: none; background: var(--abdunkeln-stark);
-  color: var(--weiss-fest); cursor: zoom-out; overflow: hidden; overscroll-behavior: contain; touch-action: none; }
+  color: var(--weiss); cursor: zoom-out; overflow: hidden; overscroll-behavior: contain; touch-action: none; }
 dialog.mat-lightbox[open] { display: flex; align-items: center; justify-content: center; }
 dialog.mat-lightbox::backdrop { background: transparent; }
 .mat-lightbox img { max-height: calc(100dvh - 110px); object-fit: contain; cursor: default; }
@@ -1919,7 +1919,7 @@ table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info
   border: 2px dashed transparent; border-radius: var(--radius); }
 .mat-bildwahl.ueber { border-color: var(--wasser); background: var(--co-info-fl); }
 .mat-bildwahl-bild { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 96px; height: 96px;
-  overflow: hidden; background: var(--weiss-fest); border: 1px solid var(--linie); }
+  overflow: hidden; background: var(--weiss); border: 1px solid var(--linie); }
 .mat-bildwahl-bild img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .mat-bildwahl-bild:has(.mat-bildwahl-leer) { background: var(--grau-hell); border-style: dashed; }
 .mat-bildwahl-leer { padding: 4px; font-size: var(--fs-klein); color: var(--grau); text-align: center; line-height: 1.25; }
@@ -2166,11 +2166,11 @@ table.list.mat-na-zeilen tr:has(.mat-na-wahl:checked) { background: var(--co-inf
 .mat-mangel-verborgen { font-style: italic; }
 .mat-mangel-alt .mat-mangel-verborgen { color: var(--grau); }
 /* Link „Freiprüfung später berichtigt“ (wieder offen): weiß wie im Rückruf-Banner, sonst Rot auf Rot. */
-.mat-mangel-banner a { color: var(--weiss-fest); text-decoration: underline; }
+.mat-mangel-banner a { color: var(--weiss); text-decoration: underline; }
 /* „Weiterlesen“ unter einem langen Mangeltext (mangelTextKurz in material.js); Höhe unter Touch wie jeder Knopf in #mat-inhalt. */
 .mat-mangel-banner .mat-mangel-mehr { margin: 2px 0 10px; }
 .mat-mangel-fotos { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
-.mat-mangel-fotos .mat-mini { width: 64px; height: 64px; margin: 0; background: var(--weiss-fest); }
+.mat-mangel-fotos .mat-mini { width: 64px; height: 64px; margin: 0; background: var(--weiss); }
 /* Im Banner stehen die Fotos links neben dem Text (mangelReihe in material.js, Nutzer 04.11.2026), untereinander in
    einer schmalen Spalte; der Text nimmt den Rest der Breite. */
 .mat-mangel-reihe { display: flex; align-items: flex-start; gap: 14px; }
@@ -2234,7 +2234,7 @@ table.list.mat-na-zeilen tr:has(.mat-na-wahl:checked) { background: var(--co-inf
   left: 12px; top: 9px; }
 .mat-psa-kopf { display: flex; gap: 12px; align-items: flex-start; }
 .mat-psa-kopf .mat-bildlink { flex: none; }
-.mat-psa-bild { display: block; width: 88px; height: 88px; object-fit: contain; border: 1px solid var(--linie); background: var(--weiss-fest); }
+.mat-psa-bild { display: block; width: 88px; height: 88px; object-fit: contain; border: 1px solid var(--linie); background: var(--weiss); }
 .mat-psa-bild.leer { display: flex; align-items: center; justify-content: center; flex: none; color: var(--grau);
   font-size: var(--fs-marke); background: var(--grau-hell); }
 .mat-psa-titel { min-width: 0; }

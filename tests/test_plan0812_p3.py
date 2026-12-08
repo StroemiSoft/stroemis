@@ -255,64 +255,61 @@ def test_browser():
         unterschreiben(p)
         lager = ordner_neu(u.adm, gid, "Platzhalter Lager")
         a = bestand_aufbauen(u.adm, p, u.app, ids, lager)
-        for schema in ("hell", "dunkel"):
-            for breite, hoehe, touch in ((1280, 900, False), (390, 844, True)):
-                wo = f"{breite} px {schema}{' Touch' if touch else ''}"
-                s = u.seite("materialwart", breite, hoehe, touch=touch)
-                try:
-                    def oeffnen(pfad, warten_auf):
-                        s.oeffnen(pfad, warten=1.0)
-                        if schema == "dunkel":
-                            s.js("document.documentElement.setAttribute('data-farbschema', 'dunkel'); true")
-                        s.js("document.querySelectorAll('.einfuehrung-angebot').forEach((e) => e.remove()); true")
-                        assert s.warte(warten_auf, sek=15), (wo, pfad)
-                        s.ruhe(0.5)
-                    # F26: Startseite.
-                    oeffnen("/", "!!document.querySelector('.start-erledigen')")
-                    z = s.js(ERLEDIGEN)
-                    texte = [x["text"].split(" ", 1)[1] if " " in x["text"] else x["text"] for x in z]
-                    assert texte[:3] == ["Artikel gesperrt", "Artikel überfällig", "Artikel am Ende der Lebensdauer"], (wo, z)
-                    neu = next(x for x in z if x["text"].startswith("2 Artikel ohne Eingangsprüfung"))
-                    assert neu["fortschritt"] == f"6 von {len(a)} geprüft", (wo, neu)
-                    assert neu["balken"] == f"{100 * 6 / len(a):.1f}%" and neu["balkenFarbe"] == farbe_von(s, "--anthrazit"), (wo, neu)
-                    if touch:
-                        for x in z:
-                            assert x["hoehe"] >= 44 and x["trifft"], (wo, x)
-                    assert s.js("document.documentElement.scrollWidth <= innerWidth"), f"{wo}: seitliches Rollen (Start)"
-                    # F6: Ordnerliste – Spalte bzw. Zeile unter dem Status mit Richtung und Balken.
-                    oeffnen(f"/materialablage/ordner/{lager}", "!!document.querySelector('#mat-inhalt tr[data-id]')")
-                    ld = {x["id"]: x for x in s.js(LD)}
-                    wort = "" if breite > 820 else "Lebensdauer "
-                    assert re.fullmatch(wort + r"\d+ % verbraucht", ld[a["ld_gelb"]]["text"] or ""), (wo, ld[a["ld_gelb"]])
-                    assert ld[a["ld_rot"]]["text"] == wort + "100 % verbraucht" and ld[a["ld_rot"]]["breite"] == "100%", (wo, ld)
-                    assert ld[a["ld_gelb"]]["farbe"] == farbe_von(s, "--status-warnung-ka"), (wo, ld[a["ld_gelb"]])
-                    assert ld[a["ld_rot"]]["farbe"] == farbe_von(s, "--status-gesperrt"), (wo, ld[a["ld_rot"]])
-                    assert ld[a["bereit"]]["text"] in ("–", None), (wo, ld[a["bereit"]])          # Metall: keine Lebensdauer
-                    assert s.js("document.documentElement.scrollWidth <= innerWidth"), f"{wo}: seitliches Rollen (Ordner)"
-                    # F25: Übersicht – gesperrt zuerst, der Link holt die gesperrten dazu.
-                    oeffnen("/materialablage", "!!document.querySelector('.mat-nebeneinander tr[data-id]')")
-                    reihe = s.js("[...document.querySelectorAll('.mat-nebeneinander tr[data-id]')].map((tr) => +tr.dataset.id)")
-                    assert reihe[:3] == [a["gesperrt_a"], a["gesperrt_b"], a["ueber_ohne"]] and reihe[-2:] == [a["neu_b"], a["neu_a"]], (wo, reihe)
-                    # F19: Artikelkopf.
-                    for name, soll in (("neu_a", "Eingangsprüfung ausstehend"), ("gesperrt_a", "Freiprüfung ausstehend"),
-                                       ("ueber_frueh", "Prüfung überfällig seit "), ("bereit", "Nächste Prüfung "),
-                                       ("ld_gelb", "Nächste Prüfung "), ("ld_rot", "Eingangsprüfung ausstehend")):
-                        oeffnen(f"/materialablage/artikel/{a[name]}", "!!document.querySelector('.mat-artikeltitel')")
-                        kopf = re.sub(r"\s+", " ", s.js(KOPF)).replace(" ·", "").strip()
-                        assert kopf.startswith(soll), (wo, name, kopf)
-                        if name == "ld_gelb":
-                            assert re.search(r"Lebensdauer \d+,\d % verbraucht ablegereif am \d\d\.\d\d\.\d{4}$", kopf), (wo, kopf)
-                        if name == "ld_rot":
-                            assert kopf.endswith("Lebensdauer erreicht"), (wo, kopf)
-                        if name in ("bereit", "neu_a", "gesperrt_a"):
-                            assert "Lebensdauer" not in kopf, (wo, kopf)
-                        # Kopf über den Stammdaten; die Stammdaten behalten „Nächste Prüfung“.
-                        assert s.js("[...document.querySelectorAll('.mat-daten dt')].some((d) => d.textContent === 'Nächste Prüfung')")
-                        assert s.js("document.documentElement.scrollWidth <= innerWidth + 1"), f"{wo}: seitliches Rollen ({name})"
-                    fehler = [f for f in s.b.fehler() if "favicon" not in f]
-                    assert not fehler, (wo, fehler)
-                finally:
-                    s.schliessen()
+        for breite, hoehe, touch in ((1280, 900, False), (390, 844, True)):
+            wo = f"{breite} px{' Touch' if touch else ''}"
+            s = u.seite("materialwart", breite, hoehe, touch=touch)
+            try:
+                def oeffnen(pfad, warten_auf):
+                    s.oeffnen(pfad, warten=1.0)
+                    s.js("document.querySelectorAll('.einfuehrung-angebot').forEach((e) => e.remove()); true")
+                    assert s.warte(warten_auf, sek=15), (wo, pfad)
+                    s.ruhe(0.5)
+                # F26: Startseite.
+                oeffnen("/", "!!document.querySelector('.start-erledigen')")
+                z = s.js(ERLEDIGEN)
+                texte = [x["text"].split(" ", 1)[1] if " " in x["text"] else x["text"] for x in z]
+                assert texte[:3] == ["Artikel gesperrt", "Artikel überfällig", "Artikel am Ende der Lebensdauer"], (wo, z)
+                neu = next(x for x in z if x["text"].startswith("2 Artikel ohne Eingangsprüfung"))
+                assert neu["fortschritt"] == f"6 von {len(a)} geprüft", (wo, neu)
+                assert neu["balken"] == f"{100 * 6 / len(a):.1f}%" and neu["balkenFarbe"] == farbe_von(s, "--anthrazit"), (wo, neu)
+                if touch:
+                    for x in z:
+                        assert x["hoehe"] >= 44 and x["trifft"], (wo, x)
+                assert s.js("document.documentElement.scrollWidth <= innerWidth"), f"{wo}: seitliches Rollen (Start)"
+                # F6: Ordnerliste – Spalte bzw. Zeile unter dem Status mit Richtung und Balken.
+                oeffnen(f"/materialablage/ordner/{lager}", "!!document.querySelector('#mat-inhalt tr[data-id]')")
+                ld = {x["id"]: x for x in s.js(LD)}
+                wort = "" if breite > 820 else "Lebensdauer "
+                assert re.fullmatch(wort + r"\d+ % verbraucht", ld[a["ld_gelb"]]["text"] or ""), (wo, ld[a["ld_gelb"]])
+                assert ld[a["ld_rot"]]["text"] == wort + "100 % verbraucht" and ld[a["ld_rot"]]["breite"] == "100%", (wo, ld)
+                assert ld[a["ld_gelb"]]["farbe"] == farbe_von(s, "--status-warnung-ka"), (wo, ld[a["ld_gelb"]])
+                assert ld[a["ld_rot"]]["farbe"] == farbe_von(s, "--status-gesperrt"), (wo, ld[a["ld_rot"]])
+                assert ld[a["bereit"]]["text"] in ("–", None), (wo, ld[a["bereit"]])          # Metall: keine Lebensdauer
+                assert s.js("document.documentElement.scrollWidth <= innerWidth"), f"{wo}: seitliches Rollen (Ordner)"
+                # F25: Übersicht – gesperrt zuerst, der Link holt die gesperrten dazu.
+                oeffnen("/materialablage", "!!document.querySelector('.mat-nebeneinander tr[data-id]')")
+                reihe = s.js("[...document.querySelectorAll('.mat-nebeneinander tr[data-id]')].map((tr) => +tr.dataset.id)")
+                assert reihe[:3] == [a["gesperrt_a"], a["gesperrt_b"], a["ueber_ohne"]] and reihe[-2:] == [a["neu_b"], a["neu_a"]], (wo, reihe)
+                # F19: Artikelkopf.
+                for name, soll in (("neu_a", "Eingangsprüfung ausstehend"), ("gesperrt_a", "Freiprüfung ausstehend"),
+                                   ("ueber_frueh", "Prüfung überfällig seit "), ("bereit", "Nächste Prüfung "),
+                                   ("ld_gelb", "Nächste Prüfung "), ("ld_rot", "Eingangsprüfung ausstehend")):
+                    oeffnen(f"/materialablage/artikel/{a[name]}", "!!document.querySelector('.mat-artikeltitel')")
+                    kopf = re.sub(r"\s+", " ", s.js(KOPF)).replace(" ·", "").strip()
+                    assert kopf.startswith(soll), (wo, name, kopf)
+                    if name == "ld_gelb":
+                        assert re.search(r"Lebensdauer \d+,\d % verbraucht ablegereif am \d\d\.\d\d\.\d{4}$", kopf), (wo, kopf)
+                    if name == "ld_rot":
+                        assert kopf.endswith("Lebensdauer erreicht"), (wo, kopf)
+                    if name in ("bereit", "neu_a", "gesperrt_a"):
+                        assert "Lebensdauer" not in kopf, (wo, kopf)
+                    # Kopf über den Stammdaten; die Stammdaten behalten „Nächste Prüfung“.
+                    assert s.js("[...document.querySelectorAll('.mat-daten dt')].some((d) => d.textContent === 'Nächste Prüfung')")
+                    assert s.js("document.documentElement.scrollWidth <= innerWidth + 1"), f"{wo}: seitliches Rollen ({name})"
+                fehler = [f for f in s.b.fehler() if "favicon" not in f]
+                assert not fehler, (wo, fehler)
+            finally:
+                s.schliessen()
     print("Oberfläche im Browser bestanden.")
 
 
