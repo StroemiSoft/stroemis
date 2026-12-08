@@ -315,7 +315,7 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: kein Knopf (B10) */
 .vk .vk-stempel.nein { flex-direction: column; align-items: center; }   /* „zurückgenommen“ über dem Tag (F24, F32) */
 /* Keine Antwort nach zehn Sekunden: kurz „wartet“ in Rot, der volle Satz im title und in der Live-Region. */
-.vk-stempel.haengt { color: var(--rot); }
+.vk-stempel.haengt { color: var(--rot-text); }
 /* „wartet“ auf den grauen Zeilen eingefrorener Personen in der dunklen Fassung – das helle Rot erreichte dort nur
    4,4 : 1 (Text 14 px). */
 .pruef .table-scroll tr.gesperrt .vk-stempel.haengt { color: var(--rot-auf-flaeche); }
@@ -515,7 +515,7 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 .su-banner {
   position: sticky; top: calc(var(--topbar) + 6px); z-index: 900;
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  background: var(--gelb); color: var(--anthrazit); border-left: 5px solid var(--rot);
+  background: var(--gelb); color: var(--anthrazit-fest); border-left: 5px solid var(--rot);
   padding: 8px 12px; margin: 0 0 12px; border-radius: var(--radius); box-shadow: var(--schatten-karte);
   font-weight: 600;
 }
@@ -562,7 +562,7 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
 .medien-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin: 6px 0; }
 .medien-grid .medium { position: relative; aspect-ratio: 1; border: 0; padding: 0; background: var(--grau-hell); border-radius: var(--radius); overflow: hidden; cursor: pointer; }
 .medien-grid .medium img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.medien-grid .medium .play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--weiss); font-size: 1.6rem; text-shadow: 0 0 6px rgba(0,0,0,.7); pointer-events: none; }
+.medien-grid .medium .play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--weiss-fest); font-size: 1.6rem; text-shadow: 0 0 6px rgba(0,0,0,.7); pointer-events: none; }
 .medien-grid.klein { grid-template-columns: repeat(auto-fill, 64px); }
 
 /* Stoppuhr: Anzeige groß, Sollzeit daneben, drei Knöpfe mit mindestens 48 px. */
@@ -570,8 +570,8 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
 .stoppuhr .su-zeile { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .stoppuhr .su-anzeige { font-size: 2.6rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; letter-spacing: .02em; color: var(--anthrazit); }
 .stoppuhr .su-soll { color: var(--grau); font-weight: 600; }
-.stoppuhr.ueber .su-anzeige { color: var(--rot); }
-.stoppuhr.ueber .su-soll::after { content: " – überschritten"; color: var(--rot); }
+.stoppuhr.ueber .su-anzeige { color: var(--rot-text); }
+.stoppuhr.ueber .su-soll::after { content: " – überschritten"; color: var(--rot-text); }
 /* minmax(0, 1fr) und Umbruch erlaubt: Mit „1fr“ und nowrap waren die drei Knöpfe bei 360–390 px
    breiter als der Dialog, und der Dialog rollte seitwärts. */
 .stoppuhr .su-knoepfe { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
@@ -582,7 +582,7 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
 }
 .stoppuhr .su-hinweis { font-size: var(--fs-klein); color: var(--grau); margin-top: 6px; }
 .stoppuhr.laeuft .su-anzeige { color: var(--wasser); }
-.stoppuhr.laeuft.ueber .su-anzeige { color: var(--rot); }
+.stoppuhr.laeuft.ueber .su-anzeige { color: var(--rot-text); }
 
 /* Bewertung: zwei große Knöpfe, halbe Breite, grün und rot – das Wichtigste am Dialog. */
 .bew-wahl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 6px; }
@@ -878,7 +878,7 @@ body:has(.pruef.druck) #toast { top: 12px; bottom: auto; }
 .feld-kopf label { margin: 0; }
 .btn.diktat { gap: 8px; }
 .btn.diktat .diktat-punkt { width: 10px; height: 10px; border-radius: 50%; background: var(--grau); flex: none; }
-.btn.diktat.an { background: var(--rot); color: var(--weiss); border-color: var(--rot); }
+.btn.diktat.an { background: var(--rot); color: var(--weiss-fest); border-color: var(--rot); }
 .btn.diktat.an .diktat-punkt { background: var(--weiss); animation: diktat-puls 1s ease-in-out infinite; }
 @keyframes diktat-puls { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
 @media (prefers-reduced-motion: reduce) { .btn.diktat.an .diktat-punkt { animation: none; } }

@@ -1331,7 +1331,7 @@ def test_oberflaeche_statisch():
     assert "Die Mail an Materialwart und Prüfer ist unterwegs." in js and "bekommen eine Mail. Leg ihn" not in js
     assert ">Freiprüfung später berichtigt</a> (jetzt: ${esc(ERGEBNIS[m.wieder_offen.ergebnis]" in js
     assert js.count("${wiederOffen(m)}") == 2
-    assert ".mat-mangel-banner a { color: var(--weiss); text-decoration: underline; }" in css
+    assert ".mat-mangel-banner a { color: var(--weiss-fest); text-decoration: underline; }" in css
     assert "aussondernNein ? ' disabled aria-describedby=\"mat-aussondern-hilfe\"'" in js
     # Meine PSA: eigene Ansicht ohne Reiter, kommt ohne Modulnavigation und Ordnerleiste aus.
     assert "meine_psa: meinePsa" in js and "meine_psa" not in js[js.index("const NAV = {"):js.index("};", js.index("const NAV = {"))]

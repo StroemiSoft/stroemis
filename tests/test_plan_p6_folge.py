@@ -66,7 +66,7 @@ def test_pflicht():
         assert not re.search(r"<label[^>]*>[^<]*\*\s*(<|$)|aria-hidden=\"true\">\*</span>", text), datei
     # Die Regel für das Sternchen ist mit ihm gegangen; die für „Foto ist Pflicht“ und „Bemerkung ist Pflicht“ bleibt.
     css = ohne_kommentare(lies("app/material/static/material.css"))
-    assert css.count(".mat-pflicht {") == 1 and ".mat-pflicht { color: var(--rot); font-weight: 700;" in css
+    assert css.count(".mat-pflicht {") == 1 and ".mat-pflicht { color: var(--rot-text); font-weight: 700;" in css
 
 
 def test_knopfzeile_statisch():

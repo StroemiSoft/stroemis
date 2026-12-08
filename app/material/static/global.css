@@ -28,7 +28,7 @@
 .mg-karten { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 10px; margin: 8px 0; }
 .mg-karte { display: flex; gap: 12px; align-items: flex-start; min-width: 0; padding: 12px;
   border: 1px dashed var(--co-himmel-ka); background: var(--weiss); }
-.mg-bild { flex: 0 0 72px; width: 72px; height: 72px; object-fit: contain; background: var(--weiss); border: 1px solid var(--linie); }
+.mg-bild { flex: 0 0 72px; width: 72px; height: 72px; object-fit: contain; background: var(--weiss-fest); border: 1px solid var(--linie); }
 .mg-bild.leer { display: block; background: var(--grau-hell); }
 .mg-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .mg-text p { margin: 0 0 4px; }

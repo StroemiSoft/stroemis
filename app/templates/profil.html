@@ -31,6 +31,18 @@
       <div class="btn-row abgesetzt"><button class="btn" type="submit">Speichern</button></div>
     </form>
   </section>
+  {# Darstellung (Maßnahmenplan 08.12.2026, Phase 1b – Entscheidung des Nutzers): System / Hell / Dunkel, gespeichert je
+     Gerät (localStorage, S.farbschema in common.js), nicht im Konto. Wirkt sofort, ohne Speichern-Knopf; Auswahlzustand
+     wie jeder Umschalter (Rand + ✓ + fett, aria-pressed). Ohne Skript steht nichts zur Wahl – die Seite folgt dem Gerät. #}
+  <section class="section" id="darstellung" aria-labelledby="darstellung-titel">
+    <h2 id="darstellung-titel">Darstellung</h2>
+    <p class="help" id="darstellung-hilfe">Gilt nur auf diesem Gerät. „System“ folgt der Einstellung von Telefon oder Rechner.</p>
+    <div class="c-tabs farbschema-wahl" role="group" aria-labelledby="darstellung-titel" aria-describedby="darstellung-hilfe">
+      <button type="button" data-schema="system" aria-pressed="true">System</button>
+      <button type="button" data-schema="hell" aria-pressed="false">Hell</button>
+      <button type="button" data-schema="dunkel" aria-pressed="false">Dunkel</button>
+    </div>
+  </section>
   {# Unterschrift nur für wen, der sie braucht: Prüfer (Festschreiben) und Materialwarte (Aussondern, irgendwo
      verwalten – auch mit Stufe Mitglied) – mit Zugang zum Modul (mat_zugang: Stufe und Name). Ist schon eine
      hinterlegt, bleibt der Abschnitt (mat_abschnitt, berechnet in app/__init__.py), damit sie sich nach einem

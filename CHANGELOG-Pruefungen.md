@@ -1035,3 +1035,14 @@ Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md; hier, was die Riegen
 - Rot entlastet: Titel der Lehrgangsliste als Link in Anthrazit; Name als Knopf beim Überfahren kräftiger unterstrichen
   statt rot; Hinweise auf Handlungsbedarf im laufenden Lehrgang im dunklen Rot (`--status-gesperrt-text`).
 - Test: `tests/test_plan0812_p1.py`, `tests/test_pruefungen_ergebnis_name.py` (Zeichen).
+
+## Dunkelmodus (08.12.2026, Maßnahmenplan vom 08.12.2026, Phase 1b)
+
+Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md; hier, was die Riegenkarten betrifft. Kein Schema.
+- Die Riegenkarten folgen dem dunklen Schema über die Tokens: Matrix, Ergebnisse am Namen (✓/✗ mit grünem bzw. rotem
+  Namen in der helleren Stufe), Mängel, Fortschritt und Versuche bleiben in beiden Schemata lesbar.
+- Stoppuhr „überschritten“, hängender Versuch und Fehlertexte über `--rot-text`; der Stoppuhr-Banner (gelb) mit dunkler
+  Schrift (`--anthrazit-fest`); Diktat „an“ und die Zahl offener Mängel rot mit weißer Schrift.
+- Beschreibungs-Editor (Toast UI) im Dialog „Prüfungsleistung anlegen/bearbeiten“: im Dunkeln dunkle Fläche und helle
+  Schrift (eigene Regeln in app.css), hell unverändert.
+- Test: `tests/test_plan0812_p1b.py`.

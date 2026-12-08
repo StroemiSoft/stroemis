@@ -57,7 +57,7 @@ def test_statisch():
     assert "scroll-margin-top: calc(var(--topbar) + var(--wiki-suchzeile, 0px) + 8px);" in block
     assert ".wiki-mehr-knopf { min-height: 44px; min-width: 44px; padding: 9px 12px; }" in css
     assert (".wiki-mehr-knopf.schreibt, .wiki-mehr-knopf.schreibt:active { background: var(--gelb); "
-            "border-color: var(--anthrazit); color: var(--anthrazit); }") in css
+            "border-color: var(--anthrazit-fest); color: var(--anthrazit-fest); }") in css
     assert "@media (pointer: coarse) and (max-height: 780px) {\n  .menue-schwebend > .menue-trenner { margin: 2px 0; }\n}" in css
     # wiki.js: ein Menü für beide Stellen; die Einträge der Leiste kommen dazu, wenn sie nicht steht.
     assert 'const zeilenMehr = $("#wiki-mehr");' in wiki
