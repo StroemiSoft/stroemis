@@ -6,8 +6,12 @@ pytest tests/test_plan_p6_folge2.py
    prüft). Jedes Feld mit `required` trägt „(Pflicht)“ – außer in den Formularen der Anmeldung, in denen jedes Feld
    Pflicht ist und das eine freiwillige „(optional)“ heißt.
 2. „angemeldete Nutzer“ neutral: Anmeldeseite und Profil; „Nutzer“ steht in keinem sichtbaren Text der Vorlagen mehr.
+3. Seitenkopf des Editors: Lange Speicherstände brechen ab 641 px um, statt die Knöpfe über die Kopfzeile zu schieben –
+   im Browser alle langen Stände bei 1024/1280/1440/1920 px mit der Maus und 1024/1180 px am Finger: kein Knopf rechts
+   über der Kopfzeile, Stand ganz zu sehen (nicht abgeschnitten), Knopfreihe in einer Zeile.
 
-Alles Platzhalter."""
+Alles Platzhalter. Ohne Chromium wird der Browserteil übersprungen (rc 0)."""
+import json
 import os
 import re
 import sys
@@ -92,8 +96,85 @@ def test_angemeldete_neutral():
                 assert "Nutzer" not in ohne, rel
 
 
+# --- 3. Seitenkopf mit langem Speicherstand -------------------------------------------------------------------------
+
+def test_kopf_statisch():
+    css = lies("app/static/css/app.css")
+    block = css[css.index("@media (min-width: 641px) {\n  .wiki-head.editing-head .btn-row"):]
+    block = block[:block.index("\n}")]
+    assert ".wiki-head.editing-head .btn-row { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; }" in block
+    assert "white-space: normal;" in block and "flex: 0 1 auto; min-width: 0;" in block
+
+
+LANGE_STAENDE = ("Nicht gespeichert – keine Berechtigung mehr", "Nicht gespeichert – die Seite wurde zwischenzeitlich geändert",
+                 "Nicht gespeichert – der Artikel wäre leer", "Platzhalter Konto Eins bearbeitet jetzt – nicht mehr gespeichert",
+                 "Lade Platzhalter-Datei-mit-sehr-langem-Dateinamen-0000.jpg hoch (1/3) …")
+
+KOPF = """JSON.stringify((() => { const h = document.querySelector('.wiki-head'), hr = h.getBoundingClientRect(), st = document.querySelector('#ed-status');
+  const kinder = [...h.querySelectorAll('.btn-row > *')].filter((e) => e.getClientRects().length && getComputedStyle(e).display !== 'none');
+  const tops = new Set(kinder.filter((e) => e !== st).map((e) => Math.round(e.getBoundingClientRect().top / 10)));
+  return { rechts: Math.round(Math.max(...kinder.map((e) => e.getBoundingClientRect().right))), linie: Math.round(hr.right),
+    abgeschnitten: st.scrollWidth > st.clientWidth + 1 || st.scrollHeight > st.clientHeight + 1, zeilen: tops.size,
+    stand: Math.round(st.getBoundingClientRect().height), kopf: Math.round(hr.height) }; })())"""
+
+
+def kopf(u, seiten):
+    """Je Größe eine eigene Seite: Den Schreibplatz einer Seite hält das Konto nach dem Verlassen noch kurz."""
+    for (breite, hoehe, touch), seite in zip(((1024, 768, False), (1280, 800, False), (1440, 900, False),
+                                              (1920, 1080, False), (1024, 768, True), (1180, 820, True)), seiten):
+        s = u.seite("redakteur", breite, hoehe, touch)
+        try:
+            s.oeffnen(f"/stroemipedia/{seite['slug']}", warten=0.5)
+            angebot_weg(s)
+            assert da(s, "document.querySelector('#pg-edit')", 15)
+            s.js("document.querySelector('#pg-edit').click(); true")
+            assert da(s, "document.querySelector('.wiki-head.editing-head #ed-status') && document.querySelector('#editor .ProseMirror')", 20)
+            for text in LANGE_STAENDE:
+                s.js("(() => { const st = document.querySelector('#ed-status'); st.textContent = %s; st.classList.add('warn'); return true; })()"
+                     % json.dumps(text))
+                assert da(s, "document.querySelector('#ed-status').textContent === %s" % json.dumps(text), 5)
+                m = json.loads(s.js(KOPF))
+                wo = (breite, touch, text)
+                assert m["rechts"] <= m["linie"], (wo, m)
+                assert not m["abgeschnitten"] and m["zeilen"] == 1, (wo, m)
+                assert m["stand"] <= 40 and m["kopf"] <= (62 if touch else 48), (wo, m)
+            s.sammeln()
+            assert not s.fehler, s.fehler
+        finally:
+            s.schliessen()
+
+
+def da(s, ausdruck, sek=10):
+    return s.warte(f"!!({ausdruck})", sek)
+
+
+def angebot_weg(s):
+    if s.warte("!!document.querySelector('#einf-nicht-jetzt')", 2):
+        s.js("document.querySelector('#einf-nicht-jetzt').click(); true")
+        s.warte("!document.querySelector('#einf-nicht-jetzt') && !document.documentElement.classList.contains('fuehrung-leiste')", 5)
+
+
+def test_browser():
+    from einfuehrung_browser import Umgebung, uebersprungen
+    if uebersprungen():
+        print("Browser übersprungen – kein Chromium")
+        return
+    with Umgebung() as u:
+        c = u._anmelden("uebung-redakteur@example.invalid", "passwort1")
+        seiten = []
+        for n in range(6):
+            r = c.post("/api/wiki/pages", json={"title": f"Platzhalter Folgerunde Zwei {n}", "parent_id": None,
+                                                "content": f"# Platzhalter Folgerunde Zwei {n}\n\nPlatzhaltertext."})
+            assert r.status_code == 201, r.get_json()
+            seiten.append(r.json["page"])
+        kopf(u, seiten)
+        print("Seitenkopf mit langem Speicherstand bestanden.")
+
+
 if __name__ == "__main__":
     test_pflicht_beschriftungen()
     test_required_hat_kennzeichen()
     test_angemeldete_neutral()
+    test_kopf_statisch()
+    test_browser()
     print("Alle Prüfungen bestanden.")

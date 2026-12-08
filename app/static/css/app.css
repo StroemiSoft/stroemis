@@ -3352,6 +3352,19 @@ dialog.us-dlg { width: min(640px, 96vw); }
   .wiki-head.editing-head #ed-status { max-width: none; margin-right: auto; }
   .wiki-head.editing-head .btn-row > :not(#ed-status) { flex: none; }
 }
+/* Lange Speicherstände ab 641 px (zweite Folgerunde zu Phase 6, Punkt 3): „Nicht gespeichert – keine Berechtigung mehr“
+   schob „Mehr“ bei 1280 px 32 px über die Linie der Kopfzeile, „… die Seite wurde zwischenzeitlich geändert“ und
+   „Lade <Datei> hoch …“ bis 211 px; am Finger brach die Knopfreihe in eine zweite Zeile (Kopf 108 statt 62 px). Jetzt
+   bleibt die Knopfreihe in der Zeile, und der Stand bricht um, statt gekürzt zu werden – er bleibt ganz lesbar, zwei
+   Zeilen (Zeilenhöhe 1,15) passen in den Kopf, ohne dass er höher wird. Platz gibt zuerst der Pfad (Grundbreite 0); der Titel steht groß darunter. Die Knöpfe
+   behalten ihr Wort: Auf Zeichen umgeschaltet gewönnen sie bei 1280 px nur rund 50 px – „… zwischenzeitlich geändert“
+   bräuchte trotzdem zwei Zeilen. */
+@media (min-width: 641px) {
+  .wiki-head.editing-head .btn-row { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; }
+  .wiki-head.editing-head .btn-row > :not(#ed-status) { flex: none; }
+  .wiki-head.editing-head #ed-status { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere;
+    text-wrap: balance; line-height: 1.15; text-align: right; }
+}
 /* Wenig Höhe (Telefon quer, Tablet quer mit Tastatur – auf Android schrumpft das Fenster mit der Tastatur; iOS meldet
    sie über html.tastatur): Die Artikel-Leiste klebt nicht mehr oben, sie rollt mit dem Text weg (Gerätetest 01.11.2026,
    Q4/S1/Q1 – Bauchbinde und Leiste nahmen sonst 114 von 364 px, mit Tastatur verdeckten sie den Cursor). Die Bedingung
