@@ -11243,7 +11243,7 @@
       : `<strong>Mit dem Melden wird der Artikel sofort gesperrt.</strong> ${opt.verwaltet ? "Leg ihn sofort beiseite (aus Fahrzeug oder Lager)." : BEISEITE} Freigeben kann ihn nur ein Prüfer nach einer Prüfung.`;
     dialog(`<h2>Mangel melden – ${esc(a.inventory_no)}</h2>
       <p class="mat-mangel-warnung">${warnung}</p>
-      <label for="mg-text">Was ist dir aufgefallen? <span class="mat-pflicht" aria-hidden="true">*</span></label>
+      <label for="mg-text">Was ist dir aufgefallen? (Pflicht)</label>
       <textarea id="mg-text" rows="5" maxlength="${MANGEL_TEXT_MAX}" required aria-required="true" aria-describedby="mg-text-fehler mg-text-hilfe"
         placeholder="Was ist passiert, was siehst du – und wo liegt er jetzt?"></textarea>
       <p class="help" id="mg-text-hilfe">Mit Beschreibung und Fotos – Materialwarte und Prüfer bekommen eine Mail.</p>

@@ -211,10 +211,18 @@ class Browser:
             self._lesen(rest)
 
     def oeffnen(self, url, warten=0.3):
-        vorher = self._ladungen
-        r = self.rufen("Page.navigate", url=url)
-        if r.get("errorText"):
-            raise RuntimeError(f"{url}: {r['errorText']}")
+        for versuch in (1, 2):
+            vorher = self._ladungen
+            r = self.rufen("Page.navigate", url=url)
+            # net::ERR_ABORTED: Eine andere Navigation kam dazwischen (etwa ein Sprung, den die vorige Seite noch auslöste) –
+            # in der CI am 07.12.2026 zweimal an Seiten der Materialablage, die einzeln immer laden. Einmal kurz warten und
+            # neu öffnen; jeder andere Fehler bleibt einer.
+            if r.get("errorText") == "net::ERR_ABORTED" and versuch == 1:
+                self.warten(0.5)
+                continue
+            if r.get("errorText"):
+                raise RuntimeError(f"{url}: {r['errorText']}")
+            break
         if r.get("loaderId"):                            # ohne: nur der Anker hat sich geändert, nichts lädt
             ende = time.monotonic() + FRIST
             while self._ladungen == vorher:

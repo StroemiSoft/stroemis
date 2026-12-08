@@ -972,7 +972,9 @@ def test_oberflaeche_statisch():
     # O1, O2, O9 im CSS: nur im Produktdialog, Abstände ohne Tippflächen-Regeln außerhalb (pointer: coarse).
     assert ".c-tabs.reiter-linie.mat-reiter:has(> #pd-reiter-recherche) button { padding-left: 8px; padding-right: 8px; } }" \
         in block.split("@media (max-width: 359.98px) {", 1)[1] and ".c-tabs.reiter-linie button { padding" not in block
-    assert "dialog .dlg-body:has(> #pd-teil-recherche:not([hidden])) > .dlg-actions:last-child { position: sticky; bottom: 0;" in block
+    # O2: Die Knopfzeile klebt seit der Folgerunde zu Phase 6 in jedem Dialog auch am Rechner (app.css) – die eigene
+    # Regel für den Reiter „Recherche“ ist entfallen.
+    assert "#pd-teil-recherche:not([hidden])) > .dlg-actions" not in block
     assert "dialog:where([open]:has(#pd-reiter-recherche)) { margin-top: calc(10dvh - 3px); margin-bottom: auto; }" in block
     assert ".mat-variante-doks.mat-rs-dateien label.inline { align-items: center; }" in block
     assert "@media (pointer: coarse) { .mat-rs-vorschlag .mat-recherche-zeile { margin-bottom: 18px; } }" in block

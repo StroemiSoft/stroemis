@@ -795,7 +795,7 @@
     k = k || {};
     const neu = !k.id;
     dialogOeffnen(`<h2>${neu ? "Katalog anlegen" : "Katalog bearbeiten"}</h2>
-      <label for="kat-titel">Titel</label>
+      <label for="kat-titel">Titel (Pflicht)</label>
       <input type="text" id="kat-titel" value="${esc(k.titel)}" placeholder="z. B. Strömungsretter 1 (SR1)" required>
       <label for="kat-besch">Beschreibung (optional)</label>
       <textarea id="kat-besch" placeholder="Wofür ist dieser Katalog gedacht, welcher Lehrgangstyp?">${esc(k.beschreibung)}</textarea>
@@ -864,7 +864,7 @@
     const neu = !l.id;
     await editorLaden();
     dialogOeffnen(`<h2>${neu ? "Prüfungsleistung anlegen" : "Prüfungsleistung bearbeiten"}</h2>
-      <label for="kl-bez">Bezeichnung</label>
+      <label for="kl-bez">Bezeichnung (Pflicht)</label>
       <input type="text" id="kl-bez" value="${esc(l.bezeichnung)}" placeholder="z. B. Wurfsackwurf auf Ziel, Aufbau Flaschenzug 3:1" required>
       <label for="kl-zeit">Zeitansatz${info("Zeitansatz", ZEITANSATZ_INFO + mehrDazu("zeitansatz"))} (mm:ss oder 300 für 3:00) – leer lassen, wenn es keine Sollzeit gibt</label>
       <input type="text" id="kl-zeit" class="zeitfeld" inputmode="numeric" placeholder="mm:ss" autocomplete="off"
@@ -1392,7 +1392,7 @@
       </div>
       <div class="field-row">
         <div><label for="tn-vorname">Vorname</label><input type="text" id="tn-vorname" value="${esc(tn.vorname)}" autocomplete="off"></div>
-        <div><label for="tn-name">Nachname</label><input type="text" id="tn-name" value="${esc(tn.name)}" autocomplete="off" required></div>
+        <div><label for="tn-name">Nachname (Pflicht)</label><input type="text" id="tn-name" value="${esc(tn.name)}" autocomplete="off" required></div>
         <div><label for="tn-geb">Geburtsdatum</label><input type="date" id="tn-geb" value="${esc(tn.geburtsdatum || "")}"></div>
         <div><label for="tn-gl">Gliederung</label><input type="text" id="tn-gl" value="${esc(tn.gliederung)}"></div>
       </div>
@@ -1700,7 +1700,9 @@
       const knoten = node && (node.nodeType === 1 ? node : node.parentElement);
       const map = { bold: "strong, b", italic: "em, i" };
       bubble.querySelectorAll("[data-cmd]").forEach((b) => {
-        b.classList.toggle("on", !!(knoten && knoten.closest(map[b.dataset.cmd])));
+        const an = !!(knoten && knoten.closest(map[b.dataset.cmd]));
+        b.classList.toggle("on", an);
+        b.setAttribute("aria-pressed", String(an));              // der Zustand auch für Vorlesehilfen
       });
       bubble.querySelector(".ed-style").value = "";
     }
@@ -1755,6 +1757,13 @@
       try { ed = new toastui.Editor(opts); }
       catch (e) { delete opts.language; try { ed = new toastui.Editor(opts); } catch (e2) { ed = null; } }
       if (ed) { const b = mdBubbleEinrichten(ed, el, dlg); bubble = b.bubble; onSelection = b.onSelection; }
+      // Für Vorlesehilfen ein mehrzeiliges Textfeld mit dem Namen der Beschriftung darüber (Folgerunde zu Phase 6) –
+      // das <label> davor kann ohne Feld nichts benennen.
+      el.querySelectorAll(".ProseMirror").forEach((pm) => {
+        pm.setAttribute("role", "textbox");
+        pm.setAttribute("aria-multiline", "true");
+        pm.setAttribute("aria-label", "Beschreibung – Ablauf");
+      });
       // ProseMirror verschluckt Esc (preventDefault für jede Esc-Taste) – der Dialog blieb offen, solange der Fokus in
       // der Beschreibung stand. Hier also selbst schließen, wie es Esc in jedem anderen Feld tut.
       el.addEventListener("keydown", (e) => {
@@ -1860,7 +1869,7 @@
     if (!fest) await editorLaden();
     const nurLesen = fest ? " readonly" : "";
     dialogOeffnen(`<h2>${neu ? "Prüfungsleistung anlegen" : "Prüfungsleistung bearbeiten"}</h2>
-      <label for="pl-bez">Bezeichnung</label>
+      <label for="pl-bez">Bezeichnung (Pflicht)</label>
       <input type="text" id="pl-bez" value="${esc(l.bezeichnung)}" placeholder="z. B. Wurfsackwurf auf Ziel, Aufbau Flaschenzug 3:1" required${nurLesen}>
       <label for="pl-zeit">Zeitansatz${info("Zeitansatz", ZEITANSATZ_INFO + mehrDazu("zeitansatz"))} (mm:ss oder 300 für 3:00) – leer lassen, wenn es keine Sollzeit gibt</label>
       <input type="text" id="pl-zeit" class="zeitfeld" inputmode="numeric" placeholder="mm:ss" autocomplete="off"

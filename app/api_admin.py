@@ -214,7 +214,7 @@ def create_user():
 def update_user(uid):
     u = db.query("SELECT * FROM users WHERE id = ?", (uid,), one=True)
     if not u:
-        return jsonify(error="Nutzer nicht gefunden"), 404
+        return jsonify(error="Konto nicht gefunden"), 404
     d = json_body()
     vals = {}
     for f in ("name", "gliederung", "phone"):
@@ -290,7 +290,7 @@ def update_user(uid):
 def reset_mail(uid):
     u = db.query("SELECT * FROM users WHERE id = ?", (uid,), one=True)
     if not u:
-        return jsonify(error="Nutzer nicht gefunden"), 404
+        return jsonify(error="Konto nicht gefunden"), 404
     # /api/auth/reset weist den Token für gesperrte Konten ab – dann wäre der verschickte Link wertlos.
     if not can_reset(u):
         return jsonify(error="Für dieses Konto lässt sich kein Passwort-Link erzeugen. "
@@ -308,7 +308,7 @@ def reset_mail(uid):
 def delete_user(uid):
     u = db.query("SELECT * FROM users WHERE id = ?", (uid,), one=True)
     if not u:
-        return jsonify(error="Nutzer nicht gefunden"), 404
+        return jsonify(error="Konto nicht gefunden"), 404
     me = current_user()["id"]
     if uid == me:
         return jsonify(error="Du kannst dein eigenes Konto nicht löschen."), 400
@@ -364,7 +364,7 @@ def material_folgen(uid):
     Deaktivieren und Material „–“ ließen sie ohne Materialwart, Dialog und Tabelle fragen dann nach. Nur eine Warnung:
     update_user und delete_user speichern trotzdem."""
     if not db.query("SELECT 1 FROM users WHERE id = ?", (uid,), one=True):
-        return jsonify(error="Nutzer nicht gefunden"), 404
+        return jsonify(error="Konto nicht gefunden"), 404
     return jsonify(dict(mat_loeschung.folgen(uid), letzter_materialwart=mat_freigaben.einziger_materialwart(uid)))
 
 
@@ -385,7 +385,7 @@ def konto_journal(uid):
     Löschungen ohne ihn bleibt der Vergleich mit dem Anlagezeitpunkt (sekundengenau)."""
     u = db.query("SELECT id, created_at FROM users WHERE id = ?", (uid,), one=True)
     if not u:
-        return jsonify(error="Nutzer nicht gefunden"), 404
+        return jsonify(error="Konto nicht gefunden"), 404
     eintraege = [e for e in mat_journal.lesen([("user", uid)], grenze=KONTO_JOURNAL_MAX)
                  if (e["created_at"] or "") >= (u["created_at"] or "")]
     for e in eintraege:
@@ -400,12 +400,12 @@ def konto_journal(uid):
 def approve_user(uid):
     u = db.query("SELECT * FROM users WHERE id = ?", (uid,), one=True)
     if not u:
-        return jsonify(error="Nutzer nicht gefunden"), 404
+        return jsonify(error="Konto nicht gefunden"), 404
     # Nur offene Anfragen freigeben: sonst würde dieser Endpunkt ein bewusst deaktiviertes Konto
     # wieder scharf schalten und dazu eine Freigabe-Mail verschicken.
     if (u.get("status") or "active") != "pending":
-        return jsonify(error="Zu diesem Nutzer gibt es keine offene Anfrage. Ein deaktiviertes Konto "
-                             "wird über die Nutzerbearbeitung wieder aktiviert."), 400
+        return jsonify(error="Zu diesem Konto gibt es keine offene Anfrage. Ein deaktiviertes Konto "
+                             "wird in der Leitstelle über „Bearbeiten“ wieder aktiviert."), 400
     with db.transaction():
         db.execute("UPDATE users SET status = 'active', active = 1 WHERE id = ?", (uid,))
         # Mit der Freischaltung wirkt die Stufe aus der Kontoanfrage (Vorgabe: Mitglied in der Materialablage) – sie steht
@@ -447,7 +447,7 @@ def _dev_hinweis_mail(cfg):
 def reject_user(uid):
     u = db.query("SELECT * FROM users WHERE id = ? AND status = 'pending'", (uid,), one=True)
     if not u:
-        return jsonify(error="Keine offene Anfrage zu diesem Nutzer."), 404
+        return jsonify(error="Keine offene Anfrage zu diesem Konto."), 404
     with db.transaction():
         # Auch eine Anfrage kann schon Einträge am Konto haben (Stufe vor der Freigabe geändert) – Grenzstein wie in
         # delete_user, damit ein Nachfolger mit derselben Kennung sie nicht in seinem Verlauf sieht.

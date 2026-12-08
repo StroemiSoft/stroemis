@@ -519,18 +519,6 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 .su-banner .zeit { font-variant-numeric: tabular-nums; font-size: 1.1rem; }
 .su-banner .btn { margin-left: auto; }
 
-/* --- Dialoge der Riegenkarten: Die Knopfzeile klebt unten (Neubewertung 07.12.2026, F15) ---------------------------
-   Am Finger und bei wenig Höhe kleben „Abbrechen“ und die Hauptaktion schon am unteren Rand des rollenden Dialogs
-   (app.css). In den Riegenkarten gilt das auch mit der Maus: „Lehrgang anlegen“ ist bei 1280 × 900 px höher als das
-   Fenster hergibt (Knopfzeile bei y = 829, der Dialog endet bei 813), der Bewertungsdialog mit drei Versuchen erst recht
-   („Schließen“ bei y = 1 099) – ohne Rollen im Dialog blieb nur Esc. Dieselben Angaben wie in app.css; :where(#dlg)
-   hält die Spezifität darunter, damit dessen Feinheiten (weniger Polster bei wenig Höhe) weiter gelten. */
-:where(#dlg) .dlg-body:has(> .dlg-actions:last-child) { padding-bottom: 0; container-type: scroll-state; }
-:where(#dlg) .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-index: 2; background: var(--weiss); padding: 10px 0 20px; }
-@container scroll-state(scrollable: bottom) {
-  :where(#dlg) .dlg-body > .dlg-actions:last-child { box-shadow: 0 -10px 10px -10px rgba(0, 0, 0, .25); }
-}
-
 /* --- Bewertungsdialog -------------------------------------------------------------------- */
 dialog.pruef-dlg { width: min(720px, 96vw); }
 .pruef-dlg .dlg-kopf h2 { margin-bottom: 0; }

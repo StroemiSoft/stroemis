@@ -69,8 +69,10 @@ def test_statisch():
     assert ".zelle-zeile .sub :is(.sub-wer, .sub-jahr) { display: none; }" in css
     assert '.punkt-zeile > span + span::before { content: " · "; }' in css
     assert '<span class="sub punkt-zeile">${sub}</span>' in js and '<span class="sub-wer">' in js
-    # F15: Knopfzeile klebt in allen Dialogen der Seite, im Bewertungsdialog als letztes Kind des Dialogs.
-    assert ":where(#dlg) .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-index: 2;" in css
+    # F15: Knopfzeile klebt in allen Dialogen, im Bewertungsdialog als letztes Kind des Dialogs. Seit der Folgerunde
+    # zu Phase 6 gilt die allgemeine Regel in app.css auch mit der Maus – der eigene Block der Riegenkarten ist weg.
+    assert ":where(#dlg)" not in css
+    assert "\ndialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-index: 2;" in lies("app/static/css/app.css")
     assert ".pruef-dlg .abschluss .dlg-actions" not in css and "const formularFussHtml = (modus) =>" in js
     assert "padding-top: 12px; position: relative; }" in css and ".kriterien-ergebnis li { position: relative; }" in css
     # C12, F29

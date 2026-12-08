@@ -900,7 +900,7 @@ def get_page(slug):
     if not p:
         return jsonify(error="Seite nicht gefunden"), 404
     if not can_read(p):
-        return jsonify(error="Diese Seite ist nur für freigegebene Nutzer sichtbar."), 403
+        return jsonify(error="Diese Seite ist nur für freigegebene Konten sichtbar."), 403
     # Besuch vermerken – Grundlage für „Zuletzt besucht“ auf der Startseite. Nicht bei leise=1: So holt das
     # Live-Nachziehen die Seite, und das ist kein neuer Besuch.
     if not request.args.get("leise"):
@@ -924,7 +924,7 @@ def verzeichnis(pid):
     if not p:
         return jsonify(error="Seite nicht gefunden"), 404
     if not can_read(p):
-        return jsonify(error="Diese Seite ist nur für freigegebene Nutzer sichtbar."), 403
+        return jsonify(error="Diese Seite ist nur für freigegebene Konten sichtbar."), 403
     kinder = {}
     for r in db.query("SELECT * FROM wiki_pages WHERE deleted_at IS NULL"):
         kinder.setdefault(r["parent_id"], []).append(r)
@@ -1134,7 +1134,7 @@ def bild_beschreiben(pid):
     if not p:
         return jsonify(error="Seite nicht gefunden"), 404
     if not (can_edit(p) and can_read(p)):
-        return jsonify(error="Diese Seite dürfen ihr Ersteller, freigegebene Nutzer und die Wiki-Verwaltung "
+        return jsonify(error="Diese Seite dürfen ihr Ersteller, freigegebene Konten und die Wiki-Verwaltung "
                              "bearbeiten."), 403
     d = json_body()
     text = SCHMUCKBILD if d.get("schmuck") is True else re.sub(r"\s+", " ", str(d.get("text") or "")).strip()
@@ -1219,7 +1219,7 @@ def update_page(pid):
     if not p:
         return jsonify(error="Seite nicht gefunden"), 404
     if not can_edit(p):
-        return jsonify(error="Diese Seite dürfen ihr Ersteller, freigegebene Nutzer und die Wiki-Verwaltung "
+        return jsonify(error="Diese Seite dürfen ihr Ersteller, freigegebene Konten und die Wiki-Verwaltung "
                              "bearbeiten."), 403
     d = json_body()
     # Zwei Leute an derselben Seite: wer die ältere Fassung geladen hat, überschreibt nicht stillschweigend.
@@ -1733,7 +1733,7 @@ def backlinks(pid):
     if not p:
         return jsonify(error="Seite nicht gefunden"), 404
     if not can_read(p):
-        return jsonify(error="Diese Seite ist nur für freigegebene Nutzer sichtbar."), 403
+        return jsonify(error="Diese Seite ist nur für freigegebene Konten sichtbar."), 403
     rows = db.query(
         "SELECT DISTINCT q.id, q.title, q.slug, q.icon, q.parent_id, q.created_by "
         "FROM wiki_page_links l JOIN wiki_pages q ON q.id = l.page_id "
@@ -1762,7 +1762,7 @@ def contributors(pid):
     if not p:
         return jsonify(error="Seite nicht gefunden"), 404
     if not can_read(p):
-        return jsonify(error="Diese Seite ist nur für freigegebene Nutzer sichtbar."), 403
+        return jsonify(error="Diese Seite ist nur für freigegebene Konten sichtbar."), 403
     rows = db.query(
         "SELECT u.id, u.name, u.avatar, MAX(r.created_at) AS zuletzt FROM wiki_revisions r "
         "JOIN users u ON u.id = r.user_id WHERE r.page_id = ? AND r.user_id != ? "
@@ -1802,12 +1802,12 @@ def set_creator(pid):
     d = json_body()
     uid = d.get("user_id")
     if not isinstance(uid, int) and not (isinstance(uid, str) and uid.isdigit()):
-        return jsonify(error="Kein Nutzer angegeben."), 400
+        return jsonify(error="Kein Konto angegeben."), 400
     # Nur freigeschaltete Konten: Eine offene Kontoanfrage soll keine Seite erben.
     neu_u = db.query("SELECT id, name, recht_wiki, recht_verwaltung FROM users WHERE id = ? AND active = 1 "
                      "AND status = 'active'", (int(uid),), one=True)
     if not neu_u:
-        return jsonify(error="Unbekannter oder nicht freigeschalteter Nutzer."), 400
+        return jsonify(error="Unbekanntes oder nicht freigeschaltetes Konto."), 400
     # Und nur Konten mit Stufe in der Strömipedia – wie die Auswahl im Dialog (users_for_sharing); ohne Stufe wirkten die
     # Rechte des Erstellers nicht (Kleinigkeiten 02.11.2026). Bleibt der Ersteller derselbe, ändert sich nichts.
     if neu_u["id"] != p["created_by"] and not nutzt("wiki", neu_u):
@@ -1829,7 +1829,7 @@ def attachments(pid):
     if not p:
         return jsonify(error="Seite nicht gefunden"), 404
     if not can_read(p):
-        return jsonify(error="Diese Seite ist nur für freigegebene Nutzer sichtbar."), 403
+        return jsonify(error="Diese Seite ist nur für freigegebene Konten sichtbar."), 403
     rows = db.query(
         "SELECT pf.file, f.original_name, f.kind, f.size, f.created_at FROM wiki_page_files pf "
         "LEFT JOIN wiki_files f ON f.file = pf.file WHERE pf.page_id = ? ORDER BY pf.file", (pid,))
@@ -1846,7 +1846,7 @@ def duplicate_page(pid):
     if not p:
         return jsonify(error="Seite nicht gefunden"), 404
     if not can_read(p):
-        return jsonify(error="Diese Seite ist nur für freigegebene Nutzer sichtbar."), 403
+        return jsonify(error="Diese Seite ist nur für freigegebene Konten sichtbar."), 403
     if not schreibt("wiki"):
         return jsonify(error=NUR_REDAKTION), 403
     if inherits_public(p["parent_id"]) and not verwaltet("wiki"):
@@ -2086,7 +2086,7 @@ def export_page(pid):
     if not p:
         return jsonify(error="Seite nicht gefunden"), 404
     if not can_read(p):
-        return jsonify(error="Diese Seite ist nur für freigegebene Nutzer sichtbar."), 403
+        return jsonify(error="Diese Seite ist nur für freigegebene Konten sichtbar."), 403
     with_children = request.args.get("children") == "1"
 
     if not with_children:
@@ -2298,7 +2298,7 @@ def list_comments(pid):
     if not p:
         return jsonify(error="Seite nicht gefunden"), 404
     if not can_read(p):
-        return jsonify(error="Diese Seite ist nur für freigegebene Nutzer sichtbar."), 403
+        return jsonify(error="Diese Seite ist nur für freigegebene Konten sichtbar."), 403
     rows = db.query("SELECT c.*, u.name AS user_name FROM wiki_comments c LEFT JOIN users u ON u.id = c.user_id "
                     "WHERE c.page_id = ? ORDER BY c.id", (pid,))
     return jsonify(comments=[_comment_json(c, p) for c in rows])
@@ -2314,7 +2314,7 @@ def add_comment(pid):
     # unten), und Kommentar-Kennungen sind durchzählbar. Ohne diese Prüfung ließe sich damit
     # Text aus einer beschränkten Seite herausziehen.
     if not can_read(p):
-        return jsonify(error="Diese Seite ist nur für freigegebene Nutzer sichtbar."), 403
+        return jsonify(error="Diese Seite ist nur für freigegebene Konten sichtbar."), 403
     d = json_body()
     body = (d.get("body") or "").strip()
     if not body:
@@ -2353,7 +2353,7 @@ def update_comment(cid):
     # Wer die Seite nicht lesen darf, rührt auch ihren Kommentarstrang nicht an: „erledigt“
     # wirkt auf alle Antworten mit und wäre sonst eine Fernsteuerung in einer fremden Seite.
     if not p or not can_read(p):
-        return jsonify(error="Diese Seite ist nur für freigegebene Nutzer sichtbar."), 403
+        return jsonify(error="Diese Seite ist nur für freigegebene Konten sichtbar."), 403
     if not _comment_json(c, p)["can_delete"]:
         return jsonify(error="Keine Berechtigung"), 403
     d = json_body()
@@ -2380,7 +2380,7 @@ def delete_comment(cid):
         return jsonify(error="Kommentar nicht gefunden"), 404
     p = _comment_page(c)
     if not p or not can_read(p):
-        return jsonify(error="Diese Seite ist nur für freigegebene Nutzer sichtbar."), 403
+        return jsonify(error="Diese Seite ist nur für freigegebene Konten sichtbar."), 403
     if not _comment_json(c, p)["can_delete"]:
         return jsonify(error="Nur der Kommentator, der Seitenersteller oder die Wiki-Verwaltung darf löschen."), 403
     db.execute("DELETE FROM wiki_comments WHERE id = ?", (cid,))

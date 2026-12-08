@@ -1162,7 +1162,7 @@
         const p = state.byId.get(r.id);
         if (!p) return "";
         return (istEntwurf(p) ? ' <span class="badge grey">Entwurf</span>' : "")
-          + (lesebeschraenkt(p) ? ' <span class="badge grey" title="Nur für freigegebene Nutzer lesbar">Lesebeschränkt</span>' : "");
+          + (lesebeschraenkt(p) ? ' <span class="badge grey" title="Nur für freigegebene Konten lesbar">Lesebeschränkt</span>' : "");
       },
       verdrahten: (root) => {
         wireLinks(root);
@@ -1578,8 +1578,8 @@
     dialog(`<h2>Ersteller ändern</h2>
       <p class="help">Der Name steht als „Von …“ unter dem Titel. Mit ihm wechseln auch seine Rechte an
         dieser Seite: löschen und Bearbeiter freigeben.${bisher ? ` Bisher: <strong>${esc(bisher.name || "unbekannt")}</strong>.` : ""}</p>
-      <input type="search" id="au-filter" placeholder="Nutzer suchen …" aria-label="Nutzer suchen">
-      <div class="user-pick" id="au-users">${liste || '<div class="muted small">Keine Nutzer gefunden.</div>'}</div>
+      <input type="search" id="au-filter" placeholder="Konto suchen …" aria-label="Konto suchen">
+      <div class="user-pick" id="au-users">${liste || '<div class="muted small">Keine Konten gefunden.</div>'}</div>
       <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button><button class="btn" id="au-ok" type="button">Übernehmen</button></div>`,
       (dlg, body) => {
         const filter = body.querySelector("#au-filter");
@@ -1589,7 +1589,7 @@
         });
         body.querySelector("#au-ok").onclick = async () => {
           const wahl = body.querySelector('input[name="au-wahl"]:checked');
-          if (!wahl) { S.feldFehler(body.querySelector('input[name="au-wahl"]') || filter, "Bitte einen Nutzer wählen."); return; }
+          if (!wahl) { S.feldFehler(body.querySelector('input[name="au-wahl"]') || filter, "Bitte ein Konto wählen."); return; }
           try {
             const r = await api(`/api/wiki/pages/${p.id}/creator`, { method: "PUT", body: { user_id: +wahl.value } });
             Object.assign(p, r.page);
@@ -1609,8 +1609,8 @@
         <span class="avatar" aria-hidden="true">${avatarInhalt(p, p.created_by_name)}</span>
         <span class="autorname">Von ${esc(p.created_by_name || "unbekannt")}</span>
       </button>
-      <button type="button" class="rundknopf" id="pg-info" title="Angaben zur Seite" aria-label="Angaben zur Seite">${I.seite}</button>
-      ${p.read_restricted ? '<span class="rundknopf still" title="Nur für freigegebene Nutzer lesbar" aria-label="Nur für freigegebene Nutzer lesbar">🔒</span>' : ""}
+      <button type="button" class="rundknopf" id="pg-info" title="Angaben zur Seite" aria-label="Angaben zur Seite" aria-expanded="false">${I.seite}</button>
+      ${p.read_restricted ? '<span class="rundknopf still" title="Nur für freigegebene Konten lesbar" aria-label="Nur für freigegebene Konten lesbar">🔒</span>' : ""}
     </div>`;
   }
 
@@ -1981,7 +1981,7 @@
     const box = $("#seiten-info");
     if (!box) return;
     infoOffen = !infoOffen;
-    if (knopf) knopf.classList.toggle("on", infoOffen);
+    if (knopf) { knopf.classList.toggle("on", infoOffen); knopf.setAttribute("aria-expanded", String(infoOffen)); }
     if (!infoOffen) { box.classList.add("hidden"); box.innerHTML = ""; return; }
     // Beim Lesen steht der Artikel im DOM, beim Bearbeiten im Editor – sonst zählte die
     // Angabe im Editor immer null.
@@ -2311,14 +2311,14 @@
     const publicLink = `${location.origin}/stroemipedia/${encodeURIComponent(p.slug)}`;
     dialog(`<h2>Teilen: ${esc(p.title)}</h2>
       ${p.can_share ? `<h3>Bearbeiten erlauben${info("Bearbeiten erlauben", `Freigegebene Redakteure und Mitglieder bearbeiten diese Seite und ihre Unterseiten. Löschen und verschieben darf keiner von beiden.${mehrDazu("bearbeiten_erlauben")}`)}</h3>
-      <input type="search" id="sh-filter" placeholder="Nutzer suchen …" aria-label="Nutzer suchen">
+      <input type="search" id="sh-filter" placeholder="Konto suchen …" aria-label="Konto suchen">
       <div class="user-pick" id="sh-users">${kandidaten.filter((u) => u.id !== p.created_by).map((u) => `
-        <label class="inline"><input type="checkbox" value="${u.id}" ${editorIds.has(u.id) ? "checked" : ""}> ${esc(u.name || "Unbenannt")} <span class="muted small">${esc(u.gliederung || "")}${mitStufe.has(u.id) ? "" : " – ohne Stufe in der Strömipedia, die Freigabe wirkt nicht"}</span></label>`).join("") || '<div class="muted small">Keine weiteren Nutzer.</div>'}</div>` : ""}
+        <label class="inline"><input type="checkbox" value="${u.id}" ${editorIds.has(u.id) ? "checked" : ""}> ${esc(u.name || "Unbenannt")} <span class="muted small">${esc(u.gliederung || "")}${mitStufe.has(u.id) ? "" : " – ohne Stufe in der Strömipedia, die Freigabe wirkt nicht"}</span></label>`).join("") || '<div class="muted small">Keine weiteren Konten.</div>'}</div>` : ""}
       ${p.can_share ? `<h3 class="abgesetzt">Lesen einschränken</h3>
       <p class="help">Normalerweise liest jeder mit Stufe in der Strömipedia jede Seite. Eingeschränkt sehen die Seite und ihre Unterseiten
-        nur noch du, die Wiki-Verwaltung und die oben freigegebenen Nutzer.</p>
+        nur noch du, die Wiki-Verwaltung und die oben freigegebenen Konten.</p>
       <label class="inline"><input type="checkbox" id="sh-restrict" ${p.read_restricted ? "checked" : ""}
-        ${p.effective_public ? "disabled" : ""}> Nur für freigegebene Nutzer lesbar</label>
+        ${p.effective_public ? "disabled" : ""}> Nur für freigegebene Konten lesbar</label>
       ${p.effective_public ? '<div class="help">Nicht möglich, solange die Seite für alle Angemeldeten freigegeben ist.</div>' : ""}` : ""}
       ${p.can_publish ? `<h3 class="abgesetzt">Für alle Angemeldeten freigeben</h3>
       <p class="help">Freigegebene Seiten lesen auch angemeldete Konten ohne Freischaltung für die Strömipedia – samt ihrer
@@ -2657,9 +2657,9 @@
     box.className = "ed-farben";
     const felder = Object.entries(MD.CALLOUT_FARBEN).map(([name, wert]) =>
       `<button type="button" class="farbe${name === aktuell ? " on" : ""}" data-f="${esc(name)}" title="${esc(name)}"
-        aria-label="${esc(name)}" style="background:${wert}"></button>`).join("");
+        aria-label="${esc(name)}" aria-pressed="${name === aktuell}" style="background:${wert}"></button>`).join("");
     box.innerHTML = `${felder}<button type="button" class="farbe leer${aktuell ? "" : " on"}" data-f=""
-      title="Farbe der Hinweisart" aria-label="Farbe der Hinweisart">✕</button>`;
+      title="Farbe der Hinweisart" aria-label="Farbe der Hinweisart" aria-pressed="${!aktuell}">✕</button>`;
     document.body.appendChild(box);
     const r = anker.getBoundingClientRect();
     const w = box.offsetWidth, h = box.offsetHeight;
@@ -3039,10 +3039,12 @@
       bubble.querySelectorAll("[data-cmd]").forEach((b) => {
         const q = map[b.dataset.cmd];
         b.classList.toggle("on", !!q && has(q));
+        if (q) b.setAttribute("aria-pressed", String(!!has(q)));
       });
       bubble.querySelectorAll("[data-mark]").forEach((b) => {
         const tag = { u: "u", mark: "mark", sup: "sup", sub: "sub" }[b.dataset.mark];
         b.classList.toggle("on", has(`.tui-widget ${tag}`));
+        b.setAttribute("aria-pressed", String(has(`.tui-widget ${tag}`)));
       });
       // Die Auswahlfelder sind Befehlslisten, kein Zustand – sie stehen immer auf der Kopfzeile.
       bubble.querySelector(".ed-style").value = "";
@@ -5009,7 +5011,7 @@
       grid.classList.remove("em-zu");
       grid.setAttribute("role", "group");
       grid.setAttribute("aria-label", "Emoji wählen");
-      grid.innerHTML = MD.allEmojis().map((e, i) => `<button type="button" class="em" data-e="${MD.esc(e)}" tabindex="${i ? -1 : 0}">${e}</button>`).join("");
+      grid.innerHTML = MD.allEmojis().map((e, i) => `<button type="button" class="em" data-e="${MD.esc(e)}" tabindex="${i ? -1 : 0}" aria-pressed="false">${e}</button>`).join("");
     };
     if (opt.spaeter) {
       grid.classList.add("em-zu");
@@ -5039,8 +5041,9 @@
       const b = e.target.closest(".em");
       if (!b) return;
       input.value = b.dataset.e;
-      grid.querySelectorAll(".em.sel").forEach((x) => x.classList.remove("sel"));
+      grid.querySelectorAll(".em.sel").forEach((x) => { x.classList.remove("sel"); x.setAttribute("aria-pressed", "false"); });
       b.classList.add("sel");
+      b.setAttribute("aria-pressed", "true");
       stopp(b);
     });
     return () => Array.from(input.value.trim()).slice(0, 4).join("") || initial;
@@ -5551,8 +5554,15 @@
          dem Merge C12 – vorher eine weiße Fläche ohne jedes Zeichen). Ein Tipp darauf legt die erste Textzeile an und setzt
          den Cursor hinein; sonst landete das Getippte am Ende des Titels. */
       const schreibflaeche = content.querySelector(".toastui-editor-ww-container .ProseMirror");
-      // Vorleseprogramme nennen den Weg hinaus, sobald der Fokus im Text steht (B1).
-      content.querySelectorAll("#editor .ProseMirror").forEach((el) => el.setAttribute("aria-describedby", "ed-tastenhinweis"));
+      // Vorleseprogramme nennen den Weg hinaus, sobald der Fokus im Text steht (B1) – und vorher, was das ist: ein
+      // mehrzeiliges Textfeld „Seitentext“ (Folgerunde zu Phase 6; vorher ohne Rolle und Namen). ProseMirror setzt nur
+      // die Merkmale, die es selbst vergibt, neu – diese bleiben stehen.
+      content.querySelectorAll("#editor .ProseMirror").forEach((el) => {
+        el.setAttribute("role", "textbox");
+        el.setAttribute("aria-multiline", "true");
+        el.setAttribute("aria-label", "Seitentext");
+        el.setAttribute("aria-describedby", "ed-tastenhinweis");
+      });
       if (schreibflaeche) schreibflaeche.addEventListener("mousedown", (e) => {
         if (e.target !== schreibflaeche) return;
         let sicht;

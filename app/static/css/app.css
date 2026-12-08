@@ -356,9 +356,10 @@ html.tastatur .bauchbinde { position: relative; z-index: 1080; }
    wo die Wahl selbst einen Status trägt), --auswahl-schrift, --auswahl-breite (Rand als Schatten nach innen – nichts
    springt), --auswahl-grund (ein Schatten, den der Knopf ohnehin trägt), --auswahl-hof (Hof des Tastaturfokus; nach
    innen, wo Knöpfe aneinanderstoßen). Seitenreiter (.c-tabs.reiter-linie, .mat-reiter) bleiben Linien. Das „✓“ wird
-   nicht vorgelesen (der Zustand sagt dasselbe). */
+   nicht vorgelesen (der Zustand sagt dasselbe). Die Rollenkarten der Freigaben (.mf-vorlage, Karte um ein Radiofeld)
+   tragen das Aussehen seit der Folgerunde zu Phase 6 mit; ihr „✓“ steht vor dem Namen der Rolle (freigaben.css). */
 :is(.karten-filter, .c-tabs:not(.reiter-linie), .mode-toggle, .callout-art, .mat-wahl3, .mat-ergebnis, .bew-wahl) :is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]),
-:is(.mat-nz-knopf, .erg-knopf)[aria-pressed="true"] {
+:is(.mat-nz-knopf, .erg-knopf)[aria-pressed="true"], .mf-vorlage:has(> input:checked) {
   background: var(--weiss); color: var(--auswahl-schrift, var(--schwarz)); font-weight: 700; border-color: var(--auswahl-farbe, var(--anthrazit));
   box-shadow: inset 0 0 0 var(--auswahl-breite, 1px) var(--auswahl-farbe, var(--anthrazit)), var(--auswahl-grund, 0 0 0 0 transparent);
 }
@@ -658,18 +659,19 @@ html.tastatur dialog[open] .dlg-body { max-height: calc(var(--vv-h, 100dvh) - 22
   dialog, dialog.wide { max-height: calc(100dvh - 8px); }
   dialog .dlg-body { max-height: calc(100dvh - 14px); padding: 12px 16px 14px; }
 }
-/* Rollt der Inhalt eines Dialogs (Telefon quer, lange Formulare am Telefon), standen Speichern und Abbrechen am Ende
+/* Rollt der Inhalt eines Dialogs (lange Formulare, Telefon quer), standen Speichern und Abbrechen am Ende
    und waren beim Öffnen nicht zu sehen. Jetzt kleben die Knöpfe am unteren Rand des Dialogs; ihr weißer Grund
    deckt den Inhalt ab, der darunter weiterrollt. Den unteren Innenabstand trägt dafür die Knopfzeile statt des
    rollenden Bereichs – Chromium hält klebende Elemente sonst um diesen Abstand vom Rand fern, und darunter schien
-   der Inhalt durch. Nur ohne Maus bzw. bei wenig Höhe – am Rechner bleibt es, wie es war. */
-@media (pointer: coarse), (max-height: 500px) {
-  dialog .dlg-body:has(> .dlg-actions:last-child) { padding-bottom: 0; container-type: scroll-state; }
-  dialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-index: 2; background: var(--weiss); padding: 10px 0 20px; }
-  /* Der Schatten nur, solange darunter noch Inhalt wartet (Browser ohne diese Abfrage: ohne Schatten). */
-  @container scroll-state(scrollable: bottom) {
-    dialog .dlg-body > .dlg-actions:last-child { box-shadow: 0 -10px 10px -10px rgba(0, 0, 0, .25); }
-  }
+   der Inhalt durch. Seit der Folgerunde zu Phase 6 (F15) auch mit der Maus: „Lehrgang anlegen“ oder ein Produkt
+   mit Recherche ist bei 1280 × 720 px höher als der Dialog, die Knöpfe standen dann erst nach dem Rollen da.
+   scroll-padding-bottom hält die Höhe der Zeile (66–74 px) frei, wenn der Fokus ein Feld ins Bild holt – mit Tab
+   landeten Felder sonst halb hinter ihr (bei 1280 × 720 in „Konto anlegen“, „Lehrgang anlegen“, „Album anlegen“). */
+dialog .dlg-body:has(> .dlg-actions:last-child) { padding-bottom: 0; container-type: scroll-state; scroll-padding-bottom: 80px; }
+dialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-index: 2; background: var(--weiss); padding: 10px 0 20px; }
+/* Der Schatten nur, solange darunter noch Inhalt wartet (Browser ohne diese Abfrage: ohne Schatten). */
+@container scroll-state(scrollable: bottom) {
+  dialog .dlg-body > .dlg-actions:last-child { box-shadow: 0 -10px 10px -10px rgba(0, 0, 0, .25); }
 }
 @media (max-height: 500px) { dialog .dlg-body > .dlg-actions:last-child { padding-bottom: 14px; } }
 
@@ -908,7 +910,12 @@ html.tastatur dialog[open] .dlg-body { max-height: calc(var(--vv-h, 100dvh) - 22
   overflow: hidden; border-radius: var(--radius);
 }
 .photo-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.photo-grid button.hi { outline: 4px solid var(--gelb); }
+/* Bild zur gewählten Kartenmarke: ein Rahmen INNEN im Bild – 4 px Anthrazit (7,2 : 1 auf Weiß) mit gelbem Band daran wie
+   „instand setzen“ (Folgerunde zu Phase 6; vorher 4 px Gelb außen, 1,2 : 1 als einziges Zeichen). Der Tastaturfokus
+   liegt AUSSEN (2 px Anthrazit mit gelbem Hof) – beide zugleich bleiben unterscheidbar. Als Rand gezeichnet, damit er
+   auch bei erzwungenen Farben (Hoher Kontrast) bleibt; über dem Bild, Untertitel und „ohne Ort“, ohne Klicks zu fangen. */
+.photo-grid button.hi::after { content: ""; position: absolute; inset: 0; box-sizing: border-box; border: 4px solid var(--anthrazit);
+  border-radius: inherit; box-shadow: inset 0 0 0 3px var(--gelb); pointer-events: none; }
 .photo-grid .nogeo { position: absolute; left: 4px; top: 4px; }
 .photo-grid .cap { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(60,60,59,.75); color: var(--weiss); font-size: var(--fs-marke); padding: 2px 5px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .album-list { list-style: none; margin: 0; padding: 0; }
@@ -1591,7 +1598,10 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
 .em-row input { width: 5em; font-size: 1.6rem; text-align: center; padding: 4px; }
 .em-grid { display: flex; flex-wrap: wrap; gap: 2px; max-height: 40vh; overflow: auto; border: 1px solid var(--linie); padding: 6px; margin-top: 8px; }
 .em-grid .em { width: 34px; height: 34px; font-size: 1.35rem; line-height: 1; background: none; border: 1px solid transparent; border-radius: var(--radius); cursor: pointer; padding: 0; }
-.em-grid .em.sel { border-color: var(--rot); background: var(--rot-hell); }
+/* Gewählt: Rand in Anthrazit (F16, Folgerunde zu Phase 6 – vorher roter Rand auf Hellrot); ohne „✓“, dafür ist im
+   Zeichenknopf kein Platz. Rot bleibt das Überfahren. */
+.em-grid .em.sel { border-color: var(--anthrazit); box-shadow: inset 0 0 0 1px var(--anthrazit); }
+.em-grid .em.sel:focus-visible { box-shadow: inset 0 0 0 1px var(--anthrazit), 0 0 0 5px var(--fokus-hof); }   /* Hof bleibt */
 @media (hover: hover) and (pointer: fine) { .em-grid .em:hover { border-color: var(--rot); background: var(--rot-hell); } }
 
 /* Editor: nur WYSIWYG – die eingebaute Werkzeugleiste ist abgeschaltet. */
@@ -1645,7 +1655,10 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
   font: inherit; color: var(--anthrazit); white-space: nowrap;
 }
 @media (hover: hover) and (pointer: fine) { .ed-bubble button:hover, .ed-ctx button:hover { background: var(--grau-hell); color: var(--rot-auf-flaeche); } }
-.ed-bubble button.on, .ed-ctx button.on { background: var(--rot-hell); color: var(--rot-auf-flaeche); }
+/* An (Format liegt an, gewählte Spaltenzahl, Ausrichtung, Bildbreite): Rand in Anthrazit nach innen wie die Umschalter
+   der App (F16, Folgerunde zu Phase 6 – vorher hellrot getönt); ohne „✓“, die Zeichenknöpfe sind 28 px schmal. Mit
+   Tastaturfokus liegt der Ring innerhalb des Rands, der gelbe Hof außen – so bleibt „an“ dabei zu sehen. */
+.ed-bubble button.on, .ed-ctx button.on { color: var(--schwarz); box-shadow: inset 0 0 0 2px var(--anthrazit); }
 .ed-ctx button.danger { color: var(--rot); }
 .ed-bubble svg, .ed-ctx svg, .ed-grip svg {
   width: 16px; height: 16px; display: block; flex: none; pointer-events: none;
@@ -1661,6 +1674,8 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
 .ed-ctx .lbl svg { width: 16px; height: 16px; opacity: .7; }
 .ed-bubble .sep, .ed-ctx .sep { flex: none; width: 1px; height: 18px; background: var(--linie); margin: 0 4px; }
 .ed-bubble button:focus-visible, .ed-ctx button:focus-visible { outline-offset: -2px; }
+.ed-bubble button.on:focus-visible, .ed-ctx button.on:focus-visible { outline-offset: -5px;
+  box-shadow: inset 0 0 0 2px var(--anthrazit), 0 0 0 5px var(--fokus-hof); }
 /* Fingerbedienung: ohne Hover gibt es kein title, der Knopf muss groß genug sein. */
 @media (pointer: coarse) {
   .ed-bubble, .ed-ctx { --ed-knopf: 36px; --ed-hoehe: 36px; }
@@ -2525,7 +2540,9 @@ dialog.us-dlg { width: min(640px, 96vw); }
   .rundknopf { position: relative; }
   .rundknopf::before { content: ""; position: absolute; inset: -2px; }
 }
-.rundknopf.on { border-color: var(--rot); background: var(--rot-hell); color: var(--rot-auf-flaeche); }
+/* Geöffnet („Angaben zur Seite“): Rand in Anthrazit (F16, Folgerunde zu Phase 6 – vorher rot auf Hellrot). */
+.rundknopf.on { border-color: var(--anthrazit); box-shadow: inset 0 0 0 1px var(--anthrazit); color: var(--anthrazit); }
+.rundknopf.on:focus-visible { box-shadow: inset 0 0 0 1px var(--anthrazit), 0 0 0 5px var(--fokus-hof); }
 .rundknopf.still { cursor: default; font-style: normal; }
 /* Gezeichnetes Symbol im Rundknopf („Angaben zur Seite“) – dieselben Strichregeln wie im Seitenkopf. */
 .rundknopf svg {
@@ -2670,7 +2687,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
 .ed-farben .farbe { width: 30px; height: 30px; border: 1px solid var(--linie); border-radius: var(--radius); cursor: pointer; padding: 0;
   font: inherit; font-size: var(--fs-klein); color: var(--grau); }
 @media (hover: hover) and (pointer: fine) { .ed-farben .farbe:hover { border-color: var(--rot); } }
-.ed-farben .farbe.on { border: 2px solid var(--rot); }
+.ed-farben .farbe.on { border: 2px solid var(--anthrazit); }   /* gewählt: Anthrazit (F16, Folgerunde; vorher Rot) */
 .ed-farben .farbe.leer { background: var(--weiss); }
 /* Einzeilige Hinweiskiste in einer Tabellenzelle: In der Leseansicht steht dort ein Kästchen,
    im Editor bliebe sonst der rohe Text ":::warning … :::" stehen. Die Marken werden

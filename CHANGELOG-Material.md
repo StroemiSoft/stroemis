@@ -15562,3 +15562,38 @@ angepasst `test_material_uiux_u2.py`, `test_module_uiux_u3.py`, `test_plan_p4_wi
 `test_plan_p5b_riegen.py`, `test_plan_p5c_navi.py`, `test_plan_p5c_riegen.py`, `test_plan_p5d_navi.py`,
 `test_plan_p5d_wiki.py`, `test_plan_p6_editor.py`, `test_plan_p6_lesen.py`, `test_wiki_kopf_schreiber.py`,
 `test_wiki_suchzeile.py`.
+
+## Folgerunde zu Phase 6 (07.12.2026): Pflichtfelder, Knopfzeile, Auswahlstil, „Konto“
+
+Sechs Kleinigkeiten aus den Rückfragen der Phase-6-Berichte, vom Nutzer am 07.12.2026 freigegeben („okay“). Nur
+Oberfläche und Meldungstexte; kein Schema, keine neue Schnittstelle.
+
+- **„(Pflicht)“ einheitlich:** „Mangel melden“ schreibt „Was ist dir aufgefallen? (Pflicht)“ statt eines roten
+  Sternchens – wie „Grund (Pflicht)“ und „Begründung (Pflicht)“. Die Riegenkarten kennzeichnen „Titel (Pflicht)“ im
+  Katalog, „Bezeichnung (Pflicht)“ an der Prüfungsleistung und „Nachname (Pflicht)“. Ein weiteres Sternchen als
+  Pflichtzeichen gibt es in der App nicht mehr.
+- **Knopfzeile der Dialoge klebt überall (F15):** „Abbrechen“ und die Hauptaktion stehen in jedem Dialog, dessen Inhalt
+  rollt, am unteren Rand – jetzt auch mit der Maus (vorher nur am Finger, bei wenig Höhe, in den Riegenkarten und im
+  Reiter „Recherche“). Die drei Sonderregeln dafür sind entfallen.
+- **Bild zur Kartenmarke im Album:** Das Bild, dessen Marke auf der Karte gewählt wurde, trägt einen Rahmen innen im
+  Bild – 4 px Anthrazit mit gelbem Band (vorher 4 px Gelb außen, 1,2 : 1 auf Weiß). Der Tastaturfokus liegt außen und
+  bleibt davon unterscheidbar.
+- **Schreibfläche des Editors für Vorlesehilfen:** Der Text im Editor der Strömipedia ist ein mehrzeiliges Textfeld
+  „Seitentext“ (beim Bearbeiten und bei einer neuen Seite), die Beschreibung der Prüfungsleistung in den Riegenkarten
+  heißt „Beschreibung – Ablauf“. Vorher hatte die Fläche weder Rolle noch Namen.
+- **Auswahlstil an zwei weiteren Stellen (F16):** Die gewählte Rollenkarte der Freigaben zeigt Rand in Anthrazit, „✓“
+  vor dem Namen der Rolle und fette Schrift (vorher roter Rand). In den Werkzeugleisten des Editors (Format liegt an,
+  Spaltenzahl, Ausrichtung, Bildbreite), im Emoji-Raster, bei den Farbfeldern und am geöffneten Knopf „Angaben zur
+  Seite“ steht „an“ als Rand in Anthrazit ohne „✓“ (vorher rot getönt bzw. roter Rand). Formatknöpfe, Emoji und
+  Farbfelder sagen Vorlesehilfen jetzt, was gewählt ist (`aria-pressed`), „Angaben zur Seite“, ob sie offen sind
+  (`aria-expanded`).
+- **„Konto“ statt „Nutzer“ (F12) zu Ende:** Die Meldungen der Leitstelle („Konto nicht gefunden“, „Zu diesem Konto gibt
+  es keine offene Anfrage …“), „Konto suchen …“ in den Dialogen „Ersteller ändern“ und „Teilen“ der Strömipedia samt
+  ihren Leerzuständen, „Nur für freigegebene Konten lesbar“ und die Meldungen der Strömipedia zu Lese- und
+  Bearbeitungsrechten.
+
+### Tests
+
+Neu `tests/test_plan_p6_folge.py`. An die entfallenen bzw. geänderten Regeln angepasst
+`test_material_recherche_reiter.py`, `test_module_letzte_offene.py`, `test_module_uiux_u1b.py`,
+`test_module_uiux_verhalten.py`, `test_plan_p6_riegen.py`, `test_plan_p6_stil.py`, `test_plan_p6_tabellen.py`.

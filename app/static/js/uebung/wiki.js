@@ -299,7 +299,7 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
       const p = seite(z, +m[1]);
       const d = b || {};
       if (!p) return ohneSeite;
-      if (!darfBearbeiten(z, p)) return { status: 403, error: "Diese Seite dürfen ihr Ersteller, freigegebene Nutzer und die Wiki-Verwaltung bearbeiten." };
+      if (!darfBearbeiten(z, p)) return { status: 403, error: "Diese Seite dürfen ihr Ersteller, freigegebene Konten und die Wiki-Verwaltung bearbeiten." };
       if (Number.isInteger(d.base_version) && ("content" in d || "title" in d) && d.base_version !== p.version) return { status: 409, error: CONFLICT };
       if ("parent_id" in d || "position" in d) return NICHT;          // verschieben gehört nicht zur Übung
       const vorher = { title: p.title, content: p.content };
