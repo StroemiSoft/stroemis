@@ -1016,3 +1016,9 @@ Siehe CHANGELOG-Material.md, „Nachtrag zu Phase 6 (07.12.2026)“.
   und „Kursiv“ der Textleiste sagen, ob sie anliegen, und zeigen „an“ als Rand in Anthrazit.
 - Test: `tests/test_plan_p6_folge.py`.
 Siehe CHANGELOG-Material.md, „Folgerunde zu Phase 6 (07.12.2026)“.
+
+## Zweite Folgerunde zu Phase 6 (08.12.2026)
+
+- „Link einfügen“ (Beschreibung der Prüfungsleistung) kennzeichnet „Adresse (Pflicht)“.
+- Test: `tests/test_plan_p6_folge2.py`.
+Siehe CHANGELOG-Material.md, „Zweite Folgerunde zu Phase 6 (08.12.2026)“.
