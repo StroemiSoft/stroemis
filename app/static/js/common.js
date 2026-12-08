@@ -783,7 +783,10 @@ window.S = (function () {
   // Die Grenzen des Bilds: das Fenster unter der Kopfleiste – auf einem Doppelbildschirm die Hälfte, in der der Knopf steht.
   // Steht das Menü in einem Rahmen, der seinen Inhalt abschneidet (overflow – die Nutzertabelle der Leitstelle rollt
   // zwischen 760 und 1 100 px Inhalt seitwärts, Gerätetest Teil X), gelten auch dessen Ränder: Die Liste öffnet dann
-  // nach oben oder rollt in sich, statt am Rahmen abgeschnitten zu werden.
+  // nach oben oder rollt in sich, statt am Rahmen abgeschnitten zu werden. Steht unten die Leiste der Einführung (Angebot
+  // oder Sprechblase, html.fuehrung-leiste), endet das Bild über ihr: Ein langes Menü lief sonst darunter, die unteren
+  // Einträge waren nicht zu tippen – jetzt rollt es in sich, und der Satz der Leiste bleibt lesbar (zweite Folgerunde zu
+  // Phase 6).
   function menueRahmen(knopf, el) {
     let links = 0;
     let rechts = document.documentElement.clientWidth;
@@ -795,6 +798,10 @@ window.S = (function () {
     const kopf = document.querySelector("header.bauchbinde");
     let oben = Math.max(0, kopf ? kopf.getBoundingClientRect().bottom : 0);
     let unten = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    const wurzel = document.documentElement;
+    if (wurzel.classList.contains("fuehrung-leiste")) {
+      unten -= parseFloat(getComputedStyle(wurzel).getPropertyValue("--fuehrung-hoehe")) || 0;
+    }
     for (let e = el && el.parentElement; e && e !== document.body; e = e.parentElement) {
       const cs = getComputedStyle(e);
       if (cs.overflowX === "visible" && cs.overflowY === "visible") continue;

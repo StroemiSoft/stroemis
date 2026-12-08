@@ -12,6 +12,10 @@ pytest tests/test_plan_p6_folge2.py
 4. Tablet quer (1180 × 820, Finger): (a) Seitenbaum der Strömipedia mit 44 px hohen Zeilen, Klappzeichen und „⋯“ (mit der
    Maus unverändert niedrig); (b) Leitstelle ohne waagerechten Bildlauf – beim eigenen Konto „Mehr“ statt „Reset-Mail“,
    „Bearbeiten“ und „Mehr“ stehen in ihrer Spalte.
+5. Menüs über der Leiste der Einführung: Steht unten das Angebot oder die Sprechblase einer Übung als Leiste, endet ein
+   langes Menü („⋯“ der Suchzeile, 14 Einträge für die Verwaltung) über ihr und rollt in sich; jeder Eintrag ist zu
+   tippen, die Leiste bleibt sichtbar und liegt nicht unter dem Menü – bei 360 × 780 und 390 × 844, mit Angebot und mit
+   laufender Übung; dazu der ganze Teil „Verwaltung“ der Übung bei 360 × 780.
 
 Alles Platzhalter. Ohne Chromium wird der Browserteil übersprungen (rc 0)."""
 import json
@@ -232,6 +236,68 @@ def leitstelle(u):
             s.schliessen()
 
 
+# --- 5. Menüs über der Leiste der Einführung ------------------------------------------------------------------------
+
+def test_menue_statisch():
+    co = lies("app/static/js/common.js")
+    rahmen = co[co.index("  function menueRahmen(knopf, el) {"):co.index("  function menueAusrichten(m) {")]
+    assert 'if (wurzel.classList.contains("fuehrung-leiste")) {' in rahmen
+    assert 'unten -= parseFloat(getComputedStyle(wurzel).getPropertyValue("--fuehrung-hoehe")) || 0;' in rahmen
+    # Beide Arten von Menüs fragen menueRahmen (schwebend und details.menue).
+    assert co.count("menueRahmen(") == 3
+
+
+MENUE_LEISTE = """JSON.stringify((() => { const m = document.querySelector('.menue-schwebend'), l = document.querySelector('.einfuehrung-angebot.als-leiste, .fuehrung-blase.als-leiste');
+  const mr = m.getBoundingClientRect(), lr = l.getBoundingClientRect(), e = [...m.querySelectorAll(':scope > button, :scope > a')];
+  const tippbar = (x) => { x.scrollIntoView({ block: 'nearest' }); const r = x.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!(t && x.contains(t)); };
+  const alle = e.map(tippbar).every(Boolean);
+  const z = (x) => parseInt(getComputedStyle(x).zIndex, 10) || 0;
+  return { eintraege: e.length, unten: Math.round(mr.bottom), leiste: Math.round(lr.top), alle, seite: Math.round(scrollY),
+    leisteSichtbar: getComputedStyle(l).visibility === 'visible' && lr.height > 20, unterMenue: l.classList.contains('unter-menue'),
+    leisteOben: z(l) > z(m), text: (l.querySelector('.fuehrung-text, p') || l).textContent.trim().slice(0, 40) }; })())"""
+
+
+def menue_ueber_leiste(s, mindestens):
+    assert da(s, "document.querySelector('#wiki-mehr') && document.querySelector('#wiki-mehr').getClientRects().length", 15)
+    s.js("document.querySelector('#wiki-mehr').click(); true")
+    assert da(s, "document.querySelector('.menue-schwebend > button')", 5)
+    s.warte("document.querySelector('.menue-schwebend').getAnimations().every((a) => a.playState !== 'running')", 2)
+    m = json.loads(s.js(MENUE_LEISTE))
+    assert m["eintraege"] >= mindestens and m["unten"] <= m["leiste"], m
+    assert m["alle"] and m["seite"] == 0, m              # jeder Eintrag zu tippen – das Menü rollt, nicht die Seite
+    assert m["leisteSichtbar"] and not m["unterMenue"] and m["text"], m
+    s.js("document.querySelector('#wiki-mehr').click(); true")
+    s.warte("!document.querySelector('.menue-schwebend')", 3)
+
+
+def menues(u, seite):
+    for breite, hoehe in ((360, 780), (390, 844)):
+        # Mit dem Angebot: ein neues Konto der Verwaltung (14 Einträge im „⋯“).
+        u.merker_leeren("wikiverwaltung")
+        s = u.seite("wikiverwaltung", breite, hoehe, True)
+        try:
+            s.oeffnen(f"/stroemipedia/{seite['slug']}", warten=0.5)
+            assert da(s, "document.querySelector('.einfuehrung-angebot.als-leiste') && document.documentElement.classList.contains('fuehrung-leiste')", 15)
+            menue_ueber_leiste(s, 12)
+            s.sammeln()
+            assert not s.fehler, s.fehler
+        finally:
+            s.schliessen()
+        # Mit laufender Übung (Teil „Verwaltung“): die Sprechblase steht als Leiste unten.
+        s = u.seite("wikiverwaltung", breite, hoehe, True)
+        try:
+            s.oeffnen(u.adresse("wiki", "verwaltung"))
+            if s.warte("document.querySelector('#dev-hinweis')?.open", 1):
+                s.klick("#dev-hinweis-ok")
+            assert da(s, "S.einfuehrung.zustand().bereit && document.querySelector('.fuehrung-blase.als-leiste')", 20)
+            menue_ueber_leiste(s, 8)
+        finally:
+            s.schliessen()
+    befunde = u.durchlauf("wiki", "verwaltung", 360, 780, touch=True)
+    assert not befunde, befunde
+
+
 def da(s, ausdruck, sek=10):
     return s.warte(f"!!({ausdruck})", sek)
 
@@ -282,6 +348,8 @@ def test_browser():
         print("Seitenbaum am Tablet quer bestanden.")
         leitstelle(u)
         print("Leitstelle am Tablet quer bestanden.")
+        menues(u, seiten[1])
+        print("Menüs über der Leiste der Einführung bestanden.")
 
 
 if __name__ == "__main__":
@@ -290,5 +358,6 @@ if __name__ == "__main__":
     test_angemeldete_neutral()
     test_kopf_statisch()
     test_tablet_statisch()
+    test_menue_statisch()
     test_browser()
     print("Alle Prüfungen bestanden.")

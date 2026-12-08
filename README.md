@@ -1636,7 +1636,9 @@ im Editor (`contenteditable`) bekommen kein `aria-describedby` (ProseMirror zeic
 Live-Region an. Seitenwechsel auf Dateien (`/api/`, `/media/`, Endung – wie bei Links, etwa der Export der Strömipedia)
 hält die Schicht über die Navigation API an: Übungsdatei oder „In der Übung gibt es diese Datei nicht.“. Ein vom Nutzer
 geöffnetes Menü bleibt frei (die Blase weicht aus oder liegt unter einem schwebenden Menü, der Rahmen dunkelt es nicht
-ab). Klebende Leisten unten (`position: sticky/fixed; bottom: 0`) und fensterhohe Flächen enden über der Leiste der
+ab). Steht die Blase oder das Angebot als Leiste unten, endet jedes Menü über ihr und rollt in sich (`menueRahmen` in
+`common.js` zieht `--fuehrung-hoehe` ab) – die Leiste bleibt lesbar, jeder Eintrag zu tippen (zweite Folgerunde zu
+Phase 6; vorher lief etwa „⋯“ der Suchzeile mit 14 Einträgen bei 360 × 780 unter die Leiste). Klebende Leisten unten (`position: sticky/fixed; bottom: 0`) und fensterhohe Flächen enden über der Leiste der
 Führung: unter `html.fuehrung-leiste` mit `bottom: var(--fuehrung-hoehe, 0px)` bzw. abgezogener Höhe (Regel in `app.css`,
 Abschnitt „Einführung“; `scroll-padding-bottom` ebenso).
 
