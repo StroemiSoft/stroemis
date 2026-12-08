@@ -15635,3 +15635,50 @@ freigegeben („Nächste Runde“). Nur Oberfläche; kein Schema, keine neue Sch
 Neu `tests/test_plan_p6_folge2.py`. An die geänderten Regeln und Texte angepasst `test_module_info_i.py`,
 `test_wiki_baum_kompakt.py`, `test_wiki_seitenbaum.py`, `test_plan_p3_ziele.py` (44 px ab 1024 px am Finger),
 `test_module_nach_merge.py`, `test_material_vor_merge_3.py`, `test_material_dg_archiv.py`.
+
+## Sicherheitszustände: Maßnahmenplan vom 08.12.2026, Phase 1
+
+Critique (29/40) und Audit (16/20) vom 08.12.2026 gegen die Produktion (Stand 2987fe7): Rot war zugleich Marke, `h1`,
+Links, Hauptaktion und „nicht bestanden“ (F55); der Banner „NEU – … Bis dahin nicht einsetzen.“ stand in Info-Blau (F8);
+der Lebensdauerbalken füllte sich grün, „verbraucht“ wirkte wie „gut“ (F7); in den Riegenkarten trug nur die Namensfarbe
+das Lehrgangsergebnis (F11), und „bestanden“-Zellen der Matrix konkurrierten grün mit „mangelhaft“ (F12). Entscheidungen
+des Nutzers vom 08.12.2026: Links und `h1` in Anthrazit, Links unterstrichen; die Namensfarbe grün/rot bleibt, davor ein
+Zeichen. Kein Schema, keine neue Schnittstelle, kein dunkles Schema (folgt als Phase 1b auf denselben Tokens).
+
+- **Status-Tokens** in `app.css` (`:root`), nur aus vorhandenen Farben: `--status-gesperrt` (Rot), `--status-warnung`
+  (Gelb, dunkle Schrift), `--status-ok` (Grün, nur „bestanden / in Ordnung“), `--status-info` (Blau, nur reine
+  Information), je mit `-auf` (Schrift darauf), `-fl` (helle Fläche) und `-text` (Schrift in der Zustandsfarbe), Gelb mit
+  `-ka` (Kante, das dunklere Gelb). Text darauf und darin 4,7–7,2 : 1. Die Statusmarken aller Module (`.badge.gruen/.rot/
+  .blau`, `.status-*`), Statusklassen, Banner, Kacheln, Zahlen und Karten der Materialablage, Prüfergebnisse, Mängel- und
+  Rückrufkästen, Freigabezustände sowie Matrix, Kriterien, Versuche und Ergebnis der Riegenkarten färben nur noch über
+  sie; `--mat-gesperrt` und `--mat-lebensdauer` sind entfallen.
+- **Rot entlastet:** Links Anthrazit und unterstrichen (auch `.mat-produktname`, Inventarnummern in den Suchvorschlägen,
+  Titel der Lehrgangsliste), beim Überfahren Schwarz mit kräftigerem Unterstrich statt Rot; `h1` (auch Seitentitel und
+  Editor der Strömipedia, Hinweisseite ohne Netz) Anthrazit. Der Textknopf `.lnk` ist Anthrazit und immer unterstrichen
+  (vorher rot, erst beim Überfahren unterstrichen; `a.lnk` ohne Unterstrich entfällt). Navigation bleibt ohne
+  Unterstrich – der Ordnerbaum der Materialablage jetzt auch (Unterordner-Liste im Inhalt bleibt unterstrichen). Aktive
+  Reiter, Inhaltsverzeichnis, Menüeinträge und Sortierköpfe: Schrift Schwarz statt Rot, der Markierungsstrich bleibt rot.
+  Zusammenfassungen und Zwischentitel ohne Gefahr („Verlauf der Berechnung anzeigen“, „Wirksam für“, Seriennummern eines
+  Rückrufs, „alle Werte“) Anthrazit. „Hier gesetzt“ in den Einstellungen ist reine Information: Blau statt Rot. Die
+  dunkelroten Sonderregeln für Links auf hellen Flächen (Hinweise, Mangel- und Rückrufkästen, Seitenleiste, ausgewählte
+  Zeilen, Vorschläge, Editor) sind entfallen – Anthrazit erreicht dort überall ≥ 6 : 1; Hervorhebung und Code im Link
+  übernehmen seine Farbe, „#“ im Hinweiskasten ist Anthrazit. Rot bleiben: Logo, Kopfleiste, die eine Hauptaktion,
+  `btn danger`, Fehler und ungültige Felder, Gefahrzustände.
+- **F8:** Der Banner „NEU – … Bis dahin nicht einsetzen.“ steht in `--status-gesperrt` wie gesperrt und Lebensdauer
+  erreicht; jeder „nicht verwenden“-Banner (gesperrt, Lebensdauer erreicht, NEU, Mangel, Rückruf, PSA überfällig) trägt
+  vorn ein gezeichnetes Verbotszeichen (Kreis mit Schrägstrich, nur Schmuck). Im Lebenslauf-PDF ist der Kasten „NEU“ rot
+  umrandet. Marke, Kachel, Zahl und Statuszeile „neu“ sind gelb (`--status-warnung`; Marke und Zahl hell mit Kante, damit
+  sie sich von „bald fällig“ unterscheiden).
+- **F7:** Der Lebensdauerbalken füllt sich im Normalfall Anthrazit statt grün; gelb (Ablegedatum vor der nächsten
+  Fälligkeit, mit Kante in Anthrazit) und rot (Lebensdauer erreicht) wie bisher – die Schwellen bleiben (Nutzer 30.11.2026).
+- **Statusklassen:** gesperrt, überfällig, Lebensdauer erreicht, Mangel → `--status-gesperrt` (die Marke „gesperrt“ ist
+  rot statt schwarz, die Zahl „gesperrt“ hell mit roter Kante); bald fällig, neu → `--status-warnung`; einsatzbereit →
+  `--status-ok`; ausgesondert grau.
+
+### Tests
+
+Neu `tests/test_plan0812_p1.py` (statisch). An die geänderten Regeln angepasst: `test_audit0712_wiki.py`,
+`test_geraetetest_quer.py`, `test_material_l5.py`, `test_material_nach_merge.py`, `test_material_uiux_u2.py`,
+`test_material_vor_merge.py`, `test_material_vor_merge_3.py`, `test_module_uiux_u1b.py`, `test_plan_p4_material.py`,
+`test_plan_p5b_wiki.py`, `test_plan_p5c_riegen.py`, `test_plan_p5d_seiten.py`, `test_plan_p6_lesen.py`,
+`test_plan_p6_navi.py`, `test_plan_p6_stil.py`, `test_pruefungen_ergebnis_name.py` (Zeichen am Namen).
