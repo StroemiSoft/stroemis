@@ -9,8 +9,8 @@ pytest tests/test_plan_p6_folge2.py
 3. Seitenkopf des Editors: Lange Speicherstände brechen ab 641 px um, statt die Knöpfe über die Kopfzeile zu schieben –
    im Browser alle langen Stände bei 1024/1280/1440/1920 px mit der Maus und 1024/1180 px am Finger: kein Knopf rechts
    über der Kopfzeile, Stand ganz zu sehen (nicht abgeschnitten), Knopfreihe in einer Zeile.
-4. Tablet quer (1180 × 820, Finger): (a) Seitenbaum der Strömipedia mit 44 px hohen Zeilen, Klappzeichen und „⋯“ (mit der
-   Maus unverändert niedrig); (b) Leitstelle ohne waagerechten Bildlauf – beim eigenen Konto „Mehr“ statt „Reset-Mail“,
+4. Tablet quer (1180 × 820, Finger): (a) Seitenbaum der Strömipedia ab 1024 px mit 44 px hohen Zeilen, Klappzeichen und
+   „⋯“; in der Schublade am Telefon (360 × 780) weiter 36 px, mit der Maus unverändert niedrig; (b) Leitstelle ohne waagerechten Bildlauf – beim eigenen Konto „Mehr“ statt „Reset-Mail“,
    „Bearbeiten“ und „Mehr“ stehen in ihrer Spalte.
 5. Menüs über der Leiste der Einführung: Steht unten das Angebot oder die Sprechblase einer Übung als Leiste, endet ein
    langes Menü („⋯“ der Suchzeile, 14 Einträge für die Verwaltung) über ihr und rollt in sich; jeder Eintrag ist zu
@@ -155,12 +155,14 @@ def kopf(u, seiten):
 
 def test_tablet_statisch():
     css = lies("app/static/css/app.css")
-    for regel in (".tree .tg { width: 44px; height: 44px;", ".tree .row-add, .tree .row-menu { width: 44px; height: 44px;",
-                  ".tree .row { min-height: 44px; }", ".tree > ul a { min-height: 44px;"):
-        assert css.count(regel) == 1, regel
-        # im Block für den Finger (die Maus behält ihre niedrigen Zeilen)
-        assert css.rindex("@media (pointer: coarse) {", 0, css.index(regel)) > css.rindex("\n}\n", 0, css.index(regel)), regel
-    assert not re.search(r"\.tree[^{}]*\{[^}]*\b36px", css)
+    # Ab 1024 px am Finger 44 px (ein Block im Finger-Block, nur die Höhen); die Schublade behält 36 px.
+    block = css[css.index("  @media (min-width: 1024px) {\n    .tree .row, .tree > ul a { min-height: 44px; }"):]
+    block = block[:block.index("\n  }\n")]
+    assert ".tree .tg, .tree .row-add, .tree .row-menu { height: 44px; }" in block
+    assert css.rindex("@media (pointer: coarse) {", 0, css.index(block)) > css.rindex("\n}\n", 0, css.index(block))
+    for regel in (".tree .tg { width: 44px; height: 36px;", ".tree .row-add, .tree .row-menu { width: 44px; height: 36px;",
+                  ".tree .row { min-height: 36px; }", ".tree > ul a { min-height: 36px;"):
+        assert css.count(regel) == 1 and css.index(regel) < css.index(block), regel
     admin = lies("app/static/js/admin.js")
     assert 'S.menue({ art: "zeilenmenue", alsMenue: true, eintraege: [{ text: "Reset-Mail senden", attrs: \'data-act="reset"\' },' in admin
     assert "kurz" not in lies("app/static/js/common.js")[lies("app/static/js/common.js").index("function menue(opt) {"):][:1500]
@@ -177,6 +179,19 @@ BAUM = """JSON.stringify([...document.querySelectorAll('#wiki-side .tree .row')]
 
 
 def baum(u, seite):
+    # Telefon: in der Schublade bleibt der Baum kompakt (36 px, Wunsch vom 02.11.2026).
+    s = u.seite("redakteur", 360, 780, True)
+    try:
+        s.oeffnen(f"/stroemipedia/{seite['slug']}", warten=0.5)
+        angebot_weg(s)
+        assert da(s, "document.querySelector('.wiki-menu-btn') && document.querySelector('.wiki-menu-btn').getClientRects().length", 15)
+        s.js("document.querySelector('.wiki-menu-btn').click(); true")
+        assert da(s, "document.querySelector('#wiki-side.open') && document.querySelectorAll('#wiki-side .tree .row').length >= 2", 10)
+        s.warte("getComputedStyle(document.querySelector('#wiki-side')).transform === 'none' || document.querySelector('#wiki-side').getBoundingClientRect().left >= 0", 3)
+        zeilen = json.loads(s.js(BAUM))
+        assert zeilen and all(36 <= z["zeile"] < 44 and (z["klapp"] is None or z["klapp"] == 36) for z in zeilen), zeilen
+    finally:
+        s.schliessen()
     s = u.seite("redakteur", 1180, 820, True)
     try:
         s.oeffnen(f"/stroemipedia/{seite['slug']}", warten=0.5)

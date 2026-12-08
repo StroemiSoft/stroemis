@@ -101,8 +101,8 @@ def test_statisch():
     assert ".mat-ue-klapp { width: 24px; height: 24px; margin: -1px 1px -1px -1px; }" in maus_bloecke(mat_css)
     assert "  .mat-ue-klapp { width: 32px; height: 32px; margin: 0 2px 0 0; }" in mat_css
     assert ".vk .vk-stempel:not(:empty) { display: inline-flex; align-items: flex-start; justify-content: center; min-width: 24px; min-height: 24px;\n    padding-top: 2px; margin: -2px 0 -4.5px; }" in maus_bloecke(rk_css)
-    for regel in (".tree .tg { width: 44px; height: 44px; margin: 0 -10px; position: relative; z-index: 1; }",
-                  ".tree .row-add, .tree .row-menu { width: 44px; height: 44px; margin-left: 0; }",
+    for regel in (".tree .tg { width: 44px; height: 36px; margin: 0 -10px; position: relative; z-index: 1; }",
+                  ".tree .row-add, .tree .row-menu { width: 44px; height: 36px; margin-left: 0; }",
                   ".info-knopf { width: 44px; height: 44px; margin: -11px -8px -11px -6px; }",
                   ".th-sort { right: 0; width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }",
                   ".rundknopf { width: 44px; height: 44px; }"):
@@ -298,9 +298,9 @@ def maus(u, liste):
     assert gesehen == set(ZIELE), set(ZIELE) - gesehen
 
 
-# Am Finger: (Selektor, Mindestbreite, Mindesthöhe) – überall 44 × 44 px (der Seitenbaum der Strömipedia hatte vom
-# 02.11. bis 08.12.2026 36 px hohe Zeilen).
-FINGER = {".tree .tg": (44, 44), ".tree .row-add": (44, 44), ".tree .row-menu": (44, 44), ".th-sort": (44, 44),
+# Am Finger: (Selektor, Mindestbreite, Mindesthöhe) – der Seitenbaum der Strömipedia hat 36 px hohe Zeilen (Ausnahme der
+# Designsprache), sonst 44 × 44 px.
+FINGER = {".tree .tg": (44, 36), ".tree .row-add": (44, 36), ".tree .row-menu": (44, 36), ".th-sort": (44, 44),
           ".info-knopf": (44, 44), ".rundknopf": (44, 44), ".mat-sort": (44, 44), ".mat-ue-klapp": (44, 44), "button.vk-stempel": (44, 44),
           ".vk-verlauf": (44, 44)}
 
@@ -316,6 +316,9 @@ def finger(u, liste, breite, hoehe):
             for sel, ziele in m.items():
                 bmin, hmin = FINGER[sel]
                 if sel == ".tree .tg" and "/materialablage" in pfad:
+                    hmin = 44
+                # Ab 1024 px steht der Seitenbaum fest in der Leiste: 44 px (zweite Folgerunde zu Phase 6).
+                if sel.startswith(".tree") and breite >= 1024:
                     hmin = 44
                 for z in ziele:
                     assert z["w"] >= bmin and z["h"] >= hmin, (titel, breite, sel, z)
