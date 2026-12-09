@@ -59,6 +59,10 @@ def test_journalfelder_in_beiden_sprachen():
     # Prüfanleitung aus der Strömipedia (entfernt am 04.11.2026): alte Journal-Einträge „wiki“ bleiben lesbar
     # (test_material_wiki.py::test_routen_und_formular).
     assert f'wiki: "{beschriftung.AKTION["wiki"]}",' in js
+    # Aufräumen (Schritt 37): Die Spalten mat_katalog und set_teile sind weg, ihre alten Journal-Einträge bleiben lesbar
+    # (test_material_aufraeumen.py::test_statisch; die Werte prüft test_mat_pflege.py::test_schritt_37_reste).
+    for feld in ("mat_katalog", "set_teile"):
+        assert f'{feld}: "{beschriftung.FELD[feld]}"' in js, feld
     print("Journalfelder in beiden Sprachen bestanden.")
 
 
@@ -181,6 +185,20 @@ def test_kein_rest_der_pruefanleitung():
                  "app/material/routes.py"):
         assert "wikiverweis import" not in lies(pfad) and "import wikiverweis" not in lies(pfad), pfad
     print("Kein Rest der Prüfanleitung bestanden.")
+
+
+def test_kein_rest_von_schritt_37():
+    """Aufräumen (Schritt 37, Wunsch vom 04.11.2026): Die Klassen komm-kopf/erg-kopf im Prüfungen-Modul, „Teile laut
+    Meldung“ der Produktmeldungen in material.js und wiki_page_id in der Übung sind weg. Dass die Schnittstelle die
+    Felder und Wege nicht mehr kennt (Produkt, Meldung, …/abschliessen, /api/wiki/watches), prüft
+    test_mat_pflege.py::test_schritt_37_schnittstelle."""
+    # Herkunft: test_material_aufraeumen.py::test_statisch.
+    for pfad in ("app/static/css/pruefungen.css", "app/static/js/pruefungen.js"):
+        assert "komm-kopf" not in lies(pfad) and "erg-kopf" not in lies(pfad), pfad
+    js = lies("app/material/static/material.js")
+    assert "Teile laut Meldung" not in js and "m.set_teile" not in js
+    assert "wiki_page_id" not in lies("app/static/js/uebung/material.js")
+    print("Kein Rest von Schritt 37 bestanden.")
 
 
 if __name__ == "__main__":

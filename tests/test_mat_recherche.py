@@ -1233,8 +1233,9 @@ def test_rechte_und_wechselwirkungen():
                                    "('wiki_entwurf', 'fertig', ?, ?)", (db.now(), db.now()))
                 os.makedirs(ki.ordner(z["id"]), exist_ok=True)
             # dev-bestand-leeren: Läufe und Journal der Recherche bleiben (entity „recherche“ ist eingeordnet).
-            from test_material_bestand_leeren import aufrufen as leeren_aufrufen
-            from test_material_dev_zuruecksetzen import DEV, aufrufen, umwelt
+            from mat_welt import DEV, leeren_aufrufen
+            from mat_welt import dev_umwelt as umwelt
+            from mat_welt import zuruecksetzen_aufrufen as aufrufen
             with umwelt(app, **DEV):
                 ausgabe, rc = leeren_aufrufen(app, "--ja-bestand-loeschen")
                 assert rc == 0, ausgabe

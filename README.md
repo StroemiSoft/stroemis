@@ -2155,9 +2155,13 @@ python tests/test_dunkelmodus_entfernt.py   # Dunkelmodus entfernt: kein light-d
 python tests/test_plan0812_p3.py            # Phase 3 „Lebensdauer und Fälligkeit“: „Als Nächstes zu prüfen“ gesperrt › überfällig › Lebensdauer
                                             # › bald fällig › neu, „66 % verbraucht“ mit Balken (Farbe wie die Artikelansicht), Artikelkopf, Startseite
                                             # (gesperrt zuerst, Eingangsprüfungen mit Fortschritt); Browser 1280/390 px
-python tests/test_material_aufraeumen.py  # Aufräumen (Schema 37): frisch ohne die elf Spalten, 36 → 37 mit Werten in allen
-                                             # (übrige Spalten, Kennungen, FK, Volltext, Protokoll gleich; Startprotokoll; zweiter
-                                             # Lauf/Start; Schutz), SQLite < 3.35, Schnittstelle je Rolle, alte Wege 404, statisch
+python tests/test_mat_pflege.py         # Pflege auf dev: material dev-zuruecksetzen (Sperren – dev-Kennung, BASE_URL als Positivliste,
+                                        # Schalter –, --trocken, Sicherung 0700/0600, vollständig, Schema wie neu, übrige Module
+                                        # byteidentisch, Scheitern, SIGTERM/SIGHUP/SIGKILL, laufender Katalogimport) und
+                                        # dev-bestand-leeren (nur der Bestand weg, Katalog/Formulare/Konten/übrige Module/Schema
+                                        # unverändert, Medien in der Sicherung, Trigger wieder da, Neustart, Beispielbestand erneut);
+                                        # Aufräumen (Schema 37: frisch, 36 → 37 mit Werten in allen elf Spalten, SQLite < 3.35,
+                                        # Schnittstelle je Rolle, alte Wege wie unbekannte); Reste im Code: test_regeln_quelltext
 python tests/test_einfuehrung.py         # Einführung je Modul: Übungssperre (jede /api/-Regel × Methode), Merker, Angebot je Rolle,
                                         # Übungsseiten ohne echte Daten, Seiten ohne Übungszweig (jede Seitenregel), engere CSP, Abmelden,
                                         # Profil „Einführungen“, Übungsdateien gegen TEILE (statisch)
@@ -2172,13 +2176,12 @@ python tests/test_einfuehrung_karte.py  # Übungen der Ankerplätze: beide Teile
                                         # und Medienordner unverändert
 python tests/test_einfuehrung_riegen.py # Übungen der Riegenkarten: drei Teile bei 1280/360, echter Lehrgang nicht in der Übung, Druck →
                                         # Toast, Stoppuhr-Reste, pruef_*-Tabellen unverändert
-python tests/test_material_beispielbestand.py  # Beispielbestand: Katalog unverändert bis auf DEMO-Formulare (nicht im Export), Struktur, Geschichte über zwei Jahre,
-                                               # alle Zustände, Protokolle, DEMO-Kennzeichnung, Konten, Petzl- und Platzhalter-Formulare, abgebrochener Lauf,
-                                               # Sperre (BASE_URL, dev-Kennung), Typ nach Kategorienamen, Mangelpunkte, Uhr, vorhandene Konten, „Neue Version“ bleibt DEMO,
-                                               # übrige Module/Einstellungen/vorhandene Konten unverändert, Artikelzahl (Schalter, Frage am Terminal, Vorgabe)
-python tests/test_material_dev_zuruecksetzen.py  # material dev-zuruecksetzen: Sperren (dev-Kennung, BASE_URL als Positivliste, Schalter), --trocken, Sicherung (0700/0600), Abbruch bei laufendem Katalogimport
-                                                 # vollständig, Schema wie neu, übrige Module byteidentisch, Scheitern und SIGTERM/SIGHUP ändern nichts
-python tests/test_material_bestand_leeren.py  # material dev-bestand-leeren: nur der Bestand weg, Katalog/Formulare/Konten/übrige Module/Schema unverändert, Medien in der Sicherung, Trigger wieder da, Neustart, Beispielbestand erneut; Sperren, Scheitern, SIGTERM
+python tests/test_mat_pflege_beispielbestand.py  # Beispielbestand: Katalog unverändert bis auf DEMO-Formulare (nicht im Export), Struktur,
+                                                # Geschichte über zwei Jahre, alle Zustände, Protokolle, DEMO-Kennzeichnung, Konten, Petzl- und
+                                                # Platzhalter-Formulare, abgebrochener Lauf, Sperre (BASE_URL, dev-Kennung), Grenze der Demodaten
+                                                # beim Verschieben, Typ nach Kategorienamen, Mangelpunkte, Uhr, vorhandene Konten, „Neue Version“
+                                                # bleibt DEMO, übrige Module/Einstellungen/vorhandene Konten unverändert, Artikelzahl (Schalter,
+                                                # Frage am Terminal, Vorgabe)
 python scripts/material_beispielbestand.py --beispielbestand  # DEMO-Bestand und DEMO-Konten aus dem vorhandenen Katalog, nur Materialablage (nur dev/localhost,
                                                               # siehe „Beispielbestand (nur dev)“; die Passwörter stehen nur in der Ausgabe;
                                                               # ohne --artikel N fragt es am Terminal nach der Zahl, sonst Vorgabe 800)
@@ -2377,6 +2380,11 @@ tests/
                    Materialablage, Bestandsimport: Lesen der Liste, Spalten und Werte, Produktabgleich, Probelauf und
                    Übernehmen, Nacharbeit, Rechte, Datenschutz und Frist, Migration 12; im Browser
                    test_mat_bestand_browser.py (Abschnitt 8)
+  test_mat_pflege.py, test_mat_pflege_beispielbestand.py
+                   Materialablage, Pflege auf dev: dev zurücksetzen und nur den Bestand leeren (Sperren, Probelauf,
+                   Sicherung, Scheitern, Signale, laufender Katalogimport), Aufräumen (Schritt 37, Schnittstelle je
+                   Rolle); Beispielbestand (Katalog unverändert, Geschichte, DEMO-Kennzeichnung, Konten, Formulare,
+                   Artikelzahl, Grenze der Demodaten); „kein Rest von Schritt 37“: test_regeln_quelltext.py
   test_material_nach_merge.py
                    Materialablage, Liste nach dem Merge: Oberfläche (statisch) (Rückruf wieder offen und Text nach dem
                    Stand beim Versand: test_mat_rueckruf.py; Lebenslauf-Kennung, HEAD, Bremse, Prüfseite und Schritt 32:
