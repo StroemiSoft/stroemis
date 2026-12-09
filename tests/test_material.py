@@ -4,7 +4,8 @@ Lieferung 1 – Fundament: Migration, Rollen, Katalog mit Dokumenten und Formula
 Systemordnern, Artikel mit vergebenen Nummern, Suche, Journal und Katalogimport. Ordner, Artikel und Monatsangaben
 stehen seit dem 09.12.2026 in tests/test_mat_bestand.py, Prüfen, Festschreiben, Berichtigung und Unterschrift in
 tests/test_mat_pruefung.py, die Rollen in tests/test_mat_freigaben.py,
-Produktmeldungen in tests/test_mat_mangel_psa.py. Alle Namen, Hersteller und Prüfpunkte hier sind erfunden und
+Produktmeldungen in tests/test_mat_mangel_psa.py, Journal, Prüfseite und Befundtabelle des Prüfprotokolls in
+tests/test_mat_nachweis.py. Alle Namen, Hersteller und Prüfpunkte hier sind erfunden und
 nur für den Test da."""
 import io
 import json
@@ -162,50 +163,7 @@ def test_katalog():
 # --- 6. Suche: seit dem 09.12.2026 in tests/test_mat_bestand.py::test_suche (Plan „Tests nach Funktion“) ------------
 
 
-# --- 7. Journal ------------------------------------------------------------------------------------------
-
-def test_journal():
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        w = k["wart"]
-        gid, _ = gliederung(w)
-        r = w.post("/api/material/artikel", json={"product_id": ids["hms"], "folder_id": gid, "notes": "Neu"})
-        iid = r.json["artikel"]["id"]
-        assert k["katalog"].put(f"/api/material/produkte/{ids['hms']}", json={"model": "HMS Beta 2", "norm": "EN 362:2004"}).status_code == 200
-        assert w.put(f"/api/material/artikel/{iid}", json={"notes": "Geändert", "serial_no": "HB7-9"}).status_code == 200
-        p = k["fuehrung"].get(f"/api/material/produkte/{ids['hms']}").json["produkt"]
-        e = [j for j in p["journal"] if j["action"] == "geaendert"][0]
-        assert e["vorher"] == {"model": "HMS Beta", "norm": ""} and e["nachher"] == {"model": "HMS Beta 2", "norm": "EN 362:2004"}, e
-        assert e["user_name"] == "katalog"
-        a = k["fuehrung"].get(f"/api/material/artikel/{iid}").json["artikel"]
-        aktionen = [(j["entity"], j["action"]) for j in a["journal"]]
-        assert ("item", "angelegt") in aktionen and ("item", "geaendert") in aktionen and ("product", "geaendert") in aktionen, aktionen
-        e = [j for j in a["journal"] if j["entity"] == "item" and j["action"] == "geaendert"][0]
-        assert e["vorher"]["notes"] == "Neu" and e["nachher"]["notes"] == "Geändert"
-        assert e["vorher"]["serial_no"] == "STR-000001" and e["nachher"]["serial_no"] == "HB7-9"
-        assert e["nachher"]["serial_generated"] == 0 and e["user_name"] == "wart"
-        # Eine Änderung ohne Unterschied schreibt keinen Eintrag.
-        vorher = len(k["fuehrung"].get(f"/api/material/artikel/{iid}").json["artikel"]["journal"])
-        assert w.put(f"/api/material/artikel/{iid}", json={"notes": "Geändert"}).status_code == 200
-        assert len(k["fuehrung"].get(f"/api/material/artikel/{iid}").json["artikel"]["journal"]) == vorher
-        # Das Journal ist unveränderlich – auch direkt in der Datenbank.
-        conn = sqlite3.connect(os.path.join(tmp, "stroemis.db"))
-        for sql in ("UPDATE mat_audit SET action = 'x'", "DELETE FROM mat_audit"):
-            try:
-                conn.execute(sql)
-                raise AssertionError(sql + " ging durch")
-            except sqlite3.IntegrityError as exc:
-                assert "unveränderlich" in str(exc)
-        conn.rollback()
-        conn.close()
-        # Ein gelöschtes Konto nimmt seine Einträge nicht mit – der Name bleibt stehen.
-        wart_id = [u for u in k["adm"].get("/api/admin/users").json["users"] if u["email"] == "wart@example.org"][0]["id"]
-        assert k["adm"].delete(f"/api/admin/users/{wart_id}", headers=H).status_code == 200
-        a = k["fuehrung"].get(f"/api/material/artikel/{iid}").json["artikel"]
-        assert "wart" in {j["user_name"] for j in a["journal"]}
-    print("Journaltest bestanden.")
-
+# --- 7. Journal: seit dem 09.12.2026 in tests/test_mat_nachweis.py::test_journal ----------------------------------
 
 # --- 8. Formulare und Dokumente ------------------------------------------------------------------------------
 
@@ -1033,63 +991,6 @@ def pdfa_pruefer():
     return None
 
 
-def test_pruefseite():
-    """/materialablage/pruefen meldet das Original als unverändert und eine um ein Byte geänderte Kopie als verändert –
-    ohne Anmeldung und ohne Personendaten."""
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        pruef_formulare(k["katalog"], ids)
-        w, p1 = k["wart"], k["pruefer"]
-        gid, _ = gliederung(w)
-        a = neuer_artikel(w, ids["hms"], gid)
-        pid = starten(p1, a["id"]).json["pruefung"]["id"]
-        assert festschreiben(p1, pid, ergebnis="einsatzbereit").status_code == 200
-        zeile = protokoll_zeile(app, pid)
-        with open(os.path.join(tmp, zeile["pdf_path"]), "rb") as fh:
-            original = fh.read()
-        n = zeile["pdf_hashed_bytes"]
-        anon = app.test_client()
-        assert anon.get("/materialablage/pruefen").status_code == 200
-
-        def pruefen(daten, c=anon):
-            r = c.post("/api/material/pruefen", data={"datei": (io.BytesIO(daten), "protokoll.pdf")}, headers=H,
-                       content_type="multipart/form-data")
-            assert r.status_code == 200, r.get_json()
-            return r.json
-
-        e = pruefen(original)
-        assert e["ergebnis"] == "unveraendert" and e["protokoll_id"] == zeile["protocol_id"], e
-        # Keine Personendaten: nur Ergebnis, Protokoll-ID, Art und ein Hinweis.
-        assert set(e) <= {"ergebnis", "protokoll_id", "art", "hinweis"}, e
-        assert "pruefer" not in json.dumps(e) and "1012" not in json.dumps(e)
-        # Ein Byte im Protokoll geändert → verändert.
-        kopie = bytearray(original)
-        kopie[n // 2] ^= 1
-        e = pruefen(bytes(kopie))
-        assert e["ergebnis"] == "veraendert" and e["protokoll_id"] == zeile["protocol_id"], e
-        # Ein Byte hinter den ersten N geändert: Inhalt intakt, Datei trotzdem nicht die ausgegebene.
-        kopie = bytearray(original)
-        kopie[-5] ^= 1
-        e = pruefen(bytes(kopie))
-        assert e["ergebnis"] == "veraendert" and f"ersten {n} Bytes" in e["hinweis"], e
-        # Ohne Stempel (nur die ersten N Bytes) ebenso.
-        e = pruefen(original[:n])
-        assert e["ergebnis"] == "veraendert" and "Stempel" in e["hinweis"], e
-        # Ein fremdes PDF ist kein Protokoll von strömis.de.
-        assert pruefen(PDF)["ergebnis"] == "unbekannt"
-        # Angemeldet mit Zugang zum Modul: dazu der Weg zum Vorgang.
-        assert pruefen(original, k["fuehrung"])["link"] == f"/materialablage/pruefung/{pid}"
-        assert "link" not in pruefen(original, k["nutzer"])
-        r = anon.post("/api/material/pruefen", data={}, headers=H, content_type="multipart/form-data")
-        assert r.status_code == 400
-        # Gebremst: zu viele Prüfungen in einer Viertelstunde von einer Adresse.
-        codes = [anon.post("/api/material/pruefen", data={"datei": (io.BytesIO(PDF), "x.pdf")}, headers=H,
-                           content_type="multipart/form-data").status_code for _ in range(25)]
-        assert 429 in codes, codes
-    print("Prüfseitentest bestanden.")
-
-
 def test_aussonderungsprotokoll():
     """Jede Aussonderung hat ihr eigenes festgeschriebenes Protokoll – aus der Prüfung und durch den Materialwart."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -1137,121 +1038,6 @@ def test_aussonderungsprotokoll():
     print("Aussonderungsprotokolltest bestanden.")
 
 
-def _befundtabelle(html):
-    """Aus dem HTML eines Prüfprotokolls: Spaltenköpfe, Spalten (colgroup), Gruppenzeilen und je Befundzeile die
-    Zellen als (Klassen, Inhalt), nach dem Text des Prüfpunkts."""
-    import re
-    tabelle = re.search(r'<table class="liste befunde[^"]*">(.*?)</table>', html, re.S).group(1)   # dazu ggf. „kurz“
-    koepfe = re.findall(r"<th(?:\s[^>]*)?>(.*?)</th>", tabelle)
-    spalten = re.findall(r"<col[ >]", tabelle)
-    gruppen = re.findall(r'<tr class="gruppe"><td colspan="(\d+)">(.*?)</td></tr>', tabelle)
-    zeilen = {}
-    for klasse, inhalt in re.findall(r'<tr class="(befund[^"]*)">(.*?)</tr>', tabelle, re.S):
-        zellen = [(re.search(r'class="([^"]*)"', attr).group(1) if "class=" in attr else "", z.strip())
-                  for attr, z in re.findall(r"<td([^>]*)>(.*?)</td>", inhalt, re.S)]
-        text = re.search(r'<span class="text">(.*?)</span>', zellen[1][1], re.S).group(1)
-        zeilen[text] = {"klasse": klasse, "zellen": zellen}
-    return koepfe, spalten, gruppen, zeilen
-
-
-def test_befundtabelle_ohne_kritisch():
-    """Befundtabelle des Prüfprotokolls ohne die Spalte „kritisch“ (bis 03.11.2026 eine eigene schmale Spalte neben dem
-    Prüfpunkt, seit dem Wunsch vom 19.10.2026; mit der Funktion entfallen). Geprüft am HTML der Vorlage (Kopf, fünf
-    Spalten, Gruppenzeilen über alle Spalten, Legende nur „Mangel“) und am PDF (pdftotext -layout): kein „kritisch“,
-    auch mit Mangel an einem Punkt, den das Formular noch als kritisch übergab, mit langem Text und über mehrere Seiten
-    mit wiederholtem Tabellenkopf. Prüfpunkte erfunden, nur für den Test."""
-    import re
-
-    from app.material.services import pdf
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        pruef_formulare(k["katalog"], ids)
-        w, p1 = k["wart"], k["pruefer"]
-        gid, _ = gliederung(w)
-        gesetzt = []
-        original = pdf._setzen
-
-        def mitschreiben(html):
-            gesetzt.append(html)
-            return original(html)
-
-        def protokoll(pid, **d):
-            """Festschreiben; liefert das HTML des Prüfprotokolls und den Text je Seite."""
-            gesetzt.clear()
-            pdf._setzen = mitschreiben
-            try:
-                r = festschreiben(p1, pid, **d)
-            finally:
-                pdf._setzen = original
-            assert r.status_code == 200, r.get_json()
-            html = [h for h in gesetzt if 'class="liste befunde' in h]      # dazu ggf. „kurz“ (Seitenumbruch)
-            assert len(html) == 1, len(html)
-            pfad = os.path.join(tmp, protokoll_zeile(app, pid)["pdf_path"])
-            return html[0], pfad
-
-        # 1. Gurt Alpha, Formular „Gurt spezifisch“: Gruppe „Band“ mit zwei Punkten (der erste kam mit „kritisch“),
-        #    dahinter zwei Punkte ohne Gruppe. Mangel am ersten Punkt (mit Foto und Bemerkung).
-        a = neuer_artikel(w, ids["gurt"], gid, manufactured_on=f"{_heute().year - 2}-01")
-        pr = starten(p1, a["id"]).json["pruefung"]
-        pk = punkte_von(pr)
-        url = f"/api/material/pruefungen/{pr['id']}/punkte"
-        assert p1.put(f"{url}/{pk['Testpunkt Schnitt']}", json={"wert": "ja", "notiz": "Schnitt im Band"}).status_code == 200
-        r = p1.post(f"{url}/{pk['Testpunkt Schnitt']}/foto", data={"file": (jpeg(), "m.jpg")}, headers=H,
-                    content_type="multipart/form-data")
-        assert r.status_code == 200, r.get_json()
-        assert p1.put(f"{url}/{pk['Testpunkt Messwert']}", json={"wert": "3"}).status_code == 200
-        html, pfad = protokoll(pr["id"], ergebnis="instandsetzen", grund="Schnitt im Band")
-        koepfe, spalten, gruppen, zeilen = _befundtabelle(html)
-        assert koepfe == ["Nr.", "Prüfpunkt", "Soll", "Befund", "Wert / Bemerkung"], koepfe
-        assert len(spalten) == 5 and gruppen == [("5", "Band")], (spalten, gruppen)
-        assert set(zeilen) == {"Testpunkt Schnitt", "Testpunkt Kennzeichnung", "Testpunkt Messwert", "Testpunkt Bemerkung"}
-        for text, z in zeilen.items():
-            assert len(z["zellen"]) == 5 and z["zellen"][2][0] != "krit", (text, z)
-        assert "mangel" in zeilen["Testpunkt Schnitt"]["klasse"]
-        assert "kritisch" not in html.lower() and 'class="krit' not in html and "c-krit" not in html
-        legende = html[html.find('<div class="legende">'):]
-        assert legende.startswith('<div class="legende"><span class="muster">Nr.</span> Mangel</div>'), legende[:300]
-        # Im PDF: Kopf ohne „kritisch“, Soll direkt hinter dem Prüfpunkt.
-        lay = pdf_layout_seiten(pfad)
-        assert re.search(r"Nr\.\s+Prüfpunkt\s+Soll\s+Befund\s+Wert / Bemerkung", "\n".join(lay))
-        assert re.search(r"Testpunkt Schnitt\s+Nein\s+Mangel\s+Ja$", befund_zeile(lay, "Testpunkt Schnitt"))
-        assert re.search(r"Testpunkt Kennzeichnung\s+Ja\s+in Ordnung\s+Ja$", befund_zeile(lay, "Testpunkt Kennzeichnung"))
-        text = _flach(" ".join(pdf_seiten(pfad)))
-        assert "kritisch" not in text.lower() and "Nr. Mangel" in text
-
-        # 2. Ein Formular über mehrere Seiten: zwei Gruppen, jeder dritte Punkt mit dem alten Feld „kritisch“, einer mit
-        #    langem Text. Der Kopf wiederholt sich auf jeder Seite der Tabelle; nirgends steht „kritisch“.
-        lang = ("Testpunkt 7 mit langem Text, der in der Spalte Prüfpunkt über mehrere Zeilen umbrechen muss – "
-                "Platzhalter für eine ausführliche Prüfanweisung, nur für den Test. ") * 3
-        punkte = [{"gruppe": "Testgruppe A" if i <= 20 else "Testgruppe B",
-                   "text": lang.strip() if i == 7 else f"Testpunkt {i}", "art": "yesno", "soll": "nein",
-                   "kritisch": i % 3 == 1} for i in range(1, 46)]
-        fid = formular_neu(k["katalog"], {"produkt_id": ids["hms"]}, "HMS lang", punkte)
-        r = k["katalog"].get(f"/api/material/formulare/{fid}")
-        assert all("kritisch" not in x for x in r.json["formular"]["punkte"]), r.json["formular"]["punkte"][:2]
-        b = neuer_artikel(w, ids["hms"], gid)
-        pid = starten(p1, b["id"]).json["pruefung"]["id"]
-        html, pfad = protokoll(pid, ergebnis="einsatzbereit")
-        koepfe, spalten, gruppen, zeilen = _befundtabelle(html)
-        assert gruppen == [("5", "Testgruppe A"), ("5", "Testgruppe B")] and len(zeilen) == 45, (gruppen, len(zeilen))
-        assert "kritisch" not in html.lower() and 'class="legende"' not in html
-        lay = pdf_layout_seiten(pfad)
-        mit_tabelle = [s for s in lay if re.search(r"^\s*\d+\s+Testpunkt \d", s, re.M)]
-        assert len(mit_tabelle) >= 2, len(mit_tabelle)
-        for s in mit_tabelle:
-            assert re.search(r"Nr\.\s+Prüfpunkt\s+Soll\s+Befund\s+Wert / Bemerkung", s), s[:600]
-        for i, p in enumerate(punkte, 1):
-            if i == 7:
-                continue
-            z = befund_zeile(lay, p["text"])
-            assert re.search(p["text"] + r"\s+Nein\s+in Ordnung\s+Nein$", z), z
-        z = befund_zeile(lay, "Testpunkt 7 mit langem Text,")
-        assert re.search(r"\s+Nein\s+in Ordnung\s+Nein$", z), z
-        assert "kritisch" not in _flach(" ".join(pdf_seiten(pfad))).lower()
-    print("Befundtabelle ohne „kritisch“ im Prüfprotokoll bestanden.")
-
-
 def test_durchsichtige_bilder():
     """Produktbilder mit durchsichtigem Hintergrund (freigestellte PNGs) stehen auf Weiß, nicht auf Schwarz – neu
     hochgeladene sofort, schon vorhandene nach der einmaligen Reparatur beim Start."""
@@ -1291,7 +1077,6 @@ def test_durchsichtige_bilder():
 if __name__ == "__main__":
     test_migration()
     test_katalog()
-    test_journal()
     test_formulare_und_dokumente()
     test_import()
     test_review_befunde()
@@ -1300,7 +1085,5 @@ if __name__ == "__main__":
     test_migration_lieferung2()
     test_artikelnummer_eindeutig()
     test_produkt_variante()
-    test_pruefseite()
     test_aussonderungsprotokoll()
-    test_befundtabelle_ohne_kritisch()
     test_durchsichtige_bilder()

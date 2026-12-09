@@ -16153,3 +16153,37 @@ melden“, „Meine PSA“, Produktmeldungen). Kein Code der App geändert.
   Zeile weniger (15 069 → 15 184; die eine Zeile in `bestand.py`, die im gemeinsamen Lauf fehlte, erreicht das
   unveränderte `test_material` im Einzellauf – sie hängt an zwei gleichzeitigen Verschiebungen). Rechenzeit der
   beteiligten Dateien 160 s → 144 s (mit Abdeckung Wanduhr 1,6 → 1,5 min).
+
+## Tests der Nachweise nach Funktion (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion nachweis (Prüf-, Sammel- und
+Set-Protokolle, Lebenslauf, Echtheit prüfen, QR-Ziel, Journal). Kein Code der App geändert.
+
+- **`tests/test_mat_nachweis.py`** (neu, 26 Tests, Schnittstelle, Dienst, PDF-Text und Datenbank über den Test-Client),
+  gegliedert nach Verhalten: Prüfprotokoll (Befundtabelle ohne „kritisch“, QR „Artikel online“, Abschluss auf neuer
+  Seite, Tabellenkopf bei langen Bemerkungen), Sammel- und Set-Protokolle (Verzeichnis und Artikelliste ohne einzelne
+  Zeilen am Seitenende, Set-Protokolle beim Abschluss, Zwischenzeilen nach der Kette der Sets), Echtheit prüfen
+  (Prüfprotokoll, Lebenslauf und Set-Protokoll: unverändert, verändert, Stempel fehlt, angehängt, fremd, Bremse, Link nur
+  mit Zugang; Titel, Überschrift und Reihenfolge der gerenderten Seite), Lebenslauf (Inhalt, PDF/A, Kennung L-<Jahr>-<Nr>
+  mit Verzeichnis und Prüfsumme, je Jahr, nach dem Zurückspielen einer Sicherung nie doppelt, HEAD, Abrufbremse,
+  deutsche Zeit, Kürzung des Journals), QR-Ziel, Journal, Trigger und Migrationen 27, 30, 31, 32. Die Herkunft steht als
+  Kommentar am Test. Die Tests kopieren eine je Prozess einmal gebaute Welt (`nachweis_welt`, `sets_welt`).
+- **`tests/test_mat_pruefung_browser.py`** um Abschnitt 5 „Echtheit prüfen“ ergänzt (eigene Seite 1280×900 Maus, keine
+  alte Browserdatei fällt weg, Entscheidung 3 des Plans): Knopf auf „Prüfungen“ (kein „Prüfseite“, kein „Protokoll
+  prüfen“), „Prüfen“ ohne Datei ohne Anfrage, ein Prüfprotokoll („Zum Vorgang“), ein Lebenslauf (Kennung, Stand, „Zum
+  Artikel“), ein fremdes PDF, ein Fehler des Servers nur im Ergebniskasten ohne Toast, die Seite ohne Anmeldung. Ersetzt
+  die Quelltext-Vergleiche über `pruefen.js`, `material.js` und `pruefen.html` (Grundsatz 3 des Plans).
+- **`tests/mat_welt.py`** ergänzt (Abschnitt „Nachweise“): `export_aufbau` (bis dahin `test_material_export.aufbau`, dort
+  weitergereicht), `welt_kopie` (eine je Prozess einmal gebaute Welt je Test kopieren – für jeden Aufbau auf
+  `umgebung()`), `nachweis_welt`, `sets_welt`, `versuch`, `zeilen_je_tabelle`, `mailfehler_einfuegen`.
+- **Gelöscht:** `test_material_lebenslauf_summe.py` und `test_material_pdf_umbruch.py` ganz; `test_journal`,
+  `test_pruefseite` und `test_befundtabelle_ohne_kritisch` aus `test_material`; die Set-Protokolle aus
+  `test_material_setprotokolle` (dort bleibt der ASCII-Ersatzname); Kennung nach dem Zurückspielen, HEAD und Bremse,
+  Prüfseite und Schritt 32 aus `test_material_nach_merge`; Schritt 30 aus `test_material_vor_merge`; `test_lebenslauf`
+  und `test_review_lieferung4` aus `test_material_export`; `test_qr_ausgesondert` aus `test_material_ueberblick`;
+  `test_b10_echtheit_pruefen` aus `test_material_uiux_u2`; `test_protokoll_artikel_online` aus
+  `test_material_feinschliff`.
+- **Abdeckung:** `services/pdf.py` (150), `protokoll.py` (703 → 704), `globalprotokoll.py` (18), `lebenslauf.py` (237),
+  `qr.py` (20), `stempel.py` (137), `journal.py` (131), `routes_export.py` (79), `routes.py` (790), `models.py` (1 428)
+  vorher und nachher dieselben Zeilen; in ganz `app/` keine Zeile weniger (16 148 → 16 149). Rechenzeit der beteiligten
+  Dateien 273 s → 220 s (ohne Abdeckung, 4 Jobs; mit Abdeckung Wanduhr 2,5 → 2,5 min).

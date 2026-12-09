@@ -11,7 +11,7 @@ python tests/test_material_uiux_u2.py  oder  pytest tests/test_material_uiux_u2.
   B7  „Aussonderung empfohlen“ im roten Banner.
   B8  Journal der Artikelseite: letzte fünf, „Alle n Einträge anzeigen“.
   B9  Prüfhinweis auf „Prüfungen“ nur für, wer handeln kann.
-  B10 Seite „Echtheit prüfen“.
+  B10 Seite „Echtheit prüfen“ (seit 09.12.2026 test_mat_nachweis.py und test_mat_pruefung_browser.py).
   B11 Befund- und Ergebniswahl als Radiogruppe, Sprunglink „Zum Abschluss“.
   B12 Fehlerzustand mit „Neu laden“.
   B13 Kleinigkeiten.
@@ -20,12 +20,10 @@ Messungen im Browser: planung/material-phase4/bericht_uiux_bau_u2.md. Alle Inhal
 import os
 import re
 import sys
-import tempfile
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, WURZEL)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from test_smoke import make_app  # noqa: E402
 
 MAT = "app/material/static/material.js"
 CSS = "app/material/static/material.css"
@@ -159,22 +157,6 @@ def test_b7_b8_b9_artikel_und_pruefungen():
     assert "DARF.qualifiziert || DARF.pruefer_haekchen" in seite and "DARF.verwalten ?" in seite and ': "")' in seite
     assert '${!DARF.pruefen ? `<p class="notice">${pruefHinweis()}</p>` : ""}' not in js
     print("B7/B8/B9 bestanden.")
-
-
-def test_b10_echtheit_pruefen():
-    pr = lies("app/material/templates/material/pruefen.html")
-    assert "{% block title %}Echtheit prüfen – {{ modul.name.material }} – strömis.de{% endblock %}" in pr
-    assert "<h1>Echtheit prüfen</h1>" in pr and "<summary>Wie funktioniert das?</summary>" in pr and "<summary>Selbst nachrechnen</summary>" in pr
-    assert pr.index('id="pr-form"') < pr.index("Wie funktioniert das?") < pr.index("head -c N")
-    js = lies(MAT)
-    assert "Prüfseite" not in re.sub(r"/\*.*?\*/|//[^\n]*", "", js, flags=re.S)
-    assert '>Echtheit prüfen</a>' in js
-    with tempfile.TemporaryDirectory() as tmp:
-        app = make_app(tmp)
-        r = app.test_client().get("/materialablage/pruefen")
-        html = r.get_data(as_text=True)
-        assert r.status_code == 200 and "<title>Echtheit prüfen – Materialablage – strömis.de</title>" in html, html[:300]
-    print("B10 bestanden.")
 
 
 def test_b11_radiogruppe():
