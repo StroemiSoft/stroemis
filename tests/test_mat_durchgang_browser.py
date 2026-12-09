@@ -815,6 +815,11 @@ def archiv(u, x):
         assert [j[1] for j in m["jahre"]] == [True, True] and m["jahre"][0][3] == 52, m
         # Filter: Titel (in die Adresse), Ordner und Titel, nur Ordner, nur Titel – je ihr Leertext.
         assert s.tippen("#dg-q", "nichtda") is None
+        # Nach „zurück“ (Seite aus dem Verlaufsspeicher) geht das Tippen per CDP gelegentlich verloren – dann bliebe das
+        # Feld leer, die Seite sähe keine Änderung und lüde nichts (auf GitHub rot am 09.12.2026). Fehlt der Text, setzt
+        # ihn der Test selbst; das Ereignis „input“ löst er ohnehin aus.
+        if not da(s, "document.getElementById('dg-q').value === 'nichtda'", 2):
+            s.js("document.getElementById('dg-q').value = 'nichtda'; true")
         s.js("document.getElementById('dg-q').dispatchEvent(new Event('input', { bubbles: true })); true")
         assert da(s, "document.querySelector('#dg-jahre .leerzustand')", 15)
         assert s.js("location.search").endswith("q=nichtda"), s.js("location.search")
