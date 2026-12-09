@@ -1,7 +1,7 @@
 """Rauchtest für das Modul „Material“, Lieferung 5 (Feinschliff nach Pilot):  python tests/test_material_l5.py
 
-Jeder Mangel braucht Foto UND Bemerkung; Korrekturen an der Urkundennummer im Profil (Häkchen weg → Nummer weg, keine
-stille Löschung, die Verwaltung schreibt keinen alten Stand zurück, aufs Protokoll nur die Nummer eines Prüfers).
+Was die Prüfung betrifft (Mangel braucht Foto und Bemerkung, Korrekturen an der Urkundennummer, Tippen im Prüfformular),
+steht seit Dezember 2026 in tests/test_mat_pruefung.py.
 Alle Namen und Nummern hier sind erfunden und nur für den Test da."""
 import os
 import sys
@@ -9,76 +9,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from test_material import (H, abschluss, gliederung, jpeg, katalog_grund, neuer_artikel, pruef_formulare,  # noqa: E402
-                           punkte_von, starten, umgebung)
-
-
-def test_mangel_braucht_bemerkung():
-    """Ein Mangel mit Foto, aber ohne Bemerkung lässt sich nicht festschreiben; mit Bemerkung schon."""
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        pruef_formulare(k["katalog"], ids)
-        w, p1 = k["wart"], k["pruefer"]
-        gid, _ = gliederung(w)
-        a = neuer_artikel(w, ids["gurt"], gid, manufactured_on="2025-01")
-        pr = starten(p1, a["id"]).json["pruefung"]
-        pk = punkte_von(pr)
-        url = f"/api/material/pruefungen/{pr['id']}/punkte"
-        assert p1.put(f"{url}/{pk['Testpunkt Messwert']}", json={"wert": "1"}).status_code == 200
-        # Der erste Punkt weicht ab → Mangel, mit Foto, aber ohne Bemerkung.
-        r = p1.put(f"{url}/{pk['Testpunkt Schnitt']}", json={"wert": "ja"})
-        assert r.status_code == 200 and r.json["punkt"]["befund"] == "mangel", r.get_json()
-        r = p1.post(f"{url}/{pk['Testpunkt Schnitt']}/foto", data={"file": (jpeg(), "m.jpg")}, headers=H,
-                    content_type="multipart/form-data")
-        assert r.status_code == 200, r.get_json()
-        r = abschluss(p1, pr["id"], ergebnis="instandsetzen")
-        assert r.status_code == 400 and "Bemerkung" in r.json["error"] and "Testpunkt Schnitt" in r.json["error"], r.get_json()
-        # Nur Leerraum zählt nicht als Bemerkung.
-        assert p1.put(f"{url}/{pk['Testpunkt Schnitt']}", json={"notiz": "   "}).status_code == 200
-        assert abschluss(p1, pr["id"], ergebnis="instandsetzen").status_code == 400
-        assert p1.put(f"{url}/{pk['Testpunkt Schnitt']}", json={"notiz": "Schnitt im Band, 2 cm"}).status_code == 200
-        r = abschluss(p1, pr["id"], ergebnis="instandsetzen")
-        assert r.status_code == 200, r.get_json()
-    print("Mangel braucht Bemerkung bestanden.")
-
-
-def test_urkunde_korrekturen():
-    """Häkchen weg → Nummer weg; PUT ohne Feld löscht nichts; die Verwaltung schreibt beim Speichern keinen alten
-    Stand zurück; aufs Protokoll kommt die Nummer nur, wenn das Konto wirksam Prüfer ist."""
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        adm, p1, pid = k["adm"], k["pruefer"], k["pruefer_id"]
-
-        def nummer():
-            with app.app_context():
-                from app import db
-                return db.query("SELECT urkundennummer FROM users WHERE id = ?", (pid,), one=True)["urkundennummer"]
-
-        assert nummer() == "1012-4711"
-        # PUT ohne das Feld: 400, die Nummer bleibt.
-        for koerper in ({}, {"nummer": "1012-1"}):
-            r = p1.put("/api/material/urkundennummer", json=koerper)
-            assert r.status_code == 400, (koerper, r.get_json())
-        assert nummer() == "1012-4711"
-        # Der Prüfer ändert seine Nummer; die Verwaltung speichert danach nur die Rechte – die Nummer bleibt die neue.
-        assert p1.put("/api/material/urkundennummer", json={"urkundennummer": "1012-0815"}).status_code == 200
-        assert adm.put(f"/api/admin/users/{pid}", json={"gliederung": "OG Test", "rechte": {"material": 1}}).status_code == 200
-        assert nummer() == "1012-0815"
-        # Häkchen weg → Nummer weg; Häkchen wieder → ohne Nummer, also noch kein Prüfer.
-        assert adm.put(f"/api/admin/users/{pid}", json={"mat_pruefer": False}).status_code == 200
-        assert nummer() == ""
-        assert adm.put(f"/api/admin/users/{pid}", json={"mat_pruefer": True}).status_code == 200
-        assert nummer() == "" and not p1.get("/api/material/start").json["darf"]["pruefen"]
-        # pruefer_aus: ohne Häkchen trägt das Protokoll keine (alte) Nummer.
-        with app.app_context():
-            from app.material.services import pruefung
-            konto = {"id": 99, "name": "x", "email": "x@example.org", "mat_pruefer": 0, "urkundennummer": "1012-9999",
-                     "signature_png": None}
-            assert pruefung.pruefer_aus(konto)["urkunde"] == ""
-            konto["mat_pruefer"] = 1
-            assert pruefung.pruefer_aus(konto)["urkunde"] == "1012-9999"
-    print("Urkunde-Korrekturen bestanden.")
+from test_material import H, gliederung, jpeg, katalog_grund, umgebung  # noqa: E402
 
 
 def test_css_klammern():
@@ -183,63 +114,6 @@ def test_katalog_ohne_nummernsuche_knopf_in_suchzeile():
     touch = css[css.index("  .mat-nav .btn, .mat-nav .mat-suche input, .mat-nav.eng .mat-side-auf"):]
     assert touch.split("\n")[1].startswith("  .mat-suchzeile > .mat-side-auf { min-height: 44px; }")
     print("Katalog ohne Nummernsuche, „☰ Kategorien“ in der Suchzeile bestanden.")
-
-
-def test_pruefform_tippen_speichern():
-    """Das Prüfformular speichert Wert und Bemerkung schon beim Tippen (material.js, entprellt, mit keepalive) – oft
-    mehrmals je Feld und auch kurz vor dem Neuladen noch einmal. Darauf verlässt es sich: Ein PUT nur mit „notiz“ bzw.
-    „wert“ lässt Befund und das andere Feld stehen, derselbe Stand zweimal ändert nichts, Zwischenstände füllen weder
-    den Lebenslauf noch das Journal, eine halbe Zahl wird abgelehnt (und bleibt im Browser), und der Entwurf als Ganzes
-    gibt den letzten Stand zurück. Dasselbe gilt für die Bemerkung zur Prüfung."""
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        pruef_formulare(k["katalog"], ids)
-        w, p1 = k["wart"], k["pruefer"]
-        gid, _ = gliederung(w)
-        a = neuer_artikel(w, ids["gurt"], gid, manufactured_on="2025-01")
-        pr = starten(p1, a["id"]).json["pruefung"]
-        pk = punkte_von(pr)
-        url = f"/api/material/pruefungen/{pr['id']}/punkte"
-
-        def journal_anzahl():
-            with app.app_context():
-                from app import db
-                return db.query("SELECT COUNT(*) AS n FROM mat_audit", one=True)["n"]
-
-        vorher = journal_anzahl()
-        schnitt = pk["Testpunkt Schnitt"]
-        r = p1.put(f"{url}/{schnitt}", json={"wert": "ja"})                 # Mangel
-        assert r.status_code == 200 and r.json["punkt"]["befund"] == "mangel", r.get_json()
-        # Zwischenstände der Bemerkung, wie sie beim Tippen hinausgehen – der Befund bleibt Mangel, der Wert „ja“.
-        for stand in ("Schnitt", "Schnitt im Band", "Schnitt im Band, 2 cm", "Schnitt im Band, 2 cm"):
-            r = p1.put(f"{url}/{schnitt}", json={"notiz": stand})
-            assert r.status_code == 200, r.get_json()
-            assert r.json["punkt"]["notiz"] == stand and r.json["punkt"]["befund"] == "mangel" and r.json["punkt"]["wert"] == "ja"
-        # Messwert getippt: „1“, „1,“ (Komma gerade getippt), „-“ (halb) wird abgelehnt, „1,5“ steht.
-        mw = pk["Testpunkt Messwert"]
-        assert p1.put(f"{url}/{mw}", json={"wert": "1"}).status_code == 200
-        assert p1.put(f"{url}/{mw}", json={"wert": "1,"}).status_code == 200
-        r = p1.put(f"{url}/{mw}", json={"wert": "-"})
-        assert r.status_code == 400 and "Zahl" in r.json["error"], r.get_json()
-        r = p1.put(f"{url}/{mw}", json={"wert": "1,5"})
-        assert r.status_code == 200 and r.json["punkt"]["wert"] == "1,5", r.get_json()
-        # Eine Bemerkung am Messwert lässt den Wert stehen.
-        r = p1.put(f"{url}/{mw}", json={"notiz": "an der dünnsten Stelle"})
-        assert r.status_code == 200 and r.json["punkt"]["wert"] == "1,5" and r.json["punkt"]["notiz"] == "an der dünnsten Stelle"
-        # Bemerkung zur Prüfung, mehrmals beim Tippen.
-        for stand in ("Schnapper", "Schnapper gereinigt"):
-            assert p1.put(f"/api/material/pruefungen/{pr['id']}", json={"bemerkung": stand}).status_code == 200
-        # Der Entwurf (so lädt ihn die Seite neu) trägt den letzten Stand.
-        d = p1.get(f"/api/material/pruefungen/{pr['id']}").json["pruefung"]
-        pkt = {x["id"]: x for x in d["punkte"]}
-        assert pkt[schnitt]["notiz"] == "Schnitt im Band, 2 cm" and pkt[mw]["wert"] == "1,5" and d["bemerkung"] == "Schnapper gereinigt"
-        # Zwischenstände hinterlassen keine Spur im Journal.
-        assert journal_anzahl() == vorher, (journal_anzahl(), vorher)
-        # Ohne X-Requested-With (etwa ein fremdes Formular) wird nichts gespeichert – keepalive ändert daran nichts.
-        r = p1.put(f"{url}/{schnitt}", data='{"notiz": "fremd"}', headers={"Content-Type": "text/plain"})
-        assert r.status_code in (400, 403), r.status_code
-    print("Prüfformular: Speichern beim Tippen bestanden.")
 
 
 def test_oberflaeche_rechte_je_ordner():
@@ -463,12 +337,9 @@ def test_geraete_nachbesserung_zwei():
 
 
 if __name__ == "__main__":
-    test_mangel_braucht_bemerkung()
-    test_urkunde_korrekturen()
     test_css_klammern()
     test_shell_geruest()
     test_katalog_ohne_nummernsuche_knopf_in_suchzeile()
-    test_pruefform_tippen_speichern()
     test_oberflaeche_rechte_je_ordner()
     test_produktfoto_gross_in_der_produktwahl()
     test_geraete_nachbesserung()

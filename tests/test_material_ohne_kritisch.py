@@ -4,7 +4,8 @@ entfernen“):  python tests/test_material_ohne_kritisch.py  oder  pytest tests/
   - Formular-Editor: kein Häkchen und keine Marke „kritisch“, kein Satz „Ein kritischer Punkt mit Mangel …“; die
     Schnittstelle liefert Punkte ohne „kritisch“ und übergeht das Feld beim Speichern (auch an Text-Punkten und mit
     unbrauchbarem Wert – früher Fehler).
-  - Prüfung: Mangel an einem Punkt, dessen Ergebniszeile noch is_critical = 1 trägt (wie aus einem Entwurf vor dem
+  - Prüfung (seit Dezember 2026 in tests/test_mat_pruefung.py::test_pruefpunkte): Mangel an einem Punkt, dessen
+    Ergebniszeile noch is_critical = 1 trägt (wie aus einem Entwurf vor dem
     Umbau; am Formularpunkt gibt es die Spalte seit Schritt 37 nicht mehr) – „einsatzbereit“ ist nicht gesperrt und lässt sich über die Schnittstelle
     festschreiben; Befunde ohne „kritisch“; Prüfprotokoll (HTML und PDF-Text) und Lebenslauf ohne „kritisch“; das
     gespeicherte Protokoll bleibt beim Lesen von Prüfung, Lebenslauf und Jahresbericht Byte für Byte, wie es war.
@@ -15,7 +16,6 @@ entfernen“):  python tests/test_material_ohne_kritisch.py  oder  pytest tests/
   - Oberfläche statisch: Prüfung, Befunde, Jahresbericht und CSS ohne Marke, Spalte und „i“ „kritisch“; das
     Anleitungsthema „kritisch“ ist entfallen.
 Alle Namen, Nummern und Prüfpunkte hier sind Platzhalter."""
-import hashlib
 import os
 import sys
 import tempfile
@@ -72,74 +72,6 @@ def test_formular_editor():
         journal = sql(app, "SELECT before_json, after_json FROM mat_audit WHERE entity = 'form' AND entity_id = ?", (f["id"],))
         assert journal and not any("kritisch" in ((j["before_json"] or "") + (j["after_json"] or "")) for j in journal), journal
     print("Formular-Editor ohne „kritisch“ bestanden.")
-
-
-def test_pruefung_einsatzbereit_trotz_alter_markierung():
-    """Mangel an einem Punkt, dessen Ergebniszeile is_critical = 1 trägt (alter Entwurf): „einsatzbereit“ ist wählbar
-    und wird festgeschrieben;
-    weder Befunde noch Protokoll, Lebenslauf oder Jahresbericht nennen „kritisch“; das gespeicherte Protokoll bleibt."""
-    from app.material.services import pdf
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        pruef_formulare(k["katalog"], ids)
-        w, p1 = k["wart"], k["pruefer"]
-        gid, _ = gliederung(w)
-        a = neuer_artikel(w, ids["gurt"], gid, manufactured_on=f"{_heute().year - 2}-01")
-        pr = starten(p1, a["id"]).json["pruefung"]
-        pk = punkte_von(pr)
-        # Ein Entwurf von vor dem Umbau trüge die Markierung auch in der Ergebniszeile.
-        sql(app, "UPDATE mat_inspection_result SET is_critical = 1 WHERE id = ?", (pk["Testpunkt Schnitt"],))
-        assert sql(app, "SELECT is_critical FROM mat_inspection_result WHERE id = ?", (pk["Testpunkt Schnitt"],))[0]["is_critical"] == 1
-        url = f"{API}/pruefungen/{pr['id']}/punkte"
-        r = p1.put(f"{url}/{pk['Testpunkt Schnitt']}", json={"wert": "ja", "notiz": "Platzhalter Schnitt"})
-        assert r.status_code == 200 and r.json["punkt"]["befund"] == "mangel" and "kritisch" not in r.json["punkt"]
-        r = p1.post(f"{url}/{pk['Testpunkt Schnitt']}/foto", data={"file": (jpeg(), "m.jpg")}, headers=H,
-                    content_type="multipart/form-data")
-        assert r.status_code == 200, r.get_json()
-        assert p1.put(f"{url}/{pk['Testpunkt Messwert']}", json={"wert": "3"}).status_code == 200
-        d = p1.get(f"{API}/pruefungen/{pr['id']}").json["pruefung"]
-        assert d["einsatzbereit_gesperrt"] == [] and all("kritisch" not in x for x in d["punkte"]), d
-        gesetzt, original = [], pdf._setzen
-
-        def mitschreiben(html):
-            gesetzt.append(html)
-            return original(html)
-
-        pdf._setzen = mitschreiben
-        try:
-            r = festschreiben(p1, pr["id"], ergebnis="einsatzbereit")
-        finally:
-            pdf._setzen = original
-        assert r.status_code == 200 and r.json["pruefung"]["ergebnis"] == "einsatzbereit", r.get_json()
-        assert all("kritisch" not in x for x in r.json["pruefung"]["punkte"])
-        artikel = w.get(f"{API}/artikel/{a['id']}").json["artikel"]
-        assert artikel["lock_state"] == "frei" and artikel["status"] == "einsatzbereit", artikel
-        # Protokoll: HTML ohne Spalte, Marke und Legende „kritisch“; PDF-Text ebenso, der Mangel steht da.
-        html = [h for h in gesetzt if 'class="liste befunde' in h]
-        assert len(html) == 1 and "kritisch" not in html[0].lower(), [h[:200] for h in html]
-        zeile = protokoll_zeile(app, pr["id"])
-        pfad = os.path.join(tmp, zeile["pdf_path"])
-        text = _flach(" ".join(pdf_seiten(pfad)))
-        assert "kritisch" not in text.lower() and "Platzhalter Schnitt" in text and "1 Mangel" in text, text[:2000]
-        with open(pfad, "rb") as fh:
-            vorher = fh.read()
-        assert hashlib.sha256(vorher).hexdigest() == zeile["file_sha256"]
-        # Lesen der Prüfung, des Lebenslaufs und des Jahresberichts rendert das Protokoll nicht neu.
-        assert p1.get(f"{API}/pruefungen/{pr['id']}").status_code == 200
-        r = w.get(f"/materialablage/artikel/{a['id']}/lebenslauf.pdf")
-        assert r.status_code == 200 and r.data.startswith(b"%PDF"), r.status_code
-        ll = os.path.join(tmp, "lebenslauf.pdf")
-        with open(ll, "wb") as fh:
-            fh.write(r.data)
-        assert "kritisch" not in _flach(" ".join(pdf_seiten(ll))).lower()
-        assert w.get(f"{API}/ordner/{gid}/bericht").status_code == 200
-        r = w.get(f"/materialablage/pruefung/{pr['id']}/pdf")
-        assert r.status_code == 200 and r.data == vorher
-        with open(pfad, "rb") as fh:
-            assert fh.read() == vorher
-        assert protokoll_zeile(app, pr["id"])["file_sha256"] == zeile["file_sha256"]
-    print("Prüfung: „einsatzbereit“ trotz alter Markierung bestanden.")
 
 
 def test_jahresbericht_und_csv():

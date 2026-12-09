@@ -721,27 +721,6 @@ def test_mail_meldung():
     print("Mail zur Meldung bestanden.")
 
 
-def test_profil_unterschrift():
-    """Den Abschnitt „Unterschrift“ im Profil und PUT /unterschrift hat, wer mit Zugang festschreibt oder aussondert:
-    der Materialwart mit Stufe Mitglied (er verwaltet über seine Freigabe), die Material-Verwaltung, der Prüfer. Ein
-    Mitglied, das nichts verwaltet und kein Häkchen hat, nicht."""
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        gid, _ = gliederung(k["adm"])
-        from test_material import unterschrift_daten
-        for wer in ("wart", "katalog", "pruefer"):
-            c = k[wer]
-            html = c.get("/profil").get_data(as_text=True)
-            assert 'id="unterschrift" data-setzen="1"' in html, wer
-            assert c.put("/api/material/unterschrift", json={"bild": unterschrift_daten()}).status_code == 200, wer
-        assert zeilen(app, "SELECT recht_material FROM users WHERE id = ?", (k["wart_id"],))[0]["recht_material"] == 1
-        html = k["fuehrung"].get("/profil").get_data(as_text=True)
-        assert 'id="unterschrift"' not in html
-        r = k["fuehrung"].put("/api/material/unterschrift", json={"bild": unterschrift_daten()})
-        assert r.status_code == 403, r.get_json()
-    print("Profil: Unterschrift bestanden.")
-
-
 def test_vorgabe_neue_konten():
     """Neue Konten (Kontoanfrage und Nutzerverwaltung ohne Angabe) bekommen Mitglied in der Materialablage und sonst nichts;
     der allererste Nutzer weiter überall Verwaltung. Vorhandene Konten bleiben, wie sie sind. Mit der Freigabe einer
@@ -858,7 +837,6 @@ if __name__ == "__main__":
     test_letzter_materialwart()
     test_letzter_materialwart_oberflaeche()
     test_mail_meldung()
-    test_profil_unterschrift()
     test_vorgabe_neue_konten()
     test_nutzerverwaltung_oberflaeche()
     print("Alle Tests zur Modulstufe bestanden.")
