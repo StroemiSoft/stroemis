@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_material import (H, PDF, abschluss, anmelden, gliederung, import_abwarten, katalog_grund,  # noqa: E402
                            make_app, neuer_artikel, pruef_formulare, starten, umgebung)
-from test_material_trennung import bis_schritt, endversion  # noqa: E402
+from mat_welt import bis_schritt, endversion  # noqa: E402
 
 # Eine KOPIE einer Datenbank auf Stand 7 für den Pfad 7 → 18 – nur, wenn angegeben; die Quelle bleibt unberührt.
 KOPIE_STAND_7 = os.environ.get("MATERIAL_KOPIE_STAND_7") or ""

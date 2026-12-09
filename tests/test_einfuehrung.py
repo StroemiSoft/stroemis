@@ -32,7 +32,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_material import H, neues_konto  # noqa: E402
 from test_material_meine_psa import aufbau, melden, post_mangel  # noqa: E402
-from test_material_trennung import sql, zeilen  # noqa: E402
+from mat_welt import sql, zeilen  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SATZ = "In der Übung gesperrt – es wird nichts gespeichert."

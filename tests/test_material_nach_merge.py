@@ -240,7 +240,7 @@ def test_schritt_32_migration():
     """Frisch und 31 → 32 (Altbestand mit Prüfungen, Durchgängen, Rückruf und Lebenslauf) ergeben dasselbe Schema;
     Schritt 32 ändert keine Zeile (nur die neue, leere Spalte mail_still); ein zweiter Lauf ändert nichts."""
     from test_material_set_rueckbau import _schema, _unterschied
-    from test_material_trennung import bis_schritt, endversion, zeilen
+    from mat_welt import bis_schritt, endversion, zeilen
     with tempfile.TemporaryDirectory() as frisch:
         make_app(frisch)
         schema_frisch = _schema(os.path.join(frisch, "stroemis.db"))

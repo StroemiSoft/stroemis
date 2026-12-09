@@ -18,6 +18,7 @@ from test_material import (H, PDF, _heute, festschreiben, gliederung, jpeg, kata
                            neuer_artikel, pruef_formulare, starten, umgebung)
 # ordner_neu und ohne_post stehen seit Dezember 2026 in tests/mat_welt.py – hier weitergereicht (viele Dateien holen sie von hier).
 from mat_welt import ohne_post  # noqa: E402,F401
+from mat_welt import MULTIPART, SCHREIBEN, _stand, _url  # noqa: E402,F401
 from mat_welt import ordner as ordner_neu  # noqa: E402,F401
 
 
@@ -181,15 +182,8 @@ def test_zaehlung_je_ordner():
 
 # --- 2. Führungskraft: sieht alles (in ihrer Gliederung), ändert nichts ------------------------------------------
 
-SCHREIBEN = {"POST", "PUT", "PATCH", "DELETE"}
-# Routen, die Dateien als Formular annehmen – sie bekommen eine Multipart-Anfrage wie aus dem Browser.
-MULTIPART = {"material_api.produkt_bild", "material_api.ordner_foto", "material_api.dokument_neu",
-             "material_api.dokument_version", "material_api.kategorie_dokument_neu", "material_api.punkt_foto",
-             "material_api.anhang_neu", "material_api.meldung_anlegen", "material_api.pruefen",
-             # Phase 2 · L3: Bestandsimport (Datei) und „Produkt melden“ aus der Nacharbeit (Fotos)
-             "material_api.import_probelauf", "material_api.import_uebernehmen", "material_api.nacharbeit_melden",
-             # Phase 3 · L1: Mangelmeldung mit Fotos
-             "material_api.artikel_mangel"}
+# SCHREIBEN, MULTIPART, MEHRDEUTIG, _url und _stand stehen seit Dezember 2026 in tests/mat_welt.py (dort nutzen sie
+# auch test_mat_trennung und test_mat_freigaben).
 # Ausdrücklich erlaubt – mit Begründung und der Antwort, die die Führungskraft dort bekommt.
 AUSNAHMEN_SCHREIBEN = {
     # Die Prüfseite ist für jeden, auch ohne Anmeldung; sie speichert nichts (ohne Datei: 400).
@@ -259,45 +253,6 @@ ABFRAGE = {
     "material_api.artikel_vorschlag": lambda e: {"product_id": e[("produkte", "pid")], "folder_id": e[("ordner", "fid")]},
     "material_api.artikelnummer_pruefen": lambda e: {"nr": "GA-100"},
 }
-# pid, fid und rid heißen in verschiedenen Routen verschiedene Dinge (Produkt/Prüfung, Ordner/Formular,
-# Durchgang/Prüfpunkt) – für sie entscheidet der Pfadabschnitt davor.
-MEHRDEUTIG = {"pid", "fid", "rid"}
-_PARAM = re.compile(r"<(?:[^<>:]+:)?(\w+)>")
-
-
-def _url(regel, kennungen):
-    """Pfad der Regel mit Kennungen aus der vorher aufgebauten Umgebung. Fehlt eine, scheitert der Test laut –
-    eine neue Route braucht hier ihre Kennung."""
-    teile = regel.rule.split("/")
-    for n, teil in enumerate(teile):
-        def ersetzen(m, davor=teile[n - 1]):
-            name = m.group(1)
-            if (davor, name) in kennungen:
-                return str(kennungen[(davor, name)])
-            if name in kennungen and name not in MEHRDEUTIG:
-                return str(kennungen[name])
-            raise AssertionError(f"Keine Kennung für <{name}> nach „{davor}“ in {regel.rule} ({regel.endpoint}) – "
-                                 "bitte in test_fuehrungskraft_nur_lesen ergänzen.")
-        teile[n] = _PARAM.sub(ersetzen, teil)
-    return "/".join(teile)
-
-
-def _stand(app):
-    """Alle Zeilen der Modultabellen und die Unterschrift der Führungskraft – vorher und nachher gleich. Ausgenommen das
-    Verzeichnis ausgegebener Lebensläufe samt Zähler (Schritt 31): Jeder Abruf – auch ein lesender – verzeichnet Kennung,
-    Inventarnummer, Stand und Prüfsummen, ohne Konto (test_material_lebenslauf_summe). Ebenso die Merker der Startseite
-    in mat_meta („start:…“, app/start.py): Das Öffnen einer Artikelseite merkt sie für „Zuletzt besucht“ des Kontos –
-    das ist kein Eingriff in die Materialablage."""
-    with app.app_context():
-        from app import db
-        tabellen = [r["name"] for r in db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'mat\\_%' "
-                                                 "ESCAPE '\\' AND name NOT LIKE '%fts%' AND name <> 'mat_lebenslauf' "
-                                                 "ORDER BY name")]
-        out = {t: db.query(f"SELECT * FROM {t} ORDER BY rowid") for t in tabellen}
-        out["mat_meta"] = [z for z in out["mat_meta"] if not z["schluessel"].startswith(("lebenslauf_zaehler_", "start:"))]
-        out["users"] = db.query("SELECT id, recht_material, mat_pruefer, urkundennummer, signature_png "
-                                "FROM users ORDER BY id")
-        return out
 
 
 def test_fuehrungskraft_nur_lesen():

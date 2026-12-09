@@ -21,7 +21,7 @@ from test_material_antrag import _pdf_text  # noqa: E402
 from test_material_mangel import geprueft, item, melden, neue_sekunde, post_mangel, pruefung  # noqa: E402
 from test_material_meine_psa import aufbau  # noqa: E402
 from test_material_set_rueckbau import _schema, _unterschied, roh  # noqa: E402
-from test_material_trennung import (bis_schritt, endversion, objekte_weg_37, trigger_38, trigger_39, trigger_41,  # noqa: E402
+from mat_welt import (bis_schritt, endversion, objekte_weg_37, trigger_38, trigger_39, trigger_41,  # noqa: E402
                                     trigger_42, zeilen)
 from test_material_ueberblick import sperren  # noqa: E402
 

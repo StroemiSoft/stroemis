@@ -367,7 +367,7 @@ def test_rechte_und_eingaben():
         assert f.get(wege[0], query_string={"jahr": str(J - 1), "pruefer": "nein"}).status_code == 200
         assert f.get(f"/materialablage/ordner/{gid}/bericht-1800.pdf").status_code == 400
         assert f.get(f"/materialablage/export/{gid}-pruefungen-2101.csv").status_code == 400
-        # Eine Sichtberechnung je Anfrage (Muster test_material_trennung.test_abfragezahl).
+        # Eine Sichtberechnung je Anfrage (Muster test_mat_trennung.test_abfragezahl).
         abfragen = []
         alt = db_mod.get_db
 

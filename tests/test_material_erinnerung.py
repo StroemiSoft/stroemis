@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_material import (H, freigeben, gliederung, katalog_grund, make_app, neuer_artikel, pruef_formulare,  # noqa: E402
                            starten, umgebung)
 from test_material_rueckruf import konto  # noqa: E402
-from test_material_trennung import (endversion, erinnerungslog_wie_schritt_1, erinnerungslog_wie_schritt_11, sql,  # noqa: E402
+from mat_welt import (endversion, erinnerungslog_wie_schritt_1, erinnerungslog_wie_schritt_11, sql,  # noqa: E402
                                     zeilen)
 from test_material_ueberblick import ordner_neu, zustand  # noqa: E402
 
@@ -40,7 +40,7 @@ BASIS = "https://strömis.de"
 # --- Hilfen --------------------------------------------------------------------------------------------------------
 
 class Uhr(datetime):
-    """Ersetzt services.datetime: heute() und jetzt() rechnen dann mit dieser Uhr (Muster aus test_material_trennung)."""
+    """Ersetzt services.datetime: heute() und jetzt() rechnen dann mit dieser Uhr (Muster aus test_mat_trennung.test_ablauf)."""
     jetzt = None
 
     @classmethod

@@ -16049,3 +16049,29 @@ Freigaben je Ordner und je Person, Personensuche, Nutzerverwaltung; die Gliederu
   `services/bestand.py` (819) vorher und nachher dieselben Zeilen, `api_admin.py` 235 → 236; in ganz `app/` keine Zeile
   weniger (15 267 → 15 277). Rechenzeit der beteiligten Dateien 108 s → 119 s – die Abläufe im Browser kosten
   rund 11 s mehr als die Quelltext-Vergleiche, die sie ersetzen (mit Abdeckung 232 s → 208 s, Wanduhr gleich).
+
+## Tests der Freigaben nach Funktion, Teil B – Gliederungstrennung (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion Freigaben, Teil B (die Gliederungstrennung
+aus `test_material_trennung.py`). Kein Code der App geändert.
+
+- **`tests/test_mat_trennung.py`** (neu, 22 Tests, Schnittstelle, Dienst und Datenbank über den Test-Client), gegliedert
+  nach Verhalten: Migration der Freigaben (7 → 8 → 9, neue Datenbank ohne das CHECK); Sicht und Durchsetzung
+  (Vererbung, Pfad-Knoten, Heimat im Filter, `requires_folder`, Ablauf am deutschen Kalendertag, Prüfen nur mit
+  Prüffreigabe, Abfragezahl, gemeinsamer Unterbau); nichts aus B (jede Route über `url_map`, Kennungen im Inhalt,
+  Meldungen und Rückrufe, „Meine PSA“); Vererbung, Heimat und kein Abziehen; Prüfsicht; Produktjournal, Dubletten,
+  Rückruf-Antwort, Journal und Seiten. Eine eigene Datei statt eines Abschnitts in `test_mat_freigaben.py`, weil beide
+  zusammen gut 4.500 Zeilen und rund 250 s hätten. Die Herkunft steht als Kommentar am Test. Quelltext-Vergleiche gab
+  es hier keine.
+- **`tests/mat_welt.py`** ergänzt: die Hilfen für ältere Datenbank-Stände (`endversion`, `bis_schritt`, `objekte_weg_37`,
+  `trigger_38`…`trigger_42`, `spalten_vor_37`, die Nachrüstungen, `grant_tabelle_wie_schritt_8`,
+  `erinnerungslog_wie_schritt_1`/`_11`, `ohne_check_noch_da`), `trennung_aufbau`, `foto_hochladen`, `ohne_merkmale`
+  und die Rundum-Hilfen `SCHREIBEN`, `MULTIPART`, `MEHRDEUTIG`, `_url`, `_stand` (aus `test_material_ueberblick`, das
+  sie von dort nimmt). 32 Testdateien importieren die Hilfen jetzt aus `mat_welt` statt aus `test_material_trennung`;
+  `test_mat_freigaben` nimmt `endversion`, `trennung_aufbau` und die Rundum-Hilfen ebenfalls von dort.
+- **Gelöscht:** `test_material_trennung.py` ganz. Verweise in `test_material_aufraeumen`, `test_material_bericht`,
+  `test_material_erinnerung` und `test_material_set_rueckbau` (erlaubte Dateien) zeigen auf den neuen Ort.
+- **Abdeckung:** `services/freigaben.py` (573), `services/rechte.py` (442), `routes_freigaben.py` (70), `routes.py`
+  (756), `models.py` (1492), `services/bestand.py` (758) und alle übrigen berührten Module vorher und nachher dieselben
+  Zeilen; in ganz `app/` keine Zeile weniger (14 520 → 14 520). Rechenzeit der beteiligten Dateien 85 s → 86 s (mit
+  Abdeckung 144 s → 142 s).

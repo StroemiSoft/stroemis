@@ -223,7 +223,7 @@ def test_migration():
     Schritt 31 ändert keine Zeile; ein zweiter Lauf ändert nichts; danach geht der Abruf."""
     from test_material_set_rueckbau import _schema, _unterschied
     from test_material_setprotokolle import _haupt
-    from test_material_trennung import bis_schritt, endversion, zeilen
+    from mat_welt import bis_schritt, endversion, zeilen
     from app.material import models
     with tempfile.TemporaryDirectory() as frisch:
         make_app(frisch)

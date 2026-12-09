@@ -21,7 +21,7 @@ from test_material_antrag import logzeilen  # noqa: E402
 from test_material_erinnerung import umwelt  # noqa: E402
 from test_material_rueckruf import anlegen as rueckruf_anlegen  # noqa: E402
 from test_material_rueckruf import post_abfangen, post_zurueck  # noqa: E402
-from test_material_trennung import bis_schritt, endversion, sql, zeilen, zwei_gliederungen  # noqa: E402
+from mat_welt import bis_schritt, endversion, sql, zeilen, zwei_gliederungen  # noqa: E402
 from test_material_ueberblick import ordner_neu  # noqa: E402
 
 SMTP = "smtp.example.invalid"

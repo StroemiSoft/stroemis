@@ -1478,7 +1478,7 @@ def test_migration_20():
     für sich ändern nichts; bis Schritt 19 fehlen Spalten und „laenge“ im CHECK; die CHECKs greifen."""
     # Herkunft: test_material_laenge.py::test_migration_20 und ::_auf_stand_19.
     from app.material import models
-    from test_material_trennung import bis_schritt, endversion
+    from mat_welt import bis_schritt, endversion
     with tempfile.TemporaryDirectory() as tmp:
         app19 = bis_schritt(19, nachruesten=False)(make_app, tmp)
         pfad = os.path.join(tmp, "stroemis.db")
@@ -1572,7 +1572,7 @@ def startprotokoll():
 def altbestand_37(tmp):
     """Stand 37 mit Altbestand (generisch/spezifisch/formular_von) – Katalog über die Dienste, Formulare per SQL in der
     alten Form. Liefert (Pfad, Kennungen)."""
-    from test_material_trennung import bis_schritt
+    from mat_welt import bis_schritt
     app = bis_schritt(37, nachruesten=False)(make_app, tmp)
     pfad = os.path.join(tmp, "stroemis.db")
     with app.test_request_context():

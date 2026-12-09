@@ -18,7 +18,7 @@ Grundlage: planung/aufraeumen/bestand.md (Bauentwurf, „Schritt 36“ dort = Sc
   - Statisch: rechte.urkunde_fehlt, die Übungsbilder im Wurzelordner, die Klassen komm-kopf/erg-kopf und „Teile laut
     Meldung“ sind weg; scripts/uebungsdateien.py legt ohne --ziel keine Bilder mehr ab.
 Eine Sicherung aus Phase 1 mit mat_katalog = 1 (Schritt 10 macht daraus Verwaltung, danach fällt die Spalte) prüfen
-test_mat_freigaben.test_migration_9_10 und test_material_trennung.test_migration_7_8. Alle Namen, Nummern und Texte hier
+test_mat_freigaben.test_migration_9_10 und test_mat_trennung.test_migration_7_8. Alle Namen, Nummern und Texte hier
 sind Platzhalter."""
 import contextlib
 import hashlib
@@ -35,7 +35,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_material import (H, festschreiben, gliederung, jpeg, katalog_grund, mails_abfangen,  # noqa: E402
                            mails_zurueck, make_app, neuer_artikel, protokoll_zeile, pruef_formulare, starten, umgebung)
-from test_material_trennung import bis_schritt, gleich_wie_unbekannt, sql, zeilen  # noqa: E402
+from mat_welt import bis_schritt, gleich_wie_unbekannt, sql, zeilen  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 API = "/api/material"

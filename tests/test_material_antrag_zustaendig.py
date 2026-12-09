@@ -30,7 +30,7 @@ from test_material_antrag import (_ohne_trigger, _pdf_text, _schema, _schema_in,
                                   ablehnen, antraege, aufbau, beantragen, bestaetigen, item, journal, lesen, post,
                                   pruefen, sql, trigger_25, trigger_27, trigger_30, trigger_31, trigger_32, trigger_35,
                                   trigger_36, zeilen, zurueckziehen)
-from test_material_trennung import (bis_schritt, endversion, objekte_weg_37, spalten_vor_37, trigger_38,  # noqa: E402
+from mat_welt import (bis_schritt, endversion, objekte_weg_37, spalten_vor_37, trigger_38,  # noqa: E402
                                     trigger_39, trigger_41, trigger_42)
 
 FEST = ("Seit der ersten Prüfung stehen die Stammdaten fest – sie sind Teil des Prüfnachweises. Eine Änderung beantragst "

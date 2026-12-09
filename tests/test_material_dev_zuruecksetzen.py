@@ -32,7 +32,7 @@ from test_material import (H, PDF, gliederung, jpeg, katalog_grund, make_app, ne
 from test_material_import import csv_bytes, ok, uebernehmen  # noqa: E402
 from test_material_beispielbestand import laufen as beispiel_laufen  # noqa: E402
 from test_material_ueberblick import ordner_neu  # noqa: E402
-from test_material_trennung import endversion  # noqa: E402
+from mat_welt import endversion  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEV = {"STROEMIS_NAME": "stroemis-dev", "BASE_URL": "https://dev.strömis.de"}

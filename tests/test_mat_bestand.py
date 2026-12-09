@@ -513,7 +513,7 @@ def test_stammdaten_migration_14():
     if not (kopie and os.path.exists(kopie)):
         print("Migration 7 → Endversion übersprungen (MATERIAL_KOPIE_STAND_7 nicht gesetzt).")
         return
-    from test_material_trennung import bis_schritt
+    from mat_welt import bis_schritt
     with tempfile.TemporaryDirectory() as tmp13, tempfile.TemporaryDirectory() as tmp14:
         for d in (tmp13, tmp14):
             shutil.copyfile(kopie, os.path.join(d, "stroemis.db"))

@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_material import (H, festschreiben, gliederung, import_abwarten, katalog_grund, neuer_artikel,  # noqa: E402
                            neues_konto, pdf_seiten, pruef_formulare, protokoll_zeile, starten, umgebung, unterschreiben)
-from test_material_trennung import zeilen  # noqa: E402
+from mat_welt import zeilen  # noqa: E402
 from test_material_ueberblick import ordner_neu  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

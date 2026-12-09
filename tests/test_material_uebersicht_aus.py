@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_material import gliederung, katalog_grund, make_app, neuer_artikel, umgebung, freigeben  # noqa: E402
 from test_material_rueckruf import konto  # noqa: E402
-from test_material_trennung import endversion, zeilen  # noqa: E402
+from mat_welt import endversion, zeilen  # noqa: E402
 from test_material_ueberblick import ordner_neu  # noqa: E402
 
 API = "/api/material"

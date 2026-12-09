@@ -28,7 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_material import (PDF, H, _heute, festschreiben, freigeben, gliederung, jpeg,  # noqa: E402
                            katalog_grund, make_app, neuer_artikel, neues_konto, pruef_formulare, punkte_von,
                            starten, umgebung, unterschreiben, mails_abfangen, mails_zurueck)
-from test_material_trennung import gleich_wie_unbekannt, sql, zeilen, zwei_gliederungen  # noqa: E402
+from mat_welt import gleich_wie_unbekannt, sql, zeilen, zwei_gliederungen  # noqa: E402
 from test_material_ueberblick import ordner_neu  # noqa: E402
 
 ZU = "/api/material/artikel/{}/zuordnung"
