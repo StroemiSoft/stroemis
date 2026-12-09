@@ -46,6 +46,10 @@ from test_mat_bestand_browser import alle_zu, da, rechteck, text, tippe, vorbere
 def als(u, s, rolle):
     """Dieselbe Seite unter einem anderen Konto (Cookie) – kein zweites Chromium."""
     from einfuehrung_browser import PASSWORT, mail, treiber
+    # Erst eine leere Seite: Flask erneuert das Sitzungs-Cookie mit jeder Antwort (PERMANENT_SESSION_LIFETIME) – eine späte
+    # Antwort der vorigen Seite setzte sonst das alte Konto zurück (unter Last rot am 09.12.2026: Prüfseite als
+    # Material-Verwaltung statt als Prüfer).
+    s.b.oeffnen("about:blank", warten=0)
     if rolle == "admin":
         s.b.cookie("session", treiber().anmelden(u.basis, "admin@example.org", "geheim123"))
     else:

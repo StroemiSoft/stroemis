@@ -520,6 +520,10 @@ TOKEN = r"""((name, art) => { const e = document.createElement('span'); e.style[
 def _als(u, s, adresse, passwort=None):
     """Dieselbe Seite unter einem anderen Konto (Cookie) – kein zweites Chromium."""
     from einfuehrung_browser import PASSWORT, treiber
+    # Erst eine leere Seite: Flask erneuert das Sitzungs-Cookie mit jeder Antwort (PERMANENT_SESSION_LIFETIME) – eine späte
+    # Antwort der vorigen Seite setzte sonst das alte Konto zurück (unter Last rot am 09.12.2026: Prüfseite als
+    # Material-Verwaltung statt als Prüfer).
+    s.b.oeffnen("about:blank", warten=0)
     s.b.cookie("session", treiber().anmelden(u.basis, adresse, passwort or PASSWORT))
 
 
