@@ -469,12 +469,16 @@ def liste(u, d, s):
                           (d["fest"], ("Änderungsantrag abgelehnt", "Begründung der Ablehnung",
                                        "Änderungsantrag zurückgezogen"))):
         vorbereiten(s, f"/materialablage/artikel/{iid}", '[data-act="bearbeiten"]')
-        s.js("document.querySelectorAll('details').forEach((x) => { x.open = true; })")
-        s.js("[...document.querySelectorAll('button')].filter((b) => /^(Alle|Mehr|Weitere)/.test(b.textContent.trim()))"
-             ".forEach((b) => b.click())")
-        s.b.warten(0.3)
-        journal = s.js("[...document.querySelectorAll('h2')].find((h) => h.textContent.startsWith('Journal'))"
-                       ".closest('section').textContent.replace(/\\s+/g, ' ')")
+        # Nur im Journal aufklappen: Knöpfe „Alle …/Mehr …“ anderer Abschnitte zeichnen die Seite neu, das Journal
+        # verschwand dabei unter Last (Hinweis aus dem Rückruf-Umbau, 09.12.2026). Gewartet wird auf die Wörter.
+        JOURNAL = "[...document.querySelectorAll('h2')].find((h) => h.textContent.startsWith('Journal'))?.closest('section')"
+        assert da(s, JOURNAL, 10), "Journal fehlt"
+        s.js(f"(() => {{ const j = {JOURNAL}; j.querySelectorAll('details').forEach((x) => {{ x.open = true; }}); "
+             "[...j.querySelectorAll('button')].filter((b) => /^(Alle|Mehr|Weitere)/.test(b.textContent.trim()))"
+             ".forEach((b) => b.click()); return true; })()")
+        lesen = f"(({JOURNAL}) || {{}}).textContent?.replace(/\\s+/g, ' ') ?? ''"
+        da(s, f"(() => {{ const t = {lesen}; return {json.dumps(list(erwartet))}.every((w) => t.includes(w)); }})()", 10)
+        journal = s.js(lesen)
         for wort in erwartet:
             assert wort in journal, (wort, journal[:1500])
 
