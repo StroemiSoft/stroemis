@@ -260,46 +260,7 @@ def test_katalog():
     print("Katalogtest bestanden.")
 
 
-# --- 6. Suche ---------------------------------------------------------------------------------------------
-
-def test_suche():
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        w = k["wart"]
-        gid, _ = gliederung(w)
-        for sn in ("AX-55501", "AX-55502", "QQ-777"):
-            assert w.post("/api/material/artikel", json={"product_id": ids["hms"], "folder_id": gid, "serial_no": sn}).status_code == 201
-        assert w.post("/api/material/artikel", json={"product_id": ids["gurt"], "folder_id": gid, "manufactured_on": "2024-01"}).status_code == 201
-
-        def treffer(c, q):
-            r = c.get("/api/material/suche?q=" + q)
-            assert r.status_code == 200, r.get_json()
-            return sorted(t["serial_no"] for t in r.json["treffer"]), r.json["eindeutig"]
-
-        for c in (w, k["fuehrung"]):
-            assert treffer(c, "555")[0] == ["AX-55501", "AX-55502"]          # Teil der Seriennummer
-            assert treffer(c, "55502") == (["AX-55502"], 2)                 # eindeutig → Kennung
-            assert treffer(c, "qq")[0] == ["QQ-777"]                         # kurz: ohne Index, mit LIKE
-            assert treffer(c, "M-000004")[0] == ["STR-000004"]               # Inventarnummer
-            assert treffer(c, "m-4")[0] == ["STR-000004"]                    # … auch in Kurzform
-            assert treffer(c, "000")[1] is None                              # Teil vieler Inventarnummern
-            assert len(treffer(c, "HB-7")[0]) == 3                           # Herstellernummer (Artikelnummer)
-            assert treffer(c, "B-7")[0] == ["AX-55501", "AX-55502", "QQ-777"]
-        # Ein eindeutiger Treffer öffnet den Artikel direkt – mit der Anfrage für das Angebot der globalen Suche
-        # (Phase 2); sonst die Trefferliste.
-        r = w.get("/materialablage/suche?q=QQ-777")
-        assert r.status_code == 302 and r.headers["Location"].endswith("/materialablage/artikel/3?q=QQ-777"), r.headers.get("Location")
-        assert w.get("/materialablage/suche?q=AX").status_code == 200
-        assert k["nutzer"].get("/api/material/suche?q=AX").status_code == 403
-        # Ohne Volltextindex (altes SQLite) findet die Suche dasselbe über LIKE.
-        with app.app_context():
-            from app import db
-            db.execute("UPDATE mat_meta SET wert = '0' WHERE schluessel = 'volltext'")
-        assert treffer(w, "555")[0] == ["AX-55501", "AX-55502"]
-        assert treffer(w, "HB-7")[0] == ["AX-55501", "AX-55502", "QQ-777"] or len(treffer(w, "HB-7")[0]) == 3
-        assert w.get("/api/material/produkte?q=Alpha").json["gesamt"] == 1
-    print("Suchtest bestanden.")
+# --- 6. Suche: seit dem 09.12.2026 in tests/test_mat_bestand.py::test_suche (Plan „Tests nach Funktion“) ------------
 
 
 # --- 7. Journal ------------------------------------------------------------------------------------------
@@ -2633,7 +2594,6 @@ if __name__ == "__main__":
     test_migration()
     test_rollen()
     test_katalog()
-    test_suche()
     test_journal()
     test_formulare_und_dokumente()
     test_status_einheitlich()

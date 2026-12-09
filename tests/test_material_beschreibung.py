@@ -9,7 +9,7 @@ genauso, der Katalog bleibt, wie er ist. Über die Oberfläche höchstens 80 Zei
 mit Klartext, nie eine stille Kürzung, auch nicht für eine ältere Beschreibung. Der Katalogimport (Format 1 und 2, also
 auch der Austausch dev → Produktion) übernimmt ältere, längere unverändert. Die Anzeige folgt einer Regel
 (katalog.modell_teile, zusatz, produkt_teile und produktname hier, modellTeile und produktZusatz in material.js), die
-Produktsuche findet auch über die Beschreibung. Sichtbar heißt das Feld seit dem Wunsch vom 18.10.2026 „Bemerkung“
+Produktsuche findet auch über die Beschreibung (seit dem 09.12.2026 in tests/test_mat_bestand.py::test_suche). Sichtbar heißt das Feld seit dem Wunsch vom 18.10.2026 „Bemerkung“
 (Dialog, Fehlermeldungen, Produktseite, CSV-Spalte „Bemerkung (Produkt)“, Platzhalter der Suche, Importbericht, Journal
 am Produkt); Spalte description, Schnittstelle und der Schlüssel „beschreibung“ im Katalogformat bleiben, „bemerkung“
 nimmt der Import gleichwertig an (test_bemerkung_heisst_so).
@@ -355,40 +355,6 @@ def _darstellung(export, gesetzt):
                                                               "Gurt Alpha | Platzhalter", ""), p
 
 
-def test_suche_ueber_beschreibung():
-    """Die Produktsuche (Katalog, Artikel anlegen, Meldung zuordnen) findet auch über die Beschreibung – ganze und
-    halbe Wörter, kurze (LIKE) wie lange (Trigrammindex), auch gemischt mit dem Modell; mit und ohne Volltextindex."""
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        kp, w = k["katalog"], k["wart"]
-        r = kp.post("/api/material/produkte", json={"category_id": ids["karabiner"], "manufacturer": "Testwerk",
-                                                    "model": "D Classic", "article_no": "DC-1",
-                                                    "material_kind": "metall_hardware", "interval_months": 12,
-                                                    "description": "Screwlock"})
-        assert r.status_code == 201, r.get_json()
-        dc = r.json["produkt"]["id"]
-
-        def treffer(c, q):
-            r = c.get("/api/material/produkte", query_string={"q": q})
-            assert r.status_code == 200, r.get_json()
-            return [p["id"] for p in r.json["produkte"]]
-
-        volltext = _db(app, "SELECT wert FROM mat_meta WHERE schluessel = 'volltext'")
-        stufen = ["1", "0"] if volltext and volltext["wert"] == "1" else ["0"]
-        for stufe in stufen:
-            with app.app_context():
-                from app import db
-                db.execute("UPDATE mat_meta SET wert = ? WHERE schluessel = 'volltext'", (stufe,))
-            for q in ("Screwlock", "screwl", "Classic Screwlock", "Testwerk crew", "D Screwlock DC-1"):
-                assert treffer(kp, q) == [dc], (stufe, q, treffer(kp, q))
-            assert dc in treffer(kp, "sc"), stufe
-            assert treffer(kp, "Twistlock") == [] and treffer(kp, "Classic Twistlock") == [], stufe
-            # Artikel anlegen (Materialwart) nutzt dieselbe Suche.
-            assert treffer(w, "Screwlock") == [dc], stufe
-    print("Suche über die Beschreibung bestanden.")
-
-
 def _lesen(rel):
     wurzel = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(wurzel, rel), encoding="utf-8") as fh:
@@ -690,7 +656,6 @@ if __name__ == "__main__":
     test_bericht_und_journal_mit_zusatz()
     test_regel_produktname()
     test_darstellung()
-    test_suche_ueber_beschreibung()
     test_oberflaeche_statisch()
     test_bemerkung_heisst_so()
     test_regel_gleich_in_material_js()

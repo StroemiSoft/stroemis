@@ -136,7 +136,7 @@ def test_rueckruf_und_vormals():
 def test_import_drei_zeichen():
     """Bestandsimport: „A1B“ (3 Zeichen) ist übernehmbar und wird angelegt, „17“ (2) bleibt „von Hand anlegen“ mit dem
     Satz „weniger als 3 Zeichen“. Globale Suche: „ABC“ geht (200, im Protokoll), „AB“ ist zu kurz."""
-    from test_material_globalsuche import global_suchen, protokoll as such_protokoll
+    from mat_welt import global_suchen, such_protokoll       # test_material_globalsuche ist seit dem 09.12.2026 fort
     from test_material_import import KOPF, aufbau as import_aufbau, codes, csv_bytes, nach_nr, ok, probelauf, uebernehmen
     with tempfile.TemporaryDirectory() as tmp:
         t = import_aufbau(tmp)

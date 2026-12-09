@@ -1,5 +1,6 @@
-"""Bestand – Artikel, Ordner, Nummern und Teilnummern (app/material/services/bestand.py, nummern.py, teilnummern.py und
-die Artikel- und Ordnerrouten in routes.py):  python tests/test_mat_bestand.py  oder  pytest tests/test_mat_bestand.py
+"""Bestand – Artikel, Ordner, Nummern, Teilnummern, Suche und Zuordnung (app/material/services/bestand.py, nummern.py,
+teilnummern.py, search.py, globalsuche.py, zuordnung.py, die Artikel-, Ordner- und Suchrouten in routes.py,
+routes_global.py und routes_zuordnung.py):  python tests/test_mat_bestand.py  oder  pytest tests/test_mat_bestand.py
 
 Schnittstelle und gerenderte Seiten über den Test-Client, nach Verhalten gegliedert:
   1. Ordner: Baum, Systemordner, Rechte, Löschen, Verschieben ohne Zyklus, Ordnerfoto
@@ -10,25 +11,33 @@ Schnittstelle und gerenderte Seiten über den Test-Client, nach Verhalten geglie
   5. Artikellänge (Schritt 20)
   6. Seriennummern der Bestandteile (Teilnummern, Schritt 25)
   7. Ordnerseite mit dem ganzen Zweig: Gruppen, Filter, Kategorie, Nachladen, Sortierung, Rechte, Leistung
-Suche, Globalsuche und Zuordnung folgen als Teil B. Die Abläufe im Browser stehen in test_mat_bestand_browser.py.
+Teil B (services/search.py, globalsuche.py, zuordnung.py, routes_global.py, routes_zuordnung.py):
+  8. Suche: Nummern (Serien-, Inventar-, Herstellernummer, Teile), Produkte über die Beschreibung, mit und ohne Index
+  9. Suche außerhalb des eigenen Bereichs (globale Seriennummernsuche): Eingaben, Angebot, Steckbrief, Sperrwort,
+     QR-Steckbrief und QR-Seite, nur Fremdes, zehn und mehr, Protokoll der Verwaltung, keine Bremse
+ 10. Personenzuordnung: zuordnen, ändern, lösen, Sammelaktion, Personen eines Ordners, Anzeige und Filter, Lebenslauf
+     ohne Namen, Lösen beim Aussondern
+Die Abläufe im Browser stehen in test_mat_bestand_browser.py. Abschnitte mit gleichem Aufbau teilen ihn (eine
+test_-Funktion ruft mehrere Abschnitte nacheinander).
 Herkunft je Test als Kommentar (alte Datei/Befund/Wunsch). Alle Namen, Nummern und Listen sind Platzhalter."""
 import io
 import json
 import os
+import re
 import sqlite3
 import sys
 import tempfile
 import threading
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlencode
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from mat_welt import (API, H, abgewiesen, anmelden, artikel_lesen, beantragen, bestaetigen, festschreiben, freigeben,  # noqa: E402
-                      gliederung, heute, item, journal, jpeg, katalog_grund, mails, make_app, neuer_artikel,
-                      neues_konto, ordner, pdf_seiten, pruefung_festschreiben, roh, sql, starten, umgebung, welt,
-                      zeilen, zwei_gliederungen)
+                      gleich_wie_unbekannt, gliederung, global_suchen, heute, item, journal, jpeg, katalog_grund, mails,
+                      make_app, neuer_artikel, neues_konto, ordner, pdf_seiten, pruefung_festschreiben, roh, sperren,
+                      sql, starten, such_protokoll, umgebung, welt, zeilen, zwei_gliederungen)
 
 ART = f"{API}/artikel"
 FEST = ("Seit der ersten Prüfung stehen die Stammdaten fest – sie sind Teil des Prüfnachweises. Eine Änderung beantragst "
@@ -1272,8 +1281,1074 @@ def test_zweig_kategorie():
     print("Kategorie im Bestand bestanden.")
 
 
+# --- 8. Suche (Nummern- und Produktsuche) ----------------------------------------------------------------------------------
+
+def test_suche():
+    # Herkunft: test_material.py::test_suche (Lieferung 1, Abschnitt 6), ::test_review_befunde Befunde 8, 9 und 15 (Review
+    # vom 16.10.2026) und test_material_beschreibung.py::test_suche_ueber_beschreibung.
+    with tempfile.TemporaryDirectory() as tmp:
+        app, k = umgebung(tmp)
+        ids = katalog_grund(k["adm"])
+        w = k["wart"]
+        gid, _ = gliederung(w)
+        art = {sn: neuer_artikel(w, ids["hms"], gid, serial_no=sn) for sn in ("AX-55501", "AX-55502", "QQ-777")}
+        neuer_artikel(w, ids["gurt"], gid, manufactured_on="2024-01")
+
+        def treffer(c, q):
+            r = c.get(f"{API}/suche", query_string={"q": q})
+            assert r.status_code == 200, r.get_json()
+            return sorted(t["serial_no"] for t in r.json["treffer"]), r.json["eindeutig"]
+
+        for c in (w, k["fuehrung"]):
+            assert treffer(c, "555")[0] == ["AX-55501", "AX-55502"]          # Teil der Seriennummer
+            assert treffer(c, "55502") == (["AX-55502"], art["AX-55502"]["id"])   # eindeutig → Kennung
+            assert treffer(c, "qq")[0] == ["QQ-777"]                         # kurz: ohne Index, mit LIKE
+            assert treffer(c, "M-000004")[0] == ["STR-000004"]               # Inventarnummer
+            assert treffer(c, "m-4")[0] == ["STR-000004"]                    # … auch in Kurzform
+            assert treffer(c, "000")[1] is None                              # Teil vieler Inventarnummern
+            assert len(treffer(c, "HB-7")[0]) == 3                           # Herstellernummer (Artikelnummer)
+            assert treffer(c, "B-7")[0] == ["AX-55501", "AX-55502", "QQ-777"]
+        # Ein eindeutiger Treffer öffnet den Artikel direkt – mit der Anfrage für das Angebot der globalen Suche
+        # (Phase 2); sonst die Trefferliste.
+        r = w.get("/materialablage/suche?q=QQ-777")
+        assert r.status_code == 302 and r.headers["Location"].endswith(
+            f"/materialablage/artikel/{art['QQ-777']['id']}?q=QQ-777"), r.headers.get("Location")
+        assert w.get("/materialablage/suche?q=AX").status_code == 200
+        assert k["nutzer"].get(f"{API}/suche?q=AX").status_code == 403
+        # Befund 8: genau ein Treffer, aber Seite 2 – leere Liste statt 500.
+        r = w.get(f"{API}/suche", query_string={"q": art["QQ-777"]["inventory_no"], "seite": 2})
+        assert r.status_code == 200 and r.json["treffer"] == [] and r.json["eindeutig"] is None, r.get_json()
+        # Befund 9: Steuerzeichen im Suchbegriff – kein 500.
+        for url in (f"{API}/suche?q=abc%00def", f"{API}/suche?q=ab%00", f"{API}/produkte?q=abc%00def",
+                    "/materialablage/suche?q=abc%00def"):
+            assert w.get(url).status_code in (200, 400), url
+        # Befund 15: eine negative Seitengröße wird geklemmt, nicht „alles“.
+        assert len(w.get(f"{API}/faellig?status=einsatzbereit,ueberfaellig,bald_faellig&pro_seite=-1").json["artikel"]) <= 1
+        assert w.get(f"{API}/ordner/{gid}?pro_seite=-5").status_code == 200
+        # Die Produktsuche (Katalog, Artikel anlegen, Meldung zuordnen) findet auch über die Beschreibung – ganze und halbe
+        # Wörter, kurze (LIKE) wie lange (Trigrammindex), gemischt mit dem Modell; mit und ohne Volltextindex.
+        kp = k["katalog"]
+        r = kp.post(f"{API}/produkte", json={"category_id": ids["karabiner"], "manufacturer": "Testwerk", "model": "D Classic",
+                                             "article_no": "DC-1", "material_kind": "metall_hardware", "interval_months": 12,
+                                             "description": "Screwlock"})
+        assert r.status_code == 201, r.get_json()
+        dc = r.json["produkt"]["id"]
+
+        def produkte(c, q):
+            r = c.get(f"{API}/produkte", query_string={"q": q})
+            assert r.status_code == 200, r.get_json()
+            return [p["id"] for p in r.json["produkte"]]
+
+        volltext = zeilen(app, "SELECT wert FROM mat_meta WHERE schluessel = 'volltext'")
+        for stufe in (["1", "0"] if volltext and volltext[0]["wert"] == "1" else ["0"]):
+            sql(app, "UPDATE mat_meta SET wert = ? WHERE schluessel = 'volltext'", (stufe,))
+            for q in ("Screwlock", "screwl", "Classic Screwlock", "Testwerk crew", "D Screwlock DC-1"):
+                assert produkte(kp, q) == [dc], (stufe, q, produkte(kp, q))
+            assert dc in produkte(kp, "sc"), stufe
+            assert produkte(kp, "Twistlock") == [] and produkte(kp, "Classic Twistlock") == [], stufe
+            assert produkte(w, "Screwlock") == [dc], stufe                  # Artikel anlegen nutzt dieselbe Suche
+        # Ohne Volltextindex (altes SQLite, hier steht er jetzt auf 0) findet die Nummernsuche dasselbe über LIKE.
+        assert treffer(w, "555")[0] == ["AX-55501", "AX-55502"]
+        assert treffer(w, "HB-7")[0] == ["AX-55501", "AX-55502", "QQ-777"]
+        assert w.get(f"{API}/produkte?q=Alpha").json["gesamt"] == 1
+    print("Suche bestanden.")
+
+
+# --- 9. Globale Seriennummernsuche und QR-Steckbrief -------------------------------------------------------------------------
+
+SUCHE = f"{API}/globalsuche"
+QR = f"{API}/globalsuche/qr"
+PROTOKOLL = f"{API}/globalsuche/protokoll"
+GEHEIM = ("Bemerkung geheim Test", "Sperrgrund geheim Test", "Spind Erika Test", "Fach Oben Test")
+
+
+def steckbrief_holen(c, token, **mehr):
+    return c.post(QR, json=dict({"token": token, "bestaetigt": True}, **mehr), headers=H)
+
+
+def token_von(a):
+    return a["qr_adresse"].rsplit("/", 1)[1]
+
+
+def protokoll_leeren(app):
+    """Jeder Abschnitt eines geteilten Aufbaus beginnt mit leerem Suchprotokoll (wie früher mit eigenem Aufbau)."""
+    sql(app, "DELETE FROM mat_global_search")
+
+
+def bremszeilen(app):
+    """Zeilen der früheren Bremse in login_attempts (Bereich „mat-global:<Konto>“) – seit dem 18.10.2026 entsteht keine
+    mehr."""
+    return zeilen(app, "SELECT COUNT(*) AS n FROM login_attempts WHERE scope LIKE 'mat-global:%'")[0]["n"]
+
+
+def alte_zeile(app, tage, anfrage="TEST-ALT-0001"):
+    zeit = (datetime.now(timezone.utc) - timedelta(days=tage)).replace(microsecond=0).isoformat()
+    sql(app, "INSERT INTO mat_global_search (user_id, user_name, art, anfrage, treffer, item_ids, created_at) "
+             "VALUES (NULL, 'Testkonto alt', 'suche', ?, 0, '[]', ?)", (anfrage, zeit))
+
+
+def seiten_daten(r):
+    """DATEN einer Modulseite (data-daten im HTML)."""
+    html = r.get_data(as_text=True)
+    return json.loads(re.search(r'data-daten="([^"]*)"', html).group(1).replace("&#34;", '"').replace("&quot;", '"'))
+
+
+def steckbrief_aufbau(tmp):
+    """Zwei Gliederungen (zwei_gliederungen) und in B Artikel in allen Lagen, die der Steckbrief kennen muss: im
+    Fahrzeug, unter einem persönlichen Ordner, gesperrt und verloren (mit Herkunft), ausgesondert ohne Herkunft und
+    direkt in einer verschachtelten Gliederung. Das Produkt „HMS Beta“ hat ein Bild, der Gurt keins. Jeder Artikel in B
+    trägt eine Bemerkung, die nie hinausgehen darf."""
+    t = zwei_gliederungen(tmp)
+    w = t.wart_b
+    r = t.k["katalog"].post(f"{API}/produkte/{t.ids['hms']}/bild", data={"file": (jpeg(), "hms.jpg")}, headers=H,
+                            content_type="multipart/form-data")
+    assert r.status_code == 200, r.get_json()
+    t.fahrzeug_b = ordner(w, t.lager_b, "Fahrzeug NS", "fahrzeug")
+    t.spind_b = ordner(w, t.fahrzeug_b, "Spind Erika Test", "persoenlich")
+    t.fach_b = ordner(w, t.spind_b, "Fach Oben Test", "sonstiges")
+    t.teil_b = ordner(w, t.b, "Ortsgruppe Teil Test", "gliederung")
+    t.gurt_b = neuer_artikel(w, t.ids["gurt"], t.fahrzeug_b, serial_no="TEST-G-0001", manufactured_on="2020-03")
+    t.pers_b = neuer_artikel(w, t.ids["hms"], t.fach_b, serial_no="TEST-G-0002")
+    t.gesp_b = neuer_artikel(w, t.ids["hms"], t.lager_b, serial_no="TEST-G-0003")
+    t.aus_b = neuer_artikel(w, t.ids["hms"], t.lager_b, serial_no="TEST-G-0004")
+    t.verl_b = neuer_artikel(w, t.ids["hms"], t.fahrzeug_b, serial_no="TEST-G-0005")
+    t.teil_art_b = neuer_artikel(w, t.ids["hms"], t.teil_b, serial_no="TEST-G-0006")
+    # Sperrzustände direkt in der Tabelle – so, wie Sperre, Verlustmeldung und eine Aussonderung aus Phase 1 sie
+    # hinterlassen (Ausgesonderte aus Phase 1 haben keine Herkunft).
+    sql(t.app, "UPDATE mat_item SET lock_state = 'gesperrt', lock_reason = ?, folder_id = ?, origin_folder_id = ? "
+               "WHERE id = ?", (GEHEIM[1], t.sys_b["gesperrt"], t.lager_b, t.gesp_b["id"]))
+    sql(t.app, "UPDATE mat_item SET lock_state = 'verloren', lock_reason = ?, folder_id = ?, origin_folder_id = ? "
+               "WHERE id = ?", (GEHEIM[1], t.sys_b["gesperrt"], t.fahrzeug_b, t.verl_b["id"]))
+    sql(t.app, "UPDATE mat_item SET lock_state = 'ausgesondert', lock_reason = ?, folder_id = ?, origin_folder_id = NULL "
+               "WHERE id = ?", (GEHEIM[1], t.sys_b["ausgesondert"], t.aus_b["id"]))
+    t.alle_b = [t.art_b, t.gurt_b, t.pers_b, t.gesp_b, t.aus_b, t.verl_b, t.teil_art_b]
+    for x in t.alle_b:
+        sql(t.app, "UPDATE mat_item SET notes = ? WHERE id = ?", (GEHEIM[0], x["id"]))
+    return t
+
+
+def nichts_geheimes(t, r, *weitere):
+    """Die Antwort nennt weder Kennungen noch Links, Status, Prüfungen, Bemerkungen oder verdeckte Ordner."""
+    text = r.get_data(as_text=True)
+    for wort in GEHEIM + weitere + ('"id"', "/materialablage/artikel/", "/m/", "Prüferin Nachbarstadt", "1012-9001",
+                                    "Testdurchgang", '"status', "einsatzbereit", "faellig", "next_due", "notes"):
+        assert wort not in text, (wort, text)
+    for x in getattr(t, "alle_b", [t.art_b]):
+        assert token_von(x) not in text, text
+
+
+def test_globalsuche_steckbrief():
+    """Ein Aufbau mit Artikeln in allen Lagen für: QR-Steckbrief, Sperrwort, QR-Seite eines fremden Artikels und den
+    Steckbrief der Suche (zuletzt – er vergibt am Ende eine Systemnummer)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        t = steckbrief_aufbau(tmp)
+        qr_steckbrief(t)
+        sperrwort(t)
+        qr_seite_fremd(t)
+        steckbrief(t)
+
+
+def qr_steckbrief(t):
+    # Herkunft: test_material_globalsuche.py::test_qr_steckbrief – POST /globalsuche/qr erst nach Bestätigung (sonst 400,
+    # ohne Protokoll); unbekanntes Token 404 wie „gibt es nicht“; ein fremder Artikel gibt denselben Steckbrief wie die
+    # Suche (Zeile „qr“ mit der Inventarnummer); ein eigener führt zum Artikel – ohne Protokoll.
+    from app.material.services import globalsuche
+    protokoll_leeren(t.app)
+    w, uid = t.wart_a, t.k["wart_id"]
+    token_b = token_von(t.art_b)
+    for d in ({"token": token_b}, {"token": token_b, "bestaetigt": "ja"}, {"token": token_b, "bestaetigt": False}, {}):
+        r = w.post(QR, json=d, headers=H)
+        assert r.status_code == 400 and r.json["error"] == globalsuche.BESTAETIGEN_QR, (d, r.get_json())
+    assert such_protokoll(t.app) == []
+    unbekannt = steckbrief_holen(w, "GibtEsNicht-0000")
+    assert unbekannt.status_code == 404 and unbekannt.json == {"error": "Artikel nicht gefunden."}, unbekannt.get_json()
+    for token in ("", None, 123, ["x"]):
+        r = steckbrief_holen(w, token)
+        assert (r.status_code, r.get_json()) == (404, unbekannt.get_json()), (token, r.get_json())
+    r = steckbrief_holen(w, token_b)
+    assert r.status_code == 200 and set(r.json) == {"treffer", "mehr", "hinweis"}, r.get_json()
+    assert r.json["mehr"] is False and r.json["hinweis"] == globalsuche.HINWEIS and len(r.json["treffer"]) == 1
+    x = r.json["treffer"][0]
+    assert set(x) == globalsuche.FELDER and x == global_suchen(t.k["fuehrung"], "TEST-B-0001").json["treffer"][0], x
+    nichts_geheimes(t, r)
+    r = steckbrief_holen(w, token_von(t.pers_b))
+    assert r.json["treffer"][0]["ordner"] == "Lager Nachbarstadt / Fahrzeug NS / persönlicher Ordner", r.json
+    nichts_geheimes(t, r)
+    r = steckbrief_holen(w, token_von(t.gesp_b))
+    assert r.json["treffer"][0]["ordner"] == "Lager Nachbarstadt" and r.json["treffer"][0]["sperre"] == "gesperrt"
+    nichts_geheimes(t, r, "Gesperrt")
+    p = [z for z in such_protokoll(t.app) if z["user_id"] == uid]
+    assert [(z["art"], z["anfrage"], z["treffer"], json.loads(z["item_ids"])) for z in p] == [
+        ("qr", t.art_b["inventory_no"], 1, [t.art_b["id"]]), ("qr", t.pers_b["inventory_no"], 1, [t.pers_b["id"]]),
+        ("qr", t.gesp_b["inventory_no"], 1, [t.gesp_b["id"]])], p
+    # Eigener Artikel (auch gesperrt, über die Heimat): weiter zum Artikel, nichts protokolliert.
+    vorher = len(such_protokoll(t.app))
+    assert steckbrief_holen(w, token_von(t.art_a)).json == {"weiter": f"/materialablage/artikel/{t.art_a['id']}"}
+    assert steckbrief_holen(t.wart_b, token_von(t.gesp_b)).json == {"weiter": f"/materialablage/artikel/{t.gesp_b['id']}"}
+    assert len(such_protokoll(t.app)) == vorher
+    # Ohne Anmeldung 401, ohne Modulzugang 403.
+    assert t.app.test_client().post(QR, json={"token": token_b, "bestaetigt": True}, headers=H).status_code == 401
+    assert steckbrief_holen(t.k["nutzer"], token_b).status_code == 403
+
+
+def sperrwort(t):
+    # Herkunft: test_material_globalsuche.py::test_sperrwort (Entscheidung 1 vom 18.10.2026) – der Steckbrief trägt immer
+    # „sperre“: genau ein Wort („gesperrt“, „verloren gemeldet“, „ausgesondert“) oder null bei frei, ohne Grund und Datum;
+    # in der Suche wie im QR-Steckbrief. Auch ein Sperrgrund, der einen Rückruf nennt, geht nicht hinaus. Die Texte der
+    # Oberfläche dazu (Rückfrage, Angebot) prüft test_mat_bestand_browser.py::test_browser (Ablauf globalsuche).
+    from app.material.services import globalsuche
+    assert not hasattr(globalsuche, "STECKBRIEF_MIT_SPERRE")
+    assert "sperre" in globalsuche.FELDER and len(globalsuche.FELDER) == 16
+    assert set(globalsuche.SPERRE.values()) == {"gesperrt", "verloren gemeldet", "ausgesondert"}
+    sql(t.app, "UPDATE mat_item SET lock_reason = 'Rückruf Testwerk geheim' WHERE id = ?", (t.verl_b["id"],))
+    for q, sperre in (("TEST-G-0003", "gesperrt"), ("TEST-G-0005", "verloren gemeldet"),
+                      ("TEST-G-0004", "ausgesondert"), ("TEST-B-0001", None), ("TEST-G-0001", None)):
+        r = global_suchen(t.wart_a, q)
+        x = r.json["treffer"][0]
+        assert set(x) == globalsuche.FELDER and x["sperre"] == sperre, (q, x)
+        text = r.get_data(as_text=True)
+        for wort in (GEHEIM[1], "Rückruf", "lock_", "Gesperrt", "Ausgesondert"):
+            assert wort not in text, (q, wort, text)
+    for a, sperre in ((t.aus_b, "ausgesondert"), (t.verl_b, "verloren gemeldet"), (t.gesp_b, "gesperrt"),
+                      (t.art_b, None)):
+        r = steckbrief_holen(t.wart_a, token_von(a))
+        x = r.json["treffer"][0]
+        assert set(x) == globalsuche.FELDER and x["sperre"] == sperre, x
+        assert "Rückruf" not in r.get_data(as_text=True) and GEHEIM[1] not in r.get_data(as_text=True)
+    sql(t.app, "UPDATE mat_item SET lock_reason = ? WHERE id = ?", (GEHEIM[1], t.verl_b["id"]))
+
+
+def qr_seite_fremd(t):
+    # Herkunft: test_material_globalsuche.py::test_qr_seite_fremd (Paket A1R) – /m/<token> eines fremden Artikels: die
+    # Seite „fremd“ ohne Artikeldaten im HTML, nur das Token für den Knopf; kein Protokoll beim Laden; der Steckbrief
+    # erst nach Bestätigung. Ein eigener Artikel: Weiterleitung. Den Knopf drückt test_mat_bestand_browser.py.
+    protokoll_leeren(t.app)
+    w = t.wart_a
+    token_b = token_von(t.art_b)
+    r = w.get(f"/m/{token_b}")
+    assert r.status_code == 200, r.status_code
+    html = r.get_data(as_text=True)
+    assert 'data-ansicht="fremd"' in html, html[-600:]
+    assert seiten_daten(r) == {"token": token_b}
+    for wort in (t.art_b["inventory_no"], "TEST-B-0001", "OG Nachbarstadt", "Lager Nachbarstadt", "HMS Beta",
+                 "mat-banner") + GEHEIM:
+        assert wort not in html, wort
+    assert such_protokoll(t.app) == []
+    assert steckbrief_holen(w, token_b).json["treffer"][0]["inventory_no"] == t.art_b["inventory_no"]
+    assert [z["art"] for z in such_protokoll(t.app)] == ["qr"]
+    r = w.get(f"/m/{token_von(t.art_a)}")
+    assert r.status_code == 302 and r.headers["Location"].endswith(f"/materialablage/artikel/{t.art_a['id']}"), r.headers
+
+
+def steckbrief(t):
+    # Herkunft: test_material_globalsuche.py::test_steckbrief – ein fremder Treffer hat genau die Schlüssel aus FELDER:
+    # keine Kennung, kein Link, kein Prüfstatus, keine Prüfdaten, den Sperrzustand nur als ein Wort. Die Zugehörigkeit
+    # kommt aus der Heimat: Gesperrte und Verlorene unter ihrem Herkunftsordner, Ausgesonderte ohne Herkunft nur bei der
+    # Gliederung, ein persönlicher Ordner nur als „persönlicher Ordner“, eine verschachtelte Gliederung mit eigenem
+    # Namen. Suchen darf jeder mit Modulzugang, auch ohne Bestand; wer B sieht, findet dort nichts Fremdes, und die
+    # Verwaltung sieht alles und bekommt deshalb 409.
+    from app.material.services import globalsuche
+    protokoll_leeren(t.app)
+    w = t.wart_a
+    gurt = t.wart_b.get(f"{API}/artikel/{t.gurt_b['id']}").json["artikel"]
+    assert gurt["retire_by"], gurt
+
+    def einer(q):
+        r = global_suchen(w, q)
+        assert r.status_code == 200, (q, r.get_json())
+        assert set(r.json) == {"treffer", "mehr", "hinweis"} and r.json["mehr"] is False, r.json
+        assert r.json["hinweis"] == globalsuche.HINWEIS and len(r.json["treffer"]) == 1, r.json
+        x = r.json["treffer"][0]
+        assert set(x) == globalsuche.FELDER, set(x) ^ globalsuche.FELDER
+        nichts_geheimes(t, r)
+        return x, r
+
+    x, r = einer("test-g-0001")                         # ohne Rücksicht auf Groß/klein
+    assert x == {"inventory_no": t.gurt_b["inventory_no"], "serial_no": "TEST-G-0001", "hersteller": "Testwerk",
+                 "modell": "Gurt Alpha", "beschreibung": "", "artikelnummer": "GA-100", "norm": "",
+                 "materialart": "textil", "kategorie": "PSA gegen Absturz / Gurte", "vorschau": None,
+                 "hergestellt": "2020-03", "lebensende": gurt["retire_by"], "gliederung": "OG Nachbarstadt",
+                 "ordner": "Lager Nachbarstadt / Fahrzeug NS", "sperre": None, "demo": False}, x
+    x, r = einer("TEST-B-0001")
+    assert x["inventory_no"] == t.art_b["inventory_no"] and x["ordner"] == "Lager Nachbarstadt", x
+    assert x["materialart"] == "Metall" and x["lebensende"] is None and x["hergestellt"] is None, x
+    assert x["sperre"] is None, x
+    assert x["kategorie"] == "PSA gegen Absturz / Karabiner" and x["modell"] == "HMS Beta", x
+    # Das Produktbild ist Katalog und ohnehin global – als Vorschau, die jeder mit Modulzugang laden darf.
+    assert re.fullmatch(r"/media/material/thumb/[0-9a-f]+\.jpg", x["vorschau"]), x
+    assert w.get(x["vorschau"]).status_code == 200
+    x, r = einer("TEST-G-0002")
+    assert x["ordner"] == "Lager Nachbarstadt / Fahrzeug NS / persönlicher Ordner", x
+    # Gesperrt, verloren und ausgesondert: genau ein Wort – der Systemordner steht nicht im Pfad, der Grund nirgends.
+    x, r = einer("TEST-G-0003")                         # gesperrt, Herkunft Lager
+    assert x["ordner"] == "Lager Nachbarstadt" and x["sperre"] == "gesperrt", x
+    nichts_geheimes(t, r, "Gesperrt")
+    x, r = einer("TEST-G-0005")                         # verloren, Herkunft Fahrzeug
+    assert x["ordner"] == "Lager Nachbarstadt / Fahrzeug NS" and x["sperre"] == "verloren gemeldet", x
+    nichts_geheimes(t, r, "Gesperrt")
+    x, r = einer("TEST-G-0004")                         # ausgesondert ohne Herkunft (Filter NULL: fremd)
+    assert x["ordner"] == "" and x["gliederung"] == "OG Nachbarstadt" and x["sperre"] == "ausgesondert", x
+    nichts_geheimes(t, r, "Ausgesondert")
+    x, r = einer("TEST-G-0006")
+    assert x["gliederung"] == "Ortsgruppe Teil Test" and x["ordner"] == "", x
+    # Jede Suche steht im Protokoll – Normalform, Treffer, Kennungen.
+    p = such_protokoll(t.app)
+    assert [(z["art"], z["anfrage"], z["treffer"], json.loads(z["item_ids"]), z["user_id"], z["user_name"])
+            for z in p] == [("suche", q, 1, [i], t.k["wart_id"], "wart") for q, i in (
+                ("test-g-0001", t.gurt_b["id"]), ("TEST-B-0001", t.art_b["id"]), ("TEST-G-0002", t.pers_b["id"]),
+                ("TEST-G-0003", t.gesp_b["id"]), ("TEST-G-0005", t.verl_b["id"]), ("TEST-G-0004", t.aus_b["id"]),
+                ("TEST-G-0006", t.teil_art_b["id"]))], p
+    # Eine Seriennummer, die es nirgends gibt: 200 ohne Treffer – und trotzdem im Protokoll.
+    r = global_suchen(w, "TEST-NIRGENDS-0815")
+    assert r.status_code == 200 and r.json == {"treffer": [], "mehr": False, "hinweis": globalsuche.HINWEIS}, r.json
+    assert such_protokoll(t.app)[-1]["treffer"] == 0
+    # Suchen darf jeder mit Modulzugang: ein Mitglied ohne Bestand, ein Prüfer mit Häkchen ohne Freigabe – das Häkchen
+    # ohne Stufe im Modul gibt keinen Zugang.
+    mg, _ = neues_konto(t.app, "mitglied2@example.org", name="Mitglied Test")
+    assert mg.get(f"{API}/start").json["darf"]["lesen"] is False
+    assert global_suchen(mg, "TEST-B-0001").json["treffer"][0]["inventory_no"] == t.art_b["inventory_no"]
+    pr, _ = neues_konto(t.app, "pruefer3@example.org", name="Prüfer Test", mat_pruefer=True, urkundennummer="1012-0003")
+    assert global_suchen(pr, "TEST-B-0001").status_code == 200
+    nur_haken, _ = neues_konto(t.app, "pruefer4@example.org", name="Prüfer ohne Stufe", stufe=0, mat_pruefer=True,
+                               urkundennummer="1012-0004")
+    r = global_suchen(nur_haken, "TEST-B-0001")
+    assert r.status_code == 403 and "nicht freigeschaltet" in r.json["error"], r.get_json()
+    # Wer B sieht – auch nur zum Prüfen –, findet den Artikel mit der normalen Suche; die globale zeigt nur Fremdes (hier
+    # nichts). Die Verwaltung sieht alles: 409 – ebenso die Material-Verwaltung ohne Plattform-Verwaltung.
+    for c in (t.wart_b, t.pruefer_b):
+        r = global_suchen(c, "TEST-B-0001")
+        assert r.status_code == 200 and r.json["treffer"] == [], r.get_json()
+    for c in (t.adm, t.k["katalog"]):
+        r = global_suchen(c, "TEST-B-0001")
+        assert r.status_code == 409 and r.json["error"] == globalsuche.SIEHT_ALLES, r.get_json()
+    # Vom System vergebene Seriennummern findet die globale Suche nie (die Anfrage käme ohnehin nicht durch).
+    sql(t.app, "UPDATE mat_item SET serial_generated = 1 WHERE id = ?", (t.art_b["id"],))
+    assert global_suchen(w, "TEST-B-0001").json["treffer"] == []
+
+
+def test_globalsuche():
+    """Ein Aufbau (zwei_gliederungen) für die übrigen Abschnitte der globalen Suche – je Abschnitt mit leerem
+    Suchprotokoll. Die Reihenfolge zählt: „nur Fremde“ gibt dem Materialwart von A am Ende Lesen in B, die Probe der
+    Anmeldebremse („keine Bremse“) steht zuletzt."""
+    with tempfile.TemporaryDirectory() as tmp:
+        t = zwei_gliederungen(tmp)
+        t.mitglied, t.mitglied_id = neues_konto(t.app, "mitglied2@example.org", name="Mitglied Test")
+        globalsuche_eingaben(t)
+        angebot(t)
+        angebot_ueber_suche(t)
+        eindeutiger_treffer(t)
+        dublette_ohne_bremse(t)
+        produkte = zehn_und_mehr(t)
+        teilfreigabe(t)
+        protokoll_der_verwaltung(t)
+        nur_fremde(t, produkte)
+        keine_bremse(t)
+
+
+def globalsuche_eingaben(t):
+    # Herkunft: test_material_globalsuche.py::test_eingaben und test_material_systemnummer.py::test_import_drei_zeichen
+    # (die Zeilen zur Suche, Wunsch vom 08.11.2026) – ohne Bestätigung, zu kurz oder zu lang, vergebene Nummern: 400. Die
+    # Material-Verwaltung sieht alles: 409. Nichts davon steht im Protokoll. Eine Seriennummer aus dem eigenen Bereich
+    # hält die Suche nicht mehr auf (Entscheidung vom 18.10.2026) – sie läuft, steht im Protokoll und findet nur
+    # Fremdes. Ohne Anmeldung 401, ohne Modulzugang 403.
+    from app.material.services import globalsuche
+    protokoll_leeren(t.app)
+    w = t.wart_a
+    for d in ({"q": "TEST-B-0001"}, {"q": "TEST-B-0001", "bestaetigt": "true"},
+              {"q": "TEST-B-0001", "bestaetigt": 1}, {"q": "TEST-B-0001", "bestaetigt": False}, {}):
+        r = w.post(SUCHE, json=d, headers=H)
+        assert r.status_code == 400 and r.json["error"] == globalsuche.BESTAETIGEN, (d, r.get_json())
+    # Seit dem 08.11.2026 ab 3 Zeichen (vorher 4): „AB“ und „ A  “ (Leerraum außen zählt nicht) sind zu kurz.
+    assert globalsuche.MIN_ZEICHEN == 3 and "Mindestens 3 und" in globalsuche.ZU_KURZ
+    for q in ("AB", "  A ", " A  ", "x" * 81, "", None, 12345678, ["TEST-B-0001"]):
+        r = global_suchen(w, q)
+        assert r.status_code == 400 and r.json["error"] == globalsuche.ZU_KURZ, (q, r.get_json())
+    assert global_suchen(w, "x" * 80).status_code == 200            # 80 Zeichen gehen noch
+    for q in ("M-000001", "m-000001", "M-TEST1", "STR-000001", "str-12345", " STR-000001 "):
+        r = global_suchen(w, q)
+        assert r.status_code == 400 and r.json["error"] == globalsuche.NUR_HERSTELLER, (q, r.get_json())
+    assert len(such_protokoll(t.app)) == 1                                  # nur die Suche mit 80 Zeichen
+    r = global_suchen(w, "ABC")                                             # drei Zeichen gehen
+    assert r.status_code == 200 and r.json["treffer"] == [], r.get_json()
+    assert len(such_protokoll(t.app)) == 2
+    # Im eigenen Bereich – auch klein geschrieben und mit Leerraum: Die Suche läuft und zeigt nur Fremdes (hier nichts);
+    # sie steht im Protokoll.
+    for q in ("TEST-A-0001", "test-a-0001", "  TEST-A-0001 "):
+        r = global_suchen(w, q)
+        assert r.status_code == 200 and r.json["treffer"] == [] and r.json["mehr"] is False, (q, r.get_json())
+    assert [(z["anfrage"], z["treffer"]) for z in such_protokoll(t.app)][2:] == [
+        ("TEST-A-0001", 0), ("test-a-0001", 0), ("TEST-A-0001", 0)]
+    # Die Material-Verwaltung sieht alles – für sie gibt es nichts Fremdes: 409, nicht protokolliert. Eine unbrauchbare
+    # Anfrage bleibt auch bei ihr beim eigenen Fehler (400).
+    for q in ("TEST-B-0001", "TEST-A-0001", "TEST-NIRGENDS-0815"):
+        r = global_suchen(t.adm, q)
+        assert r.status_code == 409 and r.json["error"] == globalsuche.SIEHT_ALLES, (q, r.get_json())
+    assert global_suchen(t.adm, "STR-000001").json["error"] == globalsuche.NUR_HERSTELLER
+    assert t.adm.post(SUCHE, json={"q": "TEST-B-0001"}, headers=H).json["error"] == globalsuche.BESTAETIGEN
+    assert len(such_protokoll(t.app)) == 5 and bremszeilen(t.app) == 0
+    # Leerraum in der Mitte zählt einfach, Steuerzeichen als Leerraum – so steht die Anfrage im Protokoll.
+    assert global_suchen(w, "TEST \t  NIRGENDS\x00 0815").status_code == 200
+    assert such_protokoll(t.app)[-1]["anfrage"] == "TEST NIRGENDS 0815"
+    # Ohne Anmeldung 401, ohne Modulzugang 403 mit dem Grund.
+    assert t.app.test_client().post(SUCHE, json={"q": "TEST-B-0001", "bestaetigt": True}, headers=H).status_code == 401
+    r = global_suchen(t.k["nutzer"], "TEST-B-0001")
+    assert r.status_code == 403 and "nicht freigeschaltet" in r.json["error"], r.get_json()
+    # GET gibt es nicht – die Suche ändert das Protokoll.
+    assert w.get(f"{SUCHE}?q=TEST-B-0001").status_code == 405
+
+
+def angebot(t):
+    # Herkunft: test_material_globalsuche.py::test_angebot (Entscheidung 2 vom 18.10.2026) – angeboten wird die globale
+    # Suche zu jeder tauglichen Anfrage (3–80 Zeichen, keine vergebene Nummer), unabhängig von lokalen Treffern, auch wenn
+    # ein eigener Artikel genau diese Nummer hat. Nur wer alles sieht (Material-Verwaltung, die Plattform-Verwaltung
+    # eingeschlossen), bekommt kein Angebot; ein Konto ganz ohne Bestand (Mitglied ohne Freigabe) schon. Die Schalter der
+    # Lieferung sind fort.
+    from flask import g
+
+    from app.material.services import globalsuche
+    for name in ("ANGEBOT", "ANGEBOTE", "IM_BEREICH", "exakt_sichtbar"):
+        assert not hasattr(globalsuche, name), name
+    adm_id = zeilen(t.app, "SELECT id FROM users WHERE email = 'admin@example.org'")[0]["id"]
+    fragen = ("TEST-A-0001", " test-a-0001 ", "TEST-B-0001", "TEST-A-000", "TEST", "AB", "x" * 81, "STR-000001",
+              "M-000001")
+    tauglich = [True] * 5 + [False] * 4
+
+    def als(uid):
+        with t.app.test_request_context():
+            from app import db
+            g.user = db.query("SELECT * FROM users WHERE id = ?", (uid,), one=True)
+            return [globalsuche.angebot(q) for q in fragen], globalsuche.sieht_alles()
+    assert als(t.k["wart_id"]) == (tauglich, False)          # eigene, fremde und Teilnummern
+    assert als(t.mitglied_id) == (tauglich, False)           # ohne Bestand (artikel_filter „0“)
+    assert als(adm_id) == ([False] * len(fragen), True)      # sieht alles
+    assert als(t.k["katalog_id"]) == ([False] * len(fragen), True)     # Material-Verwaltung: ebenso
+
+
+def angebot_ueber_suche(t):
+    # Herkunft: test_material_globalsuche.py::test_angebot_ueber_suche (Paket A1R) – GET /suche liefert exakt_lokal und
+    # global_angebot (über globalsuche.angebot): Angebot bei fremder und bei eigener Seriennummer, auch neben
+    # Teiltreffern – exakt_lokal sagt, ob ein eigener Artikel genau diese Nummer hat. Ein Mitglied ohne Bestand bekommt
+    # das Angebot (und keinen Treffer), die Material-Verwaltung nie. Die lokale Suche protokolliert nichts.
+    protokoll_leeren(t.app)
+    w = t.wart_a
+    r = w.get(f"{API}/suche", query_string={"q": "TEST-B-0001"})
+    assert r.status_code == 200 and r.json["treffer"] == [] and r.json["exakt_lokal"] is False, r.get_json()
+    assert r.json["global_angebot"] is True, r.json
+    r = w.get(f"{API}/suche", query_string={"q": "test-a-0001"})
+    assert r.json["gesamt"] == 1 and r.json["exakt_lokal"] is True and r.json["global_angebot"] is True, r.json
+    r = w.get(f"{API}/suche", query_string={"q": "TEST-A-000"})               # Teiltreffer, kein exakter
+    assert r.json["gesamt"] >= 1 and r.json["exakt_lokal"] is False and r.json["global_angebot"] is True, r.json
+    for q in ("AB", "M-000001", "STR-000001"):
+        assert w.get(f"{API}/suche", query_string={"q": q}).json["global_angebot"] is False, q
+    r = t.mitglied.get(f"{API}/suche", query_string={"q": "TEST-B-0001"})
+    assert r.status_code == 200 and r.json["treffer"] == [] and r.json["global_angebot"] is True, r.get_json()
+    for q in ("TEST-A-0001", "TEST-B-0001", "TEST-NIRGENDS-0815"):
+        for c in (t.adm, t.k["katalog"]):
+            r = c.get(f"{API}/suche", query_string={"q": q})
+            assert r.status_code == 200 and r.json["global_angebot"] is False, (q, r.json)
+    assert t.adm.get(f"{API}/suche", query_string={"q": "TEST-B-0001"}).json["gesamt"] == 1
+    assert such_protokoll(t.app) == []
+
+
+def eindeutiger_treffer(t):
+    # Herkunft: test_material_globalsuche.py::test_eindeutiger_treffer (Prüfung der Nachbesserung, Entscheidung 2) – ein
+    # eindeutiger eigener Treffer öffnet den Artikel weiter direkt; taugt die Anfrage für die globale Suche, nimmt die
+    # Weiterleitung sie mit (?q=), und die Artikelseite bekommt sie als „suche“ für das Angebot unter dem Kopf, auch bei
+    # einem Teiltreffer. Ohne q bei Inventarnummern, zu kurzen Anfragen und für die Material-Verwaltung; das Laden steht
+    # nicht im Protokoll; ein fremder Artikel bleibt 404, auch mit q.
+    protokoll_leeren(t.app)
+    w, a = t.wart_a, t.art_a
+    for q in ("TEST-A-0001", "test-a-0001", "TEST-A-000"):
+        r = w.get("/materialablage/suche", query_string={"q": q})
+        assert r.status_code == 302, (q, r.status_code)
+        assert r.headers["Location"].endswith(f"/materialablage/artikel/{a['id']}?q={q}"), r.headers["Location"]
+        r = w.get(f"/materialablage/artikel/{a['id']}", query_string={"q": q})
+        assert r.status_code == 200 and seiten_daten(r) == {"id": a["id"], "suche": q}, seiten_daten(r)
+    # Inventarnummern taugen nicht für die globale Suche: Weiterleitung ohne q.
+    r = w.get("/materialablage/suche", query_string={"q": a["inventory_no"]})
+    assert r.status_code == 302 and r.headers["Location"].endswith(f"/materialablage/artikel/{a['id']}"), r.headers
+    # Was nicht taugt, übergeht die Artikelseite.
+    for q in (a["inventory_no"], "STR-000001", "AB", "x" * 81, ""):
+        assert seiten_daten(w.get(f"/materialablage/artikel/{a['id']}", query_string={"q": q})) == {"id": a["id"]}, q
+    # Die Material-Verwaltung (hier die Plattform-Verwaltung) sieht alles: kein Angebot, also auch kein q.
+    r = t.adm.get("/materialablage/suche", query_string={"q": "TEST-B-0001"})
+    assert r.status_code == 302 and r.headers["Location"].endswith(f"/materialablage/artikel/{t.art_b['id']}"), r.headers
+    r = t.adm.get(f"/materialablage/artikel/{t.art_b['id']}", query_string={"q": "TEST-B-0001"})
+    assert seiten_daten(r) == {"id": t.art_b["id"]}
+    # Fremdes bleibt fremd – auch mit q.
+    r = w.get(f"/materialablage/artikel/{t.art_b['id']}", query_string={"q": "TEST-B-0001"})
+    assert r.status_code == 404 and "TEST-B-0001" not in r.get_data(as_text=True)
+    assert such_protokoll(t.app) == []
+
+
+def dublette_ohne_bremse(t):
+    # Herkunft: test_material_globalsuche.py::test_dublette_ohne_bremse (A1R, 3.7; 18.10.2026) – die fremde Dublette beim
+    # Anlegen steht weiter im Protokoll (Art „dublette“), gebremst wird sie nicht: zwölf Suchen und zwölf Dubletten im
+    # Wechsel – jede Suche 200, jede Dublette 409 mit dem festen Text (ohne Inventarnummer und Gliederung), nie 429, und
+    # alle 24 im Protokoll. Die Meldung nennt den Weg wie die Oberfläche – keine „globale Suche“.
+    from app.material.services.bestand import FremdeDublette
+    protokoll_leeren(t.app)
+    w = t.wart_a
+    for n in range(12):
+        assert global_suchen(w, "TEST-B-0001").status_code == 200, n
+        r = w.post(f"{API}/artikel", json={"product_id": t.ids["hms"], "folder_id": t.lager_a, "serial_no": "TEST-B-0001"},
+                   headers=H)
+        assert r.status_code == 409 and r.json["error"] == FremdeDublette.TEXT, (n, r.get_json())
+    assert t.art_b["inventory_no"] not in r.json["error"] and "Nachbarstadt" not in r.json["error"], r.get_json()
+    assert "Außerhalb deines Bereichs" in r.json["error"] and "global" not in r.json["error"], r.get_json()
+    p = such_protokoll(t.app)
+    assert [z["art"] for z in p] == ["suche", "dublette"] * 12, p
+    assert {(z["user_id"], z["anfrage"], z["treffer"], z["item_ids"]) for z in p} == {
+        (t.k["wart_id"], "TEST-B-0001", 1, json.dumps([t.art_b["id"]]))}, p
+    assert bremszeilen(t.app) == 0
+    assert not zeilen(t.app, "SELECT 1 FROM mat_item WHERE serial_no = 'TEST-B-0001' AND id <> ?", (t.art_b["id"],))
+
+
+def zehn_und_mehr(t):
+    # Herkunft: test_material_globalsuche.py::test_zehn_und_mehr – dieselbe Seriennummer an elf Artikeln (verschiedene
+    # Produkte): höchstens zehn Treffer, nach Kennung, und „mehr“ – eine Gesamtzahl gibt es nicht. Mit genau zehn ist
+    # „mehr“ falsch. Liefert die elf Produkte („Testkarabiner 01“ bis „11“) für nur_fremde.
+    protokoll_leeren(t.app)
+    ids, produkte = [], []
+    for n in range(11):
+        r = t.k["katalog"].post(f"{API}/produkte", json={
+            "category_id": t.ids["karabiner"], "manufacturer": "Testwerk", "model": f"Testkarabiner {n + 1:02d}",
+            "material_kind": "metall_hardware", "interval_months": 12})
+        assert r.status_code == 201, r.get_json()
+        produkte.append(r.json["produkt"]["id"])
+        ids.append(neuer_artikel(t.wart_b, produkte[-1], t.lager_b, serial_no="TEST-ELF-0001")["id"])
+        if n == 9:
+            r = global_suchen(t.wart_a, "TEST-ELF-0001")
+            assert len(r.json["treffer"]) == 10 and r.json["mehr"] is False, r.json
+    r = global_suchen(t.wart_a, "test-elf-0001")
+    assert r.status_code == 200 and len(r.json["treffer"]) == 10 and r.json["mehr"] is True, r.json
+    assert "gesamt" not in r.json and "11" not in json.dumps([x["modell"] for x in r.json["treffer"]])
+    assert [x["modell"] for x in r.json["treffer"]] == [f"Testkarabiner {n:02d}" for n in range(1, 11)]
+    z = such_protokoll(t.app)[-1]
+    assert z["treffer"] == 10 and json.loads(z["item_ids"]) == ids[:10], z
+    return produkte
+
+
+def teilfreigabe(t):
+    # Herkunft: test_material_globalsuche.py::test_teilfreigabe (Prüfung der Nachbesserung) – ein externer Prüfer mit
+    # Freigabe nur am Lager von A findet global auch einen Artikel aus dem Fahrzeug von A (derselben Gliederung, aber
+    # außerhalb seiner Freigabe) mit „OG Musterstadt“ als Zugehörigkeit. Darum sprechen die Texte von „außerhalb deines
+    # Bereichs“ und der Hinweis von der Freigabe am Ordner; die Texte der Oberfläche (Angebot, Trennlinie, Rückfrage,
+    # Übersicht ohne Freigabe) prüft test_mat_bestand_browser.py::test_browser (Ablauf globalsuche).
+    from app.material.services import globalsuche
+    protokoll_leeren(t.app)
+    fahrzeug_a = ordner(t.wart_a, t.a, "Fahrzeug Musterstadt", "fahrzeug")
+    im_lager = neuer_artikel(t.wart_a, t.ids["hms"], t.lager_a, serial_no="TEST-TEIL-0001")
+    im_fahrzeug = neuer_artikel(t.wart_a, t.ids["gurt"], fahrzeug_a, serial_no="TEST-TEIL-0001", manufactured_on="2024-01")
+    extern, extern_id = neues_konto(t.app, "extern@example.org", name="Prüfer extern Test", mat_pruefer=True,
+                                    urkundennummer="1012-9002")
+    freigeben(t.adm, t.lager_a, extern_id, "pruefen")
+    # Lokal sieht er nur den aus dem Lager – und bekommt das Angebot.
+    s = extern.get(f"{API}/suche", query_string={"q": "TEST-TEIL-0001"}).json
+    assert [x["id"] for x in s["treffer"]] == [im_lager["id"]] and s["exakt_lokal"] is True, s
+    assert s["global_angebot"] is True, s
+    # Global der aus dem Fahrzeug: dieselbe Gliederung, außerhalb seiner Freigabe.
+    r = global_suchen(extern, "TEST-TEIL-0001")
+    assert r.status_code == 200 and r.json["mehr"] is False, r.get_json()
+    assert [(x["inventory_no"], x["gliederung"], x["ordner"]) for x in r.json["treffer"]] == [
+        (im_fahrzeug["inventory_no"], "OG Musterstadt", "Fahrzeug Musterstadt")], r.json
+    assert json.loads(such_protokoll(t.app)[-1]["item_ids"]) == [im_fahrzeug["id"]]
+    assert r.json["hinweis"] == globalsuche.HINWEIS and "in der Gliederung" not in globalsuche.HINWEIS
+    assert "Ordner" in globalsuche.HINWEIS
+    # Die Rückmeldung ohne Bestätigung sagt „außerhalb deines Bereichs“, nicht „global“.
+    r = extern.post(SUCHE, json={"q": "TEST-TEIL-0001"}, headers=H)
+    assert r.status_code == 400 and r.json["error"] == globalsuche.BESTAETIGEN, r.get_json()
+    assert "außerhalb deines Bereichs" in globalsuche.BESTAETIGEN and "global" not in globalsuche.BESTAETIGEN
+    # Der Materialwart von A sieht beide – global findet er nichts.
+    assert global_suchen(t.wart_a, "TEST-TEIL-0001").json["treffer"] == []
+
+
+def protokoll_der_verwaltung(t):
+    # Herkunft: test_material_globalsuche.py::test_protokoll – das Protokoll liest nur die Plattform-Verwaltung: neueste
+    # zuerst, je Zeile Zeit, Name, Art, Anfrage, Treffer und die Gliederungen der Treffer, seitenweise. Was älter als
+    # zwölf Monate ist, fällt heraus – beim Schreiben einer neuen Zeile, beim Neustart der Anwendung und beim Lesen.
+    from app.material.routes_global import NUR_VERWALTUNG
+    protokoll_leeren(t.app)
+    assert global_suchen(t.wart_a, "TEST-B-0001").status_code == 200
+    assert steckbrief_holen(t.k["fuehrung"], token_von(t.art_b)).status_code == 200
+    assert global_suchen(t.wart_a, "TEST-NIRGENDS-0815").status_code == 200
+    r = t.adm.get(PROTOKOLL)
+    assert r.status_code == 200 and (r.json["gesamt"], r.json["seite"], r.json["pro_seite"]) == (3, 1, 50), r.json
+    e = r.json["eintraege"]
+    assert [(x["name"], x["art"], x["anfrage"], x["treffer"], x["gliederungen"]) for x in e] == [
+        ("wart", "suche", "TEST-NIRGENDS-0815", 0, []),
+        ("fuehrung", "qr", t.art_b["inventory_no"], 1, ["OG Nachbarstadt"]),
+        ("wart", "suche", "TEST-B-0001", 1, ["OG Nachbarstadt"])], e
+    assert all(set(x) == {"id", "zeit", "name", "art", "anfrage", "treffer", "gliederungen"} for x in e), e
+    assert datetime.fromisoformat(e[0]["zeit"]) >= datetime.fromisoformat(e[-1]["zeit"])
+    # Nur die Plattform-Verwaltung – Materialwarte (auch der Gliederung der Treffer), Führungskraft, die
+    # Material-Verwaltung und Prüfer nicht (ein Protokoll über Personen); ohne Modulzugang ebenso 403, ohne Anmeldung 401.
+    for c in (t.wart_a, t.wart_b, t.k["fuehrung"], t.k["katalog"], t.k["pruefer"], t.pruefer_b, t.k["nutzer"]):
+        r = c.get(PROTOKOLL)
+        assert r.status_code == 403 and r.json["error"] == NUR_VERWALTUNG, r.get_json()
+    assert t.app.test_client().get(PROTOKOLL).status_code == 401
+    # Seiten: Unsinn 400, hinter dem Ende leer.
+    for s in ("abc", "0", "-1", "1.5"):
+        assert t.adm.get(PROTOKOLL, query_string={"seite": s}).status_code == 400, s
+    r = t.adm.get(PROTOKOLL, query_string={"seite": 2})
+    assert r.status_code == 200 and r.json["eintraege"] == [] and r.json["gesamt"] == 3, r.json
+    # Zwölf Monate: beim Lesen …
+    alte_zeile(t.app, 366)
+    alte_zeile(t.app, 300, "TEST-JUENGER-0001")
+    r = t.adm.get(PROTOKOLL)
+    assert [x["anfrage"] for x in r.json["eintraege"]][-1] == "TEST-JUENGER-0001" and r.json["gesamt"] == 4, r.json
+    assert {z["anfrage"] for z in such_protokoll(t.app)} == {"TEST-B-0001", t.art_b["inventory_no"], "TEST-NIRGENDS-0815",
+                                                              "TEST-JUENGER-0001"}
+    # … beim Schreiben einer neuen Zeile (Suche wie QR) …
+    alte_zeile(t.app, 400)
+    assert global_suchen(t.wart_a, "TEST-B-0001").status_code == 200
+    assert "TEST-ALT-0001" not in {z["anfrage"] for z in such_protokoll(t.app)}
+    alte_zeile(t.app, 400)
+    assert steckbrief_holen(t.wart_a, token_von(t.art_b)).status_code == 200
+    assert "TEST-ALT-0001" not in {z["anfrage"] for z in such_protokoll(t.app)}
+    # … und beim Neustart der Anwendung.
+    alte_zeile(t.app, 366)
+    make_app(os.path.dirname(t.app.config["DB_PATH"]))
+    anfragen = [z["anfrage"] for z in such_protokoll(t.app)]
+    assert "TEST-ALT-0001" not in anfragen and "TEST-JUENGER-0001" in anfragen and len(anfragen) == 6, anfragen
+    # Seitenweise: 50 je Seite.
+    for n in range(50):
+        alte_zeile(t.app, 1, f"TEST-SEITE-{n:04d}")
+    r1, r2 = t.adm.get(PROTOKOLL).json, t.adm.get(PROTOKOLL, query_string={"seite": 2}).json
+    assert len(r1["eintraege"]) == 50 and len(r2["eintraege"]) == 6 and r1["gesamt"] == r2["gesamt"] == 56
+    assert not {x["id"] for x in r1["eintraege"]} & {x["id"] for x in r2["eintraege"]}
+    # Angezeigt wird es als zugeklappter Abschnitt in der Nutzerverwaltung.
+    html = t.adm.get("/leitstelle").get_data(as_text=True)
+    assert 'id="mat-globalsuche"' in html and "Globale Suchen (Materialablage)" in html, html[-800:]
+    assert "js/admin_globalsuche.js" in html
+
+
+def nur_fremde(t, produkte):
+    # Herkunft: test_material_globalsuche.py::test_nur_fremde (Entscheidung 2 vom 18.10.2026) – dieselbe Seriennummer in A
+    # (sichtbar) und B (fremd): Die globale Suche von A liefert nur die Artikel aus B und protokolliert nur deren
+    # Kennungen; aus Sicht von B ist es umgekehrt. Die Bedingung steht in der Abfrage: Elf eigene Artikel mit kleineren
+    # Kennungen verdrängen die fremden nicht aus den zehn Treffern, und „mehr“ zählt nur Fremde. Wer beide Gliederungen
+    # sieht, findet global nichts mehr. Die Produkte 01–11 stammen aus zehn_und_mehr, 12 und 13 kommen dazu.
+    from app.material.services import globalsuche
+    protokoll_leeren(t.app)
+    for n in (12, 13):
+        r = t.k["katalog"].post(f"{API}/produkte", json={
+            "category_id": t.ids["karabiner"], "manufacturer": "Testwerk", "model": f"Testkarabiner {n:02d}",
+            "material_kind": "metall_hardware", "interval_months": 12})
+        assert r.status_code == 201, r.get_json()
+        produkte.append(r.json["produkt"]["id"])
+    # Erst elf in A (kleinere Kennungen), dann zwei in B – alle mit derselben Seriennummer, je ein anderes Produkt.
+    eigen = [neuer_artikel(t.wart_a, produkte[n], t.lager_a, serial_no="TEST-BEIDE-0001")["id"] for n in range(11)]
+    fremd = [neuer_artikel(t.wart_b, produkte[n], t.lager_b, serial_no="TEST-BEIDE-0001")["id"] for n in (11, 12)]
+    # Die lokale Suche von A findet die eigenen und bietet die globale trotzdem an.
+    s = t.wart_a.get(f"{API}/suche", query_string={"q": "TEST-BEIDE-0001"}).json
+    assert s["gesamt"] == 11 and s["exakt_lokal"] is True and s["global_angebot"] is True, s
+    r = global_suchen(t.wart_a, "test-beide-0001")
+    assert r.status_code == 200 and r.json["mehr"] is False, r.get_json()
+    assert [(x["modell"], x["gliederung"]) for x in r.json["treffer"]] == [
+        ("Testkarabiner 12", "OG Nachbarstadt"), ("Testkarabiner 13", "OG Nachbarstadt")], r.json
+    nichts_geheimes(t, r)
+    p = such_protokoll(t.app)
+    assert len(p) == 1 and (p[-1]["art"], p[-1]["anfrage"], p[-1]["treffer"]) == ("suche", "test-beide-0001", 2) \
+        and json.loads(p[-1]["item_ids"]) == fremd, p[-1]
+    # Aus Sicht von B sind die elf aus A fremd: zehn Treffer (die kleinsten Kennungen) und „mehr“.
+    r = global_suchen(t.wart_b, "TEST-BEIDE-0001")
+    assert len(r.json["treffer"]) == 10 and r.json["mehr"] is True, r.json
+    assert {x["gliederung"] for x in r.json["treffer"]} == {"OG Musterstadt"}
+    assert json.loads(such_protokoll(t.app)[-1]["item_ids"]) == eigen[:10]
+    # Genau zehn fremde: „mehr“ ist falsch – die eigenen zwei in B zählen nicht mit.
+    sql(t.app, "UPDATE mat_item SET serial_no = 'TEST-ANDERS-0001' WHERE id = ?", (eigen[-1],))
+    r = global_suchen(t.wart_b, "TEST-BEIDE-0001")
+    assert len(r.json["treffer"]) == 10 and r.json["mehr"] is False, r.json
+    # Ohne Bestätigung nichts – nicht protokolliert.
+    n = len(such_protokoll(t.app))
+    r = t.wart_a.post(SUCHE, json={"q": "TEST-BEIDE-0001"}, headers=H)
+    assert r.status_code == 400 and r.json["error"] == globalsuche.BESTAETIGEN
+    assert len(such_protokoll(t.app)) == n
+    # Wer beide Gliederungen sieht, findet global nichts mehr – die normale Suche hat alle.
+    freigeben(t.adm, t.b, t.k["wart_id"], "lesen")
+    r = global_suchen(t.wart_a, "TEST-BEIDE-0001")
+    assert r.status_code == 200 and r.json["treffer"] == [] and r.json["mehr"] is False, r.json
+    assert json.loads(such_protokoll(t.app)[-1]["item_ids"]) == [] and such_protokoll(t.app)[-1]["treffer"] == 0
+    assert t.wart_a.get(f"{API}/suche", query_string={"q": "TEST-BEIDE-0001"}).json["gesamt"] == 12
+
+
+def keine_bremse(t):
+    # Herkunft: test_material_globalsuche.py::test_keine_bremse (Wunsch des Betreibers vom 18.10.2026: „Entferne die
+    # Bremse komplett.“) – zwölf Suchen nach einer fremden und zwölf nach einer eigenen Seriennummer und zwölf
+    # QR-Steckbriefe hintereinander: alle 200, nie 429, alle 36 mit Namen im Protokoll (auch in der Ansicht der
+    # Verwaltung); keine Zeile „mat-global:…“ in login_attempts. Was ohnehin scheitert, antwortet wie sonst und steht
+    # nicht im Protokoll. Die Anmeldebremse bleibt – darum zuletzt.
+    from app.material.services import globalprotokoll, globalsuche
+    for name in ("bremse", "GRENZE", "ZU_VIELE", "_bereich"):
+        assert not hasattr(globalprotokoll, name), name
+    protokoll_leeren(t.app)
+    f, uid = t.k["fuehrung"], t.k["fuehrung_id"]
+    token_b = token_von(t.art_b)
+    for n in range(12):
+        r = global_suchen(f, "TEST-B-0001")
+        assert r.status_code == 200, (n, r.get_json())
+        assert [x["inventory_no"] for x in r.json["treffer"]] == [t.art_b["inventory_no"]], (n, r.json)
+        r = global_suchen(f, "TEST-A-0001")                     # eigene Seriennummer: zeigt nur Fremdes (nichts)
+        assert r.status_code == 200 and r.json["treffer"] == [], (n, r.get_json())
+        r = steckbrief_holen(f, token_b)
+        assert r.status_code == 200 and len(r.json["treffer"]) == 1, (n, r.get_json())
+    p = such_protokoll(t.app)
+    assert [(z["art"], z["anfrage"], z["treffer"]) for z in p] == [
+        ("suche", "TEST-B-0001", 1), ("suche", "TEST-A-0001", 0), ("qr", t.art_b["inventory_no"], 1)] * 12, p
+    assert {(z["user_id"], z["user_name"]) for z in p} == {(uid, "fuehrung")}, p
+    assert bremszeilen(t.app) == 0
+    r = t.adm.get(PROTOKOLL)
+    assert r.json["gesamt"] == 36 and len(r.json["eintraege"]) == 36, r.json
+    assert {x["name"] for x in r.json["eintraege"]} == {"fuehrung"}
+    # Was ohnehin scheitert, bleibt beim eigenen Fehler – ohne Protokollzeile; ein eigener Artikel per QR führt weiter.
+    r = f.post(SUCHE, json={"q": "TEST-B-0001"}, headers=H)
+    assert r.status_code == 400 and r.json["error"] == globalsuche.BESTAETIGEN
+    assert global_suchen(f, "AB").status_code == 400
+    assert global_suchen(t.adm, "TEST-B-0001").status_code == 409
+    assert steckbrief_holen(f, token_von(t.art_a)).json == {"weiter": f"/materialablage/artikel/{t.art_a['id']}"}
+    assert len(such_protokoll(t.app)) == 36
+    # Ein anderes Konto sucht daneben wie immer (der Materialwart von A sieht B inzwischen – nur_fremde).
+    assert global_suchen(t.wart_b, "TEST-A-0001").status_code == 200 and len(such_protokoll(t.app)) == 37
+    # Die Anmeldebremse ist unberührt: zehn Fehlversuche, dann 429.
+    angriff = t.app.test_client()
+    codes = [angriff.post("/api/auth/login", json={"email": "admin@example.org", "password": "falsch"},
+                          headers=H).status_code for _ in range(11)]
+    assert codes[:10] == [401] * 10 and codes[10] == 429, codes
+    assert bremszeilen(t.app) == 0
+
+
+# --- 10. Personenzuordnung -----------------------------------------------------------------------------------------------
+
+ZU = f"{API}/artikel/{{}}/zuordnung"
+SAMMEL = f"{API}/artikel/zuordnen"
+
+
+def zuordnung_aufbau(tmp):
+    """Umgebung mit Katalog und Formularen, eine Gliederung (Standardfreigaben) mit Lager, dazu Personen ohne
+    Modulzugang: zwei mit Namen, eine deaktivierte, eine ohne Namen. Die Artikel legt jeder Abschnitt selbst an."""
+    t = welt(tmp)
+    t.lager = ordner(t.w, t.gid, "Lager")
+    t.personen = {}
+    for name, mail in (("Person Eins", "person1@example.org"), ("Person Zwei", "person2@example.org"),
+                       ("Person Inaktiv", "inaktiv@example.org"), ("", "namenlos@example.org")):
+        t.personen[mail.split("@")[0]] = neues_konto(t.app, mail, name=name, stufe=0)[1]
+    assert t.adm.put(f"/api/admin/users/{t.personen['inaktiv']}", json={"active": False}).status_code == 200
+    return t
+
+
+def karabiner(t, fid, *nummern):
+    return [neuer_artikel(t.w, t.ids["hms"], fid, serial_no=n)["id"] for n in nummern]
+
+
+def ref_von(app, uid):
+    return zeilen(app, "SELECT mat_ref FROM users WHERE id = ?", (uid,))[0]["mat_ref"]
+
+
+def journal_am(app, iid, *aktionen):
+    return zeilen(app, f"SELECT * FROM mat_audit WHERE entity = 'item' AND entity_id = ? AND action IN "
+                       f"({','.join('?' * len(aktionen))}) ORDER BY id", (iid, *aktionen))
+
+
+def zugeordnet(app, iid):
+    return zeilen(app, "SELECT assigned_user_id FROM mat_item WHERE id = ?", (iid,))[0]["assigned_user_id"]
+
+
+def _werte(daten):
+    """Alle Werte eines JSON-Gebildes (verschachtelt) – für „keine Kontokennung im Journal“."""
+    if isinstance(daten, dict):
+        for v in daten.values():
+            yield from _werte(v)
+    elif isinstance(daten, list):
+        for v in daten:
+            yield from _werte(v)
+    else:
+        yield daten
+
+
+def nur_verweis(eintrag, ref, namen=(), uid=None, **sonst):
+    """Ein Journaleintrag am Artikel nennt die Person nur über ihren Verweis: genau {"konto": {"ref"}} (und, wo
+    angegeben, die übrigen Felder) – kein Name, keine E-Mail, keine Kontokennung. Herkunft:
+    test_material_zuordnung.py::nur_verweis."""
+    daten = json.loads(eintrag)
+    assert daten == dict({"konto": {"ref": ref}}, **sonst), daten
+    assert re.fullmatch(r"[0-9a-f]{32}", ref), ref
+    for n in namen:
+        assert n not in eintrag, (n, eintrag)
+    assert "@" not in eintrag, eintrag
+    if uid is not None:
+        assert uid not in list(_werte(daten)) and str(uid) not in list(_werte(daten)), daten
+
+
+def lebenslauf_text(t, tmp, iid):
+    r = t.w.get(f"/materialablage/artikel/{iid}/lebenslauf.pdf")
+    assert r.status_code == 200 and r.data[:4] == b"%PDF", r.status_code
+    pfad = os.path.join(tmp, f"lebenslauf-{iid}.pdf")
+    with open(pfad, "wb") as fh:
+        fh.write(r.data)
+    # Schmale Tabellenspalten trennen Wörter („geän‐ dert“) – die Trennung zählt hier nicht.
+    return " ".join(" ".join(pdf_seiten(pfad)).split()).replace("‐ ", "")
+
+
+def test_zuordnung():
+    """Ein Aufbau für Anzeige und Filter, Lebenslauf, Lösen beim Aussondern und Zuordnen/Ändern/Lösen – je Abschnitt
+    eigene Artikel. Was ein Konto deaktiviert, steht am Ende."""
+    with tempfile.TemporaryDirectory() as tmp:
+        t = zuordnung_aufbau(tmp)
+        anzeige_und_filter(t, tmp)
+        lebenslauf_ohne_namen(t, tmp)
+        loesen_beim_aussondern(t)
+        zuordnen(t)
+
+
+def anzeige_und_filter(t, tmp):
+    # Herkunft: test_material_zuordnung.py::test_anzeige_und_filter_a1r (Bauentwurf 6.3, Paket A1R) – mit Grundrecht
+    # steht die Person am Artikel (zugeordnet, auch deaktiviert) und in Listen (zugeordnet_name); in der Prüfsicht null.
+    # Filter ?zugeordnet in Ordner und Fällig, CSV mit „Zugeordnet an“, im Lebenslauf „Zuordnung geändert“ ohne Namen.
+    import csv
+    p, w = t.personen, t.w
+    fach = ordner(w, t.gid, "Fach Anzeige")
+    art = karabiner(t, fach, "ZA-1", "ZA-2", "ZA-3")
+    for iid in art[:2]:
+        assert w.put(ZU.format(iid), json={"user_id": p["person1"]}).status_code == 200
+    r = w.put(ZU.format(art[0]), json={"user_id": p["person2"]})
+    assert r.json["artikel"]["zugeordnet"] == {"id": p["person2"], "name": "Person Zwei", "gliederung": "",
+                                               "aktiv": True}, r.json["artikel"]
+    a = t.f.get(f"{API}/artikel/{art[1]}").json["artikel"]
+    assert a["zugeordnet"]["name"] == "Person Eins", a["zugeordnet"]
+    ext, ext_id = neues_konto(t.app, "extern@example.org", name="Externer Prüfer", mat_pruefer=True,
+                              urkundennummer="1012-8001")
+    freigeben(t.adm, fach, ext_id, "pruefen")
+    a = ext.get(f"{API}/artikel/{art[1]}").json["artikel"]
+    assert a["zugeordnet"] is None and a["journal"] is None, a
+    assert "Person Eins" not in ext.get(f"{API}/ordner/{fach}").get_data(as_text=True)
+    liste = {x["id"]: x for x in w.get(f"{API}/ordner/{fach}").json["ordner"]["artikel"]}
+    assert (liste[art[0]]["zugeordnet_name"], liste[art[2]]["zugeordnet_name"]) == ("Person Zwei", None)
+    r = w.get(f"{API}/ordner/{fach}", query_string={"zugeordnet": p["person1"]})
+    assert [x["id"] for x in r.json["ordner"]["artikel"]] == [art[1]], r.get_json()
+    r = w.get(f"{API}/faellig", query_string={"zugeordnet": p["person1"]})
+    assert [x["id"] for x in r.json["artikel"]] == [art[1]], r.get_json()
+    text = w.get(f"/materialablage/export/{fach}.csv").data.decode("utf-8-sig")
+    tabelle = list(csv.DictReader(io.StringIO(text, newline=""), delimiter=";"))
+    assert {z["Zugeordnet an"] for z in tabelle} == {"Person Zwei", "Person Eins", ""}, tabelle
+    text = lebenslauf_text(t, tmp, art[0])
+    assert "Zuordnung geändert" in text and "(Person)" in text and "Person Zwei" not in text, text[:2000]
+    t.anzeige_person2 = art[0]          # „aktiv“ nach dem Deaktivieren prüft zuordnen() am Ende
+
+
+def lebenslauf_ohne_namen(t, tmp):
+    # Herkunft: test_material_zuordnung.py::test_lebenslauf_ohne_namen – der Lebenslauf (zur Weitergabe gedacht) nennt
+    # die zugeordnete Person nie, weder Namen noch E-Mail.
+    p, w = t.personen, t.w
+    iid, = karabiner(t, t.lager, "ZL-1")
+    assert w.put(ZU.format(iid), json={"user_id": p["person1"]}).status_code == 200
+    assert w.put(ZU.format(iid), json={"user_id": p["person2"]}).status_code == 200
+    text = lebenslauf_text(t, tmp, iid)
+    for verboten in ("Person Eins", "Person Zwei", "person1", "person2"):
+        assert verboten not in text, (verboten, text[:2000])
+
+
+def loesen_beim_aussondern(t):
+    # Herkunft: test_material_zuordnung.py::test_loesen_beim_aussondern_a1r (Bauentwurf 6.1, Paket A1R; Phase 3 · L1) –
+    # die zugeordnete Person meldet einen Mangel (die Sperre des Prüfers bleibt); das Aussondern erledigt die Meldung mit
+    # und löst die Zuordnung – Journal „zuordnung_geloest“ mit Verweis und Grund.
+    from app.material.services import mangel
+    p, w = t.personen, t.w
+    iid, = karabiner(t, t.lager, "ZS-1")
+    assert w.put(ZU.format(iid), json={"user_id": p["person1"]}).status_code == 200
+    sperren(t.p, iid, "verlust")  # seit Schritt 28: ohne Prüfung nur nach Verlust aussondern
+    with mails(mangel):
+        r = anmelden(t.app, "person1@example.org", "passwort1").post(
+            f"{API}/artikel/{iid}/mangel", headers=H, json={"beschreibung": "Platzhaltermangel"})
+    assert r.status_code == 201 and r.json["gesperrt"] is False, r.get_json()
+    r = w.post(f"{API}/artikel/{iid}/aussondern", json={"grund": "irreparabel"})
+    assert r.status_code == 200, r.get_json()
+    assert zeilen(t.app, "SELECT closed_inspection_id FROM mat_defect_report WHERE item_id = ?", (iid,)) == [
+        {"closed_inspection_id": r.json["aussonderung"]}]
+    assert zugeordnet(t.app, iid) is None
+    e = journal_am(t.app, iid, "zuordnung_geloest")
+    assert len(e) == 1, e
+    nur_verweis(e[0]["after_json"], ref_von(t.app, p["person1"]), ("Person Eins",), p["person1"], grund="ausgesondert")
+
+
+def zuordnen(t):
+    # Herkunft: test_material_zuordnung.py::test_zuordnen (Bauentwurf 8.3) – zuordnen, ändern, lösen am einzelnen Artikel:
+    # nur der Verwalter, an jedes aktive Konto mit Namen (auch ohne Modulzugang). Inaktiv, ohne Namen und nicht vorhanden
+    # antworten gleich; ausgesonderte Artikel bekommen niemanden. Im Journal steht die Person nur als Kontoverweis,
+    # einmal je Änderung. Am Ende: deaktivierte Konten behalten ihre Zuordnung (auch die aus anzeige_und_filter).
+    app, p, w, k = t.app, t.personen, t.w, t.k
+    a1, a2, a3 = karabiner(t, t.lager, "ZU-1", "ZU-2", "ZU-3")
+    r = w.put(ZU.format(a1), json={"user_id": p["person1"]})
+    assert r.status_code == 200 and r.json["artikel"]["id"] == a1, r.get_json()
+    assert zugeordnet(app, a1) == p["person1"]
+    ref1 = ref_von(app, p["person1"])           # seit dem ersten Eintrag gesetzt (journal.konto_ref)
+    e = journal_am(app, a1, "zugeordnet")
+    assert len(e) == 1 and e[0]["before_json"] is None and e[0]["user_name"] == "wart", e
+    nur_verweis(e[0]["after_json"], ref1, ("Person Eins", "person1"), p["person1"])
+    # Ändern: vorher das alte Konto, nachher das neue – wieder nur Verweise.
+    r = w.put(ZU.format(a1), json={"user_id": str(p["person2"])})              # „7“ gilt wie 7
+    assert r.status_code == 200 and zugeordnet(app, a1) == p["person2"], r.get_json()
+    e = journal_am(app, a1, "zugeordnet")
+    assert len(e) == 2, e
+    ref2 = ref_von(app, p["person2"])
+    assert ref2 != ref1
+    nur_verweis(e[1]["before_json"], ref1, ("Person Eins",), p["person1"])
+    nur_verweis(e[1]["after_json"], ref2, ("Person Zwei",), p["person2"])
+    # Dieselbe Person noch einmal: nichts geändert, kein Eintrag.
+    assert w.put(ZU.format(a1), json={"user_id": float(p["person2"])}).status_code == 200
+    assert len(journal_am(app, a1, "zugeordnet", "zuordnung_geloest")) == 2
+    # Lösen.
+    r = w.put(ZU.format(a1), json={"user_id": None})
+    assert r.status_code == 200 and zugeordnet(app, a1) is None, r.get_json()
+    e = journal_am(app, a1, "zuordnung_geloest")
+    assert len(e) == 1 and e[0]["before_json"] is None, e
+    nur_verweis(e[0]["after_json"], ref2, ("Person Zwei",), p["person2"])
+    assert w.put(ZU.format(a1), json={"user_id": None}).status_code == 200          # schon gelöst: kein Eintrag
+    assert len(journal_am(app, a1, "zugeordnet", "zuordnung_geloest")) == 3
+
+    # Eingaben: Person fehlt, Unsinn, nicht vorhanden – inaktiv und ohne Namen antworten wie nicht vorhanden.
+    assert w.put(ZU.format(a2), json={}).status_code == 400
+    assert w.put(ZU.format(a2), json={"user_id": "abc"}).status_code == 400
+    assert w.put(ZU.format(a2), json={"user_id": True}).status_code == 400
+    unbekannt = w.put(ZU.format(a2), json={"user_id": 999999})
+    assert unbekannt.status_code == 404 and unbekannt.json["error"] == "Konto nicht gefunden.", unbekannt.get_json()
+    for uid in (p["inaktiv"], p["namenlos"], str(p["inaktiv"]), float(p["namenlos"])):
+        gleich_wie_unbekannt(w.put(ZU.format(a2), json={"user_id": uid}), unbekannt)
+    assert zugeordnet(app, a2) is None
+
+    # Rechte: nur wer den Artikel verwaltet. Führungskraft und Prüfer sehen ihn (403), wer keinen Modulzugang hat,
+    # erfährt das (403), ohne Anmeldung 401.
+    for wer in ("fuehrung", "pruefer"):
+        r = k[wer].put(ZU.format(a2), json={"user_id": p["person1"]})
+        assert r.status_code == 403 and "Materialwarte" in r.json["error"], (wer, r.get_json())
+    r = k["nutzer"].put(ZU.format(a2), json={"user_id": p["person1"]})
+    assert r.status_code == 403 and "nicht freigeschaltet" in r.json["error"], r.get_json()
+    assert app.test_client().put(ZU.format(a2), json={"user_id": p["person1"]}, headers=H).status_code == 401
+    assert w.put(ZU.format(999999), json={"user_id": p["person1"]}).status_code == 404
+    # Die Material-Verwaltung darf überall – auch ohne Plattform-Verwaltung.
+    assert k["katalog"].put(ZU.format(a2), json={"user_id": p["person2"]}).status_code == 200
+    assert t.adm.put(ZU.format(a2), json={"user_id": p["person1"]}).status_code == 200
+    assert zugeordnet(app, a2) == p["person1"]
+
+    # Gesperrt: zuordnen geht (die PSA gehört weiter der Person). Ausgesondert: 409, lösen geht.
+    sperren(t.p, a3, "verlust")  # seit Schritt 28: ohne Prüfung nur nach Verlust aussondern
+    assert w.put(ZU.format(a3), json={"user_id": p["person1"]}).status_code == 200
+    assert w.post(f"{API}/artikel/{a3}/aussondern", json={"grund": "irreparabel"}).status_code == 200
+    assert zugeordnet(app, a3) is None                                  # das Aussondern löst (loesen_beim_aussondern)
+    r = w.put(ZU.format(a3), json={"user_id": p["person2"]})
+    assert r.status_code == 409 and "Ausgesondert" in r.json["error"], r.get_json()
+    assert zugeordnet(app, a3) is None
+    sql(app, "UPDATE mat_item SET assigned_user_id = ? WHERE id = ?", (p["person2"], a3))      # Altbestand
+    assert w.put(ZU.format(a3), json={"user_id": None}).status_code == 200 and zugeordnet(app, a3) is None
+    # Später deaktivierte Konten: Die Zuordnung bleibt, die Anzeige vermerkt es.
+    assert t.adm.put(f"/api/admin/users/{p['person1']}", json={"active": False}).status_code == 200
+    assert zugeordnet(app, a2) == p["person1"]
+    assert t.adm.put(f"/api/admin/users/{p['person2']}", json={"active": False}).status_code == 200
+    assert w.get(f"{API}/artikel/{t.anzeige_person2}").json["artikel"]["zugeordnet"]["aktiv"] is False
+
+
+def test_zuordnung_sammeln_und_zugeordnete():
+    """Ein Aufbau mit zwei Gliederungen für die Sammelaktion und die Personen eines Ordners (in dieser Reihenfolge – die
+    Sammelaktion zählt alle Journaleinträge der Zuordnung)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        t = zwei_gliederungen(tmp)
+        sammelaktion(t)
+        zugeordnete(t)
+
+
+def sammelaktion(t):
+    # Herkunft: test_material_zuordnung.py::test_sammelaktion – POST /artikel/zuordnen: ganz oder gar nicht. Ein fremder
+    # oder unbekannter Artikel → 404 (gleich), ein ausgesonderter → 409, ohne Verwalten → 403; dabei ändert sich nichts.
+    # Kennungen wie im Dienst („7“, 7.0).
+    app, w, ids = t.app, t.wart_a, t.ids
+    _, person = neues_konto(app, "person@example.org", name="Person Sammel")
+    a = [t.art_a["id"]] + [neuer_artikel(w, ids["hms"], t.lager_a, serial_no=f"SA-{n}")["id"] for n in (1, 2)]
+    weg = neuer_artikel(w, ids["hms"], t.lager_a, serial_no="SA-9")["id"]
+    sperren(t.k["pruefer"], weg, "verlust")  # seit Schritt 28: ohne Prüfung nur nach Verlust aussondern
+    assert w.post(f"{API}/artikel/{weg}/aussondern", json={"grund": "irreparabel"}).status_code == 200
+    eintraege = zeilen(app, "SELECT COUNT(*) AS n FROM mat_audit")[0]["n"]
+
+    def stand():
+        return [zugeordnet(app, i) for i in a + [t.art_b["id"]]]
+    r = w.post(SAMMEL, json={"ids": [a[0], str(a[1]), float(a[2])], "user_id": person})
+    assert r.status_code == 200 and r.json == {"geaendert": 3}, r.get_json()
+    assert stand() == [person, person, person, None]
+    assert zeilen(app, "SELECT COUNT(*) AS n FROM mat_audit")[0]["n"] == eintraege + 3
+    # Noch einmal: nichts zu tun. Doppelte Kennungen zählen einmal.
+    assert w.post(SAMMEL, json={"ids": [a[0], a[0]], "user_id": person}).json == {"geaendert": 0}
+    # Ganz oder gar nicht: fremd wie unbekannt, ausgesondert 409 – nichts geändert.
+    unbekannt = w.post(SAMMEL, json={"ids": [a[0], 999999], "user_id": None})
+    assert unbekannt.status_code == 404 and unbekannt.json["error"] == "Artikel nicht gefunden.", unbekannt.get_json()
+    for fremd in (t.art_b["id"], str(t.art_b["id"]), float(t.art_b["id"])):
+        gleich_wie_unbekannt(w.post(SAMMEL, json={"ids": [a[0], fremd], "user_id": None}), unbekannt)
+    r = w.post(SAMMEL, json={"ids": [a[0], weg], "user_id": t.wart_b_id})
+    assert r.status_code == 409, r.get_json()
+    assert stand() == [person, person, person, None]
+    # Ein fremder Artikel antwortet 404, auch wenn die Person nicht taugt – erst die Artikel, dann die Person.
+    gleich_wie_unbekannt(w.post(SAMMEL, json={"ids": [t.art_b["id"]], "user_id": 999999}), unbekannt)
+    r = w.post(SAMMEL, json={"ids": [a[0]], "user_id": 999999})
+    assert r.status_code == 404 and r.json["error"] == "Konto nicht gefunden.", r.get_json()
+    # Eingaben: leer, zu viele, keine Liste, Unsinn.
+    for falsch in ({"user_id": None}, {"ids": [], "user_id": None}, {"ids": list(range(1, 502)), "user_id": None},
+                   {"ids": a[0], "user_id": None}, {"ids": ["abc"], "user_id": None}, {"ids": [a[0]]}):
+        assert w.post(SAMMEL, json=falsch).status_code == 400, falsch
+    # Rechte: wer nirgends verwaltet 403; wer B verwaltet, sieht A nicht (404); ohne Modulzugang 403.
+    r = t.k["fuehrung"].post(SAMMEL, json={"ids": [a[0]], "user_id": None})
+    assert r.status_code == 403 and r.json["error"], r.get_json()
+    gleich_wie_unbekannt(t.wart_b.post(SAMMEL, json={"ids": [a[0]], "user_id": None}),
+                         t.wart_b.post(SAMMEL, json={"ids": [999999], "user_id": None}))
+    assert t.k["nutzer"].post(SAMMEL, json={"ids": [a[0]], "user_id": None}).status_code == 403
+    assert stand() == [person, person, person, None]
+    # An eine Person aus der anderen Gliederung zuordnen geht (jedes aktive Konto mit Namen) – und lösen.
+    assert w.post(SAMMEL, json={"ids": a[:2], "user_id": t.wart_b_id}).json == {"geaendert": 2}
+    assert w.post(SAMMEL, json={"ids": a, "user_id": None}).json == {"geaendert": 3}
+    assert stand() == [None, None, None, None]
+    e = zeilen(app, "SELECT * FROM mat_audit WHERE entity = 'item' AND action IN ('zugeordnet', 'zuordnung_geloest') "
+                    "ORDER BY id")
+    assert len(e) == 8 and all("Sammel" not in (x["after_json"] or "") + (x["before_json"] or "") for x in e), e
+
+
+def zugeordnete(t):
+    # Herkunft: test_material_zuordnung.py::test_zugeordnete – GET /ordner/<fid>/zugeordnete: Personen mit Zuordnungen im
+    # Zweig (über die Heimat, also auch gesperrte Artikel im Systemordner), je mit Zahl und „aktiv“ – nur mit Grundrecht:
+    # Prüfsicht 403, Fremdes 404 wie Unbekanntes.
+    app, w, ids = t.app, t.wart_a, t.ids
+    _, eins = neues_konto(app, "eins@example.org", name="Anna Eins")
+    _, zwei = neues_konto(app, "zwei@example.org", name="Bert Zwei")
+    fach = ordner(w, t.lager_a, "Fach")
+    a_fach = neuer_artikel(w, ids["hms"], fach, serial_no="ZG-1")["id"]
+    a_gesperrt = neuer_artikel(w, ids["hms"], t.lager_a, serial_no="ZG-2")["id"]
+    a_halle = neuer_artikel(w, ids["hms"], ordner(w, t.a, "Halle"), serial_no="ZG-3")["id"]
+    for iid, uid in ((t.art_a["id"], eins), (a_fach, eins), (a_gesperrt, zwei), (a_halle, zwei)):
+        assert w.put(ZU.format(iid), json={"user_id": uid}).status_code == 200
+    assert t.wart_b.put(ZU.format(t.art_b["id"]), json={"user_id": eins}).status_code == 200
+    sperren(t.k["pruefer"], a_gesperrt)                      # liegt jetzt in „Gesperrt“, Heimat bleibt das Lager
+    r = w.get(f"{API}/ordner/{t.lager_a}/zugeordnete")
+    assert r.status_code == 200, r.get_json()
+    assert r.json["zugeordnete"] == [{"id": eins, "name": "Anna Eins", "anzahl": 2, "aktiv": True},
+                                     {"id": zwei, "name": "Bert Zwei", "anzahl": 1, "aktiv": True}], r.json
+    assert [(x["id"], x["anzahl"]) for x in w.get(f"{API}/ordner/{t.a}/zugeordnete").json["zugeordnete"]] \
+        == [(eins, 2), (zwei, 2)]
+    assert w.get(f"{API}/ordner/{fach}/zugeordnete").json["zugeordnete"][0]["anzahl"] == 1
+    # In B nur die eigene Zuordnung von B – die Zuordnung an „eins“ aus A zählt dort nicht mit.
+    assert t.wart_b.get(f"{API}/ordner/{t.b}/zugeordnete").json["zugeordnete"] == [
+        {"id": eins, "name": "Anna Eins", "anzahl": 1, "aktiv": True}]
+    # Deaktiviert: steht weiter da, mit aktiv false.
+    assert t.adm.put(f"/api/admin/users/{zwei}", json={"active": False}).status_code == 200
+    assert w.get(f"{API}/ordner/{t.a}/zugeordnete").json["zugeordnete"][1]["aktiv"] is False
+    # Rechte: Führungskraft liest (Grundrecht), die Prüfsicht nicht, Fremdes wie Unbekanntes.
+    assert t.k["fuehrung"].get(f"{API}/ordner/{t.lager_a}/zugeordnete").status_code == 200
+    ext, ext_id = neues_konto(app, "extern@example.org", name="Externer Prüfer", mat_pruefer=True,
+                              urkundennummer="1012-8001")
+    freigeben(t.adm, t.lager_a, ext_id, "pruefen")
+    r = ext.get(f"{API}/ordner/{t.lager_a}/zugeordnete")
+    assert r.status_code == 403 and "Prüffreigabe allein" in r.json["error"], r.get_json()
+    gleich_wie_unbekannt(w.get(f"{API}/ordner/{t.lager_b}/zugeordnete"), w.get(f"{API}/ordner/999999/zugeordnete"))
+    gleich_wie_unbekannt(ext.get(f"{API}/ordner/{t.a}/zugeordnete"), ext.get(f"{API}/ordner/999999/zugeordnete"))
+    assert t.k["nutzer"].get(f"{API}/ordner/{t.a}/zugeordnete").status_code == 403
+
 if __name__ == "__main__":
     for _name, _f in list(globals().items()):
         if _name.startswith("test_") and callable(_f):
             _f()
-    print(json.dumps({"ergebnis": "Alle Tests zum Bestand (Artikel, Ordner, Nummern) bestanden."}, ensure_ascii=False))
+    print(json.dumps({"ergebnis": "Alle Tests zum Bestand (Artikel, Ordner, Nummern, Suche, Zuordnung) bestanden."}, ensure_ascii=False))

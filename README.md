@@ -1934,7 +1934,6 @@ python tests/test_material_profil.py     # Lieferung 5: Urkundennummer im Profil
 python tests/test_material_trennung.py   # Phase 2: Trennung je Gliederung (Migration 7 → 8, nichts aus einer fremden Gliederung in irgendeiner Antwort,
                                         # Kennungen im Inhalt, Heimat, Verschieben und Durchgänge, Prüfsicht, Ablauf)
 python tests/test_material_freigaben.py  # Phase 2: Freigaben vergeben, ändern, entziehen, verlängern; Übernahme-Schutz; Nutzerverwaltung; Rechte je Person (02.11.2026)
-python tests/test_material_globalsuche.py  # Phase 2: globale Seriennummernsuche, QR-Steckbrief, Protokoll (keine Bremse), Sperrwort, nur Fremdes
 python tests/test_ki.py                  # Läufe über die Claude API (app/ki.py): Tabelle, Kosten, Kontingent, Gesprächsschleife,
                                         # Abbruch, tote Läufe, Fehlerkette – Attrappe und echter SDK-Client gegen MockTransport, kein Netz
 python tests/test_material_recherche.py  # Recherche an Produktmeldungen: Downloads (lokaler HTTPS-Server, SSRF), ganzer Lauf, Vorschlag,
@@ -1943,13 +1942,16 @@ python tests/test_material_recherche_robust.py  # Recherche: tröpfelnder Server
                                         # gleichzeitiges Nachladen, tote Läufe, Domains (Nachbesserung 21.11.2026)
 python tests/test_material_recherche_reiter.py  # Recherche als Reiter im Produktdialog: Start ohne Meldung, eigener Lauf,
                                         # Verwerfen, Anhängen mit und ohne Meldung, Aufräumen, Kontolöschung, Rechte
-python tests/test_material_zuordnung.py  # Phase 2: Personenzuordnung, Meldungen je Bereich, Löschkonzept, Prüfnachweise bleiben
+python tests/test_material_zuordnung.py  # Phase 2: Meldungen je Bereich, Löschkonzept, Prüfnachweise bleiben (Zuordnung: test_mat_bestand)
 python tests/test_material_meine_psa.py  # Phase 3: Meine PSA (auch ohne Modulstufe), Kopfleiste, QR, Medien, Karte, Profil
 python tests/test_material_mangel.py    # Phase 3: Mangelmeldung (Sperre, Fotos, Mails, Freiprüfung mit Häkchen, Aussondern, Migration 13, Oberfläche statisch)
 python tests/test_mat_bestand.py         # Bestand: Ordner, Artikel, Datumsangaben, Stammdaten fest nach der ersten Prüfung (Dienst 409,
-                                        # Trigger, Migration 14), Systemnummer, Länge, Teilnummern, Ordnerseite mit dem ganzen Zweig
+                                        # Trigger, Migration 14), Systemnummer, Länge, Teilnummern, Ordnerseite mit dem ganzen Zweig;
+                                        # Nummern- und Produktsuche, Suche außerhalb des eigenen Bereichs (Steckbrief, QR, Protokoll,
+                                        # keine Bremse, nur Fremdes), Personenzuordnung (einzeln, Sammelaktion, Filter, Lebenslauf)
 python tests/test_mat_bestand_browser.py # Bestand im Browser: Ordnerseite mit Gruppen, Nachladen, Auswahl und Verschieben, Kategorie-Filter,
-                                        # Artikeldialoge (Stammzeile, Systemnummer, fester Block) – 1280×900 Maus, 360×740 Touch
+                                        # Artikeldialoge (Stammzeile, Systemnummer, fester Block) – 1280×900 Maus, 360×740 Touch;
+                                        # Suche außerhalb des Bereichs (Angebot, Rückfrage, Vorschläge, QR-Seite, Bildgrößen) – 1280×900
 python tests/test_material_antrag.py      # Änderungsanträge: Nachtragen nur per Antrag, Antrag/Bestätigen/Ablehnen, Rechte, Trigger, Mails, Rückruf,
                                          # Löschkonzept, Migration 15 bis 17 (7 → 17 mit MATERIAL_KOPIE_STAND_7), Oberfläche statisch;
                                          # Prüfung: Leser ohne Begründung/Namen, Bescheid nur mit Recht, Trigger 16, Rückruf-Hinweis,
@@ -2297,10 +2299,9 @@ tests/
   test_material_l5.py, test_material_profil.py
                    Materialablage, Lieferung 5: Feinschliff nach Pilot, Urkundennummer im Profil; dazu die
                    statische Prüfung der Oberfläche nach Rechten je Ordner (Phase 2)
-  test_material_trennung.py, test_material_freigaben.py, test_material_globalsuche.py, test_material_zuordnung.py,
-  test_material_stufen.py
-                   Materialablage, Phase 2: Trennung je Gliederung, Freigaben, globale Suche, Personenzuordnung,
-                   Löschkonzept und Modulstufe
+  test_material_trennung.py, test_material_freigaben.py, test_material_zuordnung.py, test_material_stufen.py
+                   Materialablage, Phase 2: Trennung je Gliederung, Freigaben, Meldungen je Bereich, Löschkonzept
+                   und Modulstufe (globale Suche und Personenzuordnung: test_mat_bestand.py)
   test_material_set_rueckbau.py
                    Materialablage, Rückbau der Set-Funktion (Schritt 26): Migration frisch, 20 → Ende und 25 → 26 mit
                    Set-Altbestand, Trigger, Schnittstelle (entfallene Routen, Katalogdatei, Meldung, CSV), Rechte am

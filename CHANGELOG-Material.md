@@ -15918,3 +15918,30 @@ und Teilnummern; Suche, globale Suche und Zuordnung folgen als Teil B). Kein Cod
   `test_bestand_oberflaeche` aus `test_material_wuensche_2510`.
 - **Abdeckung:** `bestand.py` (889), `nummern.py` (21), `teilnummern.py` (122) vorher und nachher dieselben Zeilen,
   `routes.py` 790 → 797; in ganz `app/` keine Zeile weniger. Rechenzeit der beteiligten Dateien 186 s → 170 s.
+
+## Tests des Bestands nach Funktion, Teil B (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion Bestand, Teil B (Suche, Suche außerhalb des
+eigenen Bereichs, Personenzuordnung). Kein Code der App geändert.
+
+- **`tests/test_mat_bestand.py`** (+5 Tests, Abschnitte 8–10): Nummern- und Produktsuche (Teiltreffer, Inventarnummer
+  auch kurz, Herstellernummer, Beschreibung, mit und ohne Volltextindex, Befunde 8, 9 und 15 aus dem Review vom
+  16.10.2026); Suche außerhalb des eigenen Bereichs (Eingaben ab 3 Zeichen, Angebot, eindeutiger Treffer mit `?q=`,
+  Steckbrief mit genau den 16 Feldern und Sperrwort, QR-Steckbrief und QR-Seite „fremd“, nur Fremdes, zehn und mehr,
+  fremde Dublette, Protokoll nur für die Plattform-Verwaltung mit Frist, keine Bremse); Personenzuordnung (zuordnen,
+  ändern, lösen, Sammelaktion, Personen eines Ordners, Anzeige und Filter, CSV, Lebenslauf ohne Namen, Lösen beim
+  Aussondern). Abschnitte mit gleichem Aufbau teilen ihn – fünf Aufbauten statt 22.
+- **`tests/test_mat_bestand_browser.py`**: dazu der Ablauf „Suche außerhalb des eigenen Bereichs“ (1280×900) im
+  vorhandenen Server – Angebot unter der Trefferliste, Rückfrage mit dem Sperrzustand, Ergebnis mit Überschrift und
+  Steckbrief, dieselbe Suche aus den Vorschlägen des Suchfelds (Trennzeile, Text bei eigener gleicher Nummer), QR-Seite
+  eines fremden Artikels, Übersicht eines Kontos ohne Freigabe; Bildgrößen der Vorschläge (52 px) und des Steckbriefs
+  (72 px) gemessen. Ersetzt die Quelltext-Vergleiche über `global.js`, `suche.js` und `material.js`.
+- **`tests/mat_welt.py`**: dazu `sperren`, `global_suchen` und `such_protokoll`.
+- **Gelöscht:** `test_material_globalsuche.py` ganz; `test_suche` aus `test_material`; `test_suche_ueber_beschreibung`
+  aus `test_material_beschreibung`; `test_zuordnen`, `test_sammelaktion`, `test_zugeordnete`,
+  `test_lebenslauf_ohne_namen`, `test_anzeige_und_filter_a1r`, `test_loesen_beim_aussondern_a1r` aus
+  `test_material_zuordnung` (dort bleiben Meldungen je Bereich, Löschkonzept und Prüfnachweise).
+  `test_material_systemnummer` holt `global_suchen` jetzt aus `mat_welt`.
+- **Abdeckung:** `search.py` (123), `globalsuche.py` (88), `zuordnung.py` (56), `routes_global.py` (23),
+  `routes_zuordnung.py` (20) und `routes.py` (794) vorher und nachher dieselben Zeilen; in ganz `app/` keine Zeile
+  weniger. Rechenzeit der beteiligten Dateien 161 s → 148 s.
