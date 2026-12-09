@@ -17,7 +17,7 @@ from datetime import date
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_material import H, freigeben, gliederung, katalog_grund, make_app, neuer_artikel, neues_konto, umgebung  # noqa: E402
-from test_material_antrag import logzeilen  # noqa: E402
+from mat_welt import logzeilen  # noqa: E402
 from test_material_erinnerung import umwelt  # noqa: E402
 from test_material_rueckruf import anlegen as rueckruf_anlegen  # noqa: E402
 from test_material_rueckruf import post_abfangen, post_zurueck  # noqa: E402

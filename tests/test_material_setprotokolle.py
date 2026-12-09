@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_material import (H, gliederung, katalog_grund, make_app, neuer_artikel, pruef_formulare,  # noqa: E402
                            umgebung)
-from test_material_antrag import _pdf_text  # noqa: E402
+from mat_welt import pdf_rohtext as _pdf_text  # noqa: E402
 from test_material_set_rueckbau import _schema, _unterschied, abgewiesen, roh  # noqa: E402
 from mat_welt import bis_schritt, endversion, zeilen  # noqa: E402
 from test_material_ueberblick import ohne_post, ordner_neu  # noqa: E402

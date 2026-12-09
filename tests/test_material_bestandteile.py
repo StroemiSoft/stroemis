@@ -1,8 +1,6 @@
 """Bestandteil-Liste an normalen Produkten und Seriennummern der Bestandteile (Schritt 25, Wunsch vom 25.10.2026):
 python tests/test_material_bestandteile.py  oder  pytest tests/test_material_bestandteile.py
 
-  - Schema-Schritt 25: frisch, 24 → Ende mit Altbestand (auch Änderungsanträge), zweiter Lauf; Trigger der Liste (nur
-    Text, seit Schritt 26 in dessen Fassung) und der Seriennummern der Bestandteile.
   - Katalog: Produkt mit Liste anlegen (in einem Zug, atomar), ersetzen und leeren, Fehler je Position, Journal,
     Variante, Löschen, Rechte.
   - Seriennummern der Bestandteile: Kennung und Bezeichnung.
@@ -10,10 +8,10 @@ Die Prüfung (Zeilen „… vorhanden“, Berichtigung mit dem wirksamen Wert, �
 seit dem 09.12.2026 in tests/test_mat_formular.py.
   - Katalogdatei: Format-Beispiel, Bericht „bestandteillisten“, zweiter Lauf, Fehler, Export → Import, Vorlage.
 Die Seriennummern der Bestandteile (direkt, Trigger, Steuerzeichen) stehen seit dem 09.12.2026 in
-tests/test_mat_bestand.py (Plan „Tests nach Funktion“). Alle Namen, Nummern und Listen hier sind Platzhalter."""
+tests/test_mat_bestand.py, Schema-Schritt 25 (frisch, 24 → Ende mit Altbestand samt Änderungsanträgen, zweiter Lauf)
+in tests/test_mat_antrag.py (Plan „Tests nach Funktion“). Alle Namen, Nummern und Listen hier sind Platzhalter."""
 import json
 import os
-import sqlite3
 import sys
 import tempfile
 
@@ -21,9 +19,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_material import (H, festschreiben, gliederung, katalog_grund, make_app, pruef_formulare,  # noqa: E402
                            starten, umgebung)
-from test_material_antrag import ablehnen, beantragen, bestaetigen, post  # noqa: E402
-from test_material_set_rueckbau import _importieren, _schema, roh  # noqa: E402
-from mat_welt import bis_schritt, endversion, zeilen  # noqa: E402
+from test_material_set_rueckbau import _importieren  # noqa: E402
+from mat_welt import ablehnen, antrag_post as post, beantragen, bestaetigen, zeilen  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LISTE = [{"bezeichnung": "Platzhalter Bestandteil A", "anzahl": 2}, {"bezeichnung": "Platzhalter Tasche", "anzahl": 1}]
@@ -75,82 +72,6 @@ def zeile(pr, text):
 
 
 # --- Schema-Schritt 25 --------------------------------------------------------------------------------------------------
-
-def test_migration_25():
-    """Frisch: Tabelle, Spalten, Trigger. 24 → Ende an einer Datenbank mit Bestand (Artikel, Prüfung,
-    Änderungsanträge): keine Zeile ändert sich, die Kennungen und der AUTOINCREMENT-Stand der Anträge bleiben, das Schema
-    gleicht dem frischen; zweiter Lauf und Schritt 25 für sich ändern nichts."""
-    from app.material import models
-    with tempfile.TemporaryDirectory() as frisch:
-        make_app(frisch)
-        schema_frisch = _schema(os.path.join(frisch, "stroemis.db"))
-    assert ("table", "mat_item_component_serial") in schema_frisch
-    for name in ("mat_component_neu", "mat_component_aendern", "mat_result_bestandteil", "mat_teilnummer_position",
-                 "mat_teilnummer_neu", "mat_teilnummer_aendern", "mat_teilnummer_loeschen", "mat_teilnummer_antrag_neu"):
-        assert ("trigger", name) in schema_frisch, name
-    assert "'component_serial'" in schema_frisch[("table", "mat_item_change")]
-    assert "COALESCE(component_id, 0)" in schema_frisch[("index", "ux_mat_item_change_offen")]
-    # Schritt 23 bleibt, wie er ausgeliefert wurde.
-    assert "'component_serial'" not in models.ANTRAG_TABELLE_23 and "component_id" not in models.ANTRAG_TABELLE_23
-
-    with tempfile.TemporaryDirectory() as tmp, post():
-        def bestand(tmp):
-            from test_material_antrag import aufbau as antrag_aufbau
-            t = antrag_aufbau(tmp)
-            kid = ok(beantragen(t.w, t.k1, serial_no="AN-101"), 201)["antrag"]["id"]
-            return t, kid
-        t, kid = bis_schritt(24)(bestand, tmp)
-        pfad = os.path.join(tmp, "stroemis.db")
-        conn = sqlite3.connect(pfad)
-        assert conn.execute("SELECT wert FROM mat_meta WHERE schluessel = 'schema_version'").fetchone()[0] == "24"
-        # bis_schritt hat Tabelle und Spalten aus Schritt 25 vorab angelegt (die Dienste lesen sie) – für den echten
-        # Stand 24 wieder weg.
-        conn.execute("DROP TABLE mat_item_component_serial")
-        for spalte in ("component_serials", "component_id"):
-            conn.execute(f"ALTER TABLE mat_inspection_result DROP COLUMN {spalte}")
-        # Ebenso die Spalten aus Schritt 39 (Untergruppe) – sonst stünden sie vor denen aus Schritt 25.
-        for tabelle, spalte, _art in models.SPALTEN_39:
-            conn.execute(f"ALTER TABLE {tabelle} DROP COLUMN {spalte}")
-        conn.commit()
-        assert not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'mat_item_component_serial'").fetchone()
-        tabellen = [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'mat_%' "
-                                               "AND name NOT LIKE '%fts%' AND name <> 'mat_meta' ORDER BY name")]
-        # Die Kopie der Stückliste je Set entfällt mit Schritt 26 (hier leer).
-        vorher = {n: (models._spalten(conn, n), conn.execute(f"SELECT * FROM {n} ORDER BY rowid").fetchall())
-                  for n in tabellen if n != "mat_item_set_slot"}
-        seq = conn.execute("SELECT seq FROM sqlite_sequence WHERE name = 'mat_item_change'").fetchone()[0]
-        conn.close()
-        app = make_app(tmp)
-        assert zeilen(app, "SELECT wert FROM mat_meta WHERE schluessel = 'schema_version'")[0]["wert"] == endversion()
-        conn = roh(app)
-        try:
-            # Je Spalte, die es noch gibt (Schritt 37 entfernt u. a. mat_checklist_item.is_critical).
-            for n, (spalten, alt) in vorher.items():
-                bleibt = [i for i, s in enumerate(spalten) if s in models._spalten(conn, n)]
-                liste = ", ".join(spalten[i] for i in bleibt)
-                assert conn.execute(f"SELECT {liste} FROM {n} ORDER BY rowid").fetchall() == \
-                    [tuple(r[i] for i in bleibt) for r in alt], n
-            assert conn.execute("SELECT component_id, stueck, component_label FROM mat_item_change").fetchall() == \
-                [(None, None, "")] * len(vorher["mat_item_change"][1])
-            assert conn.execute("SELECT seq FROM sqlite_sequence WHERE name = 'mat_item_change'").fetchone()[0] == seq
-            assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
-            assert _schema(pfad) == schema_frisch, {k: (_schema(pfad).get(k), schema_frisch.get(k))
-                                                    for k in set(_schema(pfad)) | set(schema_frisch)
-                                                    if _schema(pfad).get(k) != schema_frisch.get(k)}
-            assert models.migrieren(conn) == models.SCHEMA_VERSION
-            conn.execute("BEGIN")
-            n = conn.total_changes
-            models._schritt_25(conn)
-            assert conn.total_changes == n
-            conn.rollback()
-            assert _schema(pfad) == schema_frisch
-        finally:
-            conn.close()
-        # Der offene Antrag aus Stand 24 lässt sich weiter bestätigen.
-        ok(bestaetigen(t.w, kid))
-        assert zeilen(app, "SELECT serial_no FROM mat_item WHERE id = ?", (t.k1,))[0]["serial_no"] == "AN-101"
-    print("Migration 24 → 25 bestanden.")
-
 
 # --- Katalog ------------------------------------------------------------------------------------------------------------
 
