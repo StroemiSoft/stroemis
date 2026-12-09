@@ -16,7 +16,9 @@ python tests/test_material_uiux_u2.py  oder  pytest tests/test_material_uiux_u2.
   B12 Fehlerzustand mit „Neu laden“.
   B13 Kleinigkeiten.
   B14 Klappknöpfe der Ordnerleiste mit Bezug und aria-expanded; Mangel-Dialog am gesperrten Artikel.
-Messungen im Browser: planung/material-phase4/bericht_uiux_bau_u2.md. Alle Inhalte sind Platzhalter."""
+Messungen im Browser: planung/material-phase4/bericht_uiux_bau_u2.md. Seit Dezember 2026 stehen A10, B3–B5, B7–B9, B11 und
+B12 als Verhalten in test_mat_oberflaeche_browser.py (Oberfläche Teil A); hier bleibt, was im Inventar offen ist (B1, B2,
+B6, B13 teilweise). Alle Inhalte sind Platzhalter."""
 import os
 import re
 import sys
@@ -37,14 +39,6 @@ def lies(pfad):
 def abschnitt(text, anfang, ende):
     i = text.index(anfang)
     return text[i:text.index(ende, i)]
-
-
-def test_a10_ultrawide():
-    css = lies(CSS)
-    assert ".mat-shell.mit-leiste { max-width: 2100px; margin: 0 auto; }" in css
-    assert ".mat-shell.mit-leiste > .page { margin-left: 0; }" in css
-    assert "@media (min-width: 2101px) { .mat-shell.mit-leiste > .mat-side { border-left: 1px solid var(--linie); } }" in css
-    print("A10 bestanden.")
 
 
 def test_b1_ausgegraute_hauptknoepfe():
@@ -102,32 +96,6 @@ def test_b2_abschlussleiste():
     print("B2 bestanden.")
 
 
-def test_b3_b4_leiste_und_katalog():
-    css = lies(CSS)
-    assert "\n.mat-tree a { white-space: normal; overflow-wrap: break-word;" in css
-    js = lies(MAT)
-    assert '<td data-l="Kategorie" class="mat-eng-weg">' in js and 'sortKopf("Kategorie", "kategorie", s, { klasse: "mat-eng-weg" })' in js
-    assert '${x.category_name ? `<div class="mat-eng-zusatz small muted">${esc(x.category_name)}</div>` : ""}' in js
-    print("B3/B4 bestanden.")
-
-
-def test_b5_b14_mangel():
-    js = lies(MAT)
-    dlg = abschnitt(js, "function mangelDialog(", "function mangelBanner(")
-    assert "if (danach) await danach(r, q);\n          else toast(q);" in dlg
-    assert 'const knopfText = opt.gesperrt ? "Melden" : "Melden und sperren";' in dlg
-    assert "Der Artikel ist schon gesperrt." in dlg and 'opt.verwaltet ? "Leg ihn sofort beiseite (aus Fahrzeug oder Lager)." : BEISEITE' in dlg
-    assert "function mangelQuittung(r, verwaltet)" in js and "Leg ihn beiseite, bis ein Prüfer ihn ansieht." in js
-    assert '${verwaltet ? "beiseitelegen" : "beiseitelegen und beim Materialwart abgeben"}' in js
-    assert '{ verwaltet: Boolean(darf.verwalten), gesperrt: a.lock_state !== "frei" }' in js
-    assert "{ gesperrt: Boolean(k.gesperrt || k.mangel) }" in js
-    # B14 Ordnerleiste: Klappknöpfe mit Bezug und aria-expanded, Blätter ohne Namen.
-    assert 'aria-expanded="${auf}" aria-label="${LEISTE_KATALOG ? "Unterkategorien" : "Unterordner"} von ${esc(o.name)}"' in js
-    assert 'tabindex="-1" aria-hidden="true"></button>' in js and 'b.setAttribute("aria-expanded", String(auf));' in js
-    assert '"zuklappen" : "aufklappen"' not in js
-    print("B5/B14 bestanden.")
-
-
 def test_b6_knoepfe():
     js = lies(MAT)
     dok = abschnitt(js, "function dokKnoepfe(d) {", "\n  }")
@@ -141,44 +109,6 @@ def test_b6_knoepfe():
     # Berichtigen: grauer Knopf (einzige Aktion), ausgegraut mit Satz statt title.
     assert 'disabled title="${esc(pr.berichtigbar.grund)}">Berichtigen' not in js and 'grundSatz("pr-ber-grund", berGrund)' in js
     print("B6 bestanden.")
-
-
-def test_b7_b8_b9_artikel_und_pruefungen():
-    js = lies(MAT)
-    assert 'class="notice mat-empfehlung"><strong>Aussonderung empfohlen</strong> – ' not in js
-    assert 'const empfZeile = empf ? `<p class="mat-banner-zeile">Empfohlen von ' in js
-    # Am Titel nur die Statusmarke (seit 01.11.2026 bei einem verloren gemeldeten Artikel „verloren“).
-    assert ('<h1><span class="mat-inv">${esc(a.inventory_no)}</span> ${verloren ? \'<span class="mat-status s-gesperrt '
-            'gross">verloren</span>\' : statusMarke(a.status, true)}${anleitungKopf("artikel")}</h1>') in js   # „i“ seit 02.11.
-    assert "const JOURNAL_KURZ = 5;" in js and "journalHtml(a.journal, true, JOURNAL_KURZ)" in js
-    assert 'aria-expanded="false" aria-controls="mat-journal">Alle ${eintraege.length} Einträge anzeigen</button>' in js
-    # Seit Plan Phase 5d (F32) mit dem Ziel des Links „Freigaben vergeben“ als Argument.
-    seite = abschnitt(js, "const prueferHinweisSeite = (ziel) =>", ";\n")
-    assert "DARF.qualifiziert || DARF.pruefer_haekchen" in seite and "DARF.verwalten ?" in seite and ': "")' in seite
-    assert '${!DARF.pruefen ? `<p class="notice">${pruefHinweis()}</p>` : ""}' not in js
-    print("B7/B8/B9 bestanden.")
-
-
-def test_b11_radiogruppe():
-    js = lies(MAT)
-    assert 'const radioAttrs = (an, stopp) => ` role="radio" aria-checked="${an}" tabindex="${an || stopp ? 0 : -1}"`;' in js
-    assert js.count('class="mat-wahl3" role="radiogroup"') == 2 and 'class="mat-wahl3" role="group"' not in js
-    assert '<div class="mat-ergebnis" role="radiogroup" aria-label="Ergebnis"' in js
-    tasten = abschnitt(js, "inhalt.addEventListener(\"keydown\", (e) => {\n    const k = e.target.closest && e.target.closest('.mat-wahl3", "\n  });")
-    for t in ("ArrowRight", "ArrowLeft", "Home", "End", "neu.click()"):
-        assert t in tasten
-    assert '<a class="mat-sprung" href="#pr-abschluss" data-act="zum-abschluss">Zum Abschluss</a>' in js
-    assert ".mat-sprung:not(:focus) { position: fixed; top: -100px; left: 8px; }" in lies(CSS)
-    print("B11 bestanden.")
-
-
-def test_b12_fehlerzustand():
-    js = lies(MAT)
-    assert "const keinServer = (e) => !e || !e.status || e.status >= 500;" in js
-    kasten = abschnitt(js, "function fehlerKasten(e) {", "\n  }")
-    assert 'data-neu-laden>Neu laden</button>' in kasten and "location.reload()" in kasten and 'setAttribute("role", "alert")' in kasten
-    assert "if (keinServer(e)) { if (el) el.innerHTML = \"\"; fehlerKasten(e); return; }" in js
-    print("B12 bestanden.")
 
 
 def test_b13_kleinigkeiten():
