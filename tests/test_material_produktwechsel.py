@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_material import H, _heute, festschreiben, neuer_artikel, neues_konto, pdf_seiten, starten  # noqa: E402
 from test_material_import import ok  # noqa: E402
 from test_material_laenge import aufbau as laenge_aufbau  # noqa: E402
-from test_material_trennung import sql, zeilen, zwei_gliederungen  # noqa: E402
+from mat_welt import sql, zeilen, zwei_gliederungen  # noqa: E402
 from test_material_ueberblick import ohne_post  # noqa: E402
 
 ART = "/api/material/artikel"

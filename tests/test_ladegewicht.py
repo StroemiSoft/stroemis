@@ -21,7 +21,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_material import H, neues_konto  # noqa: E402
-from test_material_trennung import zwei_gliederungen  # noqa: E402
+from mat_welt import zwei_gliederungen  # noqa: E402
 from test_smoke import make_app  # noqa: E402
 
 BILD = {"Sec-Fetch-Dest": "image", "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"}

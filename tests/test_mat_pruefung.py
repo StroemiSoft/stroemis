@@ -607,7 +607,7 @@ def test_migration_42():
     Altbestand (ein Entwurf, eine festgeschriebene Prüfung; nichts ändert sich), zweiter Lauf."""
     # Herkunft: test_plan_p5d_pruefung.py::test_migration.
     from app.material import models
-    from test_material_trennung import bis_schritt
+    from mat_welt import bis_schritt
     with tempfile.TemporaryDirectory() as tmp:
         app = make_app(tmp)
         with app.app_context():

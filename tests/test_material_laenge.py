@@ -20,7 +20,7 @@ from test_material import (_heute, gliederung, katalog_grund, make_app, neuer_ar
                            umgebung)
 from test_material_import import csv_bytes, nach_nr, ok, probelauf, uebernehmen  # noqa: E402
 from test_material_katalog import exportieren, importieren  # noqa: E402
-from test_material_trennung import zeilen  # noqa: E402
+from mat_welt import zeilen  # noqa: E402
 from test_material_ueberblick import ordner_neu  # noqa: E402
 
 ART = "/api/material/artikel"

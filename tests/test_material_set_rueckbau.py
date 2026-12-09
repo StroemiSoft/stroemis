@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_material import (H, _heute, festschreiben, make_app, neuer_artikel, starten, umgebung,  # noqa: E402
                            katalog_grund, pruef_formulare, gliederung)
 from test_material_import import csv_bytes, probelauf  # noqa: E402
-from test_material_trennung import bis_schritt, endversion, sql, zeilen, zwei_gliederungen  # noqa: E402
+from mat_welt import bis_schritt, endversion, sql, zeilen, zwei_gliederungen  # noqa: E402
 from test_material_ueberblick import ohne_post  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -483,7 +483,7 @@ def test_rechte_bestandteile():
 # dev-bestand-leeren (bestand_leeren.py), das jede Tabelle des Bestands beim Namen kennt – auch die stillgelegten, die es
 # mit leert (seit 08.11.2026).
 ERLAUBT = {"app/material/models.py", "app/material/services/beschriftung.py", "tests/test_material_set_rueckbau.py",
-           "tests/test_material_trennung.py", "app/material/services/bestand_leeren.py"}
+           "tests/mat_welt.py", "app/material/services/bestand_leeren.py"}
 SET_BEGRIFFE = re.compile(r"parent_item_id|lock_cause|set_lock_origin|set_pruefen|\bis_set\b|set_lauf_id|mat_item_set_slot|"
                           r"mat_set_lauf|mat_set_protokoll_zeile|\b(?:sets|setlauf|setaustausch|setkopie)\.")
 

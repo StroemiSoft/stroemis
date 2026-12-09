@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_material import H, freigeben, neues_konto  # noqa: E402
 from test_material_meine_psa import aufbau, melden, post_mangel, zuordnen  # noqa: E402
-from test_material_trennung import sql, zeilen  # noqa: E402
+from mat_welt import sql, zeilen  # noqa: E402
 from test_material_ueberblick import zustand  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

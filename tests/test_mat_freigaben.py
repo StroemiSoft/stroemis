@@ -6,7 +6,7 @@ test_material_rechte_dialog.py (Dialog „Rechte ändern“, 02./03.11.2026), te
 18.10.2026), test_material.py::test_rollen und test_material_feinschliff.py::test_e3_verlauf_des_kontos; die Herkunft
 steht am einzelnen Test. Was dort als Quelltext von freigaben.js, freigaben.css, material.js und admin.js geprüft wurde,
 misst jetzt test_mat_bestand_browser.py im Browser (Abschnitt „Freigaben“, kein eigener Server – Entscheidung 3 des
-Plans). Die Gliederungstrennung (test_material_trennung.py) folgt als Teil B.
+Plans). Die Gliederungstrennung (Teil B) steht in test_mat_trennung.py.
 
   1. Modulstufe und Rollen: Stufe und Häkchen aus der Nutzerverwaltung, Migration Schritt 10, ohne Stufe wirkt nichts,
      Mitglied und Material-Verwaltung, namenlose Konten, Meldungen, Vorgabe neuer Konten.
@@ -33,6 +33,7 @@ from mat_welt import (H, _heute, abschluss, anmelden, freigeben, gliederung, jpe
                       mails, mails_abfangen, mails_zurueck, make_app, neuer_artikel, neues_konto, ohne_post,
                       pruef_formulare, sql, starten, umgebung, unterschreiben, unterschrift_daten, zeilen)
 from mat_welt import gleich_wie_unbekannt  # noqa: E402
+from mat_welt import MULTIPART, _stand, _url, endversion, trennung_aufbau  # noqa: E402
 from mat_welt import ordner as ordner_neu  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -84,12 +85,6 @@ def ref(app, uid):
 
 def adm_id(adm):
     return adm.get("/api/me").json["user"]["id"]
-
-
-def endversion():
-    """Die Schemaversion, auf die jeder Start migriert – als Text wie in mat_meta (wie test_material_trennung)."""
-    from app.material import models
-    return str(models.SCHEMA_VERSION)
 
 
 def post_abfangen():
@@ -407,8 +402,6 @@ def test_ohne_stufe_rundum():
     Jede Route der Material-Blueprints (über app.url_map) antwortet 403 – vor jeder Frage nach dem Gegenstand –, außer
     den wenigen in OHNE_STUFE_ERLAUBT; nichts ändert sich. Kein Reiter, Seiten und Medien 403. Mit Stufe Mitglied
     wirken dieselben Freigaben sofort."""
-    from test_material_trennung import trennung_aufbau
-    from test_material_ueberblick import MULTIPART, _stand, _url
     with ohne_post(), tempfile.TemporaryDirectory() as tmp:
         t, b = trennung_aufbau(tmp)
         app, ids = t.app, t.ids

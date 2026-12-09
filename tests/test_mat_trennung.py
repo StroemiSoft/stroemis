@@ -1,22 +1,27 @@
-"""Trennung je Gliederung – Freigaben je Ordner (Phase 2 · Lieferung 1):  python tests/test_material_trennung.py
-oder  pytest tests/test_material_trennung.py
+"""Gliederungstrennung der Materialablage:  python tests/test_mat_trennung.py  oder  pytest …
 
-Die Kerntests des Rechtekerns nach dem Bauentwurf 8.2: Migration 7 → 8 (Nr. 1), Ablauf einer Freigabe mit dem
-deutschen Kalendertag (Nr. 12), Prüfen nur mit Prüffreigabe – auch für Verwalter und Verwaltung (Nr. 13), Abfragezahl
-der Materialstufe (Nr. 14) –, dazu Einheitstests für die Sicht (Vererbung, Pfad-Knoten, teilweise sichtbare
-Systemordner, Prüffreigabe ohne Qualifikation, Heimat im Filter, mehrere Freigaben und ihr Ende) und für
-requires_folder (404 für Fremdes wie für Unbekanntes, 403 nur bei sichtbarem Gegenstand, Kennungen als „7“ und 7.0,
-Formular und JSON).
+Nach Funktion statt nach Lieferung (Plan „Tests der Materialablage nach Funktion umbauen“, Teil B der Funktion
+„freigaben“; Teil A steht in test_mat_freigaben.py). Die Tests standen bis Dezember 2026 in test_material_trennung.py
+(Phase 2 · Lieferung 1, Bauentwurf 8.2, mit den Paketen A1R und D und Phase 3 · L1); die Herkunft steht am einzelnen
+Test. Eine eigene Datei statt eines Abschnitts in test_mat_freigaben.py, weil beide zusammen gut 4.500 Zeilen und auf
+GitHub rund 250 s hätten – die längste Datei ohne Browser, die die Verteilung auf die Kerne bremst.
 
-Paket A1R ergänzt die Durchsetzung in Diensten und Inhalten (8.2/2–11): nichts aus B in irgendeiner Antwort an A
-(Pfad und Inhalt der Anfrage, tabellengetrieben gegen url_map), Vererbung und Heimat, Verschieben (mit Durchgängen seit
-Dezember 2026 in test_mat_durchgang.py), eine Heimat beim Gliederungswechsel, kein Abziehen, Produktjournal, Dubletten, Prüfsicht – und mit Paket D die Meldungen,
-Rückrufe (Antwort, Mail) und die Personenzuordnung in der Prüfsicht. Die Felder im Inhalt umfassen auch die Routen der
-Pakete B und D (user_id bei Freigabe und Zuordnung, ids beim Zuordnen).
+  1. Migration der Freigaben: Stand 7 → 8 → 9 (Stufen und Häkchen werden Freigaben, Prüffreigaben dauerhaft mit
+     Grundrecht), neue Datenbank ohne das CHECK.
+  2. Sicht und Durchsetzung: Vererbung, Pfad-Knoten, teilweise sichtbare Systemordner, Heimat im Filter,
+     requires_folder (404 für Fremdes wie für Unbekanntes, 403 nur bei Sichtbarem), Ablauf am deutschen Kalendertag,
+     Prüfen nur mit Prüffreigabe, Abfragezahl, gemeinsamer Unterbau (Kontoverweis, wählbare Konten, Suchprotokoll).
+  3. Nichts aus B: jede Route mit Kennungen aus B (über app.url_map), Kennungen im Inhalt der Anfrage, Meldungen und
+     Rückrufe (Paket D), „Meine PSA“ ohne Tür nach A.
+  4. Vererbung, Heimat und Verschieben: Gesperrte und Ausgesonderte bei ihrer Heimat, eine Heimat beim
+     Gliederungswechsel, kein Abziehen.
+  5. Prüfsicht: externer Prüfer ohne Personen, Journal, Export und Lebenslauf.
+  6. Was sonst durchsickern könnte: Produktjournal, Dubletten, Rückruf-Antwort, Journal mit Kontoverweisen, Prüfseite
+     und Seiten.
 
-Weitere Pakete hängen ihre Tests unten an (vor dem Block __main__) und bauen mit zwei_gliederungen() bzw.
-trennung_aufbau() auf: zwei Gliederungen nebeneinander, jede mit eigenem Verwalter. Alle Namen, Hersteller und Nummern
-hier sind erfunden und nur für den Test da."""
+Gemeinsamer Aufbau aus tests/mat_welt.py: zwei_gliederungen() (A „OG Musterstadt“, B „OG Nachbarstadt“, jede mit
+eigenem Verwalter) und trennung_aufbau() (dazu in B alles, was durchsickern könnte, mit b.merkmale). Alle Namen,
+Hersteller und Nummern sind Platzhalter."""
 import io
 import json
 import os
@@ -26,29 +31,20 @@ import sys
 import tempfile
 import zipfile
 from datetime import date, datetime, timedelta, timezone
-from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from test_material import (H, _flach, _heute, festschreiben, freigeben, gliederung, jpeg, katalog_grund,  # noqa: E402
-                           make_app, neuer_artikel, neues_konto, pdf_seiten, protokoll_zeile, pruef_formulare, starten,
-                           umgebung, unterschreiben, unterschrift_hinterlegen, mails_abfangen, mails_zurueck)
-from test_material_ueberblick import (MEHRDEUTIG, MULTIPART, SCHREIBEN, _stand, _url, ohne_post,  # noqa: E402
-                                      ordner_neu, sperren)
+from mat_welt import (H, MEHRDEUTIG, MULTIPART, SCHREIBEN, _flach, _heute, _stand, _text, _url,  # noqa: E402
+                      bis_schritt, endversion, erinnerungslog_wie_schritt_1, erinnerungslog_wie_schritt_11, festschreiben,
+                      foto_hochladen, freigeben, gleich_wie_unbekannt, gliederung, grant_tabelle_wie_schritt_8, jpeg,
+                      katalog_grund, mails_abfangen, mails_zurueck, make_app, neuer_artikel, neues_konto,
+                      ohne_check_noch_da, ohne_merkmale, ohne_post, pdf_seiten, protokoll_zeile, pruef_formulare, sperren,
+                      sql, starten, trennung_aufbau, umgebung, unterschreiben, unterschrift_hinterlegen, zeilen,
+                      zwei_gliederungen)
+from mat_welt import ordner as ordner_neu  # noqa: E402
 
 
-# --- Aufbau (für alle Tests dieser Datei und die, die dazukommen) ------------------------------------------------
-
-# zwei_gliederungen, sql, zeilen und gleich_wie_unbekannt stehen seit Dezember 2026 in tests/mat_welt.py – hier
-# weitergereicht, weil viele Testdateien sie von hier importieren.
-from mat_welt import gleich_wie_unbekannt, sql, zeilen, zwei_gliederungen  # noqa: E402,F401
-
-
-def endversion():
-    """Die Schemaversion, auf die jeder Start migriert (seit Phase 2 · L2: 11) – als Text wie in mat_meta."""
-    from app.material import models
-    return str(models.SCHEMA_VERSION)
-
+# --- Hilfen -----------------------------------------------------------------------------------------------------------
 
 def sicht_von(app, uid):
     """Die Sicht eines Kontos – in einem eigenen Anwendungskontext, also frisch gerechnet."""
@@ -58,8 +54,16 @@ def sicht_von(app, uid):
         return rechte.sicht(db.query("SELECT * FROM users WHERE id = ?", (uid,), one=True))
 
 
-# --- 8.2/1: Migration 7 → 8 -------------------------------------------------------------------------------------
+def _schema_grant(app):
+    """Indizes und Trigger an mat_folder_grant: {Name: SQL}."""
+    return {r["name"]: r["sql"] for r in zeilen(app, "SELECT name, sql FROM sqlite_master WHERE tbl_name = "
+                                                      "'mat_folder_grant' AND type IN ('index', 'trigger')")}
 
+
+# --- 1. Migration der Freigaben (Schritte 8 und 9) --------------------------------------------------------------------
+
+# Herkunft: test_material_trennung.py::test_migration_7_8 (Bauentwurf 8.2 Nr. 1; Schritt 9 seit der Nachbesserung vom
+# 18.10.2026).
 def test_migration_7_8():
     """Eine Datenbank auf Stand 7 (Phase 1): Stufen und Häkchen werden Freigaben an den vorhandenen Gliederungen – je
     eingefügter Zeile ein Journaleintrag –, jedes Konto bekommt ein mat_ref, die Altfälle werden bereinigt; die Spalten
@@ -214,262 +218,7 @@ def test_migration_7_8():
     print("Migration 7 → 8 bestanden.")
 
 
-# --- Schritt 9: Prüffreigaben dauerhaft mit Grundrecht (Nachbesserung vom 18.10.2026) ------------------------------
-
-PRUEF_CHECK = re.compile(r"permission\s*<>\s*'pruefen'\s+or\s+valid_until\s+is\s+not\s+null", re.IGNORECASE)
-
-
-def bis_schritt(version, nachruesten=True):
-    """Eine Funktion, die f(*a) aufruft, während die Migration des Moduls nur bis zu dieser Version läuft – so lässt
-    sich ein früherer Stand nachstellen (Schritt 8 liest recht_material als Stufe aus Phase 1, nur bis Schritt 10 sie
-    umdeutet).
-
-    nachruesten: Seit Schritt 20 schreibt der Dienst zwei Spalten, die ältere Stände nicht haben
-    (mat_category.items_have_length, mat_item.length_m) – über die Schnittstelle ließe sich auf einem älteren Stand sonst
-    keine Kategorie und kein Artikel mehr anlegen. Deshalb bekommt die Datenbank während des Laufs direkt nach jeder
-    Migration nur diese beiden Spalten, wenn sie fehlen (auch wenn f die App selbst baut und gleich benutzt);
-    Schemaversion und der CHECK der Prüfpunktarten bleiben auf dem alten Stand, Schritt 20 findet die Spalten vor und
-    lässt sie (Spalten nur, wenn sie fehlen). Seit Schritt 21 ebenso dessen Spalten (models.SPALTEN_21: is_set,
-    parent_item_id, lock_cause, set_lock_origin, set_pruefen, set_lauf_id) und Tabellen (models.TABELLEN_21, ohne
-    Trigger) – die Dienste lesen und schreiben sie (Kritik S26); seit Schritt 22 dessen Spalten (models.SPALTEN_22);
-    seit Schritt 23 mat_item_change.group_id (SPALTEN_23 – Schritt 23 baut die Tabelle danach trotzdem um, der CHECK
-    kennt die neuen Felder erst dann); seit Schritt 25 die Tabelle der Seriennummern der Bestandteile (models.TABELLEN_25,
-    ohne Trigger) und die beiden Spalten an mat_inspection_result (models.SPALTEN_25) – Artikelansicht und Prüfung lesen
-    sie; seit Schritt 35 die Spalte mat_product.formular_von (models.SPALTEN_35); seit Schritt 38 die (leeren) Tabellen
-    des Formular-Pools (models.FORMULAR_38) – jede Produkt- und Artikelansicht fragt nach Zuweisungen; seit Schritt 39 die
-    Spalten untergruppe (models.SPALTEN_39) – die Dienste schreiben sie mit jedem Prüfpunkt und jeder Befundzeile; seit
-    Schritt 40 mat_folder.overview_off (models.SPALTEN_40) – jeder neue Ordner und die Übersicht; seit Schritt 41 die
-    Wertetabelle der Nutzungsklassen mit Startwerten und die Spalten der Lebensdauer (models.SCHRITT_41_TABELLE,
-    NUTZUNGSKLASSEN, SPALTEN_41, ohne Trigger) – jeder Ordner, jeder Artikel und jede Prüfung rechnet damit; das einmalige
-    Nachrechnen (lebensdauer.beim_start) wartet bis zu Schritt 41 selbst; seit Schritt 42 die Entwurfsspalten der Prüfung
-    (models.SPALTEN_42, ohne Trigger) – jede Prüfung liest sie. nachruesten=False lässt den Stand ganz, wie er war (für Tests, die genau das prüfen); nachruesten="schritt_25" rüstet
-    nur Tabelle und Spalten aus Schritt 25 nach (für Tests, die einen älteren Stand ohne die übrigen Nachrüstungen prüfen,
-    aber Artikel anlegen)."""
-    def lauf(f, *a):
-        from app import db
-        from app.material import models
-        alt = models.SCHEMA_VERSION
-        models.SCHEMA_VERSION = version
-        # Die Startschritte der Module stehen in db.SCHEMA_MODULE (init_db ruft sie der Reihe nach mit der Verbindung):
-        # hinten angehängt, läuft das Nachrüsten nach der Modulmigration jedes Starts in f.
-        mit = nachruesten and version < 42
-        schritt = schritt_25_nachruesten if nachruesten == "schritt_25" else spalten_20_nachruesten
-        if mit:
-            from app.material import schema_anmelden
-            schema_anmelden()                    # die Schritte des Moduls zuerst – auch vor der ersten App im Prozess
-            db.SCHEMA_MODULE.append(schritt)
-        try:
-            return f(*a)
-        finally:
-            models.SCHEMA_VERSION = alt
-            if mit:
-                db.SCHEMA_MODULE.remove(schritt)
-    return lauf
-
-
-def objekte_weg_37():
-    """Namen der Objekte, die Schritt 37 entfernt (idx_mat_form_wiki, mat_item_kein_teil*) – für Tests, die Trigger und
-    Indizes eines älteren Stands mit dem Endstand vergleichen."""
-    from app.material import models
-    return {befehl.split()[-1] for befehl in models.OBJEKTE_WEG_37}
-
-
-def trigger_38():
-    """(neu, weg): die Trigger, die Schritt 38 anlegt (Teilbaum der Zuweisungen, Zähler katalog_stand, uid des
-    Formulars), und die aus Schritt 35/36, die er entfernt – für Tests, die Trigger eines älteren Stands mit dem Endstand
-    vergleichen."""
-    from app.material import models
-    neu = {models._trigger_name(x) for x in models.TRIGGER_38 + models.STAND_TRIGGER_38} | {"trg_mat_formular_uid"}
-    return neu, set(models.TRIGGER_WEG_38)
-
-
-def trigger_39():
-    """Die Trigger, die Schritt 39 anlegt (mat_result_untergruppe) – für Tests, die Trigger eines älteren Stands mit dem
-    Endstand vergleichen."""
-    from app.material import models
-    return {models._trigger_name(x) for x in models.TRIGGER_39}
-
-
-def trigger_41():
-    """Die Trigger, die Schritt 41 anlegt (mat_inspection_nutzung_fest, mat_usage_class_fest, mat_usage_class_bleibt) – für
-    Tests, die Trigger eines älteren Stands mit dem Endstand vergleichen."""
-    from app.material import models
-    return {models._trigger_name(x) for x in models.TRIGGER_41}
-
-
-def trigger_42():
-    """Der Trigger, den Schritt 42 anlegt (mat_inspection_entwurf_fest) – für Tests, die Trigger eines älteren Stands mit
-    dem Endstand vergleichen."""
-    from app.material import models
-    return {models._trigger_name(x) for x in models.TRIGGER_42}
-
-
-def spalten_vor_37(conn):
-    """Die Set-Spalten, die Schritt 37 entfernt, leer wieder anlegen (ohne Commit) – für Tests, die Schritt 26 auf dem
-    Endstand noch einmal laufen lassen (er liest sie); models._schritt_37 räumt sie danach wieder ab, wie in der Kette."""
-    from app.material import models
-    models.spalten_nachruesten(conn, models.SPALTEN_21)
-    models.spalten_nachruesten(conn, models.SPALTEN_22)
-
-
-# Schritt 23: die Kopfspalte der Sammelanträge – die Dienste lesen sie (Artikelansicht) und schreiben sie (Antrag).
-SPALTEN_23 = (("mat_item_change", "group_id", "INTEGER REFERENCES mat_item_change(id)"),)
-
-
-def schritt_25_nachruesten(conn):
-    """Nur Tabelle und Spalten aus Schritt 25 (ohne Trigger) – siehe bis_schritt(…, nachruesten="schritt_25")."""
-    from app.material import models
-    for befehl in models.TABELLEN_25:
-        conn.execute(befehl)
-    models.spalten_nachruesten(conn, models.SPALTEN_25)
-    models.spalten_nachruesten(conn, models.SPALTEN_35)
-    formular_pool_nachruesten(conn)
-    models.spalten_nachruesten(conn, models.SPALTEN_39)
-    models.spalten_nachruesten(conn, models.SPALTEN_40)
-    nutzung_41_nachruesten(conn)
-    conn.commit()
-
-
-def spalten_20_nachruesten(conn):
-    """Nur die Spalten aus Schritt 20 bis 25 und 35 und die Tabellen aus Schritt 21, 25 und 38 (ohne Trigger) an eine Datenbank
-    älteren Stands (siehe bis_schritt) – mit Commit. Schritt 22: is_set und set_teile an mat_product_request (die Meldung
-    schreibt sie); Schritt 23: group_id an mat_item_change; Schritt 25: mat_item_component_serial und component_id,
-    component_serials an mat_inspection_result."""
-    from app.material import models
-    version = int((conn.execute("SELECT wert FROM mat_meta WHERE schluessel = 'schema_version'").fetchone() or [0])[0])
-    if version < 20:
-        models.spalten_nachruesten(conn, models.SPALTEN_20)
-    if version < 21:
-        for befehl in models.TABELLEN_21:
-            conn.execute(befehl)
-        models.spalten_nachruesten(conn, models.SPALTEN_21)
-    if version < 22:
-        models.spalten_nachruesten(conn, models.SPALTEN_22)
-    if version < 23:
-        models.spalten_nachruesten(conn, SPALTEN_23)
-    if version < 25:
-        for befehl in models.TABELLEN_25:
-            conn.execute(befehl)
-        models.spalten_nachruesten(conn, models.SPALTEN_25)
-    if version < 35:
-        models.spalten_nachruesten(conn, models.SPALTEN_35)
-    if version < 38:
-        formular_pool_nachruesten(conn)
-    if version < 39:
-        models.spalten_nachruesten(conn, models.SPALTEN_39)
-    if version < 40:
-        models.spalten_nachruesten(conn, models.SPALTEN_40)
-    if version < 41:
-        nutzung_41_nachruesten(conn)
-    if version < 42:
-        models.spalten_nachruesten(conn, models.SPALTEN_42)
-    conn.commit()
-
-
-def nutzung_41_nachruesten(conn):
-    """Wertetabelle der Nutzungsklassen mit Startwerten und die Spalten aus Schritt 41 (ohne Trigger) – siehe bis_schritt.
-    Schritt 41 findet sie später vor (INSERT OR IGNORE, Spalten nur, wenn sie fehlen) und legt nur die Trigger an."""
-    from app.material import models
-    for befehl in models.SCHRITT_41_TABELLE:
-        conn.execute(befehl)
-    for code, label, jahre, position in models.NUTZUNGSKLASSEN:
-        conn.execute("INSERT OR IGNORE INTO mat_usage_class (code, label, lifetime_years, position, active, updated_at) "
-                     "VALUES (?,?,?,?,1,'2026-11-30T00:00:00+00:00')", (code, label, jahre, position))
-    models.spalten_nachruesten(conn, models.SPALTEN_41)
-
-
-_FORM_38_SPALTEN = ("id", "formular_id", "version", "title", "valid_from", "active", "demo", "created_by", "created_at",
-                    "updated_at")
-
-
-def formular_pool_nachruesten(conn):
-    """Die Tabellen des Formular-Pools (Schritt 38, models.FORMULAR_38) und – solange sie leer ist – mat_form in seiner
-    Form (Version eines Formulars, ohne Ziel): Die Dienste schreiben seit Schritt 38 nur noch so, und ein Test auf einem
-    älteren Stand legt seine Formulare über sie an. Der spätere Schritt 38 findet dann nichts zu übertragen (mat_form hat
-    kein category_id mehr) und legt nur Trigger und Indizes an. Die Trigger aus Schritt 35/36 (TRIGGER_WEG_38) gehen
-    dabei weg – sie nennen das Ziel an mat_form, und Schritt 38 entfernt sie ohnehin. Ohne Commit."""
-    from app.material import models
-    for befehl in models.FORMULAR_38:
-        conn.execute(befehl)
-    # Immer (auch wenn ein späterer Lauf von Schritt 35/36 sie wieder angelegt hat): Ihre Fassung nennt das Ziel an mat_form.
-    for name in models.TRIGGER_WEG_38:
-        conn.execute(f"DROP TRIGGER IF EXISTS {name}")
-    if "category_id" in models._spalten(conn, "mat_form") and not conn.execute("SELECT 1 FROM mat_form").fetchone():
-        # Spalten und Indizes späterer Schritte bleiben (mat_form.wiki_page_id aus Schritt 12 bis Schritt 37).
-        weitere = [(r[1], r[2]) for r in conn.execute("PRAGMA table_info(mat_form)")
-                   if r[1] not in _FORM_38_SPALTEN and r[1] not in ("category_id", "product_id")]
-        indizes = [r[0] for r in conn.execute("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = "
-                                              "'mat_form' AND sql IS NOT NULL")
-                   if "category_id" not in r[0] and "product_id" not in r[0]]
-        # Wie in Schritt 38 über mat_form_neu und Umbenennen – so steht dieselbe Fassung im Schema wie nach dem Schritt.
-        conn.execute(models.FORM_38.format(name="mat_form_neu"))
-        conn.execute("DROP TABLE mat_form")
-        conn.execute("ALTER TABLE mat_form_neu RENAME TO mat_form")
-        for spalte, art in weitere:
-            conn.execute(f"ALTER TABLE mat_form ADD COLUMN {spalte} {art}")
-        for befehl in models.FORM_INDIZES_38 + indizes:
-            conn.execute(befehl)
-
-
-def grant_tabelle_wie_schritt_8(pfad):
-    """mat_folder_grant so, wie sie eine Datenbank bis Schritt 8 hat: das CREATE TABLE aus Schritt 1 (mit dem CHECK
-    „Prüfrechte nur befristet“), note und updated_at per ALTER TABLE wie Schritt 8, dazu die Indizes und Trigger aus
-    Schritt 1 und 8. Die Zeilen bleiben (eine dauerhafte Prüffreigabe darf es dafür nicht geben)."""
-    from app.material import models
-    conn = sqlite3.connect(pfad)
-    conn.execute("PRAGMA foreign_keys = OFF")
-    with conn:
-        conn.execute("CREATE TABLE grant_rette AS SELECT * FROM mat_folder_grant")
-        conn.execute("DROP TABLE mat_folder_grant")
-        for befehl in models.SCHRITT_1:
-            if "mat_folder_grant" in befehl:
-                conn.execute(befehl)
-        conn.execute("ALTER TABLE mat_folder_grant ADD COLUMN note TEXT NOT NULL DEFAULT ''")
-        conn.execute("ALTER TABLE mat_folder_grant ADD COLUMN updated_at TEXT")
-        for befehl in models.GRANT_8:
-            conn.execute(befehl)
-        conn.execute("INSERT INTO mat_folder_grant SELECT * FROM grant_rette")
-        conn.execute("DROP TABLE grant_rette")
-    assert PRUEF_CHECK.search(conn.execute("SELECT sql FROM sqlite_master WHERE name = 'mat_folder_grant'").fetchone()[0])
-    conn.close()
-
-
-def erinnerungslog_wie_schritt_1(pfad, ohne_schalter=True):
-    """mat_reminder_log so, wie Schritt 1 sie anlegt (Adresse sent_to, due_on nullbar, vier Stufen, kein UNIQUE) – wie in
-    jeder Datenbank vor Schritt 11; ohne_schalter: dazu mat_folder.reminders_off wieder weg."""
-    from app.material import models
-    conn = sqlite3.connect(pfad)
-    with conn:
-        conn.execute("DROP TABLE mat_reminder_log")
-        for befehl in models.SCHRITT_1:
-            if "mat_reminder_log" in befehl:
-                conn.execute(befehl)
-        if ohne_schalter:
-            conn.execute("ALTER TABLE mat_folder DROP COLUMN reminders_off")
-    conn.close()
-
-
-def erinnerungslog_wie_schritt_11(app):
-    """Hat das Log die Form aus Schritt 11 (Kontoverweis, Artikel oder Freigabe, UNIQUE) und mat_folder den Schalter?"""
-    spalten = [r["name"] for r in zeilen(app, "SELECT name FROM pragma_table_info('mat_reminder_log')")]
-    indizes = {r["name"] for r in zeilen(app, "SELECT name FROM sqlite_master WHERE type = 'index' "
-                                              "AND tbl_name = 'mat_reminder_log'")}
-    ordner = [r["name"] for r in zeilen(app, "SELECT name FROM pragma_table_info('mat_folder')")]
-    return (spalten == ["id", "item_id", "grant_id", "kind", "due_on", "konto_ref", "sent_at"]
-            and {"ux_mat_reminder_artikel", "ux_mat_reminder_freigabe"} <= indizes and "reminders_off" in ordner)
-
-
-def ohne_check_noch_da(app):
-    """Steht das CHECK „Prüfrechte nur befristet“ noch an mat_folder_grant? (Name: „ohne“ ist das Ziel.)"""
-    return bool(PRUEF_CHECK.search(zeilen(app, "SELECT sql FROM sqlite_master WHERE name = 'mat_folder_grant'")[0]["sql"]))
-
-
-def _schema_grant(app):
-    """Indizes und Trigger an mat_folder_grant: {Name: SQL}."""
-    return {r["name"]: r["sql"] for r in zeilen(app, "SELECT name, sql FROM sqlite_master WHERE tbl_name = "
-                                                      "'mat_folder_grant' AND type IN ('index', 'trigger')")}
-
-
+# Herkunft: test_material_trennung.py::test_migration_8_9 (Schritt 9, Nachbesserung vom 18.10.2026).
 def test_migration_8_9():
     """Eine Datenbank im Stand von Schritt 8 (mat_folder_grant mit dem CHECK, Freigaben aus Phase 1 mit Journal
     „Migration Schritt 8“): Schritt 9 baut die Tabelle ohne das CHECK neu auf – alle Zeilen, Kennungen, Indizes (auch der
@@ -615,6 +364,7 @@ def test_migration_8_9():
     print("Migration 8 → 9 bestanden.")
 
 
+# Herkunft: test_material_trennung.py::test_neue_datenbank_ohne_check.
 def test_neue_datenbank_ohne_check():
     """Eine neue Datenbank kommt auf Stand 10 und hat das CHECK „Prüfrechte nur befristet“ nicht mehr (Schritt 1 bleibt,
     wie er ausgeliefert wurde; Schritt 8 baut die Tabelle um) – mit allen Indizes und Triggern."""
@@ -630,8 +380,9 @@ def test_neue_datenbank_ohne_check():
     print("Neue Datenbank ohne CHECK bestanden.")
 
 
-# --- Sicht: Vererbung, Pfad-Knoten, Systemordner, Heimat ----------------------------------------------------------
+# --- 2. Sicht und Durchsetzung (rechte.sicht, requires_folder, Ablauf) ------------------------------------------------
 
+# Herkunft: test_material_trennung.py::test_sicht (Einheitstests der Sicht, Phase 2 · L1).
 def test_sicht():
     """Die Sicht eines Kontos: Freigaben gelten nach unten; über einem Anker liegen nur Pfad-Knoten; die Systemordner
     einer unsichtbaren Gliederung sind teilweise sichtbar; eine Prüffreigabe ohne Qualifikation wirkt gar nicht;
@@ -768,8 +519,7 @@ def test_sicht():
     print("Sicht bestanden.")
 
 
-# --- requires_folder: 404 für Fremdes, 403 nur bei Sichtbarem, Kennungen aus der Anfrage ----------------------------
-
+# Herkunft: test_material_trennung.py::test_requires_folder.
 def test_requires_folder():
     with ohne_post(), tempfile.TemporaryDirectory() as tmp:
         t = zwei_gliederungen(tmp)
@@ -870,8 +620,7 @@ def test_requires_folder():
     print("requires_folder bestanden.")
 
 
-# --- 8.2/12: Ablauf ---------------------------------------------------------------------------------------------
-
+# Herkunft: test_material_trennung.py::test_ablauf (Bauentwurf 8.2 Nr. 12).
 def test_ablauf():
     """Eine Freigabe gilt bis einschließlich zu ihrem letzten Tag, gemessen am deutschen Kalendertag. Danach: 404 ohne
     anderes Recht, 403 mit Lesefreigabe; der Entwurf bleibt, der Materialwart gibt ihn frei. Wer nur noch abgelaufene
@@ -949,8 +698,7 @@ def test_ablauf():
     print("Ablauf bestanden.")
 
 
-# --- 8.2/13: Verwalter und Verwaltung prüfen nur mit Prüffreigabe --------------------------------------------------
-
+# Herkunft: test_material_trennung.py::test_pruefen_nur_mit_prueffreigabe (Bauentwurf 8.2 Nr. 13).
 def test_pruefen_nur_mit_prueffreigabe():
     with tempfile.TemporaryDirectory() as tmp:
         app, k = umgebung(tmp)
@@ -981,8 +729,8 @@ def test_pruefen_nur_mit_prueffreigabe():
     print("Prüfen nur mit Prüffreigabe bestanden.")
 
 
-# --- 8.2/14: Abfragezahl ----------------------------------------------------------------------------------------
-
+# Herkunft: test_material_trennung.py::test_abfragezahl (Bauentwurf 8.2 Nr. 14; Materialstufe gespeichert seit Schritt
+# 10).
 def test_abfragezahl():
     """Die Materialstufe braucht jede Seite der Plattform (Kopfleiste) – seit Schritt 10 ist sie gespeichert: keine
     Abfrage auf Freigaben oder den Ordnerbaum außerhalb des Moduls, auch bei 300 Ordnern. Im Modul selbst rechnet eine
@@ -1032,8 +780,7 @@ def test_abfragezahl():
     print("Abfragezahl bestanden.")
 
 
-# --- Gemeinsamer Unterbau: Kontoverweis, wählbare Konten, Verwalter, Suchprotokoll, Angebot der globalen Suche -------
-
+# Herkunft: test_material_trennung.py::test_unterbau (gemeinsamer Unterbau der Pakete B, C und D).
 def test_unterbau():
     """Was die Pakete B, C und D vom Rechtekern übernehmen: journal.konto_ref/konto_name (ohne E-Mail),
     rechte.waehlbares_konto (eine Antwort für inaktiv, ohne Namen, nicht vorhanden), verwalter_von, darf_meldung,
@@ -1126,105 +873,11 @@ def test_unterbau():
     print("Unterbau bestanden.")
 
 
-# --- Aufbau für 8.2/2–11: B mit allem, was durchsickern könnte --------------------------------------------------------
-
-def _foto(c, url, name="test.jpg"):
-    r = c.post(url, data={"file": (jpeg(), name)}, headers=H, content_type="multipart/form-data")
-    assert r.status_code in (200, 201), (url, r.get_json())
-    return r.json
-
-
-def trennung_aufbau(tmp):
-    """zwei_gliederungen und dazu in B: ein Ordnerfoto, die Prüfung der Prüferin im Durchgang – mit Befundfoto und
-    Anhang festgeschrieben –, der abgeschlossene Durchgang mit Sammelprotokoll, ein gesperrter und ein ausgesonderter
-    Artikel, eine Meldung mit Foto und eine Zuordnung an eine Person aus B (direkt in der Tabelle – die Route baut Paket
-    D). In A ein abgeschlossener Durchgang mit festgeschriebener Prüfung (CSV und ZIP von A haben Inhalt), im Katalog
-    ein Produktbild. Mails der Meldung verwirft der Aufrufer (ohne_post).
-
-    Liefert (t, b): t aus zwei_gliederungen, b mit den Kennungen und Adressen aus B und b.merkmale – Zeichenketten, die in
-    keiner Antwort an wart_a stehen dürfen (Inventar- und Seriennummern, Ordner- und Kontonamen, Protokoll-IDs,
-    Dateinamen, Urkundennummer, Meldungstext)."""
-    t = zwei_gliederungen(tmp)
-    app, ids = t.app, t.ids
-    b = SimpleNamespace()
-    o = _foto(t.wart_b, f"/api/material/ordner/{t.lager_b}/foto", "lager.jpg")["ordner"]
-    b.ordnerfoto = [o["foto"], o["vorschau"], o["original"]]
-    pr = t.pruefer_b.get(f"/api/material/pruefungen/{t.entwurf_b}").json["pruefung"]
-    b.punkt = pr["punkte"][0]["id"]
-    f = _foto(t.pruefer_b, f"/api/material/pruefungen/{t.entwurf_b}/punkte/{b.punkt}/foto", "befund.jpg")["punkt"]["foto"]
-    b.befundfoto = [f["web"], f["vorschau"], f["original"]]
-    r = t.pruefer_b.post(f"/api/material/pruefungen/{t.entwurf_b}/anhaenge", headers=H, content_type="multipart/form-data",
-                         data={"file": [(jpeg(), "scan.jpg")], "art": "foto", "titel": "Testscan", "im_protokoll": "nein"})
-    assert r.status_code == 201, r.get_json()
-    b.anhang_id, b.anhang = r.json["anhang"]["id"], r.json["anhang"]["datei"]
-    unterschreiben(t.pruefer_b)
-    r = festschreiben(t.pruefer_b, t.entwurf_b, ergebnis="einsatzbereit")
-    assert r.status_code == 200, r.get_json()
-    r = t.wart_b.post(f"/api/material/durchgaenge/{t.durchgang_b}/abschliessen", json={})
-    assert r.status_code == 200, r.get_json()
-    b.gesperrt = neuer_artikel(t.wart_b, ids["hms"], t.lager_b, serial_no="TEST-B-0002")
-    sperren(t.pruefer_b, b.gesperrt["id"])
-    b.weg = neuer_artikel(t.wart_b, ids["hms"], t.lager_b, serial_no="TEST-B-0003")
-    sperren(t.pruefer_b, b.weg["id"], "verlust")  # seit Schritt 28: ohne Prüfung nur nach Verlust aussondern
-    unterschrift_hinterlegen(app, t.wart_b_id)
-    r = t.wart_b.post(f"/api/material/artikel/{b.weg['id']}/aussondern", json={"grund": "irreparabel"})
-    assert r.status_code == 200, r.get_json()
-    b.aussonderung = r.json["aussonderung"]
-    r = t.wart_b.post("/api/material/meldungen", headers=H, content_type="multipart/form-data",
-                      data={"manufacturer": "Meldewerk", "model": "Meldemodell Nachbarstadt", "note": "Notiz Nachbarstadt",
-                            "folder_id": str(t.lager_b), "fotos": (jpeg(), "etikett.jpg")})
-    assert r.status_code == 201, r.get_json()
-    b.meldung = r.json["meldung"]["id"]
-    m = r.json["meldung"]["fotos"][0]
-    b.meldungsfoto = [m["web"], m["vorschau"], m["original"]]
-    _, b.person_id = neues_konto(app, "person_b@example.org", name="Person Nachbarstadt")
-    sql(app, "UPDATE mat_item SET assigned_user_id = ? WHERE id = ?", (b.person_id, t.art_b["id"]))
-    r = t.wart_a.post("/api/material/durchgaenge", json={"folder_id": t.lager_a, "titel": "Testdurchgang Musterstadt"})
-    assert r.status_code == 201, r.get_json()
-    b.durchgang_a = r.json["durchgang"]["id"]
-    pid = starten(t.k["pruefer"], t.art_a["id"], durchgang_id=b.durchgang_a).json["pruefung"]["id"]
-    assert festschreiben(t.k["pruefer"], pid, ergebnis="einsatzbereit").status_code == 200
-    assert t.wart_a.post(f"/api/material/durchgaenge/{b.durchgang_a}/abschliessen", json={}).status_code == 200
-    b.produktbild = _foto(t.k["katalog"], f"/api/material/produkte/{ids['hms']}/bild", "hms.jpg")["produkt"]["bild"]
-    b.freigabe = zeilen(app, "SELECT id FROM mat_folder_grant WHERE user_id = ? AND folder_id = ?",
-                        (t.wart_b_id, t.b))[0]["id"]
-    # Phase 4 · L1: eine Mailfehler-Zeile der Gliederung B (an wart_b) – wart_a darf sie nicht abhaken (404).
-    with app.app_context():
-        from app.material.services import journal
-        from app import db
-        b.mailfehler = db.execute(
-            "INSERT INTO mat_mail_fehler (art, klasse, bezug_art, bezug_id, folder_id, konto_ref, rolle, betreff, meldung, "
-            "created_at) VALUES ('mangel', 'verbindung', 'report', 1, ?, ?, 'verwalter', 'Testbetreff Nachbarstadt', "
-            "'[Mailserver] nicht erreichbar', ?)", (t.b, journal.konto_ref(t.wart_b_id)["ref"], db.now()))
-    b.artikel = [t.art_b["id"], b.gesperrt["id"], b.weg["id"]]
-    artikel = {r["id"]: r for r in zeilen(app, "SELECT id, inventory_no, qr_token FROM mat_item")}
-    b.token = artikel[t.art_b["id"]]["qr_token"]
-    protokolle = [r["protocol_id"] for r in zeilen(
-        app, "SELECT protocol_id FROM mat_inspection WHERE protocol_id IS NOT NULL AND item_id IN (?, ?, ?)", b.artikel)]
-    protokolle.append(zeilen(app, "SELECT protocol_id FROM mat_round WHERE id = ?", (t.durchgang_b,))[0]["protocol_id"])
-    assert len(protokolle) == 3 and all(protokolle), protokolle
-    dateien = [os.path.splitext(u.rsplit("/", 1)[1])[0] for u in b.ordnerfoto + b.befundfoto + b.meldungsfoto + [b.anhang]]
-    b.merkmale = {"Nachbarstadt", "TEST-B-", "1012-9001", "wart_b@", "pruefer_b@", "person_b@", *protokolle, *dateien,
-                  *(artikel[i]["inventory_no"] for i in b.artikel)}
-    b.ordner = {r["id"] for r in zeilen(app, "WITH RECURSIVE z(id) AS (SELECT ? UNION SELECT f.id FROM mat_folder f "
-                                             "JOIN z ON f.parent_id = z.id) SELECT id FROM z", (t.b,))}
-    return t, b
-
-
-def _text(daten):
-    return daten if isinstance(daten, str) else daten.decode("utf-8", "replace")
-
-
-def ohne_merkmale(b, wo, daten):
-    """Kein Merkmal aus B in dieser Antwort (Text, JSON, CSV)."""
-    text = _text(daten)
-    for m in b.merkmale:
-        assert m not in text, (wo, m, text[max(0, text.find(m) - 200):text.find(m) + 200])
-
+# --- 3. Nichts aus B --------------------------------------------------------------------------------------------------
 
 _PLATZHALTER = re.compile(r"<(?:[^<>:]+:)?(\w+)>")
 # Platzhalter, die in einer Route einen Gegenstand aus dem Bestand meinen (bei pid, fid, rid zählt der Abschnitt davor,
-# wie in test_material_ueberblick._url): Mit einer Kennung aus B antwortet die Route an wart_a wie für Unbekanntes.
+# wie in mat_welt._url): Mit einer Kennung aus B antwortet die Route an wart_a wie für Unbekanntes.
 BESTAND_PLATZHALTER = {"iid", "mid", "aid", "token", "gid", "mfid", ("pruefungen", "pid"), ("pruefung", "pid"),
                        ("punkte", "rid"), ("ordner", "fid"), ("export", "fid"), ("durchgaenge", "rid"),
                        ("durchgang", "rid")}
@@ -1238,8 +891,7 @@ def _platzhalter(regel):
     return out
 
 
-# --- 8.2/2: Nutzer A sieht Gliederung B nirgends ----------------------------------------------------------------------
-
+# Herkunft: test_material_trennung.py::test_nichts_aus_b (Bauentwurf 8.2 Nr. 2, Paket A1R).
 def test_nichts_aus_b():
     """Für jede Route der Material-Blueprints mit Kennungen aus B: lesen 404 wie für Unbekanntes (die Seite „fremd“ nach
     einem QR-Scan ohne Artikeldaten), schreiben 404 oder 403 – nie 2xx, danach ist in keiner Tabelle etwas anders. In
@@ -1358,8 +1010,6 @@ def test_nichts_aus_b():
     print("Nichts aus B bestanden.")
 
 
-# --- 8.2/3: Kennungen im Inhalt der Anfrage ---------------------------------------------------------------------------
-
 # Felder im Inhalt einer Anfrage, die einen Gegenstand meinen: (Methode, Regel, Feld, Format). Gegen url_map
 # abgeglichen – eine Route, deren requires_folder-Quelle ein Feld der Anfrage ist (json:, form:, eingabe:), braucht hier
 # eine Zeile. Dazu die Felder der Pakete B und D, die ihren Bezug im Dienst lesen: ids beim Zuordnen und user_id bei
@@ -1388,6 +1038,7 @@ FELDER_IM_INHALT = (
 )
 
 
+# Herkunft: test_material_trennung.py::test_felder_im_inhalt (Bauentwurf 8.2 Nr. 3).
 def test_felder_im_inhalt():
     """Jedes Feld × {A (Kontrolle: Erfolg), B, B als Text „7“, B als 7.0, nicht vorhanden}: Die B-Formen sind nie 2xx
     und antworten mit Status und Text genau wie dieselbe Form von „nicht vorhanden“. Für user_id stehen ein
@@ -1522,8 +1173,91 @@ def test_felder_im_inhalt():
     print("Felder im Inhalt bestanden.")
 
 
-# --- 8.2/4: Vererbung und Heimat ---------------------------------------------------------------------------------------
+# Herkunft: test_material_trennung.py::test_nichts_aus_b_paket_d (8.2 Nr. 2, Paket D: Meldungen, Rückrufe).
+def test_nichts_aus_b_paket_d():
+    """8.2/2, Teil von Paket D: die Meldung aus B (lesen 404 wie unbekannt, in keiner Liste), ein Rückruf über alle
+    Artikel des Produkts (Übersicht, Produktseite, Rückrufliste und -antwort, Artikel) und die Rückrufmail an wart_a –
+    nirgends ein Merkmal aus B."""
+    from app.material.services import rueckruf
+    with ohne_post(), tempfile.TemporaryDirectory() as tmp:
+        t, b = trennung_aufbau(tmp)
+        w, ids = t.wart_a, t.ids
+        gleich_wie_unbekannt(w.get(f"/api/material/meldungen/{b.meldung}"), w.get("/api/material/meldungen/999999"))
+        # Löschen ebenso – auch ohne Modulzugang (nutzer). Wer die Meldung sieht, aber nicht gemacht hat: 403.
+        for c in (w, t.k["nutzer"]):
+            gleich_wie_unbekannt(c.delete(f"/api/material/meldungen/{b.meldung}", headers=H),
+                                 c.delete("/api/material/meldungen/999999", headers=H))
+        r = t.k["katalog"].delete(f"/api/material/meldungen/{b.meldung}", headers=H)
+        assert r.status_code == 403 and "wer sie gemacht hat" in r.json["error"], r.get_json()
+        assert zeilen(t.app, "SELECT 1 FROM mat_product_request WHERE id = ?", (b.meldung,))
+        for url in ("/api/material/meldungen", "/api/material/meldungen?eigene=0", "/api/material/meldungen?eigene=1"):
+            r = w.get(url)
+            assert r.status_code == 200 and b.meldung not in [m["id"] for m in r.json["meldungen"]], (url, r.get_json())
+            ohne_merkmale(b, url, r.data)
+        post = []
+        alt = mails_abfangen(rueckruf, lambda an, betreff, inhalt: post.append((an, betreff, inhalt)) or True)
+        try:
+            r = t.adm.post(f"/api/material/produkte/{ids['hms']}/rueckrufe", json={"title": "Testrückruf", "mail": True})
+            assert r.status_code == 201, r.get_json()
+        finally:
+            mails_zurueck(alt)
+        ruid = r.json["rueckruf"]["id"]
+        for url in ("/api/material/rueckrufe", "/api/material/start", f"/api/material/produkte/{ids['hms']}",
+                    f"/api/material/produkte/{ids['hms']}/rueckrufe", f"/api/material/artikel/{t.art_a['id']}",
+                    f"/materialablage/katalog/produkt/{ids['hms']}"):
+            r = w.get(url)
+            assert r.status_code == 200, (url, r.status_code)
+            ohne_merkmale(b, url, r.data)
+        inventar_a = zeilen(t.app, "SELECT inventory_no FROM mat_item WHERE id = ?", (t.art_a["id"],))[0]["inventory_no"]
+        an_a = [m for m in post if m[0] == "wart@example.org"]
+        assert len(an_a) == 1 and inventar_a in an_a[0][2], post
+        ohne_merkmale(b, "Rückrufmail an wart_a", an_a[0][1] + an_a[0][2])
+        r = w.post(f"/api/material/rueckrufe/{ruid}/beenden", json={"vermerk": "Test"})
+        assert r.status_code == 403
+    print("Nichts aus B (Paket D) bestanden.")
 
+
+# Herkunft: test_material_trennung.py::test_psa_ohne_tuer (Phase 3 · L1, Meine PSA).
+def test_psa_ohne_tuer():
+    """Phase 3 · L1: Ein Konto aus B ohne Stufe, dem ein B-Artikel zugeordnet ist, sieht über den QR-Link, Medien und
+    „Meine PSA“ nichts aus A – und meldet dort nichts. Der fremde Artikel antwortet wie ein unbekannter."""
+    import re as _re
+    with ohne_post(), tempfile.TemporaryDirectory() as tmp:
+        t, b = trennung_aufbau(tmp)
+        app = t.app
+        c, uid = neues_konto(app, "psa_b@example.org", name="PSA Nachbarstadt", stufe=0)
+        sql(app, "UPDATE mat_item SET assigned_user_id = ? WHERE id = ?", (uid, t.art_b["id"]))
+        token_a = zeilen(app, "SELECT qr_token FROM mat_item WHERE id = ?", (t.art_a["id"],))[0]["qr_token"]
+        foto_a = foto_hochladen(t.wart_a, f"/api/material/ordner/{t.lager_a}/foto", "lager_a.jpg")["ordner"]["foto"]
+
+        def ohne_nonce(r):
+            return _re.sub(rb'nonce="[^"]*"', b"", r.data)
+        r = c.get(f"/m/{token_a}")
+        assert r.status_code == 403 and ohne_nonce(r) == ohne_nonce(c.get("/m/gibtesnicht"))
+        r = c.get(f"/m/{b.token}")
+        assert r.status_code == 302 and r.headers["Location"].endswith(f"/materialablage/meine-psa/{t.art_b['id']}")
+        r = c.get(f"/materialablage/meine-psa/{t.art_a['id']}")
+        assert r.status_code == 404 and ohne_nonce(r) == ohne_nonce(c.get("/materialablage/meine-psa/999999"))
+        d = c.get("/api/material/meine-psa").json
+        assert [a["id"] for a in d["artikel"]] == [t.art_b["id"]] and d["artikel"][0]["gliederung"] == "OG Nachbarstadt"
+        for antwort in (json.dumps(d, ensure_ascii=False), c.get("/materialablage/meine-psa").get_data(as_text=True)):
+            for merkmal in ("Musterstadt", "TEST-A-0001", "wart@", "pruefer@"):
+                assert merkmal not in antwort, merkmal
+        for url in [foto_a] + b.ordnerfoto + b.befundfoto + b.meldungsfoto + [b.anhang]:
+            assert c.get(url).status_code == 403, url
+        assert c.get(b.produktbild).status_code == 200                       # das Produkt der eigenen PSA
+        vorher = _stand(app)
+        r = c.post(f"/api/material/artikel/{t.art_a['id']}/mangel", headers=H, json={"beschreibung": "x"})
+        assert r.status_code == 403 and "nicht freigeschaltet" in r.json["error"], r.get_json()
+        assert _stand(app) == vorher
+        r = c.get(f"/api/material/artikel/{t.art_b['id']}")
+        assert r.status_code == 403, r.status_code
+    print("PSA ohne Tür bestanden.")
+
+
+# --- 4. Vererbung, Heimat und Verschieben -----------------------------------------------------------------------------
+
+# Herkunft: test_material_trennung.py::test_vererbung_und_heimat (Bauentwurf 8.2 Nr. 4).
 def test_vererbung_und_heimat():
     """Freigabe an der Gliederung gilt bis in den Unter-Unterordner. Nur am Fahrzeug: Gliederung und Lager sind
     Pfad-Knoten (ohne Zahlen, GET 404), Geschwister fehlen. Der gesperrte Fahrzeug-Artikel ist sichtbar und
@@ -1595,10 +1329,8 @@ def test_vererbung_und_heimat():
     print("Vererbung und Heimat bestanden.")
 
 
-# --- 8.2/5: Verschieben und Durchgänge (Kritik 1) ----------------------------------------------------------------------
-
-# --- 8.2/6: Eine Heimat (Kritik 2) -------------------------------------------------------------------------------------
-
+# Herkunft: test_material_trennung.py::test_eine_heimat (Bauentwurf 8.2 Nr. 6, Kritik 2). Verschieben mit Durchgängen
+# (8.2 Nr. 5) steht in test_mat_durchgang.py::test_verschieben_und_durchgaenge.
 def test_eine_heimat():
     """G verwaltet „Lager“ mit einem gesperrten und einem ausgesonderten Artikel; die Verwaltung verschiebt das Lager
     nach H. Beide wandern in die Systemordner von H (Journal mit Grund); G sieht sie nicht mehr, prüft sie nicht frei,
@@ -1658,8 +1390,7 @@ def test_eine_heimat():
     print("Eine Heimat bestanden.")
 
 
-# --- 8.2/7: Kein Abziehen (Kritik 3) -----------------------------------------------------------------------------------
-
+# Herkunft: test_material_trennung.py::test_kein_abziehen (Bauentwurf 8.2 Nr. 7, Kritik 3).
 def test_kein_abziehen():
     """Wer G/Lager und H verwaltet, aber nicht G, zieht weder Artikel noch Ordner von G nach H ab (403) – auch nicht
     über den Umweg, das Lager oder einen Ordner darin zur eigenen Gliederung zu machen. Ein Ziel in einer Gliederung,
@@ -1711,96 +1442,9 @@ def test_kein_abziehen():
     print("Kein Abziehen bestanden.")
 
 
-# --- 8.2/8: Produktjournal (Kritik 6) ----------------------------------------------------------------------------------
+# --- 5. Prüfsicht -----------------------------------------------------------------------------------------------------
 
-def test_produktjournal():
-    """Eine Meldung aus B mit Bemerkung und Link wird zum Produkt, das A nutzt. Produkt und A-Artikel zeigen wart_a
-    weder Melder noch Bemerkung, Link oder Ordner aus B; die Katalogpflege und der Melder sehen den Eintrag."""
-    with ohne_post(), tempfile.TemporaryDirectory() as tmp:
-        t = zwei_gliederungen(tmp)
-        ids, w = t.ids, t.wart_a
-        r = t.wart_b.post("/api/material/meldungen", headers=H, json={
-            "manufacturer": "Meldewerk", "model": "Seilklemme Test", "note": "Bemerkung Nachbarstadt",
-            "links": ["https://example.org/nachbarstadt"], "folder_id": t.lager_b})
-        assert r.status_code == 201, r.get_json()
-        mid = r.json["meldung"]["id"]
-        r = t.k["katalog"].post(f"/api/material/meldungen/{mid}/produkt", json={
-            "category_id": ids["karabiner"], "manufacturer": "Meldewerk", "model": "Seilklemme Test", "article_no": "MW-1",
-            "material_kind": "metall_hardware", "interval_months": 12, "antwort": "Eingepflegt."})
-        assert r.status_code == 201, r.get_json()
-        pid = r.json["produkt"]["id"]
-        a = neuer_artikel(w, pid, t.lager_a)
-
-        def eintraege(c, url, schluessel):
-            r = c.get(url)
-            assert r.status_code == 200, (url, r.get_json())
-            return r.get_data(as_text=True), r.json[schluessel]["journal"]
-        for url, schluessel in ((f"/api/material/produkte/{pid}", "produkt"), (f"/api/material/artikel/{a['id']}", "artikel")):
-            text, journal_ = eintraege(w, url, schluessel)
-            for fremd in ("Wart Nachbarstadt", "Bemerkung Nachbarstadt", "example.org/nachbarstadt", "Nachbarstadt"):
-                assert fremd not in text, (url, fremd)
-            assert not [e for e in journal_ if e["entity"] == "request"], journal_
-            for e in journal_:
-                for teil in (e["vorher"] or {}, e["nachher"] or {}):
-                    assert teil.get("folder_id") != t.lager_b, e
-        for c in (t.k["katalog"], t.wart_b):
-            _, journal_ = eintraege(c, f"/api/material/produkte/{pid}", "produkt")
-            assert {e["action"] for e in journal_ if e["entity"] == "request"} == {"angelegt", "eingepflegt"}, journal_
-        # Im Artikeljournal stehen Meldungen nie – auch nicht für den Melder.
-        b_artikel = neuer_artikel(t.wart_b, pid, t.lager_b)
-        _, journal_ = eintraege(t.wart_b, f"/api/material/artikel/{b_artikel['id']}", "artikel")
-        assert not [e for e in journal_ if e["entity"] == "request"]
-    print("Produktjournal bestanden.")
-
-
-# --- 8.2/10: Dublette (Kritik 8) ---------------------------------------------------------------------------------------
-
-def test_dublette():
-    """Eine Seriennummer, die es bei diesem Produkt nur in B gibt: 409 ohne Inventarnummer und Gliederung, eine Zeile
-    „dublette“ im Protokoll – jedes Mal, ohne Bremse (seit dem 18.10.2026 auch die zwölfte). Eine sichtbare Dublette:
-    409 mit Inventarnummer, ohne Protokoll. Ebenso beim Ändern der Seriennummer."""
-    from app.material.services.bestand import FremdeDublette
-    with tempfile.TemporaryDirectory() as tmp:
-        t = zwei_gliederungen(tmp)
-        app, w, ids = t.app, t.wart_a, t.ids
-        inventar_b = zeilen(app, "SELECT inventory_no FROM mat_item WHERE id = ?", (t.art_b["id"],))[0]["inventory_no"]
-
-        def anlegen(serie):
-            return w.post("/api/material/artikel", json={"product_id": ids["hms"], "folder_id": t.lager_a, "serial_no": serie})
-
-        def protokoll():
-            return zeilen(app, "SELECT * FROM mat_global_search WHERE art = 'dublette' ORDER BY id")
-        r = anlegen("TEST-B-0001")
-        assert r.status_code == 409 and r.json["error"] == FremdeDublette.TEXT, r.get_json()
-        assert inventar_b not in r.json["error"] and "Nachbarstadt" not in r.json["error"]
-        z = protokoll()
-        assert [(x["user_id"], x["user_name"], x["anfrage"], x["treffer"], json.loads(x["item_ids"])) for x in z] == \
-            [(t.k["wart_id"], "wart", "TEST-B-0001", 1, [t.art_b["id"]])], z
-        assert not zeilen(app, "SELECT 1 FROM mat_item WHERE serial_no = 'TEST-B-0001' AND id <> ?", (t.art_b["id"],))
-        # Sichtbare Dublette: wie bisher mit Inventarnummer, ohne Protokoll.
-        eigen = neuer_artikel(w, ids["hms"], t.lager_a, serial_no="TEST-A-0005")
-        r = anlegen("test-a-0005")
-        assert r.status_code == 409 and eigen["inventory_no"] in r.json["error"], r.get_json()
-        assert len(protokoll()) == 1
-        # Ändern auf eine fremde Seriennummer: ebenso.
-        r = w.put(f"/api/material/artikel/{t.art_a['id']}", json={"serial_no": "TEST-B-0001"})
-        assert r.status_code == 409 and r.json["error"] == FremdeDublette.TEXT, r.get_json()
-        assert len(protokoll()) == 2
-        assert zeilen(app, "SELECT serial_no FROM mat_item WHERE id = ?", (t.art_a["id"],))[0]["serial_no"] == "TEST-A-0001"
-        # Keine Bremse: auch die zwölfte fremde Dublette antwortet 409 mit dem festen Text und steht im Protokoll.
-        for _ in range(10):
-            r = anlegen("TEST-B-0001")
-            assert r.status_code == 409 and r.json["error"] == FremdeDublette.TEXT, r.get_json()
-        assert len(protokoll()) == 12
-        # Die Verwaltung sieht B – für sie ist es eine sichtbare Dublette.
-        r = t.adm.post("/api/material/artikel", json={"product_id": ids["hms"], "folder_id": t.lager_a,
-                                                      "serial_no": "TEST-B-0001"})
-        assert r.status_code == 409 and inventar_b in r.json["error"], r.get_json()
-    print("Dublette bestanden.")
-
-
-# --- 8.2/11: Prüfsicht (Kritik 11) -------------------------------------------------------------------------------------
-
+# Herkunft: test_material_trennung.py::test_pruefsicht (Bauentwurf 8.2 Nr. 11, Kritik 11).
 def test_pruefsicht():
     """Ein externer Prüfer mit nur einer Prüffreigabe am Lager: Artikel und Prüfungen ja; CSV, ZIP und Lebenslauf nicht
     (403 am Lager, 404 an der Gliederung, die er nicht sieht); zugeordnete Person und Journal null, der Filter
@@ -1858,8 +1502,136 @@ def test_pruefsicht():
     print("Prüfsicht bestanden.")
 
 
-# --- Journal, Pseudonyme, Prüfseite und Seiten --------------------------------------------------------------------------
+# Herkunft: test_material_trennung.py::test_pruefsicht_zugeordnete (8.2 Nr. 11, Paket D).
+def test_pruefsicht_zugeordnete():
+    """8.2/11 (Paket D): „Zugeordnete eines Ordners“ nur mit Grundrecht – der externe Prüfer bekommt 403."""
+    with tempfile.TemporaryDirectory() as tmp:
+        t = zwei_gliederungen(tmp)
+        ext, ext_id = neues_konto(t.app, "extern@example.org", name="Externer Prüfer", mat_pruefer=True,
+                                  urkundennummer="1012-8001")
+        freigeben(t.adm, t.lager_a, ext_id, "pruefen")
+        assert ext.get(f"/api/material/ordner/{t.lager_a}/zugeordnete").status_code == 403
+        assert t.wart_a.get(f"/api/material/ordner/{t.lager_a}/zugeordnete").status_code == 200
+        gleich_wie_unbekannt(t.wart_a.get(f"/api/material/ordner/{t.lager_b}/zugeordnete"),
+                             t.wart_a.get("/api/material/ordner/999999/zugeordnete"))
+    print("Prüfsicht: Zugeordnete bestanden.")
 
+
+# --- 6. Was sonst durchsickern könnte ---------------------------------------------------------------------------------
+
+# Herkunft: test_material_trennung.py::test_produktjournal (Bauentwurf 8.2 Nr. 8, Kritik 6).
+def test_produktjournal():
+    """Eine Meldung aus B mit Bemerkung und Link wird zum Produkt, das A nutzt. Produkt und A-Artikel zeigen wart_a
+    weder Melder noch Bemerkung, Link oder Ordner aus B; die Katalogpflege und der Melder sehen den Eintrag."""
+    with ohne_post(), tempfile.TemporaryDirectory() as tmp:
+        t = zwei_gliederungen(tmp)
+        ids, w = t.ids, t.wart_a
+        r = t.wart_b.post("/api/material/meldungen", headers=H, json={
+            "manufacturer": "Meldewerk", "model": "Seilklemme Test", "note": "Bemerkung Nachbarstadt",
+            "links": ["https://example.org/nachbarstadt"], "folder_id": t.lager_b})
+        assert r.status_code == 201, r.get_json()
+        mid = r.json["meldung"]["id"]
+        r = t.k["katalog"].post(f"/api/material/meldungen/{mid}/produkt", json={
+            "category_id": ids["karabiner"], "manufacturer": "Meldewerk", "model": "Seilklemme Test", "article_no": "MW-1",
+            "material_kind": "metall_hardware", "interval_months": 12, "antwort": "Eingepflegt."})
+        assert r.status_code == 201, r.get_json()
+        pid = r.json["produkt"]["id"]
+        a = neuer_artikel(w, pid, t.lager_a)
+
+        def eintraege(c, url, schluessel):
+            r = c.get(url)
+            assert r.status_code == 200, (url, r.get_json())
+            return r.get_data(as_text=True), r.json[schluessel]["journal"]
+        for url, schluessel in ((f"/api/material/produkte/{pid}", "produkt"), (f"/api/material/artikel/{a['id']}", "artikel")):
+            text, journal_ = eintraege(w, url, schluessel)
+            for fremd in ("Wart Nachbarstadt", "Bemerkung Nachbarstadt", "example.org/nachbarstadt", "Nachbarstadt"):
+                assert fremd not in text, (url, fremd)
+            assert not [e for e in journal_ if e["entity"] == "request"], journal_
+            for e in journal_:
+                for teil in (e["vorher"] or {}, e["nachher"] or {}):
+                    assert teil.get("folder_id") != t.lager_b, e
+        for c in (t.k["katalog"], t.wart_b):
+            _, journal_ = eintraege(c, f"/api/material/produkte/{pid}", "produkt")
+            assert {e["action"] for e in journal_ if e["entity"] == "request"} == {"angelegt", "eingepflegt"}, journal_
+        # Im Artikeljournal stehen Meldungen nie – auch nicht für den Melder.
+        b_artikel = neuer_artikel(t.wart_b, pid, t.lager_b)
+        _, journal_ = eintraege(t.wart_b, f"/api/material/artikel/{b_artikel['id']}", "artikel")
+        assert not [e for e in journal_ if e["entity"] == "request"]
+    print("Produktjournal bestanden.")
+
+
+# Herkunft: test_material_trennung.py::test_dublette (Bauentwurf 8.2 Nr. 10, Kritik 8; ohne Bremse seit dem
+# 18.10.2026).
+def test_dublette():
+    """Eine Seriennummer, die es bei diesem Produkt nur in B gibt: 409 ohne Inventarnummer und Gliederung, eine Zeile
+    „dublette“ im Protokoll – jedes Mal, ohne Bremse (seit dem 18.10.2026 auch die zwölfte). Eine sichtbare Dublette:
+    409 mit Inventarnummer, ohne Protokoll. Ebenso beim Ändern der Seriennummer."""
+    from app.material.services.bestand import FremdeDublette
+    with tempfile.TemporaryDirectory() as tmp:
+        t = zwei_gliederungen(tmp)
+        app, w, ids = t.app, t.wart_a, t.ids
+        inventar_b = zeilen(app, "SELECT inventory_no FROM mat_item WHERE id = ?", (t.art_b["id"],))[0]["inventory_no"]
+
+        def anlegen(serie):
+            return w.post("/api/material/artikel", json={"product_id": ids["hms"], "folder_id": t.lager_a, "serial_no": serie})
+
+        def protokoll():
+            return zeilen(app, "SELECT * FROM mat_global_search WHERE art = 'dublette' ORDER BY id")
+        r = anlegen("TEST-B-0001")
+        assert r.status_code == 409 and r.json["error"] == FremdeDublette.TEXT, r.get_json()
+        assert inventar_b not in r.json["error"] and "Nachbarstadt" not in r.json["error"]
+        z = protokoll()
+        assert [(x["user_id"], x["user_name"], x["anfrage"], x["treffer"], json.loads(x["item_ids"])) for x in z] == \
+            [(t.k["wart_id"], "wart", "TEST-B-0001", 1, [t.art_b["id"]])], z
+        assert not zeilen(app, "SELECT 1 FROM mat_item WHERE serial_no = 'TEST-B-0001' AND id <> ?", (t.art_b["id"],))
+        # Sichtbare Dublette: wie bisher mit Inventarnummer, ohne Protokoll.
+        eigen = neuer_artikel(w, ids["hms"], t.lager_a, serial_no="TEST-A-0005")
+        r = anlegen("test-a-0005")
+        assert r.status_code == 409 and eigen["inventory_no"] in r.json["error"], r.get_json()
+        assert len(protokoll()) == 1
+        # Ändern auf eine fremde Seriennummer: ebenso.
+        r = w.put(f"/api/material/artikel/{t.art_a['id']}", json={"serial_no": "TEST-B-0001"})
+        assert r.status_code == 409 and r.json["error"] == FremdeDublette.TEXT, r.get_json()
+        assert len(protokoll()) == 2
+        assert zeilen(app, "SELECT serial_no FROM mat_item WHERE id = ?", (t.art_a["id"],))[0]["serial_no"] == "TEST-A-0001"
+        # Keine Bremse: auch die zwölfte fremde Dublette antwortet 409 mit dem festen Text und steht im Protokoll.
+        for _ in range(10):
+            r = anlegen("TEST-B-0001")
+            assert r.status_code == 409 and r.json["error"] == FremdeDublette.TEXT, r.get_json()
+        assert len(protokoll()) == 12
+        # Die Verwaltung sieht B – für sie ist es eine sichtbare Dublette.
+        r = t.adm.post("/api/material/artikel", json={"product_id": ids["hms"], "folder_id": t.lager_a,
+                                                      "serial_no": "TEST-B-0001"})
+        assert r.status_code == 409 and inventar_b in r.json["error"], r.get_json()
+    print("Dublette bestanden.")
+
+
+# Herkunft: test_material_trennung.py::test_rueckruf_antwort (8.2 Nr. 9, Paket D; seit Schritt 10 nur die
+# Material-Verwaltung).
+def test_rueckruf_antwort():
+    """8.2/9 (Paket D), seit Schritt 10: Den „Katalogpfleger ohne Bestand“ gibt es nicht mehr – einen Rückruf legt nur
+    die Material-Verwaltung an, und die sieht alle Bestände. Ein Mitglied ohne Bestand bekommt 403 (ein Rückruf taugt
+    also nicht als Abfrage fremder Bestände); die Material-Verwaltung bekommt die vollen Zahlen – mit und ohne
+    Plattform-Verwaltung."""
+    with tempfile.TemporaryDirectory() as tmp:
+        t = zwei_gliederungen(tmp)
+        mg, _ = neues_konto(t.app, "mitglied_ohne@example.org", name="Mitglied ohne Bestand")
+        daten = {"title": "Testrückruf", "serials": "TEST-B-0001\nTEST-X-0404", "mail": False}
+        r = mg.post(f"/api/material/produkte/{t.ids['hms']}/rueckrufe", json=daten)
+        assert r.status_code == 403 and "Material-Verwaltung" in r.json["error"], r.get_json()
+        for c in (t.k["katalog"], t.adm):
+            r = c.post(f"/api/material/produkte/{t.ids['hms']}/rueckrufe", json=daten)
+            assert r.status_code == 201 and r.json["betroffen"] == 1 and r.json["nicht_gefunden"] == ["TEST-X-0404"], \
+                r.get_json()
+            assert "empfaenger" in r.json
+            r = c.post(f"/api/material/rueckrufe/{r.json['rueckruf']['id']}/beenden", json={"vermerk": "Testvermerk"})
+            assert r.status_code == 200, r.get_json()
+        x = mg.get(f"/api/material/produkte/{t.ids['hms']}/rueckrufe").json["rueckrufe"][0]
+        assert "nicht_gefunden" not in x and "mail_count" not in x and not x.get("artikel"), x
+    print("Rückruf-Antwort bestanden.")
+
+
+# Herkunft: test_material_trennung.py::test_journal_und_seiten (Journal, Pseudonyme, Prüfseite und Seiten).
 def test_journal_und_seiten():
     """Was sonst zur Trennung gehört: Ordner löschen schreibt je Freigabe „freigabe_entfernt“ (Kontoverweis, kein Name)
     und hält nur noch wegen Gesperrter an; Aussondern löst die Zuordnung (Journal mit Grund, Kontoverweis); das Journal
@@ -1964,125 +1736,6 @@ def test_journal_und_seiten():
     print("Journal und Seiten bestanden.")
 
 
-# --- Tests zu Paket D (Meldungen, Rückrufe, Zuordnung) ----------------------------------------------------------------
-
-def test_nichts_aus_b_paket_d():
-    """8.2/2, Teil von Paket D: die Meldung aus B (lesen 404 wie unbekannt, in keiner Liste), ein Rückruf über alle
-    Artikel des Produkts (Übersicht, Produktseite, Rückrufliste und -antwort, Artikel) und die Rückrufmail an wart_a –
-    nirgends ein Merkmal aus B."""
-    from app.material.services import rueckruf
-    with ohne_post(), tempfile.TemporaryDirectory() as tmp:
-        t, b = trennung_aufbau(tmp)
-        w, ids = t.wart_a, t.ids
-        gleich_wie_unbekannt(w.get(f"/api/material/meldungen/{b.meldung}"), w.get("/api/material/meldungen/999999"))
-        # Löschen ebenso – auch ohne Modulzugang (nutzer). Wer die Meldung sieht, aber nicht gemacht hat: 403.
-        for c in (w, t.k["nutzer"]):
-            gleich_wie_unbekannt(c.delete(f"/api/material/meldungen/{b.meldung}", headers=H),
-                                 c.delete("/api/material/meldungen/999999", headers=H))
-        r = t.k["katalog"].delete(f"/api/material/meldungen/{b.meldung}", headers=H)
-        assert r.status_code == 403 and "wer sie gemacht hat" in r.json["error"], r.get_json()
-        assert zeilen(t.app, "SELECT 1 FROM mat_product_request WHERE id = ?", (b.meldung,))
-        for url in ("/api/material/meldungen", "/api/material/meldungen?eigene=0", "/api/material/meldungen?eigene=1"):
-            r = w.get(url)
-            assert r.status_code == 200 and b.meldung not in [m["id"] for m in r.json["meldungen"]], (url, r.get_json())
-            ohne_merkmale(b, url, r.data)
-        post = []
-        alt = mails_abfangen(rueckruf, lambda an, betreff, inhalt: post.append((an, betreff, inhalt)) or True)
-        try:
-            r = t.adm.post(f"/api/material/produkte/{ids['hms']}/rueckrufe", json={"title": "Testrückruf", "mail": True})
-            assert r.status_code == 201, r.get_json()
-        finally:
-            mails_zurueck(alt)
-        ruid = r.json["rueckruf"]["id"]
-        for url in ("/api/material/rueckrufe", "/api/material/start", f"/api/material/produkte/{ids['hms']}",
-                    f"/api/material/produkte/{ids['hms']}/rueckrufe", f"/api/material/artikel/{t.art_a['id']}",
-                    f"/materialablage/katalog/produkt/{ids['hms']}"):
-            r = w.get(url)
-            assert r.status_code == 200, (url, r.status_code)
-            ohne_merkmale(b, url, r.data)
-        inventar_a = zeilen(t.app, "SELECT inventory_no FROM mat_item WHERE id = ?", (t.art_a["id"],))[0]["inventory_no"]
-        an_a = [m for m in post if m[0] == "wart@example.org"]
-        assert len(an_a) == 1 and inventar_a in an_a[0][2], post
-        ohne_merkmale(b, "Rückrufmail an wart_a", an_a[0][1] + an_a[0][2])
-        r = w.post(f"/api/material/rueckrufe/{ruid}/beenden", json={"vermerk": "Test"})
-        assert r.status_code == 403
-    print("Nichts aus B (Paket D) bestanden.")
-
-
-def test_rueckruf_antwort():
-    """8.2/9 (Paket D), seit Schritt 10: Den „Katalogpfleger ohne Bestand“ gibt es nicht mehr – einen Rückruf legt nur
-    die Material-Verwaltung an, und die sieht alle Bestände. Ein Mitglied ohne Bestand bekommt 403 (ein Rückruf taugt
-    also nicht als Abfrage fremder Bestände); die Material-Verwaltung bekommt die vollen Zahlen – mit und ohne
-    Plattform-Verwaltung."""
-    with tempfile.TemporaryDirectory() as tmp:
-        t = zwei_gliederungen(tmp)
-        mg, _ = neues_konto(t.app, "mitglied_ohne@example.org", name="Mitglied ohne Bestand")
-        daten = {"title": "Testrückruf", "serials": "TEST-B-0001\nTEST-X-0404", "mail": False}
-        r = mg.post(f"/api/material/produkte/{t.ids['hms']}/rueckrufe", json=daten)
-        assert r.status_code == 403 and "Material-Verwaltung" in r.json["error"], r.get_json()
-        for c in (t.k["katalog"], t.adm):
-            r = c.post(f"/api/material/produkte/{t.ids['hms']}/rueckrufe", json=daten)
-            assert r.status_code == 201 and r.json["betroffen"] == 1 and r.json["nicht_gefunden"] == ["TEST-X-0404"], \
-                r.get_json()
-            assert "empfaenger" in r.json
-            r = c.post(f"/api/material/rueckrufe/{r.json['rueckruf']['id']}/beenden", json={"vermerk": "Testvermerk"})
-            assert r.status_code == 200, r.get_json()
-        x = mg.get(f"/api/material/produkte/{t.ids['hms']}/rueckrufe").json["rueckrufe"][0]
-        assert "nicht_gefunden" not in x and "mail_count" not in x and not x.get("artikel"), x
-    print("Rückruf-Antwort bestanden.")
-
-
-def test_pruefsicht_zugeordnete():
-    """8.2/11 (Paket D): „Zugeordnete eines Ordners“ nur mit Grundrecht – der externe Prüfer bekommt 403."""
-    with tempfile.TemporaryDirectory() as tmp:
-        t = zwei_gliederungen(tmp)
-        ext, ext_id = neues_konto(t.app, "extern@example.org", name="Externer Prüfer", mat_pruefer=True,
-                                  urkundennummer="1012-8001")
-        freigeben(t.adm, t.lager_a, ext_id, "pruefen")
-        assert ext.get(f"/api/material/ordner/{t.lager_a}/zugeordnete").status_code == 403
-        assert t.wart_a.get(f"/api/material/ordner/{t.lager_a}/zugeordnete").status_code == 200
-        gleich_wie_unbekannt(t.wart_a.get(f"/api/material/ordner/{t.lager_b}/zugeordnete"),
-                             t.wart_a.get("/api/material/ordner/999999/zugeordnete"))
-    print("Prüfsicht: Zugeordnete bestanden.")
-
-
-def test_psa_ohne_tuer():
-    """Phase 3 · L1: Ein Konto aus B ohne Stufe, dem ein B-Artikel zugeordnet ist, sieht über den QR-Link, Medien und
-    „Meine PSA“ nichts aus A – und meldet dort nichts. Der fremde Artikel antwortet wie ein unbekannter."""
-    import re as _re
-    with ohne_post(), tempfile.TemporaryDirectory() as tmp:
-        t, b = trennung_aufbau(tmp)
-        app = t.app
-        c, uid = neues_konto(app, "psa_b@example.org", name="PSA Nachbarstadt", stufe=0)
-        sql(app, "UPDATE mat_item SET assigned_user_id = ? WHERE id = ?", (uid, t.art_b["id"]))
-        token_a = zeilen(app, "SELECT qr_token FROM mat_item WHERE id = ?", (t.art_a["id"],))[0]["qr_token"]
-        foto_a = _foto(t.wart_a, f"/api/material/ordner/{t.lager_a}/foto", "lager_a.jpg")["ordner"]["foto"]
-
-        def ohne_nonce(r):
-            return _re.sub(rb'nonce="[^"]*"', b"", r.data)
-        r = c.get(f"/m/{token_a}")
-        assert r.status_code == 403 and ohne_nonce(r) == ohne_nonce(c.get("/m/gibtesnicht"))
-        r = c.get(f"/m/{b.token}")
-        assert r.status_code == 302 and r.headers["Location"].endswith(f"/materialablage/meine-psa/{t.art_b['id']}")
-        r = c.get(f"/materialablage/meine-psa/{t.art_a['id']}")
-        assert r.status_code == 404 and ohne_nonce(r) == ohne_nonce(c.get("/materialablage/meine-psa/999999"))
-        d = c.get("/api/material/meine-psa").json
-        assert [a["id"] for a in d["artikel"]] == [t.art_b["id"]] and d["artikel"][0]["gliederung"] == "OG Nachbarstadt"
-        for antwort in (json.dumps(d, ensure_ascii=False), c.get("/materialablage/meine-psa").get_data(as_text=True)):
-            for merkmal in ("Musterstadt", "TEST-A-0001", "wart@", "pruefer@"):
-                assert merkmal not in antwort, merkmal
-        for url in [foto_a] + b.ordnerfoto + b.befundfoto + b.meldungsfoto + [b.anhang]:
-            assert c.get(url).status_code == 403, url
-        assert c.get(b.produktbild).status_code == 200                       # das Produkt der eigenen PSA
-        vorher = _stand(app)
-        r = c.post(f"/api/material/artikel/{t.art_a['id']}/mangel", headers=H, json={"beschreibung": "x"})
-        assert r.status_code == 403 and "nicht freigeschaltet" in r.json["error"], r.get_json()
-        assert _stand(app) == vorher
-        r = c.get(f"/api/material/artikel/{t.art_b['id']}")
-        assert r.status_code == 403, r.status_code
-    print("PSA ohne Tür bestanden.")
-
-
 if __name__ == "__main__":
     test_migration_7_8()
     test_migration_8_9()
@@ -2095,14 +1748,15 @@ if __name__ == "__main__":
     test_unterbau()
     test_nichts_aus_b()
     test_felder_im_inhalt()
+    test_nichts_aus_b_paket_d()
+    test_psa_ohne_tuer()
     test_vererbung_und_heimat()
     test_eine_heimat()
     test_kein_abziehen()
+    test_pruefsicht()
+    test_pruefsicht_zugeordnete()
     test_produktjournal()
     test_dublette()
-    test_pruefsicht()
-    test_journal_und_seiten()
-    test_nichts_aus_b_paket_d()
     test_rueckruf_antwort()
-    test_pruefsicht_zugeordnete()
-    test_psa_ohne_tuer()
+    test_journal_und_seiten()
+    print("Alle Tests zur Gliederungstrennung bestanden.")

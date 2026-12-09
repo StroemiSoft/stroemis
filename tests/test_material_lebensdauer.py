@@ -471,7 +471,7 @@ def test_migration():
     retire_by einmal nachgerechnet (Journal „Einführung“ nur bei geändertem Datum), alte Prüfungen ohne Angabe; zweiter
     Lauf ändert nichts; bestand_leeren kennt die neue Tabelle."""
     from test_material import make_app
-    from test_material_trennung import bis_schritt
+    from mat_welt import bis_schritt
     with tempfile.TemporaryDirectory() as tmp:
         app = make_app(tmp)
         with app.app_context():

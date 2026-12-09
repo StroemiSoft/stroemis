@@ -23,7 +23,7 @@ from test_material import (H, festschreiben, gliederung, katalog_grund, make_app
                            starten, umgebung)
 from test_material_antrag import ablehnen, beantragen, bestaetigen, post  # noqa: E402
 from test_material_set_rueckbau import _importieren, _schema, roh  # noqa: E402
-from test_material_trennung import bis_schritt, endversion, zeilen  # noqa: E402
+from mat_welt import bis_schritt, endversion, zeilen  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LISTE = [{"bezeichnung": "Platzhalter Bestandteil A", "anzahl": 2}, {"bezeichnung": "Platzhalter Tasche", "anzahl": 1}]

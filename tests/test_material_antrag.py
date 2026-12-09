@@ -29,7 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_material import (H, abschluss, gliederung, katalog_grund, make_app, neuer_artikel,  # noqa: E402
                            pruef_formulare, punkte_von, starten, umgebung, mails_abfangen, mails_zurueck)
 from test_material_erinnerung import umwelt  # noqa: E402
-from test_material_trennung import (bis_schritt, endversion, objekte_weg_37, spalten_vor_37, trigger_38,  # noqa: E402
+from mat_welt import (bis_schritt, endversion, objekte_weg_37, spalten_vor_37, trigger_38,  # noqa: E402
                                     trigger_39, trigger_41, trigger_42)
 
 # Eine KOPIE einer Datenbank auf Stand 7 für den Pfad 7 → 15 – nur, wenn angegeben; die Quelle bleibt unberührt.

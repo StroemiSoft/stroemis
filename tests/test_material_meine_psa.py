@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_material import (H, PDF, freigeben, gliederung, jpeg, katalog_grund, neuer_artikel,  # noqa: E402
                            neues_konto, pruef_formulare, starten, umgebung, mails_abfangen, mails_zurueck)
-from test_material_trennung import sql, zeilen  # noqa: E402
+from mat_welt import sql, zeilen  # noqa: E402
 from test_material_ueberblick import ohne_post, ordner_neu, sperren, zustand  # noqa: E402
 
 # Mangel-Mails rechnen ohne Umgebungssperre (test_material_mangel setzt sie gezielt).

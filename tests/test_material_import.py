@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_material import (H, _heute, freigeben, gliederung, katalog_grund, make_app, neuer_artikel,  # noqa: E402
                            neues_konto, umgebung, mails_abfangen, mails_zurueck)
-from test_material_trennung import sql, zeilen, zwei_gliederungen  # noqa: E402
+from mat_welt import sql, zeilen, zwei_gliederungen  # noqa: E402
 from test_material_ueberblick import ohne_post, ordner_neu  # noqa: E402
 
 KOPF = ["Hersteller", "Modell", "Seriennummer"]
