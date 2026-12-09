@@ -16453,3 +16453,34 @@ oder CSV: Probelauf, Übernehmen, Nacharbeit je Zielordner). Kein Code der App g
   `models.py`, `meldung.py`, `cli.py` vorher und nachher dieselben Zeilen, `routes.py` 635 → 637; `globalsuche.py` Zeile
   95 trifft jetzt nur noch `test_mat_bestand.py`. Keine Zeile von `app/` verloren (16 888 → 16 912). Rechenzeit der
   beteiligten Dateien 226 s → 221 s (ohne Abdeckung, 4 Jobs), mit Abdeckung 436 s → 405 s.
+
+## Tests der Rückrufe nach Funktion (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion rueckruf (Herstellerwarnungen am Produkt:
+Hinweise je Bereich, Mail, Zustand je Artikel). Kein Code der App geändert.
+
+- **`tests/test_mat_rueckruf.py`** (neu, 16 Tests, Dienst, Schnittstelle und Datenbank über den Test-Client), gegliedert
+  nach Verhalten: Rechte und Eingaben (anlegen und beenden nur die Material-Verwaltung, volle Zahlen nur für sie),
+  betroffene Artikel, Banner, Übersicht und Listen je Bereich, Mail (Empfänger je Artikel, Hintergrund-Thread, DEMO-Konten
+  zählen nicht als Material-Verwaltung, „still“ ohne Mailserver, unter der Sperre und nach dem Stand beim Versand),
+  Zustand je Artikel (Sperre, Prüfung nach dem Rückruf, Antrag R1 und „wieder offen“, Entwurf N-A1), Beenden und
+  Löschen, Lebenslauf und Prüfung. Die Herkunft steht als Kommentar am Test; die Welten werden je Prozess einmal gebaut
+  und kopiert (`rueckruf_welt`, `rueckruf_zwei_bereiche`, `nordsued_welt`). Keine echten Mails.
+- **`tests/test_mat_antrag_browser.py`** (Entscheidung 3: keine alte Browserdatei fällt weg) um Abschnitt 9 „Rückrufe“
+  ergänzt: Rückruf auf der Produktseite anlegen ohne Mailserver und unter der Umgebungssperre – Rückmeldung und Mailzeile
+  der Karte nennen den Grund (mit Zahl der Empfänger nach und während des Versands, für den Materialwart ohne);
+  Antrag auf die Seriennummer eines nach dem Rückruf geprüften Artikels – Karte und Rückfrage „Bestätigen“ sagen „gilt
+  danach wieder als offen“, das Journal „Rückruf wieder offen (erneut prüfen)“. Ersetzt 5 Quelltext-Vergleiche aus
+  `test_material_vor_merge::test_rueckruf_ohne_mailserver` (3) und `test_material_nach_merge::test_rueckruf_wieder_offen`
+  (2) – Grundsatz 3; die 6 aus `test_module_kleinigkeiten` (Punkte 9 und 10: Marke „verloren“, Sperrdialog „wegen
+  Rückruf“) sind doppelt zu `test_mat_pruefung_browser` (`meine_psa`, `verlust_und_rueckruf`).
+- **`tests/mat_welt.py`** ergänzt (Abschnitt „Rückrufe“): `rueckruf_aufbau`/`_welt`, `rueckruf_zwei_bereiche`,
+  `rueckruf_produkt`, `rueckruf_pruefen`, `zeile_datei`, `nordsued_aufbau`/`_welt` (Kopie von `test_material_a4_n5.aufbau`
+  bis zum Umbau Lebensdauer), `rueckruf_am_artikel`, `antrag_bestaetigt`, `lebenslauf_text`, `entwurf_festschreiben`.
+- **Gelöscht:** `test_material_rueckruf.py` (10 Tests) und `test_material_vor_merge_2.py` (1 Test) ganz; aus
+  `test_material_vor_merge.py` R1 und die Verbesserungen 1 und 2 samt Hilfen, aus `test_material_nach_merge.py` die Punkte
+  18 und 19 (übrig ist dort je `test_oberflaeche_statisch`), aus `test_module_kleinigkeiten.py` die Punkte 9 und 10.
+- **Abdeckung:** `services/rueckruf.py` (332), `routes_rueckruf.py` (27), `antrag.py`, `rechte.py`, `lebenslauf.py`,
+  `pruefung.py`, `bericht.py`, `psa.py`, `beschriftung.py` vorher und nachher dieselben Zeilen, `routes.py`, `models.py`
+  und `mailprotokoll.py` je eine mehr; keine Zeile von `app/` verloren (14 564 → 14 580). Rechenzeit der beteiligten
+  Dateien 110 s → 99 s (ohne Abdeckung, 4 Jobs), mit Abdeckung 233 s → 170 s.

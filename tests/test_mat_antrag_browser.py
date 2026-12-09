@@ -42,6 +42,13 @@ Funktion umbauen“); die Schnittstelle prüft test_mat_antrag.py.
      „Echtheit prüfen“ (inline-block). Ersetzt die Quelltext-Vergleiche aus test_material_anleitung
      (test_willkommen_nach_dem_hinweis_entwicklungsserver, test_hinweis_und_links_in_der_oberflaeche) und die der
      Materialablage aus test_module_kleinigkeiten (test_11_anleitung_als_i_an_der_ueberschrift).
+  9. Rückrufe (Funktion „rueckruf“, Schnittstelle in test_mat_rueckruf.py): Der Server der Umgebung hat keinen
+     Mailserver – die Rückmeldung nach „Rückruf anlegen“ und die Mailzeile der Karte nennen den Grund (kein Mailserver,
+     unter der Umgebungssperre „Mails gesperrt“; mit der Zahl der Empfänger nach und während des Versands, für den
+     Materialwart ohne sie); ein Antrag auf die Seriennummer eines nach dem Rückruf geprüften Artikels: Karte und
+     Rückfrage „Bestätigen“ sagen „gilt danach wieder als offen“, das Journal „Rückruf wieder offen (erneut prüfen)“.
+     Ersetzt die Quelltext-Vergleiche aus test_material_vor_merge (test_rueckruf_ohne_mailserver) und
+     test_material_nach_merge (test_rueckruf_wieder_offen).
 Alle Namen und Nummern sind Platzhalter."""
 import json
 import os
@@ -462,12 +469,16 @@ def liste(u, d, s):
                           (d["fest"], ("Änderungsantrag abgelehnt", "Begründung der Ablehnung",
                                        "Änderungsantrag zurückgezogen"))):
         vorbereiten(s, f"/materialablage/artikel/{iid}", '[data-act="bearbeiten"]')
-        s.js("document.querySelectorAll('details').forEach((x) => { x.open = true; })")
-        s.js("[...document.querySelectorAll('button')].filter((b) => /^(Alle|Mehr|Weitere)/.test(b.textContent.trim()))"
-             ".forEach((b) => b.click())")
-        s.b.warten(0.3)
-        journal = s.js("[...document.querySelectorAll('h2')].find((h) => h.textContent.startsWith('Journal'))"
-                       ".closest('section').textContent.replace(/\\s+/g, ' ')")
+        # Nur im Journal aufklappen: Knöpfe „Alle …/Mehr …“ anderer Abschnitte zeichnen die Seite neu, das Journal
+        # verschwand dabei unter Last (Hinweis aus dem Rückruf-Umbau, 09.12.2026). Gewartet wird auf die Wörter.
+        JOURNAL = "[...document.querySelectorAll('h2')].find((h) => h.textContent.startsWith('Journal'))?.closest('section')"
+        assert da(s, JOURNAL, 10), "Journal fehlt"
+        s.js(f"(() => {{ const j = {JOURNAL}; j.querySelectorAll('details').forEach((x) => {{ x.open = true; }}); "
+             "[...j.querySelectorAll('button')].filter((b) => /^(Alle|Mehr|Weitere)/.test(b.textContent.trim()))"
+             ".forEach((b) => b.click()); return true; })()")
+        lesen = f"(({JOURNAL}) || {{}}).textContent?.replace(/\\s+/g, ' ') ?? ''"
+        da(s, f"(() => {{ const t = {lesen}; return {json.dumps(list(erwartet))}.every((w) => t.includes(w)); }})()", 10)
+        journal = s.js(lesen)
         for wort in erwartet:
             assert wort in journal, (wort, journal[:1500])
 
@@ -1041,6 +1052,128 @@ def anleitung(u, d, s):
                  "Mehr dazu in der Strömipedia", "inline-block"], a
 
 
+# --- 9. Rückrufe: „still“ ohne Mailserver, wieder offen nach einem Antrag ---------------------------------------------------
+
+def _rr_karte(s, titel):
+    """Text der Mailzeile (letzter grauer Absatz) der Rückruf-Karte mit diesem Titel auf der Produktseite."""
+    return s.js(f"""(() => {{ const k = [...document.querySelectorAll('article.mat-rr-karte')].find((x) =>
+      x.querySelector('h3').textContent === {json.dumps(titel)}); if (!k) return null;
+      const p = [...k.querySelectorAll('p.small.muted')].pop(); return p.textContent.replace(/\\s+/g, ' ').trim(); }})()""")
+
+
+def _rr_anlegen(s, titel, serien):
+    """Als Material-Verwaltung auf der Produktseite: Menü „Mehr“ → „Rückruf anlegen“, Titel und Seriennummern, Mail an
+    (Vorgabe) → die Rückmeldung „Rückruf angelegt“ als Liste ihrer Absätze."""
+    tippe(s, "main details.mat-menue > summary")
+    tippe(s, 'main [data-act="rr-neu"]')
+    assert da(s, "document.querySelector('dialog[open] #rr-titel')", 10), "Dialog „Rückruf anlegen“"
+    assert s.js("document.querySelector('dialog[open] #rr-mail').checked") is True
+    assert not s.tippen("dialog[open] #rr-titel", titel)
+    assert not s.tippen("dialog[open] #rr-serien", serien)
+    tippe(s, "dialog[open] #rr-ok")
+    assert da(s, "document.querySelector('dialog[open] #rr-fertig')", 15), oben(s)
+    absaetze = s.js("[...document.querySelectorAll('dialog[open] p')].map((p) => p.textContent.replace(/\\s+/g, ' ').trim())")
+    tippe(s, "dialog[open] #rr-fertig")
+    assert da(s, "!document.querySelector('dialog[open]')", 10), oben(s)
+    return absaetze
+
+
+def _rr_versendet(u, titel):
+    """Wartet, bis der Versand im Hintergrund fertig ist (mailed_at gesetzt) – liefert (mail_count, mail_failed)."""
+    for _ in range(100):
+        z = u.sql("SELECT mailed_at, mail_count, mail_failed FROM mat_recall WHERE title = ?", (titel,))
+        if z and z[0]["mailed_at"]:
+            return z[0]["mail_count"], z[0]["mail_failed"]
+        time.sleep(0.05)
+    raise AssertionError(f"Versand von „{titel}“ nicht fertig")
+
+
+def rueckrufe(u, d, s):
+    """Funktion „rueckruf“ (Schnittstelle in test_mat_rueckruf.py). Der Server der Umgebung hat keinen Mailserver – keine
+    Mail geht hinaus, die Antwort sagt „still“. Material-Verwaltung legt auf der Produktseite zwei Rückrufe an (ohne
+    Mailserver, unter der Umgebungssperre): Rückmeldung und Mailzeile der Karte nennen den Grund; solange der Versand
+    läuft, „keine geht hinaus“; der Materialwart (ohne Zahl der Empfänger) liest „Es ging keine Mail hinaus“. Ein Rückruf
+    für alle Artikel, danach geprüft (erledigt), dann ein Antrag auf die Seriennummer: Karte und Rückfrage „Bestätigen“
+    sagen „gilt danach wieder als offen“, das Journal „Rückruf wieder offen (erneut prüfen)“."""
+    from app.material.services import erinnerung
+    p = d["p"]
+    r = u.adm.post(f"{API}/produkte", json={"category_id": d["ids"]["karabiner"], "manufacturer": "Testwerk",
+                                            "model": "Rückruf Platzhalter", "article_no": "RP-9",
+                                            "material_kind": "metall_hardware", "interval_months": 12})
+    assert r.status_code == 201, r.get_json()
+    pid = r.json["produkt"]["id"]
+    art = {}
+    for sn in ("PH-RRB-1", "PH-RRB-2", "PH-RRB-3"):
+        art[sn] = neuer_artikel(u.adm, pid, d["lager"], serial_no=sn, manufactured_on="2024-02")["id"]
+        antrag_pruefen(p, art[sn])
+
+    # Ersetzt: test_material_vor_merge.py::test_rueckruf_ohne_mailserver (material.js: rueckrufErgebnis, rrMailText,
+    # RR_STILL) – ohne Mailserver sagt die Rückmeldung ehrlich, dass keine Mail hinausging; nach dem Versand die Karte
+    # „Mail an n Empfänger am …: keine ging hinaus – kein Mailserver eingerichtet.“
+    als(u, s, "matverwaltung")
+    vorbereiten(s, f"/materialablage/katalog/produkt/{pid}", "main details.mat-menue > summary")
+    absaetze = _rr_anlegen(s, "Platzhalter ohne Server", "PH-RRB-1")
+    assert absaetze == ["1 Artikel im Bestand betroffen.", "Es ging keine Mail hinaus – kein Mailserver eingerichtet."], \
+        absaetze
+    gut, schlecht = _rr_versendet(u, "Platzhalter ohne Server")
+    assert gut == 0 and schlecht >= 2, (gut, schlecht)               # Materialwart, Material-Verwaltung, Prüferin
+    vorbereiten(s, f"/materialablage/katalog/produkt/{pid}", "article.mat-rr-karte")
+    zeile = _rr_karte(s, "Platzhalter ohne Server")
+    assert re.fullmatch(rf"Mail an {schlecht} Empfänger am .+: keine ging hinaus – kein Mailserver eingerichtet\.", zeile), zeile
+    # Unter der Umgebungssperre (erinnerung.gesperrt, der Server läuft in diesem Prozess) der andere Grund.
+    gesperrt = erinnerung.gesperrt
+    erinnerung.gesperrt = lambda: True
+    try:
+        absaetze = _rr_anlegen(s, "Platzhalter gesperrt", "PH-RRB-2")
+    finally:
+        erinnerung.gesperrt = gesperrt
+    assert absaetze[1] == "Es ging keine Mail hinaus – in dieser Umgebung sind Mails gesperrt.", absaetze
+    _, schlecht = _rr_versendet(u, "Platzhalter gesperrt")
+    # Solange der Versand läuft (mailed_at leer, mail_count = Zahl der Empfänger): „keine geht hinaus“.
+    u.sql("UPDATE mat_recall SET mailed_at = NULL, mail_count = mail_failed, mail_failed = 0 WHERE title = ?",
+          ("Platzhalter gesperrt",))
+    vorbereiten(s, f"/materialablage/katalog/produkt/{pid}", "article.mat-rr-karte")
+    assert _rr_karte(s, "Platzhalter gesperrt") == \
+        f"Mail an {schlecht} Empfänger: keine geht hinaus – in dieser Umgebung sind Mails gesperrt.", \
+        _rr_karte(s, "Platzhalter gesperrt")
+    # Der Materialwart sieht keine Zahl der Empfänger – nur, dass keine Mail hinausging, und warum.
+    als(u, s, "materialwart")
+    vorbereiten(s, f"/materialablage/katalog/produkt/{pid}", "article.mat-rr-karte")
+    assert _rr_karte(s, "Platzhalter ohne Server") == "Es ging keine Mail hinaus – kein Mailserver eingerichtet.", \
+        _rr_karte(s, "Platzhalter ohne Server")
+    assert _rr_karte(s, "Platzhalter gesperrt") == "Es ging keine Mail hinaus – in dieser Umgebung sind Mails gesperrt."
+
+    # Ersetzt: test_material_nach_merge.py::test_rueckruf_wieder_offen (material.js: antragRueckruf, Beschriftung
+    # rueckruf_wieder_offen) – Rückruf für alle Artikel, PH-RRB-3 danach geprüft (erledigt); ein Antrag auf die
+    # Seriennummer macht ihn wieder offen.
+    r = u.adm.post(f"{API}/produkte/{pid}/rueckrufe", headers=H, json={"title": "Platzhalter alle", "mail": False})
+    assert r.status_code == 201, r.get_json()
+    time.sleep(1.1)                                      # gleiche Sekunde zählt als „vorher“
+    antrag_pruefen(p, art["PH-RRB-3"])
+    aid = beantragen(p, art["PH-RRB-3"], serial_no="PH-RRB-3X", begruendung="Platzhalter Tippfehler").json["antrag"]["id"]
+    satz = "Der Rückruf „Platzhalter alle“ gilt danach wieder als offen – der Artikel muss erneut geprüft werden."
+    vorbereiten(s, "/materialablage/bestand/antraege", ".mat-filter")
+    warten_auf_karten(s)
+    assert da(s, f"document.querySelector('[data-act=\"bestaetigen\"][data-id=\"{aid}\"]')", 10), "Karte des Antrags"
+    karte = s.js(f"document.querySelector('[data-act=\"bestaetigen\"][data-id=\"{aid}\"]').closest('article')"
+                 ".textContent.replace(/\\s+/g, ' ')")
+    assert satz in karte, karte
+    tippe(s, f'[data-act="bestaetigen"][data-id="{aid}"]')
+    assert da(s, "document.querySelector('dialog[open] #ba-ok')", 10), "Rückfrage „Bestätigen“"
+    assert satz in oben(s)["text"], oben(s)
+    tippe(s, "#ba-ok")
+    assert da(s, "!document.querySelector('dialog[open]')", 10), oben(s)
+    assert antrag_status(u, aid) == "bestaetigt"
+    vorbereiten(s, f"/materialablage/artikel/{art['PH-RRB-3']}", '[data-act="bearbeiten"]')
+    assert da(s, "[...document.querySelectorAll('h2')].find((h) => h.textContent.startsWith('Journal'))", 15), \
+        s.js("[location.pathname, [...document.querySelectorAll('h1, h2')].map((h) => h.textContent.trim())]")
+    # Der neueste Eintrag steht oben in der kurzen Fassung – kein „Mehr“ nötig (Knöpfe dieses Namens gibt es hier auch
+    # anderswo auf der Seite).
+    journal = s.js("[...document.querySelectorAll('h2')].find((h) => h.textContent.startsWith('Journal'))"
+                   ".closest('section').textContent.replace(/\\s+/g, ' ')")
+    assert "Rückruf wieder offen (erneut prüfen)" in journal and "Platzhalter alle (Nr. " in journal, journal[:1500]
+
+
 def test_browser():
     from einfuehrung_browser import Umgebung, uebersprungen
     if uebersprungen():
@@ -1051,7 +1184,7 @@ def test_browser():
         s = u.seite("materialwart", 1280, 900, False, angebot=False)
         try:
             for schritt in (vor_der_pruefung, nach_der_pruefung, liste, ohne_materialwart, konto_loeschen, erinnerungen,
-                            export_bericht, anleitung):
+                            export_bericht, anleitung, rueckrufe):
                 los = time.time()
                 schritt(u, d, s)
                 s.sammeln()

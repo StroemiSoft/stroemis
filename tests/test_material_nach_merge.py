@@ -1,111 +1,19 @@
 """Liste nach dem Merge, Teil A (27.10.2026):  python tests/test_material_nach_merge.py  oder pytest
 
-18 Rückruf „für alle Artikel“ nach einem bestätigten Antrag wieder offen (Antrag sagt es, Journal vermerkt es), 19
-Rückruf-Text „keine Mail hinaus“ nach dem Stand beim Versand, dazu die Oberfläche (statisch); die gekürzte
-Importherkunft steht seit dem 09.12.2026 in test_mat_katalogimport.py. 1 (Lebenslauf-Kennung nach dem Zurückspielen), 2 (HEAD auf lebenslauf.pdf), 3 (Abrufbremse), 5/6
-(Seite „Echtheit prüfen“) und 15 (Schritt 32) stehen seit dem 09.12.2026 in test_mat_nachweis.py bzw. als Ablauf in
-test_mat_pruefung_browser.py. Alles Platzhalter."""
+Übrig ist die Oberfläche (statisch). 18 (Rückruf „für alle Artikel“ nach einem bestätigten Antrag wieder offen) und 19
+(„keine Mail hinaus“ nach dem Stand beim Versand) stehen seit dem 09.12.2026 in tests/test_mat_rueckruf.py, die Texte der
+Oberfläche dazu als Ablauf in tests/test_mat_antrag_browser.py („Rückrufe“); die gekürzte Importherkunft seit dem
+09.12.2026 in test_mat_katalogimport.py. 1 (Lebenslauf-Kennung nach dem Zurückspielen), 2 (HEAD auf lebenslauf.pdf), 3
+(Abrufbremse), 5/6 (Seite „Echtheit prüfen“) und 15 (Schritt 32) stehen seit dem 09.12.2026 in test_mat_nachweis.py bzw.
+als Ablauf in test_mat_pruefung_browser.py. Alles Platzhalter."""
 import os
-import sys
-import tempfile
-import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-
-from test_material import mails_abfangen, mails_zurueck, neuer_artikel  # noqa: E402
-from test_material_a4_n5 import _geprueft  # noqa: E402
-from test_material_a4_n5 import aufbau as aufbau_a4  # noqa: E402
-
-API = "/api/material"
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def lies(rel):
     with open(os.path.join(WURZEL, rel), encoding="utf-8") as fh:
         return fh.read()
-
-
-def test_rueckruf_wieder_offen():
-    """Rückruf für alle Artikel, Artikel danach geprüft (erledigt). Ein Antrag nur auf die Seriennummer (Tippfehler):
-    Karte und Rückfrage sagen, dass der Rückruf danach wieder offen ist; nach dem Bestätigen ist er offen und das
-    Journal vermerkt es. Ein Artikel mit offenem Rückruf und ein gesperrter bekommen den Satz nicht."""
-    with tempfile.TemporaryDirectory() as tmp:
-        t = aufbau_a4(tmp)
-        a = neuer_artikel(t.w, t.ids["hms"], t.ga, serial_no="TIPPFEHLR")["id"]
-        b = neuer_artikel(t.w, t.ids["hms"], t.ga, serial_no="OFFEN-1")["id"]
-        for iid in (a, b):
-            _geprueft(t, iid)
-        time.sleep(1.1)
-        r = t.mv.post(f"{API}/produkte/{t.ids['hms']}/rueckrufe", json={"title": "Platzhalter alle", "mail": False})
-        assert r.status_code == 201, r.get_json()
-        time.sleep(1.1)
-        _geprueft(t, a)
-        zustand = lambda iid: [(x["title"], x["zustand"]) for x in t.w.get(f"{API}/artikel/{iid}").json["artikel"]["rueckrufe"]]  # noqa: E731
-        assert zustand(a) == [("Platzhalter alle", "erledigt")] and zustand(b) == [("Platzhalter alle", "offen")]
-        time.sleep(1.1)
-        antraege = {}
-        for iid, neu in ((a, "TIPPFEHLER"), (b, "OFFEN-2")):
-            r = t.p.post(f"{API}/artikel/{iid}/antrag", json={"serial_no": neu, "begruendung": "Platzhalter Tippfehler"})
-            assert r.status_code == 201, r.get_json()
-            antraege[iid] = r.json["antrag"]["id"]
-        liste = {x["item_id"]: x for x in t.w.get(f"{API}/antraege").json["antraege"]}
-        assert liste[a]["rueckruf"]["wieder_offen"] == [{"id": 1, "title": "Platzhalter alle"}], liste[a]["rueckruf"]
-        assert liste[a]["rueckruf"]["nicht_mehr"] == liste[a]["rueckruf"]["neu"] == []
-        assert liste[b]["rueckruf"]["wieder_offen"] == [], liste[b]["rueckruf"]
-        for iid in (a, b):
-            r = t.w.post(f"{API}/antraege/{antraege[iid]}/bestaetigen", json={})
-            assert r.status_code == 200, r.get_json()
-        assert zustand(a) == [("Platzhalter alle", "offen")] and zustand(b) == [("Platzhalter alle", "offen")]
-        j = [e for e in t.w.get(f"{API}/artikel/{a}").json["artikel"]["journal"] if e["action"] == "antrag_bestaetigt"]
-        assert j[0]["nachher"]["rueckruf_wieder_offen"] == ["Platzhalter alle (Nr. 1)"], j[0]["nachher"]
-        j = [e for e in t.w.get(f"{API}/artikel/{b}").json["artikel"]["journal"] if e["action"] == "antrag_bestaetigt"]
-        assert "rueckruf_wieder_offen" not in j[0]["nachher"], j[0]["nachher"]
-        # Gesperrt bleibt erledigt – kein Satz.
-        c = neuer_artikel(t.w, t.ids["hms"], t.ga, serial_no="GESPERRT-1")["id"]
-        _geprueft(t, c)
-        assert t.p.post(f"{API}/artikel/{c}/sperren", json={"grund": "rueckruf", "text": "Platzhalter"}).status_code == 200
-        r = t.p.post(f"{API}/artikel/{c}/antrag", json={"serial_no": "GESPERRT-2", "begruendung": "Platzhalter"})
-        assert r.status_code == 201, r.get_json()
-        liste = {x["item_id"]: x for x in t.w.get(f"{API}/antraege").json["antraege"]}
-        assert liste[c]["rueckruf"]["wieder_offen"] == [], liste[c]["rueckruf"]
-    from app.material.services.beschriftung import FELD
-    js = lies("app/material/static/material.js")
-    assert FELD["rueckruf_wieder_offen"] == "Rückruf wieder offen (erneut prüfen)"
-    assert 'rueckruf_wieder_offen: "Rückruf wieder offen (erneut prüfen)"' in js
-    assert "gilt\"} danach wieder als offen – der Artikel muss erneut geprüft werden." in js
-    print("Rückruf wieder offen bestanden.")
-
-
-def test_rueckruf_still_beim_versand():
-    """„still“ ist der Stand beim Anlegen: ohne Mailserver angelegt, später mit Mailserver gelesen – weiter „kein
-    Mailserver“; mit Mailserver angelegt, später ohne gelesen – kein „still“."""
-    from app.material.services import mailprotokoll, rueckruf
-    with tempfile.TemporaryDirectory() as tmp:
-        t = aufbau_a4(tmp)
-        a = neuer_artikel(t.w, t.ids["hms"], t.ga, serial_no="STILL-1")["id"]
-        _geprueft(t, a)
-        alt = mails_abfangen(rueckruf)
-        server = mailprotokoll.MAILSERVER
-        try:
-            mailprotokoll.MAILSERVER = lambda: False
-            r = t.mv.post(f"{API}/produkte/{t.ids['hms']}/rueckrufe",
-                          json={"title": "Ohne Server Platzhalter", "serials": "STILL-1", "mail": True})
-            assert r.status_code == 201 and r.json["still"] == "kein Mailserver", r.get_json()
-            mailprotokoll.MAILSERVER = lambda: True
-            r = t.mv.post(f"{API}/produkte/{t.ids['hms']}/rueckrufe",
-                          json={"title": "Mit Server Platzhalter", "serials": "STILL-1", "mail": True})
-            assert r.status_code == 201 and r.json["still"] is None, r.get_json()
-            for konto, server_heute in ((t.mv, True), (t.w, True), (t.mv, False), (t.w, False)):
-                mailprotokoll.MAILSERVER = (lambda: True) if server_heute else (lambda: False)
-                x = {y["title"]: y["still"] for y in konto.get(f"{API}/produkte/{t.ids['hms']}").json["produkt"]["rueckrufe"]}
-                assert x == {"Ohne Server Platzhalter": "kein Mailserver", "Mit Server Platzhalter": None}, (server_heute, x)
-        finally:
-            mailprotokoll.MAILSERVER = server
-            mails_zurueck(alt)
-        with t.app.app_context():
-            from app import db
-            assert [z["mail_still"] for z in db.query("SELECT mail_still FROM mat_recall ORDER BY id")] == ["kein Mailserver", None]
-    print("Rückruf „still“ beim Versand bestanden.")
 
 
 def test_oberflaeche_statisch():
@@ -159,6 +67,4 @@ def test_oberflaeche_statisch():
 
 
 if __name__ == "__main__":
-    test_rueckruf_wieder_offen()
-    test_rueckruf_still_beim_versand()
     test_oberflaeche_statisch()

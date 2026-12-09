@@ -5,7 +5,8 @@ planung/wiki-module/kleinigkeiten_nach_artikeln.md, Punkte 1–10):  python test
 2 Herzschlag im Editor: „keine Berechtigung mehr“ statt „… bearbeitet“ (Server: darf_schreiben), 3 Vorlagen auch über
 „+“ und „Erste Seite anlegen“, 4 Ersteller und Bearbeiter nur mit Stufe in der Strömipedia, 5 README, 6 Hilfetext im
 Ausbilder-Dialog, 7 Leistungsdialog bei eingefrorenen Bewertungen, 8 „Bild bearbeiten“ ohne Rundungsverlust,
-9 Marke „verloren“ in Meine PSA, 10 Rückruf-Dialog. Nur erfundene Namen, Platzhalterinhalte, keine Mail geht hinaus
+9 Marke „verloren“ in Meine PSA und 10 Rückruf-Dialog (seit dem 09.12.2026 als Ablauf in test_mat_pruefung_browser.py,
+verlust_und_rueckruf und meine_psa). Nur erfundene Namen, Platzhalterinhalte, keine Mail geht hinaus
 (kein Mailserver eingestellt)."""
 import json
 import os
@@ -296,24 +297,6 @@ def test_8_bild_bearbeiten_schickt_nur_geaendertes():
         ph = ok(adm.put(f"/api/photos/{pid}", json={}))["photo"]
         assert (ph["altitude"], ph["taken_at"]) == (512.37, "2026-09-01T10:11:12"), ph
         assert ok(adm.put(f"/api/photos/{pid}", json={"altitude": None}))["photo"]["altitude"] is None
-
-
-# --- 9 Meine PSA, 10 Rückruf-Dialog -------------------------------------------------------------------------------
-
-def test_9_verloren_in_meiner_psa_und_10_rueckruf_dialog():
-    js = lesen("app/material/static/material.js")
-    karte = js[js.index("  function psaKarte(k, einzeln) {"):js.index("  async function meinePsa() {")]
-    assert ("<h2 id=\"psa-${Number(k.id)}\">${inv} ${k.verloren ? '<span class=\"mat-status s-gesperrt\">verloren</span>' "
-            ": statusMarke(k.status)}</h2>") in karte
-    # Dieselbe Marke wie am Titel der Artikelseite.
-    assert "${verloren ? '<span class=\"mat-status s-gesperrt gross\">verloren</span>' : statusMarke(a.status, true)}" in js
-    dlg = js[js.index("  function sperrDialog(a, grund, text) {"):js.index("  /* Aussonderung durch den Materialwart")]
-    assert '${esc(a.inventory_no)} ${verlust ? "als verloren melden" : "wegen Rückruf sperren"}</h2>' in dlg
-    assert '${verlust ? "Verlust melden" : "Wegen Rückruf sperren"}</button>' in dlg
-    assert '${verlust ? "als verloren gemeldet" : "wegen Rückruf gesperrt"}' in dlg
-    # Der Banner-Knopf bleibt „Sperren (Rückruf)“.
-    assert 'data-act="rr-sperren" data-id="${r.id}">Sperren (Rückruf)</button>' in js
-
 
 
 # --- 11 Anleitung als „i“ an der Überschrift, 12 Karten mittig ---------------------------------------------------

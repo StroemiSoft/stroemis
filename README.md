@@ -1932,7 +1932,11 @@ python tests/test_mat_dokumente.py      # Herstellerdokumente und Anleitung: ein
                                         # Strömipedia (nur freigegeben und lesbar, kein Umlenken), Willkommen je Konto einmal;
                                         # Prüfanleitung entfernt (Routen 404, kein Feld, keine Spalte); im Browser:
                                         # test_mat_antrag_browser, Quelltext-Regeln: test_regeln_quelltext
-python tests/test_material_rueckruf.py   # Lieferung 4: Rückrufe (Rechte, betroffene Artikel, Mail, Sperre, Lebenslauf)
+python tests/test_mat_rueckruf.py       # Rückrufe: Rechte und Eingaben (nur die Material-Verwaltung legt an und beendet), betroffene
+                                        # Artikel, Banner, Übersicht und Listen je Bereich, Mail-Empfänger (Verwalter, Prüfer,
+                                        # Material-Verwaltung, ohne DEMO-Konten), Hintergrund, „still“ ohne Mailserver und unter der
+                                        # Sperre, Zustand je Artikel (Sperre, Prüfung, Antrag, Entwurf), Beenden, Löschen, Lebenslauf –
+                                        # keine echten Mails; Texte der Oberfläche: test_mat_antrag_browser
 python tests/test_material_l5.py         # Lieferung 5: Oberfläche (Gerüst, CSS, Ordnerfoto, Suchfeld; Prüfung: test_mat_pruefung);
                                         # Phase 2: Oberfläche nach Rechten je Ordner (statisch)
 python tests/test_ki.py                  # Läufe über die Claude API (app/ki.py): Tabelle, Kosten, Kontingent, Gesprächsschleife,
@@ -2022,8 +2026,9 @@ python tests/test_mat_antrag_browser.py  # Änderungsanträge im Browser 1280 Ma
                                         # Rückfragen und Marken, Journal, Ordner ohne Materialwart, Konto löschen; dazu auf der
                                         # Übersicht der Probelauf der Erinnerungsmails und der Kasten „Mailversand“; Export und
                                         # Jahresbericht (Dateien auf Abruf frisch, Seite des Berichts, Datumsfehler am Feld),
-                                        # „Fälligkeiten je Ordner“ (zugeklappt, Gliederung ausblenden) und die Anleitung in der
-                                        # Strömipedia (Willkommen, „i“ an den Überschriften, „Mehr dazu“)
+                                        # „Fälligkeiten je Ordner“ (zugeklappt, Gliederung ausblenden), die Anleitung in der
+                                        # Strömipedia (Willkommen, „i“ an den Überschriften, „Mehr dazu“) und Rückrufe („still“ ohne
+                                        # Mailserver, „wieder offen“ nach einem Antrag)
 python tests/test_material_ohne_kritisch.py  # „kritisch“ entfernt (03.11.2026): Oberfläche statisch (Formular-Editor: test_mat_formular,
                                              # Prüfung: test_mat_pruefung, Jahresbericht und CSV: test_mat_export_bericht, Katalogimport mit
                                              # und Export ohne: test_mat_katalogimport)
@@ -2326,7 +2331,7 @@ tests/
   test_mat_antrag.py, test_mat_antrag_browser.py
                    Materialablage, Änderungsanträge: Rechte und Zuständigkeit, Entscheiden, Felder, Mails, Trigger und
                    Migrationen; Dialoge, Liste und Blase im Browser (dort auch Probelauf, Kasten „Mailversand“, Export,
-                   Jahresbericht, „Fälligkeiten je Ordner“ und die Anleitung in der Strömipedia)
+                   Jahresbericht, „Fälligkeiten je Ordner“, die Anleitung in der Strömipedia und Rückrufe)
   test_mat_erinnerung.py
                    Materialablage, Erinnerungsmails und Mailprotokoll: Tageslauf, Empfänger, Freigaben, „Deine PSA“,
                    Mailtext, Probelauf, Kommandozeile, Thread, Versand-Wrapper und Mailfehler, Migrationen 11 und 19
@@ -2340,8 +2345,11 @@ tests/
                    Wettlauf, Aufräumen), Verweise auf die Anleitung in der Strömipedia und Willkommen, entfernte
                    Prüfanleitung; im Browser test_mat_antrag_browser.py (Abschnitt 8), Themen der Anleitung in beiden
                    Sprachen und „kein Rest der Prüfanleitung“: test_regeln_quelltext.py
-  test_material_rueckruf.py
-                   Materialablage, Lieferung 4: Rückrufe (Katalogaustausch: test_mat_katalogimport.py)
+  test_mat_rueckruf.py
+                   Materialablage, Rückrufe: Rechte und Eingaben, betroffene Artikel und Hinweise je Bereich, Mail
+                   (Empfänger, Hintergrund, „still“), Zustand je Artikel nach Sperre, Prüfung, Antrag und Entwurf, Beenden,
+                   Löschen, Lebenslauf; im Browser test_mat_antrag_browser.py (Abschnitt 9), Sperrdialog
+                   test_mat_pruefung_browser.py (Katalogaustausch: test_mat_katalogimport.py)
   test_material_l5.py
                    Materialablage, Lieferung 5: Feinschliff nach Pilot; dazu die
                    statische Prüfung der Oberfläche nach Rechten je Ordner (Phase 2)
@@ -2365,8 +2373,8 @@ tests/
                    Übernehmen, Nacharbeit, Rechte, Datenschutz und Frist, Migration 12; im Browser
                    test_mat_bestand_browser.py (Abschnitt 8)
   test_material_nach_merge.py
-                   Materialablage, Liste nach dem Merge: Rückruf nach Antrag wieder offen, Rückruf-Text nach dem Stand
-                   beim Versand, Oberfläche (statisch) (Lebenslauf-Kennung, HEAD, Bremse, Prüfseite und Schritt 32:
+                   Materialablage, Liste nach dem Merge: Oberfläche (statisch) (Rückruf wieder offen und Text nach dem
+                   Stand beim Versand: test_mat_rueckruf.py; Lebenslauf-Kennung, HEAD, Bremse, Prüfseite und Schritt 32:
                    test_mat_nachweis.py; Importherkunft: test_mat_katalogimport.py)
   test_material_reste.py
                    Materialablage, Reste vor dem finalen Test: Brotkrumen am Telefon in einer Zeile, Ergebnisseite

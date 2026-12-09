@@ -88,7 +88,7 @@ def adm_id(adm):
 
 
 def post_abfangen():
-    """Rückrufmails direkt statt im Hintergrund und nur in eine Liste (wie test_material_rueckruf.post_abfangen)."""
+    """Rückrufmails direkt statt im Hintergrund und nur in eine Liste (wie mat_welt.rueckruf_post_abfangen)."""
     from app.material.services import rueckruf
     post = []
     return post, mails_abfangen(rueckruf, lambda an, betreff, inhalt: post.append((an, betreff, inhalt)) or True)
