@@ -66,23 +66,10 @@ from mat_welt import (API, H, antrag_pruefen, beantragen, bestandsimport_ueberne
                       neuer_artikel, ohne_trigger, ordner, pruef_formulare, pruefung_festschreiben,
                       unterschrift_hinterlegen, wiki_freigeben, wiki_seite, zustand)
 from test_mat_bestand_browser import alle_zu, da, rechteck, text, tippe, vorbereiten  # noqa: E402
+from mat_welt import als  # noqa: E402,F401  (Rollenwechsel im Browser; hier wieder ausgeführt für ältere Importe)
 
 
 # --- Hilfen -------------------------------------------------------------------------------------------------------------
-
-def als(u, s, rolle):
-    """Dieselbe Seite unter einem anderen Konto (Cookie) – kein zweites Chromium. rolle: eine Rolle der Umgebung oder die
-    Adresse eines Kontos mit dem Passwort der Umgebung (konto_mit_namen)."""
-    from einfuehrung_browser import PASSWORT, mail, treiber
-    # Erst eine leere Seite: Flask erneuert das Sitzungs-Cookie mit jeder Antwort (PERMANENT_SESSION_LIFETIME) – eine späte
-    # Antwort der vorigen Seite setzte sonst das alte Konto zurück (unter Last rot am 09.12.2026: Prüfseite als
-    # Material-Verwaltung statt als Prüfer).
-    s.b.oeffnen("about:blank", warten=0)
-    if rolle == "admin":
-        s.b.cookie("session", treiber().anmelden(u.basis, "admin@example.org", "geheim123"))
-    else:                                       # eine Rolle der Umgebung oder die Adresse eines eigenen Kontos
-        s.b.cookie("session", treiber().anmelden(u.basis, rolle if "@" in rolle else mail(rolle), PASSWORT))
-
 
 def client(u, rolle):
     from einfuehrung_browser import PASSWORT, mail

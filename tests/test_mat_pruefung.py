@@ -892,6 +892,9 @@ def test_festschreiben():
         for ah in (ah1, ah2):
             assert ah["titel"] in text and ah["sha256"] in text.replace(" ", ""), ah
         assert "pruefer" in text and "1012-4711" in text and f"P-{jahr}-{pid:06d}" in text and a["inventory_no"] in text
+        # Mit angefügtem Anhang sagt der Fuß, dass dessen Seiten nicht mitzählen (UI/UX vor dem Merge, B13; Herkunft:
+        # test_material_uiux_u2.py::test_b13_kleinigkeiten).
+        assert "Die Seiten der Anhänge zählen nicht zur Seitenangabe dieses Protokolls." in text
         # Die Spalte „kritisch“ (19.10.2026) ist mit der Funktion am 03.11.2026 entfallen – auch am Punkt, der im
         # Formular noch „kritisch“ hieß (Testpunkt Verschluss).
         lay = pdf_layout_seiten(pfad)

@@ -16600,3 +16600,38 @@ geändert.
 - **Abdeckung:** keine Zeile von `app/` verloren (10 521 → 12 247 über dieselben beteiligten Dateien); `routes.py`
   515 → 582, `bestand.py` 528 → 636, `pruefung.py` 240 → 481. Rechenzeit der beteiligten Dateien 48 s → 52 s (ohne
   Abdeckung, 4 Jobs; Entscheidung 10: mehr Verhalten statt Quelltext), mit Abdeckung 154 s → 120 s.
+
+## Tests der Oberfläche nach Funktion, Teil A2 (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion oberflaeche, Teil A2: die Browserdateien
+des Plans Phase 2–5c und die 61 in Teil A1 offenen Zeilen. Kein Code der App geändert.
+
+- **`tests/test_mat_oberflaeche_browser.py`** um sechs Abschnitte (11–16, 16 Abläufe; jetzt 37 Abläufe, rund 130 s)
+  ergänzt: Übersicht als Kacheln und am Telefon als Liste (Statuszeilen, Nullzeile, Sprung), Prüfungen sortieren
+  (Sortierwahl, zusammengefasste Köpfe, Ablage als letztes Glied), „Mehr“ und Filterklappe am Telefon, Kopfleiste,
+  Reiter und Suche je Rolle und Größe, Variante und Prüfformular-Editor (Namen), Kontrast, Häkchen und Ordnerleiste,
+  Layoutsprünge beim Laden (CLS mit gedrosselter CPU und Netz am Telefon, Leitstelle mit Kontoanfrage), Tippflächen,
+  Text 200 % und 32 px, Leiste ohne Leserecht, Farben der Kopfleiste und Filter, Journal als Karten, Felder am Finger,
+  Prüfen und Formular (Eingangsprüfung, Abweichung, Berichtigen, Aussonderung, „Anlegen und nächsten Artikel“),
+  Seitentitel, Leerzustand. Größen und Rollen nur, wo sie etwas Eigenes zeigen (Tablet nur Materialwart, 1024 Touch
+  nicht mehr für CLS). Wackler auf main behoben (Suchzeile am Telefon und Übersicht: auf den Zustand warten).
+- **`tests/test_mat_oberflaeche.py`**: Ordnerleiste und „Wird geladen …“ schon im HTML, weitere Seitentitel.
+- **`tests/test_regeln_quelltext.py`**: `:hover` nur in `@media (hover: hover)`, kein Rest der alten Oberfläche (CSS und
+  Wortlaute), Aussonderungs-Verweis an der Prüfung (nur mit Altdaten erreichbar, darum Quelltext).
+- **Rollenwechsel im Browser** jetzt `mat_welt.als` (aus `test_mat_antrag_browser.py`, dort weiter importierbar;
+  `test_mat_bestand_browser.als` ruft es): schaltet das sendBeacon der vorigen Seite ab (Anwesenheit der Strömipedia) und
+  wartet auf ihre noch laufenden schreibenden Anfragen – deren Antwort setzte unter Last das alte Sitzungs-Cookie zurück
+  (Ordner als Mitglied, 404).
+- **Kleinere Ergänzungen:** `test_mat_bestand_browser.py` (Warnungen des Katalogimports als Liste),
+  `test_mat_pruefung.py` (Satz zu den Anhängen im Protokoll), `mat_welt.py` (`plan_grundbestand`, `plan_aufbau` für
+  `test_plan_p3_ziele.py` und `test_plan_p5_polish.py`, `als`).
+- **Nicht Materialablage, unverändert umgezogen:** Zahlen an den Filtern und Alben der Ankerplätze nach
+  `test_plan_p3_ziele.py`, Kontoanfragen der Leitstelle und die übrigen Module aus `test_material_vor_merge_3.py` nach
+  `test_module_vor_merge.py`.
+- **Gelöscht:** `test_material_plan_p2.py`, `test_plan_p4_material.py`, `test_plan_p5b_material.py`,
+  `test_plan_p5c_material.py`, `test_material_l5.py`, `test_material_uiux_u2.py`, `test_material_nach_merge.py`,
+  `test_material_vor_merge.py`, `test_material_vor_merge_3.py` ganz. Inventar: 350 Zeilen erledigt (übernommen 178,
+  ersetzt 117, doppelt 21, entfällt 34 – alle umgezogen), 116 Quelltext-Vergleiche durch Verhalten ersetzt.
+- **Abdeckung:** keine Zeile von `app/` verloren (13 567 → 18 651 über die beteiligten Dateien); `routes.py` 628 → 754,
+  `pruefung.py` 501 → 814, `durchgang.py` 249 → 389. Browser-Laufzeit der Oberfläche ≈ 305 s (vier Plan-Dateien 250 s
+  und die alte Browserdatei) → ≈ 130 s.

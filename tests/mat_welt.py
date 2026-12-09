@@ -23,6 +23,7 @@ import os
 import re
 import sqlite3
 import sys
+import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from types import SimpleNamespace
@@ -4044,3 +4045,87 @@ def aufraeumen_altbestand(tmp):
     sql(app, "UPDATE users SET mat_katalog = 1 WHERE id = ?", (k["katalog_id"],))
     punkte = zeilen(app, "SELECT COUNT(*) AS n FROM mat_checklist_item WHERE form_id = ?", (formulare["karabiner"],))[0]["n"]
     return SimpleNamespace(app=app, k=k, ids=ids, gid=gid, a=a, b=b, c=c, pid=pid, seite=seite, mid=mid, punkte=punkte)
+
+
+# --- Welten der Browserprüfungen anderer Module über die Übungsumgebung (einfuehrung_browser.Umgebung) ------------------------
+# Bis Dezember 2026 in test_material_plan_p2.py (grundbestand) und test_plan_p4_material.py (aufbauen); die Dateien sind mit
+# dem Umbau „oberflaeche“ (Teil A2) fort, test_plan_p3_ziele.py und test_plan_p5_polish.py bauen ihre Welt von hier.
+
+def plan_grundbestand(u):
+    """Drei Artikel (neu, Eingangsprüfung) in der Übungsgliederung, ein Unterordner mit langem Namen. Liefert die
+    Kennung der Gliederung."""
+    ids = katalog_grund(u.adm)
+    gid = u.sql("SELECT id FROM mat_folder WHERE name = 'Übung Gliederung'")[0]["id"]
+    r = u.adm.post(f"{API}/ordner", json={"name": "Platzhalter-Strömungsrettungsgruppe Nord", "kind": "standort", "parent_id": gid})
+    assert r.status_code == 201, r.get_json()
+    for n in range(3):
+        neuer_artikel(u.adm, ids["hms"], gid, serial_no=f"PLATZHALTER-{n}")
+    return gid
+
+
+def plan_aufbau(u):
+    """Katalog mit Varianten, Prüfformular, die Übungsgliederung mit Unterordner und Artikeln; der Prüfer liest und prüft
+    dort. Liefert die Kennungen des Katalogs, dazu HG-1, HG-2, version und gid."""
+    ids = katalog_grund(u.adm)
+    for modell, beschr, nr in (("HMS Gamma | Platzhalter-Variante", "", "HG-1"), ("HMS Gamma", "Platzhalter-Bemerkung", "HG-2")):
+        r = u.adm.post(f"{API}/produkte", json={"category_id": ids["karabiner"], "manufacturer": "Testwerk", "model": modell,
+                                               "description": beschr, "article_no": nr, "material_kind": "metall_hardware",
+                                               "interval_months": 12})
+        assert r.status_code == 201, r.get_json()
+        ids[nr] = r.json["produkt"]["id"]
+    _, ids["version"] = pool_neu(u.adm, ids["karabiner"], "Platzhalter Formular")
+    gid = u.sql("SELECT id FROM mat_folder WHERE name = 'Übung Gliederung'")[0]["id"]
+    r = u.adm.post(f"{API}/ordner", json={"name": "Platzhalter-Unterordner", "kind": "standort", "parent_id": gid})
+    assert r.status_code == 201, r.get_json()
+    unter = r.json["ordner"]["id"]
+    for n in range(3):
+        neuer_artikel(u.adm, ids["hms"], gid, serial_no=f"PLATZHALTER-{n}")
+    neuer_artikel(u.adm, ids["HG-1"], unter, serial_no="PLATZHALTER-U")
+    for recht in ("lesen", "pruefen"):
+        u.sql("INSERT INTO mat_folder_grant (folder_id, user_id, permission, valid_until, granted_by, created_at) "
+              "VALUES (?, ?, ?, NULL, 1, datetime('now'))", (gid, u.ids["pruefer"], recht))
+    ids["gid"] = gid
+    return ids
+
+
+# --- Rollenwechsel im Browser (Entscheidung 16) ---------------------------------------------------------------------------
+# Aus test_mat_antrag_browser.py und test_mat_bestand_browser.py hierher (beide führen es unter dem alten Namen weiter).
+
+def _schreibende_fertig(b, frist=5):
+    """Warten, bis keine schreibende Anfrage (POST, PUT, …) der vorigen Seite mehr unterwegs ist – ihre Antwort setzte
+    unter Last das alte Sitzungs-Cookie erst nach dem neuen (rot am 09.12.2026: Ordner als Mitglied statt als
+    Materialwart, 404). sendBeacon zeigt CDP nicht an; das schaltet als() vorher ab."""
+    ende = time.monotonic() + frist
+    while True:
+        b._lesen(0.05)
+        offen = set()
+        for e in b.ereignisse[-3000:]:
+            m, p = e["method"], e["params"]
+            if m == "Network.requestWillBeSent" and p.get("request", {}).get("method", "GET") != "GET":
+                offen.add(p.get("requestId"))
+            elif m in ("Network.loadingFinished", "Network.loadingFailed"):
+                offen.discard(p.get("requestId"))
+        if not offen or time.monotonic() > ende:
+            return not offen
+
+
+def als(u, s, rolle):
+    """Dieselbe Seite unter einem anderen Konto (Cookie) – kein zweites Chromium. rolle: eine Rolle der Umgebung oder die
+    Adresse eines Kontos mit dem Passwort der Umgebung (konto_mit_namen)."""
+    from einfuehrung_browser import PASSWORT, mail, treiber
+    # Erst eine leere Seite: Flask erneuert das Sitzungs-Cookie mit jeder Antwort (PERMANENT_SESSION_LIFETIME) – eine späte
+    # Antwort der vorigen Seite setzte sonst das alte Konto zurück (unter Last rot am 09.12.2026: Prüfseite als
+    # Material-Verwaltung statt als Prüfer).
+    # Die Strömipedia meldet beim Verlassen die Anwesenheit per sendBeacon ab; dessen Antwort kam unter Last nach dem neuen
+    # Cookie und setzte das alte Konto zurück. Die Abmeldung braucht der Wechsel nicht (sie verfällt von selbst) – aus.
+    try:
+        s.b.js("(() => { try { Object.defineProperty(navigator, 'sendBeacon', { value: () => true, configurable: true }); }"
+               " catch (e) {} return true; })()")
+    except RuntimeError:
+        pass
+    s.b.oeffnen("about:blank", warten=0)
+    _schreibende_fertig(s.b)
+    if rolle == "admin":
+        s.b.cookie("session", treiber().anmelden(u.basis, "admin@example.org", "geheim123"))
+    else:                                       # eine Rolle der Umgebung oder die Adresse eines eigenen Kontos
+        s.b.cookie("session", treiber().anmelden(u.basis, rolle if "@" in rolle else mail(rolle), PASSWORT))

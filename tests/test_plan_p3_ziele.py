@@ -217,10 +217,10 @@ def wiki(u):
 
 def seiten(u):
     """Alle Seiten der Probe: (Rolle, Adresse, Bezeichnung, worauf warten, Reiter/Ansicht anklicken)."""
-    import test_material_plan_p2 as p2
     import test_pruefungen_matrix as mx
+    from mat_welt import plan_grundbestand
     seite = wiki(u)
-    gid = p2.grundbestand(u)
+    gid = plan_grundbestand(u)
     lid, _vids, tids = mx._aufbauen(u)
     r = u.adm.post(f"/api/pruefungen/lehrgaenge/{lid}/leistungen", json={"bezeichnung": "Platzhalter-Leistung"})
     assert r.status_code == 201, r.get_json()
@@ -334,12 +334,74 @@ def finger(u, liste, breite, hoehe):
             s.schliessen()
 
 
-def alben(u):
-    """Vier Bilder um Bonn (p2.alben: drei Alben mit Position) und zwei Bilder eines weiteren Albums auf genau einem Punkt
-    weit weg – das ergibt einen Stapel zum Heranzoomen und einen zum Auffächern."""
-    import test_material_plan_p2 as p2
+def ankerplatz_alben(u):
+    """Als Redakteur: zwei Alben „Seiltechnik“ (eins mit zwei Bildern mit Position), eins „Gewässer“ mit Position, eins
+    „Gewässer“ ohne Position (zählt nicht – es steht nicht auf der Karte)."""
+    # Herkunft: test_material_plan_p2.py::alben (bis Dezember 2026; die Datei ist mit dem Umbau „oberflaeche“ fort).
     from test_material import jpeg
-    p2.alben(u)
+    c = u._anmelden("uebung-redakteur@example.invalid", "passwort1")
+
+    def album(titel, art, orte):
+        r = c.post("/api/albums", json={"title": titel, "category": art})
+        assert r.status_code == 201, r.get_json()
+        aid = r.json["album"]["id"]
+        for lat, lon in orte:
+            r = c.post(f"/api/albums/{aid}/photos", data={"files": [(jpeg(), "platzhalter.jpg")]},
+                       headers={"X-Requested-With": "XMLHttpRequest"}, content_type="multipart/form-data")
+            assert r.status_code == 201, r.get_json()
+            pid = r.json["photos"][0]["id"]
+            if lat is not None:
+                assert c.put(f"/api/photos/{pid}", json={"lat": lat, "lon": lon}).status_code == 200
+    album("Platzhalter-Wehr Nord", "seil", [(50.70, 7.10), (50.701, 7.101)])
+    album("Platzhalter-Steg Süd", "seil", [(50.72, 7.12)])
+    album("Platzhalter-Kiesbank", "wasser", [(50.74, 7.14)])
+    album("Platzhalter-Ohne Ort", "wasser", [(None, None)])
+
+
+def chips(u, breite, hoehe, touch):
+    """Ankerplätze (Plan Phase 2, F11): Jeder Filter nennt seine Zahl der Alben auf der Karte (normal, Ziffern gleich
+    breit; vorgelesen „…, n Alben auf der Karte“), der gewählte ist gedrückt (aria-pressed), eine Suche zieht die Zahlen
+    nach; am Finger 44 px hoch."""
+    # Herkunft: test_material_plan_p2.py::chips und ::test_statisch (F11 chipZahlen, .chip-zahl) – nicht Materialablage.
+    wo = f"{breite}×{hoehe}{' Touch' if touch else ''}"
+    s = u.seite("redakteur", breite, hoehe, touch, angebot=False)
+    lesen = """[...document.querySelectorAll('.map-tools .chip')].map((c) => [c.textContent.replace(/\\s+/g, ' ').trim(),
+      c.querySelector('.chip-zahl') && c.querySelector('.chip-zahl').innerText, c.getAttribute('aria-pressed'),
+      Math.round(c.getBoundingClientRect().height)])"""
+    try:
+        s.oeffnen("/ankerplaetze", warten=0.3)
+        assert da(s, "document.querySelector('.map-tools .chip .chip-zahl')"), wo
+        z = s.js(lesen)
+        # Seit Plan Phase 5d (F7): vier Filter, „Übungsgewässer“ wie die Marke, vorgelesen „… auf der Karte“.
+        assert [x[:3] for x in z] == [["Alle, 3 Alben auf der Karte", "3", "true"], ["Seiltechnik, 2 Alben auf der Karte", "2", "false"],
+                                      ["Übungsgewässer, 1 Album auf der Karte", "1", "false"],
+                                      ["Sonstiges, 0 Alben auf der Karte", "0", "false"]], (wo, z)
+        f = s.js("(() => { const c = getComputedStyle(document.querySelector('.map-tools .chip .chip-zahl')); return [c.fontWeight, c.fontVariantNumeric]; })()")
+        assert f == ["400", "tabular-nums"], (wo, f)
+        if touch:
+            assert all(x[3] >= 44 for x in z), (wo, z)
+        ohne_angebot(s)
+        assert s.klick('.map-tools .chip[data-cat="wasser"]') is None, wo
+        assert da(s, "document.querySelector('.chip[data-cat=\"wasser\"]').getAttribute('aria-pressed') === 'true'"), wo
+        z = s.js(lesen)
+        assert [x[2] for x in z] == ["false", "false", "true", "false"] and z[2][1] == "1", (wo, z)
+        # Eine Suche zieht die Zahlen nach (je Art, unabhängig vom gewählten Filter).
+        assert s.tippen("#alben-suche", "Wehr") is None
+        s.js("document.querySelector('#alben-suche').dispatchEvent(new Event('input', { bubbles: true })); true")
+        assert da(s, "document.querySelector('.chip[data-cat=\"\"] .chip-zahl').innerText === '1'"), (wo, s.js(lesen))
+        z = s.js(lesen)
+        assert [x[1] for x in z] == ["1", "1", "0", "0"] and z[2][0] == "Übungsgewässer, 0 Alben auf der Karte", (wo, z)
+        assert s.js("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), wo
+        s.sammeln()
+        assert not s.fehler, (wo, s.fehler)
+    finally:
+        s.schliessen()
+
+
+def alben(u):
+    """Zu den Alben aus ankerplatz_alben (drei mit Position um Bonn) zwei Bilder eines weiteren Albums auf genau einem
+    Punkt weit weg – das ergibt einen Stapel zum Heranzoomen und einen zum Auffächern."""
+    from test_material import jpeg
     c = u._anmelden("uebung-redakteur@example.invalid", "passwort1")
     r = c.post("/api/albums", json={"title": "Platzhalter-Ein Punkt", "category": "seil"})
     assert r.status_code == 201, r.get_json()
@@ -420,6 +482,10 @@ def test_browser():
         finger(u, liste, 1024, 768)
         finger(u, liste, 360, 780)
         print("A4 Finger 1024 und 360 bestanden.")
+        ankerplatz_alben(u)
+        chips(u, 1280, 900, False)                  # vor dem Album „Ein Punkt“ (alben): es änderte die Zahlen
+        chips(u, 360, 740, True)
+        print("F11 Zahlen an den Filtern der Ankerplätze bestanden.")
         alben(u)
         stapel(u)
         stapel(u, touch=True)
