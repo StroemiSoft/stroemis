@@ -1,9 +1,9 @@
 """Die Funktion „kritisch“ der Prüfpunkte ist entfernt (Entscheidung des Nutzers vom 03.11.2026, „Funktion ganz
 entfernen“):  python tests/test_material_ohne_kritisch.py  oder  pytest tests/test_material_ohne_kritisch.py
 
-  - Formular-Editor: kein Häkchen und keine Marke „kritisch“, kein Satz „Ein kritischer Punkt mit Mangel …“; die
-    Schnittstelle liefert Punkte ohne „kritisch“ und übergeht das Feld beim Speichern (auch an Text-Punkten und mit
-    unbrauchbarem Wert – früher Fehler).
+  - Formular-Editor (seit Dezember 2026 in tests/test_mat_formular.py::test_ohne_kritisch und im Editor-Ablauf von
+    tests/test_mat_formular_browser.py): kein „kritisch“ im Editor; die Schnittstelle liefert Punkte ohne „kritisch“
+    und übergeht das Feld beim Speichern (auch an Text-Punkten und mit unbrauchbarem Wert – früher Fehler).
   - Prüfung (seit Dezember 2026 in tests/test_mat_pruefung.py::test_pruefpunkte): Mangel an einem Punkt, dessen
     Ergebniszeile noch is_critical = 1 trägt (wie aus einem Entwurf vor dem
     Umbau; am Formularpunkt gibt es die Spalte seit Schritt 37 nicht mehr) – „einsatzbereit“ ist nicht gesperrt und lässt sich über die Schnittstelle
@@ -41,37 +41,6 @@ def sql(app, befehl, args=()):
         if befehl.lstrip().upper().startswith("SELECT"):
             return db.query(befehl, args)
         db.execute(befehl, args)                    # schreibt sofort (ohne umschließende Transaktion)
-
-
-def test_formular_editor():
-    """Formular-Editor und Schnittstelle der Formulare ohne „kritisch“."""
-    js = lies("app/material/static/material.js")
-    for alt in ("fp-kritisch", "> kritisch</label>", "p.kritisch", "kritisch: false", "Ein kritischer Punkt mit Mangel",
-                '<strong class="mat-warn">kritisch</strong>'):
-        assert alt not in js, alt
-    assert 'pflicht: true });' in js                                   # neue Punkte ohne „kritisch“
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        kp = k["katalog"]
-        r = kp.post(f"{API}/formular-pool", json={"kategorie_id": ids["gurte"], "titel": "Platzhalter-Formular", "punkte": [
-            {"text": "Platzhalter Ja/Nein", "art": "yesno", "soll": "nein", "kritisch": True},
-            {"text": "Platzhalter Text", "art": "text", "kritisch": True},
-            {"text": "Platzhalter Zahl", "art": "number", "kritisch": "vielleicht"}]})
-        assert r.status_code == 201, r.get_json()
-        f = r.json["formular"]
-        assert [p["text"] for p in f["punkte"]] == ["Platzhalter Ja/Nein", "Platzhalter Text", "Platzhalter Zahl"]
-        assert all("kritisch" not in p for p in f["punkte"]), f["punkte"]
-        assert sql(app, "SELECT COUNT(*) AS n FROM mat_checklist_item WHERE form_id = ?", (f["id"],))[0]["n"] == 3
-        assert "is_critical" not in {s["name"] for s in sql(app, "SELECT name FROM pragma_table_info('mat_checklist_item')")}
-        # Speichern (unbenutztes Formular) übergeht das Feld ebenso; das Journal nennt es nicht.
-        r = kp.put(f"{API}/formulare/{f['id']}", json={"punkte": [
-            {"text": "Platzhalter Ja/Nein", "art": "yesno", "soll": "ja", "kritisch": True}]})
-        assert r.status_code == 200, r.get_json()
-        assert all("kritisch" not in p for p in kp.get(f"{API}/formulare/{f['id']}").json["formular"]["punkte"])
-        journal = sql(app, "SELECT before_json, after_json FROM mat_audit WHERE entity = 'form' AND entity_id = ?", (f["id"],))
-        assert journal and not any("kritisch" in ((j["before_json"] or "") + (j["after_json"] or "")) for j in journal), journal
-    print("Formular-Editor ohne „kritisch“ bestanden.")
 
 
 def test_jahresbericht_und_csv():

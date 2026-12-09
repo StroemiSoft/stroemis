@@ -1957,6 +1957,14 @@ python tests/test_mat_pruefung.py        # Prüfung: Status, Fälligkeit, „Bal
 python tests/test_mat_pruefung_browser.py # Prüfung im Browser: Prüfseite (Angaben, n. z., Speicherstand, Entwurf am Server, Fokus auf „Foto“,
                                         # Festschreiben, Fotobeschreibung) 390 Touch und 1280; Unterschrift-Dialog; Artikelkopf mit fremdem
                                         # Entwurf 320–430 Touch; „Artikel bearbeiten“ nach der ersten Prüfung; „Artikel anlegen“; Leitstelle
+python tests/test_mat_formular.py        # Prüfformulare: Pool (Auflösung, Zuweisen, Titel/Kopie/Vorlage, Verschieben, Löschen, Trigger,
+                                        # Rechte und Routen samt Reiter „Prüfformulare“, katalog_stand), Formular in der Prüfung,
+                                        # Journal-Regel des Speicherns, ohne „kritisch“, Untergruppen, optionale Punkte, Prüfpunkt „Länge“,
+                                        # Bestandteile in der Prüfung, Migrationen 19 → 20, 37 → 38 (Abbruch, frisch) und 38 → 39
+python tests/test_mat_formular_browser.py # Prüfformulare im Browser 1280 Maus/360 Touch: Editor (Gruppen, Ziehen, Menü „⋯“, „optional“,
+                                        # Absätze, HTML bleibt Text), automatisches Speichern, „Zuweisen“ ohne aktive Version
+python tests/test_mat_formular_gruppen_browser.py # dasselbe, zweite Hälfte: Untergruppen, „n. z.“ je Gruppe, Reiter „Prüfformulare“
+                                        # (1280–344 px); Übung mit Untergruppen
 python tests/test_material_antrag.py      # Änderungsanträge: Nachtragen nur per Antrag, Antrag/Bestätigen/Ablehnen, Rechte, Trigger, Mails, Rückruf,
                                          # Löschkonzept, Migration 15 bis 17 (7 → 17 mit MATERIAL_KOPIE_STAND_7), Oberfläche statisch;
                                          # Prüfung: Leser ohne Begründung/Namen, Bescheid nur mit Recht, Trigger 16, Rückruf-Hinweis,
@@ -1969,18 +1977,11 @@ python tests/test_material_antrag_zustaendig.py  # Anträge an alle Stammdaten: 
                                          # neue Felder und Produkt, Bearbeiten durch Prüfer, Trigger und Migration 22 → 23, Produktjournal
                                          # am Artikel und im Lebenslauf (E8), Seiten, Oberfläche statisch
 python tests/test_material_bestandteile.py  # Bestandteil-Liste an Produkten und Seriennummern der Bestandteile: Migration 24 → 25, Trigger,
-                                            # Katalog, Prüfzeilen („fehlt“ = Mangel), Nummern (direkt, Prüfung, Antrag, Suche, PSA,
-                                            # Lebenslauf), Katalogdatei (F2), Oberfläche statisch
-python tests/test_material_ohne_kritisch.py  # „kritisch“ entfernt (03.11.2026): Formular-Editor und Schnittstelle, „einsatzbereit“ trotz alter
+                                            # Katalog, Kennung und Bezeichnung, Katalogdatei (F2), Oberfläche statisch
+                                            # (Prüfzeilen: test_mat_formular)
+python tests/test_material_ohne_kritisch.py  # „kritisch“ entfernt (03.11.2026; Formular-Editor: test_mat_formular), „einsatzbereit“ trotz alter
                                              # Markierung, Protokoll/Lebenslauf/Jahresbericht/CSV ohne, gespeichertes Protokoll unverändert,
                                              # Katalogimport mit (übergangen, keine neue Version) und Export ohne, Oberfläche statisch
-python tests/test_material_formular_editor.py  # Prüfformular-Editor (04.11.2026, Chromium, sonst „übersprungen“): Gruppen als Zwischenzeile,
-                                             # Ziehen (Maus/Finger, in andere Gruppe, Bildlauf am Rand, Esc), Menü „⋯“, In Gruppe verschieben,
-                                             # Gruppe umbenennen/verschieben/entfernen, Speichern in der Datenbank, Nur-Lese-Ansicht,
-                                             # 44 px am Finger gemessen; Absatz per Enter, in der Prüfung, HTML bleibt Text; Häkchen „optional“
-python tests/test_material_formular_autosave.py  # Prüfformular-Editor ohne „Speichern“ (06.11.2026): statisch, Journal-Regel (ein Eintrag je
-                                             # Bearbeiter in 10 min, Nachtragen bei anderem Konto/Aktivieren/neuer Version/Prüfung), Browser
-                                             # 1280/360 (Tippen, sofort bei Struktur, Fehler am Feld, Reihenfolge, Verlassen der Seite)
 python tests/test_material_uebersicht_aus.py  # Gliederung aus „Fälligkeiten je Ordner“ ausblenden (Schema 40): Migration frisch und
                                              # 39 → 40 mit Altbestand, Schalter nur oben, Rechte, Journal, Übersicht ohne Zweig,
                                              # „ordner_ausgeblendet“ (auch als Pfad-Knoten), übrige Zahlen gleich, Verschieben setzt zurück,
@@ -2107,22 +2108,8 @@ python tests/test_dunkelmodus_entfernt.py   # Dunkelmodus entfernt: kein light-d
 python tests/test_plan0812_p3.py            # Phase 3 „Lebensdauer und Fälligkeit“: „Als Nächstes zu prüfen“ gesperrt › überfällig › Lebensdauer
                                             # › bald fällig › neu, „66 % verbraucht“ mit Balken (Farbe wie die Artikelansicht), Artikelkopf, Startseite
                                             # (gesperrt zuerst, Eingangsprüfungen mit Fortschritt); Browser 1280/390 px
-python tests/test_material_untergruppen.py   # Untergruppen (Schema 39): Normalisierung und Reihenfolge-Regel, Schnittstelle, neue Version,
-                                             # Kopie, Journal, Export/Import rund (auch alte Datei ohne Feld), Prüfung, Berichtigung, PDF,
-                                             # festgeschriebenes Protokoll unverändert, Trigger, Migration frisch und 38 → 39 mit Altbestand;
-                                             # Browser 1280/360 (anlegen, umbenennen, ziehen, entfernen, Punkte hinein/heraus, Speichern,
-                                             # Nur-Lese-Ansicht, Prüfungsansicht, 44 px gemessen) und die Übung mit Untergruppen
-python tests/test_material_gruppe_nz.py    # „n. z.“ je Gruppe/Untergruppe (rechtsbündig, Trenner, Marke hebt auf) und optionale Antwortpunkte (05.11.2026): Dienst (kein Mangel,
-                                             # kein n. z., keine Bemerkung, kein Foto; Angleichen beim Festschreiben; Journal, Lebenslauf,
-                                             # Jahresbericht, CSV ohne Mangel; PDF „optional“), Browser 1280/360 (Rückfrage, Toast, DB,
-                                             # 44 px gemessen, 30 Punkte < 1 s, Zuklappen/Aufklappen/Aufheben, Neuladen, Festschreiben über die Oberfläche)
 python tests/test_material_pruefpunkt_absatz.py  # Absätze im Prüfpunkt (04.11.2026): punkt_text, Speichern, neue Version, Katalog-Export/
                                              # -Import rund, Prüfung, Meldung in einer Zeile, Prüfprotokoll-PDF mit eigenen Zeilen
-python tests/test_material_formular_pool.py  # Formular-Pool (Schema 38): Auflösung, Zuweisen (Teilbaum, Standard von oben,
-                                             # Z3–Z5, Länge, ohne aktive Version), Verschieben löst (Z6, Vorschau), Löschen,
-                                             # Trigger per SQL, Prüfung und Protokoll, Titel/Kopie/Vorlage, Rechte je Rolle,
-                                             # alte Routen 404, Zähler katalog_stand, Migration 37 → 38 mit Altbestand, Abbruch,
-                                             # frisch, Oberfläche statisch
 python tests/test_material_formular_transfer.py  # Katalogaustausch Format 3: Export nur aktive (auch DEMO), ohne Journal;
                                              # Import ohne DEMO, „DEMO“ aus Titeln, aktiv, Datei maßgeblich für Zuweisungen,
                                              # Abgleich uid/Titel, laufende Prüfung, Rundlauf; alte Formate 1/2
@@ -2292,6 +2279,9 @@ tests/
   test_mat_pruefung.py, test_mat_pruefung_browser.py
                    Materialablage, Prüfung: Status, Fälligkeit, Prüfen, Festschreiben, Protokolle mit Prüfsumme,
                    Berichtigung, Unterschrift, Urkundennummer; Prüfseite im Browser
+  test_mat_formular.py, test_mat_formular_browser.py, test_mat_formular_gruppen_browser.py
+                   Materialablage, Prüfformulare: Pool, Zuweisung, Versionen, Untergruppen, optionale Punkte,
+                   Länge und Bestandteile in der Prüfung; Editor, automatisches Speichern und Reiter im Browser
   test_material_ueberblick.py, test_material_export.py, test_material_katalog.py, test_material_rueckruf.py
                    Materialablage, Lieferung 4: Übersicht und Rechte, Export, Katalogaustausch, Rückrufe
   test_material_l5.py

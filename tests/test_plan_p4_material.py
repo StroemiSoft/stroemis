@@ -180,7 +180,7 @@ def ohne_angebot(s):
 def aufbauen(u):
     """Katalog mit Varianten, Prüfformular, eine Gliederung mit Unterordner und Artikeln; der Prüfer liest und prüft dort."""
     from test_material import katalog_grund, neuer_artikel
-    from test_material_formular_pool import pool_neu
+    from mat_welt import pool_neu
     ids = katalog_grund(u.adm)
     for modell, beschr, nr in (("HMS Gamma | Platzhalter-Variante", "", "HG-1"), ("HMS Gamma", "Platzhalter-Bemerkung", "HG-2")):
         r = u.adm.post(f"{API}/produkte", json={"category_id": ids["karabiner"], "manufacturer": "Testwerk", "model": modell,

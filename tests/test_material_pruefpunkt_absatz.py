@@ -7,7 +7,7 @@ python tests/test_material_pruefpunkt_absatz.py  oder  pytest
 2. Ablauf über die Schnittstelle: Formular mit Absätzen anlegen und speichern → GET liefert sie; „Neue Version“ übernimmt
    sie; Katalog-Export (katalog.json) und Import in eine zweite Anlage rund; die Prüfung kopiert sie; Meldungen nennen
    den Punkt in einer Zeile; das Prüfprotokoll-PDF zeigt die Absätze als eigene Zeilen und HTML im Punkttext als Text.
-Die Anzeige im Browser (Editor, Nur-Lese-Ansicht, Prüfung, HTML bleibt Text) prüft tests/test_material_formular_editor.py.
+Die Anzeige im Browser (Editor, Nur-Lese-Ansicht, Prüfung, HTML bleibt Text) prüft tests/test_mat_formular_browser.py.
 Alle Inhalte sind Platzhalter."""
 import os
 import sys
