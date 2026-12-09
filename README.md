@@ -1922,8 +1922,10 @@ python tests/test_material_geraetetest4.py  # Gerätetest 01.11.2026, Teil 4: Su
                                         # Abschlussleiste, Sprung zum fehlenden Schritt, Filter mit aria-pressed, Bestandsbaum am Telefon, ein Platzhalter
 python tests/test_material.py           # Materialablage (Migration, Review-Befunde, Sperre und Aussonderung, Aussonderungsprotokoll;
                                         # der Katalog: test_mat_katalog, der Katalogimport: test_mat_katalogimport) – braucht WeasyPrint samt Pango
-python tests/test_material_ueberblick.py  # Lieferung 4: Zählung je Ordner, Führungskraft nur lesend (alle Routen)
-python tests/test_material_export.py     # Lieferung 4: CSV je Ordner, Protokoll-ZIP, Lebenslauf frisch je Abruf, Rechte
+python tests/test_mat_export_bericht.py  # Export, Jahresbericht und Überblick: Artikelliste (CSV), Protokoll-ZIP, ASCII-Ersatzname,
+                                        # jeder Abruf frisch, Rechte; Jahresbericht (Zahlen, Rechte, Eingaben, PDF/A, CSV, Kappung,
+                                        # Rückrufe, Ausblick, ohne „kritisch“); Zählung je Ordner, Führungskraft nur lesend (alle
+                                        # Routen), Gliederung ausblenden (Schema 40); Seiten im Browser: test_mat_antrag_browser
 python tests/test_material_rueckruf.py   # Lieferung 4: Rückrufe (Rechte, betroffene Artikel, Mail, Sperre, Lebenslauf)
 python tests/test_material_l5.py         # Lieferung 5: Oberfläche (Gerüst, CSS, Ordnerfoto, Suchfeld; Prüfung: test_mat_pruefung);
                                         # Phase 2: Oberfläche nach Rechten je Ordner (statisch)
@@ -2005,18 +2007,14 @@ python tests/test_mat_antrag_browser.py  # Änderungsanträge im Browser 1280 Ma
                                         # Antragsdialog nach der ersten Prüfung (Felder, Produkt mit Folgen, Rückruf-Hinweis, Pflicht-
                                         # begründung), „Offene Änderungsanträge“ in der rechten Spalte, Zurückziehen, Liste mit Blase,
                                         # Rückfragen und Marken, Journal, Ordner ohne Materialwart, Konto löschen; dazu auf der
-                                        # Übersicht der Probelauf der Erinnerungsmails und der Kasten „Mailversand“
+                                        # Übersicht der Probelauf der Erinnerungsmails und der Kasten „Mailversand“; Export und
+                                        # Jahresbericht (Dateien auf Abruf frisch, Seite des Berichts, Datumsfehler am Feld) und
+                                        # „Fälligkeiten je Ordner“ (zugeklappt, Gliederung ausblenden)
 python tests/test_material_systemnummer.py  # Seriennummern ab 3 Zeichen im Bestandsimport und in der globalen Suche (Systemnummer per
                                          # Antrag: test_mat_antrag; direkt: test_mat_bestand)
-python tests/test_material_ohne_kritisch.py  # „kritisch“ entfernt (03.11.2026; Formular-Editor: test_mat_formular), „einsatzbereit“ trotz alter
-                                             # Markierung, Protokoll/Lebenslauf/Jahresbericht/CSV ohne, gespeichertes Protokoll unverändert,
-                                             # Oberfläche statisch (Katalogimport mit und Export ohne: test_mat_katalogimport)
-python tests/test_material_uebersicht_aus.py  # Gliederung aus „Fälligkeiten je Ordner“ ausblenden (Schema 40): Migration frisch und
-                                             # 39 → 40 mit Altbestand, Schalter nur oben, Rechte, Journal, Übersicht ohne Zweig,
-                                             # „ordner_ausgeblendet“ (auch als Pfad-Knoten), übrige Zahlen gleich, Verschieben setzt zurück,
-                                             # Bearbeiten unter Schreibsperre (kein Verschieben dazwischen)
-python tests/test_material_uebersicht_zu.py   # „Fälligkeiten je Ordner“ beginnt zugeklappt: nur Gliederungen sichtbar, Pfad-Knoten
-                                             # offen (Node.js)
+python tests/test_material_ohne_kritisch.py  # „kritisch“ entfernt (03.11.2026): Oberfläche statisch (Formular-Editor: test_mat_formular,
+                                             # Prüfung: test_mat_pruefung, Jahresbericht und CSV: test_mat_export_bericht, Katalogimport mit
+                                             # und Export ohne: test_mat_katalogimport)
 python tests/test_material_plan_p2.py       # Plan Phase 2, Paket D: Übersicht (Reihenfolge, Nullzeile), ein Sortierknopf je Kopf
                                              # („Sortieren nach“ in der engen Tabelle), Leerzustand Prüfdurchgang je Recht,
                                              # Ordnerleiste 260 px ohne „…“, Zahlen an den Filtern der Ankerplätze (Browser)
@@ -2315,13 +2313,18 @@ tests/
                    Länge und Bestandteile in der Prüfung; Editor, automatisches Speichern und Reiter im Browser
   test_mat_antrag.py, test_mat_antrag_browser.py
                    Materialablage, Änderungsanträge: Rechte und Zuständigkeit, Entscheiden, Felder, Mails, Trigger und
-                   Migrationen; Dialoge, Liste und Blase im Browser (dort auch Probelauf und Kasten „Mailversand“)
+                   Migrationen; Dialoge, Liste und Blase im Browser (dort auch Probelauf, Kasten „Mailversand“, Export,
+                   Jahresbericht und „Fälligkeiten je Ordner“)
   test_mat_erinnerung.py
                    Materialablage, Erinnerungsmails und Mailprotokoll: Tageslauf, Empfänger, Freigaben, „Deine PSA“,
                    Mailtext, Probelauf, Kommandozeile, Thread, Versand-Wrapper und Mailfehler, Migrationen 11 und 19
-  test_material_ueberblick.py, test_material_export.py, test_material_rueckruf.py
-                   Materialablage, Lieferung 4: Übersicht und Rechte, Export (Inhalt des Lebenslaufs und QR-Ziel:
-                   test_mat_nachweis.py), Rückrufe (Katalogaustausch: test_mat_katalogimport.py)
+  test_mat_export_bericht.py
+                   Materialablage, Export, Jahresbericht und Überblick: Artikelliste (CSV), Protokoll-ZIP, Dateien auf
+                   Abruf, Jahresbericht (Seite, PDF/A, CSV, Kappung), Zählung je Ordner, Führungskraft nur lesend,
+                   Gliederung ausblenden; im Browser test_mat_antrag_browser.py (Abschnitt 7); Inhalt des Lebenslaufs
+                   und QR-Ziel: test_mat_nachweis.py
+  test_material_rueckruf.py
+                   Materialablage, Lieferung 4: Rückrufe (Katalogaustausch: test_mat_katalogimport.py)
   test_material_l5.py
                    Materialablage, Lieferung 5: Feinschliff nach Pilot; dazu die
                    statische Prüfung der Oberfläche nach Rechten je Ordner (Phase 2)
@@ -2340,9 +2343,6 @@ tests/
                    Format 1 und JSON, Kommandozeile, Rechte), Befunde der Durchsicht, ZIP-Sicherheit, Kategorie
                    umbenennen, Warnungen bei Kategoriewechsel, Import im Hintergrund, Petzl-Skript (dev → Produktion);
                    im Browser test_mat_bestand_browser.py (Abschnitt 7)
-  test_material_setprotokolle.py
-                   Materialablage, ASCII-Ersatzname der Downloads (die Set-Protokolle selbst: test_mat_nachweis.py und
-                   test_mat_durchgang.py)
   test_material_nach_merge.py
                    Materialablage, Liste nach dem Merge: Rückruf nach Antrag wieder offen, Rückruf-Text nach dem Stand
                    beim Versand, Oberfläche (statisch) (Lebenslauf-Kennung, HEAD, Bremse, Prüfseite und Schritt 32:

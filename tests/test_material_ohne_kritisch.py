@@ -9,7 +9,8 @@ entfernen“):  python tests/test_material_ohne_kritisch.py  oder  pytest tests/
     Umbau; am Formularpunkt gibt es die Spalte seit Schritt 37 nicht mehr) – „einsatzbereit“ ist nicht gesperrt und lässt sich über die Schnittstelle
     festschreiben; Befunde ohne „kritisch“; Prüfprotokoll (HTML und PDF-Text) und Lebenslauf ohne „kritisch“; das
     gespeicherte Protokoll bleibt beim Lesen von Prüfung, Lebenslauf und Jahresbericht Byte für Byte, wie es war.
-  - Jahresbericht (Schnittstelle, PDF) und CSV-Prüfungsliste ohne „mit kritischem Mangel“ bzw. „kritischer Mangel“.
+  - Jahresbericht (Schnittstelle, PDF) und CSV-Prüfungsliste ohne „mit kritischem Mangel“ bzw. „kritischer Mangel“ (seit
+    Dezember 2026 in tests/test_mat_export_bericht.py::test_bericht_ohne_kritisch).
   - Katalog (seit Dezember 2026 in tests/test_mat_katalogimport.py::test_import_ohne_kritisch): Import einer Datei mit
     „kritisch“ geht ohne Fehler, der Wert wird nicht gespeichert (die Spalte is_critical gibt es seit Schritt 37 nicht
     mehr); ein erneuter Import derselben Datei legt keine neue Version an; der Export schreibt „kritisch“ nicht mehr.
@@ -18,69 +19,15 @@ entfernen“):  python tests/test_material_ohne_kritisch.py  oder  pytest tests/
 Alle Namen, Nummern und Prüfpunkte hier sind Platzhalter."""
 import os
 import sys
-import tempfile
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-
-from test_material import (H, _flach, _heute, festschreiben, gliederung, jpeg, katalog_grund,  # noqa: E402
-                           neuer_artikel, pdf_seiten, protokoll_zeile, pruef_formulare, punkte_von, starten, umgebung)
-from test_material_export import csv_lesen  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-API = "/api/material"
 
 
 def lies(rel):
     with open(os.path.join(WURZEL, rel), encoding="utf-8") as fh:
         return fh.read()
-
-
-def sql(app, befehl, args=()):
-    with app.app_context():
-        from app import db
-        if befehl.lstrip().upper().startswith("SELECT"):
-            return db.query(befehl, args)
-        db.execute(befehl, args)                    # schreibt sofort (ohne umschließende Transaktion)
-
-
-def test_jahresbericht_und_csv():
-    """Jahresbericht (Schnittstelle, PDF) und CSV-Prüfungsliste ohne „kritisch“ – auch mit Mangel an einem Punkt, der die
-    alte Markierung trägt."""
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        pruef_formulare(k["katalog"], ids)
-        w, p1 = k["wart"], k["pruefer"]
-        gid, _ = gliederung(w)
-        a = neuer_artikel(w, ids["gurt"], gid, manufactured_on=f"{_heute().year - 2}-01")
-        pr = starten(p1, a["id"]).json["pruefung"]
-        pk = punkte_von(pr)
-        sql(app, "UPDATE mat_inspection_result SET is_critical = 1 WHERE inspection_id = ?", (pr["id"],))
-        url = f"{API}/pruefungen/{pr['id']}/punkte"
-        assert p1.put(f"{url}/{pk['Testpunkt Schnitt']}", json={"wert": "ja", "notiz": "Platzhalter"}).status_code == 200
-        assert p1.post(f"{url}/{pk['Testpunkt Schnitt']}/foto", data={"file": (jpeg(), "m.jpg")}, headers=H,
-                       content_type="multipart/form-data").status_code == 200
-        assert p1.put(f"{url}/{pk['Testpunkt Messwert']}", json={"wert": "3"}).status_code == 200
-        assert festschreiben(p1, pr["id"], ergebnis="instandsetzen").status_code == 200
-        jahr = int(protokoll_zeile(app, pr["id"])["inspected_on"][:4])
-        r = w.get(f"{API}/ordner/{gid}/bericht", query_string={"jahr": jahr})
-        assert r.status_code == 200, r.get_json()
-        p = r.json["bericht"]["pruefungen"]
-        assert p["gesamt"] == 1 and p["mit_mangel"] == 1 and "kritisch" not in p, p
-        r = w.get(f"/materialablage/ordner/{gid}/bericht-{jahr}.pdf")
-        assert r.status_code == 200 and r.data.startswith(b"%PDF"), r.status_code
-        pfad = os.path.join(tmp, "bericht.pdf")
-        with open(pfad, "wb") as fh:
-            fh.write(r.data)
-        text = _flach(" ".join(pdf_seiten(pfad)))
-        assert "mit Mangel" in text and "kritisch" not in text.lower(), text[:1500]
-        r = w.get(f"/materialablage/export/{gid}-pruefungen-{jahr}.csv")
-        assert r.status_code == 200 and r.mimetype == "text/csv", r.status_code
-        kopf, zeilen = csv_lesen(r.data)
-        assert "Mängel" in kopf and not any("kritisch" in s for s in kopf), kopf
-        assert len(zeilen) == 1 and zeilen[0]["Mängel"] == "1", zeilen
-        assert "kritisch" not in r.data.decode("utf-8-sig").lower()
-    print("Jahresbericht und CSV ohne „kritisch“ bestanden.")
 
 
 def test_oberflaeche_statisch():

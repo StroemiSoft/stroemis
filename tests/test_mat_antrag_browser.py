@@ -24,9 +24,20 @@ Funktion umbauen“); die Schnittstelle prüft test_mat_antrag.py.
      anzeigen“, Fokus nach „Erledigt“, „Alle erledigt“ mit Rückfrage und EINEM roten Knopf, Karten bis 800 px
      Inhaltsbreite). Ersetzt die Quelltext-Vergleiche aus test_material_erinnerung (test_demo_probelauf, test_inhaber)
      und test_material_mailprotokoll (test_oberflaeche_kasten).
+  7. Export, Jahresbericht und Fälligkeiten je Ordner (Funktion „export_bericht“, Schnittstelle in
+     test_mat_export_bericht.py): „Fälligkeiten je Ordner“ beginnt zugeklappt (nur Gliederungen; ein grauer Pfad-Knoten
+     bleibt offen), das Häkchen „Nicht in „Fälligkeiten je Ordner“ zeigen“ nur an einer Gliederung der obersten Ebene,
+     danach „Nicht gezeigt: …“ unter der (leeren) Tabelle mit dem „i“ und das Journal „ausgeblendet: nein → ja“; alle
+     Dateien auf Abruf (Artikelliste, Protokolle, Lebenslauf, Jahresbericht als PDF und CSV, Nacharbeit, Katalog) tragen
+     data-frisch und bekommen erst beim Antippen ?stand=<ms>; die Seite des Jahresberichts (Tab-Titel beim ersten Laden,
+     Sprungmarken mit festen ids, aufklappbare Rückruf-Artikel, „Prüfer nennen“, nach einem gescheiterten ersten Aufruf
+     die Meldung mit Jahr-Auswahl); Datumsfehler am Feld (Format bzw. ungültiger Tag, aria-invalid). Ersetzt die
+     Quelltext-Vergleiche aus test_material_export (test_lebenslauf_jeder_abruf_frisch, test_rechte), test_material_bericht
+     (test_oberflaeche), test_material_uebersicht_aus (test_oberflaeche_statisch) und test_material_uebersicht_zu (Node.js).
 Alle Namen und Nummern sind Platzhalter."""
 import json
 import os
+import re
 import sys
 import time
 from datetime import datetime, timedelta
@@ -35,16 +46,17 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from mat_welt import (API, H, antrag_pruefen, beantragen, freigeben, katalog_grund, konto_mit_namen, konto_ref,  # noqa: E402
-                      mailfehler_einfuegen, mails, neuer_artikel, ohne_trigger, ordner, pruef_formulare,
-                      unterschrift_hinterlegen, zustand)
+from mat_welt import (API, H, antrag_pruefen, beantragen, bestandsimport_uebernehmen, bestandsliste_csv,  # noqa: E402
+                      freigeben, katalog_grund, konto_mit_namen, konto_ref, mailfehler_einfuegen, mails, neuer_artikel,
+                      ohne_trigger, ordner, pruef_formulare, unterschrift_hinterlegen, zustand)
 from test_mat_bestand_browser import alle_zu, da, rechteck, text, tippe, vorbereiten  # noqa: E402
 
 
 # --- Hilfen -------------------------------------------------------------------------------------------------------------
 
 def als(u, s, rolle):
-    """Dieselbe Seite unter einem anderen Konto (Cookie) – kein zweites Chromium."""
+    """Dieselbe Seite unter einem anderen Konto (Cookie) – kein zweites Chromium. rolle: eine Rolle der Umgebung oder die
+    Adresse eines Kontos mit dem Passwort der Umgebung (konto_mit_namen)."""
     from einfuehrung_browser import PASSWORT, mail, treiber
     # Erst eine leere Seite: Flask erneuert das Sitzungs-Cookie mit jeder Antwort (PERMANENT_SESSION_LIFETIME) – eine späte
     # Antwort der vorigen Seite setzte sonst das alte Konto zurück (unter Last rot am 09.12.2026: Prüfseite als
@@ -52,8 +64,8 @@ def als(u, s, rolle):
     s.b.oeffnen("about:blank", warten=0)
     if rolle == "admin":
         s.b.cookie("session", treiber().anmelden(u.basis, "admin@example.org", "geheim123"))
-    else:
-        s.b.cookie("session", treiber().anmelden(u.basis, mail(rolle), PASSWORT))
+    else:                                       # eine Rolle der Umgebung oder die Adresse eines eigenen Kontos
+        s.b.cookie("session", treiber().anmelden(u.basis, rolle if "@" in rolle else mail(rolle), PASSWORT))
 
 
 def client(u, rolle):
@@ -659,6 +671,252 @@ def erinnerungen(u, d, s):
     assert text(s, "#mat-mail-stand") == "Alle Zeilen sind erledigt."
 
 
+# --- 7. Export, Jahresbericht und Fälligkeiten je Ordner (Funktion „export_bericht“) ------------------------------------
+
+BERICHT_WART, BERICHT_LESER = "bericht-wart@example.org", "bericht-leser@example.org"
+
+
+def _ue_zeilen(s, ids):
+    """Die Zeilen der Ordner ids in „Fälligkeiten je Ordner“: {id: [verborgen, aria-expanded des Klappknopfs (None ohne
+    Knopf), Pfad-Knoten]}."""
+    alle = s.js("""[...document.querySelectorAll('#mat-ue tbody tr')].map((tr) => {
+      const k = tr.querySelector('button[data-ue-klapp]'), l = tr.querySelector('.mat-ue-name a[href^="/materialablage/ordner/"]');
+      return [Number(l ? l.getAttribute('href').split('/').pop() : k.dataset.ueKlapp), tr.hidden,
+              k ? k.getAttribute('aria-expanded') : null, tr.classList.contains('mat-ue-pfad')]; })""")
+    return {z[0]: z[1:] for z in alle if z[0] in ids}
+
+
+def _ue_info(s):
+    """Der Text im „i“ an „Fälligkeiten je Ordner“ (None ohne „i“)."""
+    return s.js("""(() => { const h = [...document.querySelectorAll('section h2')].find((x) => x.textContent.startsWith('Fälligkeiten je Ordner'));
+      const t = h && h.querySelector('.info-text'); return t ? t.textContent.replace(/\\s+/g, ' ').trim() : null; })()""")
+
+
+def _antippen(s, sel, art="click"):
+    """Ein Ereignis (click, auxclick, contextmenu) an einem Link auslösen, ohne dass der Browser die Datei holt – liefert
+    die Adresse (href) davor und danach."""
+    return s.js(f"""(() => {{ const a = document.querySelector({json.dumps(sel)}); const vorher = a.getAttribute('href');
+      a.addEventListener({json.dumps(art)}, (e) => e.preventDefault(), {{ once: true }});
+      a.dispatchEvent(new MouseEvent({json.dumps(art)}, {{ bubbles: true, cancelable: true, button: {1 if art == "auxclick" else 0} }}));
+      return [vorher, a.getAttribute('href')]; }})()""")
+
+
+def _frisch(s, sel, adresse, art="click"):
+    # Ersetzt: test_material_export.py::test_lebenslauf_jeder_abruf_frisch (material.js, frischeAdresse) – gezeichnet ohne
+    # Zeitstempel, beim Antippen (Klick, mittlere Taste, Kontextmenü) ?stand=<ms>.
+    vorher, nachher = _antippen(s, sel, art)
+    assert vorher == adresse, (sel, vorher)
+    assert re.fullmatch(re.escape(adresse) + r"\?stand=\d{13}", nachher), (sel, art, nachher)
+
+
+def _menue_auf(s, inhalt):
+    """Das Untermenü (details.mat-menue) öffnen, das inhalt (Selektor) enthält – mit einem Tipp auf seinen Kopf."""
+    tippe(s, f"details.mat-menue:has({inhalt}) > summary")
+    assert da(s, f"document.querySelector('details.mat-menue:has({inhalt})').open", 5), inhalt
+
+
+def _ordner_bearbeiten(s):
+    """Dialog „Ordner bearbeiten“ öffnen – über den Knopf oder, wer auch verschieben darf, über das Menü „Bearbeiten“."""
+    if s.js("!!document.querySelector('details.mat-menue:not(.mat-kopf-mehr) [data-act=\"bearbeiten\"]')"):
+        _menue_auf(s, '[data-act="bearbeiten"]')
+        tippe(s, 'details.mat-menue[open] [data-act="bearbeiten"]')
+    else:
+        tippe(s, '[data-act="bearbeiten"]')
+    assert da(s, "document.querySelector('dialog[open] #od-ok')"), "Ordner bearbeiten"
+
+
+def _datum(s, sel, wert):
+    """Ein Datumsfeld setzen und „change“ auslösen (wie beim Verlassen des Felds)."""
+    s.js(f"""(() => {{ const f = document.querySelector({json.dumps(sel)}); f.value = {json.dumps(wert)};
+      f.dispatchEvent(new Event('change', {{ bubbles: true }})); }})()""")
+
+
+def export_bericht(u, d, s):
+    heute = datetime.now(ZoneInfo("Europe/Berlin")).date()
+    J = heute.year
+    gid = u.adm.post(f"{API}/ordner", json={"name": "Platzhalter Bericht", "kind": "gliederung"}).json["ordner"]["id"]
+    lager = ordner(u.adm, gid, "Platzhalter Berichtslager")
+    regal = ordner(u.adm, lager, "Platzhalter Berichtsregal")
+    _, wart_id = konto_mit_namen(u.app, u.adm, BERICHT_WART, name="Bericht Wart")
+    _, leser_id = konto_mit_namen(u.app, u.adm, BERICHT_LESER, name="Bericht Leser")
+    freigeben(u.adm, gid, wart_id, "verwalten")
+    freigeben(u.adm, lager, leser_id, "lesen")
+    art = neuer_artikel(u.adm, d["hms2"], regal, serial_no="PH-BER-1")
+    r = u.adm.post(f"{API}/produkte/{d['hms2']}/rueckrufe", headers=H, json={"title": "Platzhalter-Rückruf Bericht", "mail": False})
+    assert r.status_code == 201, r.get_json()
+    # Eine Zeile Nacharbeit (unbekanntes Produkt) aus einem Bestandsimport ins Lager.
+    r = bestandsimport_uebernehmen(u.adm, lager, bestandsliste_csv([["Hersteller", "Modell", "Seriennummer"],
+                                                                    ["Platzhalterwerk", "Unbekannt", "PH-NA-1"]]))
+    assert r.status_code == 201 and r.json["import"]["nacharbeit"] == 1, r.get_json()
+
+    # Ersetzt: test_material_uebersicht_zu.py::test_beginnt_zugeklappt (ordnerUebersichtHtml mit Node.js) – „Fälligkeiten je
+    # Ordner“ beginnt zugeklappt: nur die Gliederung ist zu sehen, jeder Ordner mit Unterordnern ist zu, ein Ordner ohne
+    # Unterordner hat keinen Knopf; Aufklappen zeigt eine Ebene.
+    als(u, s, BERICHT_WART)
+    vorbereiten(s, "/materialablage", "#mat-ue")
+    ids = (gid, lager, regal)
+    assert _ue_zeilen(s, ids) == {gid: [False, "false", False], lager: [True, "false", False], regal: [True, None, False]}, \
+        _ue_zeilen(s, ids)
+    tippe(s, f'#mat-ue button[data-ue-klapp="{gid}"]')
+    assert _ue_zeilen(s, ids) == {gid: [False, "true", False], lager: [False, "false", False], regal: [True, None, False]}
+    tippe(s, f'#mat-ue button[data-ue-klapp="{lager}"]')
+    assert _ue_zeilen(s, ids)[regal] == [False, None, False]
+    # Ersetzt: test_material_uebersicht_aus.py::test_oberflaeche_statisch (ordnerUebersichtInfo) – der Weg zum Ausblenden im „i“.
+    assert "im Ordner „Bearbeiten“ → „Ordner bearbeiten“, Häkchen unter „Erinnerungsmails aus“" in _ue_info(s), _ue_info(s)
+    # Wer nur das Lager liest, sieht die Gliederung als grauen Pfad-Knoten – offen, sonst stünde nur ihr Name da.
+    als(u, s, BERICHT_LESER)
+    vorbereiten(s, "/materialablage", "#mat-ue")
+    assert _ue_zeilen(s, ids) == {gid: [False, "true", True], lager: [False, "false", False], regal: [True, None, False]}, \
+        _ue_zeilen(s, ids)
+
+    # Ersetzt: test_material_export.py::test_rechte und ::test_lebenslauf_jeder_abruf_frisch (material.js, exportMenue,
+    # artikelMehr, frischeAdresse) – Artikelliste und Protokolle im Menü „Export / Import“ des Ordners, dazu der
+    # Jahresbericht; alle Dateien auf Abruf mit data-frisch.
+    als(u, s, BERICHT_WART)
+    vorbereiten(s, f"/materialablage/ordner/{lager}", "details.mat-menue")
+    menue = s.js("""[...document.querySelectorAll('details.mat-menue')].filter((m) => m.querySelector('a[data-frisch]')).map((m) =>
+      [m.querySelector('summary').textContent.trim(), [...m.querySelectorAll('a')].map((a) => [a.getAttribute('href'), a.hasAttribute('data-frisch')])])""")
+    # (Der erste Treffer; ein zweites Menü „Mehr“ fasst die Knöpfe der Kopfzeile zusammen, wenn sie nicht passen.)
+    assert menue[0] == ["Export / Import", [[f"/materialablage/export/{lager}.csv", True],
+                                          [f"/materialablage/export/{lager}-protokolle.zip", True],
+                                          [f"/materialablage/ordner/{lager}/bericht", False],
+                                          [f"/materialablage/ordner/{lager}/import", False],
+                                          [f"/materialablage/ordner/{lager}/import#bi-nacharbeit", False]]], menue
+    _frisch(s, f'a[href^="/materialablage/export/{lager}.csv"]', f"/materialablage/export/{lager}.csv")
+    assert da(s, "document.querySelector('#toast') && document.querySelector('#toast').textContent.includes("
+                 "'Die Artikelliste wird heruntergeladen')", 5), "Hinweis beim Herunterladen"
+    _frisch(s, f'a[href^="/materialablage/export/{lager}-protokolle.zip"]', f"/materialablage/export/{lager}-protokolle.zip",
+            "contextmenu")
+    # Ersetzt: test_material_uebersicht_aus.py::test_oberflaeche_statisch (mitUebersicht) – das Häkchen nicht unter der
+    # obersten Ebene.
+    _ordner_bearbeiten(s)
+    assert s.js("!!document.querySelector('dialog[open] #od-erinnerung')"), "Ordner bearbeiten (Lager)"
+    assert not s.js("!!document.querySelector('#od-uebersicht')"), "Häkchen am Lager"
+    alle_zu(s)
+    # Nacharbeit des Bestandsimports als CSV.
+    vorbereiten(s, f"/materialablage/ordner/{lager}/import", f'a[href="/materialablage/ordner/{lager}/nacharbeit.csv"]')
+    _frisch(s, f'a[href^="/materialablage/ordner/{lager}/nacharbeit.csv"]', f"/materialablage/ordner/{lager}/nacharbeit.csv",
+            "auxclick")
+    # Lebenslauf im Menü „Mehr“ des Artikels: neuer Reiter, frisch beim Antippen.
+    vorbereiten(s, f"/materialablage/artikel/{art['id']}", f'a[href$="/{art["id"]}/lebenslauf.pdf"]')
+    adresse = f"/materialablage/artikel/{art['id']}/lebenslauf.pdf"
+    assert s.js(f"""(() => {{ const a = document.querySelector('a[href="{adresse}"]');
+      return [a.getAttribute('target'), a.getAttribute('rel'), a.hasAttribute('data-frisch')]; }})()""") == \
+        ["_blank", "noopener", True]
+    _frisch(s, f'a[href^="{adresse}"]', adresse, "auxclick")
+
+    # Ersetzt: test_material_bericht.py::test_oberflaeche (material.js, datumWert) – ein Datumsfehler unterscheidet Format
+    # und ungültigen Tag, das Feld trägt aria-invalid (und die Klasse „ungueltig“), bis es stimmt.
+    tippe(s, '[data-act="bearbeiten"]')
+    assert da(s, "document.querySelector('dialog[open] #ad-due')"), "Dialog „Bearbeiten“"
+    _datum(s, "#ad-due", "31.02.2030")
+    assert s.js("[document.querySelector('#ad-due').getAttribute('aria-invalid'), "
+                "document.querySelector('#ad-due').classList.contains('ungueltig')]") == ["true", True]
+    tippe(s, "#ad-ok")
+    assert da(s, "document.querySelector('#toast').textContent.includes('„Nächste Prüfung“: den 31.02.2030 gibt es nicht.')", 5), \
+        text(s, "#toast")
+    _datum(s, "#ad-due", "2030-02-01")
+    tippe(s, "#ad-ok")
+    assert da(s, "document.querySelector('#toast').textContent.includes('„Nächste Prüfung“: bitte als TT.MM.JJJJ angeben')", 5), \
+        text(s, "#toast")
+    _datum(s, "#ad-due", "01.03.2030")
+    assert s.js("[document.querySelector('#ad-due').getAttribute('aria-invalid'), "
+                "document.querySelector('#ad-due').classList.contains('ungueltig')]") == [None, False]
+    alle_zu(s)
+
+    # Ersetzt: test_material_bericht.py::test_oberflaeche (material.js, bericht) – erster Aufruf gescheitert (Jahr 1800):
+    # die Meldung mit einer Jahr-Auswahl (die letzten 15 Jahre) statt nur einer roten Zeile; ein Jahr wählen lädt den Bericht.
+    vorbereiten(s, f"/materialablage/ordner/{gid}/bericht?jahr=1800", "#be-inhalt")
+    fehler = s.js("""(() => { const n = document.querySelector('#be-inhalt .notice'), j = document.querySelector('#be-jahr');
+      return [n.getAttribute('role'), n.textContent.trim(), [...j.options].map((o) => Number(o.value)), Number(j.value),
+              document.querySelector('h1').textContent.trim()]; })()""")
+    assert fehler[0] == "alert" and "Jahr" in fehler[1], fehler
+    assert fehler[2] == list(range(J, J - 15, -1)) and fehler[3] == J and fehler[4] == "Jahresbericht", fehler
+    assert not s.waehlen("#be-jahr", str(J - 1))
+    assert da(s, f"document.querySelector('#be-titel-jahr') && document.querySelector('#be-titel-jahr').textContent === '{J - 1}'", 10), \
+        text(s, "#be-inhalt")
+    assert f"Jahresbericht Platzhalter Bericht {J - 1}" in s.js("document.title"), s.js("document.title")
+    # Die 400 des ersten Aufrufs ist gewollt – nur sie aus den Meldungen der Konsole nehmen.
+    s.sammeln()
+    s.fehler = [f for f in s.fehler if f"/api/material/ordner/{gid}/bericht?jahr=1800" not in f]
+    # Der Bericht des laufenden Jahres: Tab-Titel schon beim ersten Laden, Sprungmarken auf feste ids (ohne „Prüfer“),
+    # Rückruf-Artikel aufklappbar, PDF und CSV als Dateien auf Abruf.
+    vorbereiten(s, f"/materialablage/ordner/{gid}/bericht", "#be-inhalt section")
+    assert s.js("document.title").startswith(f"Jahresbericht Platzhalter Bericht {J}"), s.js("document.title")
+    sprung = s.js("""[...document.querySelectorAll('nav.mat-bericht-sprung a')].map((a) => [a.getAttribute('href'),
+      (document.querySelector(a.getAttribute('href')) || {}).tagName || null])""")
+    assert sprung == [[f"#be-{x}", "SECTION"] for x in ("bestand", "bewegungen", "pruefungen", "durchgaenge", "sperren",
+                                                       "aussonderungen", "maengel", "rueckrufe", "ausblick")], sprung
+    tippe(s, 'nav.mat-bericht-sprung a[href="#be-ausblick"]')
+    assert da(s, "location.hash === '#be-ausblick' && Math.abs(document.querySelector('#be-ausblick').getBoundingClientRect().top) < 120", 5), \
+        s.js("[location.hash, document.querySelector('#be-ausblick').getBoundingClientRect().top]")
+    rr = "#be-rueckrufe details.mat-be-rr"
+    assert s.js(f"document.querySelector('{rr}').open") is False and \
+        text(s, f"{rr} > summary") == "Betroffene Artikel anzeigen (1)", text(s, "#be-rueckrufe")
+    tippe(s, f"{rr} > summary")
+    assert da(s, f"document.querySelector('{rr}').open", 5) and art["inventory_no"] in text(s, f"{rr} .mat-be-rr-liste")
+    dateien = s.js("""[...document.querySelectorAll('#be-dateien > a')].map((a) => [a.getAttribute('href'), a.hasAttribute('data-frisch'),
+      a.getAttribute('target')])""")
+    assert dateien == [[f"/materialablage/ordner/{gid}/bericht-{J}.pdf", True, "_blank"],
+                       [f"/materialablage/export/{gid}-pruefungen-{J}.csv", True, None]], dateien
+    _frisch(s, "#be-dateien > a[href$='.pdf']", f"/materialablage/ordner/{gid}/bericht-{J}.pdf",
+            "contextmenu")
+    # „Prüfer nennen“: die Dateien mit -mit-pruefern, der Block „Prüfer im Jahr“ und seine Sprungmarke.
+    tippe(s, "input#be-pruefer")
+    assert da(s, "document.querySelector('section#be-pruefer')", 10), "Block „Prüfer“"
+    assert [x[0] for x in s.js("[...document.querySelectorAll('#be-dateien > a')].map((a) => [a.getAttribute('href')])")] == \
+        [f"/materialablage/ordner/{gid}/bericht-{J}-mit-pruefern.pdf", f"/materialablage/export/{gid}-pruefungen-{J}-mit-pruefern.csv"]
+    assert "#be-pruefer" in s.js("[...document.querySelectorAll('nav.mat-bericht-sprung a')].map((a) => a.getAttribute('href'))")
+    _frisch(s, "#be-dateien > a[href$='.csv']", f"/materialablage/export/{gid}-pruefungen-{J}-mit-pruefern.csv")
+
+    # Ersetzt: test_material_uebersicht_aus.py::test_oberflaeche_statisch (Häkchen im Dialog, Zeile „Nicht gezeigt“, „i“
+    # auch ohne Zeilen, Journal-Beschriftung) – die Gliederung ausblenden.
+    vorbereiten(s, f"/materialablage/ordner/{gid}", '[data-act="bearbeiten"]')
+    _ordner_bearbeiten(s)
+    assert s.js("!!document.querySelector('dialog[open] #od-uebersicht')"), "Häkchen an der Gliederung"
+    assert s.js("document.querySelector('#od-uebersicht').closest('label').textContent.trim()") == \
+        "Nicht in „Fälligkeiten je Ordner“ zeigen"
+    assert s.js("document.querySelector('#od-uebersicht').checked") is False
+    von = len(u.protokoll)
+    tippe(s, "#od-uebersicht")
+    tippe(s, "#od-ok")
+    assert da(s, "!document.querySelector('dialog[open]')", 10), "Dialog zu"
+    assert ("PUT", f"/api/material/ordner/{gid}") in [(m, p) for m, p, _ in u.protokoll[von:]], u.protokoll[von:]
+    assert u.sql("SELECT overview_off FROM mat_folder WHERE id = ?", (gid,))[0]["overview_off"] == 1
+    assert da(s, "[...document.querySelectorAll('details.mat-auf > summary')].some((x) => x.textContent.includes('Journal des Ordners'))", 10)
+    s.js("[...document.querySelectorAll('details.mat-auf > summary')].find((x) => x.textContent.includes('Journal des Ordners')).click()")
+    journal = s.js("""[...document.querySelectorAll('.mat-diff tbody tr')].filter((tr) => tr.querySelector('th').textContent.trim()
+      === 'In „Fälligkeiten je Ordner“ ausgeblendet').map((tr) => [...tr.querySelectorAll('td')].map((x) => x.textContent.trim()))""")
+    assert journal == [["nein", "ja"]], journal
+    # Die Übersicht ohne Tabelle: „Alle Gliederungen sind hier ausgeblendet.“, darunter „Nicht gezeigt:“ mit dem Link, das
+    # „i“ bleibt.
+    vorbereiten(s, "/materialablage", ".mat-ue-aus")
+    assert not s.js("!!document.querySelector('#mat-ue')")
+    abschnitt = s.js("""(() => { const p = document.querySelector('.mat-ue-aus'), sec = p.closest('section');
+      return [sec.textContent.includes('Alle Gliederungen sind hier ausgeblendet.'), p.textContent.replace(/\\s+/g, ' ').trim(),
+              [...p.querySelectorAll('a')].map((a) => a.getAttribute('href'))]; })()""")
+    assert abschnitt == [True, "Nicht gezeigt: Platzhalter Bericht", [f"/materialablage/ordner/{gid}"]], abschnitt
+    assert _ue_info(s) and "Häkchen unter „Erinnerungsmails aus“" in _ue_info(s), _ue_info(s)
+    # Wer die Gliederung nur als Pfad-Knoten hat, liest ihren Namen grau, ohne Link.
+    als(u, s, BERICHT_LESER)
+    vorbereiten(s, "/materialablage", ".mat-ue-aus")
+    assert s.js("""(() => { const p = document.querySelector('.mat-ue-aus');
+      return [p.querySelectorAll('a').length, (p.querySelector('.mat-pfadknoten') || {}).textContent]; })()""") == \
+        [0, "Platzhalter Bericht"]
+
+    # Ersetzt: test_material_export.py::test_lebenslauf_jeder_abruf_frisch (Katalog: „Herunterladen“ mit download und
+    # data-frisch).
+    als(u, s, "matverwaltung")
+    vorbereiten(s, "/materialablage/katalog", '[data-act="kat-export"]')
+    _menue_auf(s, '[data-act="kat-export"]')
+    tippe(s, '[data-act="kat-export"]')
+    assert da(s, "document.querySelector('dialog[open] #ke-los')", 15), "Katalog exportieren"
+    assert s.js("(() => { const a = document.querySelector('#ke-los'); return [a.hasAttribute('download'), "
+                "a.hasAttribute('data-frisch')]; })()") == [True, True]
+    _frisch(s, "#ke-los", "/api/material/katalog/export", "contextmenu")
+    alle_zu(s)
+
+
 def test_browser():
     from einfuehrung_browser import Umgebung, uebersprungen
     if uebersprungen():
@@ -668,7 +926,8 @@ def test_browser():
         d = aufbauen(u)
         s = u.seite("materialwart", 1280, 900, False, angebot=False)
         try:
-            for schritt in (vor_der_pruefung, nach_der_pruefung, liste, ohne_materialwart, konto_loeschen, erinnerungen):
+            for schritt in (vor_der_pruefung, nach_der_pruefung, liste, ohne_materialwart, konto_loeschen, erinnerungen,
+                            export_bericht):
                 los = time.time()
                 schritt(u, d, s)
                 s.sammeln()

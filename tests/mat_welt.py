@@ -2,8 +2,8 @@
 
 Kleine Bausteine statt eines eigenen Aufbaus je Testdatei (Plan „Tests der Materialablage nach Funktion umbauen“,
 Grundsatz 2). Die Grundbausteine standen bis Dezember 2026 in test_material.py, test_material_trennung.py,
-test_material_ueberblick.py, test_material_set_rueckbau.py und test_material_bericht.py; die importieren sie von hier und
-reichen sie weiter, damit ältere Testdateien unverändert laufen.
+test_material_ueberblick.py, test_material_set_rueckbau.py und test_material_bericht.py; die noch vorhandenen importieren
+sie von hier und reichen sie weiter, damit ältere Testdateien unverändert laufen.
 
     app, k = umgebung(tmp)              # Admin plus je Rolle ein Konto (k["wart"], k["pruefer"], k["fuehrung"] …)
     t = welt(tmp)                       # dazu Katalog, Prüfformulare und eine Gliederung mit den Standardfreigaben
@@ -416,7 +416,7 @@ def neuer_artikel(c, produkt_id, ordner_id, **felder):
 
 def sperren(p, iid, grund="rueckruf"):
     """Einen Artikel sperren (Prüfer; „verlust“ geht auch ohne Prüfung) – liefert den Artikel. Kopie aus
-    test_material_ueberblick, das Original bleibt (dort importieren ihn andere Dateien)."""
+    test_material_ueberblick – die Datei ist seit dem Umbau export_bericht fort, ihre Importierer holen ihn von hier)."""
     r = p.post(f"/api/material/artikel/{iid}/sperren", json={"grund": grund, "text": "Testsperre"})
     assert r.status_code == 200, r.get_json()
     return r.json["artikel"]
@@ -1096,7 +1096,7 @@ def ohne_merkmale(b, wo, daten):
 
 
 # --- Rundumtests über alle Routen des Moduls (app.url_map) ---------------------------------------------------------------
-# Bis Dezember 2026 in test_material_ueberblick.py (das sie weiterreicht); test_mat_trennung.test_nichts_aus_b und
+# Bis Dezember 2026 in test_material_ueberblick.py (jetzt test_mat_export_bericht.py); test_mat_trennung.test_nichts_aus_b und
 # test_mat_freigaben.test_ohne_stufe_rundum rufen damit jede Route mit fremden Kennungen auf.
 
 SCHREIBEN = {"POST", "PUT", "PATCH", "DELETE"}
@@ -1492,7 +1492,7 @@ def export_aufbau(tmp):
       gesperrt  im Fahrzeug geprüft, dann gesperrt – liegt in „Gesperrt“, Herkunft Fahrzeug
       lager     im Lager
       weg       im Fahrzeug, verloren gemeldet und ausgesondert – liegt in „Ausgesondert“, Herkunft Fahrzeug (Phase 2)
-    Liefert (app, k, o, a). (Bis Dezember 2026 test_material_export.aufbau – dort weitergereicht.)"""
+    Liefert (app, k, o, a). (Bis Dezember 2026 test_material_export.aufbau.)"""
     app, k = umgebung(tmp)
     ids = katalog_grund(k["adm"])
     pruef_formulare(k["katalog"], ids)
@@ -1646,8 +1646,8 @@ def mailfehler_einfuegen(app, konto_ref, folder_id=None, art="mangel", rolle="ve
 
 # --- Katalog: Austausch, Bestandsliste, Produkt mit allen Feldern ---------------------------------------------------------
 # Kopien für tests/test_mat_katalog.py (Plan „Tests nach Funktion“, katalog Teil A); die Originale bleiben in ihren Dateien,
-# solange die dort noch gebraucht werden (test_material_import.csv_bytes/probelauf/uebernehmen/nach_nr,
-# test_material_export.csv_lesen). Seit katalog Teil B (test_mat_katalogimport.py) sind test_material_katalog.py und
+# solange die dort noch gebraucht werden (test_material_import.csv_bytes/probelauf/uebernehmen/nach_nr; das Original
+# test_material_export.csv_lesen ist mit dem Umbau export_bericht fort, csv_lesen gilt nur noch hier). Seit katalog Teil B (test_mat_katalogimport.py) sind test_material_katalog.py und
 # test_material_importauftrag.py fort; test_material.py reicht import_abwarten von hier weiter.
 
 def import_abwarten(c, r, sekunden=120):
@@ -2405,3 +2405,281 @@ def rueckruf_post_zurueck(alt):
 def rueckruf_anlegen(c, pid, **d):
     """Ein Rückruf zum Produkt pid (POST …/produkte/<pid>/rueckrufe). (Wie test_material_rueckruf.anlegen.)"""
     return c.post(f"{API}/produkte/{pid}/rueckrufe", json=dict({"title": "Testrückruf"}, **d))
+
+
+# --- Export, Jahresbericht und Überblick ----------------------------------------------------------------------------------
+# Bis Dezember 2026 in test_material_export.py (CSP_PDF, csv_lesen, zip_lesen, _Mitschrift, uhrzeit, _tag),
+# test_material_bericht.py (aufbau, sql, ordner_neu, sperren, pruefung, journal_zahl, pdf_text) und
+# test_material_uebersicht_aus.py (_start, _aus, _journal); test_mat_export_bericht.py baut damit auf.
+
+CSP_PDF = "default-src 'none'; object-src 'self'; img-src 'self' data:"      # Antwortkopf jedes PDFs auf Abruf
+
+
+def datum_de(d):
+    """Ein Tag als TT.MM.JJJJ (wie in den CSV-Dateien des Exports). (Bis Dezember 2026 test_material_export._tag.)"""
+    return d.strftime("%d.%m.%Y")
+
+
+def zip_lesen(daten):
+    """Das Protokoll-ZIP eines Ordners: (ZipFile, Kopfzeile des Verzeichnisses, {Protokoll-ID: Zeile}) – das ZIP ist
+    unversehrt. (Bis Dezember 2026 test_material_export.zip_lesen.)"""
+    import zipfile
+    z = zipfile.ZipFile(io.BytesIO(daten))
+    assert z.testzip() is None
+    kopf, zeilen_ = csv_lesen(z.read("Verzeichnis.csv"))
+    return z, kopf, {x["Protokoll-ID"]: x for x in zeilen_}
+
+
+def _log_mitschrift():
+    import logging
+
+    class LogMitschrift(logging.Handler):
+        """Warnungen des App-Loggers als Text in self.zeilen (app.logger.addHandler(...)). (Bis Dezember 2026
+        test_material_export._Mitschrift.)"""
+
+        def __init__(self):
+            super().__init__(logging.WARNING)
+            self.zeilen = []
+
+        def emit(self, record):
+            self.zeilen.append(record.getMessage())
+    return LogMitschrift
+
+
+LogMitschrift = _log_mitschrift()
+
+
+@contextmanager
+def uhrzeit(stunde, minute):
+    """Stellt jetzt() (services.datetime) auf heute, stunde:minute deutscher Zeit – für die Uhrzeit im Dateinamen.
+    db.now() bleibt die echte Uhr. (Bis Dezember 2026 test_material_export.uhrzeit.)"""
+    from app.material import services
+    tag = _heute()
+    fest = datetime(tag.year, tag.month, tag.day, stunde, minute, tzinfo=ZONE)
+
+    class FesteUhr(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fest.astimezone(tz) if tz else fest
+    alt = services.datetime
+    services.datetime = FesteUhr
+    try:
+        yield
+    finally:
+        services.datetime = alt
+
+
+def export_welt(tmp):
+    """export_aufbau(tmp), schnell kopiert (welt_kopie, dieselbe Vorlage wie nachweis_welt) – liefert (app, k, o, a)."""
+    return welt_kopie(export_aufbau, tmp)
+
+
+def sql_datei(tmp, befehl, args=()):
+    """Eine Anweisung direkt an der Datenbankdatei unter tmp (eigene Verbindung, mit Commit). (Bis Dezember 2026
+    test_material_bericht.sql.)"""
+    conn = sqlite3.connect(os.path.join(tmp, "stroemis.db"))
+    try:
+        with conn:
+            conn.execute(befehl, args)
+    finally:
+        conn.close()
+
+
+def bericht_ordner(c, name, parent, art="standort"):
+    """Ein Ordner „name“ unter parent – liefert die Kennung (Name vor dem Oberordner, anders als ordner()). (Bis Dezember
+    2026 test_material_bericht.ordner_neu.)"""
+    r = c.post("/api/material/ordner", json={"name": name, "kind": art, "parent_id": parent})
+    assert r.status_code == 201, r.get_json()
+    return r.json["ordner"]["id"]
+
+
+def bericht_sperren(c, iid, grund, text=None):
+    """Einen Artikel sperren – mit eigenem Text oder ohne. (Bis Dezember 2026 test_material_bericht.sperren.)"""
+    r = c.post(f"/api/material/artikel/{iid}/sperren", json={"grund": grund, **({"text": text} if text else {})})
+    assert r.status_code == 200, r.get_json()
+
+
+def bericht_pruefung(c, iid, ergebnis, durchgang_id=None, art=None, **d):
+    """Eine Prüfung mit Ergebnis (Karabiner: Sollwerte vorbelegt). Liefert die Kennung. (Bis Dezember 2026
+    test_material_bericht.pruefung.)"""
+    r = starten(c, iid, **({"durchgang_id": durchgang_id} if durchgang_id else {}), **({"art": art} if art else {}))
+    assert r.status_code in (200, 201), r.get_json()
+    pid = r.json["pruefung"]["id"]
+    r = festschreiben(c, pid, ergebnis=ergebnis, **d)
+    assert r.status_code == 200, r.get_json()
+    return pid
+
+
+def journal_zahl(app):
+    """Zeilen im Journal des Moduls (mat_audit)."""
+    with app.app_context():
+        from app import db
+        return db.query("SELECT COUNT(*) AS n FROM mat_audit", one=True)["n"]
+
+
+def pdf_abruf(c, url, pfad):
+    """GET url – ein PDF (200, application/pdf), gespeichert unter pfad. Liefert (Antwort, Text je Seite). (Bis Dezember
+    2026 test_material_bericht.pdf_text.)"""
+    r = c.get(url)
+    assert r.status_code == 200 and r.mimetype == "application/pdf" and r.data.startswith(b"%PDF"), r.status_code
+    with open(pfad, "wb") as fh:
+        fh.write(r.data)
+    return r, pdf_seiten(pfad)
+
+
+def bericht_aufbau(tmp):
+    """Eine Gliederung „OG Berichtstadt“ mit Fahrzeug (darin Fach 1), Lager und der Untergliederung „OG Unterstadt“;
+    ein DEMO-Produkt; Artikel über zwei Jahre (J-1 = Vorjahr, J = laufendes Jahr):
+      alt       Fahrzeug; Eingangsprüfung in J-1, in J im Durchgang geprüft, danach (nach Durchgangsende) berichtigt
+      grenze    Lager, angelegt 1.1. J-1 (Zeitstempel direkt gesetzt); zwei Journal-Sperren von Hand: 31.12. J-1
+                22:30 UTC (zählt J-1) und 23:30 UTC (zählt J, Ortszeit 1.1.), mit fremdem Pfadtext im Journal
+      fach_a    Fach 1; im Durchgang ausgenommen („nicht auffindbar“), nie geprüft
+      krit      Fahrzeug; Eingangsprüfung mit Mangel (am Punkt, der bis 03.11.2026 „kritisch“ hieß) → instandsetzen →
+                gesperrt (aus Prüfung)
+      aus       Fahrzeug; Eingangsprüfung mit „aussondern empfohlen“ → gesperrt (aus Prüfung), nach dem Durchgang vom
+                Materialwart ausgesondert („irreparabel“; seit Schritt 28 – vorher sonderte die Prüfung selbst aus)
+      unter     Fach 1; vom Prüfer gesperrt (Rückruf), im Durchgang ausgenommen – Heimat bleibt das Fach
+      verlust   Lager; Verlust gemeldet, vom Materialwart ausgesondert
+      verloren  Lager; Verlust gemeldet (bleibt gesperrt/verloren)
+      mangel_a  Lager; Mangel gemeldet von der Führungskraft (sperrt), zweite Meldung vom Materialwart (keine Sperre)
+      frei      Lager; Eingangsprüfung, Sperre (Rückruf), Freiprüfung (außerplanmäßig) → einsatzbereit; Fälligkeit im
+                Ausblick in drei Monaten
+      ug_a      Untergliederung, neu
+      demo_a    Lager, DEMO-Produkt, offener Entwurf
+      gurt_a    Lager, textil, Lebensende am Monatsersten in zwei Monaten (Ausblick)
+      weg       Lager, gelöscht
+    Dazu ein laufender Rückruf zum HMS-Produkt (alle Artikel), eine fremde Gliederung und ein externer Prüfer
+    (o["ext"], zugleich k["extern"], damit welt_kopie ihn neu anmeldet). Liefert (app, k, o, a). (Bis Dezember 2026
+    test_material_bericht.aufbau.)"""
+    import json
+    app, k = umgebung(tmp)
+    ids = katalog_grund(k["adm"])
+    pruef_formulare(k["katalog"], ids)
+    from app.material.services import mangel
+    mangel.HINTERGRUND = lambda f, *a: f(*a)          # keine Threads im Test; ohne Mailserver geht ohnehin nichts hinaus
+    adm, w, p1, f = k["adm"], k["wart"], k["pruefer"], k["fuehrung"]
+    h = _heute()
+    J = h.year
+    gid, system = gliederung(w, "OG Berichtstadt")
+    fz = bericht_ordner(w, "Fahrzeug GW", gid, "fahrzeug")
+    fach = bericht_ordner(w, "Fach 1", fz)
+    lager = bericht_ordner(w, "Lager", gid)
+    ug = bericht_ordner(adm, "OG Unterstadt", gid, "gliederung")
+    r = k["katalog"].post("/api/material/produkte", json={"category_id": ids["karabiner"], "manufacturer": "Testwerk",
+                                                          "model": "HMS Demo", "article_no": "HD-1",
+                                                          "material_kind": "metall_hardware", "interval_months": 12})
+    assert r.status_code == 201, r.get_json()
+    demo_pid = r.json["produkt"]["id"]
+    sql_datei(tmp, "UPDATE mat_product SET demo = 1 WHERE id = ?", (demo_pid,))
+    a = {}
+    # Vorjahr: Uhr des Moduls auf den 15.6. J-1.
+    with uhr(datetime(J - 1, 6, 15).date()):
+        a["alt"] = neuer_artikel(w, ids["hms"], fz, serial_no="=1+2")
+        pid_alt0 = bericht_pruefung(p1, a["alt"]["id"], "einsatzbereit")
+        a["grenze"] = neuer_artikel(w, ids["hms"], lager, serial_no="GRENZE-1")
+    sql_datei(tmp, "UPDATE mat_item SET created_at = ? WHERE id = ?", (f"{J - 1}-06-15T08:00:00+00:00", a["alt"]["id"]))
+    sql_datei(tmp, "UPDATE mat_item SET created_at = ? WHERE id = ?", (f"{J - 1}-01-01T00:00:00+00:00", a["grenze"]["id"]))
+    for zeit, grund in ((f"{J - 1}-12-31T22:30:00+00:00", "Platzhalter Grenze früh"),
+                        (f"{J - 1}-12-31T23:30:00+00:00", "Platzhalter Grenze spät")):
+        sql_datei(tmp, "INSERT INTO mat_audit (entity, entity_id, user_id, user_name, action, before_json, after_json, "
+                       "created_at) VALUES ('item', ?, NULL, 'Platzhalter', 'gesperrt', ?, ?, ?)",
+                  (a["grenze"]["id"], json.dumps({"lock_state": "frei", "ordner": "FREMDPFAD / alt"}),
+                   json.dumps({"lock_state": "gesperrt", "lock_reason": grund, "ordner": "FREMDPFAD / Gesperrt",
+                               "herkunft": "FREMDPFAD / Lager"}), zeit))
+    # Laufendes Jahr.
+    a["fach_a"] = neuer_artikel(w, ids["hms"], fach, serial_no="FACH-1")
+    a["krit"] = neuer_artikel(w, ids["hms"], fz, serial_no="KRIT-1")
+    a["aus"] = neuer_artikel(w, ids["hms"], fz, serial_no="AUS-1")
+    a["unter"] = neuer_artikel(w, ids["hms"], fach, serial_no="UNTER-1")
+    r = w.post("/api/material/durchgaenge", json={"folder_id": fz, "titel": "Jahresprüfung Fahrzeug"})
+    assert r.status_code == 201, r.get_json()
+    rid = r.json["durchgang"]["id"]
+    pid_alt = bericht_pruefung(p1, a["alt"]["id"], "einsatzbereit", durchgang_id=rid)
+    r = starten(p1, a["krit"]["id"], durchgang_id=rid)
+    assert r.status_code == 201, r.get_json()
+    pr = r.json["pruefung"]
+    pk, url = punkte_von(pr), f"/api/material/pruefungen/{pr['id']}/punkte"
+    r = p1.put(f"{url}/{pk['Testpunkt Verschluss']}", json={"wert": "nein", "notiz": "Platzhalter Mangel"})
+    assert r.status_code == 200 and r.json["punkt"]["befund"] == "mangel", r.get_json()
+    r = p1.post(f"{url}/{pk['Testpunkt Verschluss']}/foto", data={"file": (jpeg(), "m.jpg")}, headers=H,
+                content_type="multipart/form-data")
+    assert r.status_code == 200, r.get_json()
+    assert festschreiben(p1, pr["id"], ergebnis="instandsetzen").status_code == 200
+    pid_aus = bericht_pruefung(p1, a["aus"]["id"], "aussondern_empfohlen", durchgang_id=rid, grund="Platzhalter kaputt")
+    r = w.post(f"/api/material/durchgaenge/{rid}/ausnehmen", json={"item_id": a["fach_a"]["id"], "grund": "nicht auffindbar"})
+    assert r.status_code == 200, r.get_json()
+    bericht_sperren(p1, a["unter"]["id"], "rueckruf", "Platzhalter Riss")
+    r = w.post(f"/api/material/durchgaenge/{rid}/ausnehmen", json={"item_id": a["unter"]["id"], "grund": "gesperrt – Platzhalter"})
+    assert r.status_code == 200, r.get_json()
+    assert w.post(f"/api/material/durchgaenge/{rid}/abschliessen", json={}).status_code == 200
+    # Berichtigung nach Durchgangsende (round_id leer): Das Original zählt nicht mehr, die Berichtigung einmal.
+    r = p1.post(f"/api/material/pruefungen/{pid_alt}/berichtigen", json={"grund": "Platzhalter Bemerkung"})
+    assert r.status_code == 201, r.get_json()
+    ber = r.json["pruefung"]["id"]
+    assert festschreiben(p1, ber, ergebnis="einsatzbereit", bemerkung="Platzhalter nachgetragen").status_code == 200
+    a["verlust"] = neuer_artikel(w, ids["hms"], lager, serial_no="VERLUST-1")
+    bericht_sperren(p1, a["verlust"]["id"], "verlust")
+    r = w.post(f"/api/material/artikel/{a['aus']['id']}/aussondern", json={"grund": "irreparabel"})
+    assert r.status_code == 200, r.get_json()
+    r = w.post(f"/api/material/artikel/{a['verlust']['id']}/aussondern", json={"grund": "verlust", "bemerkung": "Platzhalter weg"})
+    assert r.status_code == 200, r.get_json()
+    a["verloren"] = neuer_artikel(w, ids["hms"], lager, serial_no="VERLOREN-1")
+    bericht_sperren(p1, a["verloren"]["id"], "verlust")
+    a["mangel_a"] = neuer_artikel(w, ids["hms"], lager, serial_no="MANGEL-1")
+    r = f.post(f"/api/material/artikel/{a['mangel_a']['id']}/mangel", headers=H, json={"beschreibung": "Platzhalter Mangel eins"})
+    assert r.status_code == 201, r.get_json()
+    r = w.post(f"/api/material/artikel/{a['mangel_a']['id']}/mangel", headers=H, json={"beschreibung": "Platzhalter Mangel zwei"})
+    assert r.status_code == 201, r.get_json()
+    a["frei"] = neuer_artikel(w, ids["hms"], lager, serial_no="FREI-1")
+    bericht_pruefung(p1, a["frei"]["id"], "einsatzbereit")
+    bericht_sperren(p1, a["frei"]["id"], "rueckruf")
+    bericht_pruefung(p1, a["frei"]["id"], "einsatzbereit", art="ausserplanmaessig")
+    in_drei = (h.replace(day=1) + timedelta(days=95)).replace(day=1)            # der Monatserste in drei Monaten
+    sql_datei(tmp, "UPDATE mat_item SET next_due_on = ? WHERE id = ?", (in_drei.isoformat(), a["frei"]["id"]))
+    a["ug_a"] = neuer_artikel(w, ids["hms"], ug, serial_no="UG-1")
+    a["demo_a"] = neuer_artikel(w, demo_pid, lager, serial_no="DEMO-1")
+    assert starten(p1, a["demo_a"]["id"]).status_code == 201
+    # Lebensende am Monatsersten in zwei Monaten – immer nach heute und im Ausblick. Fest der 1.12. des laufenden Jahres
+    # (bis 02.12.2026) machte den Test ab dem 1. Dezember rot: Der Gurt galt dann schon als „Lebensdauer erreicht“.
+    lebensende = (h.replace(day=1) + timedelta(days=62)).replace(day=1)
+    a["gurt_a"] = neuer_artikel(w, ids["gurt"], lager, manufactured_on=f"{lebensende.year - 10}-{lebensende.month:02d}")
+    weg = neuer_artikel(w, ids["hms"], lager, serial_no="WEG-1")
+    assert w.delete(f"/api/material/artikel/{weg['id']}", headers=H).status_code == 200
+    r = adm.post(f"/api/material/produkte/{ids['hms']}/rueckrufe", json={"title": "Platzhalter Rückruf", "mail": False,
+                                                                          "url": "https://www.example.org/rueckruf"})
+    assert r.status_code == 201, r.get_json()
+    gfremd, _ = gliederung(adm, "OG Fremd", standard=False)
+    ext, ext_id = neues_konto(app, "extern@example.org", mat_pruefer=True, urkundennummer="EXT-4711")
+    k["extern"] = ext
+    freigeben(adm, gid, ext_id, "pruefen")
+    o = {"gid": gid, "system": system, "fz": fz, "fach": fach, "lager": lager, "ug": ug, "rid": rid, "pid_alt0": pid_alt0,
+         "pid_alt": pid_alt, "ber": ber, "pid_aus": pid_aus, "gfremd": gfremd, "ext": ext, "J": J, "in_drei": in_drei,
+         "demo_pid": demo_pid, "lebensende": lebensende}
+    return app, k, o, a
+
+
+def bericht_welt(tmp):
+    """bericht_aufbau(tmp), schnell kopiert (welt_kopie) – liefert (app, k, o, a)."""
+    return welt_kopie(bericht_aufbau, tmp)
+
+
+def start_daten(c):
+    """GET /api/material/start (200) als JSON – die Übersicht. (Bis Dezember 2026 test_material_uebersicht_aus._start.)"""
+    r = c.get(f"{API}/start")
+    assert r.status_code == 200, r.get_json()
+    return r.json
+
+
+def uebersicht_schalten(c, fid, wert):
+    """Den Schalter „Nicht in „Fälligkeiten je Ordner“ zeigen“ (overview_off) eines Ordners setzen – liefert die Antwort.
+    (Bis Dezember 2026 test_material_uebersicht_aus._aus.)"""
+    return c.put(f"{API}/ordner/{fid}", json={"overview_off": wert})
+
+
+def ordner_journal(app, fid):
+    """Die Änderungen eines Ordners im Journal als [(vorher, nachher)]. (Bis Dezember 2026
+    test_material_uebersicht_aus._journal.)"""
+    import json
+    return [(json.loads(z["before_json"] or "null"), json.loads(z["after_json"] or "null"))
+            for z in zeilen(app, "SELECT * FROM mat_audit WHERE entity = 'folder' AND entity_id = ? AND action = 'geaendert' "
+                                 "ORDER BY id", (fid,))]

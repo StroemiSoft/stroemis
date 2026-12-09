@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_material import (H, _heute, abschluss, anmelden, freigeben, gliederung, katalog_grund,  # noqa: E402
                            neuer_artikel, neues_konto, pruef_formulare, starten, umgebung, unterschreiben,
                            zweiter_pruefer, mails_abfangen, mails_zurueck)
-from test_material_ueberblick import ordner_neu  # noqa: E402
+from mat_welt import ordner as ordner_neu  # noqa: E402
 
 RR = "/api/material/produkte/{}/rueckrufe"
 

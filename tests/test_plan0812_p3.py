@@ -26,7 +26,8 @@ sys.path.insert(0, WURZEL)
 sys.path.insert(0, os.path.join(WURZEL, "tests"))
 
 from test_material import _heute, gliederung, katalog_grund, neuer_artikel, umgebung  # noqa: E402
-from test_material_ueberblick import ordner_neu, sperren, zustand  # noqa: E402
+from mat_welt import ordner as ordner_neu  # noqa: E402
+from mat_welt import sperren, zustand  # noqa: E402
 
 
 def lies(pfad):

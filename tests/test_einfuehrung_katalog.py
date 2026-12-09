@@ -211,7 +211,7 @@ def test_auswahl():
 
 def test_uebungsseite():
     from test_material import gliederung, neuer_artikel
-    from test_material_ueberblick import ordner_neu
+    from mat_welt import ordner as ordner_neu
     with tempfile.TemporaryDirectory() as tmp:
         app, k = umgebung(tmp)
         ids = katalog_platzhalter(app)

@@ -29,7 +29,7 @@ from test_material import (PDF, H, _heute, festschreiben, freigeben, gliederung,
                            katalog_grund, make_app, neuer_artikel, neues_konto, pruef_formulare, punkte_von,
                            starten, umgebung, unterschreiben, mails_abfangen, mails_zurueck)
 from mat_welt import sql, zeilen  # noqa: E402
-from test_material_ueberblick import ordner_neu  # noqa: E402
+from mat_welt import ordner as ordner_neu  # noqa: E402
 
 ZU = "/api/material/artikel/{}/zuordnung"
 SAMMEL = "/api/material/artikel/zuordnen"

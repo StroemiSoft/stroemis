@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_material_import import aufbau, csv_bytes, offene_zeilen, ok, uebernehmen  # noqa: E402
 from mat_welt import zeilen  # noqa: E402
-from test_material_ueberblick import ohne_post  # noqa: E402
+from mat_welt import ohne_post  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
