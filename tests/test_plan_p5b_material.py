@@ -107,7 +107,7 @@ def aufbauen(u):
     ids["artikel"] = u.sql("SELECT id FROM mat_item ORDER BY id LIMIT 1")[0]["id"]
     ids["formular"] = u.sql("SELECT id FROM mat_formular ORDER BY id LIMIT 1")[0]["id"]
     # „Gilt für“ mit Links: Standard für „Karabiner“, einem Produkt zugewiesen.
-    from test_material_formular_pool import zuweisen
+    from mat_welt import zuweisen
     r = zuweisen(u.adm, ids["formular"], kategorien=[ids["karabiner"]], produkte=[ids["HG-1"]])
     assert r.status_code == 200, r.get_json()
     # Eine offene Kontoanfrage (Name mit Zeichen, die escapt werden müssen) für die Leitstelle.

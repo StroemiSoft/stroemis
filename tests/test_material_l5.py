@@ -309,7 +309,7 @@ def test_geraete_nachbesserung_zwei():
     assert "#mat-inhalt .mat-runden li > a { display: inline-flex; align-items: center; min-height: 44px; }" in css
     assert "#mat-inhalt .mat-summe { display: inline-flex;" in css
     assert re.search(r":is\(#mat-inhalt, #dlg\) :is\(input:not\([^)]*\), select, textarea\) \{\s*min-height: 44px; \}", css)
-    # Formular-Editor: Griff und „⋯“ statt Pfeil- und Entfernen-Knöpfen (04.11.2026, test_material_formular_editor).
+    # Formular-Editor: Griff und „⋯“ statt Pfeil- und Entfernen-Knöpfen (04.11.2026, Ablauf in test_mat_formular_browser).
     assert ".mat-formtabelle .fp-griff { width: 44px; height: 44px; }" in css
     # V1: Nullen im Dokument hinten, kein CSS order mehr – seit Plan Phase 2, F5 eine Zeile hinter den Kacheln.
     assert not re.search(r"mat-kachel\.null \{[^}]*order:", css)

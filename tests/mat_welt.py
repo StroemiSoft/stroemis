@@ -293,6 +293,50 @@ def formular_neu(c, ziel, titel, punkte, aktivieren=True):
     return fid
 
 
+PUNKT_JA = [{"text": "Platzhalter Ja", "art": "yesno", "soll": "ja"}]
+
+
+def kategorie_neu(c, name, parent=None, **felder):
+    """Eine Kategorie (unter parent) über die Schnittstelle – liefert die Kennung. (Bis Dezember 2026 in
+    test_material_formular_pool.)"""
+    r = c.post(f"{API}/kategorien", json=dict({"name": name, "parent_id": parent}, **felder))
+    assert r.status_code == 201, r.get_json()
+    return r.json["kategorie"]["id"]
+
+
+def produkt_neu(c, kategorie, modell, nr, **felder):
+    """Ein Metallprodukt von „Testwerk“ mit zwölf Monaten Prüfintervall – liefert die Kennung. (Bis Dezember 2026 in
+    test_material_formular_pool.)"""
+    r = c.post(f"{API}/produkte", json=dict({"category_id": kategorie, "manufacturer": "Testwerk", "model": modell,
+                                             "article_no": nr, "material_kind": "metall_hardware",
+                                             "interval_months": 12}, **felder))
+    assert r.status_code == 201, r.get_json()
+    return r.json["produkt"]["id"]
+
+
+def pool_neu(c, kategorie, titel, punkte=PUNKT_JA, aktivieren=True, **d):
+    """Ein Formular im Pool der Kategorie (Schritt 38), auf Wunsch aktiviert, ohne Zuweisung – liefert (Formular,
+    Version). (Bis Dezember 2026 in test_material_formular_pool und test_material_untergruppen.)"""
+    r = c.post(f"{API}/formular-pool", json=dict({"kategorie_id": kategorie, "titel": titel, "punkte": punkte}, **d))
+    assert r.status_code == 201, r.get_json()
+    f = r.json["formular"]
+    if aktivieren:
+        assert c.post(f"{API}/formulare/{f['id']}/aktivieren", json={}).status_code == 200
+    return f["formular_id"], f["id"]
+
+
+def zuweisen(c, pf, kategorien=(), produkte=()):
+    """Die vollständige Zuweisung eines Formulars aus dem Pool (PUT …/zuweisung) – liefert die Antwort."""
+    return c.put(f"{API}/formular-pool/{pf}/zuweisung", json={"kategorien": list(kategorien), "produkte": list(produkte)})
+
+
+def geltend(c, pid):
+    """Das Formular, das für das Produkt gilt (produkt.formular), oder None."""
+    r = c.get(f"{API}/produkte/{pid}")
+    assert r.status_code == 200, r.get_json()
+    return r.json["produkt"]["formular"]
+
+
 def pruef_formulare(kp, ids):
     """Aktive Formulare: Standard für Gurte, dem Gurt Alpha zugewiesen (geht dem Standard vor), Standard für
     Karabiner. Inhalte erfunden, nur für den Test."""

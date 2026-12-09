@@ -5,11 +5,9 @@ python tests/test_material_bestandteile.py  oder  pytest tests/test_material_bes
     Text, seit Schritt 26 in dessen Fassung) und der Seriennummern der Bestandteile.
   - Katalog: Produkt mit Liste anlegen (in einem Zug, atomar), ersetzen und leeren, Fehler je Position, Journal,
     Variante, Löschen, Rechte.
-  - Prüfung: Zeilen „… vorhanden“ in Einzelprüfung und Durchgang, „fehlt“ ist ein Mangel (Foto und Bemerkung), offener
-    Entwurf behält seine Zeilen, Berichtigung kopiert, Protokoll-PDF.
-  - Seriennummern der Bestandteile: beim Anlegen und bis zur ersten Prüfung direkt, danach in der Prüfung (alt → neu im
-    Protokoll) oder per Änderungsantrag; Suche; Meine PSA; Lebenslauf; Liste ändern behält Nummern unveränderter
-    Positionen.
+  - Seriennummern der Bestandteile: Kennung und Bezeichnung.
+Die Prüfung (Zeilen „… vorhanden“, Berichtigung mit dem wirksamen Wert, „n. z.“ und Wettlauf mit einem Antrag) steht
+seit dem 09.12.2026 in tests/test_mat_formular.py.
   - Katalogdatei: Format-Beispiel, Bericht „bestandteillisten“, zweiter Lauf, Fehler, Export → Import, Vorlage.
 Die Seriennummern der Bestandteile (direkt, Trigger, Steuerzeichen) stehen seit dem 09.12.2026 in
 tests/test_mat_bestand.py (Plan „Tests nach Funktion“). Alle Namen, Nummern und Listen hier sind Platzhalter."""
@@ -21,9 +19,9 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from test_material import (H, abschluss, festschreiben, gliederung, jpeg, katalog_grund, make_app,  # noqa: E402
-                           neuer_artikel, pruef_formulare, starten, umgebung)
-from test_material_antrag import ablehnen, beantragen, bestaetigen, journal, post  # noqa: E402
+from test_material import (H, festschreiben, gliederung, katalog_grund, make_app, pruef_formulare,  # noqa: E402
+                           starten, umgebung)
+from test_material_antrag import ablehnen, beantragen, bestaetigen, post  # noqa: E402
 from test_material_set_rueckbau import _importieren, _schema, roh  # noqa: E402
 from test_material_trennung import bis_schritt, endversion, zeilen  # noqa: E402
 
@@ -229,59 +227,6 @@ def test_katalog_liste():
 
 # --- Prüfung ------------------------------------------------------------------------------------------------------------
 
-def test_pruefung_zeilen():
-    """Je Position eine Ja/Nein-Zeile „… vorhanden“ hinter den Formularpunkten, „(2×)“ bei mehr als einem Stück;
-    „nein“ ist ein Mangel mit Foto und Bemerkung (F1 a – „einsatzbereit“ bleibt wählbar); eine Liste,
-    die sich während des Entwurfs ändert, ändert ihn nicht; Durchgang ebenso; Berichtigung kopiert; Protokoll-PDF."""
-    with tempfile.TemporaryDirectory() as tmp:
-        t = aufbau(tmp)
-        art = neuer_artikel(t.w, t.pid, t.lager, serial_no="BT-P-1")
-        pr = pruefung_von(t.p, art["id"])
-        texte = [(x["gruppe"], x["text"], x["bestandteil"]) for x in pr["punkte"]]
-        assert texte[-2:] == [("Bestandteile", "Platzhalter Bestandteil A (2×) vorhanden", True),
-                              ("Bestandteile", "Platzhalter Tasche vorhanden", True)], texte
-        assert not any(b for _, _, b in texte[:-2])
-        a = zeile(pr, "Platzhalter Bestandteil A (2×) vorhanden")
-        assert (a["art"], a["soll"], a["wert"], a["befund"], a["pflicht"], "kritisch" in a) == \
-            ("yesno", "ja", "ja", "ok", True, False)
-        assert [n["stueck"] for n in a["nummern"]] == [1, 2]
-        # Liste ändern: der offene Entwurf behält seine Zeilen.
-        ok(t.mv.put(f"/api/material/produkte/{t.pid}/bestandteile", json={"bestandteile": LISTE + [{"bezeichnung": "Neu"}]}))
-        assert len(pruefung_von(t.p, art["id"])["punkte"]) == len(pr["punkte"])
-        url = f"/api/material/pruefungen/{pr['id']}/punkte/{a['id']}"
-        assert ok(t.p.put(url, json={"wert": "nein"}))["punkt"]["befund"] == "mangel"
-        r = abschluss(t.p, pr["id"], ergebnis="einsatzbereit")
-        assert r.status_code == 400 and "Foto" in r.json["error"], r.get_json()
-        ok(t.p.post(f"{url}/foto", headers=H, data={"file": (jpeg(), "a.jpg")}, content_type="multipart/form-data"))
-        r = abschluss(t.p, pr["id"], ergebnis="einsatzbereit")
-        assert r.status_code == 400 and "Bemerkung" in r.json["error"], r.get_json()
-        ok(t.p.put(url, json={"notiz": "Platzhalter: ein Stück fehlt"}))
-        ok(festschreiben(t.p, pr["id"], ergebnis="einsatzbereit"))
-        # Protokoll-PDF: Gruppe „Bestandteile“ mit der Zeile.
-        from test_material import pdf_seiten
-        x = zeilen(t.app, "SELECT pdf_path FROM mat_inspection WHERE id = ?", (pr["id"],))[0]
-        text = " ".join(" ".join(pdf_seiten(os.path.join(tmp, x["pdf_path"]))).split())
-        assert "Bestandteile" in text and "Platzhalter Bestandteil A (2×) vorhanden" in text, text[-800:]
-        # Die nächste Prüfung hat die neue Liste.
-        pr2 = pruefung_von(t.p, art["id"])
-        assert [x["text"] for x in pr2["punkte"] if x["bestandteil"]][-1] == "Neu vorhanden"
-        ok(t.p.delete(f"/api/material/pruefungen/{pr2['id']}", headers=H))
-        # Berichtigung kopiert die Zeilen samt Position.
-        b = ok(t.p.post(f"/api/material/pruefungen/{pr['id']}/berichtigen", json={"grund": "Platzhalter"}), 201)
-        bp = ok(t.p.get(f"/api/material/pruefungen/{b['pruefung']['id']}"))["pruefung"]
-        assert [x["text"] for x in bp["punkte"] if x["bestandteil"]] == [x["text"] for x in pr["punkte"] if x["bestandteil"]]
-        # Durchgang: dieselben Zeilen.
-        art2 = neuer_artikel(t.w, t.pid, t.lager, serial_no="BT-P-2")
-        d = ok(t.w.post("/api/material/durchgaenge", json={"folder_id": t.lager, "titel": "Platzhalter-Durchgang"}), 201)
-        pr3 = ok(starten(t.p, art2["id"], durchgang_id=d["durchgang"]["id"]), 201)["pruefung"]
-        assert [x["text"] for x in pr3["punkte"] if x["bestandteil"]] == \
-            ["Platzhalter Bestandteil A (2×) vorhanden", "Platzhalter Tasche vorhanden", "Neu vorhanden"]
-        # Ein Artikel ohne Liste hat keine solche Zeile.
-        hms = neuer_artikel(t.w, t.ids["hms"], t.lager, serial_no="BT-P-3")
-        assert not any(x["bestandteil"] for x in pruefung_von(t.p, hms["id"])["punkte"])
-    print("Prüfzeilen bestanden.")
-
-
 # --- Katalogdatei ----------------------------------------------------------------------------------------------------------
 
 def _datei(produkte):
@@ -431,128 +376,6 @@ def test_kennung_und_bezeichnung():
     print("Kennung und Bezeichnung bestanden.")
 
 
-def test_berichtigung_wirksamer_wert():
-    """B2 (Prüfung Ablauf) und S3 (Prüfung Sicherheit): Die Berichtigung vergleicht mit dem wirksamen Wert – setzt sie
-    die Nummer des Originals zurück, geht das in den Artikel; hat ein Antrag sie nach dem Original geändert, nennt das
-    Protokoll der Berichtigung diesen Stand als „alt“. Ein Stück, das sie nicht anfasst, bleibt wie im Original."""
-    with tempfile.TemporaryDirectory() as tmp, post():
-        t = aufbau(tmp)
-        app = t.app
-
-        def original(sn, vorher, eingetragen):
-            a = ok(t.w.post("/api/material/artikel", json={"product_id": t.pid, "folder_id": t.lager, "serial_no": sn,
-                                                            "bestandteil_nummern": nummern(t, A1="A1-FEST", T=vorher)}),
-                   201)["artikel"]
-            pr = pruefung_von(t.p, a["id"])
-            ok(_setzen(t, pr, TASCHE, [eingetragen]))
-            ok(festschreiben(t.p, pr["id"], ergebnis="einsatzbereit"))
-            return a, pr
-
-        def berichtigen(pr, eingabe=None, a_eingabe=None):
-            b = ok(t.p.post(f"/api/material/pruefungen/{pr['id']}/berichtigen", json={"grund": "Platzhalter"}),
-                   201)["pruefung"]
-            if eingabe is not None:
-                ok(_setzen(t, b, TASCHE, [eingabe]))
-            if a_eingabe is not None:
-                ok(_setzen(t, b, "Platzhalter Bestandteil A (2×) vorhanden", a_eingabe))
-            return b
-
-        # Ablauf S1: Original ALT1 → NEU1, die Berichtigung trägt ALT1 ein (der Eintrag des Originals war falsch).
-        a, pr = original("BER-1", "ALT1", "NEU1")
-        b = berichtigen(pr, "ALT1")
-        assert [n["artikel"] for n in zeile(ok(t.p.get(f"/api/material/pruefungen/{b['id']}"))["pruefung"],
-                                            TASCHE)["nummern"]] == ["NEU1"]
-        ok(festschreiben(t.p, b["id"], ergebnis="einsatzbereit"))
-        assert _art_nummern(t, a["id"])[1] == ["ALT1"]
-        assert [(n["alt"], n["neu"]) for n in _serien_von(t, b["id"], TASCHE)] == [("NEU1", "ALT1")]
-        assert journal(app, a["id"], "bestandteil_nummern")[-1]["nachher"]["pruefung"] == b["id"]
-        # Sicherheit probe10: Original A-T → P1, Antrag P1 → AN; Berichtigung D-NEU bzw. A-T.
-        for sn, eingabe in (("BER-2", "D-NEU"), ("BER-3", "A-T")):
-            a, pr = original(sn, "A-T", "P1")
-            kid = ok(beantragen(t.w, a["id"], bestandteil_nummern=nummern(t, T="AN")), 201)["antrag"]["id"]
-            ok(bestaetigen(t.w, kid))
-            b = berichtigen(pr, eingabe)
-            ok(festschreiben(t.p, b["id"], ergebnis="einsatzbereit"))
-            assert _art_nummern(t, a["id"])[1] == [eingabe], sn
-            assert [(n["alt"], n["neu"]) for n in _serien_von(t, b["id"], TASCHE)] == [("AN", eingabe)], sn
-        # Unverändert gelassen (auch mitgeschickt): wie im Original, der Artikel behält den Stand nach dem Antrag.
-        a, pr = original("BER-4", "A-T", "P1")
-        kid = ok(beantragen(t.w, a["id"], bestandteil_nummern=nummern(t, T="AN")), 201)["antrag"]["id"]
-        ok(bestaetigen(t.w, kid))
-        b = berichtigen(pr, "P1", a_eingabe=["A1-FEST", ""])
-        ok(festschreiben(t.p, b["id"], ergebnis="einsatzbereit"))
-        assert _art_nummern(t, a["id"]) == [["A1-FEST", ""], ["AN"]]
-        assert [(n["alt"], n["neu"]) for n in _serien_von(t, b["id"], TASCHE)] == [("A-T", "P1")]
-        # Tippt der Prüfer zurück auf den Wert des Originals, gilt wieder dessen Eintrag.
-        a, pr = original("BER-5", "A-T", "P1")
-        b = berichtigen(pr, "X-ZWISCHEN")
-        ok(_setzen(t, b, TASCHE, ["P1"]))
-        ok(festschreiben(t.p, b["id"], ergebnis="einsatzbereit"))
-        assert _art_nummern(t, a["id"])[1] == ["P1"]
-        assert [(n["alt"], n["neu"]) for n in _serien_von(t, b["id"], TASCHE)] == [("A-T", "P1")]
-    print("Berichtigung mit wirksamem Wert bestanden.")
-
-
-def test_nicht_uebernommen_und_wettlauf():
-    """B3 (Prüfung Ablauf): „n. z.“ mit eingetragener Nummer, gesunkene Anzahl und entfallene Position – das Protokoll
-    hält kein „alt → neu“ fest, das am Artikel nicht geschah. B4: Ein Antrag, der die Nummer nach dem Eintrag des
-    Prüfers ändert, wird nicht still überschrieben – 409 wie bei der Länge, danach gilt der Eintrag mit dem neuen „alt“."""
-    with tempfile.TemporaryDirectory() as tmp, post():
-        t = aufbau(tmp)
-        # (a) n. z.
-        a = ok(t.w.post("/api/material/artikel", json={"product_id": t.pid, "folder_id": t.lager, "serial_no": "NZ-1",
-                                                        "bestandteil_nummern": nummern(t, T="ALT2")}), 201)["artikel"]
-        pr = pruefung_von(t.p, a["id"])
-        ok(_setzen(t, pr, TASCHE, ["NEU2"]))
-        ok(t.p.put(f"/api/material/pruefungen/{pr['id']}/punkte/{zeile(pr, TASCHE)['id']}",
-                   json={"befund": "nicht_zutreffend"}))
-        ok(festschreiben(t.p, pr["id"], ergebnis="einsatzbereit"))
-        assert _art_nummern(t, a["id"])[1] == ["ALT2"]
-        assert [(n["alt"], n["neu"]) for n in _serien_von(t, pr["id"], TASCHE)] == [("ALT2", None)]
-        from test_material import pdf_seiten
-        x = zeilen(t.app, "SELECT pdf_path FROM mat_inspection WHERE id = ?", (pr["id"],))[0]
-        flach = " ".join(" ".join(pdf_seiten(os.path.join(tmp, x["pdf_path"]))).split()).replace("-", "")
-        assert "NEU2" not in flach, flach[-600:]
-        # (b) Anzahl sinkt und die Tasche fällt weg, während der Entwurf offen ist.
-        a = ok(t.w.post("/api/material/artikel", json={"product_id": t.pid, "folder_id": t.lager, "serial_no": "NZ-2"}),
-               201)["artikel"]
-        pr = pruefung_von(t.p, a["id"])
-        ok(_setzen(t, pr, "Platzhalter Bestandteil A (2×) vorhanden", ["N-A1", "N-A2"]))
-        ok(_setzen(t, pr, TASCHE, ["N-T"]))
-        ok(t.mv.put(f"/api/material/produkte/{t.pid}/bestandteile",
-                    json={"bestandteile": [{"bezeichnung": "Platzhalter Bestandteil A", "anzahl": 1}]}))
-        ok(festschreiben(t.p, pr["id"], ergebnis="einsatzbereit"))
-        assert _art_nummern(t, a["id"]) == [["N-A1"]]
-        assert [n["neu"] for n in _serien_von(t, pr["id"], "Platzhalter Bestandteil A (2×) vorhanden")] == ["N-A1", None]
-        assert [n["neu"] for n in _serien_von(t, pr["id"], TASCHE)] == [None]
-    with tempfile.TemporaryDirectory() as tmp, post():
-        t = aufbau(tmp)
-        # (c) Wettlauf R3: Eintrag PRUEFER, danach Antrag ALT → ANTRAG bestätigt.
-        a = ok(t.w.post("/api/material/artikel", json={"product_id": t.pid, "folder_id": t.lager, "serial_no": "WL-1",
-                                                        "bestandteil_nummern": nummern(t, T="ALT")}), 201)["artikel"]
-        ok(festschreiben(t.p, pruefung_von(t.p, a["id"])["id"], ergebnis="einsatzbereit"))
-        pr = pruefung_von(t.p, a["id"])
-        ok(_setzen(t, pr, TASCHE, ["PRUEFER"]))
-        kid = ok(beantragen(t.w, a["id"], bestandteil_nummern=nummern(t, T="ANTRAG")), 201)["antrag"]["id"]
-        ok(bestaetigen(t.w, kid))
-        r = festschreiben(t.p, pr["id"], ergebnis="einsatzbereit")
-        assert r.status_code == 409 and "während der Prüfung geändert" in r.json["error"] and \
-            "Platzhalter Tasche: jetzt ANTRAG" in r.json["error"], r.get_json()
-        assert _art_nummern(t, a["id"])[1] == ["ANTRAG"]
-        assert [(n["alt"], n["wert"]) for n in _serien_von(t, pr["id"], TASCHE)] == [("ANTRAG", "PRUEFER")]
-        ok(festschreiben(t.p, pr["id"], ergebnis="einsatzbereit"))
-        assert _art_nummern(t, a["id"])[1] == ["PRUEFER"]
-        assert [(n["alt"], n["neu"]) for n in _serien_von(t, pr["id"], TASCHE)] == [("ANTRAG", "PRUEFER")]
-        # Trägt der Prüfer erst nach dem Antrag ein (er sah den neuen Stand), kein Rückfragen.
-        pr = pruefung_von(t.p, a["id"])
-        kid = ok(beantragen(t.w, a["id"], bestandteil_nummern=nummern(t, T="ANTRAG-2")), 201)["antrag"]["id"]
-        ok(bestaetigen(t.w, kid))
-        ok(_setzen(t, pr, TASCHE, ["PRUEFER-2"]))
-        ok(festschreiben(t.p, pr["id"], ergebnis="einsatzbereit"))
-        assert [(n["alt"], n["neu"]) for n in _serien_von(t, pr["id"], TASCHE)] == [("ANTRAG-2", "PRUEFER-2")]
-    print("Nicht übernommen und Wettlauf bestanden.")
-
-
 def _js():
     return open(os.path.join(WURZEL, "app/material/static/material.js"), encoding="utf-8").read()
 
@@ -568,6 +391,9 @@ def test_oberflaeche_statisch():
         assert f'{aktion}: "{beschriftung.AKTION[aktion]}"' in js, aktion
     assert f'bestandteil_nummern: "{beschriftung.FELD["bestandteil_nummern"]}"' in js
     assert "Bestandteile bearbeiten" in js and "Seriennummern der Bestandteile" in js
+    # Die Positionen der Liste behalten Pfeile und ✕ (S.reihenfolgeKnoepfe) – der Prüfformular-Editor hat sie seit dem
+    # 04.11.2026 nicht mehr (aus test_material_formular_editor.py::test_statisch, Dezember 2026).
+    assert js.count("S.reihenfolgeKnoepfe(") == 1 and 'data-bt="hoch"' in js
     # Nachbesserung nach den Prüfungen (25.10.2026): Hinweis bei doppelter Nummer, Bemerkung mit Label vor dem Fieldset
     # der Nummern, Untermenü „Mehr“ auf der Produktseite, Kategorie über dem Hersteller.
     css = open(os.path.join(WURZEL, "app/material/static/material.css"), encoding="utf-8").read()

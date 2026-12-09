@@ -15981,3 +15981,36 @@ Editor und Pool folgen als Teil B). Kein Code der App geändert.
   (788 → 784) fehlen in der Auswahl nur Zeilen zu Durchgang und Ordner, die `test_mat_durchgang` bzw.
   `test_mat_bestand` schon abdecken (Berichtigung im offenen Durchgang, Einbeziehen, Löschen eines Durchgangs, Zielordner
   ohne Recht). Rechenzeit der beteiligten Dateien 230 s → 224 s (mit Abdeckung 506 s → 478 s).
+
+## Tests der Prüfung nach Funktion, Teil B – Prüfformulare (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion Prüfung, Teil B (Prüfformulare: Pool,
+Zuweisung, Versionen, Editor mit automatischem Speichern, Gruppen und Untergruppen, optionale Punkte, Prüfpunkt „Länge“
+und Bestandteile in der Prüfung). Kein Code der App geändert.
+
+- **`tests/test_mat_formular.py`** (neu, 22 Tests, Schnittstelle, Dienst und Datenbank über den Test-Client): Pool
+  (Auflösung und Zuweisen, Titel, Kopie und Vorlage, Verschieben, Löschen, Trigger, Rechte und Routen samt Reiter
+  „Prüfformulare“ in der gerenderten Seite, Zähler `katalog_stand`), das Formular in Prüfung und Protokoll, die
+  Journal-Regel des automatischen Speicherns, ohne „kritisch“, Untergruppen (Regel, Schnittstelle, Export/Import,
+  Prüfung und PDF), optionale Punkte und „n. z.“ (Bericht, CSV, PDF), Prüfpunkt „Länge“ mit den Nachbesserungen,
+  Bestandteile in der Prüfung, Migrationen 19 → 20, 37 → 38 (mit Abbruch, frisch) und 38 → 39. Die Herkunft steht als
+  Kommentar am Test.
+- **`tests/test_mat_formular_browser.py`** (neu, ein Server für alle Abläufe, dazu die Übung mit Untergruppen auf
+  eigenem Server): Editor bei 1280×900 Maus und 360×740 Touch (Gruppen ziehen mit Einfügemarke, Menü „⋯“, „In Gruppe
+  verschieben“, „optional“, Absätze, getippter Titel überlebt jedes Neuzeichnen, Nur-Lese-Ansicht, HTML bleibt Text),
+  automatisches Speichern (eine Anfrage zur Zeit, keepalive, Fehler am Feld, Verlassen der Seite, „Aktivieren“ wartet),
+  „Zuweisen“ ohne aktive Version, Untergruppen im Editor und in der Prüfung, „n. z.“ je Gruppe, Reiter „Prüfformulare“
+  von 1280 bis 344 px. Ersetzt die Quelltext-Vergleiche über `material.js`, `material.css`, `common.js` und
+  `pruefprotokoll.html` (Grundsatz 3 des Plans) durch Messungen und Abläufe.
+- **`tests/mat_welt.py`**: dazu `kategorie_neu`, `produkt_neu`, `pool_neu`, `zuweisen`, `geltend`;
+  `test_plan_p4_material` und `test_plan_p5b_material` holen sie von dort.
+- **Gelöscht:** `test_material_formular_pool.py`, `test_material_formular_editor.py`,
+  `test_material_formular_autosave.py`, `test_material_formular_titel.py`, `test_material_reiter_formulare.py`,
+  `test_material_untergruppen.py` und `test_material_gruppe_nz.py` ganz; `test_migration_20`, `test_pruefung_laenge`,
+  `test_nachbesserung_pruefung` (samt Helfern) aus `test_material_laenge`; `test_pruefung_zeilen`,
+  `test_berichtigung_wirksamer_wert`, `test_nicht_uebernommen_und_wettlauf` aus `test_material_bestandteile`;
+  `test_formular_editor` aus `test_material_ohne_kritisch`.
+- **Abdeckung:** `katalog.py` (1004), `pruefung.py` (758), `protokoll.py` (367), `models.py` (1534), `routes_katalog.py`
+  (43), `einfuehrung.py` (333), `journal.py` (130), `bericht.py` (316) vorher und nachher dieselben Zeilen, `routes.py`
+  620 → 624; in ganz `app/` keine Zeile weniger (14 854 → 14 877). Rechenzeit der beteiligten Dateien
+  470 s → 403 s (mit Abdeckung 653 s → 519 s).
