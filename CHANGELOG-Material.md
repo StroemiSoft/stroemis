@@ -16015,3 +16015,37 @@ und Bestandteile in der Prüfung). Kein Code der App geändert.
   (43), `einfuehrung.py` (333), `journal.py` (130), `bericht.py` (316) vorher und nachher dieselben Zeilen, `routes.py`
   620 → 624; in ganz `app/` keine Zeile weniger (14 854 → 14 877). Rechenzeit der beteiligten Dateien
   470 s → 403 s (mit Abdeckung 653 s → 519 s).
+
+## Tests der Freigaben nach Funktion, Teil A (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion Freigaben, Teil A (Modulstufe, Rollen,
+Freigaben je Ordner und je Person, Personensuche, Nutzerverwaltung; die Gliederungstrennung aus
+`test_material_trennung.py` folgt als Teil B). Kein Code der App geändert.
+
+- **`tests/test_mat_freigaben.py`** (neu, 39 Tests, Schnittstelle, Dienst und Datenbank über den Test-Client): Modulstufe
+  und Rollen (Migration Schritt 10 samt Produktionsstand, ohne Stufe wirkt nichts – jede Route, Mitglied und
+  Material-Verwaltung, Häkchen „Prüfer“, namenlose Konten, Meldungen und Mails, Vorgabe neuer Konten); Freigaben
+  erteilen, ändern, entziehen (Vorlagen in einer Transaktion, Grenzen, Übernahme-Schutz, Notiz, Listen und Verlängern,
+  dauerhaft prüfen, offene Entwürfe, Ordner löschen, ruhende Freigaben, Verwalter ohne Stufe); „Rechte ändern“ je Person
+  (alles oder nichts, Rechte, Entwürfe und Erinnerung) und die Rollen aus `freigaben.js` mit Node.js gegen die
+  Schnittstelle; Personensuche je Zweck, „Meine Freigaben“; Nutzerverwaltung (Abfragezahl, letzter Materialwart,
+  Verlauf des Kontos). Die Herkunft steht als Kommentar am Test.
+- **`tests/test_mat_bestand_browser.py`**: dazu Abschnitt 5 „Freigaben“ im vorhandenen Server (kein eigener – es fällt
+  keine alte Browserdatei weg, Entscheidung 3 des Plans): Reiter „Freigaben“ bei 1280×900 Maus (Rollenkarten mit „i“,
+  Gültigkeit „dauerhaft / bis“, „Einzeln“, Person suchen mit ausgegrauten Rollen und Satz, Fehler am Feld, Erteilen,
+  „… hat hier schon: … Rechte ändern“), „Rechte ändern“ je Person (vorgewählte Rolle, Speichern ohne Änderung ohne
+  Anfrage, Rückfrage und genau ein PUT, Ablehnung zum Ende am Datumsfeld, „Zurück“ schließt nur den Dialog, Entziehen in
+  der Zeile, eigene Zeile des einzigen Verwalters), ein befristeter Verwalter (nur „bis“, „Du verwaltest hier bis …“,
+  nicht änderbares Recht als Text), Maße bei 1280 und 360 Touch („bis“ und Feld beisammen, 44 px nur am Finger, Karten
+  am Telefon untereinander, Ordnerbild 96/64 px) und die Nutzerverwaltung der Leitstelle als Plattform-Verwaltung
+  (Marken, einziger Materialwart in Tabelle, Dialog, Deaktivieren und Löschen samt Fokus, Häkchen „Prüfer“ hebt auf
+  „Mitglied“, Verlauf lädt erst beim Aufklappen, Vorgabe „Konto anlegen“). Ersetzt 93 Quelltext-Vergleiche über
+  `freigaben.js`, `freigaben.css`, `material.js`, `material.css`, `admin.js` und `common.js` (Grundsatz 3 des Plans).
+- **Gelöscht:** `test_material_freigaben.py`, `test_material_rechte_dialog.py` und `test_material_stufen.py` ganz;
+  `test_rollen` aus `test_material`; `test_e3_verlauf_des_kontos` aus `test_material_feinschliff`. Verweise in
+  `test_material_zuordnung`, `test_material_trennung` und `test_material_aufraeumen` zeigen auf `test_mat_freigaben`.
+- **Abdeckung:** `services/freigaben.py` (573), `services/rechte.py` (431), `routes_freigaben.py` (70), `routes.py`
+  (771), `auth.py` (272), `models.py` (1435), `services/journal.py` (133), `services/meldung.py` (275),
+  `services/bestand.py` (819) vorher und nachher dieselben Zeilen, `api_admin.py` 235 → 236; in ganz `app/` keine Zeile
+  weniger (15 267 → 15 277). Rechenzeit der beteiligten Dateien 108 s → 119 s – die Abläufe im Browser kosten
+  rund 11 s mehr als die Quelltext-Vergleiche, die sie ersetzen (mit Abdeckung 232 s → 208 s, Wanduhr gleich).

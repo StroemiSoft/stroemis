@@ -17,16 +17,23 @@ test_mat_bestand.py.
      fremden Artikels, Übersicht eines Kontos ohne Freigabe (Entscheidungen vom 18.10.2026, Prüfung der Nachbesserung).
      Ersetzt die Quelltext-Vergleiche aus test_material_globalsuche (global.js, suche.js, material.js) und die Bildgrößen
      der Suche aus test_audit0712_rest; die Schnittstelle prüft test_mat_bestand.py (Abschnitt 9).
+  5. Freigaben (Funktion „freigaben“): Reiter „Freigaben“ in „Ordner bearbeiten“ – Rollenkarten, Gültigkeit, „Einzeln“,
+     Person suchen, Fehler am Feld, Erteilen; „Rechte ändern“ je Person mit Rückfrage und EINER Anfrage; ein befristeter
+     Verwalter; Maße (44 px nur am Finger, Ordnerbild 96/64 px) je Größe; dazu die Nutzerverwaltung der Leitstelle
+     (Material, einziger Materialwart, Häkchen „Prüfer“, Verlauf, Vorgabe neuer Konten). Ersetzt die Quelltext-Vergleiche
+     aus test_material_rechte_dialog, test_material_freigaben, test_material_stufen und test_material_feinschliff (E3);
+     die Schnittstelle prüft test_mat_freigaben.py.
 Alle Namen und Nummern sind Platzhalter."""
 import json
 import os
 import sys
 import time
+from datetime import timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from mat_welt import (API, H, formular_neu, freigeben, jpeg, katalog_grund, neuer_artikel, ordner,  # noqa: E402
+from mat_welt import (API, H, formular_neu, freigeben, heute, jpeg, katalog_grund, neuer_artikel, ordner,  # noqa: E402
                       pruefung_festschreiben, unterschrift_hinterlegen)
 
 GROESSEN = ((1280, 900, False), (360, 740, True))
@@ -493,6 +500,568 @@ def globalsuche(u, d, s):
     ohne_alte_worte(s)
 
 
+# --- 5. Freigaben und Rechte (Funktion „freigaben“) -------------------------------------------------------------------------
+# Hier statt in einer eigenen …_browser.py: Für die Freigaben fällt keine alte Browserdatei weg (Entscheidung 3 des Plans),
+# und der Reiter „Freigaben“ gehört zu „Ordner bearbeiten“ der Ordnerseite. Die Schnittstelle prüft test_mat_freigaben.py.
+# Ersetzt (Grundsatz 3) die Quelltext-Vergleiche aus test_material_rechte_dialog.py::test_oberflaeche_statisch
+# (freigaben.js/.css), test_material_freigaben.py::test_person_oberflaeche_statisch (freigaben.js, material.js/.css),
+# test_material_stufen.py::test_letzter_materialwart_oberflaeche, ::test_nutzerverwaltung_oberflaeche und
+# ::test_vorgabe_neue_konten (admin.js, common.js) sowie test_material_feinschliff.py::test_e3_verlauf_des_kontos (admin.js).
+
+PRUEFEN_FOLGT = "Prüfen gilt, solange das Grundrecht gilt."
+OHNE_QUALI = "Prüfen erst mit Häkchen durch die Verwaltung und Urkundennummer im Profil."
+ROLLEN_TITEL = [["fuehrungskraft", "Führungskraft"], ["materialwart", "Materialwart"],
+                ["materialwart_pruefer", "Materialwart und Prüfer"], ["pruefer", "Prüfer"], ["extern", "Externer Prüfer"],
+                ["einzeln", "Einzeln"]]
+
+
+def da(s, ausdruck, sek=10):
+    """Wie s.warte, aber als Wahrheitswert: Ein gefundenes Element käme als {} zurück (falsch in Python)."""
+    return s.warte(f"!!({ausdruck})", sek)
+
+
+def tippe(s, sel):
+    """Ein Klick bzw. Tipp, das Element vorher in die Mitte geholt – unten im Dialog „Ordner bearbeiten“ klebt die
+    Knopfzeile. Ohne die Pause von klick(): Das Ereignis ist verarbeitet, wenn der Treiber zurückkommt; worauf eine
+    Anfrage folgt, darauf wartet da()."""
+    s.js(f"(() => {{ const e = [...document.querySelectorAll({json.dumps(sel)})].find((x) => x.getClientRects().length); "
+         "if (e) e.scrollIntoView({ block: 'center' }); })()")
+    befund = s.klick(sel)
+    assert not befund, befund
+
+
+def alle_zu(s):
+    """Offene Dialoge schließen und warten, bis der Schritt zurück im Verlauf (Eintrag des Overlays) gelaufen ist – sonst
+    kann ein gleich danach geöffneter Dialog in diesen Schritt geraten (unter Last einmal rot, 09.12.2026)."""
+    s.js("document.querySelectorAll('dialog[open]').forEach((x) => x.close())")
+    assert da(s, "!document.querySelector('dialog[open]') && !(history.state && history.state.stroemisOverlay)", 5), \
+        s.js("JSON.stringify(history.state)")
+
+
+def tag(n):
+    return (heute() + timedelta(days=n)).isoformat()
+
+
+def fmt(iso):
+    j, m, t = iso.split("-")
+    return f"{t}.{m}.{j}"
+
+
+def sichtbar(s, sel):
+    return s.js(f"(() => {{ const e = document.querySelector({json.dumps(sel)}); return !!e && e.getClientRects().length > 0; }})()")
+
+
+def wert(s, sel, was="value"):
+    return s.js(f"(() => {{ const e = document.querySelector({json.dumps(sel)}); return e ? e[{json.dumps(was)}] : null; }})()")
+
+
+def stil(s, sel, *eigenschaften):
+    return s.js(f"""(() => {{ const e = document.querySelector({json.dumps(sel)}); if (!e) return null;
+      const c = getComputedStyle(e); return {json.dumps(list(eigenschaften))}.map((p) => c[p]); }})()""")
+
+
+def gewaehlt(s, name):
+    """Der Wert des gewählten Radioknopfs der Gruppe name (Rolle oder Gültigkeit) – None, wenn keiner."""
+    return s.js(f"(() => {{ const e = document.querySelector('input[name=\"{name}\"]:checked'); return e ? e.value : null; }})()")
+
+
+def rolle_waehlen(s, name, k):
+    tippe(s, f'.mf-vorlage:has(input[name="{name}"][value="{k}"])')
+    assert gewaehlt(s, name) == k, (name, k)
+
+
+def datum_tippen(s, sel, iso_oder_text):
+    s.js(f"(() => {{ const f = document.querySelector({json.dumps(sel)}); f.value = ''; }})()")
+    befund = s.tippen(sel, fmt(iso_oder_text) if "-" in iso_oder_text else iso_oder_text)
+    assert not befund, befund
+
+
+def anfragen(u, methode, teil, von=0):
+    return [p for m, p, _ in u.protokoll[von:] if m == methode and teil in p]
+
+
+def rechte_an(u, fid, uid):
+    return sorted((z["permission"], z["valid_until"]) for z in u.sql(
+        "SELECT permission, valid_until FROM mat_folder_grant WHERE folder_id = ? AND user_id = ?", (fid, uid)))
+
+
+def mf_oeffnen(s, fid):
+    """„Ordner bearbeiten“ im Reiter „Freigaben“ (?freigaben – wie „Dort öffnen“ aus der Leitstelle)."""
+    s.oeffnen(f"/materialablage/ordner/{fid}?freigaben", warten=0.3)
+    assert da(s, "document.querySelector('dialog[open] #od-reiter-freigaben[aria-selected=true]') "
+                   "&& document.querySelector('dialog[open] #mf-rollen .mf-vorlage input')", 20), \
+        ("Reiter „Freigaben“", s.fehler, s.js("(document.querySelector('#od-teil-freigaben') || document.body).innerText.slice(0, 300)"))
+
+
+def unter_offen(s):
+    return da(s, "document.querySelector('dialog.mf-unter[open] #mfp-rollen')", 10)
+
+
+def unter_zu(s):
+    tippe(s, "dialog.mf-unter[open] [data-close]")
+    assert da(s, "!document.querySelector('dialog.mf-unter') && history.state && history.state.stroemisOverlay === 1", 5), \
+        ("„Rechte ändern“ bleibt offen", s.js("JSON.stringify(history.state)"))
+
+
+def bestaetigen_dlg(s, enthaelt):
+    """Die Rückfrage (S.confirm) ist offen, nennt enthaelt und ist nicht „endgültig“: „Entziehen“ als roter Hauptknopf
+    ohne „danger“, „Abbrechen“ grau davor. Liefert ihren Text."""
+    assert da(s, "document.querySelector('dialog[open] #c-ok')", 10), "Rückfrage"
+    r = s.js("""(() => { const d = [...document.querySelectorAll('dialog[open]')].pop();
+      return { text: d.textContent.replace(/\\s+/g, ' ').trim(), ok: d.querySelector('#c-ok').className,
+               okText: d.querySelector('#c-ok').textContent, nein: d.querySelector('#c-no').className,
+               vorn: d.querySelector('#c-no').compareDocumentPosition(d.querySelector('#c-ok')) === 4 }; })()""")
+    assert enthaelt in r["text"] and r["ok"] == "btn" and r["nein"] == "btn secondary" and r["vorn"], r
+    return r
+
+
+def freigaben_aufbauen(u, d):
+    """F „Platzhalter Freigaben“ (mit Ordnerfoto): der Materialwart verwaltet dauerhaft, die Prüferin liest und prüft
+    dauerhaft (Rolle „Prüfer“, mit Notiz), „Platzhalter Leser“ liest. F2 „Platzhalter Befristet“: der Materialwart
+    verwaltet bis heute + 80 Tage; dort liest die Prüferin dauerhaft (weiter als er – für ihn nicht änderbar) und prüft
+    bis heute + 30, der Leser liest bis heute + 20. Dazu „Platzhalter Helferin“ (Mitglied ohne Qualifikation) und
+    „Platzhalter Ruhend“ (ohne Stufe, mit einer Lesefreigabe an F). Eigene Konten statt „Übungskonto mitglied“: Die
+    Suche außerhalb des Bereichs (globalsuche) prüft dessen Übersicht ohne Freigabe."""
+    from einfuehrung_browser import PASSWORT
+    ids = u.ids
+    for name, feld in (("F", "Platzhalter Freigaben"), ("F2", "Platzhalter Befristet")):
+        r = u.adm.post(f"{API}/ordner", json={"name": feld, "kind": "gliederung"})
+        assert r.status_code == 201, r.get_json()
+        d[name] = r.json["ordner"]["id"]
+    f, f2 = d["F"], d["F2"]
+    r = u.adm.post(f"{API}/ordner/{f}/foto", data={"file": (jpeg(), "ordner.jpg")}, headers=H,
+                   content_type="multipart/form-data")
+    assert r.status_code in (200, 201), r.get_json()
+    freigeben(u.adm, f, ids["materialwart"], "verwalten")
+    freigeben(u.adm, f, ids["pruefer"], "lesen")
+    freigeben(u.adm, f, ids["pruefer"], "pruefen", bis=None)
+    u.sql("UPDATE mat_folder_grant SET valid_until = NULL, note = 'Platzhalter Notiz' WHERE folder_id = ? AND user_id = ?",
+          (f, ids["pruefer"]))
+    for name, stufe in (("leser", 1), ("helferin", 1), ("ruhend", 0)):
+        r = u.adm.post("/api/admin/users", json={"email": f"platzhalter-{name}@example.org", "password": PASSWORT,
+                                                 "name": f"Platzhalter {name.capitalize()}", "rechte": {"material": stufe}})
+        assert r.status_code == 201, r.get_json()
+        d[name] = r.json["user"]["id"]
+    freigeben(u.adm, f, d["leser"], "lesen")
+    freigeben(u.adm, f2, ids["materialwart"], "verwalten", bis=tag(80))
+    freigeben(u.adm, f2, ids["pruefer"], "lesen")
+    freigeben(u.adm, f2, ids["pruefer"], "pruefen", bis=tag(30))
+    freigeben(u.adm, f2, d["leser"], "lesen", bis=tag(20))
+    freigeben(u.adm, f, d["ruhend"], "lesen")
+
+
+def freigaben_anlegen(u, d, s):
+    """„Freigabe anlegen“ an F (der Materialwart verwaltet dauerhaft): Rollenkarten, Gültigkeit, „Einzeln“, Notiz,
+    Person suchen, Fehler am Feld – und eine Freigabe über die Rolle „Führungskraft“."""
+    f = d["F"]
+    mf_oeffnen(s, f)
+    # Dieselben sechs Rollenkarten wie in „Rechte ändern“, Legende „Rolle“ mit „i“, die Gründe darunter verborgen.
+    karten = s.js("[...document.querySelectorAll('#mf-rollen .mf-vorlage')].map((k) => [k.querySelector('input').value, "
+                  "k.querySelector('strong').textContent])")
+    assert karten == ROLLEN_TITEL, karten
+    assert s.js("(() => { const l = document.querySelector('#mf-rollen > legend'); return l.textContent.trim().startsWith('Rolle') "
+                "&& !!l.querySelector('button'); })()"), "Legende „Rolle“ mit „i“"
+    # Im „i“ je Rolle der lange Text, am Ende der Link in die Strömipedia (wo die Person die Anleitung lesen darf).
+    info = s.js("""(() => { const i = document.querySelector('#mf-rollen > legend .info-text');
+      const mehr = window.MatAnleitung ? MatAnleitung.mehrDazu('freigaben') : '';
+      return [[...i.querySelectorAll('.info-absatz strong')].map((x) => x.textContent), !mehr || i.innerHTML.endsWith(mehr)]; })()""")
+    assert info == [[f"{t}:" for _, t in ROLLEN_TITEL], True], info
+    assert not sichtbar(s, "#mf-rollen-gruende")
+    # Gültigkeit als Radiogruppe „dauerhaft / bis [Datum]“ – das Datumsfeld immer sichtbar, „Gültig“ mit „i“.
+    g = s.js("""(() => { const g = document.getElementById('mf-gueltig');
+      return { rolle: g.getAttribute('role'), name: g.getAttribute('aria-label'),
+               knoepfe: [...g.querySelectorAll('label.inline')].map((l) => l.textContent.trim()),
+               info: !!g.querySelector('.mf-gueltig-titel button'), feld: g.querySelector('#mf-gueltig-bis').className }; })()""")
+    assert g == {"rolle": "radiogroup", "name": "Gültig", "knoepfe": ["dauerhaft", "bis"], "info": True,
+                 "feld": "mat-datum"}, g
+    # Keine Felder „Grundrecht bis“/„Prüfen bis“ mit Kästchen „dauerhaft“ mehr; „Grundrecht“ nur unter „Einzeln“.
+    dlg = s.js("document.querySelector('dialog[open]').textContent")
+    for alt in ("Grundrecht bis", "Prüfen bis", "Gilt, solange die Person hier lesen oder verwalten hat"):
+        assert alt not in dlg, alt
+    assert s.js("document.querySelectorAll('#mf-dauerhaft, #mf-pruefen-dauerhaft, #mf-enden').length") == 0
+    assert s.js("document.querySelector('label[for=mf-grund]').closest('#mf-einzeln') !== null "
+                "&& document.querySelector('label[for=mf-grund]').textContent === 'Grundrecht'")
+    assert not sichtbar(s, "#mf-einzeln")
+    # Notiz zugeklappt, mit dem Satz zum Datenschutz.
+    assert s.js("!document.querySelector('details.mf-notiz').open") and "sehen nur Verwalter dieses Ordners" in \
+        text(s, "details.mf-notiz")
+
+    # Rolle ohne Prüfen und mit: „dauerhaft“ vorgewählt, kein Datum, keine Hilfe; „Externer Prüfer“ nur „bis“ mit dem
+    # Vorschlag (31.12. des Folgejahres, gekappt) und „Spätestens …“.
+    rolle_waehlen(s, "mf-vorlage", "pruefer")
+    assert (gewaehlt(s, "mf-gueltig"), wert(s, "#mf-gueltig-bis"), sichtbar(s, "#mf-gueltig-hilfe")) == ("dauerhaft", "", False)
+    rolle_waehlen(s, "mf-vorlage", "extern")
+    assert s.js("document.getElementById('mf-gueltig').classList.contains('nur-bis')")
+    assert stil(s, "#mf-gueltig .mf-dauerhaft", "display") == ["none"]
+    assert stil(s, '#mf-gueltig .mf-bis input[type="radio"]', "display") == ["none"]
+    assert gewaehlt(s, "mf-gueltig") == "bis" and wert(s, "#mf-gueltig-bis"), wert(s, "#mf-gueltig-bis")
+    assert text(s, "#mf-gueltig-hilfe").startswith("Spätestens ") and "höchstens 24 Monate." in text(s, "#mf-gueltig-hilfe")
+    # Zurück zu „Prüfer“: Was die Rolle vorgab, geht mit (wieder „dauerhaft“, Feld leer).
+    rolle_waehlen(s, "mf-vorlage", "pruefer")
+    assert (gewaehlt(s, "mf-gueltig"), wert(s, "#mf-gueltig-bis")) == ("dauerhaft", "")
+    # Der Fokus allein (Tab) wählt nichts; Tippen ins Feld wählt „bis“ – und das Prüfen folgt dem Grundrecht.
+    s.js("document.getElementById('mf-gueltig-bis').focus()")
+    assert gewaehlt(s, "mf-gueltig") == "dauerhaft"
+    datum_tippen(s, "#mf-gueltig-bis", tag(100))
+    assert gewaehlt(s, "mf-gueltig") == "bis" and text(s, "#mf-gueltig-hilfe") == PRUEFEN_FOLGT
+    # Was man selbst gesetzt hat, bleibt beim Rollenwechsel.
+    rolle_waehlen(s, "mf-vorlage", "fuehrungskraft")
+    assert (gewaehlt(s, "mf-gueltig"), wert(s, "#mf-gueltig-bis")) == ("bis", fmt(tag(100)))
+    assert not sichtbar(s, "#mf-gueltig-hilfe")
+
+    # „Einzeln“: Grundrecht und Prüffreigabe je mit eigener Zeile; die Zeile der Rolle samt Hilfe verborgen.
+    rolle_waehlen(s, "mf-vorlage", "einzeln")
+    assert sichtbar(s, "#mf-einzeln") and not sichtbar(s, "#mf-gueltig") and not sichtbar(s, "#mf-gueltig-hilfe")
+    assert stil(s, "#mf-gueltig", "display") == ["none"]
+    assert not sichtbar(s, "#mf-grund-g") and not sichtbar(s, "#mf-pruefen-g")
+    assert not s.waehlen("#mf-grund", "lesen")
+    assert sichtbar(s, "#mf-grund-g") and gewaehlt(s, "mf-grund-g") == "dauerhaft"
+    tippe(s, 'label:has(> #mf-pruefen)')
+    assert sichtbar(s, "#mf-pruefen-g") and gewaehlt(s, "mf-pruefen-g") == "dauerhaft"
+    assert not s.js("document.getElementById('mf-pruefen-g').classList.contains('nur-bis')")
+    # Ohne Grundrecht (hier oder darüber) prüft niemand dauerhaft: nur „bis“, ohne Datum, mit „Spätestens …“.
+    assert not s.waehlen("#mf-grund", "")
+    assert not sichtbar(s, "#mf-grund-g") and not sichtbar(s, "#mf-grund-g-hilfe")
+    assert s.js("document.getElementById('mf-pruefen-g').classList.contains('nur-bis')")
+    assert (gewaehlt(s, "mf-pruefen-g"), wert(s, "#mf-pruefen-g-bis")) == ("bis", "")
+    assert text(s, "#mf-pruefen-g-hilfe").startswith("Spätestens ")
+
+    # Person suchen: nur mit Zugang; ohne Qualifikation sind die Rollen mit Prüfen ausgegraut – mit einem Satz darunter.
+    befund = s.tippen("#mf-person", "Platzhalter Hel")
+    assert not befund, befund
+    assert da(s, "document.querySelector('#mf-treffer:not([hidden]) button.mf-person')", 10), "Treffer"
+    tippe(s, "#mf-treffer button.mf-person")
+    assert da(s, "!document.getElementById('mf-gewaehlt').hidden", 5)
+    assert "Platzhalter Helferin" in text(s, "#mf-gewaehlt")
+    aus = s.js("[...document.querySelectorAll('#mf-rollen input')].filter((e) => e.disabled).map((e) => e.value)")
+    assert aus == ["materialwart_pruefer", "pruefer", "extern"], aus
+    assert text(s, "#mf-rollen-gruende") == f"„Materialwart und Prüfer“, „Prüfer“, „Externer Prüfer“: {OHNE_QUALI}"
+    assert s.js("document.querySelector('#mf-rollen input[value=pruefer]').getAttribute('aria-describedby')") == "mf-rollen-gruende"
+    assert s.js("document.getElementById('mf-pruefen').disabled")
+    # „bis“ ohne Datum: Fehler am Feld, nichts geschickt.
+    rolle_waehlen(s, "mf-vorlage", "fuehrungskraft")
+    s.js("document.getElementById('mf-gueltig-bis').value = ''")
+    tippe(s, '#mf-gueltig label:has(input[value="bis"])')
+    vorher = len(u.protokoll)
+    tippe(s, "#mf-erteilen")
+    assert da(s, "document.getElementById('mf-gueltig-bis').getAttribute('aria-invalid') === 'true'", 5), "Fehler am Feld"
+    assert text(s, "#mf-gueltig-bis-fehler") == "Bitte ein Datum angeben – oder „dauerhaft“."
+    assert not anfragen(u, "POST", "/freigaben", vorher)
+    # „dauerhaft“ als Führungskraft: die Rolle geht als lesen dauerhaft an die Schnittstelle.
+    tippe(s, '#mf-gueltig label:has(input[value="dauerhaft"])')
+    tippe(s, "#mf-erteilen")
+    zeile = f'tr[data-person="{f}:{d["helferin"]}"]'
+    assert da(s, f"document.querySelector('dialog[open] {zeile}')", 10), "neue Zeile"
+    assert anfragen(u, "POST", f"/api/material/ordner/{f}/freigaben", vorher) == [f"/api/material/ordner/{f}/freigaben"]
+    assert rechte_an(u, f, d["helferin"]) == [("lesen", None)]
+
+    # Wer hier schon Rechte hat, steht beim Wählen mit „Rechte ändern“ als Textknopf da – der öffnet den Dialog.
+    befund = s.tippen("#mf-person", "Platzhalter Les")
+    assert not befund, befund
+    assert da(s, "document.querySelector('#mf-treffer:not([hidden]) button.mf-person')", 10), "Treffer"
+    tippe(s, "#mf-treffer button.mf-person")
+    assert da(s, "!document.getElementById('mf-schon').hidden", 5)
+    assert text(s, "#mf-schon") == "Platzhalter Leser hat hier schon: lesen (dauerhaft). Rechte ändern"
+    assert s.js("document.querySelector('#mf-schon button').className") == "lnk"
+    tippe(s, "#mf-schon button")
+    assert unter_offen(s)
+    assert gewaehlt(s, "mfp-rolle") == "fuehrungskraft"
+    unter_zu(s)
+    tippe(s, '#mf-gewaehlt [data-act="person-weg"]')
+
+
+def freigaben_person(u, d, s):
+    """Die Listen (eine Zeile je Person) und „Rechte ändern“ an F – Speichern ohne Änderung, Rollenwechsel mit
+    Rückfrage, Ablehnung des Servers am Feld, Entziehen in der Zeile, die eigene Zeile."""
+    f, pid, mid, wid = d["F"], u.ids["pruefer"], d["leser"], u.ids["materialwart"]
+    start = len(u.protokoll)
+    mf_oeffnen(s, f)
+    from einfuehrung_browser import PASSWORT, mail
+    w = u._anmelden(mail("materialwart"), PASSWORT)
+    api = w.get(f"{API}/ordner/{f}/freigaben").json
+    # Zähler zählen Personen (die Prüferin hat zwei Rechte, eine Zeile); geändert und entzogen wird je Person.
+    zahl = s.js("+document.querySelector('dialog[open] details.mf-teil:not(.mf-neu) .mf-zahl').textContent")
+    zeilen_ = s.js("[...document.querySelector('dialog[open] details.mf-teil:not(.mf-neu) table').querySelectorAll('tbody tr')]"
+                   ".map((t) => t.dataset.person)")
+    assert zahl == len(zeilen_) == len({x["konto"]["id"] for x in api["direkt"]}) < len(api["direkt"]), (zahl, zeilen_)
+    assert f"{f}:{pid}" in zeilen_ and s.js("document.querySelectorAll('dialog[open] [data-zeile], .mf-tabelle [data-id]').length") == 0
+    assert s.js(f"!!document.querySelector('[data-act=aendern][data-person=\"{f}:{pid}\"]') "
+                f"&& !!document.querySelector('[data-act=entziehen][data-person=\"{f}:{pid}\"]')")
+    # Die eigene Zeile des einzigen Verwalters: kein „Entziehen“, statt dessen wer helfen kann.
+    eigen = f'tr[data-person="{f}:{wid}"]'
+    assert s.js(f"!document.querySelector('{eigen} [data-act=entziehen]')")
+    assert "Entziehen nur über die Material-Verwaltung" in text(s, f"{eigen} .mf-nur-pv")
+    tippe(s, f'{eigen} [data-act="aendern"]')
+    assert unter_offen(s)
+    gr = text(s, "#mfp-rollen-gruende")
+    assert "Herabsetzen und entziehen nur über die Material-Verwaltung" in gr and "Dir selbst vergibst du keine Prüffreigabe" in gr, gr
+    assert gewaehlt(s, "mfp-rolle") == "materialwart"
+    unter_zu(s)
+
+    # „Rechte ändern“ der Prüferin: dieselben Karten, die Rolle zu den heutigen Rechten, Notiz offen (es gibt eine).
+    knopf = f'[data-act="aendern"][data-person="{f}:{pid}"]'
+    tippe(s, knopf)
+    assert unter_offen(s)
+    karten = s.js("[...document.querySelectorAll('#mfp-rollen .mf-vorlage')].map((k) => [k.querySelector('input').value, "
+                  "k.querySelector('strong').textContent])")
+    assert karten == ROLLEN_TITEL and text(s, "dialog.mf-unter h2") == "Rechte ändern", karten
+    assert gewaehlt(s, "mfp-rolle") == "pruefer" and gewaehlt(s, "mfp-gueltig") == "dauerhaft"
+    assert not sichtbar(s, "#mfp-einzeln") and not sichtbar(s, "#mfp-traegt")
+    assert s.js("document.querySelector('dialog.mf-unter details.mf-notiz').open") and wert(s, "#mfp-notiz") == "Platzhalter Notiz"
+    assert "Sehen nur Verwalter dieses Ordners und die Material-Verwaltung" in text(s, "dialog.mf-unter details.mf-notiz")
+    # Ein Eintrag im Verlauf des Browsers: „Zurück“ schließt nur „Rechte ändern“.
+    s.js("history.back()")
+    assert da(s, "!document.querySelector('dialog.mf-unter')", 5) and s.js("!!document.querySelector('dialog[open] #mf-rollen')")
+    # Speichern ohne Änderung schließt ohne Anfrage.
+    tippe(s, knopf)
+    assert unter_offen(s)
+    vorher = len(u.protokoll)
+    tippe(s, "#mfp-ok")
+    assert da(s, "!document.querySelector('dialog.mf-unter')", 5) and not anfragen(u, "PUT", "/freigaben", vorher)
+    # „Prüfer“ mit eigenem Ende: das Prüfen folgt dem Grundrecht (Hilfe), „Externer Prüfer“ bekommt den Vorschlag.
+    tippe(s, knopf)
+    assert unter_offen(s)
+    datum_tippen(s, "#mfp-gueltig-bis", tag(100))
+    assert gewaehlt(s, "mfp-gueltig") == "bis" and text(s, "#mfp-gueltig-hilfe") == PRUEFEN_FOLGT
+    unter_zu(s)
+    tippe(s, knopf)
+    assert unter_offen(s)
+    rolle_waehlen(s, "mfp-rolle", "extern")
+    assert s.js("document.getElementById('mfp-gueltig').classList.contains('nur-bis')") and wert(s, "#mfp-gueltig-bis")
+    assert text(s, "#mfp-gueltig-hilfe").startswith("Spätestens ")
+    rolle_waehlen(s, "mfp-rolle", "fuehrungskraft")
+    assert (gewaehlt(s, "mfp-gueltig"), wert(s, "#mfp-gueltig-bis")) == ("dauerhaft", "")
+    # Ablehnung des Servers zum Ende (über 24 Monate) steht am Datumsfeld; alles bleibt, wie es war.
+    rolle_waehlen(s, "mfp-rolle", "extern")
+    datum_tippen(s, "#mfp-gueltig-bis", tag(800))
+    vorher = len(u.protokoll)
+    tippe(s, "#mfp-ok")
+    bestaetigen_dlg(s, "„lesen“ von Übungskonto pruefer an Platzhalter Freigaben entziehen?")
+    tippe(s, "dialog[open] #c-ok")
+    assert da(s, "document.getElementById('mfp-gueltig-bis').getAttribute('aria-invalid') === 'true'", 10), "Fehler am Feld"
+    assert "24 Monate" in text(s, "#mfp-gueltig-bis-fehler")
+    # Die erwartete Ablehnung steht als 400 in der Konsole – nur sie wird aus den Fehlern genommen.
+    s.sammeln()
+    s.fehler[:] = [x for x in s.fehler if not ("400" in x and f"/freigaben/person/{pid}" in x)]
+    assert anfragen(u, "PUT", "/freigaben/person/", vorher) == [f"/api/material/ordner/{f}/freigaben/person/{pid}"]
+    assert rechte_an(u, f, pid) == [("lesen", None), ("pruefen", None)]
+    unter_zu(s)
+    # „Führungskraft“: Prüfen fällt weg – Rückfrage (nicht endgültig, ohne „Daran hängt …“ für die Prüffreigabe hier),
+    # dann EINE Anfrage über den Endpunkt je Person.
+    tippe(s, knopf)
+    assert unter_offen(s)
+    rolle_waehlen(s, "mfp-rolle", "fuehrungskraft")
+    assert not sichtbar(s, "#mfp-traegt")
+    vorher = len(u.protokoll)
+    tippe(s, "#mfp-ok")
+    r = bestaetigen_dlg(s, "„prüfen“ von Übungskonto pruefer an Platzhalter Freigaben entziehen?")
+    assert "Daran hängt" not in r["text"] and r["okText"] == "Entziehen", r
+    tippe(s, "dialog[open] #c-ok")
+    assert da(s, "!document.querySelector('dialog.mf-unter')", 10)
+    assert anfragen(u, "PUT", "/freigaben/", vorher) == [f"/api/material/ordner/{f}/freigaben/person/{pid}"]
+    assert rechte_an(u, f, pid) == [("lesen", None)]
+    # „Entziehen“ in der Zeile des Mitglieds: Rückfrage, dann alle Rechte der Person über denselben Endpunkt.
+    assert da(s, f"document.querySelector('[data-act=entziehen][data-person=\"{f}:{mid}\"]')", 10)
+    vorher = len(u.protokoll)
+    tippe(s, f'[data-act="entziehen"][data-person="{f}:{mid}"]')
+    bestaetigen_dlg(s, "„lesen“ von Platzhalter Leser an Platzhalter Freigaben entziehen?")
+    tippe(s, "dialog[open] #c-ok")
+    assert da(s, f"!document.querySelector('tr[data-person=\"{f}:{mid}\"]')", 10)
+    assert anfragen(u, "PUT", "/freigaben/", vorher) == [f"/api/material/ordner/{f}/freigaben/person/{mid}"]
+    assert rechte_an(u, f, mid) == []
+    # Je Freigabe ändert und entzieht der Reiter nichts mehr (nur je Person).
+    assert not [p for m, p, _ in u.protokoll[start:] if m in ("PUT", "DELETE") and p.startswith("/api/material/freigaben/")]
+
+
+def freigaben_befristet(u, d, s):
+    """F2: Der Materialwart verwaltet nur bis heute + 80 – „dauerhaft“ gibt es fürs Grundrecht nicht, ein Datum steht nur
+    beim externen Prüfer; was weiter reicht als er, steht fest („Einzeln“, als Text); der Ablaufhinweis zählt Freigaben."""
+    f2, pid, mid = d["F2"], u.ids["pruefer"], d["leser"]
+    mf_oeffnen(s, f2)
+    from einfuehrung_browser import PASSWORT, mail
+    w = u._anmelden(mail("materialwart"), PASSWORT)
+    n = w.get(f"{API}/ordner/{f2}/freigaben").json["laeuft_ab"]
+    assert n >= 1 and text(s, "dialog[open] .mf-ablauf") == (
+        f"{n} Freigabe{' läuft' if n == 1 else 'n laufen'} in den nächsten 30 Tagen ab."), text(s, "dialog[open] .mf-ablauf")
+    eigen = f"Du verwaltest hier bis {fmt(tag(80))} – länger geht nicht."
+    rolle_waehlen(s, "mf-vorlage", "fuehrungskraft")
+    assert s.js("document.getElementById('mf-gueltig').classList.contains('nur-bis')")
+    assert (gewaehlt(s, "mf-gueltig"), wert(s, "#mf-gueltig-bis"), text(s, "#mf-gueltig-hilfe")) == ("bis", "", eigen)
+    rolle_waehlen(s, "mf-vorlage", "pruefer")
+    assert text(s, "#mf-gueltig-hilfe") == f"{eigen} {PRUEFEN_FOLGT}"
+    rolle_waehlen(s, "mf-vorlage", "extern")
+    assert wert(s, "#mf-gueltig-bis") == fmt(tag(80))
+    assert text(s, "#mf-gueltig-hilfe") == (f"Spätestens {fmt(tag(80))} – höchstens 24 Monate und nicht länger als deine "
+                                            "eigene Verwalterfreigabe.")
+    # Unter „Einzeln“ steht die Hilfe der Rollenzeile nicht da (die Zeile ist verborgen).
+    rolle_waehlen(s, "mf-vorlage", "einzeln")
+    assert not sichtbar(s, "#mf-gueltig-hilfe")
+    # Die Prüferin liest hier dauerhaft (weiter als er): kein „Entziehen“, der Dialog öffnet in „Einzeln“ mit dem Recht
+    # als Text, jede Rolle ausgegraut.
+    assert s.js(f"!document.querySelector('[data-act=entziehen][data-person=\"{f2}:{pid}\"]')")
+    tippe(s, f'[data-act="aendern"][data-person="{f2}:{pid}"]')
+    assert unter_offen(s)
+    assert gewaehlt(s, "mfp-rolle") == "einzeln" and sichtbar(s, "#mfp-einzeln")
+    assert s.js("[...document.querySelectorAll('#mfp-rollen input')].filter((e) => !e.disabled).map((e) => e.value)") == ["einzeln"]
+    assert "Ein Recht der Person reicht weiter als dein eigenes Verwalten" in text(s, "#mfp-rollen-gruende")
+    assert text(s, "#mfp-einzeln .mfp-fest").startswith("lesen (dauerhaft) – ändern kann es nur")
+    assert wert(s, "#mfp-pruefen-g-bis") == fmt(tag(30))
+    unter_zu(s)
+    # Der Leser liest bis heute + 20: „Führungskraft“, nur „bis“, das gespeicherte Ende im Feld.
+    tippe(s, f'[data-act="aendern"][data-person="{f2}:{mid}"]')
+    assert unter_offen(s)
+    assert gewaehlt(s, "mfp-rolle") == "fuehrungskraft"
+    assert s.js("document.getElementById('mfp-gueltig').classList.contains('nur-bis')")
+    assert (wert(s, "#mfp-gueltig-bis"), text(s, "#mfp-gueltig-hilfe")) == (fmt(tag(20)), eigen)
+    unter_zu(s)
+
+
+def freigaben_mass(u, d, s, breite, touch):
+    """Maße des Reiters: die Gültigkeit bricht um („bis“ und Feld zusammen), 44 px nur am Finger, die Karten am Telefon
+    untereinander; Tippen ins Datumsfeld wählt „bis“. Dazu das Ordnerbild im Seitenkopf (96 px, am Telefon 64 px)."""
+    f = d["F"]
+    # Ordnerbild: im Seitenkopf vor der Titelgruppe, nicht in der Überschrift, nicht im Kasten darunter.
+    s.oeffnen(f"/materialablage/ordner/{f}", warten=0.3)
+    assert da(s, "document.querySelector('.page-head .mat-ordnerfoto') && document.querySelector('.mat-ordnertitel h1')", 15), \
+        "Ordnerbild"
+    s.js("document.querySelectorAll('dialog[open]').forEach((x) => x.close())")
+    kopf = s.js("""(() => { const b = document.querySelector('.page-head .mat-ordnerfoto'), r = b.getBoundingClientRect();
+      return { w: Math.round(r.width), h: Math.round(r.height), inH1: !!b.closest('h1'),
+               vorn: !!(b.compareDocumentPosition(document.querySelector('.mat-ordnertitel')) & 4),
+               kasten: document.querySelectorAll('.mat-ordnerkopf img').length }; })()""")
+    soll = 64 if breite <= 600 else 96
+    assert kopf == {"w": soll, "h": soll, "inH1": False, "vorn": True, "kasten": 0}, kopf
+    mf_oeffnen(s, f)
+    rolle_waehlen(s, "mf-vorlage", "pruefer")
+    assert stil(s, "#mf-gueltig", "display", "flexWrap") == ["flex", "wrap"]
+    # „bis“ und das Datumsfeld bleiben in einer Zeile beisammen (auch am Telefon, wo die Gruppe umbricht).
+    bis = s.js("""(() => { const l = document.querySelector('#mf-gueltig .mf-bis label').getBoundingClientRect(),
+      f = document.getElementById('mf-gueltig-bis').getBoundingClientRect();
+      return [Math.abs((l.top + l.bottom) / 2 - (f.top + f.bottom) / 2) < 4, f.left >= l.right - 1]; })()""")
+    assert bis == [True, True], bis
+    links = s.js("[...new Set([...document.querySelectorAll('#mf-rollen .mf-vorlage')].map((k) => Math.round(k.getBoundingClientRect().left)))].length")
+    if touch:
+        for sel in ("#mf-rollen .mf-vorlage", "#mf-gueltig label.inline", "#mf-gueltig .mat-datum"):
+            hoehen = s.js(f"[...document.querySelectorAll({json.dumps(sel)})].filter((e) => e.getClientRects().length)"
+                          ".map((e) => Math.round(e.getBoundingClientRect().height))")
+            assert hoehen and min(hoehen) >= 44, (sel, hoehen)
+        if breite <= 600:
+            assert links == 1, links                            # untereinander, kein Halbspaltenraster
+        # Ein Tipp ins Datumsfeld wählt „bis“ (pointerdown), ohne Datum.
+        assert gewaehlt(s, "mf-gueltig") == "dauerhaft"
+        tippe(s, "#mf-gueltig-bis")
+        assert gewaehlt(s, "mf-gueltig") == "bis"
+    else:
+        assert stil(s, "#mf-rollen .mf-vorlage", "minHeight") != ["44px"]
+        assert stil(s, "#mf-gueltig label.inline", "minHeight") != ["44px"]
+        assert links > 1, links                                 # nebeneinander, so viele hineinpassen
+
+
+def freigaben_leitstelle(u, d, s):
+    """Nutzerverwaltung (Plattform-Verwaltung, 1280 × 900): Material als Stufe mit Marken, das Häkchen „Prüfer“ hebt
+    „kein Zugriff“ auf „Mitglied“, die Rückfrage beim einzigen Materialwart (Tabelle, Dialog, Deaktivieren, Löschen) mit
+    dem Fokus danach, der Verlauf des Kontos erst beim Aufklappen, die Vorgabe neuer Konten. In der Seite des
+    Materialwarts, angemeldet per Cookie als Plattform-Verwaltung (kein zweites Chromium); danach wieder als Materialwart."""
+    from einfuehrung_browser import PASSWORT, mail, treiber
+    wid, rid = u.ids["materialwart"], d["ruhend"]
+    try:
+        s.b.cookie("session", treiber().anmelden(u.basis, "admin@example.org", "geheim123"))
+        s.oeffnen("/leitstelle", warten=0.5)
+        assert da(s, f"document.querySelector('#users tr[data-id=\"{wid}\"] select[data-modul=material]')", 15), "Konten"
+        seite = s.js("document.body.textContent")
+        for alt in ("Produktkatalogpfleger", "Stufe aus Phase 1", "Spalte Material ist nur Anzeige"):
+            assert alt not in seite, alt
+        assert s.js("document.querySelectorAll('#u-mat-katalog, .u-mat-katalog').length") == 0
+        # Material ist eine gewöhnliche Auswahl (keine Stufe „alles“, keine Marke „Katalog“).
+        wahl = s.js(f"[...document.querySelector('#users tr[data-id=\"{wid}\"] select[data-modul=material]').options].map((o) => o.text)")
+        assert wahl and "alles" not in " ".join(wahl).lower(), wahl
+        assert "Katalog" not in s.js("[...document.querySelectorAll('#users td.recht[data-modul=material] .badge')].map((b) => b.textContent).join(' ')")
+        # Marken an Material: ohne Stufe „wirkt nicht – kein Zugang“, dazu „1 Freigabe“.
+        marken = text(s, f'#users tr[data-id="{rid}"] td.recht[data-modul=material] .recht-marken').replace("­", "")
+        assert marken == "wirkt nicht – kein Zugang 1 Freigabe", marken
+
+        # Tabelle: Material des einzigen Materialwarts auf „kein Zugriff“ – Rückfrage mit den Gliederungen, „Abbrechen“
+        # grau vorn mit dem Fokus, „Trotzdem speichern“ rot ohne „danger“; danach der Fokus auf der neuen Auswahl.
+        sel = f'#users tr[data-id="{wid}"] select[data-modul=material]'
+        vorher = len(u.protokoll)
+        assert not s.waehlen(sel, "0")
+        r = bestaetigen_dlg(s, "ist der einzige Materialwart der Gliederung")
+        assert "nur noch die Material-Verwaltung" in r["text"] and "Freigaben, Rolle „Materialwart“." in r["text"], r
+        assert "„Platzhalter Freigaben“" in r["text"] and r["okText"] == "Trotzdem speichern", r
+        assert s.js("document.activeElement.id") == "c-no"
+        tippe(s, "dialog[open] #c-no")
+        assert da(s, f"document.activeElement && document.activeElement.matches({json.dumps(sel)})", 5), \
+            s.js("document.activeElement.outerHTML.slice(0, 120)")
+        assert wert(s, sel) == "1" and not anfragen(u, "PUT", f"/api/admin/users/{wid}", vorher)
+        assert da(s, "!(history.state && history.state.stroemisOverlay)", 5), s.js("JSON.stringify(history.state)")
+        assert u.sql("SELECT recht_material FROM users WHERE id = ?", (wid,))[0]["recht_material"] == 1
+
+        # Dialog „Bearbeiten“: Material „kein Zugriff“ und Deaktivieren fragen ebenso; nach dem Abbrechen steht der Fokus
+        # auf „Speichern“. Der Verlauf lädt erst beim Aufklappen.
+        tippe(s, f'#users tr[data-id="{wid}"] [data-act="edit"]')
+        assert da(s, "document.querySelector('dialog[open] #u-save')", 10)
+        v = s.js("""(() => { const v = document.getElementById('u-verlauf'); const sum = v.querySelector('summary');
+          return { offen: v.open, titel: sum.firstChild.textContent.trim(), info: !!sum.querySelector('button') }; })()""")
+        assert v == {"offen": False, "titel": "Verlauf (Materialablage)", "info": True}, v
+        assert not anfragen(u, "GET", f"/api/admin/users/{wid}/journal")
+        s.js("document.querySelector('#u-verlauf summary').click()")
+        assert da(s, "document.querySelector('#u-verlauf-liste table, #u-verlauf-liste .leerzustand')", 10), "Verlauf"
+        assert anfragen(u, "GET", f"/api/admin/users/{wid}/journal") == [f"/api/admin/users/{wid}/journal"]
+        for aenderung in ("document.getElementById('u-r-material').value = '0'",
+                          "document.getElementById('u-active').checked = false"):
+            s.js("document.getElementById('u-r-material').value = '1'; document.getElementById('u-active').checked = true")
+            s.js(aenderung)
+            vorher = len(u.protokoll)
+            tippe(s, "dialog[open] #u-save")
+            bestaetigen_dlg(s, "ist der einzige Materialwart")
+            tippe(s, "dialog[open] #c-no")
+            assert da(s, "document.activeElement && document.activeElement.id === 'u-save'", 5), \
+                s.js("document.activeElement.outerHTML.slice(0, 120)")
+            assert s.js("!!document.querySelector('dialog[open] #u-save')")
+            assert not anfragen(u, "PUT", f"/api/admin/users/{wid}", vorher)
+        alle_zu(s)
+        # Löschen nennt dieselbe Folge (ohne zu löschen).
+        s.js(f"document.querySelector('#users tr[data-id=\"{wid}\"] [data-act=delete]').click()")
+        assert da(s, "document.querySelector('dialog[open] #u-folgen .notice')", 10), "Folgen"
+        folgen = text(s, "dialog[open] #u-folgen")
+        assert "ist der einzige Materialwart" in folgen and "nur noch die Material-Verwaltung" in folgen, folgen
+        tippe(s, "dialog[open] [data-close]")
+        alle_zu(s)
+
+        # Häkchen „Prüfer“ bei Material „kein Zugriff“: Material springt auf „Mitglied“, mit Hinweis; die Zeile zur
+        # Urkundennummer nennt nur den Zustand – „trägt der Prüfer selbst in seinem Profil ein“ steht einmal (im „i“).
+        tippe(s, f'#users tr[data-id="{rid}"] [data-act="edit"]')
+        assert da(s, "document.querySelector('dialog[open] #u-mat-pruefer')", 10)
+        assert wert(s, "#u-r-material") == "0" and not sichtbar(s, ".mat-stufe-auto")
+        tippe(s, 'dialog[open] label:has(> #u-mat-pruefer)')
+        assert wert(s, "#u-r-material") == "1" and sichtbar(s, ".mat-stufe-auto")
+        assert text(s, ".mat-stufe-auto").startswith("Materialablage steht jetzt auf „Mitglied“")
+        assert text(s, "dialog[open] .mat-urkunde") == "Urkundennummer: noch keine – solange darf er nicht prüfen."
+        assert s.js("document.querySelector('dialog[open]').innerHTML.split('trägt der Prüfer selbst in seinem Profil ein').length") == 2
+        # Hin und Her der Verwaltung: Material überdeckt – kein Hinweis; zurück – die Hebung bleibt bzw. kommt.
+        tippe(s, 'dialog[open] label:has(> #u-mat-pruefer)')
+        assert not s.waehlen("#u-r-material", "0")
+        assert not s.waehlen("#u-r-verwaltung", "3")
+        tippe(s, 'dialog[open] label:has(> #u-mat-pruefer)')
+        assert s.js("document.getElementById('u-r-material').disabled") and not sichtbar(s, ".mat-stufe-auto")
+        assert not s.waehlen("#u-r-verwaltung", "0")
+        assert wert(s, "#u-r-material") == "1" and sichtbar(s, ".mat-stufe-auto")
+        # Ausdrücklich „kein Zugriff“ bleibt – das Häkchen wirkt dann nur nicht.
+        assert not s.waehlen("#u-r-material", "0")
+        assert not sichtbar(s, ".mat-stufe-auto") and wert(s, "#u-r-material") == "0"
+        alle_zu(s)
+
+        # „Konto anlegen“: Vorgabe Materialablage „Mitglied“, sonst nichts (wie auth.VORGABE_NEU).
+        tippe(s, "#btn-new-user")
+        assert da(s, "document.querySelector('dialog[open] #u-r-material')", 10)
+        vorgabe = s.js("Object.fromEntries(['karte', 'wiki', 'pruefungen', 'material', 'verwaltung']"
+                       ".map((k) => [k, +document.getElementById('u-r-' + k).value]))")
+        assert vorgabe == {"karte": 0, "wiki": 0, "pruefungen": 0, "material": 1, "verwaltung": 0}, vorgabe
+        alle_zu(s)
+    finally:
+        s.b.cookie("session", treiber().anmelden(u.basis, mail("materialwart"), PASSWORT))
+
+
 def test_browser():
     from einfuehrung_browser import Umgebung, uebersprungen
     if uebersprungen():
@@ -501,6 +1070,7 @@ def test_browser():
     with Umgebung() as u:
         d = aufbauen(u)
         global_aufbauen(u, d)
+        freigaben_aufbauen(u, d)
         for breite, hoehe, touch in GROESSEN:
             los = time.time()
             s = u.seite("materialwart", breite, hoehe, touch, angebot=False)
@@ -508,6 +1078,13 @@ def test_browser():
                 zweig(u, d, s, breite, touch)
                 kategorie_filter(d, s, breite, touch)
                 artikel_dialog(u, d, s, breite)
+                if not touch:
+                    # Die Abläufe der Freigaben einmal (sie ändern Freigaben), die Maße je Größe.
+                    freigaben_anlegen(u, d, s)
+                    freigaben_person(u, d, s)
+                    freigaben_befristet(u, d, s)
+                    freigaben_leitstelle(u, d, s)
+                freigaben_mass(u, d, s, breite, touch)
                 if touch:
                     leerzustand(s, d)
                 else:
@@ -515,8 +1092,8 @@ def test_browser():
                 ohne_fehler(s)
             finally:
                 s.schliessen()
-            print(f"Ordnerseite, Filter, Artikeldialoge{'' if touch else ' und Suche außerhalb des Bereichs'} "
-                  f"{breite}×{hoehe}{' Touch' if touch else ''}: bestanden "
+            mehr = "" if touch else ", Nutzerverwaltung und Suche außerhalb des Bereichs"
+            print(f"Ordnerseite, Filter, Artikeldialoge, Freigaben{mehr} {breite}×{hoehe}{' Touch' if touch else ''}: bestanden "
                   f"({time.time() - los:.1f} s)")
     print("Browser bestanden.")
 

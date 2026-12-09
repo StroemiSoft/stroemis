@@ -3,8 +3,9 @@ pytest tests/test_material_feinschliff.py
 
 Bauentwurf entwurf_feinschliff_wiki_fragen.md mit den Entscheidungen E1 A (E-Mail im Feld „Anmeldung“ bleibt, Texte
 ehrlich), E2 B („Deine PSA“ läuft auch in Ordnern mit „Erinnerungsmails aus“), E3 A (Verlauf des Kontos für die
-Leitstelle), E6 C („Qualifikation 1012“ entfällt). Geprüft: E2 B im Plan und im Tageslauf, E3 A je Rolle und Inhalt,
-neue Protokolle mit „Artikel online“, die Texte von K9, K19, K21 und T statisch. Alle Namen, Seiten und Prüfpunkte sind
+Leitstelle), E6 C („Qualifikation 1012“ entfällt). Geprüft: E2 B im Plan und im Tageslauf, neue Protokolle mit
+„Artikel online“, die Texte von K9, K19, K21 und T statisch. E3 A (Verlauf des Kontos) steht seit dem 09.12.2026 in
+tests/test_mat_freigaben.py::test_e3_verlauf_des_kontos, das Akkordeon in tests/test_mat_bestand_browser.py. Alle Namen, Seiten und Prüfpunkte sind
 Platzhalter."""
 import os
 import sys
@@ -13,8 +14,8 @@ from datetime import timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from test_material import (H, _flach, festschreiben, gliederung, katalog_grund, neuer_artikel, neues_konto,  # noqa: E402
-                           pdf_seiten, protokoll_zeile, pruef_formulare, starten, umgebung, unterschrift_daten)
+from test_material import (_flach, festschreiben, gliederung, katalog_grund, neuer_artikel, pdf_seiten,  # noqa: E402
+                           protokoll_zeile, pruef_formulare, starten, umgebung)
 from test_material_erinnerung import (T0, an, artikel, aufbau, lauf, planen, post, psa_log, psa_mail,  # noqa: E402
                                       psa_person, sql, uhr, um, versand, zuordnen_sql)
 
@@ -69,92 +70,6 @@ def test_e2_psa_trotz_ordner_aus():
             assert "AUS-3" in psa_mail(p, "wart@example.org").text and psa_mail(p).eintraege[0].psa
             assert p.ausgelassen["ordner_aus"] == []
     print("E2 B bestanden.")
-
-
-def test_e3_verlauf_des_kontos():
-    """E3 A: GET /api/admin/users/<id>/journal – nur die Plattform-Verwaltung; die letzten 50 Einträge am Konto, mit
-    Namen statt E-Mail, die Unterschrift nur als „hinterlegt“; Einträge eines gelöschten Vorgängers mit derselben
-    Kennung bleiben draußen."""
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        uid = k["pruefer_id"]
-        url = f"/api/admin/users/{uid}/journal"
-        assert app.test_client().get(url).status_code == 401
-        for wer in ("wart", "katalog", "pruefer", "nutzer"):              # Mitglied, Material-Verwaltung, ohne Stufe
-            assert k[wer].get(url).status_code == 403, wer
-        assert k["adm"].get("/api/admin/users/999999/journal").status_code == 404
-        # Urkundennummer ändern (Verwaltung), Unterschrift neu (Profil) – beides steht im Journal am Konto.
-        assert k["adm"].put(f"/api/admin/users/{uid}", json={"urkundennummer": "Platzhalter-2"}).status_code == 200
-        assert k["pruefer"].put("/api/material/unterschrift", json={"bild": unterschrift_daten("U")}).status_code == 200
-        r = k["adm"].get(url)
-        assert r.status_code == 200, r.get_json()
-        d = r.json
-        assert d["max"] == 50
-        aktionen = [z["aktion"] for z in d["eintraege"]]
-        assert aktionen[0] == "Unterschrift geändert" and "Rollen" in aktionen, aktionen
-        unterschrift = d["eintraege"][0]["felder"]
-        assert unterschrift == [{"feld": "Unterschrift", "vorher": "hinterlegt", "nachher": "hinterlegt",
-                                 "nur_nachher": False}], unterschrift
-        text = r.get_data(as_text=True)
-        assert "data:image" not in text and "pruefer@example.org" not in text and "admin@example.org" not in text
-        assert "Platzhalter-2" in text and all(z["von"] and "@" not in z["von"] for z in d["eintraege"]), d
-        # Höchstens 50, neueste zuerst.
-        with app.app_context():
-            from app import db
-            with db.transaction():
-                for i in range(60):
-                    db.execute("INSERT INTO mat_audit (entity, entity_id, user_id, user_name, action, before_json, "
-                               "after_json, created_at) VALUES ('user', ?, NULL, 'System', 'urkundennummer', ?, ?, ?)",
-                               (uid, '{"urkundennummer": ""}', f'{{"urkundennummer": "P-{i}"}}', db.now()))
-        d = k["adm"].get(url).json
-        assert len(d["eintraege"]) == 50 and "P-59" in str(d["eintraege"][0]), d["eintraege"][0]
-        # Ein Eintrag eines Vorgängers mit derselben Kennung (vor der Anlage des Kontos) – gehört nicht dazu.
-        _, nid = neues_konto(app, "nachfolger@example.org", name="Nachfolger Platzhalter")
-        with app.app_context():
-            from app import db
-            with db.transaction():
-                db.execute("INSERT INTO mat_audit (entity, entity_id, user_id, user_name, action, before_json, "
-                           "after_json, created_at) VALUES ('user', ?, NULL, 'System', 'urkundennummer', NULL, ?, ?)",
-                           (nid, '{"urkundennummer": "VORGAENGER"}', "2000-01-01T00:00:00+00:00"))
-        d = k["adm"].get(f"/api/admin/users/{nid}/journal").json
-        assert "VORGAENGER" not in str(d), d
-        # Dieselbe Kennung in derselben Sekunde (Sicherheitsprüfung, Befund 1): Löschen setzt einen Grenzstein
-        # „geloescht“ am Konto, der Nachfolger sieht nichts davor – unabhängig von der Uhr. Ebenso eine abgelehnte Anfrage.
-        from app.material.services import journal as mat_journal
-        for weg in ("loeschen", "ablehnen"):
-            adm = k["adm"]
-            if weg == "loeschen":
-                r = adm.post("/api/admin/users", json={"email": f"vorg-{weg}@example.org", "password": "passwort1",
-                                                       "name": "Vorgänger Platzhalter", "mat_pruefer": True,
-                                                       "urkundennummer": "VORG-1"})
-                alt_id = r.json["user"]["id"]
-                assert adm.delete(f"/api/admin/users/{alt_id}", headers=H).status_code == 200
-            else:
-                c = app.test_client()
-                c.post("/api/auth/register", json={"email": f"vorg-{weg}@example.org", "password": "passwort1",
-                                                   "name": "Anfrage Platzhalter", "gliederung": "OG Platzhalter"})
-                alt_id = [u for u in adm.get("/api/admin/users").json["users"] if u["email"] == f"vorg-{weg}@example.org"][0]["id"]
-                assert adm.put(f"/api/admin/users/{alt_id}", json={"mat_pruefer": True, "urkundennummer": "VORG-2"}).status_code == 200
-                assert adm.post(f"/api/admin/users/{alt_id}/reject", json={}).status_code == 200
-            r = adm.post("/api/admin/users", json={"email": f"nach-{weg}@example.org", "password": "passwort1",
-                                                   "name": "Nachfolger Platzhalter"})
-            neu_id = r.json["user"]["id"]
-            assert neu_id == alt_id, (neu_id, alt_id)                    # dieselbe Kennung wird neu vergeben
-            with app.app_context():
-                from app import db
-                # Der Schnitt hängt an der Journalkennung, nicht an der Uhr: journal.lesen allein lässt den Vorgänger weg.
-                assert "VORG" not in str(mat_journal.lesen([("user", neu_id)]))
-                # Anlage des Nachfolgers „vor“ allen Einträgen – so ließe der Zeitvergleich allein den Vorgänger durch.
-                with db.transaction():
-                    db.execute("UPDATE users SET created_at = '2000-01-01T00:00:00+00:00' WHERE id = ?", (neu_id,))
-            d = adm.get(f"/api/admin/users/{neu_id}/journal").json
-            assert "VORG" not in str(d) and d["eintraege"], (weg, d)
-    # Oberfläche: eingeklappt im Dialog „Bearbeiten“, geladen erst beim Aufklappen.
-    js = lesen("app/static/js/admin.js")
-    # Seit 27.10.2026 erklärt ein „i“ an der Zusammenfassung, was der Verlauf zeigt (statt eines Satzes darin).
-    assert '<details class="accordion" id="u-verlauf"><summary>Verlauf (Materialablage)${S.info("Verlauf", "Änderungen an Stufe' in js
-    assert "verlaufAnbinden(body.querySelector(\"#u-verlauf\"), u);" in js and "/journal`" in js
-    print("E3 A bestanden.")
 
 
 def test_protokoll_artikel_online():
@@ -226,6 +141,5 @@ def test_texte_statisch():
 
 if __name__ == "__main__":
     test_e2_psa_trotz_ordner_aus()
-    test_e3_verlauf_des_kontos()
     test_protokoll_artikel_online()
     test_texte_statisch()

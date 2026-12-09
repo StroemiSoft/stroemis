@@ -65,7 +65,7 @@ def test_migration_7_8():
     eingefügter Zeile ein Journaleintrag –, jedes Konto bekommt ein mat_ref, die Altfälle werden bereinigt; die Spalten
     aus Phase 1 bleiben, und ein zweiter Start ändert nichts. Seit Schritt 9 (Nachbesserung vom 18.10.2026) läuft das
     bis Stand 9 durch: Prüffreigaben dauerhaft, wo ein Grundrecht entsteht, nur der externe Prüfer befristet; seit
-    Schritt 10 (Modulstufe) bis Stand 10 – die Stufen prüft test_material_stufen.test_migration_9_10 genauer."""
+    Schritt 10 (Modulstufe) bis Stand 10 – die Stufen prüft test_mat_freigaben.test_migration_9_10 genauer."""
     from app.material.services.interval import plus_monate
     with tempfile.TemporaryDirectory() as tmp:
         app, k = umgebung(tmp)
@@ -188,7 +188,7 @@ def test_migration_7_8():
         conn.close()
 
         # Schritt 10 (Modulstufe): Häkchen bleiben; die Stufe folgt seiner Regel – aus den Stufen von Phase 1, den
-        # Freigaben aus Schritt 8 und den Häkchen (mat_katalog). Genauer: test_material_stufen.test_migration_9_10.
+        # Freigaben aus Schritt 8 und den Häkchen (mat_katalog). Genauer: test_mat_freigaben.test_migration_9_10.
         # Schritt 37 entfernt danach im selben Start die Spalte mat_katalog.
         app = make_app(tmp)
         assert zeilen(app, "SELECT wert FROM mat_meta WHERE schluessel = 'schema_version'")[0]["wert"] == endversion()
@@ -1088,7 +1088,7 @@ def test_unterbau():
             assert v == {"wart": None, "Gast Verwalter": (_heute() + timedelta(days=30)).isoformat()}, v
             assert [x["name"] for x in rechte.verwalter_von(gid)] == ["wart"]
             # Meldungen sieht der Melder, wer den Ordner sehen darf, und die Material-Verwaltung – alle nur mit Zugang
-            # zum Modul: Ohne Stufe (nutzer) liest auch der Melder seine nicht (löschen darf er sie, test_material_stufen).
+            # zum Modul: Ohne Stufe (nutzer) liest auch der Melder seine nicht (löschen darf er sie, test_mat_freigaben).
             fuehrung = db.query("SELECT * FROM users WHERE id = ?", (k["fuehrung_id"],), one=True)
             nutzer = db.query("SELECT * FROM users WHERE id = ?", (k["nutzer_id"],), one=True)
             assert rechte.darf_meldung({"created_by": None, "folder_id": lager}, fuehrung)
