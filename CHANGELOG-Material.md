@@ -16187,3 +16187,41 @@ Set-Protokolle, Lebenslauf, Echtheit prüfen, QR-Ziel, Journal). Kein Code der A
   `qr.py` (20), `stempel.py` (137), `journal.py` (131), `routes_export.py` (79), `routes.py` (790), `models.py` (1 428)
   vorher und nachher dieselben Zeilen; in ganz `app/` keine Zeile weniger (16 148 → 16 149). Rechenzeit der beteiligten
   Dateien 273 s → 220 s (ohne Abdeckung, 4 Jobs; mit Abdeckung Wanduhr 2,5 → 2,5 min).
+
+## Tests des Katalogs nach Funktion, Teil A (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion katalog, Teil A (Katalog ohne Import:
+Kategorien, Produkte, Bemerkung, Bestandteile, Prüfformulare am Produkt und im Katalogaustausch, Rückbau der
+Set-Funktion). Teil B (Katalogimport) folgt. Kein Code der App geändert.
+
+- **`tests/test_mat_katalog.py`** (neu, 42 Tests, Schnittstelle, Dienst, PDF-HTML und Datenbank über den Test-Client),
+  gegliedert nach Verhalten: Kategorien und Produkte (Listen, Artikelnummer eindeutig, Varianten, durchsichtige Bilder,
+  Katalog-Befunde der Durchsicht), Bemerkung hinter dem Namen (Regel, Länge beim Speichern, lange ältere Bemerkung im
+  Import, Bericht, Journal, PDF samt Sammelprotokoll, CSV, Wort „Bemerkung“ am Server), Prüfformulare und
+  Herstellerdokumente am Produkt, Absätze im Prüfpunkt, Bestandteil-Liste (Katalog, Katalogdatei, Kennung und
+  Bezeichnung, Stück-Text), Artikellänge an der Kategorie, Produkt am Artikel ändern (Regeln, Folgen), Prüfformulare im
+  Katalogaustausch (Format 3, alte Formate, Sicherheit Fälle 1–5, kaputter Rumpf, Hinweise, DEMO), Rückbau der
+  Set-Funktion (Migrationen, Trigger, Schnittstelle, Rechte). Die Herkunft steht als Kommentar am Test.
+- **`tests/test_mat_bestand_browser.py`** um Abschnitt 6 „Katalog“ ergänzt (zuletzt, eine Seite 1280×900 Maus; keine
+  alte Browserdatei fällt weg, Entscheidung 3): `window.MatProdukt` gleich `katalog.produktname`; Name und grauer Zusatz
+  in Katalogliste, Produktseite, Artikelliste, Produktsuche, Vorschlägen, Steckbrief und „Schon vergeben“; Kategorie
+  über dem Hersteller bei 900–979 px; Kontrast im Rückruf-Kasten gemessen; Produktdialog mit „Bemerkung“ (Höchstlänge,
+  „Bitte kürzen“, Meldung ohne Anfrage, Journal), Menü „Mehr“, Produkt aus Meldung, Ordner- und Rückrufdialog;
+  „Bestandteile bearbeiten“ mit den Pfeilen der Reihenfolge als Ablauf, Seriennummern der Bestandteile in Prüfung und
+  Dialog mit Hinweis bei doppelter Nummer; Produktwechsel im Dialog „Bearbeiten“. Ersetzt die Quelltext-Vergleiche aus
+  `test_material_beschreibung`, `test_material_bestandteile` und `test_material_produktwechsel` (Grundsatz 3).
+- **`tests/test_regeln_quelltext.py`**: „kein Set-Rest im Code“ (bis dahin `test_material_set_rueckbau`), die
+  Journalbeschriftungen der Bestandteile und des Produktwechsels in Server und Oberfläche.
+- **`tests/mat_welt.py`** ergänzt (Abschnitt „Katalog“): `katalog_import`, `katalog_export`, `katalogjson`,
+  `import_abwarten`, `csv_lesen`, `bestandsliste_csv`, `bestandsimport_probelauf`, `bestandsimport_uebernehmen`,
+  `nach_nr`, `produkt_anlegen`. `test_material_aussondern` und `test_material_vor_merge` importieren von dort.
+- **Gelöscht:** `test_material_beschreibung.py`, `test_material_bestandteile.py`, `test_material_laenge.py`,
+  `test_material_produktwechsel.py`, `test_material_pruefpunkt_absatz.py`, `test_material_formular_transfer.py`,
+  `test_material_formular_sicherheit.py` und `test_material_set_rueckbau.py` ganz; `test_katalog`,
+  `test_formulare_und_dokumente`, `test_listen_und_formular`, `test_artikelnummer_eindeutig`, `test_produkt_variante`
+  und `test_durchsichtige_bilder` aus `test_material`.
+- **Abdeckung:** `services/katalog.py` (1 038), `stueckliste.py` (117), `katalog_export.py` (166), `importer.py` (821),
+  `teilnummern.py` (104), `beschriftung.py` (195), `models.py` (1 463), `bestand.py` (801) vorher und nachher dieselben
+  Zeilen, dazu mehr in `routes.py` und `routes_katalog.py`; in ganz `app/` keine Zeile weniger (16 623 → 16 635).
+  Rechenzeit der beteiligten Dateien 151 s → 157 s (ohne Abdeckung, 4 Jobs; Entscheidung 10: Quelltext durch Verhalten
+  ersetzt), mit Abdeckung 400 s → 298 s (Wanduhr 1,8 → 1,6 min).

@@ -16,8 +16,8 @@ Schnittstelle, Dienst und Datenbank über den Test-Client, nach Verhalten geglie
   8. Migrationen 19 → 20, 37 → 38 und 38 → 39
 Die Abläufe im Browser (Editor, automatisches Speichern, Untergruppen, Reiter, „n. z.“ je Gruppe) stehen in
 test_mat_formular_browser.py; der Prüfablauf ohne Formularfragen in test_mat_pruefung.py. Export und Import der
-Katalogdatei (Format 3, alte Formate, Sicherheit) gehören zum Katalog (test_material_formular_transfer.py,
-test_material_formular_sicherheit.py). Herkunft je Test als Kommentar (alte Datei/Befund/Wunsch). Alle Namen, Hersteller,
+Katalogdatei (Format 3, alte Formate, Sicherheit) gehören zum Katalog (test_mat_katalog.py, test_transfer_* und
+test_sicherheit_*). Herkunft je Test als Kommentar (alte Datei/Befund/Wunsch). Alle Namen, Hersteller,
 Längen, Nummern und Prüfpunkte sind Platzhalter."""
 import contextlib
 import hashlib

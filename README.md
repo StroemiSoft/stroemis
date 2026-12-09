@@ -1920,8 +1920,8 @@ python tests/test_geraetetest_quer.py  # Gerätetest 01.11.2026, Teil X: :hover 
                                         # Listen ab 760 px Inhalt als Tabelle, Abschlussleiste ohne Überbreite, Matrix quer (statisch)
 python tests/test_material_geraetetest4.py  # Gerätetest 01.11.2026, Teil 4: Suche und QR im Prüfdurchgang, eine Zählweise, eingeklappte
                                         # Abschlussleiste, Sprung zum fehlenden Schritt, Filter mit aria-pressed, Bestandsbaum am Telefon, ein Platzhalter
-python tests/test_material.py           # Materialablage (Migration, Katalog, Formulare und Dokumente, Import, Review-Befunde, Sperre und
-                                        # Aussonderung, Aussonderungsprotokoll, Produktvarianten) – braucht WeasyPrint samt Pango
+python tests/test_material.py           # Materialablage (Migration, Katalogimport, Review-Befunde, Sperre und Aussonderung,
+                                        # Aussonderungsprotokoll; der Katalog: test_mat_katalog) – braucht WeasyPrint samt Pango
 python tests/test_material_ueberblick.py  # Lieferung 4: Zählung je Ordner, Führungskraft nur lesend (alle Routen)
 python tests/test_material_export.py     # Lieferung 4: CSV je Ordner, Protokoll-ZIP, Lebenslauf frisch je Abruf, Rechte
 python tests/test_material_katalog.py    # Lieferung 4: Katalog-Export und -Import (Rundlauf, ohne DEMO, ZIP-Sicherheit)
@@ -1947,6 +1947,11 @@ python tests/test_mat_mangel_psa.py     # Mängel, Verlust, Meine PSA, Produktme
                                         # und Erledigung (Freiprüfung mit Häkchen, Aussondern, Berichtigung), Mails, Sichtbarkeit,
                                         # Trigger und Migration 13, Meine PSA (auch ohne Modulstufe: Karte, QR, Medien, Kopfleiste,
                                         # Profil, Seite), alte Sperren und „verloren“, Produktmeldungen je Bereich
+python tests/test_mat_katalog.py        # Katalog (ohne Import): Kategorien und Produkte, Artikelnummer, Varianten, Bemerkung hinter dem
+                                        # Namen (Regel, Länge, PDF, CSV), Prüfformulare und Herstellerdokumente, Absätze im Prüfpunkt,
+                                        # Bestandteil-Liste, Artikellänge an der Kategorie, Produkt am Artikel ändern, Prüfformulare im
+                                        # Katalogaustausch (Format 3, alte Formate, Sicherheit), Rückbau der Set-Funktion; im Browser:
+                                        # test_mat_bestand_browser (Abschnitt 6)
 python tests/test_mat_bestand.py         # Bestand: Ordner, Artikel, Datumsangaben, Stammdaten fest nach der ersten Prüfung (Dienst 409,
                                         # Trigger, Migration 14), Systemnummer, Länge, Teilnummern, Ordnerseite mit dem ganzen Zweig;
                                         # Nummern- und Produktsuche, Suche außerhalb des eigenen Bereichs (Steckbrief, QR, Protokoll,
@@ -1955,7 +1960,9 @@ python tests/test_mat_bestand_browser.py # Bestand im Browser: Ordnerseite mit G
                                         # Artikeldialoge (Stammzeile, Systemnummer, fester Block) – 1280×900 Maus, 360×740 Touch;
                                         # Suche außerhalb des Bereichs (Angebot, Rückfrage, Vorschläge, QR-Seite, Bildgrößen) – 1280×900; Reiter „Freigaben“
                                         # (Rollen, Gültigkeit, „Einzeln“, „Rechte ändern“, befristeter Verwalter, Ordnerbild, 44 px am Finger)
-                                        # und Nutzerverwaltung (Material, einziger Materialwart, Häkchen „Prüfer“, Verlauf, Vorgabe) – 1280×900
+                                        # und Nutzerverwaltung (Material, einziger Materialwart, Häkchen „Prüfer“, Verlauf, Vorgabe) – 1280×900;
+                                        # Katalog (Name und Bemerkung, Produktdialog, „Bestandteile bearbeiten“ mit Pfeilen, Nummern der
+                                        # Bestandteile, Produktwechsel) – 1280×900
 python tests/test_mat_freigaben.py      # Freigaben und Rechte: Modulstufe und Rollen (Migration 9 → 10, ohne Stufe wirkt nichts – alle Routen),
                                         # Freigaben erteilen, ändern, entziehen, verlängern, Übernahme-Schutz, Rechte je Person in einer
                                         # Transaktion, Rollen gegen die Schnittstelle (Node), Personensuche, Nutzerverwaltung, Verlauf des Kontos
@@ -1991,10 +1998,6 @@ python tests/test_mat_antrag_browser.py  # Änderungsanträge im Browser 1280 Ma
                                         # Rückfragen und Marken, Journal, Ordner ohne Materialwart, Konto löschen
 python tests/test_material_systemnummer.py  # Seriennummern ab 3 Zeichen im Bestandsimport und in der globalen Suche (Systemnummer per
                                          # Antrag: test_mat_antrag; direkt: test_mat_bestand)
-python tests/test_material_bestandteile.py  # Bestandteil-Liste an Produkten und Seriennummern der Bestandteile: Trigger, Katalog,
-                                            # Kennung und Bezeichnung, Katalogdatei (F2), Oberfläche statisch (Migration 24 → 25:
-                                            # test_mat_antrag)
-                                            # (Prüfzeilen: test_mat_formular)
 python tests/test_material_ohne_kritisch.py  # „kritisch“ entfernt (03.11.2026; Formular-Editor: test_mat_formular), „einsatzbereit“ trotz alter
                                              # Markierung, Protokoll/Lebenslauf/Jahresbericht/CSV ohne, gespeichertes Protokoll unverändert,
                                              # Katalogimport mit (übergangen, keine neue Version) und Export ohne, Oberfläche statisch
@@ -2124,14 +2127,6 @@ python tests/test_dunkelmodus_entfernt.py   # Dunkelmodus entfernt: kein light-d
 python tests/test_plan0812_p3.py            # Phase 3 „Lebensdauer und Fälligkeit“: „Als Nächstes zu prüfen“ gesperrt › überfällig › Lebensdauer
                                             # › bald fällig › neu, „66 % verbraucht“ mit Balken (Farbe wie die Artikelansicht), Artikelkopf, Startseite
                                             # (gesperrt zuerst, Eingangsprüfungen mit Fortschritt); Browser 1280/390 px
-python tests/test_material_pruefpunkt_absatz.py  # Absätze im Prüfpunkt (04.11.2026): punkt_text, Speichern, neue Version, Katalog-Export/
-                                             # -Import rund, Prüfung, Meldung in einer Zeile, Prüfprotokoll-PDF mit eigenen Zeilen
-python tests/test_material_formular_transfer.py  # Katalogaustausch Format 3: Export nur aktive (auch DEMO), ohne Journal;
-                                             # Import ohne DEMO, „DEMO“ aus Titeln, aktiv, Datei maßgeblich für Zuweisungen,
-                                             # Abgleich uid/Titel, laufende Prüfung, Rundlauf; alte Formate 1/2
-python tests/test_material_formular_sicherheit.py  # Formular-Pool nach der Sicherheitsprüfung: Format 1/2 schreibt kein geteiltes
-                                             # Formular um (Fälle 1–5), PUT …/zuweisung mit kaputtem Rumpf 400, Hinweise im
-                                             # Importbericht (Titel, leere Formularliste), „DEMO“ in jeder Schreibweise, Trigger
 python tests/test_material_aufraeumen.py  # Aufräumen (Schema 37): frisch ohne die elf Spalten, 36 → 37 mit Werten in allen
                                              # (übrige Spalten, Kennungen, FK, Volltext, Protokoll gleich; Startprotokoll; zweiter
                                              # Lauf/Start; Schutz), SQLite < 3.35, Schnittstelle je Rolle, alte Wege 404, statisch
@@ -2288,7 +2283,7 @@ tests/
   test_plan0812_p3.py  Maßnahmenplan 08.12.2026, Phase 3: Reihenfolge „Als Nächstes zu prüfen“, Lebensdauer „verbraucht“ mit Balken, Artikelkopf, Startseite „Zu erledigen“
   test_pruefungen.py  Prüfungsbereich: Rechte, Kataloge, Import, Kopieren, Pflichtkommentar, Nachprüfung, Medien, Mängel
   test_pruefungen_import.py  Excel-Erkennung mit synthetischen Dateien
-  test_material.py Materialablage: Migration, Rollen, Katalog, Import, Sperre und Aussonderung
+  test_material.py Materialablage: Migration, Rollen, Katalogimport, Sperre und Aussonderung (Katalog: test_mat_katalog.py)
   test_mat_freigaben.py (Abläufe im Browser: test_mat_bestand_browser.py)
                    Materialablage, Freigaben: Modulstufe, Rollen, Freigaben je Ordner und je Person, Gültigkeit,
                    Personensuche, Nutzerverwaltung (einziger Materialwart, Verlauf des Kontos)
@@ -2323,10 +2318,12 @@ tests/
                    Materialablage, Phase 2: Löschkonzept (Meldungen je Bereich: test_mat_mangel_psa.py; Trennung je Gliederung:
                    test_mat_trennung.py; Freigaben und Modulstufe: test_mat_freigaben.py; globale Suche und
                    Personenzuordnung: test_mat_bestand.py)
-  test_material_set_rueckbau.py
-                   Materialablage, Rückbau der Set-Funktion (Schritt 26): Migration frisch, 20 → Ende und 25 → 26 mit
-                   Set-Altbestand, Trigger, Schnittstelle (entfallene Routen, Katalogdatei, Meldung, CSV), Rechte am
-                   Reiter „Bestandteile“, kein Set-Rest im Code
+  test_mat_katalog.py
+                   Materialablage, Katalog ohne Import: Kategorien und Produkte, Bemerkung hinter dem Namen,
+                   Prüfformulare und Herstellerdokumente, Absätze im Prüfpunkt, Bestandteil-Liste, Artikellänge,
+                   Produkt am Artikel ändern (Rechte, Entwurf, DEMO-Grenze, Folgen, Journal), Prüfformulare im
+                   Katalogaustausch, Rückbau der Set-Funktion (Migration, Trigger, Schnittstelle, Rechte); im Browser
+                   test_mat_bestand_browser.py (Abschnitt 6), „kein Set-Rest im Code“: test_regeln_quelltext.py
   test_material_setprotokolle.py
                    Materialablage, ASCII-Ersatzname der Downloads (die Set-Protokolle selbst: test_mat_nachweis.py und
                    test_mat_durchgang.py)
@@ -2341,11 +2338,6 @@ tests/
                    Materialablage, abgeschlossene Prüfdurchgänge (27.10.2026): Schnittstelle je Jahr mit Filtern und
                    Seiten, Rechte und Gliederungstrennung, Seite und Menü je Rolle, Info-„i“, Namen als Einheit,
                    Knopftexte ohne „…“ in allen Modulen
-
-  test_material_produktwechsel.py
-                   Materialablage, Feintuning (23.10.2026): Produkt am Artikel ändern – Rechte, Entwurf,
-                   DEMO-Grenze, Folgen (Lebensende, Länge, Fälligkeit, Rückrufe, Durchgang, Meine PSA), Journal,
-                   Hinweis „anderes Produkt“, Oberfläche statisch
   rundlauf.html    Rundlauf, Rückgängig-Verlauf und verbundene Zellen im Browser prüfen (Datei einfach öffnen)
   gleichstand.html Leseansicht und Editor nebeneinander messen (Datei einfach öffnen)
   nachgeholtes_speichern.html

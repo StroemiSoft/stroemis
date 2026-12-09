@@ -20,7 +20,7 @@ from test_material import H, _heute, festschreiben, jpeg, make_app, neuer_artike
 from mat_welt import pdf_rohtext as _pdf_text  # noqa: E402
 from mat_welt import (geprueft, item, mangel_melden as melden, neue_sekunde, post_mangel,  # noqa: E402
                       pruefung_offen as pruefung, psa_aufbau as aufbau)
-from test_material_set_rueckbau import _schema, _unterschied, roh  # noqa: E402
+from mat_welt import roh, schema_objekte as _schema, schema_unterschied as _unterschied  # noqa: E402
 from mat_welt import (bis_schritt, endversion, objekte_weg_37, trigger_38, trigger_39, trigger_41,  # noqa: E402
                                     trigger_42, zeilen)
 from test_material_ueberblick import sperren  # noqa: E402

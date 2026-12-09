@@ -1,13 +1,12 @@
 """Rauchtest für das Modul „Material“ (ohne Browser):  python tests/test_material.py  oder  pytest tests/test_material.py
 
 Lieferung 1 – Fundament: Migration, Rollen, Katalog mit Dokumenten und Formularen, Ordnerbaum mit
-Systemordnern, Artikel mit vergebenen Nummern, Suche, Journal und Katalogimport. Ordner, Artikel und Monatsangaben
-stehen seit dem 09.12.2026 in tests/test_mat_bestand.py, Prüfen, Festschreiben, Berichtigung und Unterschrift in
+Systemordnern, Artikel mit vergebenen Nummern, Suche, Journal und Katalogimport. Der Katalog (ohne Import) steht seit dem
+09.12.2026 in tests/test_mat_katalog.py, Ordner, Artikel und Monatsangaben in tests/test_mat_bestand.py, Prüfen, Festschreiben, Berichtigung und Unterschrift in
 tests/test_mat_pruefung.py, die Rollen in tests/test_mat_freigaben.py,
 Produktmeldungen in tests/test_mat_mangel_psa.py, Journal, Prüfseite und Befundtabelle des Prüfprotokolls in
 tests/test_mat_nachweis.py. Alle Namen, Hersteller und Prüfpunkte hier sind erfunden und
 nur für den Test da."""
-import io
 import json
 import os
 import sqlite3
@@ -16,8 +15,6 @@ import tempfile
 from datetime import timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from PIL import Image  # noqa: E402
 
 # Die Grundbausteine (Konten, Gliederung, Katalog, Prüfung, PDF-Text) stehen seit Dezember 2026 in tests/mat_welt.py –
 # hier weitergereicht, weil viele Testdateien sie von hier importieren.
@@ -92,191 +89,12 @@ def test_migration():
 
 # --- 3. Katalog ---------------------------------------------------------------------------------------
 
-def test_katalog():
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        gliederung(k["adm"])          # Zugang zum Modul gibt seit Phase 2 erst eine Freigabe (hier: an der Gliederung)
-        neu = {"category_id": ids["karabiner"], "manufacturer": "Andere AG", "model": "Delta", "material_kind": "metall_hardware",
-               "interval_months": 12}
-        # Nur die Material-Verwaltung (hier mit und ohne Plattform-Verwaltung) ändert den Katalog; alle anderen 403.
-        for wer in ("wart", "fuehrung", "pruefer", "nutzer"):
-            c = k[wer]
-            assert c.post("/api/material/produkte", json=neu).status_code == 403, wer
-            assert c.put(f"/api/material/produkte/{ids['gurt']}", json={"model": "x"}).status_code == 403, wer
-            assert c.post("/api/material/kategorien", json={"name": "X"}).status_code == 403, wer
-            assert c.put(f"/api/material/kategorien/{ids['gurte']}", json={"norm": "x"}).status_code == 403, wer
-            assert c.delete(f"/api/material/kategorien/{ids['karabiner']}", headers=H).status_code == 403, wer
-            assert c.post("/api/material/formular-pool", json={"kategorie_id": ids["gurte"], "titel": "x"}).status_code == 403, wer
-            assert c.post(f"/api/material/produkte/{ids['gurt']}/dokumente", data={"kind": "datenblatt", "file": (io.BytesIO(PDF), "d.pdf")},
-                          headers=H, content_type="multipart/form-data").status_code == 403, wer
-            assert c.post(f"/api/material/produkte/{ids['gurt']}/bild", data={"file": (jpeg(), "b.jpg")}, headers=H,
-                          content_type="multipart/form-data").status_code == 403, wer
-        r = k["katalog"].post("/api/material/produkte", json=neu)
-        assert r.status_code == 201, r.get_json()
-        # Lesen dürfen alle mit Zugang zum Modul, ohne Zugang niemand.
-        assert k["fuehrung"].get("/api/material/produkte?q=Delta").json["gesamt"] == 1
-        assert k["nutzer"].get("/api/material/produkte").status_code == 403
-
-        # Dublette Hersteller + Modell + Artikelnummer – auch in anderer Schreibweise.
-        for variante in ({"manufacturer": "Testwerk", "model": "Gurt Alpha", "article_no": "GA-100"},
-                         {"manufacturer": "testwerk ", "model": "GURT-ALPHA", "article_no": "ga 100"}):
-            r = k["adm"].post("/api/material/produkte", json=dict(variante, category_id=ids["gurte"], material_kind="textil",
-                                                                   lifetime_years=10))
-            assert r.status_code == 409 and "schon im Katalog" in r.json["error"], r.get_json()
-        # „-“ als Artikelnummer zählt als keine: zweimal „ohne Nummer“ ist eine Dublette.
-        assert k["adm"].post("/api/material/produkte", json=dict(neu, model="Ohne", article_no="-")).status_code == 201
-        assert k["adm"].post("/api/material/produkte", json=dict(neu, model="ohne", article_no=".")).status_code == 409
-        # Auch beim Ändern: Ein Produkt darf nicht zur Dublette eines anderen werden.
-        r = k["adm"].put(f"/api/material/produkte/{ids['hms']}", json={"manufacturer": "Testwerk", "model": "Gurt Alpha",
-                                                                       "article_no": "GA-100"})
-        assert r.status_code == 409
-
-        # Lebensdauer: Pflicht bei textil, verboten bei Metall, bei „sonstiges“ nur mit Herstellerangabe.
-        textil = {"category_id": ids["gurte"], "manufacturer": "Testwerk", "model": "Gurt Gamma", "material_kind": "textil"}
-        r = k["adm"].post("/api/material/produkte", json=textil)
-        assert r.status_code == 400 and "Lebensdauer" in r.json["error"], r.get_json()
-        r = k["adm"].post("/api/material/produkte", json=dict(neu, model="Epsilon", lifetime_years=10))
-        assert r.status_code == 400 and "Metall" in r.json["error"], r.get_json()
-        sonst = dict(neu, model="Helm Zeta", material_kind="sonstiges", lifetime_years=10)
-        r = k["adm"].post("/api/material/produkte", json=sonst)
-        assert r.status_code == 400 and "Herstellerangabe" in r.json["error"]
-        r = k["adm"].post("/api/material/produkte", json=dict(sonst, lifetime_source="Gebrauchsanleitung, Abschnitt 8"))
-        assert r.status_code == 201, r.get_json()
-        # Auch nachträglich: Ein Metallprodukt bekommt keine Lebensdauer.
-        assert k["adm"].put(f"/api/material/produkte/{ids['hms']}", json={"lifetime_years": 5}).status_code == 400
-        # Ohne Intervall am Produkt und in der Kategorie gibt es kein Produkt.
-        r = k["adm"].post("/api/material/produkte", json=dict(neu, model="Kein Intervall", interval_months=None))
-        assert r.status_code == 400 and "Prüfintervall" in r.json["error"]
-        # Lebensdauer an einer Kategorie nur bei textil.
-        r = k["adm"].post("/api/material/kategorien", json={"name": "Seile", "default_lifetime_years": 10})
-        assert r.status_code == 400
-
-        # Katalogsuche serverseitig mit Seiten; „Gurt“ findet auch Teilwörter, die Kategorie filtert mit Unterkategorien.
-        r = k["fuehrung"].get("/api/material/produkte?q=urt&pro_seite=1&seite=1")
-        assert r.json["gesamt"] == 1 and len(r.json["produkte"]) == 1, r.get_json()
-        r = k["fuehrung"].get(f"/api/material/produkte?kategorie={ids['psa']}&pro_seite=2&seite=2")
-        assert r.json["gesamt"] == 5 and len(r.json["produkte"]) == 2 and r.json["seite"] == 2, r.get_json()
-    print("Katalogtest bestanden.")
-
-
 # --- 6. Suche: seit dem 09.12.2026 in tests/test_mat_bestand.py::test_suche (Plan „Tests nach Funktion“) ------------
 
 
 # --- 7. Journal: seit dem 09.12.2026 in tests/test_mat_nachweis.py::test_journal ----------------------------------
 
 # --- 8. Formulare und Dokumente ------------------------------------------------------------------------------
-
-def test_formulare_und_dokumente():
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        kp = k["katalog"]
-        punkte = [{"gruppe": "Kennzeichnung", "text": "Testpunkt A", "art": "yesno", "soll": "ja", "kritisch": True},
-                  {"gruppe": "Zustand", "text": "Testpunkt B", "art": "yesno", "soll": "nein"},
-                  {"text": "Bemerkung zum Test", "art": "text", "pflicht": False}]
-        # Ja/Nein braucht einen Sollwert. („kritisch“ – bis 03.11.2026 nur an Ja/Nein-Punkten – wird übergangen.)
-        r = kp.post("/api/material/formular-pool", json={"kategorie_id": ids["gurte"], "titel": "x",
-                                                          "punkte": [{"text": "x", "art": "yesno"}]})
-        assert r.status_code == 400 and "Sollwert" in r.json["error"]
-        # Seit dem Formular-Pool (Schritt 38): ein Formular im Pool der Kategorie, Standard der Kategorie per Zuweisung.
-        r = kp.post("/api/material/formular-pool", json={"kategorie_id": ids["gurte"], "titel": "Gurt generisch",
-                                                          "punkte": punkte})
-        assert r.status_code == 201, r.get_json()
-        generisch = r.json["formular"]
-        pool = generisch["formular_id"]
-        assert generisch["version"] == 1 and not generisch["aktiv"] and len(generisch["punkte"]) == 3
-        assert kp.post(f"/api/material/formulare/{generisch['id']}/aktivieren", json={}).status_code == 200
-        assert kp.put(f"/api/material/formular-pool/{pool}/zuweisung", json={"kategorien": [ids["gurte"]], "produkte": []}).status_code == 200
-        # Gilt für jedes Produkt der Kategorie – bis dem Produkt ein anderes zugewiesen ist.
-        p = kp.get(f"/api/material/produkte/{ids['gurt']}").json["produkt"]
-        assert p["formular"]["id"] == generisch["id"] and "Gurte" in p["formular"]["quelle"], p["formular"]
-        spezifisch = kp.get(f"/api/material/formulare/{formular_neu(kp, {'produkt_id': ids['gurt']}, 'Gurt Alpha spezifisch', punkte[:1])}").json["formular"]
-        p = kp.get(f"/api/material/produkte/{ids['gurt']}").json["produkt"]
-        assert p["formular"]["id"] == spezifisch["id"] and p["formular"]["quelle"] == "dem Produkt zugewiesen"
-        assert kp.put(f"/api/material/formular-pool/{spezifisch['formular_id']}/zuweisung",
-                      json={"kategorien": [], "produkte": []}).status_code == 200
-        assert kp.get(f"/api/material/produkte/{ids['gurt']}").json["produkt"]["formular"]["id"] == generisch["id"]
-        # Neue Version übernimmt die Punkte; Aktivieren löst die alte ab – höchstens eine aktiv.
-        r = kp.post("/api/material/formulare", json={"formular_id": pool})
-        v2 = r.json["formular"]
-        assert v2["version"] == 2 and [x["text"] for x in v2["punkte"]] == ["Testpunkt A", "Testpunkt B", "Bemerkung zum Test"]
-        assert kp.post(f"/api/material/formulare/{v2['id']}/aktivieren", json={}).status_code == 200
-        versionen = kp.get(f"/api/material/formulare?formular={pool}").json["formulare"]
-        assert [(f["version"], f["aktiv"]) for f in versionen] == [(2, True), (1, False)]
-        # Eine benutzte Version bleibt unverändert; geändert wird über eine neue.
-        with app.app_context():
-            from app import db
-            db.execute("INSERT INTO mat_folder (name, kind, created_at, updated_at) VALUES ('G', 'gliederung', 'x', 'x')")
-            db.execute("INSERT INTO mat_item (product_id, folder_id, serial_no, inventory_no, qr_token, created_at, updated_at) "
-                       "VALUES (?, 1, 'S', 'M-999999', 't', 'x', 'x')", (ids["hms"],))
-            db.execute("INSERT INTO mat_inspection (item_id, form_id, form_version, inspected_on, kind, created_at, updated_at) "
-                       "VALUES (1, ?, 2, '2026-10-01', 'periodisch', 'x', 'x')", (v2["id"],))
-        r = kp.put(f"/api/material/formulare/{v2['id']}", json={"titel": "geändert"})
-        assert r.status_code == 409 and "neue Version" in r.json["error"]
-        assert kp.delete(f"/api/material/formulare/{v2['id']}", headers=H).status_code == 409
-        assert kp.get(f"/api/material/formulare/{v2['id']}").json["formular"]["benutzt"] is True
-        assert kp.post("/api/material/formulare", json={"formular_id": pool}).json["formular"]["version"] == 3
-        # Unbenutzt und inaktiv: löschbar; die Formularpflege steht im Journal.
-        assert kp.delete(f"/api/material/formulare/{generisch['id']}", headers=H).status_code == 200
-        journal = kp.get(f"/api/material/formulare/{v2['id']}").json["formular"]["journal"]
-        assert [j["action"] for j in journal if j["entity"] == "form" and j["entity_id"] == v2["id"]][-2:] == [
-            "aktiviert", "angelegt"], journal
-
-        # Herstellerdokumente: PDF hochladen, neue Version, zurückziehen – am Produkt, für alle Artikel.
-        def hoch(url, inhalt, name, **felder):
-            return kp.post(url, data=dict(felder, file=(io.BytesIO(inhalt), name)), headers=H, content_type="multipart/form-data")
-        r = hoch(f"/api/material/produkte/{ids['gurt']}/dokumente", PDF, "anleitung.pdf", kind="gebrauchsanleitung",
-                 version="03/2024", valid_from="2024-03-01")
-        assert r.status_code == 201, r.get_json()
-        d1 = r.json["dokumente"][0]
-        assert d1["gilt"] and d1["sha256"] and d1["datei"].startswith("/media/material/dok/")
-        assert hoch(f"/api/material/produkte/{ids['gurt']}/dokumente", b"<html>x</html>", "boese.pdf", kind="datenblatt").status_code == 400
-        assert hoch(f"/api/material/produkte/{ids['gurt']}/dokumente", b"MZ", "x.exe", kind="datenblatt").status_code == 400
-        r = hoch(f"/api/material/dokumente/{d1['id']}/version", PDF + b"%v2", "anleitung-v2.pdf", version="09/2026")
-        assert r.status_code == 201, r.get_json()
-        docs = {d["id"]: d for d in r.json["dokumente"]}
-        neu_id = r.json["dokument_id"]
-        assert docs[neu_id]["gilt"] and not docs[d1["id"]]["gilt"] and docs[d1["id"]]["abgeloest_durch"] == neu_id
-        assert docs[neu_id]["kind"] == "gebrauchsanleitung" and docs[neu_id]["title"] == "anleitung"
-        assert hoch(f"/api/material/dokumente/{d1['id']}/version", PDF, "x.pdf").status_code == 409   # nur die neueste ersetzen
-        r = kp.post(f"/api/material/produkte/{ids['gurt']}/dokumente", json={"kind": "datenblatt", "title": "Online",
-                                                                             "url": "https://hersteller.example/blatt"})
-        assert r.status_code == 201
-        url_doc = [d for d in r.json["dokumente"] if d["url"]][0]
-        assert kp.post(f"/api/material/dokumente/{url_doc['id']}/zurueckziehen", json={}).status_code == 200
-        assert kp.post(f"/api/material/dokumente/{url_doc['id']}/zurueckziehen", json={}).status_code == 409
-        # Das am Prüftag gültige Dokument (für Protokolle): vor der neuen Version die alte.
-        with app.app_context():
-            from app.material.services import katalog
-            alt = katalog.gueltige_dokumente(ids["gurt"], "2025-01-01")
-            assert [d["id"] for d in alt] == [d1["id"]], alt
-        # Auslieferung nur mit Zugang zum Modul – den gibt der Führungskraft seit Phase 2 erst eine Freigabe.
-        gliederung(k["adm"], "OG Zugang")
-        assert k["fuehrung"].get(docs[neu_id]["datei"]).status_code == 200
-        assert k["fuehrung"].get(docs[neu_id]["datei"]).headers["Content-Security-Policy"].startswith("default-src 'none'")
-        assert k["nutzer"].get(docs[neu_id]["datei"]).status_code == 403
-        assert app.test_client().get(docs[neu_id]["datei"]).status_code in (302, 401)
-        # Produktbild über die vorhandene Pipeline (Web- und Vorschaufassung).
-        r = kp.post(f"/api/material/produkte/{ids['gurt']}/bild", data={"file": (jpeg(), "gurt.jpg")}, headers=H,
-                    content_type="multipart/form-data")
-        assert r.status_code == 200 and r.json["produkt"]["vorschau"].endswith(".jpg"), r.get_json()
-        assert k["fuehrung"].get(r.json["produkt"]["vorschau"]).status_code == 200
-        assert kp.post(f"/api/material/produkte/{ids['gurt']}/bild", data={"file": (io.BytesIO(PDF), "x.pdf")}, headers=H,
-                       content_type="multipart/form-data").status_code == 400
-        # Die Vorschau eines Produktbilds zeigt das ganze Produkt, auch hochkant – kein Ausschnitt aus der
-        # Mitte. Ordnerfotos bleiben beim quadratischen Ausschnitt (wie Karte und Alben).
-        r = kp.post(f"/api/material/produkte/{ids['hms']}/bild", data={"file": (jpeg(200, 400), "hoch.jpg")}, headers=H,
-                    content_type="multipart/form-data")
-        assert r.status_code == 200, r.get_json()
-        assert Image.open(io.BytesIO(k["fuehrung"].get(r.json["produkt"]["vorschau"]).data)).size == (128, 256)
-        gid, _ = gliederung(k["wart"])
-        r = k["wart"].post(f"/api/material/ordner/{gid}/foto", data={"file": (jpeg(200, 400), "ordner.jpg")}, headers=H,
-                           content_type="multipart/form-data")
-        assert r.status_code == 200, r.get_json()
-        assert Image.open(io.BytesIO(k["wart"].get(r.json["ordner"]["vorschau"]).data)).size == (256, 256)
-    print("Formular- und Dokumenttest bestanden.")
-
 
 # --- 9. Status: Python und SQL sagen dasselbe ---------------------------------------------------------------
 
@@ -594,112 +412,6 @@ def test_sperre_und_aussonderung():
     print("Sperr- und Aussonderungstest bestanden.")
 
 
-def test_listen_und_formular():
-    """Wünsche aus der Durchsicht von Lieferung 2: lange Prüfanweisungen, sortierbare Listen."""
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        adm, kp, w, p1 = k["adm"], k["katalog"], k["wart"], k["pruefer"]
-        ids = katalog_grund(adm)
-        pruef_formulare(kp, ids)
-        # Ein Prüfpunkt darf eine ganze Prüfanweisung sein (bis 1000 Zeichen) – im Editor wie im Import.
-        anweisung = "Kontrolle des Zustands der Verriegelungshülse (z. B. Deformierungen, Risse, Korrosion). " * 10
-        assert 800 < len(anweisung.strip()) <= 1000
-        r = kp.post("/api/material/formular-pool", json={"kategorie_id": ids["gurte"], "titel": "Lang", "punkte": [
-            {"text": anweisung, "art": "yesno", "soll": "nein"}]})
-        assert r.status_code == 201 and r.json["formular"]["punkte"][0]["text"] == anweisung.strip(), r.get_json()
-        r = kp.post("/api/material/formular-pool", json={"kategorie_id": ids["gurte"], "titel": "Zu lang", "punkte": [
-            {"text": "x" * 1001, "art": "yesno", "soll": "nein"}]})
-        assert r.status_code == 400 and "1000" in r.json["error"], r.get_json()
-        # Das Formular, das einem Produkt zugewiesen ist, nennt seine Heimat (die Leiste links markiert sie).
-        spez = kp.get(f"/api/material/produkte/{ids['gurt']}").json["produkt"]["formular"]["id"]
-        assert kp.get(f"/api/material/formulare/{spez}").json["formular"]["formular"]["heimat"]["id"] == ids["gurte"]
-
-        # Katalog: sortierbar nach Hersteller, Intervall (auch geerbt), Bestand – auf dem Server, über alle Seiten.
-        r = adm.post("/api/material/produkte", json={"category_id": ids["karabiner"], "manufacturer": "Alpenwerk",
-                                                     "model": "HMS Zeta", "material_kind": "metall_hardware", "interval_months": 6})
-        assert r.status_code == 201, r.get_json()
-        zeta = r.json["produkt"]["id"]
-        def produkte(**a):
-            r = kp.get("/api/material/produkte", query_string=dict(a, pro_seite=2))
-            assert r.status_code == 200, r.get_json()
-            return [x["id"] for x in r.json["produkte"]], r.json["gesamt"]
-        assert produkte(sort="hersteller") == ([zeta, ids["gurt"]], 3)
-        assert produkte(sort="hersteller", richtung="ab")[0][0] in (ids["gurt"], ids["hms"])
-        assert produkte(sort="intervall", seite=1)[0][0] == zeta                   # 6 Monate vor 12
-        assert produkte(sort="intervall", richtung="ab", seite=2)[0] == [zeta]      # absteigend: zuletzt
-        gid, _ = gliederung(w)
-        neuer_artikel(w, ids["hms"], gid, serial_no="H1")
-        neuer_artikel(w, ids["hms"], gid, serial_no="H2")
-        assert produkte(sort="bestand", richtung="ab")[0][0] == ids["hms"]
-        for falsch in ({"sort": "passwort"}, {"sort": "hersteller", "richtung": "quer"}):
-            assert kp.get("/api/material/produkte", query_string=falsch).status_code == 400
-
-        # Artikellisten: Ordner, Fälligkeiten und Suche sortieren nach Spalte, Status nach Dringlichkeit.
-        z = neuer_artikel(w, zeta, gid, serial_no="Z1")
-        assert abschluss(p1, starten(p1, z["id"]).json["pruefung"]["id"], ergebnis="einsatzbereit").status_code == 200
-        def ordner(**a):
-            r = w.get(f"/api/material/ordner/{gid}", query_string=a)
-            assert r.status_code == 200, r.get_json()
-            return [x["serial_no"] for x in r.json["ordner"]["artikel"]]
-        assert ordner(sort="hersteller") == ["Z1", "H1", "H2"]
-        assert ordner(sort="serie", richtung="ab") == ["Z1", "H2", "H1"]
-        assert ordner(sort="status")[-1] == "Z1"                                    # neu vor einsatzbereit
-        assert ordner(sort="faellig")[:2] == ["H1", "H2"]                           # Eingangsprüfung zuerst
-        r = w.get("/api/material/faellig", query_string={"status": "neu,einsatzbereit", "sort": "hersteller"})
-        assert [x["serial_no"] for x in r.json["artikel"]] == ["Z1", "H1", "H2"], r.get_json()
-        r = w.get("/api/material/suche", query_string={"q": "M-0", "sort": "serie", "richtung": "ab"})
-        assert [x["serial_no"] for x in r.json["treffer"]] == ["Z1", "H2", "H1"], r.get_json()
-        assert w.get(f"/api/material/ordner/{gid}", query_string={"sort": "ablage; DROP TABLE mat_item"}).status_code == 400
-
-        # Den Namen eines Herstellerdokuments ändert die Material-Verwaltung nachträglich – nur den Namen.
-        r = kp.post(f"/api/material/produkte/{ids['hms']}/dokumente", data={"kind": "gebrauchsanleitung", "title": "scan_0815",
-                    "url": "https://example.org/anleitung.pdf"}, headers=H, content_type="multipart/form-data")
-        assert r.status_code == 201, r.get_json()
-        did = r.json["dokument_id"]
-        assert w.put(f"/api/material/dokumente/{did}", json={"title": "x"}).status_code == 403
-        assert kp.put(f"/api/material/dokumente/{did}", json={"title": "  "}).status_code == 400
-        r = kp.put(f"/api/material/dokumente/{did}", json={"title": "Gebrauchsanleitung HMS Beta"})
-        assert r.status_code == 200, r.get_json()
-        dok = next(x for x in r.json["dokumente"] if x["id"] == did)
-        assert dok["title"] == "Gebrauchsanleitung HMS Beta" and dok["url"] == "https://example.org/anleitung.pdf"
-        eintrag = next(e for e in kp.get(f"/api/material/produkte/{ids['hms']}").json["produkt"]["journal"] if e["action"] == "umbenannt")
-        assert eintrag["vorher"] == {"title": "scan_0815"} and eintrag["nachher"] == {"title": "Gebrauchsanleitung HMS Beta"}
-
-        # Dokumente an einer Kategorie gelten für alle Produkte darin und in den Unterkategorien.
-        kat_url = f"/api/material/kategorien/{ids['psa']}/dokumente"
-        assert w.post(kat_url, json={"kind": "pflegehinweis", "url": "https://example.org/pflege.pdf"}).status_code == 403
-        r = kp.post(kat_url, data={"kind": "pflegehinweis", "title": "Pflegehinweise PSA", "url": "https://example.org/pflege.pdf"},
-                    headers=H, content_type="multipart/form-data")
-        assert r.status_code == 201, r.get_json()
-        kdid = r.json["dokument_id"]
-        assert [d["title"] for d in kp.get(kat_url).json["dokumente"]] == ["Pflegehinweise PSA"]
-        geerbt = kp.get(f"/api/material/produkte/{ids['hms']}").json["produkt"]["kategorie_dokumente"]   # HMS: Unterkategorie
-        assert [(d["title"], d["herkunft"]["id"]) for d in geerbt] == [("Pflegehinweise PSA", ids["psa"])], geerbt
-        h1 = next(x for x in w.get(f"/api/material/ordner/{gid}").json["ordner"]["artikel"] if x["serial_no"] == "H1")
-        assert "Pflegehinweise PSA" in [d["title"] for d in w.get(f"/api/material/artikel/{h1['id']}").json["artikel"]["dokumente"]]
-        # Umbenennen, neue Version, zurückziehen wie am Produkt; die Prüfung merkt sich, was am Prüftag galt.
-        assert kp.put(f"/api/material/dokumente/{kdid}", json={"title": "Pflegehinweise PSA (Hersteller)"}).status_code == 200
-        r = kp.post(f"/api/material/dokumente/{kdid}/version", data={"title": "Pflegehinweise PSA 2026", "url": "https://example.org/pflege2.pdf"},
-                    headers=H, content_type="multipart/form-data")
-        assert r.status_code == 201 and [d["title"] for d in r.json["dokumente"] if d["gilt"]] == ["Pflegehinweise PSA 2026"], r.get_json()
-        pr = starten(p1, h1["id"]).json["pruefung"]
-        assert abschluss(p1, pr["id"], ergebnis="einsatzbereit").status_code == 200
-        doks = p1.get(f"/api/material/pruefungen/{pr['id']}").json["pruefung"]["dokumente"]
-        assert any(d["title"] == "Pflegehinweise PSA 2026" and d["kategorie"] == "PSA gegen Absturz" for d in doks), doks
-        # Eine leere Kategorie lässt sich samt ihren Dokumenten löschen; das Journal vermerkt es.
-        leer_id = adm.post("/api/material/kategorien", json={"name": "Leer"}).json["kategorie"]["id"]
-        r = kp.post(f"/api/material/kategorien/{leer_id}/dokumente", data={"kind": "sonstiges", "url": "https://example.org/x.pdf"},
-                    headers=H, content_type="multipart/form-data")
-        leer_dok = r.json["dokument_id"]
-        assert kp.delete(f"/api/material/kategorien/{leer_id}", headers=H).status_code == 200
-        with app.app_context():
-            from app import db
-            assert db.query("SELECT 1 FROM mat_product_document WHERE id = ?", (leer_dok,), one=True) is None
-            assert db.query("SELECT 1 FROM mat_audit WHERE entity = 'document' AND entity_id = ? AND action = 'geloescht'",
-                            (leer_dok,), one=True)
-    print("Listen- und Formulartest bestanden.")
-
-
 def test_migration_lieferung2():
     """Eine Datenbank aus Lieferung 1 (Schemaversion 1) kommt mit allen Zeilen auf Version 2."""
     from app.material import models
@@ -805,174 +517,6 @@ def test_migration_lieferung2():
 
 # --- Meldungen fehlender Produkte ----------------------------------------------------------------------
 
-def test_artikelnummer_eindeutig():
-    """Eine Artikelnummer gibt es je Hersteller nur einmal – Schreibweise egal, leer zählt nicht; bei einem anderen
-    Hersteller ist sie ein anderes Produkt (Entscheidung vom 22.10.2026: Petzl und Rock Exotica vergeben beide P53
-    und P54). Geprüft beim Anlegen, beim Ändern der Nummer oder des Herstellers, im Katalogimport und bei Meldungen;
-    die Oberfläche fragt schon beim Tippen nach – mit dem Hersteller aus dem Formular."""
-    from app.material.services import meldung
-    alt = mails_abfangen(meldung, lambda an, betreff, inhalt: True)
-    try:
-        with tempfile.TemporaryDirectory() as tmp:
-            app, k = umgebung(tmp)
-            ids = katalog_grund(k["adm"])
-            gliederung(k["adm"])      # Zugang zum Modul gibt seit Phase 2 erst eine Freigabe (hier: an der Gliederung)
-            kp = k["katalog"]
-
-            def neu(**f):
-                return kp.post("/api/material/produkte", json=dict({"category_id": ids["karabiner"], "manufacturer": "Testwerk",
-                                                                   "model": "Karabiner X", "material_kind": "metall_hardware",
-                                                                   "interval_months": 12}, **f))
-            # Anlegen: dieselbe Nummer beim selben Hersteller (anders geschrieben, anderes Modell) wird abgewiesen …
-            for nr in ("GA-100", "ga 100", "GA100"):
-                r = neu(article_no=nr)
-                assert r.status_code == 409 and "bei Testwerk schon vergeben" in r.json["error"] \
-                    and "Gurt Alpha" in r.json["error"], r.get_json()
-            # … bei einem anderen Hersteller (auch nur anders geschrieben zählt nicht: „Test-Werk“ ist Testwerk) nicht.
-            assert neu(manufacturer="Test-Werk", article_no="GA-100").status_code == 409
-            r = neu(manufacturer="Anderwerk", article_no="GA-100")
-            assert r.status_code == 201, r.get_json()
-            fremd = r.json["produkt"]["id"]
-            # Ohne Artikelnummer (auch „-“ oder „/“) beliebig oft.
-            for i, nr in enumerate(("", "-", "", "/")):
-                assert neu(model=f"Ohne Nummer {i}", article_no=nr).status_code == 201, nr
-            r = neu(article_no="AX-1")
-            assert r.status_code == 201
-            ax = r.json["produkt"]["id"]
-            # Ändern: auf eine beim Hersteller vergebene Nummer nicht; die eigene (anders geschrieben) behalten schon.
-            r = kp.put(f"/api/material/produkte/{ax}", json={"article_no": "HB 7"})
-            assert r.status_code == 409 and "HMS Beta" in r.json["error"], r.get_json()
-            assert kp.put(f"/api/material/produkte/{ax}", json={"article_no": "ax1", "description": "neu"}).status_code == 200
-            # Auch der Hersteller zählt: Das Anderwerk-Produkt mit GA-100 darf nicht zu Testwerk werden …
-            r = kp.put(f"/api/material/produkte/{fremd}", json={"manufacturer": "Testwerk"})
-            assert r.status_code == 409 and "Gurt Alpha" in r.json["error"], r.get_json()
-            # … zu einem dritten Hersteller schon; und die Nummer des anderen Herstellers ist für Anderwerk frei.
-            assert kp.put(f"/api/material/produkte/{fremd}", json={"manufacturer": "Drittwerk"}).status_code == 200
-            assert kp.put(f"/api/material/produkte/{fremd}", json={"article_no": "HB-7"}).status_code == 200
-            # Eine Dopplung aus der Zeit vor der Regel blockiert andere Änderungen nicht – nur eine neue vergebene Nummer.
-            with app.app_context():
-                from app import db
-                from app.material.services import katalog as kat
-                ts = "2026-01-01T00:00:00+00:00"
-                db.execute("INSERT INTO mat_product (category_id, manufacturer, model, article_no, dedupe_key, material_kind, "
-                           "interval_months, created_at, updated_at) VALUES (?, 'Testwerk', 'Altmodell', 'GA-100', ?, "
-                           "'metall_hardware', 12, ?, ?)", (ids["karabiner"], kat.dedupe_key("Testwerk", "Altmodell", "GA-100"), ts, ts))
-                altid = db.query("SELECT id FROM mat_product WHERE model = 'Altmodell'", one=True)["id"]
-            assert kp.put(f"/api/material/produkte/{altid}", json={"description": "geändert"}).status_code == 200
-            assert kp.put(f"/api/material/produkte/{altid}", json={"article_no": "AX-1"}).status_code == 409
-            # Hinweis beim Tippen: wem die Nummer bei diesem Hersteller gehört (ohne das gerade bearbeitete Produkt);
-            # ohne Hersteller oder bei einem anderen kein Treffer.
-            r = kp.get("/api/material/produkte/artikelnummer?nr=ga%20100&hersteller=test-werk")
-            assert r.status_code == 200 and r.json["produkt"]["name"] == "Testwerk Gurt Alpha", r.get_json()
-            # Der Name mit der Beschreibung als Zusatz, ohne Strich (Nachbesserungen vom 18.10.2026).
-            assert kp.get(f"/api/material/produkte/artikelnummer?nr=GA-100&hersteller=Testwerk&ausser={ids['gurt']}").json["produkt"]["name"] \
-                == "Testwerk Altmodell geändert"
-            for q in ("nr=-&hersteller=Testwerk", "nr=ZZ-9&hersteller=Testwerk", "nr=&hersteller=Testwerk", "nr=GA-100",
-                      "nr=GA-100&hersteller=Anderwerk"):
-                assert kp.get(f"/api/material/produkte/artikelnummer?{q}").json["produkt"] is None, q
-            assert k["wart"].get("/api/material/produkte/artikelnummer?nr=GA-100&hersteller=Testwerk").status_code == 200
-            assert k["nutzer"].get("/api/material/produkte/artikelnummer?nr=GA-100&hersteller=Testwerk").status_code == 403
-            # Meldungen: Gehört die Nummer bei diesem Hersteller schon einem Produkt, gibt es nichts zu melden –
-            # bei einem anderen Hersteller ist es ein anderes Produkt.
-            r = k["wart"].post("/api/material/meldungen", headers=H, json={"manufacturer": "Testwerk", "model": "Irgendwas",
-                                                                          "article_no": "hb-7"})
-            assert r.status_code == 409 and "HMS Beta" in r.json["error"], r.get_json()
-            r = k["wart"].post("/api/material/meldungen", headers=H, json={"manufacturer": "Fremdwerk", "model": "Irgendwas",
-                                                                          "article_no": "hb-7"})
-            assert r.status_code == 201, r.get_json()
-            mid = r.json["meldung"]["id"]
-            # Als Treffer („steht inzwischen im Katalog“) zählt nur das Produkt desselben Herstellers mit der Nummer –
-            # nicht Testwerk HMS Beta oder das Drittwerk-Produkt, die sie auch tragen.
-            assert kp.get(f"/api/material/meldungen/{mid}").json["meldung"]["treffer"] is None
-            r = neu(manufacturer="Fremdwerk", model="Irgendwas Neu", article_no="HB-7")
-            assert r.status_code == 201, r.get_json()
-            assert kp.get(f"/api/material/meldungen/{mid}").json["meldung"]["treffer"]["id"] == r.json["produkt"]["id"]
-            # Katalogimport: dieselbe Regel, mit Fehlerzeile – und nichts gespeichert; bei einem anderen Hersteller
-            # geht die Nummer durch (Format 2 wie Format 1).
-            with app.app_context():
-                from app.material.services import importer
-                zeile = {"kategorie": ["PSA gegen Absturz", "Karabiner"], "hersteller": "Testwerk", "modell": "Kopie",
-                         "artikelnummer": "GA 100", "materialart": "metall_hardware", "intervall_monate": 12}
-                bericht = importer.importieren({"format": "stroemis-material-katalog", "version": 1, "produkte": [zeile]})
-                assert not bericht["gespeichert"] and any("schon vergeben" in f for f in bericht["fehler"]), bericht
-                bericht = importer.importieren({"format": "stroemis-material-katalog", "version": 2,
-                                                "kategorien": [{"uid": "c" * 32, "name": "Importkategorie"}],
-                                                "produkte": [dict(zeile, uid="d" * 32, kategorie=["Importkategorie"],
-                                                                  hersteller="Importwerk")]})
-                assert bericht["gespeichert"] and not bericht["fehler"], bericht
-                assert [p["manufacturer"] for p in kat.produkte_mit_artikelnummer("ga100")] == ["Testwerk", "Testwerk", "Importwerk"]
-    finally:
-        mails_zurueck(alt)
-    print("Artikelnummerntest bestanden.")
-
-
-def test_produkt_variante():
-    """Ein Produkt als neue Variante kopieren: Stammdaten ja, eine eigene Artikelnummer Pflicht, Dokumente nach
-    Wahl (nur aktuelle, Dateien kopiert), Produktbild und spezifische Formulare nie."""
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        pruef_formulare(k["katalog"], ids)                 # u. a. ein spezifisches Formular für den Gurt Alpha
-        kp, gurt = k["katalog"], ids["gurt"]
-        assert kp.post(f"/api/material/produkte/{gurt}/bild", data={"file": (jpeg(), "gurt.jpg")}, headers=H).status_code == 200
-        dok = f"/api/material/produkte/{gurt}/dokumente"
-        r = kp.post(dok, headers=H, data={"kind": "gebrauchsanleitung", "title": "Anleitung", "valid_from": "2026-01-01",
-                                          "file": (io.BytesIO(PDF), "anleitung.pdf")})
-        alt_v1 = r.json["dokument_id"]
-        r = kp.post(f"/api/material/dokumente/{alt_v1}/version", headers=H, data={"title": "Anleitung", "version": "2026",
-                                                                                 "valid_from": "2026-02-01",
-                                                                                 "file": (io.BytesIO(PDF + b"%v2"), "anleitung2.pdf")})
-        assert r.status_code == 201, r.get_json()
-        v2 = r.json["dokument_id"]
-        link = kp.post(dok, headers=H, json={"kind": "datenblatt", "title": "Datenblatt", "url": "https://example.org/gurt"}).json["dokument_id"]
-        weg = kp.post(dok, headers=H, json={"kind": "sonstiges", "title": "Alt", "url": "https://example.org/alt"}).json["dokument_id"]
-        assert kp.post(f"/api/material/dokumente/{weg}/zurueckziehen", headers=H, json={}).status_code == 200
-        quelle = kp.get(f"/api/material/produkte/{gurt}").json["produkt"]
-        stamm = {f: quelle[f] for f in ("category_id", "manufacturer", "model", "norm", "material_kind", "interval_months",
-                                        "lifetime_years", "lifetime_source", "description")}
-        url = f"/api/material/produkte/{gurt}/variante"
-        assert k["wart"].post(url, json=dict(stamm, article_no="GA-200"), headers=H).status_code == 403
-        r = kp.post(url, json=dict(stamm, article_no=" - "), headers=H)
-        assert r.status_code == 400 and "eigene Artikelnummer" in r.json["error"], r.get_json()
-        r = kp.post(url, json=dict(stamm, article_no="ga 100"), headers=H)            # die alte Nummer: dasselbe Produkt
-        assert r.status_code == 409 and "Gurt Alpha" in r.json["error"], r.get_json()
-        r = kp.post(url, json=dict(stamm, model="Gurt Alpha L", article_no="HB-7"), headers=H)   # vergeben an HMS Beta
-        assert r.status_code == 409 and "schon vergeben" in r.json["error"], r.get_json()
-        # Bei einem anderen Hersteller ist dieselbe Nummer frei (seit dem 22.10.2026 nur je Hersteller eindeutig).
-        r = kp.post(url, json=dict(stamm, manufacturer="Fremdwerk", article_no="HB-7"), headers=H)
-        assert r.status_code == 201 and r.json["produkt"]["manufacturer"] == "Fremdwerk", r.get_json()
-        for falsch in ([alt_v1], [weg], [999999], ["x"]):
-            r = kp.post(url, json=dict(stamm, article_no="GA-200", dokumente=falsch), headers=H)
-            assert r.status_code == 400, (falsch, r.get_json())
-        orig = os.path.join(app.config["MEDIA_DIR"], "material", "dok")
-        vorher = set(os.listdir(orig))
-        r = kp.post(url, json=dict(stamm, article_no="GA-200", model="Gurt Alpha L", dokumente=[v2, link]), headers=H)
-        assert r.status_code == 201, r.get_json()
-        neu = r.json["produkt"]
-        assert neu["article_no"] == "GA-200" and neu["model"] == "Gurt Alpha L" and neu["lifetime_years"] == quelle["lifetime_years"]
-        assert neu["bild"] is None, neu["bild"]
-        docs = {d["title"]: d for d in neu["dokumente"]}
-        assert set(docs) == {"Anleitung", "Datenblatt"} and docs["Anleitung"]["version"] == "2026", docs
-        alt_v2 = next(d for d in quelle["dokumente"] if d["id"] == v2)
-        # Seit Schritt 18 nennt die Variante dieselbe Datei (eine je Inhalt) – bis dahin wurde sie kopiert.
-        assert docs["Anleitung"]["sha256"] == alt_v2["sha256"] and docs["Anleitung"]["datei"] == alt_v2["datei"]
-        assert docs["Datenblatt"]["url"] == "https://example.org/gurt" and not docs["Datenblatt"]["datei"]
-        assert set(os.listdir(orig)) == vorher                                 # keine Kopie, der Link ohnehin nicht
-        # Eine Zuweisung kommt nicht mit (Formular-Pool): Für die Variante gilt der Standard der Kategorie.
-        f = kp.get(f"/api/material/produkte/{neu['id']}").json["produkt"]["formular"]
-        assert f is None or f["art"] == "standard", f
-        journal = kp.get(f"/api/material/produkte/{neu['id']}").json["produkt"]["journal"]
-        assert any(e["action"] == "variante" and e["nachher"]["von"] == gurt for e in journal), journal
-        # Ohne Dokumente geht es auch; und das Löschen der Variante lässt die gemeinsame Datei beim Original.
-        r = kp.post(url, json=dict(stamm, article_no="GA-300", model="Gurt Alpha XL"), headers=H)
-        assert r.status_code == 201 and r.json["produkt"]["dokumente"] == [], r.get_json()
-        assert kp.delete(f"/api/material/produkte/{neu['id']}", headers=H).status_code == 200
-        assert set(os.listdir(orig)) == vorher
-        assert kp.get(alt_v2["datei"]).status_code == 200
-        assert kp.get(f"/api/material/produkte/{gurt}").json["produkt"]["bild"]
-    print("Variantentest bestanden.")
-
-
 # --- Lieferung 3: Nachweis ----------------------------------------------------------------------------------
 
 ST_VERA = "/home/harness/devtools/bin/st-vera"
@@ -1038,52 +582,10 @@ def test_aussonderungsprotokoll():
     print("Aussonderungsprotokolltest bestanden.")
 
 
-def test_durchsichtige_bilder():
-    """Produktbilder mit durchsichtigem Hintergrund (freigestellte PNGs) stehen auf Weiß, nicht auf Schwarz – neu
-    hochgeladene sofort, schon vorhandene nach der einmaligen Reparatur beim Start."""
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        frei = Image.new("RGBA", (600, 400), (0, 0, 0, 0))
-        from PIL import ImageDraw
-        ImageDraw.Draw(frei).ellipse([150, 80, 450, 320], fill=(220, 120, 20, 255))
-        for modus in ("RGBA", "P", "LA"):
-            buf = io.BytesIO()
-            (frei if modus == "RGBA" else frei.convert(modus)).save(buf, "PNG", **({"transparency": 0} if modus == "P" else {}))
-            buf.seek(0)
-            r = k["katalog"].post(f"/api/material/produkte/{ids['gurt']}/bild", data={"file": (buf, "frei.png")}, headers=H,
-                                  content_type="multipart/form-data")
-            assert r.status_code == 200, r.get_json()
-            p = r.json["produkt"]
-            for url in (p["bild"], p["vorschau"]):
-                bild = Image.open(io.BytesIO(k["katalog"].get(url).data)).convert("RGB")
-                assert min(bild.getpixel((1, 1))) > 240, (modus, url, bild.getpixel((1, 1)))
-        # Ein Bild aus der Zeit davor (Vorschau schwarz) wird beim nächsten Start aus dem Original neu erzeugt.
-        medien = os.path.join(tmp, "media", "material")
-        key = os.path.splitext(p["original"].rsplit("/", 1)[1])[0]
-        for art in ("web", "thumb"):
-            Image.new("RGB", (60, 40), (0, 0, 0)).save(os.path.join(medien, art, key + ".jpg"), "JPEG")
-        conn = sqlite3.connect(os.path.join(tmp, "stroemis.db"))
-        conn.execute("DELETE FROM mat_meta WHERE schluessel = 'bilder_weiss'")
-        conn.commit()
-        conn.close()
-        make_app(tmp)
-        for art in ("web", "thumb"):
-            bild = Image.open(os.path.join(medien, art, key + ".jpg")).convert("RGB")
-            assert bild.size != (60, 40) and min(bild.getpixel((1, 1))) > 240, (art, bild.size, bild.getpixel((1, 1)))
-    print("Bildtest (durchsichtiger Hintergrund) bestanden.")
-
-
 if __name__ == "__main__":
     test_migration()
-    test_katalog()
-    test_formulare_und_dokumente()
     test_import()
     test_review_befunde()
     test_sperre_und_aussonderung()
-    test_listen_und_formular()
     test_migration_lieferung2()
-    test_artikelnummer_eindeutig()
-    test_produkt_variante()
     test_aussonderungsprotokoll()
-    test_durchsichtige_bilder()

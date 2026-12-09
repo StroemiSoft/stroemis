@@ -1641,3 +1641,95 @@ def mailfehler_einfuegen(app, konto_ref, folder_id=None, art="mangel", rolle="ve
             "created_at, erledigt_at, erledigt_von_name) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
             (art, klasse, bezug[0], bezug[1], folder_id, konto_ref, rolle, betreff, "[Mailserver] nicht erreichbar",
              created_at or db.now(), erledigt, "Test" if erledigt else None))
+
+
+# --- Katalog: Austausch, Bestandsliste, Produkt mit allen Feldern ---------------------------------------------------------
+# Kopien für tests/test_mat_katalog.py (Plan „Tests nach Funktion“, katalog Teil A); die Originale bleiben in ihren Dateien,
+# solange die dort noch gebraucht werden (test_material.import_abwarten, test_material_katalog.importieren/exportieren/
+# umschreiben/katalogjson, test_material_import.csv_bytes/probelauf/uebernehmen/nach_nr, test_material_export.csv_lesen).
+
+def import_abwarten(c, r, sekunden=120):
+    """Katalogimport im Hintergrund (seit 24.10.2026): r ist die Antwort auf POST …/katalog/import (202 mit dem
+    Auftrag). Wartet auf den Thread des Laufs und liefert den Auftrag samt Bericht. (Wie test_material.import_abwarten.)"""
+    from app.material.services import importauftrag
+    assert r.status_code == 202, (r.status_code, r.get_json())
+    kennung = r.json["auftrag"]["id"]
+    assert importauftrag.warten(kennung, sekunden), "Der Import ist nicht fertig geworden."
+    s = c.get(f"/api/material/katalog/import/{kennung}")
+    assert s.status_code == 200, s.get_json()
+    assert s.json["auftrag"]["zustand"] in ("fertig", "fehlgeschlagen"), s.json
+    return s.json["auftrag"]
+
+
+def katalog_import(c, inhalt, trocken, name="katalog.zip"):
+    """Katalogdatei über die Oberfläche einlesen (Auftrag im Hintergrund, abgewartet) – liefert den Bericht. (Wie
+    test_material_katalog.importieren.)"""
+    r = c.post("/api/material/katalog/import", data={"trocken": "1" if trocken else "0", "file": (io.BytesIO(inhalt), name)},
+               headers=H, content_type="multipart/form-data")
+    return import_abwarten(c, r)["bericht"]
+
+
+def katalog_export(c):
+    """Der Katalog-Export als ZIP (Bytes). (Wie test_material_katalog.exportieren.)"""
+    r = c.get("/api/material/katalog/export")
+    assert r.status_code == 200, r.get_data()[:300]
+    assert r.mimetype == "application/zip"
+    return r.get_data()
+
+
+def katalogjson(roh):
+    """katalog.json aus einem Katalog-Export (ZIP). (Wie test_material_katalog.katalogjson.)"""
+    import json
+    import zipfile
+    with zipfile.ZipFile(io.BytesIO(roh)) as z:
+        return json.loads(z.read("katalog.json"))
+
+
+def csv_lesen(daten):
+    """CSV aus dem Export: BOM, „;“, CRLF – als Kopfzeile und Liste von dicts. (Wie test_material_export.csv_lesen.)"""
+    import csv
+    assert daten.startswith(b"\xef\xbb\xbf"), daten[:10]
+    text = daten.decode("utf-8-sig")
+    assert text.endswith("\r\n") and text.split("\r\n", 1)[0].count(";") > 3, text[:200]
+    zeilen_ = list(csv.reader(io.StringIO(text, newline=""), delimiter=";"))
+    kopf = zeilen_[0]
+    return kopf, [dict(zip(kopf, z)) for z in zeilen_[1:]]
+
+
+def bestandsliste_csv(zeilen_, kodierung="utf-8-sig", trenn=";"):
+    """Eine Bestandsliste als CSV-Bytes. (Wie test_material_import.csv_bytes.)"""
+    import csv
+    buf = io.StringIO()
+    csv.writer(buf, delimiter=trenn, lineterminator="\r\n").writerows(zeilen_)
+    return buf.getvalue().encode(kodierung)
+
+
+def _bestandsimport_senden(c, url, daten, name, felder):
+    import json
+    data = {"file": (io.BytesIO(daten), name)}
+    for k, v in felder.items():
+        data[k] = json.dumps(v) if isinstance(v, dict) else str(v)
+    return c.post(url, headers=H, content_type="multipart/form-data", data=data)
+
+
+def bestandsimport_probelauf(c, fid, daten, name="liste.csv", **felder):
+    """Probelauf des Bestandsimports in den Ordner – liefert die Antwort. (Wie test_material_import.probelauf.)"""
+    return _bestandsimport_senden(c, f"/api/material/ordner/{fid}/import/probelauf", daten, name, felder)
+
+
+def bestandsimport_uebernehmen(c, fid, daten, name="liste.csv", **felder):
+    """Bestandsimport in den Ordner übernehmen – liefert die Antwort. (Wie test_material_import.uebernehmen.)"""
+    return _bestandsimport_senden(c, f"/api/material/ordner/{fid}/import", daten, name, felder)
+
+
+def nach_nr(bericht):
+    """Die Zeilen eines Importberichts nach ihrer Nummer. (Wie test_material_import.nach_nr.)"""
+    return {z["nr"]: z for z in bericht["zeilen"]}
+
+
+def produkt_anlegen(c, **d):
+    """Ein Produkt von „Testwerk“ mit genau diesen Feldern – liefert die Kennung. (Bis Dezember 2026
+    test_material_produktwechsel.produkt_neu.)"""
+    r = c.post("/api/material/produkte", json=dict({"manufacturer": "Testwerk"}, **d))
+    assert r.status_code == 201, r.get_json()
+    return r.json["produkt"]["id"]
