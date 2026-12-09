@@ -1864,8 +1864,8 @@ python tests/test_plan_p3_profilmenue.py  # Plan Phase 3, F9: Profilmenü der Ko
 python tests/test_pruefungen_leistung_sortierung.py  # „je Leistung“: Reihenfolge „Nach Name“ / „Offene zuerst“ (gesperrt am Ende), gemerkt je Gerät
 python tests/test_pruefungen_in_arbeit.py  # Versuch „in Arbeit“ (ohne Bewertung), Prüfer = wer bewertet, ein Verlaufseintrag je Öffnen, leerer Versuch fällt weg, Mängel/Zähler, Einfrieren; Dialog speichert von selbst (Telefon, Chromium)
 python tests/test_pruefungen_import.py  # Excel-Erkennung
-python tests/test_material_feinschliff.py  # Feinschliff aus den Wiki-Fragen: „Deine PSA“ trotz „Erinnerungsmails aus“ (E2 B), Texte
-                                        # (K9, K19, K21, T); „Artikel online“ im Protokoll: test_mat_nachweis
+python tests/test_material_feinschliff.py  # Feinschliff aus den Wiki-Fragen: Texte (K9, K19, K21, T); „Deine PSA“ trotz
+                                        # „Erinnerungsmails aus“ (E2 B): test_mat_erinnerung, „Artikel online“: test_mat_nachweis
 python tests/test_umbenennung.py        # Neue Modulnamen: jede alte Adresse → neue (301, Abfrage, Umlaute, kein offener Sprung), Rechte,
                                         # Kopfleiste und Titel, Mails, neue PDFs mit /materialablage/pruefen, alte PDFs unverändert, Wiki-Links
 python tests/test_module_vor_merge.py   # Nachbesserung vor dem Merge (übrige Module): Titel der Anmeldeseiten, Rollennamen in Meldungen, Rechte-Raster, Verlauf, Esc/Fokus, Emoji-Raster
@@ -1935,6 +1935,11 @@ python tests/test_mat_recherche.py      # Produktrecherche: Downloads (lokaler H
                                         # Produktdialog: Start ohne Meldung, eigener Lauf, Verwerfen, Anhängen, Aufräumen, Rechte
 python tests/test_mat_recherche_browser.py  # Produktrecherche im Browser: Karte, Startdialog, Nachfragen, Abbrechen, Vorschlag,
                                         # Übernahme, Teilfehler, Reiter „Recherche“ (Telefon/Maus), Nacharbeit eines Imports, Übung
+python tests/test_mat_erinnerung.py     # Erinnerungsmails und Mailprotokoll: Tageslauf (Stufen, Nachholen, Doppelläufe, Zeitzone,
+                                        # Schalter und Sperre, Aufräumen, Thread, Einstellung), Empfänger (Rechteschnitt, Fehlschläge,
+                                        # DEMO, Schalter je Ordner), Freigaben und „Deine Freigaben“, Mailtext, Probelauf, „Deine PSA“,
+                                        # Versand-Wrapper (Reinigung, Stille, Sicht, Erledigt, Dienste, Pflege), Migrationen 11 und 19 –
+                                        # keine echten Mails; Probelauf-Dialog und Kasten „Mailversand“: test_mat_antrag_browser
 python tests/test_material_zuordnung.py  # Phase 2: Löschkonzept, Prüfnachweise bleiben (Zuordnung: test_mat_bestand; Meldungen je Bereich:
                                         # test_mat_mangel_psa)
 python tests/test_mat_nachweis.py       # Nachweise: Prüfprotokoll (Befundtabelle, „Artikel online“, Umbrüche), Sammel- und Set-Protokolle
@@ -1999,7 +2004,8 @@ python tests/test_mat_antrag.py          # Änderungsanträge: wer beantragt (Ro
 python tests/test_mat_antrag_browser.py  # Änderungsanträge im Browser 1280 Maus: Prüfer vor der ersten Prüfung, Bearbeiten und
                                         # Antragsdialog nach der ersten Prüfung (Felder, Produkt mit Folgen, Rückruf-Hinweis, Pflicht-
                                         # begründung), „Offene Änderungsanträge“ in der rechten Spalte, Zurückziehen, Liste mit Blase,
-                                        # Rückfragen und Marken, Journal, Ordner ohne Materialwart, Konto löschen
+                                        # Rückfragen und Marken, Journal, Ordner ohne Materialwart, Konto löschen; dazu auf der
+                                        # Übersicht der Probelauf der Erinnerungsmails und der Kasten „Mailversand“
 python tests/test_material_systemnummer.py  # Seriennummern ab 3 Zeichen im Bestandsimport und in der globalen Suche (Systemnummer per
                                          # Antrag: test_mat_antrag; direkt: test_mat_bestand)
 python tests/test_material_ohne_kritisch.py  # „kritisch“ entfernt (03.11.2026; Formular-Editor: test_mat_formular), „einsatzbereit“ trotz alter
@@ -2309,7 +2315,10 @@ tests/
                    Länge und Bestandteile in der Prüfung; Editor, automatisches Speichern und Reiter im Browser
   test_mat_antrag.py, test_mat_antrag_browser.py
                    Materialablage, Änderungsanträge: Rechte und Zuständigkeit, Entscheiden, Felder, Mails, Trigger und
-                   Migrationen; Dialoge, Liste und Blase im Browser
+                   Migrationen; Dialoge, Liste und Blase im Browser (dort auch Probelauf und Kasten „Mailversand“)
+  test_mat_erinnerung.py
+                   Materialablage, Erinnerungsmails und Mailprotokoll: Tageslauf, Empfänger, Freigaben, „Deine PSA“,
+                   Mailtext, Probelauf, Kommandozeile, Thread, Versand-Wrapper und Mailfehler, Migrationen 11 und 19
   test_material_ueberblick.py, test_material_export.py, test_material_rueckruf.py
                    Materialablage, Lieferung 4: Übersicht und Rechte, Export (Inhalt des Lebenslaufs und QR-Ziel:
                    test_mat_nachweis.py), Rückrufe (Katalogaustausch: test_mat_katalogimport.py)

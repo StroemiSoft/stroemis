@@ -16296,3 +16296,39 @@ geändert.
   dieselben Zeilen, dazu mehr in `katalog.py`, `routes_katalog.py` und `routes.py`; in ganz `app/` keine Zeile weniger
   (12 620 → 12 770). Rechenzeit der beteiligten Dateien 54 s → 53 s (ohne Abdeckung, 4 Jobs), mit Abdeckung
   144 s → 109 s.
+
+## Tests der Erinnerungsmails und des Mailprotokolls nach Funktion (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion erinnerung (Tageslauf mit Sammelmail,
+„Deine Freigaben“, „Deine PSA“, Probelauf, Kommandozeile `flask material remind`, Versand-Wrapper und Kasten
+„Mailversand“). Kein Code der App geändert.
+
+- **`tests/test_mat_erinnerung.py`** (neu, 38 Tests, Dienst, Schnittstelle, Kommandozeile und Datenbank über den
+  Test-Client; keine echten Mails – die Nahtstelle des Versand-Wrappers ist ersetzt), gegliedert nach Verhalten:
+  Tageslauf (Stufen, Nachholen, Doppelläufe, Zeitzone, Schalter und Sperre, Aufräumen, Thread, Einstellung), Empfänger
+  (Rechteschnitt, Fehlschläge, DEMO, Schalter je Ordner, Konto löschen), Freigaben (Ablaufmail, Inhaber, Journal
+  „freigabe_abgelaufen“), Mailtext und Probelauf, „Deine PSA“ (auch trotz „Erinnerungsmails aus“, E2 B), Mailprotokoll
+  (Reinigung, Ausnahmepfad, Stille, Sicht und Erledigt, Dienste, Unterordner-Verwalter, Nachholen, Pflege, Trigger),
+  Migrationen 10 → 11 und 18 → 19. Die Herkunft steht als Kommentar am Test; die Welt wird je Prozess einmal gebaut und
+  kopiert (`erinnerung_welt`, `mailprotokoll_welt`).
+- **`tests/test_mat_antrag_browser.py`** (Entscheidung 3: keine alte Browserdatei fällt weg, darum kein eigener Server)
+  um den Abschnitt „Erinnerungen und Mailversand auf der Übersicht“ ergänzt: Probelauf-Dialog (Zeile je Mail mit
+  „1 eigene Freigabe“ ohne leere Zahlen, ein Knopf „Schließen“, Kästchen „DEMO-Bestand einbeziehen“ nur bei
+  ausgelassenem DEMO, Umschalten lädt einmal mit `?demo=1` neu und behält den Fokus, ein inzwischen geschlossener Dialog
+  öffnet sich nicht wieder) und Kasten „Mailversand“ (vier Spalten, Fehlertext vor der Antwort des Mailservers,
+  „Weitere anzeigen“ über `GET …/mailfehler`, Fokus nach „Erledigt“ auf die nächste bzw. vorige Zeile und zuletzt auf die
+  Überschrift, „Alle erledigt“ mit Rückfrage und einem roten Knopf, Fokus auf die Meldung, Karten bis 800 px
+  Inhaltsbreite gemessen). Ersetzt die 15 Quelltext-Vergleiche aus `test_demo_probelauf`, `test_inhaber` und
+  `test_oberflaeche_kasten` (Grundsatz 3).
+- **`tests/mat_welt.py`** ergänzt (Abschnitt „Erinnerungen, Tageslauf und Mailprotokoll“): `um`, `uhr_um`, `uhr_tag`,
+  `post_liste`, `versand_an`, `tageslauf`, `erinnerung_planen`, `erinnerungslog`, `remind_cli`, `erinnerung_artikel`,
+  `viele_artikel`, `konto_mit_namen`, `erinnerung_aufbau`/`_welt`, `psa_person`, `psa_mail`, `psa_log`, `MailErsatz`,
+  `mail_senden`, `mailfehler_zeilen`, `mailfehler_start`, `konto_ref`, `mailprotokoll_aufbau`/`_welt` und Kopien der
+  Rückruf-Hilfen (`rueckruf_anlegen`, `rueckruf_post_abfangen`, `rueckruf_post_zurueck`). Die doppelten Hilfen `umwelt`
+  und `einfuegen` (= `mailfehler_einfuegen`) sind mit den alten Dateien weg.
+- **Gelöscht:** `test_material_erinnerung.py` und `test_material_mailprotokoll.py` ganz;
+  `test_material_feinschliff.py::test_e2_psa_trotz_ordner_aus` (jetzt `test_mat_erinnerung.py::test_psa_trotz_ordner_aus`).
+- **Abdeckung:** `services/erinnerung.py` (791), `mailprotokoll.py` (214), `tageslauf.py` (46), `routes_erinnerung.py`
+  (10), `routes_mailfehler.py` (23), `cli.py` (151) und alle übrigen gemessenen Dateien vorher und nachher dieselben
+  Zeilen (ganz `app/` 13 171 → 13 171). Rechenzeit der beteiligten Dateien 65 s → 47 s (ohne Abdeckung, 4 Jobs), mit
+  Abdeckung 136 s → 89 s.
