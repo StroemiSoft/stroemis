@@ -11,7 +11,8 @@ python tests/test_material_bestandteile.py  oder  pytest tests/test_material_bes
     Protokoll) oder per Änderungsantrag; Suche; Meine PSA; Lebenslauf; Liste ändern behält Nummern unveränderter
     Positionen.
   - Katalogdatei: Format-Beispiel, Bericht „bestandteillisten“, zweiter Lauf, Fehler, Export → Import, Vorlage.
-Alle Namen, Nummern und Listen hier sind Platzhalter."""
+Die Seriennummern der Bestandteile (direkt, Trigger, Steuerzeichen) stehen seit dem 09.12.2026 in
+tests/test_mat_bestand.py (Plan „Tests nach Funktion“). Alle Namen, Nummern und Listen hier sind Platzhalter."""
 import json
 import os
 import sqlite3
@@ -21,9 +22,9 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_material import (H, abschluss, festschreiben, gliederung, jpeg, katalog_grund, make_app,  # noqa: E402
-                           neuer_artikel, pruef_formulare, punkte_von, starten, umgebung)
+                           neuer_artikel, pruef_formulare, starten, umgebung)
 from test_material_antrag import ablehnen, beantragen, bestaetigen, journal, post  # noqa: E402
-from test_material_set_rueckbau import _importieren, _schema, abgewiesen, roh  # noqa: E402
+from test_material_set_rueckbau import _importieren, _schema, roh  # noqa: E402
 from test_material_trennung import bis_schritt, endversion, zeilen  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -151,78 +152,6 @@ def test_migration_25():
         ok(bestaetigen(t.w, kid))
         assert zeilen(app, "SELECT serial_no FROM mat_item WHERE id = ?", (t.k1,))[0]["serial_no"] == "AN-101"
     print("Migration 24 → 25 bestanden.")
-
-
-def test_trigger_25():
-    """Direkt in SQLite: Text-Position erlaubt, einzeln geführt nicht (Fassung von Schritt 26). Seriennummern
-    nur an einer Position des Produkts des Artikels; nach der ersten Prüfung nur gedeckt (Antrag oder offene Prüfung),
-    ein bestätigter Antrag wirkt einmal; mit der Position, nach einem Produktwechsel und beim Kürzen der Anzahl gehen
-    sie; INSERT OR REPLACE über die Kennung nie."""
-    with tempfile.TemporaryDirectory() as tmp:
-        t = aufbau(tmp)
-        art = neuer_artikel(t.w, t.pid, t.lager, serial_no="BT-T-1")
-        a = t.pos["Platzhalter Bestandteil A"]
-        conn = roh(t.app)
-        try:
-            conn.execute("INSERT INTO mat_product_component (set_product_id, bezeichnung, anzahl) VALUES (?, 'Zusatz', 1)",
-                         (t.ids["gurt"],))
-            conn.rollback()
-            abgewiesen(conn, "INSERT INTO mat_product_component (set_product_id, component_product_id, bezeichnung, anzahl, "
-                             "einzeln) VALUES (?, ?, 'X', 1, 1)", (t.pid, t.ids["hms"]), "ist nur Text")
-            abgewiesen(conn, "UPDATE mat_product_component SET einzeln = 1, component_product_id = ? WHERE id = ?",
-                       (t.ids["hms"], a), "ist nur Text")
-            ts = "2026-10-25T08:00:00+00:00"
-            ein = "INSERT INTO mat_item_component_serial (item_id, component_id, stueck, serial_no, updated_at) VALUES (?,?,?,?,?)"
-            abgewiesen(conn, ein, (art["id"], a, 3, "X", ts), "gehört zu einem Stück")          # Stück über der Anzahl
-            andere = neuer_artikel(t.w, t.ids["hms"], t.lager, serial_no="BT-T-2")
-            abgewiesen(conn, ein, (andere["id"], a, 1, "X", ts), "gehört zu einem Stück")       # fremdes Produkt
-            conn.execute(ein, (art["id"], a, 1, "VOR-1", ts))                                   # ungeprüft: direkt
-            conn.execute(ein, (art["id"], a, 2, "VOR-2", ts))
-            conn.commit()
-        finally:
-            conn.close()
-        pr = pruefung_von(t.p, art["id"])
-        ok(abschluss(t.p, pr["id"], ergebnis="einsatzbereit"))
-        conn = roh(t.app)
-        try:
-            abgewiesen(conn, "UPDATE mat_item_component_serial SET serial_no = 'NEU' WHERE item_id = ?", (art["id"],),
-                       "seit der ersten Prüfung fest")
-            abgewiesen(conn, "DELETE FROM mat_item_component_serial WHERE item_id = ?", (art["id"],),
-                       "seit der ersten Prüfung fest")
-            abgewiesen(conn, ein, (art["id"], t.pos["Platzhalter Tasche"], 1, "NEU-T", ts), "seit der ersten Prüfung fest")
-            sid = conn.execute("SELECT id FROM mat_item_component_serial WHERE item_id = ? AND stueck = 1",
-                               (art["id"],)).fetchone()[0]
-            abgewiesen(conn, "INSERT OR REPLACE INTO mat_item_component_serial (id, item_id, component_id, stueck, serial_no, "
-                             "updated_at) VALUES (?,?,?,?,?,?)", (sid, art["id"], a, 1, "VOR-1", ts))
-            abgewiesen(conn, "UPDATE mat_item_component_serial SET stueck = 2 WHERE id = ?", (sid,))
-            # Ein bestätigter Antrag deckt genau seine Änderung – einmal (abgewiesen rollt zurück: jeweils committen).
-            kid = conn.execute("INSERT INTO mat_item_change (item_id, field, old_value, new_value, reason, created_by_name, "
-                               "created_at, component_id, stueck, component_label) VALUES (?, 'component_serial', 'VOR-1', "
-                               "'NACH-1', 'Platzhalter', 'wart', ?, ?, 1, 'A')", (art["id"], ts, a)).lastrowid
-            conn.commit()
-            abgewiesen(conn, "UPDATE mat_item_component_serial SET serial_no = 'NACH-1' WHERE id = ?", (sid,))
-            conn.execute("UPDATE mat_item_change SET status = 'bestaetigt', resolved_by_name = 'wart', resolved_at = ? "
-                         "WHERE id = ?", (ts, kid))
-            conn.commit()
-            abgewiesen(conn, "UPDATE mat_item_component_serial SET serial_no = 'ANDERS' WHERE id = ?", (sid,))
-            conn.execute("UPDATE mat_item_component_serial SET serial_no = 'NACH-1' WHERE id = ?", (sid,))
-            assert conn.execute("SELECT applied_at FROM mat_item_change WHERE id = ?", (kid,)).fetchone()[0]
-            conn.commit()
-            abgewiesen(conn, "UPDATE mat_item_component_serial SET serial_no = 'VOR-1' WHERE id = ?", (sid,))
-            # Mit der Position geht die Nummer (ON DELETE CASCADE).
-            conn.execute("DELETE FROM mat_product_component WHERE id = ?", (a,))
-            assert not conn.execute("SELECT 1 FROM mat_item_component_serial WHERE item_id = ?", (art["id"],)).fetchone()
-            conn.rollback()
-            # Gekürzte Anzahl: das Stück darüber gilt nicht mehr und darf weg.
-            conn.execute("UPDATE mat_product_component SET anzahl = 1 WHERE id = ?", (a,))
-            conn.execute("DELETE FROM mat_item_component_serial WHERE item_id = ? AND stueck = 2", (art["id"],))
-            abgewiesen(conn, "DELETE FROM mat_item_component_serial WHERE item_id = ? AND stueck = 1", (art["id"],),
-                       "seit der ersten Prüfung fest")
-            assert conn.execute("SELECT COUNT(*) FROM mat_item_component_serial WHERE item_id = ?",
-                                (art["id"],)).fetchone()[0] == 2
-        finally:
-            conn.close()
-    print("Trigger 25 bestanden.")
 
 
 # --- Katalog ------------------------------------------------------------------------------------------------------------
@@ -353,115 +282,6 @@ def test_pruefung_zeilen():
     print("Prüfzeilen bestanden.")
 
 
-# --- Seriennummern der Bestandteile --------------------------------------------------------------------------------------
-
-def test_seriennummern():
-    """Beim Anlegen und bis zur ersten Prüfung direkt (Materialwart; Prüfer 403), danach 409; in der Prüfung trägt der
-    Prüfer sie ein (übernommen beim Festschreiben, Protokoll alt → neu, Journal); per Antrag; Suche; Meine PSA;
-    Lebenslauf; Liste ändern behält die Nummern unveränderter Positionen."""
-    with tempfile.TemporaryDirectory() as tmp, post():
-        t = aufbau(tmp)
-        r = t.w.post("/api/material/artikel", json={"product_id": t.pid, "folder_id": t.lager, "serial_no": "BT-S-1",
-                                                     "bestandteil_nummern": nummern(t, A1="TN-A1", T="")})
-        a = ok(r, 201)["artikel"]
-        assert [z["nummern"] for z in a["bestandteile"]] == [["TN-A1", ""], [""]]
-        assert a["bestandteile_direkt"] is True and a["produkt"]["bestandteile"] == LISTE
-        angelegt = journal(t.app, a["id"], "angelegt")[0]["nachher"]
-        assert angelegt["bestandteil_nummern"] == [{"bestandteil": "Platzhalter Bestandteil A (Stück 1 von 2)",
-                                                    "seriennummer": "TN-A1"}]
-        # Fehler: fremde Position, Stück über der Anzahl, zu lang.
-        for falsch, text in ((nummern(t, A1="X")[:0] + [{"bestandteil_id": 999999, "stueck": 1, "seriennummer": "X"}],
-                              "nicht in der Bestandteil-Liste"),
-                             ([{"bestandteil_id": t.pos["Platzhalter Tasche"], "stueck": 2, "seriennummer": "X"}], "Stück"),
-                             (nummern(t, T="X" * 81), "zu lang")):
-            r = t.w.put(f"/api/material/artikel/{a['id']}", json={"bestandteil_nummern": falsch})
-            assert r.status_code == 400 and text in r.json["error"], r.get_json()
-        # Bearbeiten vor der ersten Prüfung: Materialwart ja, Prüfer nein.
-        assert t.p.put(f"/api/material/artikel/{a['id']}", json={"bestandteil_nummern": nummern(t, T="TN-T")}
-                       ).status_code == 403
-        a = ok(t.w.put(f"/api/material/artikel/{a['id']}", json={"bestandteil_nummern": nummern(t, A2="TN-A2", T="TN-T")}))[
-            "artikel"]
-        assert [z["nummern"] for z in a["bestandteile"]] == [["TN-A1", "TN-A2"], ["TN-T"]]
-        assert journal(t.app, a["id"], "bestandteil_nummern")[-1]["nachher"]["bestandteil_nummern"][-1] == \
-            {"bestandteil": "Platzhalter Tasche", "seriennummer": "TN-T"}
-        # Suche über die Nummer eines Bestandteils.
-        treffer = ok(t.w.get("/api/material/suche?q=TN-A2"))
-        assert [x["id"] for x in treffer["treffer"]] == [a["id"]] and treffer["exakt_lokal"] is True, treffer
-        assert [x["id"] for x in ok(t.w.get("/api/material/suche?q=n-a"))["treffer"]] == [a["id"]]
-        # Prüfung: der Prüfer trägt eine neue Nummer ein und entfernt eine.
-        pr = pruefung_von(t.p, a["id"])
-        za = zeile(pr, "Platzhalter Bestandteil A (2×) vorhanden")
-        assert [(n["alt"], n["neu"], n["wert"]) for n in za["nummern"]] == [("TN-A1", None, "TN-A1"),
-                                                                            ("TN-A2", None, "TN-A2")]
-        url = f"/api/material/pruefungen/{pr['id']}/punkte/{za['id']}"
-        assert t.p.put(url, json={"seriennummern": ["nur eins"]}).status_code == 400
-        x = ok(t.p.put(url, json={"seriennummern": ["TN-A1", "TN-A2-NEU"]}))["punkt"]
-        assert [n["neu"] for n in x["nummern"]] == [None, "TN-A2-NEU"]
-        zt = zeile(pr, "Platzhalter Tasche vorhanden")
-        ok(t.p.put(f"/api/material/pruefungen/{pr['id']}/punkte/{zt['id']}", json={"seriennummern": [""]}))
-        # Fremde Prüfzeile ohne Bestandteil nimmt keine Nummern.
-        frei = next(x for x in pr["punkte"] if not x["bestandteil"])
-        assert t.p.put(f"/api/material/pruefungen/{pr['id']}/punkte/{frei['id']}",
-                       json={"seriennummern": ["X"]}).status_code == 400
-        ok(festschreiben(t.p, pr["id"], ergebnis="einsatzbereit"))
-        a = ok(t.w.get(f"/api/material/artikel/{a['id']}"))["artikel"]
-        assert [z["nummern"] for z in a["bestandteile"]] == [["TN-A1", "TN-A2-NEU"], [""]]
-        assert a["bestandteile_direkt"] is False
-        j = journal(t.app, a["id"], "bestandteil_nummern")[-1]
-        assert j["nachher"]["pruefung"] == pr["id"] and j["vorher"]["bestandteil_nummern"] == [
-            {"bestandteil": "Platzhalter Bestandteil A (Stück 2 von 2)", "seriennummer": "TN-A2"},
-            {"bestandteil": "Platzhalter Tasche", "seriennummer": "TN-T"}], j
-        from test_material import pdf_seiten
-        x = zeilen(t.app, "SELECT pdf_path FROM mat_inspection WHERE id = ?", (pr["id"],))[0]
-        text = " ".join(" ".join(pdf_seiten(os.path.join(tmp, x["pdf_path"]))).split())
-        # pdftotext zieht ein am Bindestrich umbrochenes „TN-A2“ zu „TNA2“ zusammen – deshalb ohne Bindestriche verglichen.
-        flach = text.replace("-", "")
-        assert "Stück 2: Seriennummer TNA2 → TNA2NEU" in flach and "Seriennummer TNT → –" in flach, text[:2500]
-        assert "Stück 1: Seriennummer TNA1" in flach
-        # Danach direkt nicht mehr – 409; per Antrag ja.
-        r = t.w.put(f"/api/material/artikel/{a['id']}", json={"bestandteil_nummern": nummern(t, T="TN-T2")})
-        assert r.status_code == 409 and "Seit der ersten Prüfung" in r.json["error"], r.get_json()
-        r = beantragen(t.w, a["id"], bestandteil_nummern=nummern(t, A1="TN-A1-B", T="TN-T2"))
-        kid = ok(r, 201)["antrag"]["id"]
-        x = ok(t.w.get(f"/api/material/artikel/{a['id']}"))["artikel"]["antraege"][0]
-        assert [(y["feld_text"], y["alt_text"], y["neu_text"]) for y in x["aenderungen"]] == [
-            ("Seriennummer Bestandteil „Platzhalter Bestandteil A (Stück 1 von 2)“", "TN-A1", "TN-A1-B"),
-            ("Seriennummer Bestandteil „Platzhalter Tasche“", "(leer)", "TN-T2")], x
-        ok(bestaetigen(t.w, kid))
-        a = ok(t.w.get(f"/api/material/artikel/{a['id']}"))["artikel"]
-        assert [z["nummern"] for z in a["bestandteile"]] == [["TN-A1-B", "TN-A2-NEU"], ["TN-T2"]]
-        assert all(r["applied_at"] for r in zeilen(t.app, "SELECT applied_at FROM mat_item_change WHERE item_id = ?",
-                                                   (a["id"],)))
-        assert journal(t.app, a["id"], "antrag_bestaetigt")[-1]["nachher"]["bestandteil_nummern"][1] == \
-            {"bestandteil": "Platzhalter Tasche", "seriennummer": "TN-T2"}
-        # Meine PSA und Lebenslauf.
-        ok(t.w.put(f"/api/material/artikel/{a['id']}/zuordnung", json={"user_id": t.k["fuehrung_id"]}))
-        psa = ok(t.f.get("/api/material/meine-psa"))
-        karte = next(k for k in psa["artikel"] if k["id"] == a["id"])
-        assert [(b["bezeichnung"], b["anzahl"], b["nummern"]) for b in karte["bestandteile"]] == \
-            [("Platzhalter Bestandteil A", 2, ["TN-A1-B", "TN-A2-NEU"]), ("Platzhalter Tasche", 1, ["TN-T2"])]
-        with t.app.test_request_context():
-            from flask import g
-            from app import db
-            from app.material.services import lebenslauf
-            g.user = db.query("SELECT * FROM users WHERE id = ?", (t.k["wart_id"],), one=True)
-            d = lebenslauf.daten(a["id"])
-        assert d["bestandteile"] == [{"text": "2 × Platzhalter Bestandteil A",
-                                      "nummern": "Stück 1: TN-A1-B, Stück 2: TN-A2-NEU"},
-                                     {"text": "1 × Platzhalter Tasche", "nummern": "TN-T2"}], d["bestandteile"]
-        # Liste ändern: Tasche fällt weg, Anzahl A sinkt auf 1 – Nummer von A1 bleibt, die anderen gehen ins Journal.
-        ok(t.mv.put(f"/api/material/produkte/{t.pid}/bestandteile",
-                    json={"bestandteile": [{"bezeichnung": "Platzhalter Bestandteil A", "anzahl": 1},
-                                           {"bezeichnung": "Neu", "anzahl": 1}]}))
-        a = ok(t.w.get(f"/api/material/artikel/{a['id']}"))["artikel"]
-        assert [(z["bezeichnung"], z["nummern"]) for z in a["bestandteile"]] == [("Platzhalter Bestandteil A", ["TN-A1-B"]),
-                                                                               ("Neu", [""])]
-        j = journal(t.app, a["id"], "bestandteil_nummern")[-1]
-        assert j["nachher"]["grund"] == "Bestandteil-Liste des Produkts geändert" and \
-            {x["seriennummer"] for x in j["vorher"]["bestandteil_nummern"]} == {"TN-A2-NEU", "TN-T2"}, j
-    print("Seriennummern der Bestandteile bestanden.")
-
-
 # --- Katalogdatei ----------------------------------------------------------------------------------------------------------
 
 def _datei(produkte):
@@ -536,8 +356,6 @@ def test_katalogdatei():
             assert not b["fehler"] and b["bestandteillisten"]["neu"] == 1 and "stuecklisten" not in b, b
     print("Katalogdatei bestanden.")
 
-
-# --- Oberfläche (statisch) -----------------------------------------------------------------------------------------------
 
 # --- Nachbesserung nach den Prüfungen (25.10.2026; Proben der Prüfer Ablauf und Sicherheit) ------------------------------
 
@@ -733,33 +551,6 @@ def test_nicht_uebernommen_und_wettlauf():
         ok(festschreiben(t.p, pr["id"], ergebnis="einsatzbereit"))
         assert [(n["alt"], n["neu"]) for n in _serien_von(t, pr["id"], TASCHE)] == [("ANTRAG-2", "PRUEFER-2")]
     print("Nicht übernommen und Wettlauf bestanden.")
-
-
-def test_steuerzeichen_und_mail():
-    """S1 (Prüfung Sicherheit): Eine Eingabe nur aus Steuerzeichen ist leer – keine Nummer bzw. „Bitte eine Bezeichnung
-    angeben“ statt 409 „anderswo geändert“; Antrag ohne Änderung 400; Prüfzeile und Abschließen laufen; die
-    Katalogdatei nennt Produkt und Position. V1 (Prüfung Ablauf): Leerzeichen nach dem Doppelpunkt in der Antragsmail."""
-    with tempfile.TemporaryDirectory() as tmp, post() as mails:
-        t = aufbau(tmp)
-        a = ok(t.w.post("/api/material/artikel", json={"product_id": t.pid, "folder_id": t.lager, "serial_no": "SZ-1",
-                                                        "bestandteil_nummern": nummern(t, A1="\x01SN-1", T="\x01")}),
-               201)["artikel"]
-        assert _art_nummern(t, a["id"]) == [["SN-1", ""], [""]]
-        ok(t.w.put(f"/api/material/artikel/{a['id']}", json={"bestandteil_nummern": nummern(t, A2="\x00\x01")}))
-        r = t.mv.put(f"/api/material/produkte/{t.pid}/bestandteile", json={"bestandteile": [{"bezeichnung": "\x01"}]})
-        assert r.status_code == 400 and "Position 1: Bitte eine Bezeichnung angeben" in r.json["error"], r.get_json()
-        pr = pruefung_von(t.p, a["id"])
-        ok(_setzen(t, pr, TASCHE, ["\x01"]))
-        ok(festschreiben(t.p, pr["id"], ergebnis="einsatzbereit"))
-        r = beantragen(t.p, a["id"], bestandteil_nummern=nummern(t, T="\x01"))
-        assert r.status_code == 400 and "mindestens ein Feld" in r.json["error"], r.get_json()
-        del mails[:]
-        ok(beantragen(t.p, a["id"], bestandteil_nummern=nummern(t, T="MT-1")), 201)
-        zeile_ = [x for x in mails[0][2].splitlines() if "Bestandteil" in x]
-        assert zeile_ == ["Seriennummer Bestandteil „Platzhalter Tasche“: (leer) → MT-1"], zeile_
-        b = _importieren(t.app, _datei([_p(bestandteile=[{"bezeichnung": "Gut"}, {"bezeichnung": "\x01"}])]), trocken=True)
-        assert any("Lieferumfang Beta" in f and "Position 2: Bitte eine Bezeichnung angeben" in f for f in b["fehler"]), b
-    print("Steuerzeichen und Mail bestanden.")
 
 
 def _js():

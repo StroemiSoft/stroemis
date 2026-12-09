@@ -101,6 +101,17 @@ def mails_zurueck(alt):
 
 
 @contextmanager
+def mails(dienst):
+    """Mails des Dienstes direkt und nur in eine Liste [(an, betreff, text), …] – ein Mailserver gilt als eingerichtet."""
+    liste = []
+    alt = mails_abfangen(dienst, lambda an, betreff, inhalt: liste.append((an, betreff, inhalt)) or True)
+    try:
+        yield liste
+    finally:
+        mails_zurueck(alt)
+
+
+@contextmanager
 def ohne_post():
     """Mails der Produktmeldungen nicht verschicken, sondern verwerfen (wie in test_material.test_produktmeldung)."""
     from app.material.services import meldung
@@ -358,6 +369,47 @@ def neuer_artikel(c, produkt_id, ordner_id, **felder):
     return r.json["artikel"]
 
 
+def jpeg(breite=320, hoehe=240):
+    """Ein rotes JPEG als Datei-Objekt (Fotos von Ordnern, Produkten, Mängeln)."""
+    buf = io.BytesIO()
+    Image.new("RGB", (breite, hoehe), (200, 30, 30)).save(buf, "JPEG")
+    buf.seek(0)
+    return buf
+
+
+def artikel_lesen(c, iid):
+    """GET /api/material/artikel/<iid> mit 200 – liefert den Artikel als JSON."""
+    r = c.get(f"{API}/artikel/{iid}")
+    assert r.status_code == 200, r.get_json()
+    return r.json["artikel"]
+
+
+def item(app, iid):
+    """Die Zeile des Artikels in mat_item (als dict)."""
+    return dict(zeilen(app, "SELECT * FROM mat_item WHERE id = ?", (iid,))[0])
+
+
+def journal(app, iid, aktion):
+    """Journaleinträge des Artikels mit dieser Aktion, älteste zuerst; vorher/nachher als JSON gelesen."""
+    import json
+    out = [dict(r) for r in zeilen(app, "SELECT * FROM mat_audit WHERE entity = 'item' AND entity_id = ? AND action = ? "
+                                        "ORDER BY id", (iid, aktion))]
+    for j in out:
+        j["vorher"] = json.loads(j["before_json"]) if j["before_json"] else None
+        j["nachher"] = json.loads(j["after_json"]) if j["after_json"] else None
+    return out
+
+
+def beantragen(c, iid, **d):
+    """Einen Änderungsantrag am Artikel stellen (mit Platzhalter-Begründung)."""
+    d.setdefault("begruendung", "Platzhalter: Etikett beim Prüfen anders abgelesen")
+    return c.post(f"{API}/artikel/{iid}/antrag", headers=H, json=d)
+
+
+def bestaetigen(c, aid, **d):
+    return c.post(f"{API}/antraege/{aid}/bestaetigen", headers=H, json=d)
+
+
 def welt(tmp, name="OG Musterstadt"):
     """umgebung mit Katalog (katalog_grund), aktiven Prüfformularen und einer Gliederung mit den Standardfreigaben.
     Liefert ein SimpleNamespace: app, k (Konten aus umgebung), adm, w (Materialwart), p (Prüfer), f (Führungskraft),
@@ -516,6 +568,19 @@ def roh(app):
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA recursive_triggers = ON")
     return conn
+
+
+def abgewiesen(conn, befehl, args=(), text=None):
+    """befehl muss an einem Trigger oder CHECK scheitern (IntegrityError, bei text mit diesem Satz) – rollt zurück und
+    liefert die Meldung."""
+    try:
+        conn.execute(befehl, args)
+    except sqlite3.IntegrityError as exc:
+        conn.rollback()
+        assert text is None or text in str(exc), (befehl, exc)
+        return str(exc)
+    conn.rollback()
+    raise AssertionError(f"nicht abgewiesen: {befehl} {args}")
 
 
 def gleich_wie_unbekannt(r, unbekannt):

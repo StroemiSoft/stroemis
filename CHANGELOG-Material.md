@@ -15889,3 +15889,32 @@ der App geändert.
   `test_plan_p5c_material`, `test_plan_p5d_seiten` und `test_plan_p6_pruefung`.
 - **Abdeckung:** `app/material/services/durchgang.py` und die Durchgang-Routen vorher und nachher dieselben Zeilen (441
   bzw. 70); in ganz `app/` keine Zeile weniger.
+
+## Tests des Bestands nach Funktion, Teil A (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion Bestand, Teil A (Artikel, Ordner, Nummern
+und Teilnummern; Suche, globale Suche und Zuordnung folgen als Teil B). Kein Code der App geändert.
+
+- **`tests/test_mat_bestand.py`** (neu, 13 Tests, Schnittstelle und Dienst über den Test-Client): Ordner anlegen,
+  ändern, verschieben (ohne Zyklus bei gleichzeitigem A→B und B→A), Ordnerfoto und Nummernsuchfeld; Artikel anlegen
+  und ändern mit Monatsangaben und Datumsgrenzen; Stammdaten fest nach der ersten Prüfung (Dienst, Trigger, Migration
+  14); „Durch Systemnummer ersetzen“ (direkt und Trigger); Artikellänge; Seriennummern der Bestandteile (direkt,
+  Trigger, Steuerzeichen und Mail); Ordnerseite mit dem ganzen Zweig (Gruppen, Filter, Rechte, Nachladen, Abfragen und
+  Leistung, Kategorie). Tests mit gleichem Aufbau teilen ihn. Die Herkunft steht als Kommentar am Test.
+- **`tests/test_mat_bestand_browser.py`** (neu, ein Server, eine Seite je Größe – 1280×900 Maus, 360×740 Touch):
+  Ordnerseite mit Gruppen je Ordner, „Weitere anzeigen“, Auswahl über Gruppen und Verschieben, Filter „gesperrt“,
+  Leerzustand; Kategorie-Filter mit „Filter (n)“, „Gefiltert: …“ und Leertext; Dialoge „Artikel bearbeiten“ und
+  „Artikel anlegen“ (Stammzeile, Stapeln bis 480 px, Systemnummer-Kästchen mit Rückfrage, fester Block nach der
+  ersten Prüfung, Kästchen im Änderungsantrag). Was früher als Quelltext von `material.js` und `material.css`
+  verglichen wurde, ist hier gemessenes Verhalten (Grundsatz 3 des Plans).
+- **`tests/test_regeln_quelltext.py`**: dazu die Regel, dass README und CHANGELOG „Durch Systemnummer ersetzen“ nennen.
+- **`tests/mat_welt.py`**: dazu `jpeg`, `artikel_lesen`, `item`, `journal`, `beantragen`, `bestaetigen`, `abgewiesen`
+  und `mails` (fängt den Versand eines Dienstes ab); `test_material` reicht `jpeg` unter dem alten Namen weiter.
+- **Gelöscht:** `test_material_bestand_zweig.py` und `test_material_stammdaten.py` ganz; `test_ordner`, `test_artikel`,
+  `test_monatsangaben` aus `test_material`; `test_direkt`, `test_trigger`, `test_oberflaeche_statisch` aus
+  `test_material_systemnummer`; `test_seriennummern`, `test_trigger_25`, `test_steuerzeichen_und_mail` aus
+  `test_material_bestandteile`; `test_artikel_laenge` aus `test_material_laenge`;
+  `test_formulare_ordnerfoto_und_suchfeld` aus `test_material_l5`; `test_bestand_kategorie` und
+  `test_bestand_oberflaeche` aus `test_material_wuensche_2510`.
+- **Abdeckung:** `bestand.py` (889), `nummern.py` (21), `teilnummern.py` (122) vorher und nachher dieselben Zeilen,
+  `routes.py` 790 → 797; in ganz `app/` keine Zeile weniger. Rechenzeit der beteiligten Dateien 186 s → 170 s.

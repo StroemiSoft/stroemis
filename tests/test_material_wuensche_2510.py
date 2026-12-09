@@ -6,6 +6,7 @@ python tests/test_material_wuensche_2510.py
      Zuordnen), „Fehlendes Produkt melden“ für Konten ohne Katalogrecht, Bemerkung der Meldung vorbelegt.
   W3 Bestand: Spalte „Kategorie“ in der Artikelliste des Ordners, Filter nach Kategorie (mit Status und Person
      kombiniert), Zahlen je Gruppe, Sortierung; Filtermenü in der Seitenleiste, „Filter (n)“ über der Liste.
+     Seit dem 09.12.2026 in tests/test_mat_bestand.py (Schnittstelle) und test_mat_bestand_browser.py (Filtermenü).
 Der Wiki-Import (W4) steht in tests/test_wiki_import.py. Alle Namen, Nummern und Texte sind Platzhalter."""
 import os
 import sys
@@ -13,7 +14,6 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from test_material import neuer_artikel  # noqa: E402
 from test_material_import import aufbau, csv_bytes, offene_zeilen, ok, uebernehmen  # noqa: E402
 from test_material_trennung import zeilen  # noqa: E402
 from test_material_ueberblick import ohne_post  # noqa: E402
@@ -131,114 +131,8 @@ def test_nacharbeit_oberflaeche():
     print("W2 Oberfläche (statisch) bestanden.")
 
 
-# --- W3 ---------------------------------------------------------------------------------------------------------------
-
-def _ordner(c, fid, **q):
-    from urllib.parse import urlencode
-    r = c.get(f"/api/material/ordner/{fid}?{urlencode(q)}")
-    return r
-
-
-def test_bestand_kategorie():
-    """lager_a: Gurt S (Gurt Alpha in „Gurte“), F und art_a (HMS Beta in „Karabiner“), dazu ein Artikel in einer
-    zweiten Kategorie „Karabiner“ unter „Wasserrettung“ (gleicher Name, anderer Pfad)."""
-    from test_material_trennung import zwei_gliederungen
-    with tempfile.TemporaryDirectory() as tmp, ohne_post():
-        t = zwei_gliederungen(tmp)
-        w, mv = t.wart_a, t.k["katalog"]
-        t.s = neuer_artikel(w, t.ids["gurt"], t.lager_a, serial_no="KAT-S-1", manufactured_on="2024-01")
-        t.f = neuer_artikel(w, t.ids["hms"], t.lager_a, serial_no="KAT-F-1")
-        wr = ok(mv.post("/api/material/kategorien", json={"name": "Wasserrettung"}), 201)["kategorie"]["id"]
-        kar2 = ok(mv.post("/api/material/kategorien", json={"name": "Karabiner", "parent_id": wr,
-                                                            "default_material_kind": "metall_hardware"}), 201)["kategorie"]["id"]
-        p2 = ok(mv.post("/api/material/produkte", json={"category_id": kar2, "manufacturer": "Testwerk",
-                                                        "model": "Schnapper Zeta", "article_no": "SZ-1",
-                                                        "material_kind": "metall_hardware", "interval_months": 12}),
-                201)["produkt"]["id"]
-        z = neuer_artikel(w, p2, t.lager_a, serial_no="KAT-Z-1")
-        d = ok(_ordner(w, t.lager_a))["ordner"]
-        assert len(d["artikel"]) == 4 and all(a["kategorie"] for a in d["artikel"])
-        kats = {(k["id"], k["name"], k["pfad"], k["n"]) for k in d["kategorien"]}
-        assert kats == {(t.ids["gurte"], "Gurte", "PSA gegen Absturz / Gurte", 1),
-                        (t.ids["karabiner"], "Karabiner", "PSA gegen Absturz / Karabiner", 2),
-                        (kar2, "Karabiner", "Wasserrettung / Karabiner", 1)}, kats
-        assert [k["name"] for k in d["kategorien"]] == ["Gurte", "Karabiner", "Karabiner"]
-        # Filter nach der Kategorie des Produkts.
-        d = ok(_ordner(w, t.lager_a, kategorie=t.ids["gurte"]))["ordner"]
-        assert [a["id"] for a in d["artikel"]] == [t.s["id"]] and d["artikel_gesamt"] == 1
-        d = ok(_ordner(w, t.lager_a, kategorie=t.ids["karabiner"]))["ordner"]
-        assert {a["id"] for a in d["artikel"]} == {t.f["id"], t.art_a["id"]}
-        # Zahlen je Gruppe mit den übrigen Filtern: Status mit Kategorie, Kategorien mit Status.
-        # Seit dem 05.11.2026 zählen sie im ganzen Zweig („zahlen“; „direkt“ zählt wie im Baum nur, was hier liegt).
-        assert sum(d["zahlen"].values()) == 2, d["zahlen"]
-        assert {k["id"]: k["n"] for k in d["kategorien"]}[t.ids["gurte"]] == 1      # Kategorien ohne Kategoriefilter
-        status = ok(_ordner(w, t.lager_a))["ordner"]["artikel"]
-        s_set = next(a["status"] for a in status if a["id"] == t.s["id"])
-        d = ok(_ordner(w, t.lager_a, status=s_set, kategorie=t.ids["gurte"]))["ordner"]
-        assert [a["id"] for a in d["artikel"]] == [t.s["id"]]
-        nach_status = {k["id"]: k["n"] for k in ok(_ordner(w, t.lager_a, status="gesperrt"))["ordner"]["kategorien"]}
-        assert sum(nach_status.values()) == sum(1 for a in status if a["status"] == "gesperrt")
-        # Mit Person kombiniert: niemandem zugeordnet → leer.
-        d = ok(_ordner(w, t.lager_a, kategorie=t.ids["karabiner"], zugeordnet=t.k["wart_id"]))["ordner"]
-        assert d["artikel"] == [] and d["artikel_gesamt"] == 0
-        # Unbekannte Kennung: leere Liste; keine Zahl: 400.
-        d = ok(_ordner(w, t.lager_a, kategorie=999999))["ordner"]
-        assert d["artikel"] == [] and d["artikel_gesamt"] == 0
-        assert _ordner(w, t.lager_a, kategorie="abc").status_code == 400
-        # Sortierung nach Kategorie auf und ab.
-        auf = [a["kategorie"]["name"] for a in ok(_ordner(w, t.lager_a, sort="kategorie"))["ordner"]["artikel"]]
-        ab = [a["kategorie"]["name"] for a in ok(_ordner(w, t.lager_a, sort="kategorie", richtung="ab"))["ordner"]["artikel"]]
-        assert auf == ["Gurte", "Karabiner", "Karabiner", "Karabiner"] and ab == auf[::-1], (auf, ab)
-        # Rechte: Leser sieht Kategorie und Filter, fremde Gliederung 404.
-        d = ok(_ordner(t.k["fuehrung"], t.lager_a, kategorie=kar2))["ordner"]
-        assert [a["id"] for a in d["artikel"]] == [z["id"]]
-        assert _ordner(t.wart_b, t.lager_a, kategorie=t.ids["gurte"]).status_code == 404
-        # Fällige und Suche: Kategorie sortierbar, schadet nicht.
-        assert t.wart_a.get("/api/material/faellig?sort=kategorie").status_code == 200
-    print("W3 Kategorie im Bestand bestanden.")
-
-
-def test_bestand_oberflaeche():
-    js = _js()
-    css = open(os.path.join(WURZEL, "app/material/static/material.css"), encoding="utf-8").read()
-    seite = open(os.path.join(WURZEL, "app/material/templates/material/seite.html"), encoding="utf-8").read()
-    assert ('<section class="mat-side-filter" id="mat-side-filter" aria-labelledby="mat-filter-titel" hidden>' in seite
-            and '<p class="mat-side-titel" id="mat-filter-titel" tabindex="-1">Filter</p>' in seite)    # Plan Phase 5d, F46: keine Überschrift
-    assert '<h3 id="mat-fg-' not in js and '<p class="mat-filtergruppe-titel" id="mat-fg-status">Status</p>' in js
-    ordner = js[js.index("  async function ordner() {"):js.index("/* --- Produktsuche mit allen Treffern")]
-    # Die Reiterzeile in der Liste entfällt; Status, Kategorie und Person stehen im Filtermenü.
-    assert "c-tabs mat-filter" not in ordner and "mat-filterzeile" not in ordner
-    assert 'wahlKnopf("filter", "data-f"' in ordner and 'wahlKnopf("kategorie", "data-k"' in ordner
-    assert 'aria-pressed="${an}"' in ordner and 'class="mat-filtergruppe mat-filter-person">${personWahl}' in ordner
-    assert 'data-act="filter-auf" data-leiste-auf' in ordner and "`Filter (${gefiltert.length})`" in ordner
-    assert 'Gefiltert: ${gefiltert.join(" · ")} – <button type="button" class="lnk" data-act="filter-weg">Filter zurücksetzen</button>' in ordner
-    assert 'leer("Keine Artikel mit diesen Filtern.")' in ordner
-    assert "kategorie: true, gruppen: d.gruppen" in ordner and 'q.set("kategorie", kategorie)' in ordner
-    # Spalte vorn, eng und als Karte über Hersteller/Produkt; Sortierwahl der Karten mit Kategorie.
-    tab = js[js.index("  function artikelTabelle(liste, opts) {"):js.index("  function wahlFeld(a) {")]
-    # Nachbesserung nach der Browserprüfung (B1): Die Spalte trägt dazu mat-kategorie; zwischen 900 und 979 px steht die
-    # Kategorie klein über dem Hersteller (mat-kat-zusatz, Sortierknopf im Kopf darüber).
-    assert 'sortKopf("Kategorie", "kategorie", s, { klasse: "mat-schmal-weg mat-kategorie" })' in tab
-    # Köpfe zusammengelegter Spalten seit Plan Phase 2, F6 nur als Text (Sortieren über „Sortieren nach“).
-    assert 'kopfZusatz("Kategorie", "kat")' in tab and '<div class="mat-kat-zusatz small muted">' in tab
-    assert 'kopfZusatz("Kategorie", "schmal")' in tab and "kat ? ARTIKEL_SORT_KAT : ARTIKEL_SORT" in tab
-    assert '<td data-l="Kategorie" class="mat-schmal-weg mat-kategorie">${a.kategorie ? esc(a.kategorie.name) : ""}</td>' in tab
-    # Leiste: Klicks und Personenwahl aus dem Filtermenü an die Ansicht, „Filter (n)“ öffnet die Schublade dort.
-    assert 'e.target.closest("#mat-side-filter [data-act]")' in js and '"#mat-side-filter select[data-personwahl]"' in js
-    assert "function leisteOeffnen(von, ziel)" in js and '!e.target.closest("[data-leiste-auf]")' in js
-    # CSS: Knopf „Filter“ nur als Schublade, Tippflächen nur am Finger.
-    teil = css[css.index("/* Filtermenü unter dem Ordnerbaum"):css.index("/* Ordnerleiste: ab 1024 px fest")]
-    assert ".mat-filter-auf { display: none; }" in teil and "@media (max-width: 1023px) {\n  .mat-filter-auf { display: inline-flex; }" in teil
-    assert "@media (pointer: coarse) { .mat-filterwahl, .mat-filter-person select { min-height: 44px; } }" in teil
-    assert "min-height" not in teil.replace("@media (pointer: coarse) { .mat-filterwahl, .mat-filter-person select { min-height: 44px; } }", "")
-    assert "btn ghost" not in js
-    print("W3 Oberfläche (statisch) bestanden.")
-
-
 if __name__ == "__main__":
     test_norm_eigene_zeile()
     test_nacharbeit_uebernehmen_je_angabe()
     test_meldung_vorbelegt()
     test_nacharbeit_oberflaeche()
-    test_bestand_kategorie()
-    test_bestand_oberflaeche()
