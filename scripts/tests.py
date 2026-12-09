@@ -59,19 +59,36 @@ def geaenderte_pfade(basis):
     return sorted(pfade)
 
 
+def importierer(module):
+    """Testdateien, die eines der Module aus tests/ (Helfer wie mat_welt oder test_material) importieren – auch über
+    Zwischenstufen (test_x importiert test_material, das aus mat_welt weiterreicht)."""
+    eigene = {n[:-3] for n in os.listdir(TESTS) if n.endswith(".py")}
+    graph = {}
+    for m in eigene:
+        with open(os.path.join(TESTS, m + ".py"), encoding="utf-8") as fh:
+            text = fh.read()
+        graph[m] = {x for x in re.findall(r"^\s*(?:from|import)\s+(\w+)", text, flags=re.MULTILINE) if x in eigene and x != m}
+    getroffen, neu = set(module), set(module)
+    while neu:
+        neu = {m for m, imp in graph.items() if m not in getroffen and imp & neu}
+        getroffen |= neu
+    return getroffen
+
+
 def betroffene(pfade, dateien):
-    """Testdateien zu geänderten Pfaden: geänderte Tests selbst und jeder Test, der eine geänderte Datei beim Namen
-    nennt (app.css, material.js, pruefungen_import …). Ändert sich etwas, das alle trifft (Abhängigkeiten, Dockerfile,
-    gemeinsame Testhelfer, dieses Skript), läuft alles."""
+    """Testdateien zu geänderten Pfaden: geänderte Tests selbst, jeder Test, der eine geänderte Datei beim Namen
+    nennt (app.css, material.js, pruefungen_import …), und jeder Test, der eine geänderte Datei aus tests/ importiert
+    (Helfer wie mat_welt, einfuehrung_browser, test_material – auch über Zwischenstufen). Ändert sich etwas, das alle
+    trifft (Abhängigkeiten, Dockerfile, Dateien in Unterordnern von tests/, dieses Skript), läuft alles."""
     alles = ("requirements.txt", "Dockerfile", "run.py", "app/__init__.py", "app/db.py", "app/auth.py",
              "app/templates/base.html", "app/static/js/common.js", "scripts/tests.py")
-    if any(p in alles or (p.startswith("tests/") and not os.path.basename(p).startswith("test_")
-                          and p.endswith(".py")) for p in pfade):
+    if any(p in alles or (p.startswith("tests/") and p.count("/") > 1) for p in pfade):
         return list(dateien)
-    gewaehlt = {os.path.basename(p)[:-3] for p in pfade if re.fullmatch(r"tests/test_\w+\.py", p)}
+    geaendert = {os.path.basename(p)[:-3] for p in pfade if re.fullmatch(r"tests/\w+\.py", p)}
+    gewaehlt = importierer(geaendert) if geaendert else set()
     namen = set()
     for p in pfade:
-        if p.startswith("app/"):
+        if p.startswith("app/") or p.startswith("tests/") and not p.endswith(".py"):   # auch Vorlagen wie rundlauf.html
             name = os.path.basename(p)
             namen.add(name)
             if name.endswith(".py"):
