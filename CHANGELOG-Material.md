@@ -16075,3 +16075,42 @@ aus `test_material_trennung.py`). Kein Code der App geändert.
   (756), `models.py` (1492), `services/bestand.py` (758) und alle übrigen berührten Module vorher und nachher dieselben
   Zeilen; in ganz `app/` keine Zeile weniger (14 520 → 14 520). Rechenzeit der beteiligten Dateien 85 s → 86 s (mit
   Abdeckung 144 s → 142 s).
+
+## Tests der Änderungsanträge nach Funktion (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion Antrag (Änderungsanträge an den Stammdaten
+nach der ersten Prüfung). Kein Code der App geändert.
+
+- **`tests/test_mat_antrag.py`** (neu, 47 Tests, Schnittstelle, Dienst und Datenbank über den Test-Client), gegliedert
+  nach Verhalten: Beantragen (Rechte, Zuständigkeit E5–E7, ohne Zuständige, vor der ersten Prüfung, Eingaben),
+  Entscheiden (bestätigen, ablehnen, Sammelantrag, zurückziehen, Bescheid nur mit Recht), die Felder (Herstellung,
+  Kauf, Erstgebrauch, Intervall, Lebensende auch nach hinten, Produkt, Systemnummer), Mails und Ordner ohne Materialwart
+  (N5), Artikel, Liste, Journal und Lebenslauf (Leser ohne Inhalt, Fälligkeit ohne Namen, Beschriftungen aus
+  `beschriftung`), Rückruf und „vormals“ im Sammelprotokoll, Trigger 15/16/23/24, Migrationen 15, 16, 17, 23, 24, 25
+  und 29 (7 → Ende mit `MATERIAL_KOPIE_STAND_7`). Die Herkunft steht als Kommentar am Test. Die Tests auf dem neuesten
+  Stand kopieren eine je Prozess einmal gebaute Welt (`antrag_welt`) statt sie jedes Mal neu anzulegen.
+- **`tests/test_mat_antrag_browser.py`** (neu, ein Server, eine Seite bei 1280×900 Maus, Rollen per Cookie – die alte
+  Browserdatei `test_material_antrag_vor_pruefung.py` fällt ganz weg, Entscheidung 3 des Plans): Prüfer vor der ersten
+  Prüfung; „Bearbeiten“ und Antragsdialog nach der ersten Prüfung (Felder, anderes Produkt mit Folgen, Rückruf-Hinweis,
+  Begründung Pflicht, ein roter Knopf, Lebensende-Hilfe gegen die Rechnung der Schnittstelle); „Offene
+  Änderungsanträge“ oben in der rechten Spalte (gemessen, vor „QR-Code und NFC“), Zurückziehen aus Dialog und Seite;
+  Liste mit Blase (`?nur_zahl=1`), Hinweis auf der Übersicht, Karten nur mit grauen Knöpfen, Rückfragen „Bestätigen“
+  und „Ablehnen“, Marken in den Farben der Tokens, Journal-Beschriftungen, Produktmeldungen ohne Anträge; Ordner ohne
+  Materialwart; „Konto löschen“ in der Leitstelle. Ersetzt 69 Quelltext-Vergleiche über `material.js`, `material.css`,
+  `admin.js` und die Vorlage des Sammelprotokolls (Grundsatz 3 des Plans) durch Abläufe und Messungen.
+- **`tests/test_regeln_quelltext.py`**: dazu „kein ghost-Knopf in `material.js`“ und die Journalfelder der Anträge in
+  `test_journalfelder_in_beiden_sprachen` (Server und Oberfläche gleich beschriftet).
+- **`tests/mat_welt.py`** ergänzt (Abschnitt „Änderungsanträge“): `zeilen_dict`, `pdf_rohtext`, `logzeilen`,
+  `antrag_post`, `antrag_pruefen`, `antraege`, `ablehnen`, `zurueckziehen`, `ohne_trigger`, `antrag_aufbau`,
+  `antrag_welt`, `schema_objekte`, `schema_unterschied`, `umwelt`. `test_material_aussondern`, `_setprotokolle`,
+  `_mailprotokoll`, `_bestandteile` und `_systemnummer` holen die Hilfen von dort.
+- **Gelöscht:** `test_material_antrag.py`, `test_material_antrag_zustaendig.py`, `test_material_antrag_nachbesserung.py`
+  und `test_material_antrag_vor_pruefung.py` ganz; die vier N5-Tests und `test_schritt_29` (samt `_antrag`, `_grant`)
+  aus `test_material_a4_n5` (A4 und der Aufbau, den `test_material_vor_merge*` und `_nach_merge` nutzen, bleiben);
+  `test_antrag`, `test_bestaetigen_eindeutig`, `test_rueckruf_und_vormals` aus `test_material_systemnummer`;
+  `test_migration_25` aus `test_material_bestandteile`.
+- **Abdeckung:** `services/antrag.py` 589 → 590, `routes_antrag.py` (35), `models.py` (1396), `services/bestand.py`
+  (749), `services/journal.py` (125), `services/protokoll.py` (552), `services/lebenslauf.py` (196),
+  `services/pruefung.py` (622) vorher und nachher dieselben Zeilen, dazu mehr in `routes.py`, `rueckruf.py`,
+  `lebensdauer.py`, `freigaben.py`, `rechte.py` und `api_admin.py`; in ganz `app/` keine Zeile weniger
+  (14 272 → 14 459). Rechenzeit der beteiligten Dateien 175 s → 93 s (mit Abdeckung Wanduhr 2,0 → 1,8 min).

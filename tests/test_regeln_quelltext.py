@@ -32,9 +32,18 @@ def test_journalfelder_in_beiden_sprachen():
     sys.path.insert(0, WURZEL)
     from app.material.services import beschriftung
     js = lies("app/material/static/material.js")
-    for feld in ("set_protokolle",):
+    # Dazu die Felder der Änderungsanträge (test_material_antrag.py::test_oberflaeche_statisch und ::…_pruefung).
+    for feld in ("set_protokolle", "antrag", "beantragt_von", "ablehnung", "rueckruf_nicht_mehr", "rueckruf_neu"):
         assert f'{feld}: "{beschriftung.FELD[feld]}"' in js, feld
     print("Journalfelder in beiden Sprachen bestanden.")
+
+
+def test_kein_ghost_knopf():
+    """Die Materialablage kennt keine „ghost“-Knöpfe (nur Text, ohne Fläche): Nebenaktionen sind grau (secondary)."""
+    # Herkunft: test_material_antrag.py::test_oberflaeche_statisch, test_material_antrag_zustaendig.py::
+    # test_oberflaeche_statisch (Wunsch vom 24.10.2026).
+    assert "btn ghost" not in lies("app/material/static/material.js")
+    print("Kein ghost-Knopf bestanden.")
 
 
 def test_wortlaut_ohne_rueckfall():

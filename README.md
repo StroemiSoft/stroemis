@@ -1970,19 +1970,21 @@ python tests/test_mat_formular_browser.py # Prüfformulare im Browser 1280 Maus/
                                         # Absätze, HTML bleibt Text), automatisches Speichern, „Zuweisen“ ohne aktive Version
 python tests/test_mat_formular_gruppen_browser.py # dasselbe, zweite Hälfte: Untergruppen, „n. z.“ je Gruppe, Reiter „Prüfformulare“
                                         # (1280–344 px); Übung mit Untergruppen
-python tests/test_material_antrag.py      # Änderungsanträge: Nachtragen nur per Antrag, Antrag/Bestätigen/Ablehnen, Rechte, Trigger, Mails, Rückruf,
-                                         # Löschkonzept, Migration 15 bis 17 (7 → 17 mit MATERIAL_KOPIE_STAND_7), Oberfläche statisch;
-                                         # Prüfung: Leser ohne Begründung/Namen, Bescheid nur mit Recht, Trigger 16, Rückruf-Hinweis,
-                                         # „vormals“ im Sammelprotokoll (SAMMELPROTOKOLL_ABLAGE=datei.pdf legt es für st-vera ab),
-                                         # Nachtragen nach Entfernen per Antrag nur per Antrag (Altfall Stand 16);
-                                         # Zurückziehen, Herstelldatum nicht entfernbar, Migration 17 (16 → Ende mit Anträgen)
-python tests/test_material_systemnummer.py  # Durch Systemnummer ersetzen: direkt (Bearbeiten) und per Antrag, Eindeutigkeit, Journal,
-                                         # Trigger, Rückruf und „vormals“; Bestandsimport und globale Suche ab 3 Zeichen; Oberfläche statisch
-python tests/test_material_antrag_zustaendig.py  # Anträge an alle Stammdaten: Zuständigkeit je Rolle (E5–E7), ohne Zuständige, Sammelantrag,
-                                         # neue Felder und Produkt, Bearbeiten durch Prüfer, Trigger und Migration 22 → 23, Produktjournal
-                                         # am Artikel und im Lebenslauf (E8), Seiten, Oberfläche statisch
-python tests/test_material_bestandteile.py  # Bestandteil-Liste an Produkten und Seriennummern der Bestandteile: Migration 24 → 25, Trigger,
-                                            # Katalog, Kennung und Bezeichnung, Katalogdatei (F2), Oberfläche statisch
+python tests/test_mat_antrag.py          # Änderungsanträge: wer beantragt (Rollen, Zuständigkeit E5–E7, vor der ersten Prüfung), Eingaben,
+                                        # Bestätigen/Ablehnen/Sammelantrag/Zurückziehen, Bescheid nur mit Recht, alle Felder samt Produkt
+                                        # und Systemnummer, Mails und Ordner ohne Materialwart (N5), Artikel/Liste/Journal/Lebenslauf,
+                                        # Leser ohne Inhalt, Rückruf und „vormals“ im Sammelprotokoll (SAMMELPROTOKOLL_ABLAGE=datei.pdf
+                                        # legt es für st-vera ab), Trigger 15/16/23/24, Migrationen 15–17, 23, 24, 25, 29
+                                        # (7 → Ende mit MATERIAL_KOPIE_STAND_7)
+python tests/test_mat_antrag_browser.py  # Änderungsanträge im Browser 1280 Maus: Prüfer vor der ersten Prüfung, Bearbeiten und
+                                        # Antragsdialog nach der ersten Prüfung (Felder, Produkt mit Folgen, Rückruf-Hinweis, Pflicht-
+                                        # begründung), „Offene Änderungsanträge“ in der rechten Spalte, Zurückziehen, Liste mit Blase,
+                                        # Rückfragen und Marken, Journal, Ordner ohne Materialwart, Konto löschen
+python tests/test_material_systemnummer.py  # Seriennummern ab 3 Zeichen im Bestandsimport und in der globalen Suche (Systemnummer per
+                                         # Antrag: test_mat_antrag; direkt: test_mat_bestand)
+python tests/test_material_bestandteile.py  # Bestandteil-Liste an Produkten und Seriennummern der Bestandteile: Trigger, Katalog,
+                                            # Kennung und Bezeichnung, Katalogdatei (F2), Oberfläche statisch (Migration 24 → 25:
+                                            # test_mat_antrag)
                                             # (Prüfzeilen: test_mat_formular)
 python tests/test_material_ohne_kritisch.py  # „kritisch“ entfernt (03.11.2026; Formular-Editor: test_mat_formular), „einsatzbereit“ trotz alter
                                              # Markierung, Protokoll/Lebenslauf/Jahresbericht/CSV ohne, gespeichertes Protokoll unverändert,
@@ -2291,6 +2293,9 @@ tests/
   test_mat_formular.py, test_mat_formular_browser.py, test_mat_formular_gruppen_browser.py
                    Materialablage, Prüfformulare: Pool, Zuweisung, Versionen, Untergruppen, optionale Punkte,
                    Länge und Bestandteile in der Prüfung; Editor, automatisches Speichern und Reiter im Browser
+  test_mat_antrag.py, test_mat_antrag_browser.py
+                   Materialablage, Änderungsanträge: Rechte und Zuständigkeit, Entscheiden, Felder, Mails, Trigger und
+                   Migrationen; Dialoge, Liste und Blase im Browser
   test_material_ueberblick.py, test_material_export.py, test_material_katalog.py, test_material_rueckruf.py
                    Materialablage, Lieferung 4: Übersicht und Rechte, Export, Katalogaustausch, Rückrufe
   test_material_l5.py

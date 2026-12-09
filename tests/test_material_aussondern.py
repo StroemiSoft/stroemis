@@ -17,7 +17,7 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_material import H, _heute, festschreiben, jpeg, make_app, neuer_artikel, punkte_von  # noqa: E402
-from test_material_antrag import _pdf_text  # noqa: E402
+from mat_welt import pdf_rohtext as _pdf_text  # noqa: E402
 from test_material_mangel import geprueft, item, melden, neue_sekunde, post_mangel, pruefung  # noqa: E402
 from test_material_meine_psa import aufbau  # noqa: E402
 from test_material_set_rueckbau import _schema, _unterschied, roh  # noqa: E402

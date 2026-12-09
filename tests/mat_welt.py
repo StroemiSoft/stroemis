@@ -1149,3 +1149,190 @@ def _stand(app):
         return out
 
 
+
+
+# --- Änderungsanträge -----------------------------------------------------------------------------------------------------
+# Bis Dezember 2026 in test_material_antrag.py (Funktion „antrag“); test_mat_antrag.py baut damit auf, dazu einige ältere
+# Dateien (Bestandteile, Systemnummer, Aussondern, Set-Protokolle, Mailprotokoll).
+
+def zeilen_dict(app, abfrage, args=()):
+    """Wie zeilen, aber jede Zeile als dict – zum Vergleich mit dict-Listen und zum Durchgehen der Spaltennamen."""
+    return [dict(r) for r in zeilen(app, abfrage, args)]
+
+
+def pdf_rohtext(daten):
+    """Der Text eines PDFs (Bytes) mit pypdf, Seiten mit Zeilenumbruch verbunden – ohne den Leerraum zusammenzufassen
+    (pdf_text fasst ihn zusammen). (Bis Dezember 2026 test_material_antrag._pdf_text.)"""
+    from pypdf import PdfReader
+    return "\n".join(p.extract_text() for p in PdfReader(io.BytesIO(daten)).pages)
+
+
+@contextmanager
+def logzeilen(app):
+    """Die Warnungen des App-Loggers im Block als Liste von Sätzen (etwa „Mail nicht verschickt (…)“)."""
+    import logging
+    liste = []
+
+    class Sammler(logging.Handler):
+        def emit(self, rec):
+            liste.append(rec.getMessage())
+    h = Sammler(level=logging.WARNING)
+    app.logger.addHandler(h)
+    try:
+        yield liste
+    finally:
+        app.logger.removeHandler(h)
+
+
+@contextmanager
+def antrag_post():
+    """Mails der Änderungsanträge direkt statt im Hintergrund und nur in eine Liste [(an, betreff, text), …]; ein
+    Mailserver gilt als eingerichtet. (Bis Dezember 2026 test_material_antrag.post.)"""
+    from app.material.services import antrag
+    with mails(antrag) as liste:
+        yield liste
+
+
+def antrag_pruefen(c, iid, gurt=False):
+    """Eine Prüfung „einsatzbereit“ – beim Gurt mit dem Messwert, den das spezifische Formular verlangt."""
+    r = starten(c, iid)
+    assert r.status_code in (200, 201), r.get_json()
+    pr = r.json["pruefung"]
+    if gurt:
+        url = f"{API}/pruefungen/{pr['id']}/punkte/{punkte_von(pr)['Testpunkt Messwert']}"
+        assert c.put(url, json={"wert": "1"}).status_code == 200
+    r = abschluss(c, pr["id"], ergebnis="einsatzbereit")
+    assert r.status_code == 200, r.get_json()
+
+
+def antraege(app, iid):
+    """Die Zeilen der Änderungsanträge des Artikels (mat_item_change, als dicts), älteste zuerst."""
+    return zeilen_dict(app, "SELECT * FROM mat_item_change WHERE item_id = ? ORDER BY id", (iid,))
+
+
+def ablehnen(c, aid, **d):
+    return c.post(f"{API}/antraege/{aid}/ablehnen", headers=H, json=d)
+
+
+def zurueckziehen(c, aid):
+    return c.post(f"{API}/antraege/{aid}/zurueckziehen", headers=H, json={})
+
+
+def ohne_trigger(app, befehl, args):
+    """Einen Wert an Dienst und Trigger vorbei ändern (nur für Tests): Trigger weg, ändern, Trigger wieder an."""
+    from app.material import models
+    conn = sqlite3.connect(os.path.join(app.config["DATA_DIR"], "stroemis.db"))
+    try:
+        conn.execute("DROP TRIGGER mat_item_stammdaten_fest")
+        conn.execute(befehl, args)
+        conn.execute(models.TRIGGER_23_ARTIKEL[0])
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def antrag_aufbau(tmp):
+    """Gliederung A („OG Musterstadt“) mit Lager: Karabiner k1 (SN AN-100, 03/2024, Kauf 05/2024), Karabiner k2
+    (STR-Nummer, ohne Herstelldatum), Gurt g1 (textil, 01/2024), Sonderteil s1 („sonstiges“, ohne Herstelldatum) – alle
+    geprüft –, Karabiner neu1 (SN AN-NEU, ungeprüft). Dazu eine fremde Gliederung B („OG Nachbarort“) mit Karabiner fb
+    (SN AN-B1, ungeprüft). Konten aus umgebung: w (Materialwart), p (Prüfer), f (Führungskraft), mv (Material-Verwaltung),
+    adm (Plattform-Verwaltung), k["nutzer"] (ohne Stufe). Liefert ein SimpleNamespace (app, k, ids, sonst, gid, system,
+    lager, k1, k2, g1, s1, neu1, str_nr, gid_b, fb und die Clients). (Bis Dezember 2026 test_material_antrag.aufbau.)"""
+    t = SimpleNamespace()
+    t.app, t.k = umgebung(tmp)
+    t.ids = katalog_grund(t.k["adm"])
+    pruef_formulare(t.k["katalog"], t.ids)
+    r = t.k["katalog"].post(f"{API}/produkte", json={
+        "category_id": t.ids["karabiner"], "manufacturer": "Testwerk", "model": "Sonderteil Gamma", "article_no": "SG-1",
+        "material_kind": "sonstiges", "interval_months": 12})
+    assert r.status_code == 201, r.get_json()
+    t.sonst = r.json["produkt"]["id"]
+    t.w, t.p, t.f, t.mv, t.adm = t.k["wart"], t.k["pruefer"], t.k["fuehrung"], t.k["katalog"], t.k["adm"]
+    t.gid, t.system = gliederung(t.w)
+    t.lager = t.w.post(f"{API}/ordner", json={"name": "Lager", "kind": "standort", "parent_id": t.gid}).json["ordner"]["id"]
+    t.k1 = neuer_artikel(t.w, t.ids["hms"], t.lager, serial_no="AN-100", manufactured_on="2024-03", purchased_on="2024-05")["id"]
+    t.k2 = neuer_artikel(t.w, t.ids["hms"], t.lager)["id"]
+    t.g1 = neuer_artikel(t.w, t.ids["gurt"], t.lager, serial_no="AN-G1", manufactured_on="2024-01")["id"]
+    t.s1 = neuer_artikel(t.w, t.sonst, t.lager, serial_no="AN-S1")["id"]
+    t.neu1 = neuer_artikel(t.w, t.ids["hms"], t.lager, serial_no="AN-NEU")["id"]
+    for iid in (t.k1, t.k2, t.s1):
+        antrag_pruefen(t.p, iid)
+    antrag_pruefen(t.p, t.g1, gurt=True)
+    t.str_nr = item(t.app, t.k2)["serial_no"]
+    assert t.str_nr.startswith("STR-")
+    t.gid_b, _ = gliederung(t.adm, "OG Nachbarort", standard=False)
+    lager_b = t.adm.post(f"{API}/ordner", json={"name": "Lager B", "kind": "standort",
+                                                "parent_id": t.gid_b}).json["ordner"]["id"]
+    t.fb = neuer_artikel(t.adm, t.ids["hms"], lager_b, serial_no="AN-B1", manufactured_on="2024-01")["id"]
+    return t
+
+
+def schema_objekte(pfad):
+    """{(Art, Name): SQL ohne überzähligen Leerraum} aller Objekte der Datenbank (ohne sqlite_* und Volltext) – zum
+    Vergleich eines migrierten Stands mit einem frischen. (Wie test_material_set_rueckbau._schema.)"""
+    conn = sqlite3.connect(pfad)
+    try:
+        return {(r[0], r[1]): " ".join((r[2] or "").split()) for r in conn.execute(
+            "SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND name NOT LIKE '%_fts%'")}
+    finally:
+        conn.close()
+
+
+def schema_unterschied(a, b):
+    return {k: (a.get(k), b.get(k)) for k in set(a) | set(b) if a.get(k) != b.get(k)}
+
+
+@contextmanager
+def umwelt(**werte):
+    """Umgebungsvariablen für die Dauer des Blocks (None entfernt sie). (Wie test_material_erinnerung.umwelt.)"""
+    alt = {k: os.environ.get(k) for k in werte}
+    for k, v in werte.items():
+        if v is None:
+            os.environ.pop(k, None)
+        else:
+            os.environ[k] = v
+    try:
+        yield
+    finally:
+        for k, v in alt.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+_ANTRAG_VORLAGE = {}
+
+
+def antrag_welt(tmp):
+    """Dieselbe Welt wie antrag_aufbau(tmp), aber schnell: Der Aufbau läuft je Prozess einmal in einen eigenen Ordner;
+    jeder Aufruf kopiert dessen Datenordner nach tmp (die Datenbank per SQLite-Backup), startet darauf eine App und meldet
+    die Konten neu an – die Kennungen sind dieselben. Nur für Tests auf dem neuesten Stand, nicht unter bis_schritt
+    (dort antrag_aufbau)."""
+    import atexit
+    import shutil
+    import tempfile
+    if "t" not in _ANTRAG_VORLAGE:
+        ordner = tempfile.mkdtemp(prefix="antrag-welt-")
+        atexit.register(shutil.rmtree, ordner, True)
+        _ANTRAG_VORLAGE["t"] = antrag_aufbau(ordner)
+        _ANTRAG_VORLAGE["konten"] = {k: dict(v) for k, v in _konten(_ANTRAG_VORLAGE["t"].app).items() if k != "adm"}
+    v = _ANTRAG_VORLAGE["t"]
+    shutil.copytree(v.app.config["DATA_DIR"], tmp, dirs_exist_ok=True, ignore=shutil.ignore_patterns("stroemis.db*"))
+    quelle, ziel = sqlite3.connect(v.app.config["DB_PATH"]), sqlite3.connect(os.path.join(tmp, "stroemis.db"))
+    try:
+        quelle.backup(ziel)
+    finally:
+        ziel.close()
+        quelle.close()
+    app = make_app(tmp)
+    adm = anmelden(app, "admin@example.org", "geheim123")
+    _KONTEN.pop(app, None)
+    _konten(app).update(adm=adm, **{k: dict(w) for k, w in _ANTRAG_VORLAGE["konten"].items()})
+    k = {"adm": adm}
+    for rolle in ("katalog", "wart", "fuehrung", "pruefer", "nutzer"):
+        k[rolle], k[f"{rolle}_id"] = anmelden(app, f"{rolle}@example.org", "passwort1"), v.k[f"{rolle}_id"]
+    t = SimpleNamespace(**{n: w for n, w in vars(v).items() if n not in ("app", "k", "w", "p", "f", "mv", "adm")})
+    t.app, t.k = app, k
+    t.w, t.p, t.f, t.mv, t.adm = k["wart"], k["pruefer"], k["fuehrung"], k["katalog"], adm
+    return t
