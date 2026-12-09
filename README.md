@@ -1920,8 +1920,8 @@ python tests/test_geraetetest_quer.py  # Gerätetest 01.11.2026, Teil X: :hover 
                                         # Listen ab 760 px Inhalt als Tabelle, Abschlussleiste ohne Überbreite, Matrix quer (statisch)
 python tests/test_material_geraetetest4.py  # Gerätetest 01.11.2026, Teil 4: Suche und QR im Prüfdurchgang, eine Zählweise, eingeklappte
                                         # Abschlussleiste, Sprung zum fehlenden Schritt, Filter mit aria-pressed, Bestandsbaum am Telefon, ein Platzhalter
-python tests/test_material.py           # Materialablage (Migration, Review-Befunde, Sperre und Aussonderung, Aussonderungsprotokoll;
-                                        # der Katalog: test_mat_katalog, der Katalogimport: test_mat_katalogimport) – braucht WeasyPrint samt Pango
+python tests/test_material.py           # Materialablage (Migrationen der Lieferungen 1 und 2; der Katalog: test_mat_katalog, der
+                                        # Katalogimport: test_mat_katalogimport, Sperre und Aussonderung: test_mat_lebensdauer)
 python tests/test_mat_export_bericht.py  # Export, Jahresbericht und Überblick: Artikelliste (CSV), Protokoll-ZIP, ASCII-Ersatzname,
                                         # jeder Abruf frisch, Rechte; Jahresbericht (Zahlen, Rechte, Eingaben, PDF/A, CSV, Kappung,
                                         # Rückrufe, Ausblick, ohne „kritisch“); Zählung je Ordner, Führungskraft nur lesend (alle
@@ -1952,8 +1952,11 @@ python tests/test_mat_erinnerung.py     # Erinnerungsmails und Mailprotokoll: Ta
                                         # DEMO, Schalter je Ordner), Freigaben und „Deine Freigaben“, Mailtext, Probelauf, „Deine PSA“,
                                         # Versand-Wrapper (Reinigung, Stille, Sicht, Erledigt, Dienste, Pflege), Migrationen 11 und 19 –
                                         # keine echten Mails; Probelauf-Dialog und Kasten „Mailversand“: test_mat_antrag_browser
-python tests/test_material_zuordnung.py  # Phase 2: Löschkonzept, Prüfnachweise bleiben (Zuordnung: test_mat_bestand; Meldungen je Bereich:
-                                        # test_mat_mangel_psa)
+python tests/test_mat_lebensdauer.py    # Lebensdauer und Aussonderung: Rechnung nach Nutzung (Startklasse, Verlauf, Grenzen), Nutzung im
+                                        # Prüfformular, Nachziehen und vorgezogenes Lebensende, Listen; Sperre, Empfehlung und Aussonderung
+                                        # (Rechte, Mangel, Berichtigung, Durchgang, Altbestand), Aussonderungsdatum, Aussonderungsprotokoll,
+                                        # Zählung und Filter „Aussonderung empfohlen“; Löschkonzept (Prüfnachweise und Dokumente bleiben);
+                                        # Migrationen 28 und 41 – braucht WeasyPrint samt Pango; im Browser: test_mat_pruefung_browser
 python tests/test_mat_nachweis.py       # Nachweise: Prüfprotokoll (Befundtabelle, „Artikel online“, Umbrüche), Sammel- und Set-Protokolle
                                         # (Verzeichnis, Zwischenzeilen), Echtheit prüfen (Protokoll, Lebenslauf, Set-Protokoll, Seite),
                                         # Lebenslauf (Inhalt, PDF/A, Kennung, Zurückspielen, HEAD, Bremse), QR-Ziel, Journal, Trigger und
@@ -2005,7 +2008,9 @@ python tests/test_mat_pruefung_browser.py # Prüfung im Browser: Prüfseite (Ang
                                         # Entwurf 320–430 Touch; „Artikel bearbeiten“ nach der ersten Prüfung; „Artikel anlegen“; Leitstelle;
                                         # Mängel, Verlust, Meine PSA (Dialog, Banner, „Weiterlesen“, Häkchen beim Festschreiben, Marke,
                                         # Kasten, Rückruf, Karten mit und ohne Modulstufe, „fremd“, Konto löschen, „Produktmeldungen“);
-                                        # „Echtheit prüfen“ (Knopf, ohne Datei, Protokoll, Lebenslauf, fremd, Fehler ohne Toast, ohne Anmeldung)
+                                        # „Echtheit prüfen“ (Knopf, ohne Datei, Protokoll, Lebenslauf, fremd, Fehler ohne Toast, ohne Anmeldung);
+                                        # Lebensdauer und Aussonderung (Lebensdauerfeld, Nutzung in der Prüfung, Seite „Lebensdauer“,
+                                        # Startklasse im Ordner, Filter, Empfehlung mit Marke, Banner und Dialog, Sätze über den Knöpfen)
 python tests/test_mat_formular.py        # Prüfformulare: Pool (Auflösung, Zuweisen, Titel/Kopie/Vorlage, Verschieben, Löschen, Trigger,
                                         # Rechte und Routen samt Reiter „Prüfformulare“, katalog_stand), Formular in der Prüfung,
                                         # Journal-Regel des Speicherns, ohne „kritisch“, Untergruppen, optionale Punkte, Prüfpunkt „Länge“,
@@ -2305,8 +2310,8 @@ tests/
   test_plan0812_p3.py  Maßnahmenplan 08.12.2026, Phase 3: Reihenfolge „Als Nächstes zu prüfen“, Lebensdauer „verbraucht“ mit Balken, Artikelkopf, Startseite „Zu erledigen“
   test_pruefungen.py  Prüfungsbereich: Rechte, Kataloge, Import, Kopieren, Pflichtkommentar, Nachprüfung, Medien, Mängel
   test_pruefungen_import.py  Excel-Erkennung mit synthetischen Dateien
-  test_material.py Materialablage: Migration, Rollen, Sperre und Aussonderung (Katalog: test_mat_katalog.py, Katalogimport:
-                   test_mat_katalogimport.py)
+  test_material.py Materialablage: Migrationen der Lieferungen 1 und 2 (Katalog: test_mat_katalog.py, Katalogimport:
+                   test_mat_katalogimport.py, Sperre und Aussonderung: test_mat_lebensdauer.py)
   test_mat_freigaben.py (Abläufe im Browser: test_mat_bestand_browser.py)
                    Materialablage, Freigaben: Modulstufe, Rollen, Freigaben je Ordner und je Person, Gültigkeit,
                    Personensuche, Nutzerverwaltung (einziger Materialwart, Verlauf des Kontos)
@@ -2315,8 +2320,8 @@ tests/
                    Gliederung in irgendeiner Antwort, Heimat, Prüfsicht
   test_mat_pruefung.py, test_mat_pruefung_browser.py
                    Materialablage, Prüfung: Status, Fälligkeit, Prüfen, Festschreiben, Protokolle mit Prüfsumme,
-                   Berichtigung, Unterschrift, Urkundennummer; Prüfseite im Browser (dort auch Mängel, Meine PSA und
-                   „Echtheit prüfen“)
+                   Berichtigung, Unterschrift, Urkundennummer; Prüfseite im Browser (dort auch Mängel, Meine PSA,
+                   „Echtheit prüfen“ sowie Lebensdauer und Aussonderung)
   test_mat_nachweis.py
                    Materialablage, Nachweise: Prüfprotokoll (Befundtabelle, „Artikel online“, Umbrüche), Sammel- und
                    Set-Protokolle (Verzeichnis, Zwischenzeilen), Echtheit prüfen (Protokoll, Lebenslauf, Set-Protokoll),
@@ -2353,10 +2358,10 @@ tests/
   test_material_l5.py
                    Materialablage, Lieferung 5: Feinschliff nach Pilot; dazu die
                    statische Prüfung der Oberfläche nach Rechten je Ordner (Phase 2)
-  test_material_zuordnung.py
-                   Materialablage, Phase 2: Löschkonzept (Meldungen je Bereich: test_mat_mangel_psa.py; Trennung je Gliederung:
-                   test_mat_trennung.py; Freigaben und Modulstufe: test_mat_freigaben.py; globale Suche und
-                   Personenzuordnung: test_mat_bestand.py)
+  test_mat_lebensdauer.py
+                   Materialablage, Lebensdauer und Aussonderung: Rechnung nach Nutzung, Nutzung im Prüfformular,
+                   Nachziehen, Sperre, Empfehlung und Aussonderung, Aussonderungsdatum und -protokoll, Löschkonzept,
+                   Migrationen 28 und 41; im Browser test_mat_pruefung_browser.py (Abschnitt 6)
   test_mat_katalog.py
                    Materialablage, Katalog ohne Import: Kategorien und Produkte, Bemerkung hinter dem Namen,
                    Prüfformulare und Herstellerdokumente, Absätze im Prüfpunkt, Bestandteil-Liste, Artikellänge,

@@ -1824,6 +1824,10 @@ def bi_neue_liste(u, d, s):
     assert s.js("[...document.querySelectorAll('#bi-bericht .mat-import-knoepfe .btn')].map((b) => b.textContent.trim())")[0] == "Neu wählen"
     # Die Frist der Nacharbeit steht über den Knöpfen.
     assert bestandsimport.FRIST_TEXT in s.js("[...document.querySelectorAll('#bi-bericht > p.help')].map((p) => p.textContent)"), bericht
+    lage = s.js("(() => { const p = [...document.querySelectorAll('#bi-bericht > p.help')].find((x) => x.textContent.includes(%s)), "
+                "k = document.querySelector('#bi-bericht .mat-import-knoepfe'); return [p.getBoundingClientRect().bottom, "
+                "k.getBoundingClientRect().top]; })()" % json.dumps(bestandsimport.FRIST_TEXT))
+    assert lage[0] <= lage[1], lage           # über der Knopfzeile (test_material_aussondern::test_oberflaeche_statisch)
     # Reiter „Nacharbeit“: Nummern und Daten am Stück.
     tippe(s, '#bi-bericht [data-act=bi-reiter][data-r="nacharbeit"]')
     assert da(s, "document.querySelector('#bi-bericht table.mat-import-zeilen .mat-ungeteilt')", 5)

@@ -25,6 +25,13 @@ Verhalten. Die Schnittstelle prüft test_mat_pruefung.py.
      test_material_nach_merge::test_pruefseite_texte und test_material_uiux_u2::test_b10_echtheit_pruefen): Knopf auf
      „Prüfungen“, „Prüfen“ ohne Datei, Prüfprotokoll, Lebenslauf und fremdes PDF, Fehler nur im Ergebniskasten (kein
      Toast), ohne Anmeldung. Die Schnittstelle dazu prüft test_mat_nachweis.py.
+  6. Lebensdauer und Aussonderung (Funktion „lebensdauer“, seit 09.12.2026; ersetzt test_material_lebensdauer::test_browser
+     und die Quelltext-Vergleiche aus test_material_lebensdauer::test_statisch, test_material_aussondern::
+     test_oberflaeche_statisch und test_material_a4_n5::test_oberflaeche_statisch): Lebensdauerfeld am Artikel, Nutzung
+     im Prüfformular (vorausgewählt, Vorschau, 44 px nur am Finger), Seite „Lebensdauer nach Nutzung“ (neu berechnen nur
+     die Plattform-Verwaltung), Startklasse im Ordnerdialog, Filter „Lebensende in 12 Monaten“ und „Aussonderung
+     empfohlen“, Hinweis der Übersicht, Marke, Banner, Dialog „Aussondern“, Ergebnisse als Radiogruppe, Sätze über den
+     Knopfzeilen. Die Schnittstelle dazu prüft test_mat_lebensdauer.py.
 Alle Namen und Nummern sind Platzhalter."""
 import json
 import os
@@ -963,6 +970,9 @@ def meine_psa(u, d, x, s):
     assert f["knopf"] == [True, f"psa-schon-{frei}"] and f["meldungen"] == "Deine Meldungen (1)", f
     assert _text(s, f"#psa-schon-{frei}") == ("Du hast schon gemeldet – ein Prüfer sieht es sich an. Ergänzungen bitte direkt "
                                              "an den Materialwart.")
+    # Der Satz steht über der Knopfzeile der Karte (Designsprache vom 25.10.2026; test_material_aussondern::
+    # test_oberflaeche_statisch).
+    _ueber(s, f"#psa-schon-{frei}", f'.mat-psa-karte[aria-labelledby="psa-{frei}"] .mat-psa-knoepfe')
     ohne_fehler(s)
     # Ohne Modulstufe: dieselbe Ansicht ohne Modulnavigation und Ordnerleiste – und ohne Fehler im Skript.
     _als(u, s, OHNE)
@@ -1112,6 +1122,308 @@ def echtheit_pruefen(u, d):
         s.schliessen()
 
 
+# --- 6. Lebensdauer und Aussonderung (Funktion „lebensdauer“) -----------------------------------------------------------
+# Hier statt in einer eigenen …_browser.py (Entscheidung 3 des Plans): Die alte test_material_lebensdauer.py trug nur einen
+# kurzen Browserlauf mit eigenem Server – hier fällt der Serverstart weg. Ersetzt test_material_lebensdauer.py::
+# test_browser und ::test_statisch (material.js/.css), test_material_aussondern.py::test_oberflaeche_statisch und
+# test_material_a4_n5.py::test_oberflaeche_statisch. Die Schnittstelle prüft test_mat_lebensdauer.py, die Beschriftungen
+# der Journalfelder test_regeln_quelltext.py.
+
+# Oben-Kante und Unterkante je Selektor (sichtbares Element) – für „Satz über der Knopfzeile“.
+LAGE = r"""((sels) => sels.map((s) => { const e = [...document.querySelectorAll(s)].find((x) => x.getClientRects().length);
+  if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)]; }))"""
+
+
+def _ueber(s, *sels):
+    """Die sichtbaren Elemente stehen in dieser Reihenfolge untereinander (jedes endet, bevor das nächste beginnt)."""
+    lage = s.js(f"{LAGE}({json.dumps(list(sels))})")
+    assert all(lage), (sels, lage)
+    assert all(a[1] <= b[0] for a, b in zip(lage, lage[1:])), (sels, lage)
+
+
+def _beantworten(p, pr):
+    """Alle Punkte des Entwurfs mit ihrem Sollwert – ohne Mangel."""
+    for punkt in pr["punkte"]:
+        r = p.put(f"{API}/pruefungen/{pr['id']}/punkte/{punkt['id']}", json={"wert": punkt.get("soll") or "ja"})
+        assert r.status_code == 200, r.get_json()
+
+
+def ld_aufbauen(u, d):
+    """Im Lager „Platzhalter Lebensdauer“ der Übungsgliederung: Gurt PLATZH-LD-1 (3 Jahre alt, einmal mit „3–5x jährlich“
+    geprüft, eine zweite Prüfung offen), Gurt PLATZH-LD-ALT (11 Jahre, Lebensende erreicht, Aussonderung empfohlen),
+    Gurt PLATZH-LD-12 (9,5 Jahre – Lebensende in 12 Monaten), Karabiner PLATZH-LD-K1 (im Durchgang „Platzhalter
+    Lebensdauer“ mit „aussondern empfohlen“ festgeschrieben), PLATZH-LD-K3 (vom Materialwart als Mangel gemeldet) und
+    PLATZH-LD-K4 (offene Prüfung zum Wählen des Ergebnisses). Dazu die Gliederung „Platzhalter OG Lesen“, in der der Prüfer
+    nur liest, mit einem Karabiner, an dem er einen Mangel gemeldet hat."""
+    from mat_welt import mangel_melden, ordner
+    p, h = d["p"], heute()
+    lager = ordner(u.adm, d["gid"], "Platzhalter Lebensdauer")
+    alt = lambda jahre: (h.replace(day=1) - timedelta(days=int(jahre * 365.25))).strftime("%Y-%m")  # noqa: E731
+    g = neuer_artikel(u.adm, d["gurt"], lager, serial_no="PLATZH-LD-1", manufactured_on=f"{h.year - 3}-{h.month:02d}")["id"]
+    g_alt = neuer_artikel(u.adm, d["gurt"], lager, serial_no="PLATZH-LD-ALT", manufactured_on=f"{h.year - 11}-01")["id"]
+    g12 = neuer_artikel(u.adm, d["gurt"], lager, serial_no="PLATZH-LD-12", manufactured_on=alt(9.5))["id"]
+    k = {n: neuer_artikel(u.adm, d["hms"], lager, serial_no=f"PLATZH-LD-K{n}")["id"] for n in (1, 3, 4)}
+    r = u.adm.post(f"{API}/durchgaenge", json={"folder_id": lager, "titel": "Platzhalter Lebensdauer"})
+    assert r.status_code == 201, r.get_json()
+    rid = r.json["durchgang"]["id"]
+    # Gurt: eine Prüfung mit „3–5x jährlich“, die nächste offen.
+    pr = starten(p, g).json["pruefung"]
+    _beantworten(p, pr)
+    r = festschreiben(p, pr["id"], ergebnis="einsatzbereit", nutzung="3-5")
+    assert r.status_code == 200, r.get_json()
+    pr = starten(p, g).json["pruefung"]
+    _beantworten(p, pr)
+    entwurf = pr["id"]
+    # Empfehlungen: der Karabiner im Durchgang, der alte Gurt (Lebensende).
+    pr = starten(p, k[1], durchgang_id=rid).json["pruefung"]
+    _beantworten(p, pr)
+    r = festschreiben(p, pr["id"], ergebnis="aussondern_empfohlen", grund="Platzhalter verformt")
+    assert r.status_code == 200, r.get_json()
+    pr = starten(p, g_alt).json["pruefung"]
+    assert pr["einsatzbereit_gesperrt"], pr
+    _beantworten(p, pr)
+    r = festschreiben(p, pr["id"], ergebnis="aussondern_empfohlen", grund="Lebensdauer überschritten")
+    assert r.status_code == 200, r.get_json()
+    pr4 = starten(p, k[4]).json["pruefung"]["id"]
+    wart = u._anmelden(_rolle("materialwart"), _passwort())
+    assert mangel_melden(wart, k[3], "Platzhalter: Mangel vom Materialwart").status_code == 201
+    # Fremde Gliederung: der Prüfer liest dort nur und meldet einen Mangel.
+    r = u.adm.post(f"{API}/ordner", json={"name": "Platzhalter OG Lesen", "kind": "gliederung"})
+    assert r.status_code == 201, r.get_json()
+    og = r.json["ordner"]["id"]
+    freigeben(u.adm, og, u.ids["pruefer"], "lesen")
+    lesen = neuer_artikel(u.adm, d["hms"], og, serial_no="PLATZH-LD-LESEN")["id"]
+    assert mangel_melden(p, lesen, "Platzhalter: Mangel vom Prüfer").status_code == 201
+    gesperrt = u.sql("SELECT id FROM mat_folder WHERE parent_id = ? AND system_kind = 'gesperrt'", (d["gid"],))[0]["id"]
+    return {"lager": lager, "g": g, "entwurf": entwurf, "g_alt": g_alt, "g12": g12, "k": k, "rid": rid, "pr4": pr4,
+            "lesen": lesen, "gesperrt": gesperrt, "inv": {iid: u.sql("SELECT inventory_no FROM mat_item WHERE id = ?", (iid,))[0][
+                "inventory_no"] for iid in (g, g_alt, g12, *k.values())}}
+
+
+def _passwort():
+    from einfuehrung_browser import PASSWORT
+    return PASSWORT
+
+
+def ld_artikel_und_pruefung(u, d, x):
+    """Artikel: Lebensdauerfeld mit Balken, Verbrauch, Ablegedatum und „Verlauf der Berechnung“ (Tabelle der Zeiträume).
+    Prüfung: Feld „Nutzung seit der letzten Prüfung“ vorausgewählt mit der Startklasse (kein „bitte wählen“, kein „Nutzung
+    fehlt“), die Vorschau steht schon da und folgt der Wahl; gespeichert wird beim Wählen. Am Telefon 44 px hoch (Touch),
+    am Rechner gilt die Touch-Höhe nicht; kein waagerechter Bildlauf."""
+    # Herkunft: test_material_lebensdauer.py::test_browser und ::test_statisch (lebensdauerFeld, nutzungHtml, nutzungStand,
+    # id="pr-nutzung", Touch-Regel nur unter (pointer: coarse)).
+    p, g, pid = d["p"], x["g"], x["entwurf"]
+    for breite in (1280, 360):
+        s = u.seite("pruefer", breite, 900, touch=breite < 400, angebot=False)
+        try:
+            s.oeffnen(f"/materialablage/artikel/{g}", warten=0.5)
+            ohne_angebot(s)
+            assert s.warte("!!document.querySelector('.mat-ld .mat-ld-balken')", sek=15), "Lebensdauerfeld fehlt"
+            text = s.js("document.querySelector('.mat-ld').innerText")
+            assert "verbraucht" in text and "noch etwa" not in text and "ablegereif" in text and "Verlauf der Berechnung" in text, text
+            zeilen = s.js("[...document.querySelectorAll('.mat-ld .mat-ld-verlauf tbody tr')].map((z) => z.querySelector('[data-l=Nutzung]').textContent)")
+            assert zeilen and zeilen[-1].startswith("3–5x jährlich"), zeilen
+            assert not waagerecht(s), ("Artikel", breite)
+            assert p.put(f"{API}/pruefungen/{pid}", json={"nutzung": None}).status_code == 200      # je Breite von vorn
+            s.oeffnen(f"/materialablage/pruefung/{pid}", warten=0.5)
+            assert s.warte("!!document.querySelector('#pr-nutzung')", sek=15), "Nutzungsfeld fehlt"
+            ohne_angebot(s)
+            assert _text(s, "label[for=pr-nutzung]") == "Nutzung seit der letzten Prüfung (Pflicht)"
+            assert s.js("document.querySelector('#pr-nutzung').value") != ""
+            assert not s.js("[...document.querySelectorAll('#pr-nutzung option')].some((o) => o.value === '')")
+            assert s.js("document.querySelector('#pr-nutzung-vorbelegt').textContent").startswith("Vorausgewählt: ")
+            assert _text(s, "#pr-nutzung-letzte") == "Letzte Prüfung: 3–5x jährlich"
+            assert not s.js("document.querySelector('#pr-hinweis').textContent").startswith("Nutzung fehlt")
+            assert s.warte("document.querySelector('#pr-nutzung-vorschau').textContent.includes('ablegereif')", sek=10)
+            vorher = _text(s, "#pr-nutzung-vorschau")
+            assert s.waehlen("#pr-nutzung", "1-2") is None
+            assert s.warte(f"(() => {{ const t = document.querySelector('#pr-nutzung-vorschau').textContent.replace(/\\s+/g, ' ').trim(); "
+                           f"return t.includes('ablegereif') && t !== {json.dumps(vorher)}; }})()", sek=10), vorher
+            assert server(u, "SELECT usage_class FROM mat_inspection WHERE id = ?", (pid,), ("1-2",)) == ("1-2",), breite
+            assert not waagerecht(s), ("Prüfung", breite)
+            f = s.js("(() => { const e = document.querySelector('#pr-nutzung'); return [e.getBoundingClientRect().height, "
+                     "getComputedStyle(e).minHeight]; })()")
+            assert (f[0] >= 44) if breite < 400 else (f[1] != "44px"), (breite, f)
+            ohne_fehler(s)
+        finally:
+            s.schliessen()
+
+
+def ld_seite_und_ordner(u, d, x, s):
+    """Seite „Lebensdauer nach Nutzung“: Wertetabelle mit fünf Klassen; nur die Plattform-Verwaltung ändert und rechnet neu
+    (Rückfrage, Toast). Ordnerdialog: „Startklasse“ mit Vorschau je Wahl. Filter „Lebensende in 12 Monaten“ mit Zahl, auch
+    aus der Adresse vorgewählt."""
+    # Herkunft: test_material_lebensdauer.py::test_statisch (lebensdauerSeite, startklasse-vorschau, LEBENSENDE_12,
+    # „Lebensende in 12 Monaten“).
+    _als(u, s, _rolle("matverwaltung"))
+    s.oeffnen("/materialablage/lebensdauer", warten=0.4)
+    assert da(s, "document.querySelector('.mat-ld-klassen tbody tr')", 15), "Wertetabelle"
+    ohne_angebot(s)
+    assert _text(s, "#mat-inhalt h1").startswith("Lebensdauer nach Nutzung")
+    klassen = s.js("[...document.querySelectorAll('#mat-inhalt .mat-ld-klassen tbody tr')].map((z) => [z.cells[0].textContent, z.cells[1].textContent])")
+    assert klassen == [["ohne Benutzung", "10 Jahre"], ["1–2x jährlich", "8 Jahre"], ["3–5x jährlich", "7 Jahre"],
+                       ["bis zu 10x jährlich", "6 Jahre"], ["nicht bekannt", "6 Jahre"]], klassen
+    assert not s.js("document.querySelector('[data-act=\"neu-berechnen\"], [data-act=\"tabelle\"]')")
+    assert "Ändern darf nur die Plattform-Verwaltung." in _text(s, "#mat-inhalt")
+    _als(u, s, "admin@example.org", "geheim123")
+    s.oeffnen("/materialablage/lebensdauer", warten=0.4)
+    assert da(s, "document.querySelector('[data-act=\"neu-berechnen\"]')", 15), "Knopf „neu berechnen“"
+    ohne_angebot(s)
+    _klick(s, '[data-act="neu-berechnen"]')
+    assert da(s, "[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent.trim() === 'Neu berechnen')"), "Rückfrage"
+    s.js("[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent.trim() === 'Neu berechnen').click()")
+    assert _toast(s).startswith("Lebensdauer neu berechnet – ")
+    ohne_fehler(s)
+    # Ordnerdialog des Materialwarts: Startklasse mit Vorschau.
+    _als(u, s, _rolle("materialwart"))
+    s.oeffnen(f"/materialablage/ordner/{x['lager']}", warten=0.4)
+    assert da(s, "document.querySelector('[data-act=\"bearbeiten\"]')", 15), "Ordner bearbeiten"
+    ohne_angebot(s)
+    s.js("document.querySelector('[data-act=\"bearbeiten\"]').click()")
+    assert da(s, "document.querySelector('dialog[open] #od-start')"), "Feld „Startklasse“"
+    assert _text(s, "dialog[open] label[for=od-start]").startswith("Startklasse (Nutzung ohne Angabe)")
+    assert s.js("document.querySelector('dialog[open] #od-start').getAttribute('aria-describedby')") == "od-start-vorschau"
+    assert s.waehlen("dialog[open] #od-start", "bis10") is None
+    assert s.warte("/^Mit dieser Startklasse stehen \\d+ von \\d+ Artikeln mit Lebensdauer/.test("
+                   "document.querySelector('#od-start-vorschau').textContent)", 10), _text(s, "#od-start-vorschau")
+    _dialog_zu(s)
+    # Filter „Lebensende in 12 Monaten“: mit Zahl; gewählt nur, was in 12 Monaten endet oder schon erreicht ist.
+    knopf = "[data-act=filter][data-f=lebensende_12]"
+    assert da(s, f"document.querySelector('{knopf}')"), "Filter"
+    f = s.js(f"(() => {{ const b = document.querySelector('{knopf}'); return [b.querySelector('span').textContent, "
+             "b.querySelector('.mat-side-anzahl').textContent, b.getAttribute('aria-pressed')]; })()")
+    assert f == ["Lebensende in 12 Monaten", "1", "false"], f                 # der alte Gurt liegt gesperrt in „Gesperrt“
+    s.oeffnen(f"/materialablage/ordner/{x['lager']}?status=lebensende_12", warten=0.4)
+    assert da(s, f"document.querySelector('{knopf}[aria-pressed=true]')", 15), "aus der Adresse vorgewählt"
+    nummern = s.js("[...document.querySelectorAll('#mat-inhalt table.list tbody tr')].map((z) => z.textContent)")
+    assert len(nummern) == 1 and x["inv"][x["g12"]] in nummern[0], nummern
+    ohne_fehler(s)
+
+
+def ld_empfehlung(u, d, x, s):
+    """„Aussonderung empfohlen“: Prüfseite mit genau den drei wählbaren Ergebnissen als Radiogruppe (Hinweis darüber, keine
+    „endgültig“-Warnung, kein roter Knopf); auf der Übersicht der Hinweis mit Link auf den gefilterten Ordner „Gesperrt“
+    (Filter vorgewählt), Marke in der Liste (am Telefon umbrechend) und in der Durchgangsliste; am Artikel der Banner mit
+    „Empfohlen von …“ statt einer Marke am Titel, der Grund nur einmal; der Dialog „Aussondern“ zeigt die Empfehlung und belegt
+    den Grund vor (Lebensende → Lebensdauer, sonst irreparabel)."""
+    # Herkunft: test_material_aussondern.py::test_oberflaeche_statisch (WAEHLBAR, Radiogruppe, „endgültig“, empfohlenMarke,
+    # empfZeile, sperrText, vorbelegt, aria-describedby, Karten-CSS) und test_material_a4_n5.py::test_oberflaeche_statisch
+    # (EMPFOHLEN, empfohlenHinweis, vorgabeStatus).
+    _als(u, s, _rolle("pruefer"))
+    s.oeffnen(f"/materialablage/pruefung/{x['pr4']}", warten=0.4)
+    assert da(s, "document.querySelector('.mat-ergebnis [role=radio]')", 15), "Ergebnisse"
+    ohne_angebot(s)
+    e = s.js("""(() => { const g = document.querySelector('.mat-ergebnis'), k = document.getElementById('pr-ok');
+      return { rolle: g.getAttribute('role'), name: g.getAttribute('aria-label'), beschr: g.getAttribute('aria-describedby'),
+               wahl: [...g.querySelectorAll('[role=radio]')].map((b) => b.dataset.e), ok: k.getAttribute('aria-describedby') }; })()""")
+    assert e == {"rolle": "radiogroup", "name": "Ergebnis", "beschr": "pr-hinweis",
+                 "wahl": ["einsatzbereit", "instandsetzen", "aussondern_empfohlen"], "ok": "pr-hinweis"}, e
+    zum_ende(s)
+    _ueber(s, "#pr-hinweis", ".mat-ergebnis")
+    assert ruhig(s, '.mat-ergebnis [data-e="aussondern_empfohlen"]')
+    _klick(s, '.mat-ergebnis [data-e="aussondern_empfohlen"]')
+    assert s.warte(f"JSON.stringify({GEWAEHLT}) === '[\"aussondern_empfohlen\"]'", 10), s.js(GEWAEHLT)
+    b = s.js(f"""(() => {{ const c = getComputedStyle(document.querySelector('.mat-ergebnis [data-e="aussondern_empfohlen"]'));
+      return [c.color, c.borderTopColor, {TOKEN}('--status-gesperrt-text')]; }})()""")
+    assert b[0] == b[1] == b[2], b                                    # gewählt: Schrift und Rand in der Sperrfarbe
+    assert not s.js("document.getElementById('pr-ok').classList.contains('danger')")
+    assert "endgültig" not in _text(s, "#mat-inhalt")
+    ohne_fehler(s)
+    # Übersicht des Materialwarts: Hinweis mit Link, Filter vorgewählt.
+    _als(u, s, _rolle("materialwart"))
+    s.oeffnen("/materialablage", warten=0.4)
+    assert da(s, "document.querySelector('.mat-empfohlen-hinweis a')", 15), "Hinweis auf der Übersicht"
+    ohne_angebot(s)
+    h = s.js("(() => { const p = document.querySelector('.mat-empfohlen-hinweis'), a = p.querySelector('a'); "
+             "return [p.textContent.replace(/\\s+/g, ' ').trim(), new URL(a.href).pathname + new URL(a.href).search]; })()")
+    assert h[0].startswith("2 Artikel mit Aussonderungsempfehlung – gesperrt, ein Prüfer empfiehlt die Aussonderung"), h
+    assert h[1] == f"/materialablage/ordner/{x['gesperrt']}?status=aussonderung_empfohlen", h
+    _klick(s, ".mat-empfohlen-hinweis a")
+    knopf = "[data-act=filter][data-f=aussonderung_empfohlen]"
+    assert da(s, f"document.querySelector('{knopf}[aria-pressed=true]')", 15), "Filter vorgewählt"
+    f = s.js(f"(() => {{ const b = document.querySelector('{knopf}'); return [b.querySelector('span').textContent, "
+             "b.querySelector('.mat-side-anzahl').textContent]; })()")
+    assert f == ["Aussonderung empfohlen", "2"], f
+    marken = s.js("[...document.querySelectorAll('#mat-inhalt table.list tbody tr')].map((z) => (z.querySelector('.mat-empfohlen-marke') || {}).textContent || null)")
+    assert marken == ["Aussonderung empfohlen", "Aussonderung empfohlen"], marken
+    m = s.js(f"""(() => {{ const c = getComputedStyle(document.querySelector('#mat-inhalt .mat-empfohlen-marke'));
+      return [c.color, c.borderTopColor, c.whiteSpace, {TOKEN}('--status-gesperrt-text')]; }})()""")
+    assert m[0] == m[1] == m[3] and m[2] == "nowrap", m
+    # Am Telefon (Karten) bricht die lange Marke um, statt über den Rand zu ragen.
+    s.b.rufen("Emulation.setDeviceMetricsOverride", width=360, height=780, deviceScaleFactor=1, mobile=True)
+    s.oeffnen(f"/materialablage/ordner/{x['gesperrt']}?status=aussonderung_empfohlen", warten=0.4)
+    assert da(s, "document.querySelector('table.mat-karten td.mat-k-marke .mat-empfohlen-marke')", 15), "Marke in der Karte"
+    m = s.js("(() => { const e = document.querySelector('table.mat-karten td.mat-k-marke .mat-empfohlen-marke'), c = getComputedStyle(e), "
+             "td = e.closest('td').getBoundingClientRect(), b = e.getBoundingClientRect(); return [c.whiteSpace, c.maxWidth, b.right <= td.right + 1]; })()")
+    assert m == ["normal", "100%", True], m
+    assert not waagerecht(s)
+    s.b.rufen("Emulation.setDeviceMetricsOverride", width=1280, height=900, deviceScaleFactor=1, mobile=False)
+    # Durchgangsliste: dieselbe Marke.
+    s.oeffnen(f"/materialablage/durchgang/{x['rid']}", warten=0.4)
+    assert da(s, "document.querySelector('.mat-dg-filter [data-f=\"erledigt\"]')", 15), "Durchgang"
+    ohne_angebot(s)
+    _klick(s, '.mat-dg-filter [data-f="erledigt"]')                     # beim ersten Laden steht „offen“
+    assert da(s, "document.querySelector('#dg-liste .mat-empfohlen-marke')", 15), "Marke in der Durchgangsliste"
+    zeilen = s.js("[...document.querySelectorAll('#dg-liste .mat-empfohlen-marke')].map((m) => m.closest('tr').textContent)")
+    assert len(zeilen) == 2 and sorted(any(x["inv"][i] in z for z in zeilen) for i in (x["k"][1], x["g_alt"])) == [True, True], zeilen
+    # Artikel: Banner statt Marke am Titel, Grund nur einmal, „Aussondern“ frei; Dialog mit Empfehlung, Grund vorbelegt.
+    _artikel(u, s, x["k"][1], ".mat-banner.s-gesperrt")
+    b = _text(s, ".mat-banner.s-gesperrt")
+    assert b.startswith("GESPERRT – Aussonderung empfohlen"), b
+    zeile = _text(s, ".mat-banner.s-gesperrt .mat-banner-zeile")
+    assert re.fullmatch(r"Empfohlen von .+ am \d\d\.\d\d\.\d{4} \(Protokoll P-\d{4}-\d{6}\): Platzhalter verformt\. "
+                        r"Aussondern kann der Materialwart\.", zeile), zeile
+    assert b.count("Platzhalter verformt") == 1, b
+    assert not s.js("document.querySelector('.mat-artikeltitel .mat-empfohlen-marke')")
+    _klick(s, '.mat-pruefknoepfe [data-act="aussondern"]')
+    assert da(s, "document.querySelector('dialog[open] #au-grund')"), "Dialog „Aussondern“"
+    a = s.js("[document.querySelector('dialog[open] #au-grund').value, (document.querySelector('dialog[open] .mat-empfehlung') || {}).textContent]")
+    assert a[0] == "irreparabel" and a[1].startswith("Aussonderung empfohlen von ") and "Platzhalter verformt" in a[1], a
+    _dialog_zu(s)
+    _artikel(u, s, x["g_alt"], '.mat-pruefknoepfe [data-act="aussondern"]')
+    _klick(s, '.mat-pruefknoepfe [data-act="aussondern"]')
+    assert da(s, "document.querySelector('dialog[open] #au-grund')"), "Dialog „Aussondern“ (Lebensende)"
+    assert s.js("document.querySelector('dialog[open] #au-grund').value") == "lebensdauer"
+    _dialog_zu(s)
+    ohne_fehler(s)
+
+
+def ld_saetze_ueber_knoepfen(u, d, x, s):
+    """Designsprache (Nutzer, 25.10.2026): Was ein Knopf gerade nicht kann, steht als Satz ÜBER seiner Knopfzeile – am
+    Artikel „Du hast am … schon gemeldet“ über „Aussondern geht erst nach einer Prüfung“ über den Knöpfen (Materialwart),
+    der Hinweis zur fehlenden Prüffreigabe über „schon gemeldet“ (Prüfer, der dort nur liest)."""
+    # Herkunft: test_material_aussondern.py::test_oberflaeche_statisch (Reihenfolge Satz vor Knopfzeile; „Meine PSA“ misst
+    # meine_psa, die Frist der Nacharbeit test_mat_bestand_browser.py::bi_bericht).
+    _als(u, s, _rolle("materialwart"))
+    _artikel(u, s, x["k"][3], "#mat-aussondern-hilfe")
+    k = s.js("(() => { const a = [...document.querySelectorAll('.mat-pruefknoepfe button')].find((b) => b.textContent === 'Aussondern'); "
+             "return [a.disabled, a.getAttribute('aria-describedby')]; })()")
+    assert k == [True, "mat-aussondern-hilfe"], k
+    _ueber(s, "#mat-schon-gemeldet", "#mat-aussondern-hilfe", ".mat-pruefknoepfe")
+    _als(u, s, _rolle("pruefer"))
+    _artikel(u, s, x["lesen"], "#mat-schon-gemeldet")
+    hinweis = s.js("[...document.querySelectorAll('#mat-inhalt p.notice.small')].map((p) => p.textContent)")
+    assert hinweis == ["Für diesen Ordner hast du keine Prüffreigabe – die vergibt der Materialwart unter Ordner → Bearbeiten → "
+                       "Freigaben."], hinweis
+    _ueber(s, "#mat-inhalt p.notice.small", "#mat-schon-gemeldet", ".mat-pruefknoepfe")
+    ohne_fehler(s)
+
+
+def lebensdauer(u, d):
+    x = ld_aufbauen(u, d)
+    los = time.time()
+    ld_artikel_und_pruefung(u, d, x)
+    print(f"ld_artikel_und_pruefung: bestanden ({time.time() - los:.1f} s)")
+    s = u.seite("matverwaltung", 1280, 900, False, angebot=False)
+    try:
+        for schritt in (ld_seite_und_ordner, ld_empfehlung, ld_saetze_ueber_knoepfen):
+            los = time.time()
+            schritt(u, d, x, s)
+            print(f"{schritt.__name__}: bestanden ({time.time() - los:.1f} s)")
+    finally:
+        s.schliessen()
+
+
 def test_browser():
     from einfuehrung_browser import Umgebung, uebersprungen
     if uebersprungen():
@@ -1132,6 +1444,7 @@ def test_browser():
         los = time.time()
         echtheit_pruefen(u, d)
         print(f"Echtheit prüfen: bestanden ({time.time() - los:.1f} s)")
+        lebensdauer(u, d)
     print("Browser bestanden.")
 
 

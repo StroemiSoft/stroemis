@@ -97,7 +97,7 @@ def extern(t, mail="extern@example.org", name="Externer Prüfer"):
 @contextmanager
 def post_meldung():
     """Mails der Produktmeldungen direkt statt im Hintergrund und nur in eine Liste [(an, betreff, text), …].
-    (Wie test_material_zuordnung.post_der_meldungen.)"""
+    (Wie mat_welt.post_der_meldungen.)"""
     from app.material.services import meldung
     with mails(meldung) as liste:
         yield liste
@@ -1872,7 +1872,7 @@ def test_produktmeldung():
 
             # Sehen: der Materialwart standardmäßig seine, die Material-Verwaltung alle offenen (älteste zuerst). Lesen
             # darf jeder mit Zugang zum Modul (Lieferung 4), seit Phase 2 nur, wer den Ordner der Meldung sieht (beide hier
-            # für die Gliederung; ohne Ordner nur Melder und Material-Verwaltung: test_material_zuordnung) – abarbeiten
+            # für die Gliederung; ohne Ordner nur Melder und Material-Verwaltung: test_meldungen_je_bereich) – abarbeiten
             # („bearbeiten“) nur die Material-Verwaltung.
             r = k["wart"].get("/api/material/meldungen")
             assert r.status_code == 200 and not r.json["alle"] and [x["id"] for x in r.json["meldungen"]] == [m["id"]]
