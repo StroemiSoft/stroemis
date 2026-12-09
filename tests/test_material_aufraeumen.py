@@ -18,7 +18,7 @@ Grundlage: planung/aufraeumen/bestand.md (Bauentwurf, „Schritt 36“ dort = Sc
   - Statisch: rechte.urkunde_fehlt, die Übungsbilder im Wurzelordner, die Klassen komm-kopf/erg-kopf und „Teile laut
     Meldung“ sind weg; scripts/uebungsdateien.py legt ohne --ziel keine Bilder mehr ab.
 Eine Sicherung aus Phase 1 mit mat_katalog = 1 (Schritt 10 macht daraus Verwaltung, danach fällt die Spalte) prüfen
-test_material_stufen.test_migration_9_10 und test_material_trennung.test_migration_7_8. Alle Namen, Nummern und Texte hier
+test_mat_freigaben.test_migration_9_10 und test_material_trennung.test_migration_7_8. Alle Namen, Nummern und Texte hier
 sind Platzhalter."""
 import contextlib
 import hashlib

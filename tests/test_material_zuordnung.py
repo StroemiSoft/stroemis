@@ -11,8 +11,8 @@ test_pruefnachweise_bleiben).
 Zuordnen, ändern, lösen, die Sammelaktion, die Personen eines Ordners, Anzeige und Filter (Paket A1R), Lebenslauf ohne
 Namen und Lösen beim Aussondern stehen seit dem 09.12.2026 in tests/test_mat_bestand.py (Abschnitt 10, Plan „Tests nach
 Funktion“); hier bleiben Meldungen je Bereich, Löschkonzept und Prüfnachweise – die Helfer (aufbau, nur_verweis,
-post_der_meldungen …) nutzen sie und test_material_stufen. Alle Namen, Hersteller und Nummern hier sind erfunden und
-nur für den Test da."""
+post_der_meldungen …) nutzen nur sie (test_mat_freigaben hat eine eigene post_der_meldungen). Alle Namen, Hersteller
+und Nummern hier sind erfunden und nur für den Test da."""
 import io
 import json
 import os
@@ -232,7 +232,7 @@ def test_loeschkonzept():
 
         # Was das Löschen bewirkt – nur für die Verwaltung.
         r = adm.get(f"/api/admin/users/{uid}/material-folgen")
-        # Material-Verwaltung: kein Materialwart, also auch nicht der einzige (test_material_stufen.test_letzter_materialwart).
+        # Material-Verwaltung: kein Materialwart, also auch nicht der einzige (test_mat_freigaben.test_letzter_materialwart).
         assert r.status_code == 200 and r.json == {"freigaben": 4, "zuordnungen": 2, "entwuerfe": 1, "pruefungen": 1,
                                                    "maengel": 0, "antraege": 0, "letzter_materialwart": []}, r.get_json()
         assert w.get(f"/api/admin/users/{uid}/material-folgen").status_code == 403

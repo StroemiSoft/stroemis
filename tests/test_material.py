@@ -3,7 +3,7 @@
 Lieferung 1 – Fundament: Migration, Rollen, Katalog mit Dokumenten und Formularen, Ordnerbaum mit
 Systemordnern, Artikel mit vergebenen Nummern, Suche, Journal und Katalogimport. Ordner, Artikel und Monatsangaben
 stehen seit dem 09.12.2026 in tests/test_mat_bestand.py, Prüfen, Festschreiben, Berichtigung und Unterschrift in
-tests/test_mat_pruefung.py. Alle Namen, Hersteller und Prüfpunkte hier sind erfunden und
+tests/test_mat_pruefung.py, die Rollen in tests/test_mat_freigaben.py. Alle Namen, Hersteller und Prüfpunkte hier sind erfunden und
 nur für den Test da."""
 import io
 import json
@@ -85,115 +85,10 @@ def test_migration():
     print("Migrationstest bestanden.")
 
 
-# --- 2. Rollen und Rechte ------------------------------------------------------------------------------
-
-def test_rollen():
-    """Stufen und Häkchen aus der Nutzerverwaltung und was jede Rolle angeboten bekommt. Seit der Nachbesserung
-    „Modulstufe“ (Schritt 10) gibt die Stufe in der Materialablage den Zugang (Mitglied) bzw. alles (Verwaltung); Bestand
-    gibt es für Mitglieder nur über Freigaben je Ordner (hier die Standardfreigaben von gliederung)."""
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        adm = k["adm"]
-        gid, _ = gliederung(adm)
-        # Das Häkchen „Prüfer“ geht auch ohne Urkundennummer (die trägt der Prüfer selbst im Profil ein, Lieferung 5) –
-        # beim Anlegen wie beim Ändern; prüfen darf das Konto aber erst mit Nummer (und Prüffreigabe).
-        r = adm.post("/api/admin/users", json={"email": "ohne@example.org", "password": "passwort1", "name": "Ohne Nummer",
-                                               "mat_pruefer": True, "rechte": {"material": 0}})
-        assert r.status_code == 201 and r.json["user"]["mat_pruefer"] and not r.json["user"]["urkunde_gueltig"], r.get_json()
-        # Das Häkchen allein gibt keinen Modulzugang mehr – erst mit der Stufe Mitglied.
-        assert r.json["user"]["rechte"]["material"] == 0
-        ohne_id = r.json["user"]["id"]
-        ohne = anmelden(app, "ohne@example.org", "passwort1")
-        r = ohne.get("/api/material/start")
-        assert r.status_code == 403 and "nicht freigeschaltet" in r.json["error"], r.get_json()
-        assert adm.put(f"/api/admin/users/{ohne_id}", json={"rechte": {"material": 1}}).status_code == 200
-        d = ohne.get("/api/material/start").json["darf"]
-        assert d["pruefen"] is False and d["lesen"] is False and d["pruefer_haekchen"] and not d["qualifiziert"], d
-        nutzer_id = k["nutzer_id"]
-        r = adm.put(f"/api/admin/users/{nutzer_id}", json={"mat_pruefer": True, "urkundennummer": "   "})
-        assert r.status_code == 200 and r.json["user"]["urkundennummer"] == "", r.get_json()
-        # Die Schnittstelle nimmt „urkundennummer“ weiter an (Skripte, Tests) – geprüft wie im Profil.
-        r = adm.put(f"/api/admin/users/{nutzer_id}", json={"urkundennummer": " - "})
-        assert r.status_code == 400 and "Urkundennummer" in r.json["error"], r.get_json()
-        # Mit Urkundennummer qualifiziert – aber ohne Stufe wirkt das nicht: kein Zugang, nicht qualifiziert.
-        r = adm.put(f"/api/admin/users/{nutzer_id}", json={"mat_pruefer": True, "urkundennummer": "1012-0815"})
-        assert r.status_code == 200 and r.json["user"]["rechte"]["material"] == 0 and r.json["user"]["mat_pruefer"], r.get_json()
-        assert r.json["user"]["urkunde_gueltig"]
-        assert k["nutzer"].get("/api/material/start").status_code == 403
-        # Mit Stufe Mitglied: Modulzugang, qualifiziert; prüfen erst mit einer Prüffreigabe am Ordner.
-        r = adm.put(f"/api/admin/users/{nutzer_id}", json={"rechte": {"material": 1}})
-        assert r.status_code == 200 and r.json["user"]["rechte"]["material"] == 1, r.get_json()
-        d = k["nutzer"].get("/api/material/start").json["darf"]
-        assert d["qualifiziert"] and not d["pruefen"] and not d["lesen"], d
-        # Stufe 0 nimmt den Zugang wieder – Häkchen und Urkundennummer bleiben gespeichert, wirken aber nicht.
-        r = adm.put(f"/api/admin/users/{nutzer_id}", json={"rechte": {"material": 0}})
-        assert r.status_code == 200 and r.json["user"]["rechte"]["material"] == 0 and r.json["user"]["mat_pruefer"], r.get_json()
-        assert k["nutzer"].get("/api/material/start").status_code == 403
-        assert adm.put(f"/api/admin/users/{nutzer_id}", json={"mat_pruefer": False}).status_code == 200
-        # Das Häkchen „Produktkatalogpfleger“ gibt es nicht mehr – wer es schickt, erfährt es.
-        r = adm.put(f"/api/admin/users/{nutzer_id}", json={"mat_katalog": True})
-        assert r.status_code == 400 and "Verwaltung" in r.json["error"], r.get_json()
-        # Die Rollenänderungen stehen im Journal des Moduls – mit dem Häkchen geht auch die Urkundennummer (Lieferung 5).
-        with app.app_context():
-            from app import db
-            eintraege = db.query("SELECT * FROM mat_audit WHERE entity = 'user' AND entity_id = ? ORDER BY id", (nutzer_id,))
-        assert [json.loads(e["after_json"]) for e in eintraege] == [{"mat_pruefer": 1},
-                                                                    {"urkundennummer": "1012-0815"},
-                                                                    {"recht_material": 1}, {"recht_material": 0},
-                                                                    {"mat_pruefer": 0, "urkundennummer": ""}], eintraege
-
-        # Was jede Rolle in der Oberfläche angeboten bekommt – „irgendwo“; am Objekt steht „darf“ (der Server prüft
-        # trotzdem jede Aktion).
-        def darf(c):
-            r = c.get("/api/material/start")
-            if r.status_code != 200:
-                return r.status_code
-            d = dict(r.json["darf"])
-            assert isinstance(d.pop("uid"), int)          # eigene Kennung: „meine Prüfung“, „in Prüfung bei mir“
-            return d
-        assert darf(k["fuehrung"]) == {"lesen": True, "grund": True, "verwalten": False, "pruefen": False, "katalog": False,
-                                       "alles": False, "gliederung_anlegen": False, "qualifiziert": False,
-                                       "urkundennummer": "", "pruefer_haekchen": False, "unterschrift": False,
-                                       "recherche": False}
-        assert darf(k["wart"])["verwalten"] and not darf(k["wart"])["pruefen"] and not darf(k["wart"])["alles"]
-        assert not darf(k["wart"])["katalog"]
-        assert darf(k["pruefer"])["pruefen"] and darf(k["pruefer"])["qualifiziert"] and not darf(k["pruefer"])["verwalten"]
-        # Die Material-Verwaltung (ohne Plattform-Verwaltung): Katalog, alles, Gliederungen – prüfen nie von selbst. Den
-        # Reiter „Recherche“ im Produktdialog (22.11.2026) gibt es nur mit API-Schlüssel – hier keiner.
-        assert darf(k["katalog"]) == {"lesen": True, "grund": True, "verwalten": True, "pruefen": False, "katalog": True,
-                                      "alles": True, "gliederung_anlegen": True, "qualifiziert": False,
-                                      "urkundennummer": "", "pruefer_haekchen": False, "unterschrift": False,
-                                      "recherche": False}
-        # Admin (Plattform-Verwaltung): auch Material-Verwaltung – Prüfer aber nie von selbst.
-        assert darf(adm) == {"lesen": True, "grund": True, "verwalten": True, "pruefen": False, "katalog": True,
-                             "alles": True, "gliederung_anlegen": True, "qualifiziert": False,
-                             "urkundennummer": "", "pruefer_haekchen": False, "unterschrift": False,
-                             "recherche": False}
-        assert darf(k["nutzer"]) == 403
-        # Die Stufe für Kopfleiste, Startweiche und Profil ist die gespeicherte (die Plattform-Verwaltung hat 3).
-        stufen = {u["email"]: u["rechte"]["material"] for u in adm.get("/api/admin/users").json["users"]}
-        assert {m: stufen[m + "@example.org"] for m in ("admin", "wart", "fuehrung", "katalog", "pruefer", "nutzer")} == \
-            {"admin": 3, "wart": 1, "fuehrung": 1, "katalog": 3, "pruefer": 1, "nutzer": 0}, stufen
-        # Ohne Namen kein Modulzugang – auch nicht mit Stufe und Freigabe. Die Nutzerverwaltung vergibt einem Konto ohne
-        # Namen keine Stufe; ein Altkonto bekommt sie hier per SQL.
-        c, uid = neues_konto(app, "namenlos@example.org", name="")
-        with app.app_context():
-            from app import db
-            db.execute("UPDATE users SET recht_material = 1 WHERE id = ?", (uid,))
-        freigeben(adm, gid, uid, "lesen")
-        r = c.get("/api/material/start")
-        assert r.status_code == 403 and "Namen" in r.json["error"], r.get_json()
-        # Seiten: Modul nur mit Stufe; der Reiter erscheint nur dann.
-        assert k["fuehrung"].get("/materialablage").status_code == 200
-        assert 'href="/materialablage"' in k["fuehrung"].get("/materialablage").get_data(as_text=True)
-        assert k["nutzer"].get("/materialablage").status_code == 403
-        assert 'href="/materialablage"' not in k["nutzer"].get("/profil").get_data(as_text=True)
-        r = app.test_client().get("/materialablage")
-        assert r.status_code == 302 and "/login" in r.headers["Location"]
-    print("Rollentest bestanden.")
+# --- 2. Rollen und Rechte: seit dem 09.12.2026 in tests/test_mat_freigaben.py::test_rollen (Plan „Tests nach Funktion“)
 
 
-# --- 3. Katalog: Rechte, Dubletten, Lebensdauer -------------------------------------------------------------
+# --- 3. Katalog ---------------------------------------------------------------------------------------
 
 def test_katalog():
     with tempfile.TemporaryDirectory() as tmp:
@@ -1591,7 +1486,6 @@ def test_durchsichtige_bilder():
 
 if __name__ == "__main__":
     test_migration()
-    test_rollen()
     test_katalog()
     test_journal()
     test_formulare_und_dokumente()
