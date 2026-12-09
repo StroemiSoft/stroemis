@@ -1938,9 +1938,12 @@ python tests/test_material_recherche_robust.py  # Recherche: tröpfelnder Server
                                         # gleichzeitiges Nachladen, tote Läufe, Domains (Nachbesserung 21.11.2026)
 python tests/test_material_recherche_reiter.py  # Recherche als Reiter im Produktdialog: Start ohne Meldung, eigener Lauf,
                                         # Verwerfen, Anhängen mit und ohne Meldung, Aufräumen, Kontolöschung, Rechte
-python tests/test_material_zuordnung.py  # Phase 2: Meldungen je Bereich, Löschkonzept, Prüfnachweise bleiben (Zuordnung: test_mat_bestand)
-python tests/test_material_meine_psa.py  # Phase 3: Meine PSA (auch ohne Modulstufe), Kopfleiste, QR, Medien, Karte, Profil
-python tests/test_material_mangel.py    # Phase 3: Mangelmeldung (Sperre, Fotos, Mails, Freiprüfung mit Häkchen, Aussondern, Migration 13, Oberfläche statisch)
+python tests/test_material_zuordnung.py  # Phase 2: Löschkonzept, Prüfnachweise bleiben (Zuordnung: test_mat_bestand; Meldungen je Bereich:
+                                        # test_mat_mangel_psa)
+python tests/test_mat_mangel_psa.py     # Mängel, Verlust, Meine PSA, Produktmeldungen: Melden (Rechte, Fotos, Vorprüfung, Grenzen), Sperre
+                                        # und Erledigung (Freiprüfung mit Häkchen, Aussondern, Berichtigung), Mails, Sichtbarkeit,
+                                        # Trigger und Migration 13, Meine PSA (auch ohne Modulstufe: Karte, QR, Medien, Kopfleiste,
+                                        # Profil, Seite), alte Sperren und „verloren“, Produktmeldungen je Bereich
 python tests/test_mat_bestand.py         # Bestand: Ordner, Artikel, Datumsangaben, Stammdaten fest nach der ersten Prüfung (Dienst 409,
                                         # Trigger, Migration 14), Systemnummer, Länge, Teilnummern, Ordnerseite mit dem ganzen Zweig;
                                         # Nummern- und Produktsuche, Suche außerhalb des eigenen Bereichs (Steckbrief, QR, Protokoll,
@@ -1961,7 +1964,9 @@ python tests/test_mat_pruefung.py        # Prüfung: Status, Fälligkeit, „Bal
                                         # Unterschrift und Unterschriftsfelder, Urkundennummer im Profil, Kennungen
 python tests/test_mat_pruefung_browser.py # Prüfung im Browser: Prüfseite (Angaben, n. z., Speicherstand, Entwurf am Server, Fokus auf „Foto“,
                                         # Festschreiben, Fotobeschreibung) 390 Touch und 1280; Unterschrift-Dialog; Artikelkopf mit fremdem
-                                        # Entwurf 320–430 Touch; „Artikel bearbeiten“ nach der ersten Prüfung; „Artikel anlegen“; Leitstelle
+                                        # Entwurf 320–430 Touch; „Artikel bearbeiten“ nach der ersten Prüfung; „Artikel anlegen“; Leitstelle;
+                                        # Mängel, Verlust, Meine PSA (Dialog, Banner, „Weiterlesen“, Häkchen beim Festschreiben, Marke,
+                                        # Kasten, Rückruf, Karten mit und ohne Modulstufe, „fremd“, Konto löschen, „Produktmeldungen“)
 python tests/test_mat_formular.py        # Prüfformulare: Pool (Auflösung, Zuweisen, Titel/Kopie/Vorlage, Verschieben, Löschen, Trigger,
                                         # Rechte und Routen samt Reiter „Prüfformulare“, katalog_stand), Formular in der Prüfung,
                                         # Journal-Regel des Speicherns, ohne „kritisch“, Untergruppen, optionale Punkte, Prüfpunkt „Länge“,
@@ -2280,7 +2285,7 @@ tests/
   test_pruefungen.py  Prüfungsbereich: Rechte, Kataloge, Import, Kopieren, Pflichtkommentar, Nachprüfung, Medien, Mängel
   test_pruefungen_import.py  Excel-Erkennung mit synthetischen Dateien
   test_material.py Materialablage: Migration, Rollen, Katalog, Journal, Import, Sperre und Aussonderung,
-                   Produktmeldungen, Prüfseite, Befundtabelle
+                   Prüfseite, Befundtabelle
   test_mat_freigaben.py (Abläufe im Browser: test_mat_bestand_browser.py)
                    Materialablage, Freigaben: Modulstufe, Rollen, Freigaben je Ordner und je Person, Gültigkeit,
                    Personensuche, Nutzerverwaltung (einziger Materialwart, Verlauf des Kontos)
@@ -2289,7 +2294,10 @@ tests/
                    Gliederung in irgendeiner Antwort, Heimat, Prüfsicht
   test_mat_pruefung.py, test_mat_pruefung_browser.py
                    Materialablage, Prüfung: Status, Fälligkeit, Prüfen, Festschreiben, Protokolle mit Prüfsumme,
-                   Berichtigung, Unterschrift, Urkundennummer; Prüfseite im Browser
+                   Berichtigung, Unterschrift, Urkundennummer; Prüfseite im Browser (dort auch Mängel und Meine PSA)
+  test_mat_mangel_psa.py
+                   Materialablage, Mängel, Verlust melden, Meine PSA, Produktmeldungen: Melden und Sperre, Erledigung
+                   per Freiprüfung, Mails, Sichtbarkeit, Trigger und Migration 13, Meine PSA auch ohne Modulstufe
   test_mat_formular.py, test_mat_formular_browser.py, test_mat_formular_gruppen_browser.py
                    Materialablage, Prüfformulare: Pool, Zuweisung, Versionen, Untergruppen, optionale Punkte,
                    Länge und Bestandteile in der Prüfung; Editor, automatisches Speichern und Reiter im Browser
@@ -2302,7 +2310,7 @@ tests/
                    Materialablage, Lieferung 5: Feinschliff nach Pilot; dazu die
                    statische Prüfung der Oberfläche nach Rechten je Ordner (Phase 2)
   test_material_zuordnung.py
-                   Materialablage, Phase 2: Meldungen je Bereich, Löschkonzept (Trennung je Gliederung:
+                   Materialablage, Phase 2: Löschkonzept (Meldungen je Bereich: test_mat_mangel_psa.py; Trennung je Gliederung:
                    test_mat_trennung.py; Freigaben und Modulstufe: test_mat_freigaben.py; globale Suche und
                    Personenzuordnung: test_mat_bestand.py)
   test_material_set_rueckbau.py
@@ -2322,8 +2330,8 @@ tests/
                    HEAD und Abrufbremse, Prüfseite, REPLACE ohne recursive_triggers (Trigger, Migration 31 → 32),
                    Rückruf nach Antrag wieder offen, Rückruf-Text nach dem Stand beim Versand
   test_material_reste.py
-                   Materialablage, Reste vor dem finalen Test: „Weiterlesen“ im Mangel-Banner, Brotkrumen am Telefon
-                   in einer Zeile, „Produktmeldungen“, Ergebnisseite, Fokus im Unterschrift-Dialog
+                   Materialablage, Reste vor dem finalen Test: Brotkrumen am Telefon in einer Zeile, Ergebnisseite
+                   („Weiterlesen“ und „Produktmeldungen“: test_mat_mangel_psa.py und test_mat_pruefung_browser.py)
   test_material_dg_archiv.py
                    Materialablage, abgeschlossene Prüfdurchgänge (27.10.2026): Schnittstelle je Jahr mit Filtern und
                    Seiten, Rechte und Gliederungstrennung, Seite und Menü je Rolle, Info-„i“, Namen als Einheit,

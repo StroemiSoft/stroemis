@@ -10,8 +10,8 @@ test_pruefnachweise_bleiben).
 
 Zuordnen, ändern, lösen, die Sammelaktion, die Personen eines Ordners, Anzeige und Filter (Paket A1R), Lebenslauf ohne
 Namen und Lösen beim Aussondern stehen seit dem 09.12.2026 in tests/test_mat_bestand.py (Abschnitt 10, Plan „Tests nach
-Funktion“); hier bleiben Meldungen je Bereich, Löschkonzept und Prüfnachweise – die Helfer (aufbau, nur_verweis,
-post_der_meldungen …) nutzen nur sie (test_mat_freigaben hat eine eigene post_der_meldungen). Alle Namen, Hersteller
+Funktion“), Meldungen je Bereich seit demselben Tag in tests/test_mat_mangel_psa.py; hier bleiben Löschkonzept und
+Prüfnachweise – die Helfer (aufbau, nur_verweis, post_der_meldungen …) nutzen nur sie (test_mat_freigaben hat eine eigene post_der_meldungen). Alle Namen, Hersteller
 und Nummern hier sind erfunden und nur für den Test da."""
 import io
 import json
@@ -28,7 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_material import (PDF, H, _heute, festschreiben, freigeben, gliederung, jpeg,  # noqa: E402
                            katalog_grund, make_app, neuer_artikel, neues_konto, pruef_formulare, punkte_von,
                            starten, umgebung, unterschreiben, mails_abfangen, mails_zurueck)
-from mat_welt import gleich_wie_unbekannt, sql, zeilen, zwei_gliederungen  # noqa: E402
+from mat_welt import sql, zeilen  # noqa: E402
 from test_material_ueberblick import ordner_neu  # noqa: E402
 
 ZU = "/api/material/artikel/{}/zuordnung"
@@ -104,84 +104,6 @@ def nur_verweis(eintrag, ref, namen=(), uid=None, **sonst):
 
 
 # --- Meldungen je Bereich -----------------------------------------------------------------------------------------
-
-def test_meldungen_je_bereich():
-    """Meldungen sieht nur, wer Material-Verwaltung ist, sie gemacht hat oder ihren Ordner sieht – in der Liste, in der
-    Zahl der offenen und beim Lesen (sonst 404 wie unbekannt). Den Ordnerpfad zeigt eine Meldung nur, wer den Ordner
-    sieht (die Material-Verwaltung sieht jeden); sonst nur die Gliederung. Die Mail an die Material-Verwaltung nennt nur
-    die Gliederung."""
-    with post_der_meldungen() as post, tempfile.TemporaryDirectory() as tmp:
-        t = zwei_gliederungen(tmp)
-        app, w, kp, f = t.app, t.wart_a, t.k["katalog"], t.k["fuehrung"]
-
-        def melden(c, modell, **felder):
-            r = c.post("/api/material/meldungen", headers=H, json=dict({"manufacturer": "Meldewerk", "model": modell},
-                                                                       **felder))
-            assert r.status_code == 201, r.get_json()
-            return r.json["meldung"]
-        m_a = melden(w, "Testmodell A", folder_id=t.lager_a)
-        post.clear()
-        m_b = melden(t.wart_b, "Testmodell B", folder_id=t.lager_b, note="Notiz Nachbarstadt")
-        m_ohne = melden(t.adm, "Testmodell ohne Ordner")
-        # Die Mail an die Material-Verwaltung nennt nur die Gliederung.
-        an_kp = [x for x in post if x[0] == "katalog@example.org" and "Testmodell B" in x[1]]
-        assert len(an_kp) == 1 and "Für:            OG Nachbarstadt\n" in an_kp[0][2], post
-        assert "Lager Nachbarstadt" not in an_kp[0][2], an_kp[0][2]
-        # Der Melder sieht den Pfad seines Ordners.
-        assert m_b["ordner"] == {"id": t.lager_b, "pfad": "OG Nachbarstadt / Lager Nachbarstadt"}, m_b["ordner"]
-
-        def ids_(c, **q):
-            r = c.get("/api/material/meldungen", query_string=q)
-            assert r.status_code == 200, r.get_json()
-            return [m["id"] for m in r.json["meldungen"]], r.json
-        # Material-Verwaltung (mit und ohne Plattform-Verwaltung): alle; offen zählt alle.
-        for c in (kp, t.adm):
-            liste, j = ids_(c)
-            assert liste == [m_a["id"], m_b["id"], m_ohne["id"]] and j["offen"] == 3, j
-        assert kp.get("/api/material/start").json["meldungen_offen"] == 3
-        # Führungskraft von A: nur die aus A – auch in der Zahl.
-        liste, j = ids_(f)
-        assert liste == [m_a["id"]] and j["offen"] == 1 and j["alle"], j
-        # Materialwart von A: standardmäßig die eigenen, mit eigene=0 alle, die er sieht – nicht B, nicht die ohne Ordner.
-        assert ids_(w)[0] == [m_a["id"]]
-        liste, j = ids_(w, eigene="0")
-        assert liste == [m_a["id"]] and j["offen"] == 1, j
-        for status in ("alle", "erledigt"):
-            assert m_b["id"] not in ids_(w, eigene="0", status=status)[0]
-        # Materialwart von B entsprechend.
-        assert ids_(t.wart_b, eigene="0")[0] == [m_b["id"]]
-        # Lesen: Fremdes wie Unbekanntes; der Melder und die Material-Verwaltung lesen.
-        unbekannt = w.get("/api/material/meldungen/999999")
-        assert unbekannt.status_code == 404 and unbekannt.json["error"] == "Meldung nicht gefunden."
-        for mid in (m_b["id"], m_ohne["id"]):
-            gleich_wie_unbekannt(w.get(f"/api/material/meldungen/{mid}"), unbekannt)
-            gleich_wie_unbekannt(f.get(f"/api/material/meldungen/{mid}"), unbekannt)
-        assert w.get(f"/api/material/meldungen/{m_a['id']}").status_code == 200
-        assert f.get(f"/api/material/meldungen/{m_a['id']}").status_code == 200
-        assert t.adm.get(f"/api/material/meldungen/{m_ohne['id']}").status_code == 200
-        # Die Material-Verwaltung sieht jeden Ordner – auch ohne Freigabe in B – und damit den Pfad.
-        pfad_b = {"id": t.lager_b, "pfad": "OG Nachbarstadt / Lager Nachbarstadt"}
-        r = kp.get(f"/api/material/meldungen/{m_b['id']}")
-        assert r.status_code == 200 and r.json["meldung"]["ordner"] == pfad_b, r.get_json()
-        assert {m["id"]: m["ordner"] for m in kp.get("/api/material/meldungen").json["meldungen"]}[m_b["id"]] == pfad_b
-        assert t.adm.get(f"/api/material/meldungen/{m_b['id']}").json["meldung"]["ordner"]["pfad"] == \
-            "OG Nachbarstadt / Lager Nachbarstadt"
-        # Verliert der Melder seine Freigabe, liest er seine Meldung weiter – nur noch mit der Gliederung. Den Zugang
-        # behält er (Stufe Mitglied): Die Liste zeigt seine eigenen.
-        sql(app, "DELETE FROM mat_folder_grant WHERE user_id = ?", (t.wart_b_id,))
-        r = t.wart_b.get(f"/api/material/meldungen/{m_b['id']}")
-        assert r.status_code == 200 and r.json["meldung"]["ordner"] == {"gliederung": "OG Nachbarstadt"}, r.get_json()
-        assert "Lager Nachbarstadt" not in r.get_data(as_text=True)
-        assert r.json["meldung"]["eigen"] is True
-        r = t.wart_b.get("/api/material/meldungen")
-        assert r.status_code == 200 and [m["id"] for m in r.json["meldungen"]] == [m_b["id"]], r.get_json()
-        # Ohne Stufe im Modul keine Liste.
-        sql(app, "UPDATE users SET recht_material = 0 WHERE id = ?", (t.wart_b_id,))
-        assert t.wart_b.get("/api/material/meldungen").status_code == 403
-        # Ohne Anmeldung nichts.
-        assert app.test_client().get(f"/api/material/meldungen/{m_a['id']}").status_code == 401
-    print("Meldungen je Bereich bestanden.")
-
 
 # --- Löschkonzept -------------------------------------------------------------------------------------------------
 
@@ -531,7 +453,6 @@ def test_dokument_im_protokoll_bleibt():
 
 
 if __name__ == "__main__":
-    test_meldungen_je_bereich()
     test_loeschkonzept()
     test_pruefnachweise_bleiben()
     test_dokument_im_protokoll_bleibt()

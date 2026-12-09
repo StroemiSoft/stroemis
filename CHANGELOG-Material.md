@@ -16114,3 +16114,42 @@ nach der ersten Prüfung). Kein Code der App geändert.
   `services/pruefung.py` (622) vorher und nachher dieselben Zeilen, dazu mehr in `routes.py`, `rueckruf.py`,
   `lebensdauer.py`, `freigaben.py`, `rechte.py` und `api_admin.py`; in ganz `app/` keine Zeile weniger
   (14 272 → 14 459). Rechenzeit der beteiligten Dateien 175 s → 93 s (mit Abdeckung Wanduhr 2,0 → 1,8 min).
+
+## Tests der Mängel und „Meine PSA“ nach Funktion (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion mangel_psa (Mangelmeldung, „Verlust
+melden“, „Meine PSA“, Produktmeldungen). Kein Code der App geändert.
+
+- **`tests/test_mat_mangel_psa.py`** (neu, 46 Tests, Schnittstelle, Dienst und Datenbank über den Test-Client), gegliedert
+  nach Verhalten: Melden (wer, Beschreibung, bis 3 Fotos nur als Web- und Vorschaufassung, Vorprüfung vor den Fotos,
+  Grenzen, Recht in der Transaktion), Sperre und Erledigung (offener Entwurf, Freiprüfung mit Häkchen, Aussondern,
+  Prüfart, Durchgang, Rückruf, berichtigte Freiprüfung), Mails (Rückfall, zugeordnete Person, still bei DEMO,
+  Umgebungssperre und ohne Mailserver), Sichtbarkeit samt Lebenslauf und Verlauf, Trigger, Kontolöschen und Migration 13,
+  „Meine PSA“ (Zugang ohne Stufe, Karte, QR, Einzelseite, Medien, Kopfleiste, Übersicht, Profil, keine Tür ins Modul,
+  Reiter und Leiste der gerenderten Seite), alte Sperren und „verloren“, Produktmeldungen (melden, einpflegen,
+  ablehnen, löschen, je Bereich). Die Herkunft steht als Kommentar am Test. Die Tests kopieren eine je Prozess einmal
+  gebaute Welt (`psa_welt`) statt sie jedes Mal neu anzulegen.
+- **`tests/test_mat_pruefung_browser.py`** um Abschnitt 4 ergänzt (eine Seite bei 1280×900 Maus, Rollen per Cookie;
+  für „Weiterlesen“ kurz 390×844 Touch – keine alte Browserdatei fällt weg, Entscheidung 3 des Plans): Dialog „Mangel
+  melden“ als Materialwart und als Leser (Warnung, Pflichtfeld ohne Anfrage, Fotos gesammelt bis drei, ein roter
+  Knopf, Quittung fokussiert ohne Toast, Text mit Markup als Text), Banner in den Farben der Tokens mit „Weiterlesen“,
+  ausgegraute Knöpfe mit Satz, Marke in Liste und Suchvorschlägen, Kasten der Übersicht mit und ohne Kurztext,
+  Häkchen im Festschreib-Dialog mit Sprung zum offenen und einer Meldung dazwischen (409, neu geladen), „wieder offen“
+  am Artikel und in der Prüfung, „Verlust melden“ im Menü „Mehr“, „Sperren (Rückruf)“, „Meine PSA“ mit und ohne
+  Modulstufe, Ansicht „fremd“, „Konto löschen“, Knopf „Produktmeldungen“. Ersetzt 84 Quelltext-Vergleiche über
+  `material.js`, `material.css`, `suche.js`, `global.js` und `admin.js` (Grundsatz 3 des Plans); 6 weitere stehen
+  jetzt an der gerenderten Seite, einer ist die Regel „kein ghost-Knopf“, einer die Rollenkarte in `test_mat_freigaben`.
+- **`tests/mat_welt.py`** ergänzt (Abschnitt „Mängel, Meine PSA, Produktmeldungen“): `PSA_LISTE`, `ZUORDNUNG`,
+  `zustand`, `psa_aufbau`, `psa_welt`, `psa_zuordnen`, `post_mangel`, `mangel_melden`, `geprueft`, `pruefung_offen`,
+  `neue_sekunde`, `PDF`, `pdfa_pruefer`, `jahresbericht`. `test_einfuehrung`, `test_material_aussondern`,
+  `test_module_startseite`, `test_material_reste` und `test_material_vor_merge_3` holen die Hilfen von dort.
+- **Gelöscht:** `test_material_mangel.py`, `test_material_meine_psa.py` und `test_material_verlust_melden.py` ganz;
+  `test_produktmeldung` und `test_produktmeldung_loeschen` aus `test_material`, `test_meldungen_je_bereich` aus
+  `test_material_zuordnung`, `test_mangelbeschreibung_im_verlauf` aus `test_material_vor_merge_3`,
+  `test_mangeltext_weiterlesen` und `test_produktmeldungen` aus `test_material_reste`.
+- **Abdeckung:** `services/mangel.py` (317), `services/psa.py` (127), `services/meldung.py` (276), `routes_psa.py` (59),
+  `services/pruefung.py` (717), `services/journal.py`, `lebenslauf.py`, `bericht.py`, `medien.py` und `api_admin.py`
+  vorher und nachher dieselben Zeilen, dazu mehr in `routes.py`, `rueckruf.py` und `katalog.py`; in ganz `app/` keine
+  Zeile weniger (15 069 → 15 184; die eine Zeile in `bestand.py`, die im gemeinsamen Lauf fehlte, erreicht das
+  unveränderte `test_material` im Einzellauf – sie hängt an zwei gleichzeitigen Verschiebungen). Rechenzeit der
+  beteiligten Dateien 160 s → 144 s (mit Abdeckung Wanduhr 1,6 → 1,5 min).

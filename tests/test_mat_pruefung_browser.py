@@ -15,6 +15,12 @@ Verhalten. Die Schnittstelle prüft test_mat_pruefung.py.
   2. Artikelseite mit fremder offener Prüfung bei 320–430 px Touch und am Rechner (N1, F19/B13), „Nutzung:“ (F22),
      „Artikel bearbeiten“ nach der ersten Prüfung (B8: Platzhalter lesbar), „Artikel anlegen“ (F14).
   3. Leitstelle: „Bald fällig“ nur 0–365 Tage.
+  4. Mängel, Verlust, Meine PSA (Funktion „mangel_psa“, seit 09.12.2026; ersetzt die Quelltext-Vergleiche aus
+     test_material_mangel, test_material_verlust_melden und test_material_reste): Dialog „Mangel melden“ für Materialwart
+     und Leser (Fotos, Pflichtfeld, Quittung), Banner mit „Weiterlesen“, Marke in Liste und Suche, Kasten der Übersicht,
+     Häkchen im Festschreib-Dialog samt Meldung dazwischen (409), „wieder offen“, „Verlust melden“, „Sperren (Rückruf)“,
+     „Meine PSA“ mit und ohne Modulstufe, „fremd“ nach dem QR-Scan, Konto löschen, Knopf „Produktmeldungen“. Die
+     Schnittstelle dazu prüft test_mat_mangel_psa.py.
 Alle Namen und Nummern sind Platzhalter."""
 import json
 import os
@@ -27,7 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from mat_welt import (API, H, festschreiben, formular_neu, freigeben, heute, jpeg, katalog_grund,  # noqa: E402
-                      neuer_artikel, starten, unterschrift_hinterlegen)
+                      neuer_artikel, nutzung_setzen, starten, unterschrift_hinterlegen)
 
 
 # --- Hilfen -------------------------------------------------------------------------------------------------------------
@@ -40,8 +46,10 @@ def waagerecht(s):
     return s.js("document.documentElement.scrollWidth > document.documentElement.clientWidth + 1")
 
 
-def ohne_fehler(s):
+def ohne_fehler(s, erlaubt=()):
+    """Keine Fehler in der Konsole – außer Zeilen mit einem der Teile in erlaubt (eine erwartete Antwort wie 409)."""
     s.sammeln()
+    s.fehler[:] = [f for f in s.fehler if not any(e in f for e in erlaubt)]          # erledigt – nicht noch einmal
     fehler = [f for f in s.fehler if "favicon" not in f]
     assert not fehler, fehler
 
@@ -173,7 +181,6 @@ def pruefseite(u, d, breite, hoehe, touch, zweite_sitzung):
     Festschreiben schickt nur die Bemerkung, danach kein PUT mehr."""
     # Herkunft: test_plan_p5d_pruefung.py::ablauf und ::test_statisch, test_plan_p6_pruefung.py::pruefung und
     # ::test_statisch (F9, F18, F33).
-    from einfuehrung_browser import PASSWORT, mail
     a = neuer_artikel(u.adm, d["hms"], d["lager"], serial_no=f"PLATZH-P-{breite}")
     r = starten(d["p"], a["id"])
     assert r.status_code == 201, r.get_json()
@@ -469,6 +476,536 @@ def leitstelle_bald_faellig(u):
         s.schliessen()
 
 
+# --- 4. Mängel, Verlust, Meine PSA (Funktion „mangel_psa“) -------------------------------------------------------------
+# Hier statt in einer eigenen …_browser.py: Für die Funktion fällt keine alte Browserdatei weg (Entscheidung 3 des Plans);
+# die Freiprüfung mit Häkchen gehört ohnehin zur Prüfseite. Ein Chromium, die Konten wechseln per Cookie. Ersetzt die
+# Quelltext-Vergleiche aus test_material_mangel.py::test_oberflaeche_statisch, test_material_verlust_melden.py::
+# test_oberflaeche und ::test_meine_psa_verloren (material.js), test_material_reste.py::test_mangeltext_weiterlesen und
+# ::test_produktmeldungen, test_material_uiux_u2.py::test_b5_b14_mangel (B5). Die Schnittstelle prüft
+# test_mat_mangel_psa.py.
+
+LESER = "uebung-leser@example.invalid"
+OHNE = "uebung-ohne@example.invalid"                       # ohne Modulstufe: nur „Meine PSA“
+MARKUP = 'Platzhalter <b>fett</b> & "Zeichen" <img src=x onerror=alert(1)>'
+BEISEITE = "Leg ihn sofort beiseite (aus Fahrzeug oder Lager) und gib ihn deinem Materialwart."
+
+# Der oberste offene Dialog: Titel, Text der Warnung, Hilfe, Felder und Knöpfe (rote Hauptknöpfe = class „btn“ ohne
+# secondary).
+DIALOG = r"""(() => { const d = [...document.querySelectorAll('dialog[open]')].pop(); if (!d) return null;
+  const q = (s) => d.querySelector(s), t = (e) => e ? e.textContent.replace(/\s+/g, ' ').trim() : null;
+  const k = [...d.querySelectorAll('button.btn, a.btn')].filter((b) => b.getClientRects().length);
+  const f = q('#mg-fotos'), tx = q('#mg-text'), sd = q('#sd-text');
+  return { h2: t(q('h2')), text: t(d), warnung: t(q('.mat-mangel-warnung')), hilfe: t(q('#mg-text-hilfe')), kopf: t(q('#mg-fotos-kopf')),
+           maxlength: tx ? tx.maxLength : null, accept: f ? f.accept : null, multiple: f ? f.multiple : null,
+           capture: f ? f.hasAttribute('capture') : null, select: d.querySelectorAll('select').length,
+           sdLabel: t(q('label[for="sd-text"]')), sdMax: sd ? sd.maxLength : null, sdWert: sd ? sd.value : null,
+           haupt: k.filter((b) => !b.classList.contains('secondary')).map((b) => b.textContent.trim()),
+           danger: d.querySelectorAll('.btn.danger').length, ghost: d.querySelectorAll('.btn.ghost').length,
+           fokus: document.activeElement ? document.activeElement.id : null }; })()"""
+# n Fotos (kleine JPEGs) in die Dateiwahl des Mangel-Dialogs – wie eine Wahl in der Galerie.
+FOTOS = r"""(async () => { const c = document.createElement('canvas'); c.width = 64; c.height = 48;
+  c.getContext('2d').fillRect(0, 0, 64, 48); const b = await new Promise((r) => c.toBlob(r, 'image/jpeg'));
+  const dt = new DataTransfer(); for (let i = 0; i < %d; i++) dt.items.add(new File([b], `platzhalter-${Date.now()}-${i}.jpg`, { type: 'image/jpeg' }));
+  const i = document.querySelector('dialog[open] #mg-fotos'); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true }));
+  return true; })()"""
+# Farbe eines Tokens aus :root, so wie der Browser sie rechnet (Probe-Element) – keine festen Werte im Test.
+TOKEN = r"""((name, art) => { const e = document.createElement('span'); e.style[art || 'color'] = `var(${name})`;
+  document.body.appendChild(e); const w = getComputedStyle(e)[art || 'color']; e.remove(); return w; })"""
+
+
+def _als(u, s, adresse, passwort=None):
+    """Dieselbe Seite unter einem anderen Konto (Cookie) – kein zweites Chromium."""
+    from einfuehrung_browser import PASSWORT, treiber
+    s.b.cookie("session", treiber().anmelden(u.basis, adresse, passwort or PASSWORT))
+
+
+def _rolle(rolle):
+    from einfuehrung_browser import mail
+    return mail(rolle)
+
+
+def _klick(s, sel):
+    s.js(f"(() => {{ const e = [...document.querySelectorAll({json.dumps(sel)})].find((x) => x.getClientRects().length); "
+         "if (e) e.scrollIntoView({ block: 'center' }); })()")
+    befund = s.klick(sel)
+    assert befund is None, befund
+
+
+def _text(s, sel):
+    return s.js(f"((document.querySelector({json.dumps(sel)}) || {{}}).textContent || '').replace(/\\s+/g, ' ').trim()")
+
+
+def _dialog_zu(s):
+    s.js("document.querySelectorAll('dialog[open]').forEach((x) => x.close())")
+    assert da(s, "!document.querySelector('dialog[open]') && !(history.state && history.state.stroemisOverlay)", 5)
+
+
+def _toast(s):
+    assert da(s, "document.querySelector('#toast') && document.querySelector('#toast').textContent.trim()", 10)
+    return _text(s, "#toast")
+
+
+def _artikel(u, s, iid, warten="#mat-artikel-titel, .mat-artikeltitel h1"):
+    s.oeffnen(f"/materialablage/artikel/{iid}", warten=0.4)
+    assert da(s, f"document.querySelector({json.dumps(warten)})", 15), iid
+    ohne_angebot(s)
+
+
+def _posts(u, von, teil):
+    return [x for x in u.protokoll[von:] if x[0] == "POST" and x[1].endswith(teil)]
+
+
+def mangel_aufbauen(u, d):
+    """Im Lager „Platzhalter Mangellager“ der Übungsgliederung sechs Karabiner (PLATZH-MG-1 … -6) und ein Karabiner eines
+    eigenen Produkts mit laufendem Rückruf; ein Leser (lesen an der Gliederung), ein Konto ohne Modulstufe. PLATZH-MG-3
+    (wird als verloren gemeldet) und PLATZH-MG-4 sind dem Übungskonto „mitglied“ zugeordnet, an PLATZH-MG-4 steht eine
+    Bemerkung mit Markup; PLATZH-MG-5 dem Konto ohne Modulstufe. An
+    PLATZH-MG-6 ist die Freiprüfung einer Meldung später zu „instandsetzen“ berichtigt (wieder offen)."""
+    from einfuehrung_browser import PASSWORT
+    from mat_welt import mangel_melden, ordner, produkt_neu
+    gid = d["gid"]
+    lager = ordner(u.adm, gid, "Platzhalter Mangellager")
+    r = u.adm.post("/api/admin/users", json={"email": LESER, "password": PASSWORT, "name": "Übungskonto leser",
+                                             "rechte": {"material": 1}})
+    assert r.status_code == 201, r.get_json()
+    leser_id = r.json["user"]["id"]
+    freigeben(u.adm, gid, leser_id, "lesen")
+    r = u.adm.post("/api/admin/users", json={"email": OHNE, "password": PASSWORT, "name": "Übungskonto ohne",
+                                             "rechte": {"material": 0}})
+    assert r.status_code == 201, r.get_json()
+    ohne_id = r.json["user"]["id"]
+    m = {n: neuer_artikel(u.adm, d["hms"], lager, serial_no=f"PLATZH-MG-{n}")["id"] for n in range(1, 7)}
+    for n, uid in ((3, u.ids["mitglied"]), (4, u.ids["mitglied"]), (5, ohne_id)):
+        assert u.adm.put(f"{API}/artikel/{m[n]}/zuordnung", json={"user_id": uid}).status_code == 200
+    u.sql("UPDATE mat_item SET notes = ? WHERE id = ?", (MARKUP, m[4]))
+    mv = u._anmelden(_rolle("matverwaltung"), PASSWORT)
+    rr_produkt = produkt_neu(mv, d["karabiner"], "Platzhalter Rückrufkarabiner", "PLATZH-RR")
+    rr = neuer_artikel(u.adm, rr_produkt, lager, serial_no="PLATZH-RR-1")["id"]
+    r = mv.post(f"{API}/produkte/{rr_produkt}/rueckrufe", json={"title": "Platzhalter-Rückruf", "mail": False})
+    assert r.status_code == 201, r.get_json()
+    # Wieder offen: gemeldet, freigeprüft mit Häkchen, die Freiprüfung zu „instandsetzen“ berichtigt.
+    p = d["p"]
+    assert mangel_melden(mv, m[6], "Platzhalter: Naht offen").status_code == 201
+    mid = u.sql("SELECT id FROM mat_defect_report WHERE item_id = ?", (m[6],))[0]["id"]
+    pr = starten(p, m[6]).json["pruefung"]
+    for punkt in pr["punkte"]:
+        assert p.put(f"{API}/pruefungen/{pr['id']}/punkte/{punkt['id']}", json={"wert": "ja"}).status_code == 200
+    assert festschreiben(p, pr["id"], ergebnis="einsatzbereit", maengel_gesehen=[mid]).status_code == 200
+    r = p.post(f"{API}/pruefungen/{pr['id']}/berichtigen", json={"grund": "Platzhalter: falsch bewertet"})
+    assert r.status_code == 201, r.get_json()
+    ber = r.json["pruefung"]["id"]
+    assert festschreiben(p, ber, ergebnis="instandsetzen", grund="Platzhalter: doch Schaden").status_code == 200
+    inv = {iid: u.sql("SELECT inventory_no FROM mat_item WHERE id = ?", (iid,))[0]["inventory_no"] for iid in [*m.values(), rr]}
+    return {"m": m, "rr": rr, "inv": inv, "leser_id": leser_id, "mv": mv, "ber6": ber,
+            "leser": u._anmelden(LESER, PASSWORT), "wart": u._anmelden(_rolle("materialwart"), PASSWORT)}
+
+
+def mangel_dialog(u, d, x, s):
+    """Materialwart (verwaltet) am freien Artikel: „Zuordnen“ sagt, dass die Person Mängel melden kann; „Mangel melden“
+    öffnet den Dialog – Warnung ohne „gib ihn deinem Materialwart“ (B5), Pflichttext mit Höchstlänge wie im Dienst, Fotos
+    ohne capture (Kamera oder Galerie), gesammelt bis zur Höchstzahl, „Melden und sperren“ als einzige rote Fläche (nicht
+    danger). Ohne Text Fehler am Feld und keine Anfrage. Danach steht die Quittung oben (fokussiert, kein Toast), genau eine
+    Meldung mit drei Fotos und dem Text wörtlich – im Banner maskiert; „Mangel melden“ und „Aussondern“ ausgegraut mit Satz;
+    die Marke „Mangel“ in der Liste „Gesperrt“ und in den Suchvorschlägen."""
+    from app.material.services import mangel
+    iid, inv = x["m"][1], x["inv"][x["m"][1]]
+    _als(u, s, _rolle("materialwart"))
+    _artikel(u, s, iid, ".mat-pruefknoepfe [data-act=mangel]")
+    _klick(s, "[data-act=zuordnen]")
+    assert da(s, "document.querySelector('dialog[open]')"), "Dialog „Zuordnen“"
+    assert "kann Mängel melden (das sperrt)" in s.js(DIALOG)["text"], s.js(DIALOG)["text"]
+    _dialog_zu(s)
+    _klick(s, ".mat-pruefknoepfe [data-act=mangel]")
+    assert da(s, "document.querySelector('dialog[open] #mg-text')"), "Dialog „Mangel melden“"
+    g = s.js(DIALOG)
+    assert g["h2"] == f"Mangel melden – {inv}", g
+    assert g["warnung"].startswith("Mit dem Melden wird der Artikel sofort gesperrt.") and \
+        "Leg ihn sofort beiseite (aus Fahrzeug oder Lager). Freigeben" in g["warnung"] and "Materialwart" not in g["warnung"], g
+    assert g["hilfe"] == "Mit Beschreibung und Fotos – Materialwarte und Prüfer bekommen eine Mail.", g
+    assert g["maxlength"] == mangel.TEXT_MAX and g["kopf"] == f"Fotos (bis zu {mangel.MAX_FOTOS})", g
+    assert g["accept"] == "image/*" and g["multiple"] is True and g["capture"] is False, g
+    assert g["haupt"] == ["Melden und sperren"] and g["danger"] == 0 and g["ghost"] == 0, g
+    assert da(s, "document.activeElement && document.activeElement.id === 'mg-text'"), "Fokus im Textfeld"
+    # Ohne Beschreibung: Fehler am Feld, nichts geht hinaus.
+    von = len(u.protokoll)
+    _klick(s, "dialog[open] #mg-ok")
+    assert da(s, "!document.querySelector('#mg-text-fehler').hidden"), "Fehler am Feld"
+    f = s.js("[document.querySelector('#mg-text-fehler').textContent, document.querySelector('#mg-text').getAttribute('aria-invalid'), "
+             "document.activeElement.id]")
+    assert f == ["Bitte beschreib, was dir aufgefallen ist.", "true", "mg-text"], f
+    # Fotos: zwei, dann noch zwei – mehr als drei nimmt die Liste nicht; die Eingabe ist danach leer und gesperrt.
+    s.js(FOTOS % 2)
+    assert da(s, "document.querySelectorAll('#mg-fotos-liste li').length === 2"), "zwei Fotos"
+    assert _text(s, "#mg-fotos-stand") == "2 Fotos gewählt" and s.js("document.querySelector('#mg-fotos').value") == ""
+    s.js(FOTOS % 2)
+    assert da(s, "document.querySelectorAll('#mg-fotos-liste li').length === 3"), "drei Fotos"
+    assert _text(s, "#mg-fotos-stand") == f"{mangel.MAX_FOTOS} von {mangel.MAX_FOTOS} Fotos – mehr gehen nicht"
+    assert s.js("document.querySelector('#mg-fotos').disabled") is True
+    assert _toast(s) == f"Höchstens {mangel.MAX_FOTOS} Fotos."
+    assert not _posts(u, von, f"/artikel/{iid}/mangel")
+    assert s.tippen("dialog[open] #mg-text", MARKUP) is None
+    s.js("document.getElementById('toast').textContent = ''")
+    _klick(s, "dialog[open] #mg-ok")
+    assert da(s, "!document.querySelector('dialog[open]') && document.querySelector('.mat-mangel-quittung')", 15), "Quittung"
+    q = s.js("""(() => { const q = document.querySelector('.mat-mangel-quittung');
+      return [q.textContent, q.getAttribute('role'), q.getAttribute('tabindex'), document.activeElement === q]; })()""")
+    assert q == ["Gemeldet – der Artikel ist gesperrt. Es ging keine Mail hinaus. Leg ihn beiseite, bis ein Prüfer ihn ansieht.",
+                 "status", "-1", True], q
+    assert not _text(s, "#toast").startswith("Gemeldet"), _text(s, "#toast")
+    assert len(_posts(u, von, f"/artikel/{iid}/mangel")) == 1
+    z = u.sql("SELECT description, photos_json FROM mat_defect_report WHERE item_id = ?", (iid,))
+    assert len(z) == 1 and z[0]["description"] == MARKUP and len(json.loads(z[0]["photos_json"])) == 3, z
+    # Banner: Text wörtlich (maskiert), Melder, drei Fotos, „beiseitelegen“ ohne „beim Materialwart abgeben“.
+    b = s.js("""(() => { const b = document.querySelector('.mat-mangel-banner'), t = b.querySelector('.mat-mangel-text');
+      return { titel: b.querySelector('.mat-mangel-titel').textContent, text: t.textContent, kinder: t.children.length,
+               fotos: b.querySelectorAll('.mat-mangel-fotos img').length,
+               zeile: [...b.querySelectorAll('.mat-mangel-zeile')].pop().textContent.replace(/\\s+/g, ' ') }; })()""")
+    assert b["titel"].startswith("MANGEL GEMELDET am ") and b["titel"].endswith(" · von Übungskonto materialwart"), b
+    farbe = s.js(f"""(() => {{ const c = getComputedStyle(document.querySelector('.mat-mangel-banner'));
+      return [c.backgroundColor, c.color, {TOKEN}('--status-gesperrt', 'backgroundColor'), {TOKEN}('--status-gesperrt-auf')]; }})()""")
+    assert farbe[0] == farbe[2] and farbe[1] == farbe[3], farbe
+    assert b["text"] == MARKUP and b["kinder"] == 0 and b["fotos"] == 3, b
+    assert b["zeile"].startswith("Nicht verwenden – beiseitelegen. Freigeben kann ihn nur ein Prüfer"), b
+    grund = x["wart"].get(f"{API}/artikel/{iid}").json["artikel"]["aussondern"]["grund"]
+    k = s.js("""(() => { const m = [...document.querySelectorAll('.mat-pruefknoepfe button')].find((b) => b.textContent === 'Mangel melden');
+      const a = [...document.querySelectorAll('.mat-pruefknoepfe button')].find((b) => b.textContent === 'Aussondern');
+      return { m: [m.disabled, m.getAttribute('aria-describedby'), m.dataset.act || null], a: [a.disabled, a.getAttribute('aria-describedby')],
+               schon: document.getElementById('mat-schon-gemeldet').textContent, hilfe: document.getElementById('mat-aussondern-hilfe').textContent }; })()""")
+    assert k["m"] == [True, "mat-schon-gemeldet", None] and k["a"] == [True, "mat-aussondern-hilfe"], k
+    assert re.fullmatch(r"Du hast am \d\d\.\d\d\.\d{4} schon gemeldet – ein Prüfer sieht es sich an\.", k["schon"]), k
+    assert k["hilfe"] == grund == mangel.NUR_GEMELDET, (k, grund)
+    # Marke „Mangel“ in der Liste „Gesperrt“ (Baustein einmal gemessen) und in den Vorschlägen der Suche.
+    gesperrt = u.sql("SELECT id FROM mat_folder WHERE parent_id = ? AND system_kind = 'gesperrt'", (d["gid"],))[0]["id"]
+    s.oeffnen(f"/materialablage/ordner/{gesperrt}", warten=0.4)
+    assert da(s, "document.querySelector('.mat-mangel-marke')", 15), "Marke in der Liste"
+    mk = s.js(f"""(() => {{ const e = document.querySelector('.mat-mangel-marke'), c = getComputedStyle(e);
+      return [e.textContent, e.title, c.backgroundColor, c.color, {TOKEN}('--status-gesperrt', 'backgroundColor'),
+              {TOKEN}('--status-gesperrt-auf')]; }})()""")
+    assert mk[:2] == ["Mangel", "Mangel gemeldet"] and mk[2] == mk[4] and mk[3] == mk[5], mk
+    # Kasten der Übersicht: der Kurztext maskiert.
+    s.oeffnen("/materialablage", warten=0.4)
+    assert da(s, "document.querySelector('.mat-mangel-kasten .mat-mangel-kurz')", 15), "Kasten mit Kurztext"
+    kurz = s.js("[...document.querySelectorAll('.mat-mangel-kasten .mat-mangel-kurz')].map((e) => [e.textContent, e.children.length])")
+    assert [k for k in kurz if k[0].startswith("Platzhalter <b>fett</b>")] and all(n == 0 for _, n in kurz), kurz
+    s.js("(() => { const f = document.querySelector('form.mat-suche input[name=\"q\"]'); f.focus(); return true; })()")
+    assert s.tippen("form.mat-suche input[name=\"q\"]", inv) is None
+    assert da(s, "[...document.querySelectorAll('form.mat-suche [role=option]')].some((o) => o.querySelector('.mat-mangel-marke'))",
+              10), s.js("document.querySelector('form.mat-suche').innerText")
+    ohne_fehler(s)
+
+
+def mangel_leser(u, d, x, s):
+    """Leser (lesen, kein Materialwart): Warnung mit „gib ihn deinem Materialwart“, Quittung „sag deinem Materialwart
+    Bescheid“, Banner „beim Materialwart abgeben“, „Ergänzungen bitte direkt an den Materialwart“. Ein langer Text steht
+    eingeklappt mit „Weiterlesen“ (aria-expanded, aria-controls) und klappt auf und zu. Die fremde Meldung sieht er nur als
+    Zeitpunkt; im Kasten der Übersicht die eigene mit Kurztext, die fremde ohne – Kasten und Banner in den Farben der
+    Tokens."""
+    iid, fremd = x["m"][2], x["m"][1]
+    lang = ("Platzhalter Beschreibung " * 80).strip()                                          # 1 999 Zeichen
+    _als(u, s, LESER)
+    _artikel(u, s, iid, ".mat-pruefknoepfe [data-act=mangel]")
+    _klick(s, ".mat-pruefknoepfe [data-act=mangel]")
+    assert da(s, "document.querySelector('dialog[open] #mg-text')"), "Dialog „Mangel melden“"
+    g = s.js(DIALOG)
+    assert BEISEITE in g["warnung"] and g["haupt"] == ["Melden und sperren"], g
+    assert s.tippen("dialog[open] #mg-text", lang) is None
+    _klick(s, "dialog[open] #mg-ok")
+    assert da(s, "!document.querySelector('dialog[open]') && document.querySelector('.mat-mangel-quittung')", 15), "Quittung"
+    assert _text(s, ".mat-mangel-quittung") == ("Gemeldet – der Artikel ist gesperrt. Es ging keine Mail hinaus – sag deinem "
+                                               "Materialwart Bescheid und gib ihm den Artikel.")
+    assert _text(s, ".mat-mangel-banner .mat-mangel-zeile").startswith(
+        "Nicht verwenden – beiseitelegen und beim Materialwart abgeben."), _text(s, ".mat-mangel-banner .mat-mangel-zeile")
+    assert _text(s, "#mat-schon-gemeldet").endswith("schon gemeldet – ein Prüfer sieht es sich an. Ergänzungen bitte direkt "
+                                                     "an den Materialwart.")
+    LANG = """(() => { const k = document.querySelector('[data-act="mangel-weiterlesen"]'), t = document.getElementById(k.getAttribute('aria-controls'));
+      const r = t.querySelector('.mat-mangel-rest'), p = t.querySelector('.mat-mangel-punkte');
+      return { knopf: k.textContent, auf: k.getAttribute('aria-expanded'), rest: r.hidden, punkte: p.hidden,
+               sichtbar: t.innerText.length, ganz: t.textContent.replace(' …', ''), klasse: k.className }; })()"""
+    w = s.js(LANG)
+    assert w["knopf"] == "Weiterlesen" and w["auf"] == "false" and w["rest"] is True and w["punkte"] is False, w
+    assert w["sichtbar"] < 600 and w["ganz"] == lang and w["klasse"] == "btn secondary small", w
+    assert s.js("getComputedStyle(document.querySelector('.mat-mangel-banner .mat-mangel-mehr')).margin") == "2px 0px 10px"
+    _klick(s, '[data-act="mangel-weiterlesen"]')
+    w = s.js(LANG)
+    assert w["knopf"] == "Weniger anzeigen" and w["auf"] == "true" and w["rest"] is False and w["punkte"] is True, w
+    assert w["sichtbar"] >= len(lang), w
+    _klick(s, '[data-act="mangel-weiterlesen"]')
+    assert s.js(LANG)["auf"] == "false"
+    # Am Telefon (Touch) ist „Weiterlesen“ so hoch wie jeder Knopf im Inhalt (mindestens 44 px).
+    t = u.seite("mitglied", 390, 844, True, angebot=False)
+    try:
+        _als(u, t, LESER)
+        _artikel(u, t, iid, '[data-act="mangel-weiterlesen"]')
+        h = t.js("['[data-act=\"mangel-weiterlesen\"]', '.mat-pruefknoepfe .btn'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().height))")
+        assert min(h) >= 44, h
+    finally:
+        t.schliessen()
+    # Die Meldung des Materialwarts: nur der Zeitpunkt.
+    _artikel(u, s, fremd, ".mat-mangel-banner")
+    b = s.js("""(() => { const b = document.querySelector('.mat-mangel-banner');
+      return [b.querySelector('.mat-mangel-titel').textContent, b.querySelector('.mat-mangel-text').textContent,
+              b.querySelector('.mat-mangel-text').classList.contains('mat-mangel-verborgen'), b.querySelectorAll('img').length]; })()""")
+    assert b[0].startswith("MANGEL GEMELDET am ") and " · von " not in b[0], b
+    assert b[1:] == ["Was gemeldet wurde, sehen nur Prüfer und Materialwart.", True, 0], b
+    # Kasten der Übersicht: eigene Meldung mit Kurztext, fremde ohne.
+    s.oeffnen("/materialablage", warten=0.4)
+    assert da(s, "document.querySelector('.mat-mangel-kasten li')", 15), "Kasten „Gemeldete Mängel“"
+    kasten = s.js(f"""(() => {{ const k = document.querySelector('.mat-mangel-kasten'), c = getComputedStyle(k);
+      return {{ zeilen: [...k.querySelectorAll('li')].map((l) => [l.querySelector('a').getAttribute('href'), Boolean(l.querySelector('.mat-mangel-kurz'))]),
+               rand: [c.borderLeftWidth, c.borderLeftColor, {TOKEN}('--status-gesperrt-text')] }}; }})()""")
+    zeilen = dict(kasten["zeilen"])
+    assert zeilen[f"/materialablage/artikel/{iid}"] is True and zeilen[f"/materialablage/artikel/{fremd}"] is False, kasten
+    assert kasten["rand"][0] == "6px" and kasten["rand"][1] == kasten["rand"][2], kasten
+    ohne_fehler(s)
+
+
+def mangel_festschreiben(u, d, x, s):
+    """Prüfer am gesperrten Artikel mit zwei Meldungen: „Mangel melden“ im Menü „Mehr“ öffnet den Dialog für einen schon
+    gesperrten Artikel (Knopf „Melden“), „Verlust melden“ fehlt. In der Prüfung je Meldung ein Hinweis; „Festschreiben“
+    erst nach je einem Häkchen – ein Tipp auf den ausgegrauten Knopf springt zum ersten offenen. Kommt inzwischen eine
+    Meldung dazu, lädt die Prüfung neu (Hinweis des Dienstes); danach gehen genau die abgehakten Meldungen mit und der
+    Artikel ist frei. Wieder offen nach einer Berichtigung: der Link im Banner weiß und unterstrichen."""
+    from app.material.services import mangel
+    iid = x["m"][1]
+    assert x["leser"].post(f"{API}/artikel/{iid}/mangel", headers=H, json={"beschreibung": "Platzhalter vom Leser"}).status_code == 201
+    _als(u, s, _rolle("pruefer"))
+    _artikel(u, s, iid, ".mat-artikeltitel .mat-menue")
+    menue = s.js("[...document.querySelectorAll('.mat-artikeltitel .mat-menue [role=menuitem] strong')].map((e) => e.textContent)")
+    assert "Mangel melden" in menue and "Verlust melden" not in menue, menue
+    _klick(s, ".mat-artikeltitel .mat-menue > summary")
+    _klick(s, '.mat-artikeltitel .mat-menue [data-act="mangel"]')
+    assert da(s, "document.querySelector('dialog[open] #mg-text')"), "Dialog am gesperrten Artikel"
+    g = s.js(DIALOG)
+    assert g["warnung"].startswith("Der Artikel ist schon gesperrt.") and g["haupt"] == ["Melden"], g
+    _dialog_zu(s)
+    p = d["p"]
+    pr = starten(p, iid).json["pruefung"]
+    for punkt in pr["punkte"]:
+        assert p.put(f"{API}/pruefungen/{pr['id']}/punkte/{punkt['id']}", json={"wert": "ja"}).status_code == 200
+    assert p.put(f"{API}/pruefungen/{pr['id']}", json={"ergebnis": "einsatzbereit"}).status_code == 200
+    nutzung_setzen(p, pr["id"])
+    s.oeffnen(f"/materialablage/pruefung/{pr['id']}", warten=0.5)
+    assert da(s, "document.querySelectorAll('.mat-mangel-banner').length === 2", 15), "zwei Hinweise"
+    ohne_angebot(s)
+    s.js(MITSCHNITT)
+    h = s.js("[...document.querySelectorAll('.mat-mangel-banner')].map((b) => [b.querySelector('.mat-mangel-titel').textContent, "
+             "[...b.querySelectorAll('.mat-mangel-zeile')].pop().textContent])")
+    assert all(t.startswith("GEMELDETER MANGEL vom ") and z == "Mit „einsatzbereit“ hebst du die Sperre auf (Freiprüfung) "
+               "und erledigst die Meldung." for t, z in h), h
+    HAKEN = """(() => { const k = document.querySelector('dialog[open] #fs-ok'), h = [...document.querySelectorAll('dialog[open] input[data-mangel]')];
+      return { aus: k.getAttribute('aria-disabled'), sprung: k.dataset.sprung || null, ids: h.map((e) => +e.dataset.mangel),
+               labels: h.map((e) => e.closest('label').textContent.replace(/\\s+/g, ' ').trim()),
+               fokus: document.activeElement.dataset ? +document.activeElement.dataset.mangel || null : null }; })()"""
+
+    def festschreiben_oeffnen(n):
+        zum_ende(s)
+        assert ruhig(s, "#pr-ok")
+        assert s.klick("#pr-ok") is None
+        assert da(s, f"document.querySelectorAll('dialog[open] input[data-mangel]').length === {n}", 15), n
+        return s.js(HAKEN)
+    f = festschreiben_oeffnen(2)
+    ids = [z["id"] for z in u.sql("SELECT id FROM mat_defect_report WHERE item_id = ? ORDER BY id", (iid,))]
+    assert f["ids"] == ids and f["aus"] == "true" and f["sprung"] == "input[data-mangel]:not(:checked)", f
+    assert all(re.fullmatch(r"Gemeldeten Mangel vom \d\d\.\d\d\.\d{4} geprüft", t) for t in f["labels"]), f
+    _klick(s, f'dialog[open] input[data-mangel="{ids[0]}"]')
+    assert s.js(HAKEN)["aus"] == "true"
+    _klick(s, "dialog[open] #fs-ok")
+    assert da(s, f"document.activeElement === document.querySelector('dialog[open] input[data-mangel=\"{ids[1]}\"]')"), s.js(HAKEN)
+    assert not [a for a in s.js("window.__anfragen") if a["u"].endswith("/festschreiben")]
+    # Inzwischen meldet die Material-Verwaltung noch etwas: Festschreiben mit beiden Häkchen lädt neu.
+    dazwischen = ("Platzhalter dazwischen " * 30).strip()                                 # lang: nur der Banner am Artikel kürzt
+    assert x["mv"].post(f"{API}/artikel/{iid}/mangel", headers=H, json={"beschreibung": dazwischen}).status_code == 201
+    _klick(s, f'dialog[open] input[data-mangel="{ids[1]}"]')
+    assert s.js(HAKEN)["aus"] is None
+    _klick(s, "dialog[open] #fs-ok")
+    assert da(s, "!document.querySelector('dialog[open]') && document.querySelectorAll('.mat-mangel-banner').length === 3", 15)
+    assert _toast(s) == mangel.MANGEL_NEU
+    texte = s.js("[...document.querySelectorAll('.mat-mangel-banner .mat-mangel-text')].map((e) => e.textContent)")
+    assert dazwischen in texte and not s.js("document.querySelector('[data-act=\"mangel-weiterlesen\"]')"), texte
+    alle = [z["id"] for z in u.sql("SELECT id FROM mat_defect_report WHERE item_id = ? ORDER BY id", (iid,))]
+    f = festschreiben_oeffnen(3)
+    assert f["ids"] == alle, f
+    for mid in alle:
+        _klick(s, f'dialog[open] input[data-mangel="{mid}"]')
+    _klick(s, "dialog[open] #fs-ok")
+    assert da(s, "!document.querySelector('dialog[open]') && !document.querySelector('#pr-ok')", 20), "festgeschrieben"
+    fest = [json.loads(a["b"]) for a in s.js("window.__anfragen") if a["m"] == "POST" and a["u"].endswith("/festschreiben")]
+    assert [sorted(b.get("maengel_gesehen", [])) for b in fest] == [ids, alle], fest
+    z = u.sql("SELECT COUNT(*) AS n FROM mat_defect_report WHERE item_id = ? AND closed_inspection_id = ?", (iid, pr["id"]))
+    assert z[0]["n"] == 3 and u.sql("SELECT lock_state FROM mat_item WHERE id = ?", (iid,))[0]["lock_state"] == "frei"
+    # Erledigt: eingeklappt unter „Gemeldete Mängel“, auch der lange Text ganz.
+    _artikel(u, s, iid, ".mat-mangel-alt")
+    alt = s.js("[document.querySelector('.mat-mangel-alt > summary').textContent, [...document.querySelectorAll('.mat-mangel-alt .mat-text')]"
+               ".map((e) => e.textContent), Boolean(document.querySelector('[data-act=\"mangel-weiterlesen\"]'))]")
+    assert alt[0] == "3 erledigte Meldungen" and dazwischen in alt[1] and alt[2] is False, alt
+    # Wieder offen (PLATZH-MG-6): Link auf die Berichtigung im Banner – weiß und unterstrichen wie im Rückruf-Banner.
+    _artikel(u, s, x["m"][6], ".mat-mangel-wieder a")
+    w = s.js(f"""(() => {{ const a = document.querySelector('.mat-mangel-wieder a'), c = getComputedStyle(a);
+      return [a.textContent, a.getAttribute('href'), a.parentElement.textContent.replace(/\\s+/g, ' '), c.color,
+              c.textDecorationLine, {TOKEN}('--weiss')]; }})()""")
+    assert w[:2] == ["Freiprüfung später berichtigt", f"/materialablage/pruefung/{x['ber6']}"], w
+    assert "(jetzt: instandsetzen) – die Meldung ist wieder offen" in w[2] and w[3] == w[5] and w[4] == "underline", w
+    neu6 = starten(p, x["m"][6]).json["pruefung"]["id"]                                   # und im Hinweis der Prüfung
+    s.oeffnen(f"/materialablage/pruefung/{neu6}", warten=0.5)
+    assert da(s, "document.querySelector('.mat-mangel-banner .mat-mangel-wieder a')", 15), "Hinweis „wieder offen“"
+    assert s.js("document.querySelector('.mat-mangel-wieder a').getAttribute('href')") == f"/materialablage/pruefung/{x['ber6']}"
+    ohne_fehler(s, erlaubt=[f"status of 409 (CONFLICT) {u.basis}/api/material/pruefungen/{pr['id']}/festschreiben"])
+
+
+def verlust_und_rueckruf(u, d, x, s):
+    """Prüfer am freien Artikel: Menü „Mehr“ mit „Mangel melden“ vor „Verlust melden“ (je mit Satz), kein „Sperren“.
+    „Verlust melden“: Dialog ohne Auswahl mit Titel „… als verloren melden“, Folgen, Freitext bis 300 Zeichen, Hauptaktion
+    „Verlust melden“; danach Toast, Marke „verloren“ und Banner „Taucht er wieder auf“. Rückruf-Banner: „Sperren (Rückruf)“
+    mit Titel, Knopf und Toast „wegen Rückruf“, der Titel des Rückrufs vorbelegt."""
+    iid, inv = x["m"][3], x["inv"][x["m"][3]]
+    _als(u, s, _rolle("pruefer"))
+    _artikel(u, s, iid, ".mat-artikeltitel .mat-menue")
+    menue = s.js("[...document.querySelectorAll('.mat-artikeltitel .mat-menue [role=menuitem]')].map((e) => [e.querySelector('strong').textContent, "
+                 "(e.querySelector('span') || {}).textContent || ''])")
+    namen = [m[0] for m in menue]
+    assert namen.index("Mangel melden") < namen.index("Verlust melden") and not any("Sperren" in n for n in namen), menue
+    assert dict(menue)["Verlust melden"] == "Sperrt den Artikel als verloren.", menue
+    _klick(s, ".mat-artikeltitel .mat-menue > summary")
+    _klick(s, '.mat-artikeltitel .mat-menue [data-act="verlust"]')
+    assert da(s, "document.querySelector('dialog[open] #sd-text')"), "Dialog „Verlust melden“"
+    g = s.js(DIALOG)
+    assert g["h2"] == f"{inv} als verloren melden" and g["select"] == 0, g
+    for teil in ("gesperrt", "zählt als verloren", "Taucht er wieder auf: nicht verwenden", "Freiprüfung",
+                 "Der Materialwart kann ihn mit dem Grund „Verlust“ sofort aussondern."):
+        assert teil in g["text"], (teil, g)
+    assert g["sdLabel"] == "Was ist passiert?" and g["sdMax"] == 300 and g["haupt"] == ["Verlust melden"], g
+    assert s.tippen("dialog[open] #sd-text", "nach der Übung nicht mehr da") is None
+    _klick(s, "dialog[open] #sd-ok")
+    assert _toast(s) == f"{inv} als verloren gemeldet"
+    assert da(s, "document.querySelector('.mat-artikeltitel h1 .mat-status.gross')", 15)
+    z = u.sql("SELECT lock_state, lock_reason FROM mat_item WHERE id = ?", (iid,))[0]
+    assert (z["lock_state"], z["lock_reason"]) == ("verloren", "Verlust: nach der Übung nicht mehr da"), dict(z)
+    assert _text(s, ".mat-artikeltitel h1 .mat-status.gross") == "verloren"
+    assert _text(s, ".mat-banner.s-gesperrt") == ("GESPERRT – als verloren gemeldet (nach der Übung nicht mehr da). Taucht er "
+                                                 "wieder auf: nicht verwenden, bis eine Freiprüfung ihn freigibt.")
+    # Rückruf: der Knopf im Banner.
+    rr, rr_inv = x["rr"], x["inv"][x["rr"]]
+    _artikel(u, s, rr, '[data-act="rr-sperren"]')
+    assert s.js("(() => { const b = document.querySelector('[data-act=\"rr-sperren\"]'); return [b.textContent, b.className]; })()") == \
+        ["Sperren (Rückruf)", "btn small"]
+    _klick(s, '[data-act="rr-sperren"]')
+    assert da(s, "document.querySelector('dialog[open] #sd-text')"), "Dialog „Rückruf“"
+    g = s.js(DIALOG)
+    assert g["h2"] == f"{rr_inv} wegen Rückruf sperren" and g["sdWert"] == "Platzhalter-Rückruf", g
+    assert g["haupt"] == ["Wegen Rückruf sperren"], g
+    _klick(s, "dialog[open] #sd-ok")
+    assert _toast(s) == f"{rr_inv} wegen Rückruf gesperrt"
+    assert u.sql("SELECT lock_state FROM mat_item WHERE id = ?", (rr,))[0]["lock_state"] == "gesperrt"
+    ohne_fehler(s)
+
+
+def meine_psa(u, d, x, s):
+    """„Meine PSA“ (Mitglied ohne Freigabe, zwei Artikel): ohne Ordnerleiste, zwei Karten nebeneinander (breit), Banner
+    „Als verloren gemeldet“ und Marke „verloren“, Bemerkung und Gliederung maskiert; Zeile zu den Erinnerungen. Am
+    verlorenen Artikel fragt der Dialog „Melden“ (schon gesperrt); am anderen „Melden und sperren“ mit „gib ihn deinem
+    Materialwart“, danach Quittung, Banner, ausgegrauter Knopf mit Satz und „Deine Meldungen (1)“."""
+    verloren, frei = x["m"][3], x["m"][4]
+    _als(u, s, _rolle("mitglied"))
+    s.oeffnen("/materialablage/meine-psa", warten=0.4)
+    assert da(s, "document.querySelectorAll('.mat-psa-karte').length === 2", 15), "zwei Karten"
+    ohne_angebot(s)
+    KARTEN = f"""(() => [...document.querySelectorAll('.mat-psa-karte')].map((k) => {{ const r = k.getBoundingClientRect(), c = getComputedStyle(k);
+      const dd = (t) => {{ const e = [...k.querySelectorAll('dt')].find((x) => x.textContent === t); return e ? e.nextElementSibling : null; }};
+      const knopf = k.querySelector('[data-act="mangel"]');
+      return {{ id: +k.getAttribute('aria-labelledby').slice(4), oben: Math.round(r.top), links: Math.round(r.left),
+               banner: k.querySelector('.mat-banner') ? [k.querySelector('.mat-banner').className, k.querySelector('.mat-banner').textContent] : null,
+               marke: (k.querySelector('h2 .mat-status') || {{}}).textContent || null,
+               bemerkung: dd('Bemerkung') ? [dd('Bemerkung').textContent, dd('Bemerkung').querySelectorAll('b, img').length] : null,
+               gliederung: dd('Gliederung') ? dd('Gliederung').textContent : null,
+               knopf: [knopf.disabled, knopf.getAttribute('aria-describedby')], rand: [c.borderLeftWidth, c.borderLeftColor],
+               rot: {TOKEN}('--status-gesperrt', 'borderLeftColor'),
+               meldungen: (k.querySelector('.mat-psa-meldungen summary') || {{}}).textContent || null }}; }}))()"""
+    karten = {k["id"]: k for k in s.js(KARTEN)}
+    v, f = karten[verloren], karten[frei]
+    assert v["banner"] == ["mat-banner s-gesperrt", "Als verloren gemeldet – taucht sie wieder auf: nicht verwenden, gib sie "
+                                                    "deinem Materialwart."] and v["marke"] == "verloren", v
+    assert v["rand"] == ["6px", v["rot"]], v
+    assert f["banner"][0] == "mat-banner s-neu" and f["marke"] == "neu", f                    # noch nie geprüft
+    assert f["bemerkung"] == [MARKUP, 0] and f["gliederung"] == "Übung Gliederung", f
+    assert v["oben"] == f["oben"] and v["links"] != f["links"], (v, f)                       # zwei Spalten (≥ 900 px)
+    assert s.js("(() => { const l = document.getElementById('mat-side'); return !l || l.hidden; })()")
+    assert _text(s, ".mat-psa-mails") == "Erinnerungen per Mail: an – im Profil ändern"
+    _klick(s, f'[data-act="mangel"][data-id="{verloren}"]')
+    assert da(s, "document.querySelector('dialog[open] #mg-text')"), "Dialog am verlorenen Artikel"
+    g = s.js(DIALOG)
+    assert g["warnung"].startswith("Der Artikel ist schon gesperrt.") and g["haupt"] == ["Melden"], g
+    _dialog_zu(s)
+    _klick(s, f'[data-act="mangel"][data-id="{frei}"]')
+    assert da(s, "document.querySelector('dialog[open] #mg-text')"), "Dialog am freien Artikel"
+    g = s.js(DIALOG)
+    assert BEISEITE in g["warnung"] and g["haupt"] == ["Melden und sperren"], g
+    assert s.tippen("dialog[open] #mg-text", "Platzhalter: Schnalle klemmt") is None
+    # Ohne Mailserver antwortet der Server mail: false – hier spielt die Seite die Antwort mit Mail (Zweig der Quittung).
+    s.js("""(() => { const f = window.fetch; window.fetch = async (u, i) => { const r = await f(u, i);
+      if (!(i && i.method === 'POST' && /\\/mangel$/.test(String(u)) && r.ok)) return r;
+      const j = await r.json(); j.mail = true; window.fetch = f;
+      return new Response(JSON.stringify(j), { status: r.status, headers: { 'Content-Type': 'application/json' } }); }; return true; })()""")
+    _klick(s, "dialog[open] #mg-ok")
+    assert da(s, "!document.querySelector('dialog[open]') && document.querySelector('.mat-mangel-quittung')", 15), "Quittung"
+    assert s.js("document.activeElement === document.querySelector('.mat-mangel-quittung')")
+    assert _text(s, ".mat-mangel-quittung") == ("Gemeldet – der Artikel ist gesperrt. Die Mail an Materialwart und Prüfer ist "
+                                               "unterwegs. Leg ihn beiseite und gib ihn deinem Materialwart.")
+    f = {k["id"]: k for k in s.js(KARTEN)}[frei]
+    assert f["banner"][0] == "mat-banner mat-mangel-banner" and f["banner"][1].startswith("Mangel gemeldet am "), f
+    assert f["knopf"] == [True, f"psa-schon-{frei}"] and f["meldungen"] == "Deine Meldungen (1)", f
+    assert _text(s, f"#psa-schon-{frei}") == ("Du hast schon gemeldet – ein Prüfer sieht es sich an. Ergänzungen bitte direkt "
+                                             "an den Materialwart.")
+    ohne_fehler(s)
+    # Ohne Modulstufe: dieselbe Ansicht ohne Modulnavigation und Ordnerleiste – und ohne Fehler im Skript.
+    _als(u, s, OHNE)
+    s.oeffnen("/materialablage/meine-psa", warten=0.4)
+    assert da(s, "document.querySelectorAll('.mat-psa-karte').length === 1", 15), "eine Karte"
+    o = s.js("[document.title, Boolean(document.querySelector('.mat-nav')), Boolean(document.getElementById('mat-side')), "
+             "Boolean(document.querySelector('.mat-pfad'))]")
+    assert o == ["Meine PSA – strömis.de", False, False, False], o
+    ohne_fehler(s)
+
+
+def mangel_andere_seiten(u, d, x, s):
+    """Sätze zu Mängeln an anderen Stellen: nach einem QR-Scan eines fremden Artikels („Schaden entdeckt?“), im Dialog
+    „Konto löschen“ der Leitstelle (Meldungen behalten den Namen), der Knopf „Produktmeldungen“ im Katalog."""
+    from app.material.services import mangel  # noqa: F401  (Texte des Dienstes stehen in den Abläufen oben)
+    token = u.sql("SELECT qr_token FROM mat_item WHERE id = ?", (x["m"][2],))[0]["qr_token"]
+    _als(u, s, _rolle("mitglied"))
+    s.oeffnen(f"/m/{token}", warten=0.4)
+    assert da(s, "document.querySelector('[data-mg=steckbrief]')", 15), "Ansicht „fremd“"
+    assert "Schaden entdeckt? Sag dem Materialwart der Gliederung Bescheid." in _text(s, "#mat-inhalt")
+    _als(u, s, "admin@example.org", "geheim123")
+    s.oeffnen("/leitstelle", warten=0.5)
+    lid = x["leser_id"]
+    assert da(s, f"document.querySelector('#users tr[data-id=\"{lid}\"] [data-act=delete]')", 15), "Konten"
+    s.js(f"document.querySelector('#users tr[data-id=\"{lid}\"] [data-act=delete]').click()")
+    assert da(s, "document.querySelector('dialog[open] #u-folgen .notice')", 10), "Folgen"
+    n = u.sql("SELECT COUNT(*) AS n FROM mat_defect_report WHERE reporter_id = ?", (lid,))[0]["n"]
+    assert n == 2 and f"{n} Mangelmeldungen behalten den Namen." in _text(s, "dialog[open] #u-folgen"), (n, _text(s, "#u-folgen"))
+    _dialog_zu(s)
+    _als(u, s, _rolle("matverwaltung"))
+    s.oeffnen("/materialablage/katalog", warten=0.4)
+    sel = 'a.btn[href="/materialablage/katalog/meldungen"]'
+    assert da(s, f"document.querySelector('{sel}')", 15), "Knopf „Produktmeldungen“"
+    k = s.js(f"[...document.querySelectorAll('{sel}')].map((a) => [a.firstChild.textContent.trim(), Boolean(a.querySelector('#kat-meldungen'))])")
+    assert k == [["Produktmeldungen", True]], k
+    ohne_fehler(s)
+
+
+def mangel_psa(u, d):
+    x = mangel_aufbauen(u, d)
+    s = u.seite("mitglied", 1280, 900, False, angebot=False)
+    try:
+        for schritt in (mangel_dialog, mangel_leser, mangel_festschreiben, verlust_und_rueckruf, meine_psa,
+                        mangel_andere_seiten):
+            los = time.time()
+            schritt(u, d, x, s)
+            print(f"{schritt.__name__}: bestanden ({time.time() - los:.1f} s)")
+    finally:
+        s.schliessen()
+
+
 def test_browser():
     from einfuehrung_browser import Umgebung, uebersprungen
     if uebersprungen():
@@ -485,6 +1022,7 @@ def test_browser():
         print("Artikelkopf, Artikeldialoge bestanden.")
         leitstelle_bald_faellig(u)
         print("Leitstelle „Bald fällig“ bestanden.")
+        mangel_psa(u, d)
     print("Browser bestanden.")
 
 
