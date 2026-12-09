@@ -20,9 +20,28 @@ Die Welt wird je Prozess einmal gebaut und je Test kopiert (mat_welt.welt_kopie)
   3. Seitentitel und „☰ Kategorien“ vom Server; Brotkrumen der Prüfseite.
   4. Produktfoto in der Produktliste (Bild, Vorschau, Original).
   5. Ordnerleiste („Ordner“/„Kategorien“) und Platzhalter „Wird geladen …“ schon im HTML, je Ansicht und Konto.
+
+Seit Teil B (Einführung, Dezember 2026) dazu der Server-Teil der Übung der Materialablage – aus test_einfuehrung.py
+(Teil Materialablage von test_angebot_je_rolle und test_uebungsseiten), test_einfuehrung_material.py (Node-Teil von
+test_statisch) und test_einfuehrung_katalog.py (ganz). Die Mechanik der Einführung für alle Module (Sperre, Merker,
+Profil, Seiten ohne Übungszweig) bleibt in test_einfuehrung.py; die Übung im Browser prüft
+test_mat_oberflaeche_uebung_browser.py.
+
+  6. Angebot je Rolle: Teile der Materialablage, kein Angebot ohne Zugang und in der Übung, „Nicht jetzt“, neue Rolle,
+     „unterbrochen“ mit Ablauf.
+  7. Übungsseiten: nur die Hülle (kein Banner, kein „Zuletzt besucht“, kein Willkommen, keine Suche), data-darf und Stufe
+     des Teils, ein Teil, der nicht gilt, wird übergangen.
+  8. Übungsdatei uebung/material.js mit Node: Teile und Abläufe wie app/einfuehrung.py, Bestand aus Platzhaltern.
+  9. Übung mit Katalog: Auswahl je Rolle, Übungsseite nur mit Katalogfeldern, Bildausnahme und CSP, Zwischenspeicher,
+     DEMO-Kategorie, zwei Änderungen in einer Sekunde.
 """
+import hashlib
+import json
 import os
 import re
+import shutil
+import sqlite3
+import subprocess
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -30,8 +49,9 @@ from types import SimpleNamespace
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from mat_welt import (API, H, gliederung, jpeg, katalog_grund, neuer_artikel, pruef_formulare, starten,  # noqa: E402
-                      umgebung, welt_kopie)
+from mat_welt import (API, H, WURZEL, anmelden, einfuehrung_von, gliederung, jpeg, katalog_grund,  # noqa: E402
+                      katalog_platzhalter, mangel_melden, material_anleitung, neuer_artikel, neues_konto, ordner, post_mangel,
+                      pruef_formulare, psa_welt, sql, starten, umgebung, welt_kopie, zeilen)
 
 ZEILE = '<div class="mat-suchzeile mat-suchzeile-oben" id="mat-suchzeile" hidden></div>'
 PLATZHALTER = 'placeholder="Inventar-, Serien-, Herstellernr."'
@@ -235,6 +255,503 @@ def test_leiste_und_ladeplatz_vom_server():
         assert '<a href="/materialablage/katalog">Kategorien</a>' in kat and 'aria-label="Kategorien schließen"' in kat
         assert '<span class="mat-side-auf-text"> Kategorien</span>' in kat
     print("Leiste und Ladeplatz bestanden.")
+
+
+# --- 6. Übung der Materialablage: Angebot je Rolle -----------------------------------------------------------------------------
+# Seit Teil B (Einführung) hier; die Mechanik der Einführung (Sperre, Merker, Profilabschnitt, Seiten ohne Übungszweig, die
+# Angebote der übrigen Module) prüft weiter tests/test_einfuehrung.py.
+
+def _teile_im_angebot(c, pfad):
+    e, r, _ = einfuehrung_von(c, pfad)
+    assert r.status_code == 200, (pfad, r.status_code)
+    return [x["teil"] for x in e["angebot"]], e
+
+
+def test_uebung_angebot_je_rolle():
+    """Die Teile der Übung, die die Materialablage einem Konto anbietet: Mitglied ohne Freigabe den Grundteil, Prüfer dazu
+    „Prüfer“, Materialwart „Materialwart“, Material-Verwaltung „Materialwart“ und „Verwaltung“ – auf jeder Seite des
+    Moduls, auch der Artikelseite nach einem QR-Scan. Kein Angebot auf 404-Seiten des Moduls, ohne Modulzugang und in der
+    Übung. „Nicht jetzt“ für alle Teile beendet das Angebot; eine neue Rolle bietet nur ihren Teil an; „unterbrochen“
+    bietet das Fortsetzen mit dem Stand an, ein späterer Ablauf führt mit ablauf=n hin."""
+    # Herkunft: test_einfuehrung.py::test_angebot_je_rolle (Teil Materialablage).
+    from app import einfuehrung
+    with tempfile.TemporaryDirectory() as tmp:
+        t = psa_welt(tmp)
+        pruefer = t.k["pruefer"]
+        assert _teile_im_angebot(t.mitglied, "/materialablage")[0] == ["grund"]
+        assert _teile_im_angebot(pruefer, "/materialablage")[0] == ["grund", "pruefer"]
+        assert _teile_im_angebot(t.w, "/materialablage")[0] == ["grund", "materialwart"]
+        an, e = _teile_im_angebot(t.k["katalog"], "/materialablage/katalog")
+        assert an == ["grund", "materialwart", "verwaltung"], an
+        assert e["modul"] == "material" and e["name"] == "Materialablage" and e["uebung"] is None
+        assert e["zu"] == "zur Materialablage" and e["bleibt"] == "Dein echter Bestand bleibt unverändert."
+        assert e["angebot"][0] == {"teil": "grund", "titel": "Grundteil", "minuten": 5, "zustand": "offen", "ablauf": 0,
+                                   "ablaeufe": 3, "ablauf_titel": "Zurechtfinden", "am": "",
+                                   "adresse": "/materialablage?uebung=grund"}
+        assert _teile_im_angebot(t.w, f"/materialablage/artikel/{t.art[0]}")[0] == ["grund", "materialwart"]
+        # Kein Angebot: Artikel und Ordner, die es nicht gibt, ein Konto ohne Modulzugang, eine Seite in der Übung.
+        for c, pfad in ((t.mitglied, "/materialablage/artikel/987654"), (t.mitglied, "/materialablage/ordner/987654"),
+                        (t.person, "/materialablage"), (t.mitglied, "/materialablage?uebung=grund")):
+            e, r, html = einfuehrung_von(c, pfad)
+            assert e is None or e["angebot"] == [], (pfad, e)
+            if e is None:
+                assert "js/einfuehrung.js" in html or r.status_code in (302,), pfad
+        # „Nicht jetzt“: alle angebotenen Teile abgelehnt – danach kein Angebot.
+        for teil in ("grund", "pruefer"):
+            assert pruefer.put(f"/api/einfuehrung/material/{teil}", json={"zustand": "abgelehnt"}).status_code == 200
+        assert _teile_im_angebot(pruefer, "/materialablage")[0] == []
+        # Neue Rolle (Verwalterfreigabe an einem Ordner): nur ihr Teil.
+        sql(t.app, "INSERT INTO mat_folder_grant (folder_id, user_id, permission, valid_until, granted_by, created_at) "
+                   "VALUES (?, ?, 'verwalten', NULL, 1, '2026-11-03T00:00:00+00:00')", (t.lager, t.k["pruefer_id"]))
+        assert _teile_im_angebot(pruefer, "/materialablage")[0] == ["materialwart"]
+        # Unterbrochen: Angebot zum Fortsetzen mit dem Stand; ein späterer Ablauf führt mit ablauf=n hin.
+        assert t.mitglied.put("/api/einfuehrung/material/grund", json={"zustand": "unterbrochen", "ablauf": 0}).status_code == 200
+        an, e = _teile_im_angebot(t.mitglied, "/materialablage/bestand")
+        assert an == ["grund"] and e["angebot"][0]["zustand"] == "unterbrochen"
+        alt = einfuehrung.TEILE["material"]
+        einfuehrung.TEILE["material"] = (dict(alt[0], ablaeufe=("Zurechtfinden", "Artikel finden", "Mangel melden")),) + alt[1:]
+        try:
+            assert t.mitglied.put("/api/einfuehrung/material/grund", json={"zustand": "unterbrochen", "ablauf": 2}).status_code == 200
+            g = _teile_im_angebot(t.mitglied, "/materialablage")[1]["angebot"][0]
+            assert (g["ablauf"], g["ablaeufe"], g["ablauf_titel"]) == (2, 3, "Mangel melden"), g
+            assert g["adresse"] == "/materialablage?uebung=grund&ablauf=2", g
+        finally:
+            einfuehrung.TEILE["material"] = alt
+    print("Übung: Angebot je Rolle bestanden.")
+
+
+# --- 7. Übungsseiten der Materialablage ----------------------------------------------------------------------------------------
+
+def _darf(html):
+    return json.loads(re.search(r'data-darf="([^"]*)"', html).group(1).replace("&#34;", '"'))
+
+
+def _rechte(html):
+    return json.loads(re.search(r"window\.STROEMIS = \{ user: (\{.*?\}), mapCenter", html).group(1))["rechte"]
+
+
+def test_uebungsseiten():
+    """Eine Seite der Materialablage in der Übung ist nur die Hülle: kein Banner (Mangel), kein „Zuletzt besucht“, kein
+    Willkommen (auch nicht gemerkt), keine Datenbanksuche und keine Weiterleitung der Suche; ein fremder Artikel ist die
+    Hülle mit der Kennung der Adresse, „Artikel anlegen“ auch ohne Verwalterrecht die Hülle. Titel mit „Übung · “, die
+    Skripte der Übung zwischen common.js und material.js, data-darf des Teils mit der eigenen Kennung, Stufe des Teils in
+    rechte.material. Ein Teil, der für das Konto nicht gilt, wird übergangen – normale Seite ohne erhöhte Rechte."""
+    # Herkunft: test_einfuehrung.py::test_uebungsseiten (Teil Materialablage; Riegenkarten, Strömipedia und Ankerplätze
+    # bleiben dort).
+    from app import einfuehrung
+    with tempfile.TemporaryDirectory() as tmp:
+        t = psa_welt(tmp)
+        iid = t.art[0]
+        with post_mangel():
+            assert mangel_melden(t.w, iid).status_code == 201              # gesperrt: Banner schon im HTML
+        assert 'class="mat-banner' in t.w.get(f"/materialablage/artikel/{iid}").get_data(as_text=True)
+        ziele = f"start:ziele:{t.k['wart_id']}"
+        sql(t.app, "DELETE FROM mat_meta WHERE schluessel = ?", (ziele,))
+        e, r, html = einfuehrung_von(t.w, f"/materialablage/artikel/{iid}?uebung=grund")
+        assert r.status_code == 200 and e["uebung"] == "grund" and e["angebot"] == []
+        assert 'class="mat-banner' not in html and "Platzhalter: Mangel" not in html
+        assert not zeilen(t.app, "SELECT 1 FROM mat_meta WHERE schluessel = ?", (ziele,)), "kein „Zuletzt besucht“"
+        assert "<title>Übung · Artikel – Materialablage – strömis.de</title>" in html
+        assert "js/einfuehrung.js" in html and "js/uebung/material.js" in html
+        assert html.index("js/common.js") < html.index("js/einfuehrung.js") < html.index("js/uebung/material.js") \
+            < html.index("material/material.js")
+        assert _darf(html) == dict(einfuehrung.DARF_MATERIAL["grund"], uid=t.k["wart_id"]), _darf(html)
+        # Ein fremder Artikel ist in der Übung keine Fehlerseite – nur die Hülle mit der Kennung der Adresse.
+        e, r, html = einfuehrung_von(t.mitglied, "/materialablage/artikel/900000011?uebung=grund")
+        assert r.status_code == 200 and '"id": 900000011' in re.search(r'data-daten="([^"]*)"', html).group(1).replace("&#34;", '"')
+        # Willkommen: in der Übung weder gezeigt noch gemerkt (die Anleitung „Materialablage“ gibt es).
+        material_anleitung(t.adm)
+        e, r, html = einfuehrung_von(t.mitglied, "/materialablage?uebung=grund")
+        assert 'id="mat-willkommen"' not in html and e["anleitung"]
+        assert not zeilen(t.app, "SELECT 1 FROM mat_meta WHERE schluessel = ?", (f"willkommen:{t.mitglied_id}",))
+        assert 'id="mat-willkommen"' in t.mitglied.get("/materialablage").get_data(as_text=True)
+        # Suche: in der Übung ohne Datenbanksuche und ohne Weiterleitung.
+        assert t.w.get("/materialablage/suche?q=PSA-2").status_code == 302
+        r = t.w.get("/materialablage/suche?q=PSA-2&uebung=grund")
+        assert r.status_code == 200 and 'data-ansicht="suche"' in r.get_data(as_text=True)
+        # Artikel anlegen: auch ohne Verwalterrecht die Hülle (der Teil „Materialwart“ gilt aber nur für Materialwarte).
+        assert t.mitglied.get("/materialablage/artikel/neu").status_code == 403
+        assert t.mitglied.get("/materialablage/artikel/neu?uebung=grund").status_code == 200
+        r = t.w.get("/materialablage/artikel/neu?ordner=900000002&uebung=materialwart")
+        assert r.status_code == 200 and "&#34;ordner&#34;: 900000002" in r.get_data(as_text=True)
+        # Stufe des Teils: die Material-Verwaltung im Teil „Verwaltung“ mit Katalog und allem.
+        e, r, html = einfuehrung_von(t.k["katalog"], "/materialablage?uebung=verwaltung")
+        darf = _darf(html)
+        assert darf["katalog"] and darf["alles"] and _rechte(html)["material"] == 3
+        # Ein Teil, der nicht gilt (oder den es nicht gibt), wird übergangen – normale Seite, keine erhöhten Rechte.
+        for pfad in ("/materialablage?uebung=verwaltung", "/materialablage?uebung=pruefer", "/materialablage?uebung=gibtsnicht"):
+            e, r, html = einfuehrung_von(t.mitglied, pfad)
+            assert r.status_code == 200 and e["uebung"] is None and "js/uebung/" not in html, pfad
+            assert "<title>Übung" not in html and _rechte(html)["material"] == 1, pfad
+            darf = _darf(html)
+            assert not darf["katalog"] and not darf["verwalten"] and not darf["pruefen"], darf
+    print("Übungsseiten bestanden.")
+
+
+# --- 8. Übungsdatei der Materialablage (mit Node ausgeführt) ---------------------------------------------------------------
+
+def _node():
+    for kandidat in ("/home/harness/devtools/node/bin/node", shutil.which("node") or ""):
+        if kandidat and os.path.isfile(kandidat):
+            return kandidat
+    return None
+
+
+def test_uebungsdatei_teile_und_bestand():
+    """Die Übungsdatei app/static/js/uebung/material.js, mit Node ausgeführt (S.einfuehrung.modul abgefangen): Teile und
+    Abläufe wie app/einfuehrung.py (Titel, Startadresse), jeder Ablauf beginnt in der Materialablage, hat mindestens vier
+    Schritte, und jeder Schritt, der auf eine Aktion wartet, hat eine probe für die Durchläufe. Der Bestand der Übung:
+    drei Übungsartikel und -produkte (Hersteller „Übung“, ohne Prüfintervall und Lebensdauer), ohne Katalog nur das
+    Übungsformular mit drei Platzhalter-Punkten, Ordner mit „Übung“ (oder Systemordner), Prüfer der früheren Prüfungen
+    eine Übungsperson; mindestens 20 Antworten für die Schicht der Übung. Ohne Node übersprungen. (Dass die Datei nur
+    Platzhalter nennt, prüft test_regeln_quelltext.py::test_uebungsdatei_material_nur_platzhalter.)"""
+    # Herkunft: test_einfuehrung_material.py::test_statisch (Node-Teil und die Platzhalter des Bestands).
+    node = _node()
+    if not node:
+        print("Übungsdatei übersprungen – kein Node")
+        return
+    from app import einfuehrung
+    skript = ("const reg = {}; globalThis.window = globalThis; globalThis.document = { getElementById: () => null };"
+              "globalThis.S = { einfuehrung: { modul(n, d) { reg[n] = d; } } };"
+              f"require({json.dumps(os.path.join(WURZEL, 'app/static/js/uebung/material.js'))});"
+              "const d = reg.material; const out = {};"
+              "for (const [k, t] of Object.entries(d.teile)) out[k] = t.ablaeufe.map((a) => [a.titel, a.start, a.schritte.length,"
+              " a.schritte.filter((s) => s.warten && !s.probe && !s.warten.klick).length]);"
+              "out._bestand = d.bestand(); out._antworten = d.antworten.length;"
+              "console.log(JSON.stringify(out));")
+    r = subprocess.run([node, "-e", skript], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    teile = json.loads(r.stdout)
+    assert set(teile) - {"_bestand", "_antworten"} == {t["teil"] for t in einfuehrung.TEILE["material"]}, teile.keys()
+    for t in einfuehrung.TEILE["material"]:
+        ablaeufe = teile[t["teil"]]
+        assert [a[0] for a in ablaeufe] == list(t["ablaeufe"]), (t["teil"], ablaeufe)
+        assert ablaeufe[0][1] == t["start"], (t["teil"], ablaeufe[0])
+        for titel, start, schritte, ohne_probe in ablaeufe:
+            assert start.startswith("/materialablage") and schritte >= 4 and not ohne_probe, (t["teil"], titel)
+    b = teile["_bestand"]
+    assert {a["inventory_no"] for a in b["artikel"]} == {"Ü-0001", "Ü-0002", "Ü-0003"}, b
+    assert [p["model"] for p in b["produkte"]] == ["Übungsgurt", "Übungshelm", "Übungsseil"]
+    assert all(p["manufacturer"] == "Übung" and p["interval_months"] is None and p["lifetime_years"] is None
+               for p in b["produkte"]), b["produkte"]
+    # Ohne Katalog (STROEMIS.einfuehrung.katalog fehlt): nur das Übungsformular mit drei Platzhalter-Punkten.
+    assert [f["titel"] for f in b["formulare"]] == ["Übungsformular"]
+    assert [p["art"] for p in b["formulare"][0]["punkte"]] == ["yesno", "text", "number"]
+    assert all(p["text"].startswith("Platzhalter") for p in b["formulare"][0]["punkte"])
+    assert all("Übung" in o["name"] or o["system_kind"] for o in b["ordner"])
+    assert b["pruefungen"] and all(p["pruefer"].startswith("Übungsperson") for p in b["pruefungen"]), b["pruefungen"]
+    assert teile["_antworten"] >= 20
+    print("Übungsdatei bestanden.")
+
+
+# --- 9. Übung mit Produkten und Prüfformularen aus dem Katalog (Wunsch vom 04.11.2026) ---------------------------------------
+# app/einfuehrung.py katalog_material: je Rolle (Gurt, Seil, Helm – ohne Helm ein Karabiner) das passende Produkt, nicht
+# DEMO, ohne laufenden Rückruf, mit geltendem Formular (katalog.formular_fuer_produkt), Bild zuerst, sonst kleinste
+# Kennung. Platzhalter-Katalog: mat_welt.katalog_platzhalter. Bis Dezember 2026 in test_einfuehrung_katalog.py.
+
+FELDER = {"hersteller", "modell", "beschreibung", "artikelnummer", "norm", "materialart", "kategorie", "intervall",
+          "lebensdauer", "bild", "dokumente", "formular"}
+GESPERRT = "In der Übung gesperrt – es wird nichts gespeichert."
+MITGLIED_KATALOG = "mitglied-katalog@example.invalid"
+
+
+def _katalog_welt(tmp):
+    """umgebung() mit dem Platzhalter-Katalog, einem Mitglied (Stufe 1) und einem Konto ohne Modulzugang, dazu eine
+    Gliederung mit Lager und einem Gurt mit „geheimer“ Seriennummer (darf nie in einer Übungsseite stehen)."""
+    app, k = umgebung(tmp)
+    ids = katalog_platzhalter(app)
+    neues_konto(app, MITGLIED_KATALOG, name="Mitglied Platzhalter", stufe=1)
+    neues_konto(app, "ohne-zugang@example.invalid", name="Ohne Zugang", stufe=0)
+    gid, _ = gliederung(k["adm"], name="Platzhalter-Gliederung")
+    lager = ordner(k["wart"], gid, "Platzhalter-Lager")
+    a = neuer_artikel(k["wart"], ids["gurt"], lager, serial_no="GEHEIM-SN-1", manufactured_on="2025-01")
+    return SimpleNamespace(app=app, k=k, ids=ids, artikel=a)
+
+
+def katalog_welt(tmp):
+    """_katalog_welt, je Prozess einmal gebaut und kopiert (mat_welt.welt_kopie); w.mitglied und w.ohne_zugang sind
+    angemeldet."""
+    w = welt_kopie(_katalog_welt, tmp)
+    w.mitglied = anmelden(w.app, MITGLIED_KATALOG, "passwort1")
+    w.ohne_zugang = anmelden(w.app, "ohne-zugang@example.invalid", "passwort1")
+    return w
+
+
+def _auswahl(app):
+    with app.test_request_context():
+        from app import einfuehrung
+        return einfuehrung.katalog_material()
+
+
+def _vergessen(app):
+    with app.app_context():
+        from app import einfuehrung
+        einfuehrung.katalog_vergessen()
+
+
+def _modelle(a):
+    return {r: (p["modell"] if p else None) for r, p in a["produkte"].items()}
+
+
+def _bilder(app):
+    return sorted(u for p in _auswahl(app)["produkte"].values() if p and p["bild"] for u in p["bild"].values())
+
+
+def _pruefsumme(app):
+    con = sqlite3.connect(app.config["DB_PATH"])
+    try:
+        return hashlib.sha256("\n".join(con.iterdump()).encode()).hexdigest()
+    finally:
+        con.close()
+
+
+def test_katalog_auswahl():
+    """Ohne Katalog der Platzhalter für jede Rolle. Mit Katalog: Gurt mit Bild vor ohne, DEMO und Rückruf nicht,
+    Materialart passend; Seil das mit Formular; ohne Helme ein Karabiner – ein Produkt in einer Helm-Kategorie geht vor.
+    Dieselbe Auswahl bei jedem Aufruf, je Produkt nur die Katalogfelder; Formulare je Produkt einmal, mit Stelle der
+    Kategorie des Standards und der Heimat, Absatz und „optional“ bleiben. Gilt für ein Produkt kein Formular mehr, nimmt
+    die Auswahl das nächste (das DEMO-Kennzeichen eines Formulars zählt nicht, wie im Export); ohne aktives Formular nur
+    Platzhalter."""
+    # Herkunft: test_einfuehrung_katalog.py::test_auswahl.
+    from app.material.services import katalog
+    with tempfile.TemporaryDirectory() as tmp:
+        app, _k = welt_kopie(umgebung, tmp)
+        assert _auswahl(app) == {"produkte": {"gurt": None, "seil": None, "helm": None}, "formulare": []}
+        ids = katalog_platzhalter(app)
+        a = _auswahl(app)
+        assert _modelle(a) == {"gurt": "Gurt mit Bild", "seil": "Seil mit Formular", "helm": "Karabiner"}, a
+        assert a == _auswahl(app), "dieselbe Auswahl bei jedem Aufruf"
+        for p in a["produkte"].values():
+            assert set(p) == FELDER, set(p) ^ FELDER
+        g, s, h = (a["produkte"][r] for r in ("gurt", "seil", "helm"))
+        assert g["kategorie"] == ["Platzhalter-Ausrüstung", "Gurte"] and g["artikelnummer"] == "PH-1"
+        assert g["intervall"] == {"monate": 12, "quelle": "Produkt"} and g["lebensdauer"]["jahre"] == 10
+        assert g["bild"]["web"].startswith("/media/material/web/") and g["bild"]["vorschau"].startswith("/media/material/thumb/")
+        assert s["bild"] is None and s["intervall"] == {"monate": 6, "quelle": "Kategorie „Seile“"}
+        assert g["dokumente"] == [{"titel": "Platzhalter-Anleitung", "art": "gebrauchsanleitung", "version": "",
+                                   "gueltig_ab": "2026-01-01", "datei": False, "groesse": 0}]
+        f = a["formulare"]
+        assert [x["titel"] for x in f] == ["Platzhalter Gurte", "Platzhalter Seil", "Platzhalter Karabiner"]
+        assert [g["formular"], s["formular"], h["formular"]] == [0, 1, 2]
+        assert f[0]["kategorie"] == 1 and f[1]["kategorie"] is None and f[0]["quelle"] == "Standard der Kategorie „Gurte“"
+        assert f[0]["heimat"] == 1 and f[1]["heimat"] == 1 and f[1]["quelle"] == "dem Produkt zugewiesen"
+        assert f[0]["punkte"][0] == {"gruppe": "Platzhalter A", "untergruppe": "", "text": "Platzhalter Ja/Nein\nmit Absatz",
+                                     "art": "yesno", "pflicht": True, "soll": "nein"}   # Untergruppe seit Schritt 39
+        assert f[0]["punkte"][1]["pflicht"] is False
+        with app.test_request_context():
+            helme = katalog.kategorie_anlegen({"name": "Helme", "parent_id": ids["kategorien"]["Gurte"],
+                                               "default_interval_months": 6})
+            katalog.produkt_anlegen({"category_id": helme, "manufacturer": "Platzhalter", "model": "Helm",
+                                     "material_kind": "sonstiges"})
+        assert _modelle(_auswahl(app))["helm"] == "Helm"
+        # Die eine Stelle für das geltende Formular (am Katalog ändert sich nichts – den Zwischenspeicher leert der Test).
+        echt = katalog.formular_fuer_produkt
+        for pid, statt in ((ids["gurt"], "Gurt ohne Bild"), (ids["seil"], "Seil DEMO-Formular")):
+            try:
+                katalog.formular_fuer_produkt = lambda x, pid=pid: None if x == pid else echt(x)
+                _vergessen(app)
+                rolle = "gurt" if pid == ids["gurt"] else "seil"
+                assert _modelle(_auswahl(app))[rolle] == statt, (rolle, _modelle(_auswahl(app)))
+            finally:
+                katalog.formular_fuer_produkt = echt
+                _vergessen(app)
+        sql(app, "UPDATE mat_form SET active = 0")
+        _vergessen(app)
+        assert _modelle(_auswahl(app)) == {"gurt": None, "seil": None, "helm": None}
+    print("Katalog: Auswahl bestanden.")
+
+
+def test_katalog_uebungsseite():
+    """STROEMIS.einfuehrung.katalog trägt auf jeder Übungsseite (je Teil) nur Katalogfelder – keine Kennung, kein Artikel,
+    keine Bestandszahl, keine Person, kein Journal; Prüfpunkte mit Absatz wie im Formular. Ohne Übung kein Katalog. Die
+    Datenbank bleibt unverändert."""
+    # Herkunft: test_einfuehrung_katalog.py::test_uebungsseite.
+    with tempfile.TemporaryDirectory() as tmp:
+        w = katalog_welt(tmp)
+        vorher = _pruefsumme(w.app)
+        geheim = ("GEHEIM-SN-1", w.artikel["inventory_no"], "Platzhalter-Lager", "Platzhalter-Gliederung", "fuehrung@example.org",
+                  "Platzhalter-Rückruf")
+        for c, pfad in ((w.mitglied, "/materialablage?uebung=grund"), (w.k["pruefer"], "/materialablage/artikel/900000012?uebung=pruefer"),
+                        (w.k["wart"], "/materialablage/artikel/neu?ordner=900000002&uebung=materialwart"),
+                        (w.k["katalog"], "/materialablage/katalog?uebung=verwaltung")):
+            e, r, html = einfuehrung_von(c, pfad)
+            assert r.status_code == 200 and e["uebung"], (pfad, r.status_code)
+            kat = e["katalog"]
+            assert _modelle(kat) == {"gurt": "Gurt mit Bild", "seil": "Seil mit Formular", "helm": "Karabiner"}, pfad
+            text = json.dumps(kat, ensure_ascii=False)
+            for wort in ('"id"', "bestand", "artikel_gesamt", "journal", "inventory", "serial", "uploaded", "created",
+                         "demo", "rueckruf"):
+                assert wort not in text, (pfad, wort)
+            assert not any(x in html for x in geheim), pfad
+            assert "Platzhalter Ja/Nein\\nmit Absatz" in html
+        e, r, html = einfuehrung_von(w.mitglied, "/materialablage")
+        assert e and not e.get("uebung") and "katalog" not in e
+        assert _pruefsumme(w.app) == vorher
+    print("Katalog: Übungsseite bestanden.")
+
+
+def test_katalog_sperre_und_csp():
+    """Aus der Übung (Referer oder Kopfzeile) laden genau die Bilder der Auswahl (Web- und Vorschaufassung, nur GET); ein
+    fremdes Bild, DEMO, das Original, ein Herstellerdokument, ein falscher Pfad und jede andere Methode sind gesperrt.
+    Ohne Übung genügt der Modulzugang. Die CSP der Übungsseite nennt genau diese Bilder – sonst bleibt es bei /static/;
+    die Datenbank bleibt unverändert."""
+    # Herkunft: test_einfuehrung_katalog.py::test_sperre_und_csp.
+    from app.material.services import katalog
+    with tempfile.TemporaryDirectory() as tmp:
+        w = katalog_welt(tmp)
+        bilder = _bilder(w.app)
+        assert len(bilder) == 4, bilder                  # Gurt und Karabiner, je Web- und Vorschaufassung
+        with w.app.test_request_context():
+            fremd = katalog.bild_url(katalog.produkt(w.ids["seil_ohne_formular"])["image"])
+            demo = katalog.bild_url(katalog.produkt(w.ids["gurt_demo"])["image"], "thumb")
+            original = katalog.bild_url(katalog.produkt(w.ids["gurt"])["image"], "orig")
+        vorher = _pruefsumme(w.app)
+        ref = {"Referer": "http://localhost/materialablage/katalog/produkt/900000021?uebung=verwaltung"}
+        for kopf in (ref, {"X-Uebung": "1"}):
+            for url in bilder:
+                r = w.mitglied.get(url, headers=kopf)
+                assert r.status_code == 200 and r.mimetype == "image/jpeg", (url, kopf, r.status_code)
+                for methode in ("head", "post", "put", "delete"):
+                    r = getattr(w.mitglied, methode)(url, headers=kopf)
+                    assert r.status_code == 403, (methode, url, r.status_code)
+            for url in (fremd, demo, original, "/media/material/dok/x.pdf", bilder[0] + "x", bilder[0].replace("/material/", "/")):
+                r = w.mitglied.get(url, headers=kopf)
+                assert r.status_code == 403 and GESPERRT in r.get_data(as_text=True), (url, kopf, r.status_code)
+        assert w.mitglied.get(fremd).status_code == 200
+        csp = w.mitglied.get("/materialablage?uebung=grund").headers["Content-Security-Policy"]
+        img = re.search(r"img-src ([^;]*);", csp).group(1).split()
+        assert sorted(q for q in img if "/media/" in q) == [f"localhost{u}" for u in bilder], img
+        assert "localhost/static/" in img and re.search(r"media-src localhost/static/ blob:;", csp), csp
+        assert "/media/" not in csp.replace(re.search(r"img-src [^;]*;", csp).group(0), "")
+        assert "/media/" not in w.mitglied.get("/materialablage").headers["Content-Security-Policy"]
+        assert _pruefsumme(w.app) == vorher
+    print("Katalog: Sperre und CSP bestanden.")
+
+
+def test_katalog_zwischenspeicher_und_bildausnahme():
+    """Sicherheitsprüfung vom 04.11.2026, Befund 1: Ohne Anmeldung, ohne Modulzugang, mit anderer Methode oder an einem
+    anderen Pfad rechnet keine Übungsanfrage die Auswahl; mit Anmeldung rechnet sie einmal je Katalog-Stand – nicht je
+    Seite und Bild. Eine Änderung über die Dienste rechnet sofort neu, nach Ablauf der Frist die nächste Anfrage."""
+    # Herkunft: test_einfuehrung_katalog.py::test_zwischenspeicher_und_bildausnahme.
+    import time
+    from app import einfuehrung
+    with tempfile.TemporaryDirectory() as tmp:
+        w = katalog_welt(tmp)
+        bilder = _bilder(w.app)
+        assert len(bilder) == 4, bilder
+        _vergessen(w.app)
+        echt, aufrufe = einfuehrung._katalog_rechnen, []
+
+        def zaehlen():
+            aufrufe.append(1)
+            return echt()
+
+        anon = w.app.test_client()
+        ref = {"Referer": "http://localhost/materialablage?uebung=grund"}
+        einfuehrung._katalog_rechnen = zaehlen
+        try:
+            for c in (anon, w.ohne_zugang):
+                for kopf in ({"X-Uebung": "1"}, ref):
+                    for url in bilder + ["/media/material/web/x.jpg", "/media/material/orig/x.jpg", "/media/web/x.jpg"]:
+                        r = c.get(url, headers=kopf)
+                        assert r.status_code == 403 and GESPERRT in r.get_data(as_text=True), (url, r.status_code)
+            for methode in ("head", "post", "put", "delete"):
+                assert getattr(w.mitglied, methode)(bilder[0], headers={"X-Uebung": "1"}).status_code == 403, methode
+            for url in ("/media/material/web/x y.jpg", "/media/material/dok/x.pdf", "/media/material/web/"):
+                assert w.mitglied.get(url, headers={"X-Uebung": "1"}).status_code == 403, url
+            assert aufrufe == [], "Auswahl ohne Anmeldung, Zugang, mit anderer Methode oder an anderem Pfad gerechnet"
+
+            def dauer(**kw):                    # ohne Anmeldung kostet X-Uebung nicht mehr als ohne (großzügige Grenze)
+                t = time.perf_counter()
+                for _ in range(20):
+                    anon.get(bilder[0], **kw)
+                return (time.perf_counter() - t) / 20
+            assert dauer(headers={"X-Uebung": "1"}) < dauer() * 3 + 0.01
+            for _ in range(2):                  # zwei Übungsseiten und alle Bilder – einmal gerechnet
+                e, r, _html = einfuehrung_von(w.mitglied, "/materialablage?uebung=grund")
+                assert _modelle(e["katalog"])["gurt"] == "Gurt mit Bild"
+                for url in bilder:
+                    assert w.mitglied.get(url, headers={"X-Uebung": "1"}).status_code == 200, url
+            assert len(aufrufe) == 1, aufrufe
+            pf = w.k["katalog"].get(f"/api/material/formulare/{w.ids['form_gurte']}").json["formular"]["formular_id"]
+            assert w.k["katalog"].put(f"/api/material/formular-pool/{pf}/zuweisung",
+                                      json={"kategorien": [], "produkte": []}).status_code == 200
+            e, r, _html = einfuehrung_von(w.mitglied, "/materialablage?uebung=grund")
+            assert len(aufrufe) == 2 and _modelle(e["katalog"])["gurt"] is None, (aufrufe, _modelle(e["katalog"]))
+            assert w.mitglied.get(bilder[0], headers={"X-Uebung": "1"}).status_code in (200, 403)
+            assert len(aufrufe) == 2
+            frist = einfuehrung.KATALOG_FRIST
+            einfuehrung.KATALOG_FRIST = 0
+            try:
+                einfuehrung_von(w.mitglied, "/materialablage?uebung=grund")
+            finally:
+                einfuehrung.KATALOG_FRIST = frist
+            assert len(aufrufe) == 3
+        finally:
+            einfuehrung._katalog_rechnen = echt
+    print("Katalog: Zwischenspeicher und Bildausnahme bestanden.")
+
+
+def test_katalog_demo_kategorie():
+    """Sicherheitsprüfung vom 04.11.2026, Befund 4: Ein Produkt ohne eigenes Kennzeichen in einer Kategorie unter einer
+    DEMO-Kategorie (so legt es die Oberfläche an) mit einem Standardformular ohne Kennzeichen – die Übung nimmt es nicht,
+    wie der Export; neben dem Platzhalter-Katalog bleibt sein Formular draußen."""
+    # Herkunft: test_einfuehrung_katalog.py::test_demo_kategorie.
+    from werkzeug.datastructures import FileStorage
+    from app.material.services import katalog
+    with tempfile.TemporaryDirectory() as tmp:
+        app, _k = welt_kopie(umgebung, tmp)
+        with app.test_request_context():
+            wurzel = katalog.kategorie_anlegen({"name": "DEMO-Beispiel (Platzhalter)"}, demo=True)
+            gurte = katalog.kategorie_anlegen({"name": "Gurte", "parent_id": wurzel, "default_interval_months": 6})
+            # Zuerst angelegt (kleinste Kennung) und mit Bild – ohne die DEMO-Regel stünde es vorn.
+            pid = katalog.produkt_anlegen({"category_id": gurte, "manufacturer": "Platzhalter", "model": "Gurt in DEMO",
+                                           "material_kind": "textil", "lifetime_years": 10})
+            katalog.produkt_bild_setzen(pid, FileStorage(stream=jpeg(), filename=f"{pid}.jpg", content_type="image/jpeg"))
+            pf, fid = katalog.pool_anlegen({"kategorie_id": gurte, "titel": "Platzhalter DEMO-Kategorie",
+                                            "punkte": [{"text": "Platzhalter", "art": "yesno", "soll": "ja"}]})
+            katalog.formular_aktivieren(fid)
+            katalog.zuweisung_setzen(pf, {"kategorien": [gurte]})
+            assert katalog.produkt_ist_demo(katalog.produkt(pid)) and katalog.formular_ist_demo(katalog.formular(fid))
+        assert _modelle(_auswahl(app))["gurt"] is None
+        katalog_platzhalter(app)
+        a = _auswahl(app)
+        assert _modelle(a)["gurt"] == "Gurt mit Bild", _modelle(a)
+        assert "Platzhalter DEMO-Kategorie" not in [f["titel"] for f in a["formulare"]]
+    print("Katalog: DEMO-Kategorie bestanden.")
+
+
+def test_katalog_zwei_aenderungen_in_einer_sekunde():
+    """Nachtrag zum Formular-Pool: Zwei Änderungen in derselben Sekunde – per SQL von Hand, ohne updated_at und ohne den
+    Speicher zu leeren – sieht die Auswahl beide (Zähler mat_meta.katalog_stand); Lesen allein zählt nicht hoch."""
+    # Herkunft: test_einfuehrung_katalog.py::test_zwei_aenderungen_in_einer_sekunde.
+    with tempfile.TemporaryDirectory() as tmp:
+        w = katalog_welt(tmp)
+        app = w.app
+        assert _modelle(_auswahl(app))["gurt"] == "Gurt mit Bild"
+        with app.test_request_context():
+            from app import db
+            stand = db.query("SELECT wert FROM mat_meta WHERE schluessel = 'katalog_stand'", one=True)["wert"]
+            _auswahl(app)
+            assert db.query("SELECT wert FROM mat_meta WHERE schluessel = 'katalog_stand'", one=True)["wert"] == stand
+            pf = db.query("SELECT formular_id FROM mat_form WHERE id = ?", (w.ids["form_gurte"],), one=True)["formular_id"]
+            zeile = db.query("SELECT * FROM mat_formular_zuweisung WHERE formular_id = ?", (pf,), one=True)
+            with db.transaction():          # erste Änderung: der Standard der Gurte fällt – gleich danach die zweite
+                db.execute("DELETE FROM mat_formular_zuweisung WHERE id = ?", (zeile["id"],))
+        assert _modelle(_auswahl(app))["gurt"] is None
+        with app.test_request_context():
+            from app import db
+            with db.transaction():
+                db.execute("INSERT INTO mat_formular_zuweisung (formular_id, category_id, created_at) VALUES (?, ?, ?)",
+                           (pf, zeile["category_id"], zeile["created_at"]))
+        assert _modelle(_auswahl(app))["gurt"] == "Gurt mit Bild"
+        with app.test_request_context():
+            from app import db
+            with db.transaction():
+                db.execute("UPDATE mat_checklist_item SET label = 'Platzhalter geändert' WHERE form_id = ? AND position = 1",
+                           (w.ids["form_gurte"],))
+        assert _auswahl(app)["formulare"][0]["punkte"][0]["text"] == "Platzhalter geändert"
+    print("Katalog: zwei Änderungen in einer Sekunde bestanden.")
 
 
 if __name__ == "__main__":

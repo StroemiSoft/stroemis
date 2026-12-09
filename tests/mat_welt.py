@@ -4129,3 +4129,126 @@ def als(u, s, rolle):
         s.b.cookie("session", treiber().anmelden(u.basis, "admin@example.org", "geheim123"))
     else:                                       # eine Rolle der Umgebung oder die Adresse eines eigenen Kontos
         s.b.cookie("session", treiber().anmelden(u.basis, rolle if "@" in rolle else mail(rolle), PASSWORT))
+
+
+# --- Übung der Materialablage (Einführung): Katalog mit Platzhaltern, Durchlauf, Seitenzustand ----------------------------
+# Bis Dezember 2026 in test_einfuehrung_katalog.py (katalog_platzhalter, einf) und test_einfuehrung_material.py
+# (pruefsumme, durchlauf); die Dateien sind mit dem Umbau „oberflaeche“ (Teil B) fort. Genutzt von test_mat_oberflaeche.py,
+# test_mat_oberflaeche_uebung_browser.py und test_mat_formular_gruppen_browser.py.
+
+def katalog_platzhalter(app):
+    """Ein kleiner Katalog mit Platzhaltern für die Auswahl der Übung (app/einfuehrung.py katalog_material): Kategorien
+    „Platzhalter-Ausrüstung“ mit „Gurte“, „Seile“, „Karabiner“ (kein „Helme“; Prüfintervall 6 Monate als Vorgabe); je
+    Rolle Produkte, die gewählt werden sollen bzw. nicht (DEMO, Rückruf, ohne Formular, mit DEMO-Formular, ohne Bild).
+    Formulare (Pool, Schritt 38): Standard für Gurte (mit Absatz, optionalem Punkt, Zahl- und Fotopunkt), einem Seil
+    zugewiesen, einem anderen ein DEMO-Formular, Standard für Karabiner. Liefert die Kennungen."""
+    from werkzeug.datastructures import FileStorage
+    with app.test_request_context():
+        from app import db
+        from app.material.services import katalog
+        k = {}
+        wurzel = katalog.kategorie_anlegen({"name": "Platzhalter-Ausrüstung"})
+        for name in ("Gurte", "Seile", "Karabiner"):
+            k[name] = katalog.kategorie_anlegen({"name": name, "parent_id": wurzel, "default_interval_months": 6})
+
+        def produkt(name, kat, art, bild=False, demo=False, **mehr):
+            d = dict({"category_id": k[kat], "manufacturer": "Platzhalter", "model": name, "material_kind": art,
+                      "norm": "Platzhalter-Norm"}, **mehr)
+            if art == "textil":
+                d.setdefault("lifetime_years", 10)
+            pid = katalog.produkt_anlegen(d, demo=demo)
+            if bild:
+                katalog.produkt_bild_setzen(pid, FileStorage(stream=jpeg(), filename=f"{pid}.jpg", content_type="image/jpeg"))
+            return pid
+
+        def formular(ziel, titel, punkte, demo=False):
+            if "kategorie_id" in ziel:
+                kid, wem = ziel["kategorie_id"], {"kategorien": [ziel["kategorie_id"]]}
+            else:
+                kid, wem = katalog.produkt(ziel["produkt_id"])["category_id"], {"produkte": [ziel["produkt_id"]]}
+            pf, fid = katalog.pool_anlegen({"kategorie_id": kid, "titel": titel, "punkte": punkte}, demo=demo)
+            katalog.formular_aktivieren(fid)
+            katalog.zuweisung_setzen(pf, wem)
+            return fid
+
+        ids = {
+            "gurt_ohne_bild": produkt("Gurt ohne Bild", "Gurte", "textil"),
+            "gurt_demo": produkt("Gurt DEMO", "Gurte", "textil", bild=True, demo=True),
+            "gurt_rueckruf": produkt("Gurt Rückruf", "Gurte", "textil", bild=True),
+            "gurt": produkt("Gurt mit Bild", "Gurte", "textil", bild=True, article_no="PH-1", description="Platzhalter",
+                            interval_months=12),
+            "gurt_metall": produkt("Gurt Metall", "Gurte", "metall_hardware", bild=True),
+            "seil_ohne_formular": produkt("Seil ohne Formular", "Seile", "textil", bild=True),
+            "seil": produkt("Seil mit Formular", "Seile", "textil"),
+            # Ohne Bild und nach „Seil mit Formular“ angelegt: gewählt nur, wenn jenes kein Formular mehr hat – sein
+            # DEMO-Formular zählt seit dem Formular-Pool wie ein echtes.
+            "seil_demo_formular": produkt("Seil DEMO-Formular", "Seile", "textil"),
+            "karabiner": produkt("Karabiner", "Karabiner", "metall_hardware", bild=True),
+        }
+        db.execute("INSERT INTO mat_recall (product_id, title, created_at) VALUES (?, 'Platzhalter-Rückruf', ?)",
+                   (ids["gurt_rueckruf"], db.now()))
+        db.execute("INSERT INTO mat_product_document (product_id, kind, title, url, valid_from, uploaded_at) "
+                   "VALUES (?, 'gebrauchsanleitung', 'Platzhalter-Anleitung', 'https://example.invalid/a', '2026-01-01', ?)",
+                   (ids["gurt"], db.now()))
+        ids["form_gurte"] = formular({"kategorie_id": k["Gurte"]}, "Platzhalter Gurte", [
+            {"gruppe": "Platzhalter A", "text": "Platzhalter Ja/Nein\nmit Absatz", "art": "yesno", "soll": "nein"},
+            {"gruppe": "Platzhalter A", "text": "Platzhalter optional", "art": "text", "pflicht": False},
+            {"gruppe": "Platzhalter B", "text": "Platzhalter Zahl", "art": "number"},
+            {"gruppe": "Platzhalter B", "text": "Platzhalter Foto", "art": "photo"}])
+        ids["form_seil"] = formular({"produkt_id": ids["seil"]}, "Platzhalter Seil", [
+            {"text": "Platzhalter Text", "art": "text"}, {"text": "Platzhalter Datum", "art": "date"},
+            {"text": "Platzhalter Unterschrift", "art": "signature"}])
+        formular({"produkt_id": ids["seil_demo_formular"]}, "Platzhalter DEMO", [{"text": "x", "art": "yesno", "soll": "ja"}],
+                 demo=True)
+        ids["form_karabiner"] = formular({"kategorie_id": k["Karabiner"]}, "Platzhalter Karabiner", [
+            {"text": "Platzhalter Verschluss", "art": "yesno", "soll": "ja"}])
+        ids["kategorien"] = k
+    return ids
+
+
+def einfuehrung_von(c, pfad, **kw):
+    """STROEMIS.einfuehrung einer Seite (None, wenn die Seite keine Einführung kennt), dazu Antwort und HTML."""
+    r = c.get(pfad, **kw)
+    html = r.get_data(as_text=True)
+    m = re.search(r"einfuehrung: (.*?), kontakt: ", html)
+    assert m, (pfad, r.status_code, html[:300])
+    return json.loads(m.group(1)), r, html
+
+
+def material_anleitung(adm):
+    """Die Anleitung „Materialablage“ in der Strömipedia, für alle Angemeldeten freigegeben – ohne sie gibt es kein
+    Willkommen der Materialablage (und im Abschluss der Übung keinen Anleitungslink). Inhalt: Platzhalter."""
+    r = adm.post("/api/wiki/pages", json={"title": "Materialablage", "content": "Platzhalter für die Übung."})
+    assert r.status_code == 201, r.get_json()
+    assert adm.put(f"/api/wiki/pages/{r.json['page']['id']}/share", json={"is_public": True}).status_code == 200
+    return r.json["page"]["id"]
+
+
+def uebung_pruefsumme(u):
+    """Prüfsumme der Datenbank einer einfuehrung_browser.Umgebung ohne die Merker der Einführung (die schreibt die Übung
+    mit Absicht)."""
+    with u.app.app_context():
+        from app import db
+        zeilen_ = [z for z in db.get_db().iterdump() if "einfuehrung:" not in z]
+    return hashlib.sha256("\n".join(zeilen_).encode()).hexdigest()
+
+
+def uebung_durchlauf(u, teil, breite, hoehe, touch, probe=None):
+    """Ein Teil der Übung der Materialablage bis „Geschafft“ (einfuehrung_browser.Seite.durchlauf) in einem eigenen
+    Chromium, mit leerem Merker. Befunde als Sätze, dazu: Die Datenbank hat sich verändert. Liefert (Befunde, Sekunden).
+    probe(seite, zustand) läuft an jedem Schritt (Bilder, Texte der Seite)."""
+    from einfuehrung_browser import KONTO_JE_TEIL, Seite
+    rolle = KONTO_JE_TEIL[("material", teil)]
+    u.merker_leeren(rolle)
+    s = Seite(u, rolle, breite, hoehe, touch)
+    u.seiten.append(s)
+    try:
+        vorher = uebung_pruefsumme(u)
+        los = time.time()
+        befunde = s.durchlauf("material", teil, foto=probe)
+        dauer = time.time() - los
+        if uebung_pruefsumme(u) != vorher:
+            befunde.append("Die Datenbank hat sich in der Übung verändert.")
+        return befunde, dauer
+    finally:
+        s.schliessen()

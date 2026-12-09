@@ -469,8 +469,10 @@ Laufzeit“ im CHANGELOG): `tests/lauf/sitecustomize.py` kommt über `PYTHONPATH
 mit einer Runde PBKDF2 statt scrypt – die Suite legt Hunderte Konten an, scrypt kostete je Konto 0,13 s und in den
 schweren Dateien rund die Hälfte der Laufzeit; App und Produktion bleiben bei scrypt (`--echtes-hashing` schaltet es
 auch für die Tests ab). Im Browser-Helfer (`tests/einfuehrung_browser.py`) gelten Wartefristen ab 5 s mindestens 15 s
-(ein grüner Test wartet nur, bis die Bedingung stimmt), und `Umgebung.seite(…, angebot=False)` lässt das Übungsangebot
-schweigen, wo ein Test etwas anderes prüft. Dazu kommen Python 3.12 wie im Image, die Systempakete für
+(ein grüner Test wartet nur, bis die Bedingung stimmt); `Seite.warte` wertet ein gefundenes Element (über CDP ein leeres
+Objekt) als gefunden, `Seite.dialoge_zu()` und `Seite.verlauf_ruhig()` warten nach dem Schließen eines Dialogs, bis
+dessen Schritt zurück im Verlauf gelaufen ist (statt fester Pausen), und `Umgebung.seite(…, angebot=False)` lässt das
+Übungsangebot schweigen, wo ein Test etwas anderes prüft. Dazu kommen Python 3.12 wie im Image, die Systempakete für
 WeasyPrint, ffmpeg und für die Tests allein pytest 9.1.1 und poppler-utils – `test_pruefungen_import` nimmt
 `pytest.raises` auch als Skript, und `pdf_seiten` liest Protokolle mit `pdftotext` (ohne fiele es auf pypdf zurück,
 das Leerzeichen vor Satzzeichen setzt); ins Image gehört beides nicht. Die Browser-Tests und die Prüfstände
@@ -1697,8 +1699,9 @@ Intervalle oder Lebensdauern – die Materialablage nimmt Produkte und Prüfform
   Artikelseite (eigener Schritt im Ablauf „Artikel finden“), Prozente der Listen, vorausgewählte Nutzung im Prüfformular,
   Lebensende beim Festschreiben; ein neuer Artikel mit Lebensdauer braucht die Herstellung (dann ein Schritt dafür in
   „Artikel anlegen“). Jeder Seitenwechsel in `material.js`,
-  `suche.js`, `global.js`, `freigaben.js` geht über `S.ziel`. Tests `tests/test_einfuehrung_material.py`,
-  `tests/test_einfuehrung_katalog.py`.
+  `suche.js`, `global.js`, `freigaben.js` geht über `S.ziel`. Tests `tests/test_mat_oberflaeche.py` (Abschnitte 6–9:
+  Angebot, Übungsseiten, Übungsdatei, Katalogauswahl), `tests/test_mat_oberflaeche_uebung_browser.py` (Durchläufe,
+  Willkommen, Seiten ohne Übungszweig) und `tests/test_mat_oberflaeche_uebung_katalog_browser.py` (mit Katalog), Regeln zu `S.ziel` und Platzhaltern in `tests/test_regeln_quelltext.py`.
   **Produkte aus dem Katalog** (seit 04.11.2026, Wunsch „Produkte und Prüfbögen, die im Katalog sind – ohne Echtdaten der
   Artikel“): Eine Übungsseite der Materialablage trägt in `STROEMIS.einfuehrung.katalog` eine feste Auswahl echter
   Katalogprodukte samt geltendem Prüfformular (`einfuehrung.katalog_material`, kein Weg unter `/api/`). Je Rolle ein
@@ -1779,7 +1782,7 @@ Führung selbst ab. Testschnittstelle
 eines Teils, `--von`, `--bis`).
 
 **Nach einer Änderung an der Oberfläche nachziehen:** Wird ein Durchlauftest rot (`tests/test_einfuehrung_browser.py`,
-je Modul `tests/test_einfuehrung_<modul>.py`; Befunde nennen Ablauf, Schritt und Ziel; der Test prüft auch, dass
+je Modul `tests/test_einfuehrung_<modul>.py`, für die Materialablage `tests/test_mat_oberflaeche_uebung_browser.py` und `…_uebung_katalog_browser.py`; Befunde nennen Ablauf, Schritt und Ziel; der Test prüft auch, dass
 „Schritt n von m“ von Schritt zu Schritt steigt und ein genannter Anlegen-Knopf so heißt, wie er dasteht), stimmt meist ein Selektor in
 `uebung/<modul>.js` nicht mehr, oder die Seite stellt eine neue Anfrage, die die Antworttabelle noch nicht kennt
 („Unbeantwortete Anfragen“). Neue programmatische Seitenwechsel im Modul gehen über `S.ziel(…)`. Bekommt eine Seite einen
@@ -1934,7 +1937,13 @@ python tests/test_mat_rueckruf.py       # Rückrufe: Rechte und Eingaben (nur di
                                         # keine echten Mails; Texte der Oberfläche: test_mat_antrag_browser
 python tests/test_mat_oberflaeche.py    # Oberfläche vom Server: Seitengerüst mit „Mehr“, Modulnavigation und Suchzeile je Ansicht und
                                         # Konto, ein Platzhalter, Seitentitel, Brotkrumen der Prüfseite, Produktfoto in der Liste,
-                                        # Ordnerleiste und „Wird geladen …“ schon im HTML
+                                        # Ordnerleiste und „Wird geladen …“ schon im HTML; Übung der Materialablage: Angebot
+                                        # je Rolle, Übungsseiten nur als Hülle, Übungsdatei (Node), Katalogauswahl, Bildausnahme
+python tests/test_mat_oberflaeche_uebung_browser.py  # Übung der Materialablage im Browser: Willkommen und Angebot (1280/360),
+                                        # Seiten ohne Übungszweig (Toast), alle vier Teile bis „Geschafft“ (360), Systemnummer –
+                                        # Datenbank unverändert
+python tests/test_mat_oberflaeche_uebung_katalog_browser.py  # dasselbe mit Platzhalter-Katalog: alle Teile bei 1280/360, Grundteil
+                                        # 844 quer, Produktbilder laden (nur sie), Lebensdauer gegen lebensdauer.rechnen
 python tests/test_mat_oberflaeche_browser.py  # Oberfläche im Browser (Chromium Maus und Touch): lange Nummern, Brotkrumen und
                                         # Treffflächen, Suchzeile und Schublade, Reiter, Ultrawide, Ordnerleiste, Bestandsbaum,
                                         # Übersicht, Artikelseite, Prüfung, Produktfoto, Katalog, Dialoge, Toast, Fehlerkasten, Zeilenbreite;
@@ -2142,12 +2151,11 @@ python tests/test_mat_pflege.py         # Pflege auf dev: material dev-zurueckse
                                         # Schnittstelle je Rolle, alte Wege wie unbekannte); Reste im Code: test_regeln_quelltext
 python tests/test_einfuehrung.py         # Einführung je Modul: Übungssperre (jede /api/-Regel × Methode), Merker, Angebot je Rolle,
                                         # Übungsseiten ohne echte Daten, Seiten ohne Übungszweig (jede Seitenregel), engere CSP, Abmelden,
-                                        # Profil „Einführungen“, Übungsdateien gegen TEILE (statisch)
-python tests/test_einfuehrung_browser.py # Einführung im Browser (Chromium, sonst „übersprungen“): Angebot, „Nicht jetzt“, Profil, Gerüst-
-                                        # Übung je Modul bis „Geschafft“, Esc, Blase im Dialog, kein /api/ und /media/ im Übungsmodus,
-                                        # Übungsablage, Seiten ohne Übungszweig (Toast), ohne Referer (CSP), Abmelden aus der Übung
-python tests/test_einfuehrung_material.py # Übungen der Materialablage: S.ziel in den Modulskripten, Platzhalter, alle vier Teile bei
-                                          # 1280 (Maus) und 360 (Touch) bis „Geschafft“, Datenbank unverändert
+                                        # Profil „Einführungen“, Übungsdateien gegen TEILE (statisch); Materialablage: test_mat_oberflaeche
+python tests/test_einfuehrung_browser.py # Einführung im Browser (Chromium, sonst „übersprungen“): Gerüst-Übung von Strömipedia,
+                                        # Ankerplätzen und Riegenkarten bis „Geschafft“, Esc, Blase im Dialog, kein /api/ und /media/ im
+                                        # Übungsmodus, Übungsablage, ohne Referer (CSP), Abmelden aus der Übung, Strg-Klick;
+                                        # Materialablage (Willkommen, Angebot, Durchläufe): test_mat_oberflaeche_uebung_browser
 python tests/test_einfuehrung_wiki.py   # Übungen der Strömipedia: drei Teile bei 1280/360, Router mit Kennung, Export als Hinweis (Menü
                                         # frei), echte Seite nicht in der Übung, wiki_*-Tabellen unverändert
 python tests/test_einfuehrung_karte.py  # Übungen der Ankerplätze: beide Teile bei 1280/360, echtes Album nicht in der Übung, Datenbank
@@ -2266,7 +2274,7 @@ tests/
   test_plan_p5b_riegen.py  Riegenkarten/Ankerplätze: Profilbild 44 px am Finger, Stempel, Druck-h2, Text 200 %, Ergebnisknöpfe, Leistenansage
   test_plan_p5c_navi.py  „☰“ nur an Schubladen, „Inhalt“, Schreiber und Globus ohne Emoji, Ankerplätze-Leiste am Telefon, Kategoriefarben, Fuß (F10, F11, F42, F43, B11)
   test_plan_p5c_riegen.py  Riegenkarten: Rot nur im laufenden Lehrgang, Wischzeile, Tablet quer/hochkant, ✓/✗ statt Emoji, Linkstil, Initialen, Köpfe
-  test_plan_p5d_seiten.py  Materialablage: Klartext und feste Plätze (Platzhalter, F16, F21, F32–F38, F40, F46, F53–F56; F58 in test_einfuehrung_browser)
+  test_plan_p5d_seiten.py  Materialablage: Klartext und feste Plätze (Platzhalter, F16, F21, F32–F38, F40, F46, F53–F56; F58 in test_mat_oberflaeche_uebung_browser)
   test_plan_p5d_wiki.py  Leuchtkasten-Zoom, Artikelkopf mit Wörtern, Symbol, Umschalter, zweites Gerät, Lesemodus, Übersicht, Startseite (F17–F20, F39, F48–F52, F59)
   test_plan_p5d_navi.py  Ankerplätze-Filter und Zahlen, Leitstelle (Rückfrage, Rückgängig, Tastatur, Testmail), Toast unten, „/“, Riegenkarten-Begriffe und Plakette (F7, F15, F26, F27, F44, F47, F57, F60, F61)
   test_plan_p5d_formulare.py  Beispielbestand: Petzl-Prüfpunkte als Frage ohne Anrede, Struktur gleich, Herstellerwortlaut im Feld „wortlaut“
@@ -2332,9 +2340,12 @@ tests/
                    (Empfänger, Hintergrund, „still“), Zustand je Artikel nach Sperre, Prüfung, Antrag und Entwurf, Beenden,
                    Löschen, Lebenslauf; im Browser test_mat_antrag_browser.py (Abschnitt 9), Sperrdialog
                    test_mat_pruefung_browser.py (Katalogaustausch: test_mat_katalogimport.py)
-  test_mat_oberflaeche.py, test_mat_oberflaeche_browser.py
+  test_mat_oberflaeche.py, test_mat_oberflaeche_browser.py, test_mat_oberflaeche_uebung_browser.py,
+  test_mat_oberflaeche_uebung_katalog_browser.py
                    Materialablage, Oberfläche über die Funktionen hinweg: Seitengerüst, Modulnavigation und Suchzeile je
-                   Ansicht, Seitentitel (Server); im Browser lange Nummern, Brotkrumen und Treffflächen, Suchzeile und
+                   Ansicht, Seitentitel, Übung der Materialablage (Angebot, Übungsseiten, Übungsdatei, Katalogauswahl)
+                   (Server); im Browser die Übung (Willkommen, Angebot, Seiten ohne Übungszweig, Durchläufe ohne und mit
+                   Katalog, Systemnummer, Lebensdauer) und lange Nummern, Brotkrumen und Treffflächen, Suchzeile und
                    Schublade am Telefon, Reiter, Ultrawide, Ordnerleiste, Bestandsbaum, Übersicht, Artikelseite,
                    Prüfung (Abschlussleiste, Radiogruppen), Produktfoto, Katalog, Dialoge, Toast, Fehlerkasten,
                    Zeilenbreite, Übersicht als Kacheln oder Liste, Sortieren und Filter, „Mehr“ und Suche je Rolle,

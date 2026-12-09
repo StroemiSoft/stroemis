@@ -102,8 +102,8 @@ def vorbereiten(s, pfad, warten_auf="#mat-artikel-titel"):
     s.oeffnen(pfad, warten=0.3)
     assert s.warte(f"!!document.querySelector({json.dumps(warten_auf)})"), f"{pfad} lädt nicht"
     # Offene Hinweise beiseite – sie liegen sonst über Zeilen. Das Übungsangebot schweigt (Seite mit angebot=False).
-    s.js("document.querySelectorAll('dialog[open]').forEach((d) => d.close())")
-    s.b.warten(0.15)
+    # Statt einer festen Pause: bis der Schritt zurück im Verlauf gelaufen ist (Seite.dialoge_zu).
+    s.dialoge_zu()
 
 
 # --- Aufbau ---------------------------------------------------------------------------------------------------------------
@@ -555,10 +555,9 @@ def tippe(s, sel):
 
 def alle_zu(s):
     """Offene Dialoge schließen und warten, bis der Schritt zurück im Verlauf (Eintrag des Overlays) gelaufen ist – sonst
-    kann ein gleich danach geöffneter Dialog in diesen Schritt geraten (unter Last einmal rot, 09.12.2026)."""
-    s.js("document.querySelectorAll('dialog[open]').forEach((x) => x.close())")
-    assert da(s, "!document.querySelector('dialog[open]') && !(history.state && history.state.stroemisOverlay)", 5), \
-        s.js("JSON.stringify(history.state)")
+    kann ein gleich danach geöffneter Dialog in diesen Schritt geraten (unter Last einmal rot, 09.12.2026). Seit Teil B
+    des Umbaus „oberflaeche“ eine Hilfe des Treibers (einfuehrung_browser.Seite.dialoge_zu)."""
+    assert s.dialoge_zu(), s.js("JSON.stringify(history.state)")
 
 
 def tag(n):
@@ -1016,7 +1015,7 @@ def freigaben_leitstelle(u, d, s):
         assert da(s, f"document.activeElement && document.activeElement.matches({json.dumps(sel)})", 5), \
             s.js("document.activeElement.outerHTML.slice(0, 120)")
         assert wert(s, sel) == "1" and not anfragen(u, "PUT", f"/api/admin/users/{wid}", vorher)
-        assert da(s, "!(history.state && history.state.stroemisOverlay)", 5), s.js("JSON.stringify(history.state)")
+        assert s.verlauf_ruhig(), s.js("JSON.stringify(history.state)")
         assert u.sql("SELECT recht_material FROM users WHERE id = ?", (wid,))[0]["recht_material"] == 1
 
         # Dialog „Bearbeiten“: Material „kein Zugriff“ und Deaktivieren fragen ebenso; nach dem Abbrechen steht der Fokus

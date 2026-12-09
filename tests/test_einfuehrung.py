@@ -9,10 +9,12 @@ python tests/test_einfuehrung.py  oder  pytest tests/test_einfuehrung.py
      default-src 'none', worker-src, no-store, Weiterleitungen mit Kennung, Rückstrich im Referer (Endprüfung).
   2. Merker: 401, 404, 403, 400, CSRF, „erledigt“ bleibt, gleichzeitige Aufrufe, Konto löschen räumt ihn weg, tief
      geschachtelter Wert → 200.
-  3. Angebot je Rolle (Materialablage, Strömipedia, Ankerplätze, Riegenkarten), „Nicht jetzt“, neue Rolle, „unterbrochen“;
-     kein Angebot auf Startseite, Profil, Leitstelle, Druck-, Fehler- und Lesemodusseiten.
-  4. Übungsseiten ohne echte Daten (kein Banner, kein „Zuletzt besucht“, kein Willkommen, keine Weiterleitung der Suche,
-     Hülle eines fremden Lehrgangs), Stufe und data-darf des Teils; ein Teil, der nicht gilt, wird übergangen.
+  3. Angebot je Rolle (Strömipedia, Ankerplätze, Riegenkarten); kein Angebot auf Startseite, Profil, Leitstelle, Druck-,
+     Fehler- und Lesemodusseiten.
+  4. Übungsseiten ohne echte Daten (Hülle eines fremden Lehrgangs, Kataloge nur im Teil „Redakteur“), Stufe des Teils; ein
+     Teil, der nicht gilt, wird übergangen.
+  Den Teil der Materialablage zu 3. und 4. (Teile je Rolle, „Nicht jetzt“, neue Rolle, „unterbrochen“; Hülle ohne Banner,
+  „Zuletzt besucht“, Willkommen und Suche, data-darf) prüft seit Dezember 2026 tests/test_mat_oberflaeche.py.
   5. Profil „Einführungen“ je Rolle mit Ständen und Adressen; ohne Modul kein Abschnitt.
   6. Statisch: einfuehrung.js ohne fremde Adressen, CSS nur mit Tokens und Touch-Regeln, Knopftexte ohne „…“, jede
      Übungsdatei registriert die Teile und Abläufe aus app/einfuehrung.py.
@@ -31,8 +33,8 @@ import threading
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_material import H, neues_konto  # noqa: E402
-from mat_welt import mangel_melden as melden, post_mangel, psa_aufbau as aufbau  # noqa: E402
-from mat_welt import sql, zeilen  # noqa: E402
+from mat_welt import mangel_melden as melden, post_mangel, psa_welt as aufbau  # noqa: E402
+from mat_welt import material_anleitung, sql, zeilen  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SATZ = "In der Übung gesperrt – es wird nichts gespeichert."
@@ -390,20 +392,8 @@ def test_angebot_je_rolle():
         t = aufbau(tmp)
         k = konten(t.app)
         lehrgang(t.adm, "Platzhalter-Lehrgang", [(k["riegen_leitung"][1], True), (k["riegen_mitglied"][1], False)])
-        pruefer = t.k["pruefer"]
-        # Materialablage: Mitglied ohne Freigabe, Prüfer, Materialwart, Material-Verwaltung.
-        assert teile_im_angebot(t.mitglied, "/materialablage")[0] == ["grund"]
-        assert teile_im_angebot(pruefer, "/materialablage")[0] == ["grund", "pruefer"]
-        assert teile_im_angebot(t.w, "/materialablage")[0] == ["grund", "materialwart"]
-        an, e = teile_im_angebot(t.k["katalog"], "/materialablage/katalog")
-        assert an == ["grund", "materialwart", "verwaltung"], an
-        assert e["modul"] == "material" and e["name"] == "Materialablage" and e["uebung"] is None
-        assert e["zu"] == "zur Materialablage" and e["bleibt"] == "Dein echter Bestand bleibt unverändert."
-        assert e["angebot"][0] == {"teil": "grund", "titel": "Grundteil", "minuten": 5, "zustand": "offen", "ablauf": 0,
-                                   "ablaeufe": 3, "ablauf_titel": "Zurechtfinden", "am": "",
-                                   "adresse": "/materialablage?uebung=grund"}
-        # Jede Seite des Moduls, auch die Artikelseite nach einem QR-Scan.
-        assert teile_im_angebot(t.w, f"/materialablage/artikel/{t.art[0]}")[0] == ["grund", "materialwart"]
+        # Die Teile der Materialablage je Rolle, „Nicht jetzt“, neue Rolle und „unterbrochen“ prüft seit Dezember 2026
+        # test_mat_oberflaeche.py::test_uebung_angebot_je_rolle (Umbau der Materialtests, Teil B).
         # Strömipedia, Ankerplätze, Riegenkarten.
         assert teile_im_angebot(k["wiki_mitglied"][0], "/stroemipedia")[0] == ["grund"]
         assert teile_im_angebot(k["wiki_redakteur"][0], "/stroemipedia/irgendwas")[0] == ["grund", "redakteur"]
@@ -415,40 +405,15 @@ def test_angebot_je_rolle():
         assert teile_im_angebot(k["riegen_redakteur"][0], "/riegenkarten/kataloge")[0] == ["grund", "leitung", "redakteur"]
         # Kein Angebot: Startseite, Profil, Leitstelle, Druck, Fehlerseiten, Lesemodus, Seite in der Übung.
         lid = lehrgang(t.adm, "Platzhalter-Druck", [(k["riegen_leitung"][1], True)])
+        # (Die Seiten der Materialablage: test_mat_oberflaeche.py::test_uebung_angebot_je_rolle.)
         for c, pfad in ((t.mitglied, "/"), (t.mitglied, "/profil"), (k["leitstelle"][0], "/leitstelle"),
                         (k["riegen_leitung"][0], f"/riegenkarten/{lid}/druck"),
-                        (t.mitglied, "/materialablage/artikel/987654"), (t.mitglied, "/materialablage/ordner/987654"),
                         (k["riegen_mitglied"][0], "/riegenkarten/987654"), (t.mitglied, "/gibt-es-nicht"),
-                        (k["lesemodus"][0], "/stroemipedia"), (t.person, "/materialablage"),
-                        (t.mitglied, "/materialablage?uebung=grund")):
+                        (k["lesemodus"][0], "/stroemipedia")):
             e, r, html = einf(c, pfad)
             assert e is None or e["angebot"] == [], (pfad, e)
             if e is None:
                 assert "js/einfuehrung.js" in html or r.status_code in (302,), pfad
-        # „Nicht jetzt“: alle angebotenen Teile abgelehnt – danach kein Angebot.
-        for teil in ("grund", "pruefer"):
-            assert put(pruefer, "material", teil, zustand="abgelehnt").status_code == 200
-        assert teile_im_angebot(pruefer, "/materialablage")[0] == []
-        # Neue Rolle: nur ihr Teil.
-        sql(t.app, "INSERT INTO mat_folder_grant (folder_id, user_id, permission, valid_until, granted_by, created_at) "
-                   "VALUES (?, ?, 'verwalten', NULL, 1, '2026-11-03T00:00:00+00:00')", (t.lager, t.k["pruefer_id"]))
-        an, e = teile_im_angebot(pruefer, "/materialablage")
-        assert an == ["materialwart"], an
-        # Unterbrochen: Angebot zum Fortsetzen mit dem Stand; ein späterer Ablauf führt mit ablauf=n hin.
-        assert put(t.mitglied, "material", "grund", zustand="unterbrochen", ablauf=0).status_code == 200
-        an, e = teile_im_angebot(t.mitglied, "/materialablage/bestand")
-        assert an == ["grund"] and e["angebot"][0]["zustand"] == "unterbrochen"
-        from app import einfuehrung
-        alt = einfuehrung.TEILE["material"]
-        einfuehrung.TEILE["material"] = (dict(alt[0], ablaeufe=("Zurechtfinden", "Artikel finden", "Mangel melden")),) + alt[1:]
-        try:
-            assert put(t.mitglied, "material", "grund", zustand="unterbrochen", ablauf=2).status_code == 200
-            an, e = teile_im_angebot(t.mitglied, "/materialablage")
-            g = e["angebot"][0]
-            assert (g["ablauf"], g["ablaeufe"], g["ablauf_titel"]) == (2, 3, "Mangel melden"), g
-            assert g["adresse"] == "/materialablage?uebung=grund&ablauf=2", g
-        finally:
-            einfuehrung.TEILE["material"] = alt
         # Lehrgang: Leitung nur mit ist_leitung (ein Ausbilder ohne Leitung hat den Teil nicht).
         assert put(k["riegen_mitglied"][0], "pruefungen", "leitung", zustand="abgelehnt").status_code == 403
     print("Angebot je Rolle bestanden.")
@@ -460,43 +425,11 @@ def test_uebungsseiten():
     with tempfile.TemporaryDirectory() as tmp:
         t = aufbau(tmp)
         k = konten(t.app)
-        iid = t.art[0]
-        with post_mangel():
-            assert melden(t.w, iid).status_code == 201                    # gesperrt: Banner schon im HTML
-        echt = t.w.get(f"/materialablage/artikel/{iid}").get_data(as_text=True)
-        assert 'class="mat-banner' in echt
-        ziele = f"start:ziele:{t.k['wart_id']}"
-        sql(t.app, "DELETE FROM mat_meta WHERE schluessel = ?", (ziele,))
-        e, r, html = einf(t.w, f"/materialablage/artikel/{iid}?uebung=grund")
-        assert r.status_code == 200 and e["uebung"] == "grund" and e["angebot"] == []
-        assert 'class="mat-banner' not in html and "Platzhalter: Mangel" not in html
-        assert not zeilen(t.app, "SELECT 1 FROM mat_meta WHERE schluessel = ?", (ziele,)), "kein „Zuletzt besucht“"
-        assert "<title>Übung · Artikel – Materialablage – strömis.de</title>" in html
-        assert "js/einfuehrung.js" in html and "js/uebung/material.js" in html
-        assert html.index("js/common.js") < html.index("js/einfuehrung.js") < html.index("js/uebung/material.js") \
-            < html.index("material/material.js")
-        darf = json.loads(re.search(r'data-darf="([^"]*)"', html).group(1).replace("&#34;", '"'))
-        assert darf == dict(einfuehrung_darf("grund"), uid=t.k["wart_id"]), darf
-        # Ein fremder Artikel gibt es in der Übung nicht als Fehlerseite – nur die Hülle mit der Kennung der Adresse.
-        e, r, html = einf(t.mitglied, "/materialablage/artikel/900000011?uebung=grund")
-        assert r.status_code == 200 and '"id": 900000011' in re.search(r'data-daten="([^"]*)"', html).group(1).replace("&#34;", '"')
-        # Willkommen: in der Übung weder gezeigt noch gemerkt.
-        r = t.adm.post("/api/wiki/pages", json={"title": "Materialablage", "content": "Platzhalter"})
-        assert r.status_code == 201, r.get_json()
-        assert t.adm.put(f"/api/wiki/pages/{r.json['page']['id']}/share", json={"is_public": True}).status_code == 200
-        e, r, html = einf(t.mitglied, "/materialablage?uebung=grund")
-        assert 'id="mat-willkommen"' not in html and e["anleitung"]
-        assert not zeilen(t.app, "SELECT 1 FROM mat_meta WHERE schluessel = ?", (f"willkommen:{t.mitglied_id}",))
-        assert 'id="mat-willkommen"' in t.mitglied.get("/materialablage").get_data(as_text=True)
-        # Suche: in der Übung ohne Datenbanksuche und ohne Weiterleitung.
-        assert t.w.get("/materialablage/suche?q=PSA-2").status_code == 302
-        r = t.w.get("/materialablage/suche?q=PSA-2&uebung=grund")
-        assert r.status_code == 200 and 'data-ansicht="suche"' in r.get_data(as_text=True)
-        # Artikel anlegen: auch ohne Verwalterrecht die Hülle (Teil „Materialwart“ gilt aber nur für Materialwarte).
-        assert t.mitglied.get("/materialablage/artikel/neu").status_code == 403
-        assert t.mitglied.get("/materialablage/artikel/neu?uebung=grund").status_code == 200
-        r = t.w.get("/materialablage/artikel/neu?ordner=900000002&uebung=materialwart")
-        assert r.status_code == 200 and "&#34;ordner&#34;: 900000002" in r.get_data(as_text=True)
+        # Die Seiten der Materialablage in der Übung (Hülle ohne Banner, „Zuletzt besucht“, Willkommen und Suche; data-darf
+        # und Stufe der Teile) prüft seit Dezember 2026 test_mat_oberflaeche.py::test_uebungsseiten.
+        # Eine freigegebene Seite „Materialablage“ in der Strömipedia wie bis dahin: Die Seiten unten rechnen damit Seitenbaum,
+        # Lesemodus und Abschnittszusätze gleichnamiger Seiten mit Inhalt (Abdeckung von api_wiki).
+        material_anleitung(t.adm)
         # Fremder Lehrgang: in der Übung die Hülle ohne Titel, sonst 404.
         lid = lehrgang(t.adm, "Geheimer Platzhalter-Lehrgang")
         c = k["riegen_mitglied"][0]
@@ -515,33 +448,19 @@ def test_uebungsseiten():
         assert rechte_im_html(html)["wiki"] == 2 and 'id="btn-new-page"' in html and 'id="btn-papierkorb"' in html
         e, r, html = einf(k["karte_redakteur"][0], "/ankerplaetze?uebung=redakteur")
         assert rechte_im_html(html)["karte"] == 2 and 'id="btn-new-album"' in html
-        e, r, html = einf(t.k["katalog"], "/materialablage?uebung=verwaltung")
-        darf = json.loads(re.search(r'data-darf="([^"]*)"', html).group(1).replace("&#34;", '"'))
-        assert darf["katalog"] and darf["alles"] and rechte_im_html(html)["material"] == 3
         # Nachtrag: Ein Teil, der nicht gilt, wird übergangen – normale Seite, keine erhöhten Rechte.
         for c, pfad, modul in ((k["wiki_mitglied"][0], "/stroemipedia?uebung=verwaltung", "wiki"),
                                (k["wiki_mitglied"][0], "/stroemipedia?uebung=redakteur", "wiki"),
                                (k["karte_mitglied"][0], "/ankerplaetze?uebung=redakteur", "karte"),
-                               (k["riegen_mitglied"][0], "/riegenkarten?uebung=leitung", "pruefungen"),
-                               (t.mitglied, "/materialablage?uebung=verwaltung", "material"),
-                               (t.mitglied, "/materialablage?uebung=pruefer", "material"),
-                               (t.mitglied, "/materialablage?uebung=gibtsnicht", "material")):
+                               (k["riegen_mitglied"][0], "/riegenkarten?uebung=leitung", "pruefungen")):
             e, r, html = einf(c, pfad)
             assert r.status_code == 200 and e["uebung"] is None and "js/uebung/" not in html, pfad
             assert "<title>Übung" not in html and rechte_im_html(html)[modul] == 1, pfad
             assert 'id="btn-new-page"' not in html and 'id="btn-new-album"' not in html
-            if modul == "material":
-                darf = json.loads(re.search(r'data-darf="([^"]*)"', html).group(1).replace("&#34;", '"'))
-                assert not darf["katalog"] and not darf["verwalten"] and not darf["pruefen"], darf
         # Im Lesemodus der Strömipedia gibt es keine Übung.
         e, r, html = einf(k["lesemodus"][0], "/stroemipedia?uebung=grund")
         assert e is None and "js/uebung/" not in html
     print("Übungsseiten bestanden.")
-
-
-def einfuehrung_darf(teil):
-    from app import einfuehrung
-    return einfuehrung.DARF_MATERIAL[teil]
 
 
 # --- 5. Profil -----------------------------------------------------------------------------------------------------------
@@ -719,8 +638,10 @@ def test_statisch():
     # Übungen je Modul und robuste Führung (04.11.2026): kein „folgt“ mehr, die Durchlauftests in der Testliste.
     changelog = lies("CHANGELOG-Material.md")
     assert "**Übungen je Modul**: folgt" not in changelog and "**Führung robust gemacht" in changelog
-    for t in ("material", "wiki", "karte", "riegen"):
+    for t in ("wiki", "karte", "riegen"):
         assert f"python tests/test_einfuehrung_{t}.py" in readme, t
+    # Die Übung der Materialablage prüft seit Dezember 2026 test_mat_oberflaeche_uebung_browser.py (Umbau, Teil B).
+    assert "python tests/test_mat_oberflaeche_uebung_browser.py" in readme
     print("Statisch bestanden.")
 
 

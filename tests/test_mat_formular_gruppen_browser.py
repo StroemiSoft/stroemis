@@ -53,8 +53,7 @@ def test_uebung_mit_untergruppen():
     if uebersprungen():
         print("übersprungen – kein Chromium")
         return
-    from test_einfuehrung_katalog import katalog_platzhalter
-    from test_einfuehrung_material import durchlauf
+    from mat_welt import katalog_platzhalter, uebung_durchlauf as durchlauf
     with Umgebung() as u:
         kat = katalog_platzhalter(u.app)
         with u.app.test_request_context():
