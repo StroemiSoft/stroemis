@@ -1537,7 +1537,7 @@ importieren“). Dazu wie bisher „Kategorien neu 1“, „Kategorie „… / T
 „Produkt „…“: geändert (Kategorie)“ – dann nicht „Übernehmen“. Ein **Katalog-Export von vor dem Umbenennen**
 (mit Kennung, etwa dev → Produktion) findet die Kategorie dagegen über ihre Kennung und benennt sie zurück in
 „Textilmaterial“ (Probelauf: „Kategorien geändert 1“, „geändert (Name)“) – Produkte und Zuweisungen bleiben, nur der
-Name ist wieder der alte. Geprüft in `tests/test_material_katalog.py::test_kategorie_umbenennen`.
+Name ist wieder der alte. Geprüft in `tests/test_mat_katalogimport.py::test_kategorie_umbenennen`.
 
 ## Als App installieren (PWA)
 
@@ -1920,12 +1920,10 @@ python tests/test_geraetetest_quer.py  # Gerätetest 01.11.2026, Teil X: :hover 
                                         # Listen ab 760 px Inhalt als Tabelle, Abschlussleiste ohne Überbreite, Matrix quer (statisch)
 python tests/test_material_geraetetest4.py  # Gerätetest 01.11.2026, Teil 4: Suche und QR im Prüfdurchgang, eine Zählweise, eingeklappte
                                         # Abschlussleiste, Sprung zum fehlenden Schritt, Filter mit aria-pressed, Bestandsbaum am Telefon, ein Platzhalter
-python tests/test_material.py           # Materialablage (Migration, Katalogimport, Review-Befunde, Sperre und Aussonderung,
-                                        # Aussonderungsprotokoll; der Katalog: test_mat_katalog) – braucht WeasyPrint samt Pango
+python tests/test_material.py           # Materialablage (Migration, Review-Befunde, Sperre und Aussonderung, Aussonderungsprotokoll;
+                                        # der Katalog: test_mat_katalog, der Katalogimport: test_mat_katalogimport) – braucht WeasyPrint samt Pango
 python tests/test_material_ueberblick.py  # Lieferung 4: Zählung je Ordner, Führungskraft nur lesend (alle Routen)
 python tests/test_material_export.py     # Lieferung 4: CSV je Ordner, Protokoll-ZIP, Lebenslauf frisch je Abruf, Rechte
-python tests/test_material_katalog.py    # Lieferung 4: Katalog-Export und -Import (Rundlauf, ohne DEMO, ZIP-Sicherheit)
-python tests/test_material_import_kategoriewechsel.py  # Katalogimport: Warnung und Zusammenfassung, wenn Produkte die Kategorie wechseln oder eine Kategorie verschoben wird (Probelauf, echter Lauf, Gruppen, Kommandozeile)
 python tests/test_material_rueckruf.py   # Lieferung 4: Rückrufe (Rechte, betroffene Artikel, Mail, Sperre, Lebenslauf)
 python tests/test_material_l5.py         # Lieferung 5: Oberfläche (Gerüst, CSS, Ordnerfoto, Suchfeld; Prüfung: test_mat_pruefung);
                                         # Phase 2: Oberfläche nach Rechten je Ordner (statisch)
@@ -1952,6 +1950,11 @@ python tests/test_mat_katalog.py        # Katalog (ohne Import): Kategorien und 
                                         # Bestandteil-Liste, Artikellänge an der Kategorie, Produkt am Artikel ändern, Prüfformulare im
                                         # Katalogaustausch (Format 3, alte Formate, Sicherheit), Rückbau der Set-Funktion; im Browser:
                                         # test_mat_bestand_browser (Abschnitt 6)
+python tests/test_mat_katalogimport.py  # Katalogimport (Teil B des Katalogs): Export als ZIP und Import (Rundlauf, ohne DEMO, Kennungen,
+                                        # Nebenwirkungen, Format 1 und JSON, Kommandozeile, Rechte), Befunde der Durchsicht, ZIP-Sicherheit,
+                                        # Kategorie umbenennen, Warnungen bei Kategoriewechsel und verschobenen Kategorien, Import im
+                                        # Hintergrund (Auftrag, Übernehmen, SIGKILL, Aufräumen, Plattenplatz), Petzl-Skript (dev → Export →
+                                        # Import); im Browser: test_mat_bestand_browser (Abschnitt 7)
 python tests/test_mat_bestand.py         # Bestand: Ordner, Artikel, Datumsangaben, Stammdaten fest nach der ersten Prüfung (Dienst 409,
                                         # Trigger, Migration 14), Systemnummer, Länge, Teilnummern, Ordnerseite mit dem ganzen Zweig;
                                         # Nummern- und Produktsuche, Suche außerhalb des eigenen Bereichs (Steckbrief, QR, Protokoll,
@@ -1962,7 +1965,8 @@ python tests/test_mat_bestand_browser.py # Bestand im Browser: Ordnerseite mit G
                                         # (Rollen, Gültigkeit, „Einzeln“, „Rechte ändern“, befristeter Verwalter, Ordnerbild, 44 px am Finger)
                                         # und Nutzerverwaltung (Material, einziger Materialwart, Häkchen „Prüfer“, Verlauf, Vorgabe) – 1280×900;
                                         # Katalog (Name und Bemerkung, Produktdialog, „Bestandteile bearbeiten“ mit Pfeilen, Nummern der
-                                        # Bestandteile, Produktwechsel) – 1280×900
+                                        # Bestandteile, Produktwechsel) und Katalogimport (fragen, hochladen mit Fortschritt, „Datei wird
+                                        # abgelegt …“, Fokus, „Übernehmen“, „Bericht ansehen“) – 1280×900
 python tests/test_mat_freigaben.py      # Freigaben und Rechte: Modulstufe und Rollen (Migration 9 → 10, ohne Stufe wirkt nichts – alle Routen),
                                         # Freigaben erteilen, ändern, entziehen, verlängern, Übernahme-Schutz, Rechte je Person in einer
                                         # Transaktion, Rollen gegen die Schnittstelle (Node), Personensuche, Nutzerverwaltung, Verlauf des Kontos
@@ -2000,7 +2004,7 @@ python tests/test_material_systemnummer.py  # Seriennummern ab 3 Zeichen im Best
                                          # Antrag: test_mat_antrag; direkt: test_mat_bestand)
 python tests/test_material_ohne_kritisch.py  # „kritisch“ entfernt (03.11.2026; Formular-Editor: test_mat_formular), „einsatzbereit“ trotz alter
                                              # Markierung, Protokoll/Lebenslauf/Jahresbericht/CSV ohne, gespeichertes Protokoll unverändert,
-                                             # Katalogimport mit (übergangen, keine neue Version) und Export ohne, Oberfläche statisch
+                                             # Oberfläche statisch (Katalogimport mit und Export ohne: test_mat_katalogimport)
 python tests/test_material_uebersicht_aus.py  # Gliederung aus „Fälligkeiten je Ordner“ ausblenden (Schema 40): Migration frisch und
                                              # 39 → 40 mit Altbestand, Schalter nur oben, Rechte, Journal, Übersicht ohne Zweig,
                                              # „ordner_ausgeblendet“ (auch als Pfad-Knoten), übrige Zahlen gleich, Verschieben setzt zurück,
@@ -2081,8 +2085,6 @@ python tests/test_plan_p5d_navi.py          # Plan Phase 5d, navi: Ankerplätze 
                                              # „eingefroren“, „Löschen“ im Leuchtkasten; Anmeldeseite nennt alle Module
 python tests/test_plan_p5d_formulare.py     # Plan Phase 5d, Formulare: Petzl-Prüfpunkte des Beispielbestands neutral ohne Anrede
                                              # (F28), Soll/kritisch/Fundstellen unverändert
-python tests/test_plan_p5d_petzl_skript.py  # Plan Phase 5d, Nachtrag: dev-Skript petzl_punkte_neutral – Sperre, Probelauf, --ja
-                                             # (neue aktive Version, nur Texte neu, ABSORBICA nach Gruppe), zweiter Lauf, Export → Import
 python tests/test_audit0712_rest.py         # Audit 07.12.2026, alle Module: Reiter der Leitstelle (aria-selected, Tastatur), Bildmaße und
                                              # schmalere Artikelbilder (srcset, ?b=), gzip und CSS ohne Kommentare aus /static,
                                              # Diashow der Anmeldeseite endet (A1, A3, A18, A19, A21)
@@ -2264,7 +2266,6 @@ tests/
   test_plan_p5d_wiki.py  Leuchtkasten-Zoom, Artikelkopf mit Wörtern, Symbol, Umschalter, zweites Gerät, Lesemodus, Übersicht, Startseite (F17–F20, F39, F48–F52, F59)
   test_plan_p5d_navi.py  Ankerplätze-Filter und Zahlen, Leitstelle (Rückfrage, Rückgängig, Tastatur, Testmail), Toast unten, „/“, Riegenkarten-Begriffe und Plakette (F7, F15, F26, F27, F44, F47, F57, F60, F61)
   test_plan_p5d_formulare.py  Beispielbestand: Petzl-Prüfpunkte als Frage ohne Anrede, Struktur gleich, Herstellerwortlaut im Feld „wortlaut“
-  test_plan_p5d_petzl_skript.py  dev-Skript Petzl-Prüfpunkte neutral: Sperre, Probelauf, neue aktive Version mit neuen Texten, zweiter Lauf, Export/Import
   test_audit0712_rest.py  Leitstelle-Reiter, width/height an Bildern, schmalere Fassungen der Artikelbilder, /static gepackt und CSS ohne Kommentare (CSSOM gleich), Diashow der Anmeldeseite (A1, A3, A18, A19, A21)
   test_audit0712_material.py  Lange Seriennummern brechen um (Ordner, Artikel, Meine PSA, „Artikel aufnehmen“), Brotkrumen mit der Maus 24 px (A15, A4)
   test_audit0712_wiki.py  Inhaltsverzeichnis in jeder Breite, Randhinweis, lange Links, Links auf Flächen, Bildbeschreibung und Liste (A16, A12, A22, A9, A17)
@@ -2283,7 +2284,8 @@ tests/
   test_plan0812_p3.py  Maßnahmenplan 08.12.2026, Phase 3: Reihenfolge „Als Nächstes zu prüfen“, Lebensdauer „verbraucht“ mit Balken, Artikelkopf, Startseite „Zu erledigen“
   test_pruefungen.py  Prüfungsbereich: Rechte, Kataloge, Import, Kopieren, Pflichtkommentar, Nachprüfung, Medien, Mängel
   test_pruefungen_import.py  Excel-Erkennung mit synthetischen Dateien
-  test_material.py Materialablage: Migration, Rollen, Katalogimport, Sperre und Aussonderung (Katalog: test_mat_katalog.py)
+  test_material.py Materialablage: Migration, Rollen, Sperre und Aussonderung (Katalog: test_mat_katalog.py, Katalogimport:
+                   test_mat_katalogimport.py)
   test_mat_freigaben.py (Abläufe im Browser: test_mat_bestand_browser.py)
                    Materialablage, Freigaben: Modulstufe, Rollen, Freigaben je Ordner und je Person, Gültigkeit,
                    Personensuche, Nutzerverwaltung (einziger Materialwart, Verlauf des Kontos)
@@ -2308,9 +2310,9 @@ tests/
   test_mat_antrag.py, test_mat_antrag_browser.py
                    Materialablage, Änderungsanträge: Rechte und Zuständigkeit, Entscheiden, Felder, Mails, Trigger und
                    Migrationen; Dialoge, Liste und Blase im Browser
-  test_material_ueberblick.py, test_material_export.py, test_material_katalog.py, test_material_rueckruf.py
+  test_material_ueberblick.py, test_material_export.py, test_material_rueckruf.py
                    Materialablage, Lieferung 4: Übersicht und Rechte, Export (Inhalt des Lebenslaufs und QR-Ziel:
-                   test_mat_nachweis.py), Katalogaustausch, Rückrufe
+                   test_mat_nachweis.py), Rückrufe (Katalogaustausch: test_mat_katalogimport.py)
   test_material_l5.py
                    Materialablage, Lieferung 5: Feinschliff nach Pilot; dazu die
                    statische Prüfung der Oberfläche nach Rechten je Ordner (Phase 2)
@@ -2324,13 +2326,18 @@ tests/
                    Produkt am Artikel ändern (Rechte, Entwurf, DEMO-Grenze, Folgen, Journal), Prüfformulare im
                    Katalogaustausch, Rückbau der Set-Funktion (Migration, Trigger, Schnittstelle, Rechte); im Browser
                    test_mat_bestand_browser.py (Abschnitt 6), „kein Set-Rest im Code“: test_regeln_quelltext.py
+  test_mat_katalogimport.py
+                   Materialablage, Katalogimport: Export als ZIP und Import (Rundlauf, Kennungen, Nebenwirkungen,
+                   Format 1 und JSON, Kommandozeile, Rechte), Befunde der Durchsicht, ZIP-Sicherheit, Kategorie
+                   umbenennen, Warnungen bei Kategoriewechsel, Import im Hintergrund, Petzl-Skript (dev → Produktion);
+                   im Browser test_mat_bestand_browser.py (Abschnitt 7)
   test_material_setprotokolle.py
                    Materialablage, ASCII-Ersatzname der Downloads (die Set-Protokolle selbst: test_mat_nachweis.py und
                    test_mat_durchgang.py)
   test_material_nach_merge.py
                    Materialablage, Liste nach dem Merge: Rückruf nach Antrag wieder offen, Rückruf-Text nach dem Stand
-                   beim Versand, Oberfläche (statisch), Importherkunft (Lebenslauf-Kennung, HEAD, Bremse, Prüfseite und
-                   Schritt 32: test_mat_nachweis.py)
+                   beim Versand, Oberfläche (statisch) (Lebenslauf-Kennung, HEAD, Bremse, Prüfseite und Schritt 32:
+                   test_mat_nachweis.py; Importherkunft: test_mat_katalogimport.py)
   test_material_reste.py
                    Materialablage, Reste vor dem finalen Test: Brotkrumen am Telefon in einer Zeile, Ergebnisseite
                    („Weiterlesen“ und „Produktmeldungen“: test_mat_mangel_psa.py und test_mat_pruefung_browser.py)

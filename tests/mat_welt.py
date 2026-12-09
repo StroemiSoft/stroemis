@@ -1645,12 +1645,13 @@ def mailfehler_einfuegen(app, konto_ref, folder_id=None, art="mangel", rolle="ve
 
 # --- Katalog: Austausch, Bestandsliste, Produkt mit allen Feldern ---------------------------------------------------------
 # Kopien für tests/test_mat_katalog.py (Plan „Tests nach Funktion“, katalog Teil A); die Originale bleiben in ihren Dateien,
-# solange die dort noch gebraucht werden (test_material.import_abwarten, test_material_katalog.importieren/exportieren/
-# umschreiben/katalogjson, test_material_import.csv_bytes/probelauf/uebernehmen/nach_nr, test_material_export.csv_lesen).
+# solange die dort noch gebraucht werden (test_material_import.csv_bytes/probelauf/uebernehmen/nach_nr,
+# test_material_export.csv_lesen). Seit katalog Teil B (test_mat_katalogimport.py) sind test_material_katalog.py und
+# test_material_importauftrag.py fort; test_material.py reicht import_abwarten von hier weiter.
 
 def import_abwarten(c, r, sekunden=120):
     """Katalogimport im Hintergrund (seit 24.10.2026): r ist die Antwort auf POST …/katalog/import (202 mit dem
-    Auftrag). Wartet auf den Thread des Laufs und liefert den Auftrag samt Bericht. (Wie test_material.import_abwarten.)"""
+    Auftrag). Wartet auf den Thread des Laufs und liefert den Auftrag samt Bericht. (test_material.py reicht es weiter.)"""
     from app.material.services import importauftrag
     assert r.status_code == 202, (r.status_code, r.get_json())
     kennung = r.json["auftrag"]["id"]
@@ -1662,15 +1663,67 @@ def import_abwarten(c, r, sekunden=120):
 
 
 def katalog_import(c, inhalt, trocken, name="katalog.zip"):
-    """Katalogdatei über die Oberfläche einlesen (Auftrag im Hintergrund, abgewartet) – liefert den Bericht. (Wie
-    test_material_katalog.importieren.)"""
+    """Katalogdatei über die Oberfläche einlesen (Auftrag im Hintergrund, abgewartet) – liefert den Bericht. (Bis
+    Dezember 2026 test_material_katalog.importieren.)"""
     r = c.post("/api/material/katalog/import", data={"trocken": "1" if trocken else "0", "file": (io.BytesIO(inhalt), name)},
                headers=H, content_type="multipart/form-data")
     return import_abwarten(c, r)["bericht"]
 
 
+def katalog_umschreiben(roh, aendern):
+    """Derselbe Export mit geänderter katalog.json: aendern(daten) ändert sie an Ort und Stelle, die Dateien bleiben. (Bis
+    Dezember 2026 test_material_katalog.umschreiben.)"""
+    import json
+    import zipfile
+    aus = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(roh)) as z, zipfile.ZipFile(aus, "w", zipfile.ZIP_DEFLATED) as neu:
+        for info in z.infolist():
+            inhalt = z.read(info)
+            if info.filename == "katalog.json":
+                daten = json.loads(inhalt)
+                aendern(daten)
+                inhalt = json.dumps(daten, ensure_ascii=False).encode()
+            neu.writestr(info.filename, inhalt, compress_type=info.compress_type)
+    return aus.getvalue()
+
+
+def katalog_hoch(c, inhalt, name="katalog.zip", trocken=True, url="/api/material/katalog/import"):
+    """Eine Katalogdatei hochladen (Probelauf, wenn trocken) – liefert die Antwort (202 mit dem Auftrag). (Bis Dezember
+    2026 test_material_importauftrag.hoch.)"""
+    return c.post(url, data={"file": (io.BytesIO(inhalt), name), "trocken": "1" if trocken else "0"}, headers=H,
+                  content_type="multipart/form-data")
+
+
+def katalog_zip(n=2, mit_dateien=True, farbe=0):
+    """Ein Katalog (Format 2) mit n Platzhalter-Produkten, je mit Bild und Dokument. (Bis Dezember 2026
+    test_material_importauftrag.katalog_zip.)"""
+    import json
+    import zipfile
+    eintraege, produkte = {}, []
+    for i in range(n):
+        p = {"uid": f"{i + 1:032x}", "kategorie": ["Platzhalterkategorie"], "hersteller": "Platzhalterwerk",
+             "modell": f"Probe {i + 1}", "artikelnummer": f"PH-{i + 1}", "materialart": "metall_hardware",
+             "intervall_monate": 12}
+        if mit_dateien:
+            buf = io.BytesIO()
+            Image.new("RGB", (40 + i, 30), (10 * i + farbe, 80, 160)).save(buf, "JPEG")
+            eintraege[f"dateien/bilder/b{i}.jpg"] = buf.getvalue()
+            eintraege[f"dateien/dokumente/d{i}.pdf"] = PDF + f"% {i} {farbe}\n".encode()
+            p["bild"] = f"dateien/bilder/b{i}.jpg"
+            p["dokumente"] = [{"art": "datenblatt", "titel": f"Blatt {i + 1}", "datei": f"dateien/dokumente/d{i}.pdf"}]
+        produkte.append(p)
+    daten = {"format": "stroemis-material-katalog", "version": 2,
+             "kategorien": [{"uid": "f" * 32, "name": "Platzhalterkategorie"}], "produkte": produkte}
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("katalog.json", json.dumps(daten))
+        for name, inhalt in eintraege.items():
+            z.writestr(name, inhalt)
+    return buf.getvalue()
+
+
 def katalog_export(c):
-    """Der Katalog-Export als ZIP (Bytes). (Wie test_material_katalog.exportieren.)"""
+    """Der Katalog-Export als ZIP (Bytes). (Bis Dezember 2026 test_material_katalog.exportieren.)"""
     r = c.get("/api/material/katalog/export")
     assert r.status_code == 200, r.get_data()[:300]
     assert r.mimetype == "application/zip"
@@ -1678,7 +1731,7 @@ def katalog_export(c):
 
 
 def katalogjson(roh):
-    """katalog.json aus einem Katalog-Export (ZIP). (Wie test_material_katalog.katalogjson.)"""
+    """katalog.json aus einem Katalog-Export (ZIP). (Bis Dezember 2026 test_material_katalog.katalogjson.)"""
     import json
     import zipfile
     with zipfile.ZipFile(io.BytesIO(roh)) as z:
