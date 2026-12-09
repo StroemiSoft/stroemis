@@ -840,7 +840,7 @@ def test_optionale_punkte():
     Lebenslauf, Jahresbericht und CSV; Protokoll: Befund „optional“, die Antwort im Wert, keine Mangel-Legende. Eine
     Gruppe auf „n. z.“ je Punkt über die vorhandene Schnittstelle: 30 Punkte in der Zeit."""
     # Herkunft: test_material_gruppe_nz.py::test_dienst_und_protokoll (Wünsche vom 05.11.2026).
-    from test_material_export import csv_lesen
+    from mat_welt import csv_lesen
     from app.material.services.pruefung import NUR_ANTWORT
     with tempfile.TemporaryDirectory() as tmp:
         app, k = umgebung(tmp)

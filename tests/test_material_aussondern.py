@@ -23,7 +23,7 @@ from mat_welt import (geprueft, item, mangel_melden as melden, neue_sekunde, pos
 from mat_welt import roh, schema_objekte as _schema, schema_unterschied as _unterschied  # noqa: E402
 from mat_welt import (bis_schritt, endversion, objekte_weg_37, trigger_38, trigger_39, trigger_41,  # noqa: E402
                                     trigger_42, zeilen)
-from test_material_ueberblick import sperren  # noqa: E402
+from mat_welt import sperren  # noqa: E402
 
 API = "/api/material"
 

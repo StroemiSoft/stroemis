@@ -29,7 +29,7 @@ from test_material import H, freigeben, neues_konto  # noqa: E402
 from mat_welt import (mangel_melden as melden, post_mangel, psa_aufbau as aufbau,  # noqa: E402
                       psa_zuordnen as zuordnen)
 from mat_welt import sql, zeilen  # noqa: E402
-from test_material_ueberblick import zustand  # noqa: E402
+from mat_welt import zustand  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

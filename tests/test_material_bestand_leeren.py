@@ -26,7 +26,7 @@ from test_material_beispielbestand import laufen as beispiel_laufen  # noqa: E40
 from test_material_dev_zuruecksetzen import (DEV, KIND, bestand_aufbauen, dateien, rechte,  # noqa: E402
                                              umwelt)
 from test_material_import import ok  # noqa: E402
-from test_material_ueberblick import ordner_neu  # noqa: E402
+from mat_welt import ordner as ordner_neu  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BEFEHL = "dev-bestand-leeren"

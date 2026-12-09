@@ -16332,3 +16332,41 @@ Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion
   (10), `routes_mailfehler.py` (23), `cli.py` (151) und alle übrigen gemessenen Dateien vorher und nachher dieselben
   Zeilen (ganz `app/` 13 171 → 13 171). Rechenzeit der beteiligten Dateien 65 s → 47 s (ohne Abdeckung, 4 Jobs), mit
   Abdeckung 136 s → 89 s.
+
+## Tests von Export, Jahresbericht und Überblick nach Funktion (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion export_bericht (Artikelliste als CSV,
+Protokoll-ZIP, Lebenslauf und Dateien auf Abruf, Jahresbericht als Seite, PDF/A und CSV, „Fälligkeiten je Ordner“ und
+Gliederung ausblenden, Führungskraft nur lesend). Kein Code der App geändert.
+
+- **`tests/test_mat_export_bericht.py`** (neu, 18 Tests, Dienst, Schnittstelle und Datenbank über den Test-Client),
+  gegliedert nach Verhalten: Artikelliste und Rechte des Exports, Protokolle (ZIP, ASCII-Ersatzname), jeder Abruf
+  frisch, Jahresbericht (Zahlen, Rechte und Eingaben, PDF und CSV, Kappung, Rückrufe und Ausblick, ohne „kritisch“,
+  Fehlerseite), Überblick (Zählung je Ordner, Führungskraft nur lesend über alle Routen), Gliederung ausblenden
+  (Migration frisch und 39 → 40, Schalter, Wettlauf mit dem Verschieben). Die Herkunft steht als Kommentar am Test; die
+  Welten von Export und Jahresbericht werden je Prozess einmal gebaut und kopiert (`export_welt`, `bericht_welt`).
+- **`tests/test_mat_antrag_browser.py`** (Entscheidung 3: keine alte Browserdatei fällt weg, darum kein eigener Server)
+  um den Abschnitt „Export, Jahresbericht und Fälligkeiten je Ordner“ ergänzt: „Fälligkeiten je Ordner“ beginnt
+  zugeklappt (nur die Gliederung, ein Ordner ohne Unterordner ohne Knopf, ein grauer Pfad-Knoten offen), Aufklappen
+  zeigt eine Ebene; das Häkchen „Nicht in „Fälligkeiten je Ordner“ zeigen“ nur an der Gliederung, Speichern über
+  `PUT …/ordner/<id>`, Journal „ausgeblendet: nein → ja“, danach „Alle Gliederungen sind hier ausgeblendet.“ und „Nicht
+  gezeigt: …“ (als Pfad-Knoten ohne Link) mit dem „i“; Artikelliste, Protokoll-ZIP, Lebenslauf, Bericht als PDF und CSV,
+  Nacharbeit und Katalog-Export tragen `data-frisch` und bekommen erst beim Antippen (Klick, mittlere Taste,
+  Kontextmenü) `?stand=<ms>`; Seite des Jahresberichts mit Tab-Titel beim ersten Laden, Sprungmarken auf die Abschnitte,
+  aufklappbaren Rückruf-Artikeln, „Prüfer nennen“ und nach einem gescheiterten ersten Aufruf der Meldung mit
+  Jahr-Auswahl; Datumsfehler am Feld (ungültiger Tag bzw. Format, `aria-invalid`). Ersetzt 26 Quelltext-Vergleiche
+  aus `test_material_export`, `test_material_bericht`, `test_material_uebersicht_aus` und `test_material_uebersicht_zu`
+  (dort mit Node.js gerendert) – Grundsatz 3. `als()` nimmt dafür auch die Adresse eines eigenen Kontos.
+- **`tests/mat_welt.py`** ergänzt (Abschnitt „Export, Jahresbericht und Überblick“): `CSP_PDF`, `datum_de`, `zip_lesen`,
+  `LogMitschrift`, `uhrzeit`, `export_welt`, `sql_datei`, `bericht_ordner`, `bericht_sperren`, `bericht_pruefung`,
+  `journal_zahl`, `pdf_abruf`, `bericht_aufbau`/`_welt`, `start_daten`, `uebersicht_schalten`, `ordner_journal`.
+  `csv_lesen` gilt nur noch dort (das Original in `test_material_export.py` ist weg).
+- **Gelöscht:** `test_material_bericht.py`, `test_material_export.py`, `test_material_ueberblick.py`,
+  `test_material_uebersicht_aus.py`, `test_material_uebersicht_zu.py` und `test_material_setprotokolle.py` ganz;
+  `test_material_ohne_kritisch.py::test_jahresbericht_und_csv` (jetzt `test_mat_export_bericht.py::test_bericht_ohne_kritisch`).
+  Die Dateien, die `ordner_neu`, `sperren`, `zustand` oder `ohne_post` aus `test_material_ueberblick` holten, holen sie
+  aus `mat_welt` (`ordner` als `ordner_neu`); `test_mat_formular` holt `csv_lesen` von dort.
+- **Abdeckung:** `services/export.py` (196), `bericht.py` (386), `routes_export.py` (74), `routes_bericht.py` (85),
+  `routes.py`, `models.py`, `bestand.py`, `lebenslauf.py`, `pdf.py` vorher und nachher dieselben Zeilen,
+  `ueberblick.py` 73 → 76, `rechte.py` 385 → 400; keine Zeile von `app/` verloren (14 343 → 15 191). Rechenzeit der
+  beteiligten Dateien 106 s → 83 s (ohne Abdeckung, 4 Jobs), mit Abdeckung 256 s → 158 s.
