@@ -362,7 +362,7 @@ def pruef_formulare(kp, ids):
 # jeder Gliederung aus gliederung() und als Nutzung jeder Prüfung über abschluss()/festschreiben() (nutzung=… überschreibt,
 # nutzung=None setzt keine) –, und gliederung() stellt „ohne Benutzung“ in der Wertetabelle auf NUTZUNG_TEST_JAHRE: Die
 # Nutzung reicht dann über jede Herstellerangabe hinaus, und das Lebensende ist wie vorher genau Herstellung +
-# Lebensdauer (Grenze „hersteller“). Die Rechnung mit den Startwerten prüft test_material_lebensdauer.py.
+# Lebensdauer (Grenze „hersteller“). Die Rechnung mit den Startwerten prüft test_mat_lebensdauer.py.
 NUTZUNG_TEST = "ohne"
 NUTZUNG_TEST_JAHRE = 50
 
@@ -3100,8 +3100,8 @@ def zwei_gliederungen_welt(tmp):
 # --- Rückrufe (Herstellerwarnungen) --------------------------------------------------------------------------------------
 # Bis Dezember 2026 in test_material_rueckruf.py (aufbau, produkt_anlegen, pruefen, zeile, zwei_bereiche),
 # test_material_vor_merge.py (_rueckruf_am_artikel, _antrag_bestaetigt, _lebenslauf), test_material_vor_merge_2.py
-# (_festschreiben) und test_material_a4_n5.py (aufbau – dort unverändert bis zum Umbau „lebensdauer“); test_mat_rueckruf.py
-# baut damit auf. Konto, Mails und Anlegen stehen oben bei den Erinnerungen (konto_mit_namen, rueckruf_post_abfangen,
+# (_festschreiben) und test_material_a4_n5.py (aufbau, mit dem Umbau „lebensdauer“ entfernt); test_mat_rueckruf.py und
+# test_mat_lebensdauer.py bauen damit auf. Konto, Mails und Anlegen stehen oben bei den Erinnerungen (konto_mit_namen, rueckruf_post_abfangen,
 # rueckruf_post_zurueck, rueckruf_anlegen).
 
 def rueckruf_aufbau(tmp):
@@ -3171,8 +3171,7 @@ def zeile_datei(tmp, befehl, args=()):
 def nordsued_aufbau(tmp):
     """Umgebung mit Katalog und Formularen, „OG Nordstadt“ (ga, Standardfreigaben) und „OG Südstadt“ (gb) mit eigenem
     Materialwart wart_b; der Prüfer liest und prüft auch dort. Liefert ein SimpleNamespace: app, k, adm, w, p, mv
-    (Material-Verwaltung), ids, ga, sys_a, gb, sys_b, wart_b, wart_b_id. (Wie test_material_a4_n5.aufbau – dort bis zum
-    Umbau „lebensdauer“.)"""
+    (Material-Verwaltung), ids, ga, sys_a, gb, sys_b, wart_b, wart_b_id. (Bis Dezember 2026 test_material_a4_n5.aufbau.)"""
     app, k = umgebung(tmp)
     t = SimpleNamespace(app=app, k=k, adm=k["adm"], w=k["wart"], p=k["pruefer"], mv=k["katalog"])
     t.ids = katalog_grund(t.adm)
@@ -3228,3 +3227,149 @@ def entwurf_festschreiben(c, pid):
     """Einen offenen Entwurf mit „einsatzbereit“ festschreiben. (Bis Dezember 2026 test_material_vor_merge_2._festschreiben.)"""
     r = festschreiben(c, pid, ergebnis="einsatzbereit")
     assert r.status_code == 200, r.get_json()
+
+
+# --- Lebensdauer, Aussonderung, Löschkonzept -----------------------------------------------------------------------------
+# Bis Dezember 2026 in test_material_lebensdauer.py (aufbau, messwert, lebensende_journal, _r), test_material_aussondern.py
+# (aussondern, artikel = artikel_lesen) und test_material_zuordnung.py (aufbau, post_der_meldungen, ref_von, zugeordnet,
+# nur_verweis, _ohne_kennung, _datei_summe, KONTOSPALTEN); der Aufbau aus test_material_a4_n5.py ist nordsued_aufbau
+# (oben, bei den Rückrufen). test_mat_lebensdauer.py baut damit auf.
+
+def lebensdauer_rechnen(**k):
+    """Die reine Rechnung services/lebensdauer.rechnen (ohne App). (Bis Dezember 2026 test_material_lebensdauer._r.)"""
+    from app.material.services.lebensdauer import rechnen
+    return rechnen(**k)
+
+
+def lebensdauer_aufbau(tmp):
+    """Umgebung mit Katalog und Formularen für alle Kategorien; Gliederung „OG Musterstadt“ (Startklasse aus gliederung():
+    „ohne“, in der Wertetabelle auf den Startwert 10 Jahre zurückgesetzt) mit Lager; „Fremde OG“ ohne Freigaben. Gurt
+    textil 10 Jahre, Karabiner Metall, „Sonder helm“ („sonstiges“ mit 10 Jahren, Fundstelle Platzhalter) und „Sonder weste“
+    („sonstiges“ ohne Lebensdauer). Liefert ein SimpleNamespace: app, k, ids (mit helm, weste), w, p, mv, adm, gid,
+    system, fremd, lager. (Bis Dezember 2026 test_material_lebensdauer.aufbau.)"""
+    app, k = umgebung(tmp)
+    t = SimpleNamespace(app=app, k=k)
+    t.ids = katalog_grund(k["adm"])
+    pruef_formulare(k["katalog"], t.ids)
+    t.w, t.p, t.mv, t.adm = k["wart"], k["pruefer"], k["katalog"], k["adm"]
+    for name, felder in (("helm", {"lifetime_years": 10, "lifetime_source": "Platzhalter: Anleitung"}), ("weste", {})):
+        r = t.mv.post(f"{API}/produkte", json=dict({
+            "category_id": t.ids["karabiner"], "manufacturer": "Testwerk", "model": f"Sonder {name}", "article_no": f"SO-{name}",
+            "material_kind": "sonstiges", "interval_months": 12}, **felder))
+        assert r.status_code == 201, r.get_json()
+        t.ids[name] = r.json["produkt"]["id"]
+    t.gid, t.system = gliederung(t.w)
+    t.fremd, _ = gliederung(t.adm, "Fremde OG", standard=False)
+    sql(app, "UPDATE mat_usage_class SET lifetime_years = 10 WHERE code = 'ohne'")   # Startwert (gliederung() setzt 50)
+    t.lager = antwort_ok(t.w.post(f"{API}/ordner", json={"name": "Lager", "kind": "standort", "parent_id": t.gid}),
+                         201)["ordner"]["id"]
+    return t
+
+
+def lebensdauer_welt(tmp):
+    """lebensdauer_aufbau(tmp), schnell kopiert (welt_kopie) – liefert dasselbe SimpleNamespace."""
+    return welt_kopie(lebensdauer_aufbau, tmp)
+
+
+def ld_messwert(c, pr):
+    """Den Pflicht-Zahlpunkt „Testpunkt Messwert“ des Gurt-Formulars beantworten (gibt es ihn nicht, nichts).
+    (Bis Dezember 2026 test_material_lebensdauer.messwert.)"""
+    nr = punkte_von(pr).get("Testpunkt Messwert")
+    if nr:
+        antwort_ok(c.put(f"{API}/pruefungen/{pr['id']}/punkte/{nr}", json={"wert": "1"}))
+
+
+def lebensende_journal(app, iid):
+    """Die Journaleinträge „lebensende“ des Artikels (after_json), älteste zuerst."""
+    return zeilen(app, "SELECT after_json FROM mat_audit WHERE entity = 'item' AND entity_id = ? AND action = 'lebensende' "
+                       "ORDER BY id", (iid,))
+
+
+def aussondern(c, iid, grund="irreparabel"):
+    """POST …/artikel/<iid>/aussondern mit dem Grund (ohne Datum: heute). (Bis Dezember 2026 test_material_aussondern.)"""
+    return c.post(f"{API}/artikel/{iid}/aussondern", json={"grund": grund})
+
+
+@contextmanager
+def post_der_meldungen():
+    """Mails der Produktmeldungen direkt statt im Hintergrund und nur in eine Liste – nie hinaus. (Bis Dezember 2026
+    test_material_zuordnung.post_der_meldungen.)"""
+    from app.material.services import meldung
+    with mails(meldung) as liste:
+        yield liste
+
+
+def loeschkonzept_aufbau(tmp):
+    """Umgebung mit Katalog und Formularen, eine Gliederung (Standardfreigaben) mit Lager und drei Karabinern (ZU-1 …
+    ZU-3), dazu Personen ohne Modulzugang: zwei mit Namen, eine deaktivierte, eine ohne Namen. Liefert (app, k, ids, gid,
+    system, lager, art, personen). (Bis Dezember 2026 test_material_zuordnung.aufbau.)"""
+    app, k = umgebung(tmp)
+    ids = katalog_grund(k["adm"])
+    pruef_formulare(k["katalog"], ids)
+    gid, system = gliederung(k["adm"])
+    lager = ordner(k["wart"], gid, "Lager")
+    art = [neuer_artikel(k["wart"], ids["hms"], lager, serial_no=f"ZU-{n}")["id"] for n in (1, 2, 3)]
+    p = {}
+    for name, mail in (("Person Eins", "person1@example.org"), ("Person Zwei", "person2@example.org"),
+                       ("Person Inaktiv", "inaktiv@example.org"), ("", "namenlos@example.org")):
+        p[mail.split("@")[0]] = neues_konto(app, mail, name=name, stufe=0)[1]
+    assert k["adm"].put(f"/api/admin/users/{p['inaktiv']}", json={"active": False}).status_code == 200
+    return app, k, ids, gid, system, lager, art, p
+
+
+def loeschkonzept_welt(tmp):
+    """loeschkonzept_aufbau(tmp), schnell kopiert (welt_kopie) – liefert dasselbe Tupel."""
+    return welt_kopie(loeschkonzept_aufbau, tmp)
+
+
+def ref_von(app, uid):
+    """Der Kontoverweis (users.mat_ref) des Kontos."""
+    return zeilen(app, "SELECT mat_ref FROM users WHERE id = ?", (uid,))[0]["mat_ref"]
+
+
+def zugeordnet(app, iid):
+    """Die Kennung des Kontos, dem der Artikel zugeordnet ist (oder None)."""
+    return zeilen(app, "SELECT assigned_user_id FROM mat_item WHERE id = ?", (iid,))[0]["assigned_user_id"]
+
+
+def _alle_werte(daten):
+    """Alle Werte eines JSON-Gebildes (verschachtelt) – für „keine Kontokennung im Journal“."""
+    if isinstance(daten, dict):
+        for v in daten.values():
+            yield from _alle_werte(v)
+    elif isinstance(daten, list):
+        for v in daten:
+            yield from _alle_werte(v)
+    else:
+        yield daten
+
+
+def nur_verweis(eintrag, ref, namen=(), uid=None, **sonst):
+    """Ein Journaleintrag am Artikel nennt die Person nur über ihren Verweis: genau {"konto": {"ref"}} (und, wo
+    angegeben, die übrigen Felder) – kein Name, keine E-Mail, keine Kontokennung. (Bis Dezember 2026
+    test_material_zuordnung.nur_verweis; test_mat_bestand.py hat eine eigene Kopie.)"""
+    import json
+    daten = json.loads(eintrag)
+    assert daten == dict({"konto": {"ref": ref}}, **sonst), daten
+    assert re.fullmatch(r"[0-9a-f]{32}", ref), ref
+    for n in namen:
+        assert n not in eintrag, (n, eintrag)
+    assert "@" not in eintrag, eintrag
+    if uid is not None:
+        assert uid not in list(_alle_werte(daten)) and str(uid) not in list(_alle_werte(daten)), daten
+
+
+def ohne_kennung(rows):
+    """mat_audit-Zeilen ohne user_id – die setzt die Datenbank beim Löschen eines Kontos auf NULL."""
+    return [{k_: v for k_, v in r.items() if k_ != "user_id"} for r in rows]
+
+
+# Spalten mit einer Kontokennung in den Nachweistabellen – die einzigen, die sich beim Löschen eines Kontos ändern.
+KONTOSPALTEN = ("inspector_user_id", "uploaded_by", "opened_by", "closed_by", "excluded_by")
+
+
+def datei_summe(pfad):
+    """SHA-256 einer Datei (hex)."""
+    import hashlib
+    with open(pfad, "rb") as fh:
+        return hashlib.sha256(fh.read()).hexdigest()

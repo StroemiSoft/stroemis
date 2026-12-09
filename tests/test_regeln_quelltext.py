@@ -50,6 +50,12 @@ def test_journalfelder_in_beiden_sprachen():
         assert f'{feld}: "{beschriftung.FELD[feld]}"' in js, feld
     for art in ("recherche", "ki_lauf"):
         assert f'{art}: "{beschriftung.ENTITAET[art]}"' in js, art
+    # Lebensdauer nach Nutzung (Schritt 41) und Aussonderung (Schritt 28): Felder, Aktion und Entität
+    # (test_material_lebensdauer.py::test_statisch, test_material_aussondern.py::test_oberflaeche_statisch).
+    for feld in ("usage_class", "usage_start_class", "retire_by_calc", "lifetime_consumed", "empfehlung"):
+        assert f'{feld}: "{beschriftung.FELD[feld]}"' in js, feld
+    assert f'neu_berechnet: "{beschriftung.AKTION["neu_berechnet"]}"' in js
+    assert f'usage_class: "{beschriftung.ENTITAET["usage_class"]}"' in js
     # Prüfanleitung aus der Strömipedia (entfernt am 04.11.2026): alte Journal-Einträge „wiki“ bleiben lesbar
     # (test_material_wiki.py::test_routen_und_formular).
     assert f'wiki: "{beschriftung.AKTION["wiki"]}",' in js

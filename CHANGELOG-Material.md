@@ -16484,3 +16484,45 @@ Hinweise je Bereich, Mail, Zustand je Artikel). Kein Code der App geändert.
   `pruefung.py`, `bericht.py`, `psa.py`, `beschriftung.py` vorher und nachher dieselben Zeilen, `routes.py`, `models.py`
   und `mailprotokoll.py` je eine mehr; keine Zeile von `app/` verloren (14 564 → 14 580). Rechenzeit der beteiligten
   Dateien 110 s → 99 s (ohne Abdeckung, 4 Jobs), mit Abdeckung 233 s → 170 s.
+
+## Tests der Lebensdauer nach Funktion (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion lebensdauer (Lebensdauer nach Nutzung,
+Sperre, Empfehlung und Aussonderung, Löschkonzept). Kein Code der App geändert.
+
+- **`tests/test_mat_lebensdauer.py`** (neu, 22 Tests, Dienst, Schnittstelle und Datenbank über den Test-Client), gegliedert
+  nach Verhalten: Rechnung (Startklasse, Verlauf, Grenzen), Prüfformular (Nutzung als Pflicht, einsatzbereit oder
+  gesperrt, von Hand vorgezogen, Vorgabe der Startklasse), Nachziehen und vorgezogenes Lebensende (bleibt beim Nachziehen),
+  Listen, Beschriftung; Sperre und Aussonderung (Ergebnis sperrt nur, Bedingungen für den Materialwart, Mangel am
+  Lebensende und Berichtigung, Durchgang und Altbestand, Aussonderungsdatum, Aussonderungsprotokoll, Zählung und Filter
+  „Aussonderung empfohlen“ je Bereich); Löschkonzept (Prüfnachweise und Dokumente im Protokoll bleiben); Migrationen 28
+  und 41. Die Herkunft steht als Kommentar am Test; die Welten werden je Prozess einmal gebaut und kopiert
+  (`lebensdauer_welt`, `psa_welt`, `loeschkonzept_welt`, `nordsued_welt`). Alle Daten sind Platzhalter, keine echten Mails;
+  das Datum ist das des Servers (`services.heute()`, deutsche Zeit).
+- **`tests/test_mat_pruefung_browser.py`** (Entscheidung 3: keine alte Browserdatei fällt weg; der Lauf aus
+  `test_material_lebensdauer::test_browser` zieht um) um Abschnitt 6 „Lebensdauer und Aussonderung“ ergänzt, je 1280×900
+  Maus und 360×740 Touch: Lebensdauerfeld mit Verlauf am Artikel, Nutzung in der Prüfung (Pflicht, vorbelegt, Vorschau,
+  Wert am Server, 44 px am Finger); Seite „Lebensdauer nach Nutzung“ (lesend für die Material-Verwaltung, „neu berechnen“
+  für die Plattform-Verwaltung), Startklasse mit Vorschau im Ordnerdialog, Filter „Lebensende in 12 Monaten“; Empfehlung
+  (Radiogruppe mit aria-Angaben, kein „endgültig“, Hinweis und Link auf der Übersicht, Filter aus der Adresse, Marke in
+  Ordner- und Durchgangsliste in der Sperrfarbe, am Telefon in der Karte, Banner mit „Empfohlen von …“, Grund im Dialog
+  „Aussondern“ vorbelegt); Sätze über den Knöpfen („schon gemeldet“, Hinweis zu „Aussondern“, fehlende Prüffreigabe).
+  Dazu in `meine_psa` „schon gemeldet“ über der Knopfzeile der Karte und in `test_mat_bestand_browser.py` (Abschnitt 8)
+  die Frist der Nacharbeit über den Knöpfen. Ersetzt 20 Quelltext-Vergleiche aus `test_material_lebensdauer::test_statisch`
+  (2), `test_material_aussondern::test_oberflaeche_statisch` (13) und `test_material_a4_n5::test_oberflaeche_statisch` (5)
+  – Grundsatz 3; die CSS-Regel gegen Silbentrennung in den Zwischenzeilen des Sammelprotokolls nach Entscheidung 2 durch
+  das gerenderte Sammelprotokoll in `test_durchgang_und_altbestand`. Die Beschriftungen der Lebensdauer in `material.js`
+  prüft jetzt `test_regeln_quelltext.py::test_journalfelder_in_beiden_sprachen` (4), `NUR_GEMELDET` war doppelt zu
+  `mangel_dialog`.
+- **`tests/mat_welt.py`** ergänzt (Abschnitt „Lebensdauer, Aussonderung, Löschkonzept“): `lebensdauer_rechnen`,
+  `lebensdauer_aufbau`/`_welt`, `ld_messwert`, `lebensende_journal`, `aussondern`, `post_der_meldungen`,
+  `loeschkonzept_aufbau`/`_welt`, `ref_von`, `zugeordnet`, `nur_verweis`, `ohne_kennung`, `KONTOSPALTEN`, `datei_summe`.
+- **Gelöscht:** `test_material_lebensdauer.py` (10 Tests), `test_material_aussondern.py` (6), `test_material_zuordnung.py`
+  (3), `test_material_a4_n5.py` (2; der Aufbau steht als `nordsued_aufbau` in `mat_welt.py`) und
+  `test_material_aussonderung_datum.py` (1) ganz; aus `test_material.py` `test_review_befunde` (die übrigen Befunde
+  standen schon in `test_mat_bestand`, `test_mat_pruefung` und `test_mat_katalog`), `test_sperre_und_aussonderung` und
+  `test_aussonderungsprotokoll`.
+- **Abdeckung:** `services/lebensdauer.py` 453 → 455, `routes_lebensdauer.py` (37) und `services/loeschung.py` (34)
+  vorher und nachher dieselben Zeilen (verloren keine); die Zeilen, die `test_review_befunde` außerhalb der Lebensdauer
+  traf, treffen `test_mat_bestand`, `test_mat_pruefung` und `test_mat_katalog` – mit ihnen keine Zeile von `app/`
+  verloren. Rechenzeit der beteiligten Dateien 142 s → 124 s (ohne Abdeckung, 4 Jobs), mit Abdeckung 296 s → 203 s.

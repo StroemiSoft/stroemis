@@ -98,7 +98,7 @@ post_zurueck = mails_zurueck
 
 
 def post_der_meldungen():
-    """Mails der Produktmeldungen direkt statt im Hintergrund und nur in eine Liste (wie test_material_zuordnung)."""
+    """Mails der Produktmeldungen direkt statt im Hintergrund und nur in eine Liste (wie mat_welt.post_der_meldungen)."""
     from app.material.services import meldung
     return mails(meldung)
 
