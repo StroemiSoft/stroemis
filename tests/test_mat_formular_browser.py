@@ -2,7 +2,9 @@
 
 Der Prüfformular-Editor, das automatische Speichern, Untergruppen, der Reiter „Prüfformulare“ und „n. z.“ je Gruppe in der
 Prüfung – in der echten App (Server im Faden, tests/einfuehrung_browser.Umgebung) in Chromium, ohne Chromium
-„übersprungen“ mit rc 0. Ein Server für alle Abläufe (Plan „Tests der Materialablage nach Funktion umbauen“,
+„übersprungen“ mit rc 0. Zwei Server: hier Editor und automatisches Speichern (Punkte 1 und 2), in
+test_mat_formular_gruppen_browser.py mit den Hilfen von hier Untergruppen, „n. z.“ und der Reiter (Punkte 3 bis 5) –
+getrennt, damit sie parallel laufen (Plan „Tests der Materialablage nach Funktion umbauen“,
 Entscheidung 3: test_material_formular_editor, …_formular_autosave, …_formular_titel, …_reiter_formulare,
 …_untergruppen und …_gruppe_nz fallen dafür weg). Was diese Dateien als Quelltext von material.js, material.css und
 common.js prüften, steht hier als Verhalten, je Baustein einmal gemessen; die Schnittstelle prüft test_mat_formular.py.
@@ -1544,63 +1546,9 @@ def test_browser():
             autosave(u, ids["gurte"], breite, hoehe, touch)
             ohne_aktive(u, ids["gurte"], breite, hoehe, touch)
             print(f"Automatisches Speichern {breite}×{hoehe}{' Touch' if touch else ''}: bestanden ({time.time() - los:.1f} s)")
-        for breite, hoehe, touch in GROESSEN:
-            los = time.time()
-            fid = untergruppen(u, ids["gurte"], breite, hoehe, touch)
-            print(f"Untergruppen {breite}×{hoehe}{' Touch' if touch else ''}: bestanden ({time.time() - los:.1f} s)")
-        untergruppen_pruefung(u, ids, fid)
-        print("Untergruppen in der Prüfung: bestanden")
-        _, fid = pool_neu(u.adm, ids["gurte"], "Platzhalter Gruppe n. z.", PUNKTE_NZ)
-        for breite, hoehe, touch in GROESSEN:
-            los = time.time()
-            gruppe_nz(u, ids, fid, breite, hoehe, touch)
-            print(f"„n. z.“ je Gruppe {breite}×{hoehe}{' Touch' if touch else ''}: bestanden ({time.time() - los:.1f} s)")
-        los = time.time()
-        reiter(u)
-        print(f"Reiter „Prüfformulare“: bestanden ({time.time() - los:.1f} s)")
     print("Browser bestanden.")
-
-
-def test_uebung_mit_untergruppen():
-    """Übung der Materialablage mit Katalog: Hat das Katalogformular Untergruppen, zeigen der Editor (Teil
-    „Material-Verwaltung“) und die Prüfung (Teil „Prüfer“) sie; jede Übung kommt bis „Geschafft“, die Datenbank bleibt
-    unverändert. Ein eigener Server – der Katalog der Übung braucht den Testkatalog allein."""
-    # Herkunft: test_material_untergruppen.py::test_uebung.
-    from einfuehrung_browser import Umgebung, uebersprungen
-    if uebersprungen():
-        print("übersprungen – kein Chromium")
-        return
-    from test_einfuehrung_katalog import katalog_platzhalter
-    from test_einfuehrung_material import durchlauf
-    with Umgebung() as u:
-        kat = katalog_platzhalter(u.app)
-        with u.app.test_request_context():
-            from flask import g
-            from app.material.services import katalog
-            g.mat_akteur = "Test"
-            for fid in (kat["form_gurte"], kat["form_seil"]):
-                punkte = [dict(katalog.punkt_json(p)) for p in katalog.punkte(fid)]
-                for p in punkte[1:]:
-                    p["untergruppe"] = "Platzhalter Untergruppe"
-                katalog.formular_speichern(fid, {"punkte": punkte})
-            from app import einfuehrung
-            einfuehrung.katalog_vergessen()
-            auswahl = einfuehrung.katalog_material()
-            u.medien_frei = einfuehrung.katalog_bilder()
-        assert {p["untergruppe"] for f in auswahl["formulare"][:2] for p in f["punkte"]} == {"", "Platzhalter Untergruppe"}
-        for breite, hoehe, touch in GROESSEN:
-            for teil, sel in (("verwaltung", "#fp-tabelle tr.fp-ug-zeile .fp-ug-name"), ("pruefer", "h4.mat-untergruppe")):
-                gesehen = []
-
-                def probe(seite, _z, sel=sel, gesehen=gesehen):
-                    gesehen.append(seite.js(f"[...document.querySelectorAll({json.dumps(sel)})].map((e) => e.value || e.textContent)"))
-                befunde, dauer = durchlauf(u, teil, breite, hoehe, touch, probe)
-                assert not befunde, (teil, breite, befunde)
-                assert any("Platzhalter Untergruppe" in x for x in gesehen), (teil, breite, gesehen)
-                print(f"Übung material/{teil} mit Untergruppen {breite}×{hoehe}{' Touch' if touch else ''}: bestanden ({dauer:.1f} s)")
 
 
 if __name__ == "__main__":
     test_browser()
-    test_uebung_mit_untergruppen()
     print(json.dumps({"ok": True}))

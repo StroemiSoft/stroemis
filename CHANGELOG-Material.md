@@ -15995,8 +15995,9 @@ und Bestandteile in der Prüfung). Kein Code der App geändert.
   Prüfung und PDF), optionale Punkte und „n. z.“ (Bericht, CSV, PDF), Prüfpunkt „Länge“ mit den Nachbesserungen,
   Bestandteile in der Prüfung, Migrationen 19 → 20, 37 → 38 (mit Abbruch, frisch) und 38 → 39. Die Herkunft steht als
   Kommentar am Test.
-- **`tests/test_mat_formular_browser.py`** (neu, ein Server für alle Abläufe, dazu die Übung mit Untergruppen auf
-  eigenem Server): Editor bei 1280×900 Maus und 360×740 Touch (Gruppen ziehen mit Einfügemarke, Menü „⋯“, „In Gruppe
+- **`tests/test_mat_formular_browser.py`** und **`tests/test_mat_formular_gruppen_browser.py`** (neu, je ein Server,
+  getrennt, damit die Hälften parallel laufen – 160 und 190 s statt 330 s am Stück; die Übung mit Untergruppen auf
+  eigenem Server in der zweiten Datei): Editor bei 1280×900 Maus und 360×740 Touch (Gruppen ziehen mit Einfügemarke, Menü „⋯“, „In Gruppe
   verschieben“, „optional“, Absätze, getippter Titel überlebt jedes Neuzeichnen, Nur-Lese-Ansicht, HTML bleibt Text),
   automatisches Speichern (eine Anfrage zur Zeit, keepalive, Fehler am Feld, Verlassen der Seite, „Aktivieren“ wartet),
   „Zuweisen“ ohne aktive Version, Untergruppen im Editor und in der Prüfung, „n. z.“ je Gruppe, Reiter „Prüfformulare“

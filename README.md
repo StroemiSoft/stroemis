@@ -1962,8 +1962,9 @@ python tests/test_mat_formular.py        # Prüfformulare: Pool (Auflösung, Zuw
                                         # Journal-Regel des Speicherns, ohne „kritisch“, Untergruppen, optionale Punkte, Prüfpunkt „Länge“,
                                         # Bestandteile in der Prüfung, Migrationen 19 → 20, 37 → 38 (Abbruch, frisch) und 38 → 39
 python tests/test_mat_formular_browser.py # Prüfformulare im Browser 1280 Maus/360 Touch: Editor (Gruppen, Ziehen, Menü „⋯“, „optional“,
-                                        # Absätze, HTML bleibt Text), automatisches Speichern, „Zuweisen“ ohne aktive Version,
-                                        # Untergruppen, „n. z.“ je Gruppe, Reiter „Prüfformulare“ (1280–344 px); Übung mit Untergruppen
+                                        # Absätze, HTML bleibt Text), automatisches Speichern, „Zuweisen“ ohne aktive Version
+python tests/test_mat_formular_gruppen_browser.py # dasselbe, zweite Hälfte: Untergruppen, „n. z.“ je Gruppe, Reiter „Prüfformulare“
+                                        # (1280–344 px); Übung mit Untergruppen
 python tests/test_material_antrag.py      # Änderungsanträge: Nachtragen nur per Antrag, Antrag/Bestätigen/Ablehnen, Rechte, Trigger, Mails, Rückruf,
                                          # Löschkonzept, Migration 15 bis 17 (7 → 17 mit MATERIAL_KOPIE_STAND_7), Oberfläche statisch;
                                          # Prüfung: Leser ohne Begründung/Namen, Bescheid nur mit Recht, Trigger 16, Rückruf-Hinweis,
@@ -2278,7 +2279,7 @@ tests/
   test_mat_pruefung.py, test_mat_pruefung_browser.py
                    Materialablage, Prüfung: Status, Fälligkeit, Prüfen, Festschreiben, Protokolle mit Prüfsumme,
                    Berichtigung, Unterschrift, Urkundennummer; Prüfseite im Browser
-  test_mat_formular.py, test_mat_formular_browser.py
+  test_mat_formular.py, test_mat_formular_browser.py, test_mat_formular_gruppen_browser.py
                    Materialablage, Prüfformulare: Pool, Zuweisung, Versionen, Untergruppen, optionale Punkte,
                    Länge und Bestandteile in der Prüfung; Editor, automatisches Speichern und Reiter im Browser
   test_material_ueberblick.py, test_material_export.py, test_material_katalog.py, test_material_rueckruf.py
