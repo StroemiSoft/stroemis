@@ -43,7 +43,7 @@ def test_datenschutz_eine_zeile():
     assert ('${b.spalten.some((x) => x.gesperrt) ? `<span class="info-absatz">${esc(IMPORT_PERSONEN_INFO)}</span>` : ""}${mehrDazu("import_spalten")}`)}'
             '</summary>') in mat
     assert '${b.spalten.some((x) => x.gesperrt) ? `<p class="help">${esc(IMPORT_PERSONEN)}</p>` : ""}</details>' in mat
-    # Die Prüfanleitung aus der Strömipedia (Zeile und Dialog) entfiel am 04.11.2026 (tests/test_material_wiki.py).
+    # Die Prüfanleitung aus der Strömipedia (Zeile und Dialog) entfiel am 04.11.2026 (tests/test_mat_dokumente.py, Abschnitt 10).
     assert "das sind alle neuen Konten" not in mat and "NEUE_KONTEN" not in mat
     # Jeder sichtbare Satz ist kurz genug für eine Zeile (höchstens 80 Zeichen).
     for satz in ("Ohne Haken nennt keine Ausgabe einen Prüfer.", "Personen werden nicht übernommen."):

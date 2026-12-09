@@ -63,7 +63,8 @@ def seite(adm, titel, inhalt, eltern=None):
 
 def test_tabellen_stehen_in_den_artikeln():
     """Alle Titel und Anker der drei Tabellen gibt es in den Artikeln, wenn sie neben dem Repository liegen
-    (Arbeitsrechner); sonst nur die Form der Tabellen. Die Materialablage prüft test_material_anleitung."""
+    (Arbeitsrechner); sonst nur die Form der Tabellen. Die Materialablage prüft test_mat_dokumente (dort auch, dass sie
+    ihren Artikel neben denen der anderen Module wie vorher findet)."""
     from app import anleitung
     assert set(anleitung.TABELLEN) == {"wiki", "karte", "pruefungen"}
     for modul, (wurzel, themen) in anleitung.TABELLEN.items():
@@ -181,24 +182,6 @@ def test_aufloesung_je_modul_mit_den_rechten_der_stroemipedia():
         # Wurzel im Papierkorb: keine Links mehr.
         ok(adm.delete(f"/api/wiki/pages/{a['id']}", headers=H))
         assert verweise(red, "/ankerplaetze") == {}
-
-
-def test_materialablage_wie_vorher():
-    """Die Materialablage findet ihren Artikel wie vorher – auch wenn daneben die Artikel der anderen Module liegen."""
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        app, adm = start(tmp)
-        leser, _ = neues_konto(app, "leser@example.org", rechte={"material": 1, "wiki": 1})
-        m = seite(adm, "Materialablage", "# Materialablage\n\nPlatzhalter\n")
-        pr = seite(adm, "Prüfung", "# Prüfung\n\n## Prüfung starten\n", m["id"])
-        seite(adm, "Strömipedia", "# Strömipedia\n")
-        aussen = seite(adm, "Prüfung", "# Prüfung\n\n## Prüfung starten\n")      # gleichnamig, außerhalb
-        assert verweise(leser, "/materialablage/pruefungen") == {}
-        freigeben(adm, m)
-        freigeben(adm, aussen)
-        v = verweise(leser, "/materialablage/pruefungen")
-        assert v["uebersicht"] == f"/stroemipedia/{m['slug']}"
-        assert v["pruefung_neu"] == f"/stroemipedia/{pr['slug']}#pruefung-starten"
-        assert set(v) == {"uebersicht", "pruefungen", "pruefung_neu", "pruefung", "offene_pruefungen", "eingangspruefung"}, v
 
 
 # --- Teil B ----------------------------------------------------------------------------------------------------------------

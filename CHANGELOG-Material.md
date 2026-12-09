@@ -16370,3 +16370,43 @@ Gliederung ausblenden, Führungskraft nur lesend). Kein Code der App geändert.
   `routes.py`, `models.py`, `bestand.py`, `lebenslauf.py`, `pdf.py` vorher und nachher dieselben Zeilen,
   `ueberblick.py` 73 → 76, `rechte.py` 385 → 400; keine Zeile von `app/` verloren (14 343 → 15 191). Rechenzeit der
   beteiligten Dateien 106 s → 83 s (ohne Abdeckung, 4 Jobs), mit Abdeckung 256 s → 158 s.
+
+## Tests der Dokumente und der Anleitung nach Funktion (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion dokumente (Herstellerdokumente einmal je
+Inhalt, Verweise auf die Anleitung in der Strömipedia samt Willkommen, entfernte Prüfanleitung). Kein Code der App
+geändert.
+
+- **`tests/test_mat_dokumente.py`** (neu, 18 Tests, Dienst, Schnittstelle, Datenbank und Kommandozeile über den
+  Test-Client), gegliedert nach Verhalten: eine Datei für alle Dokumente gleichen Inhalts (Hochladen, Variante, Löschen),
+  neue Version und die Protokollregel, Katalogimport (eine Datei für drei Produkte, Probelauf, Rollback), Schritt 18
+  (Altbestand zusammenführen, Medien nicht erreichbar, `flask material dok-zusammenfuehren`), Wettlauf Löschen gegen
+  Ablegen, Aufräumen; Anleitung (Kennungen wie buildToc, Tabelle gegen den Artikel, Auflösung nur über freigegebene und
+  lesbare Seiten, Materialablage neben den Artikeln der anderen Module, kein Umlenken durch Redakteure, „Echtheit
+  prüfen“), Willkommen genau einmal je Konto und auf dev zusammen mit dem Hinweis „Entwicklungsserver“; Prüfanleitung
+  entfernt (Routen 404, kein Feld, Prüfung und Protokoll ohne Anleitung, Katalogimport übergeht das alte Feld, Spalte
+  weg). Die Herkunft steht als Kommentar am Test; die Welt der Dokumenttests wird je Prozess einmal gebaut und kopiert
+  (`dok_welt`).
+- **`tests/test_mat_antrag_browser.py`** (Entscheidung 3: keine alte Browserdatei fällt weg, darum kein eigener Server)
+  um den Abschnitt „Anleitung in der Strömipedia“ ergänzt (zuletzt, weil erst dort der Artikel freigegeben wird): das
+  Willkommen beim ersten Besuch ohne Übungsangebot („Später“, „Anleitung lesen“ mit dem Fokus, Zurück schließt, danach
+  nie wieder), die Anleitung als EIN „i“ IN der Überschrift auf Übersicht (eigener Satz), Prüfungen, Ordner, Artikel,
+  Katalog, abgeschlossenen und beendeten Prüfdurchgängen mit Ziel und Anker je Thema, der offene Prüfdurchgang mit
+  eigenem „i“ und „Mehr dazu“, „Mehr dazu“ auf „Echtheit prüfen“ als inline-block. Ersetzt 11 Quelltext-Vergleiche aus
+  `test_material_anleitung` (3) und (Teil Materialablage) `test_module_kleinigkeiten::test_11_…` (8) – Grundsatz 3.
+- **`tests/test_regeln_quelltext.py`**: „Themen der Anleitung in beiden Sprachen“ (`anleitung.THEMEN` gegen die Aufrufe
+  in `material.js` und `freigaben.js`), „kein Rest der Prüfanleitung“ (Dienst, Routen, Namen, Klassen, Übung, dazu der
+  Hinweiskasten der Anleitung) und die Journal-Aktion „wiki“ in beiden Sprachen.
+- **`tests/mat_welt.py`** ergänzt (Abschnitt „Herstellerdokumente, Anleitung in der Strömipedia, entfernte
+  Prüfanleitung“): `DOK_PDF_A`/`_B`/`_C`, `dok_sha`, `dok_hoch`, `dok_ordner`, `dok_dateien`, `dokument_anlegen`,
+  `dok_produkt_neu`, `dok_import_produkt`, `dok_katalog_zip`, `LogStufen`, `dok_altbestand`, `meta_wert`,
+  `datei_aelter`, `dok_aufbau`/`_welt`, `antwort_ok`, `anleitung_verweise`, `wiki_seite`, `wiki_freigeben`,
+  `anleitung_artikel`/`_freigeben`, `willkommen_zahl`, `stroemis_name`, `pruefanleitung_aufbau`.
+- **Gelöscht:** `test_material_dokumente.py`, `test_material_anleitung.py` und `test_material_wiki.py` ganz;
+  `test_module_anleitung.py::test_materialablage_wie_vorher` (jetzt in `test_mat_dokumente.py`). Die übrigen Tests von
+  `test_module_anleitung.py` und `test_module_kleinigkeiten.py` prüfen Strömipedia, Ankerplätze und Riegenkarten und
+  bleiben, wo sie sind.
+- **Abdeckung:** `services/dokablage.py` (190), `services/anleitung.py` (69), `app/anleitung.py` (135), `beschriftung.py`,
+  `katalog.py`, `importer.py`, `cli.py`, `models.py` vorher und nachher dieselben Zeilen, `routes.py` 565 → 589,
+  `durchgang.py` 68 → 267, `pruefung.py` 460 → 470 (der Durchgang im Browser); keine Zeile von `app/` verloren
+  (15 066 → 15 491). Rechenzeit der beteiligten Dateien 64 s → 64 s (ohne Abdeckung, 4 Jobs), mit Abdeckung 171 s → 140 s.

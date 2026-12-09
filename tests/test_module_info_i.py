@@ -54,7 +54,7 @@ STELLEN = [
     ("M17", MAT, '<h2>Prüfformular${pruefformularInfo(p.category_id)}</h2>', "Welches Formular gilt, legt die Material-Verwaltung unter"),
     ("M18", MAT, '<h2>Herstellerdokumente${infoKnopf("Herstellerdokumente", `Gelten für alle Artikel', "Gelten für alle Artikel dieses Produkts"),
     # M19 (Zeile „Prüfanleitung in der Strömipedia“) und M21 (Dialog „Prüfanleitung aus der Strömipedia“) entfielen am
-    # 04.11.2026 mit der Funktion (tests/test_material_wiki.py).
+    # 04.11.2026 mit der Funktion (tests/test_mat_dokumente.py, Abschnitt 10).
     ("M20", MAT, '<h2 class="mat-fp-punkte">Prüfpunkte${infoKnopf("Prüfpunkte", PRUEFPUNKTE_INFO + mehrDazu("pruefpunkte"))}</h2>', "Bei der Prüfung ist jeder Befund"),
     ("M22", MAT, 'infoKnopf("Eingangsprüfung", "Die erste Prüfung eines Artikels', "Die erste Prüfung eines Artikels ist"),
     ("M23", MAT, '<h2>Anhänge${bearbeitbar() ? infoKnopf("Anhänge", "Externe Prüfkarte', "Externe Prüfkarte, Bericht"),

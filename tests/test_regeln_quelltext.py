@@ -50,6 +50,9 @@ def test_journalfelder_in_beiden_sprachen():
         assert f'{feld}: "{beschriftung.FELD[feld]}"' in js, feld
     for art in ("recherche", "ki_lauf"):
         assert f'{art}: "{beschriftung.ENTITAET[art]}"' in js, art
+    # Prüfanleitung aus der Strömipedia (entfernt am 04.11.2026): alte Journal-Einträge „wiki“ bleiben lesbar
+    # (test_material_wiki.py::test_routen_und_formular).
+    assert f'wiki: "{beschriftung.AKTION["wiki"]}",' in js
     print("Journalfelder in beiden Sprachen bestanden.")
 
 
@@ -125,6 +128,53 @@ def test_kein_set_rest():
     from app.material.models import ORDNERARTEN
     assert ORDNERARTEN["set"] == "Set"
     print("Kein Set-Rest bestanden.")
+
+
+def test_anleitung_themen_in_beiden_sprachen():
+    """Die Oberfläche fragt nur nach Themen der Tabelle anleitung.THEMEN (Python), und jedes Thema hat dort eine Stelle
+    (keine toten Einträge) – die Tabelle und die Aufrufe in material.js und freigaben.js sind von Hand gepflegt. Einige
+    Themen nennt nur der Server (Ordner, Systemordner, Übersicht, „Echtheit prüfen“)."""
+    # Herkunft: test_material_anleitung.py::test_hinweis_und_links_in_der_oberflaeche (Wunsch vom 28.10.2026). Was die
+    # Links tun, prüft test_mat_dokumente.py (Auflösung) und test_mat_antrag_browser.py (Abschnitt „Anleitung“).
+    sys.path.insert(0, WURZEL)
+    from app.material.services.anleitung import THEMEN
+    js = lies("app/material/static/material.js")
+    benutzt = set(re.findall(r'(?:mehrDazu|anleitungKopf|anleitungUrl)\("([a-z_]+)"\)', js))
+    benutzt |= set(re.findall(r'mehrDazu\("([a-z_]+)"\)', lies("app/material/static/freigaben.js")))
+    benutzt |= {"ordner_system", "ordner", "uebersicht", "echtheit"}
+    assert benutzt <= set(THEMEN), benutzt - set(THEMEN)
+    assert set(THEMEN) <= benutzt, set(THEMEN) - benutzt
+    print("Themen der Anleitung in beiden Sprachen bestanden.")
+
+
+def test_kein_rest_der_pruefanleitung():
+    """Die Prüfanleitung aus der Strömipedia am Prüfformular ist entfernt (Wunsch vom 04.11.2026): kein Dienst, keine
+    Route, keine Namen, Klassen und Texte der Funktion in Oberfläche, Übung und Einführung; das Thema „pruefanleitung“
+    ist weg. Ebenso der blaue Hinweiskasten der Anleitung auf der Übersicht (seit dem 02.11.2026 ein „i“ an der
+    Überschrift)."""
+    # Herkunft: test_material_wiki.py::test_quelltext_ohne_funktion; Hinweiskasten: test_material_anleitung.py::
+    # test_hinweis_und_links_in_der_oberflaeche. Routen 404, kein Feld, keine Spalte: test_mat_dokumente.py (Abschnitt 10).
+    for pfad in ("app/material/services/wikiverweis.py", "app/material/routes_wiki.py"):
+        assert not os.path.exists(os.path.join(WURZEL, pfad)), pfad
+    js, css, app_css = (lies("app/material/static/material.js"), lies("app/material/static/material.css"),
+                        lies("app/static/css/app.css"))
+    for wort in ("wikiZeile", "wikiWahl", "wiki-waehlen", "fp-wiki", "/wiki/seiten", "/wiki`", "wiki_aendern",
+                 "f.wiki", "anleitungBauen", "anleitungLaden", "anleitungEinsetzen", "abschnittPruefung",
+                 "ANLEITUNG_REINIGUNG", "markdownBereit", "pr.anleitung", "mat-anleitung\"", ".mat-anleitung",
+                 "mat-wikizeile", "mat-wikiwahl", "Prüfanleitung aus der Strömipedia", "Prüfanleitung in der Strömipedia",
+                 "Prüfanleitung verknüpft", 'mehrDazu("pruefanleitung")', "anleitungHinweis", "mat-anleitung-hinweis"):
+        assert wort not in js, wort
+    for wort in ("mat-wikizeile", "mat-wikiwahl", ".mat-anleitung {", ".mat-anleitung >", ".mat-anleitung-"):
+        assert wort not in css and wort not in app_css, wort
+    # Übung: keine Felder der Funktion in den Antworten, keine Schritte dazu.
+    uebung = lies("app/static/js/uebung/material.js")
+    assert "wiki_aendern" not in uebung and "anleitung: null" not in uebung and "wiki: null" not in uebung
+    assert "Prüfanleitung" not in uebung and "Prüfanleitung" not in lies("app/einfuehrung.py")
+    assert '"pruefanleitung"' not in lies("app/material/services/anleitung.py")
+    for pfad in ("app/anleitung.py", "app/material/services/katalog.py", "app/material/services/pruefung.py",
+                 "app/material/routes.py"):
+        assert "wikiverweis import" not in lies(pfad) and "import wikiverweis" not in lies(pfad), pfad
+    print("Kein Rest der Prüfanleitung bestanden.")
 
 
 if __name__ == "__main__":

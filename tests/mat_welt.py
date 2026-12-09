@@ -2683,3 +2683,273 @@ def ordner_journal(app, fid):
     return [(json.loads(z["before_json"] or "null"), json.loads(z["after_json"] or "null"))
             for z in zeilen(app, "SELECT * FROM mat_audit WHERE entity = 'folder' AND entity_id = ? AND action = 'geaendert' "
                                  "ORDER BY id", (fid,))]
+
+
+# --- Herstellerdokumente, Anleitung in der Strömipedia, entfernte Prüfanleitung ----------------------------------------
+# Für tests/test_mat_dokumente.py (Plan „Tests nach Funktion“, Funktion dokumente). Bis Dezember 2026 standen diese Hilfen
+# in test_material_dokumente.py, test_material_anleitung.py, test_material_wiki.py und test_module_uiux_u3.py.
+
+DOK_PDF_A = PDF + b"%inhalt-a"          # drei Inhalte für die Ablage nach Inhalt (Schritt 18)
+DOK_PDF_B = PDF + b"%inhalt-b"
+DOK_PDF_C = PDF + b"%inhalt-c"
+
+
+def dok_sha(daten):
+    """SHA-256 als Hex – der Name einer Dokumentdatei ist <dok_sha(inhalt)><Endung>. (Bis Dezember 2026
+    test_material_dokumente.sha.)"""
+    import hashlib
+    return hashlib.sha256(daten).hexdigest()
+
+
+def dok_hoch(c, url, inhalt, name, **felder):
+    """Eine Datei als multipart „file“ samt Feldern an url schicken – liefert die Antwort. (Bis Dezember 2026
+    test_material_dokumente.hoch.)"""
+    return c.post(url, data=dict(felder, file=(io.BytesIO(inhalt), name)), headers=H, content_type="multipart/form-data")
+
+
+def dok_ordner(tmp):
+    """Der Ordner der Herstellerdokumente im Datenordner (media/material/dok)."""
+    return os.path.join(tmp, "media", "material", "dok")
+
+
+def dok_dateien(tmp):
+    """Die Dokumentdateien auf der Platte – ohne Zwischendateien (die dürfen nach keinem Aufruf übrig sein). (Bis
+    Dezember 2026 test_material_dokumente.dateien.)"""
+    try:
+        namen = sorted(os.listdir(dok_ordner(tmp)))
+    except FileNotFoundError:
+        return set()
+    assert not [n for n in namen if n.startswith(".")], namen
+    return set(namen)
+
+
+def dokument_anlegen(c, pid, inhalt, name="anleitung.pdf", **felder):
+    """Ein Herstellerdokument an Produkt pid hochladen (Vorgabe: Gebrauchsanleitung, gültig ab 01.01.2024) – liefert
+    (Kennung, Dokument aus der Antwort). (Bis Dezember 2026 test_material_dokumente.dokument_anlegen.)"""
+    r = dok_hoch(c, f"/api/material/produkte/{pid}/dokumente", inhalt, name,
+                 **dict({"kind": "gebrauchsanleitung", "valid_from": "2024-01-01"}, **felder))
+    assert r.status_code == 201, r.get_json()
+    return r.json["dokument_id"], next(d for d in r.json["dokumente"] if d["id"] == r.json["dokument_id"])
+
+
+def dok_produkt_neu(kp, ids, nr="NP-1"):
+    """Ein weiteres Produkt in der Kategorie ids["karabiner"] – liefert seine Kennung. (Bis Dezember 2026
+    test_material_dokumente._neues_produkt.)"""
+    r = kp.post("/api/material/produkte", json={"category_id": ids["karabiner"], "manufacturer": "Testwerk",
+                                                "model": f"Neu {nr}", "article_no": nr, "material_kind": "metall_hardware",
+                                                "interval_months": 12})
+    assert r.status_code == 201, r.get_json()
+    return r.json["produkt"]["id"]
+
+
+def dok_import_produkt(n, datei):
+    """Ein Produkt der Katalogdatei (Format 2) mit einer Gebrauchsanleitung aus dem Archiv. (Bis Dezember 2026
+    test_material_dokumente._produkt.)"""
+    return {"uid": f"{n:032x}", "kategorie": ["Importkategorie"], "hersteller": "Importwerk", "modell": f"Modell {n}",
+            "artikelnummer": f"IW-{n}", "materialart": "metall_hardware", "intervall_monate": 12,
+            "dokumente": [{"art": "gebrauchsanleitung", "titel": "Anleitung", "datei": datei}]}
+
+
+def dok_katalog_zip(produkte, dateien_im_archiv, formulare=None, komprimiert=True):
+    """Eine Katalogdatei (Format 2, Kategorie „Importkategorie“) mit den Produkten und Dateien. (Bis Dezember 2026
+    test_material_dokumente._zip; komprimiert=False wie _import_zip.)"""
+    import json
+    import zipfile
+    buf = io.BytesIO()
+    daten = {"format": "stroemis-material-katalog", "version": 2,
+             "kategorien": [{"uid": "b" * 32, "name": "Importkategorie", "materialart": "metall_hardware",
+                             "intervall_monate": 12}],
+             "produkte": produkte}
+    if formulare is not None:
+        daten["formulare"] = formulare
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED if komprimiert else zipfile.ZIP_STORED) as z:
+        z.writestr("katalog.json", json.dumps(daten))
+        for name, inhalt in dateien_im_archiv.items():
+            z.writestr(name, inhalt)
+    return buf.getvalue()
+
+
+def _log_stufen():
+    import logging
+
+    class LogStufen(logging.Handler):
+        """Alle Meldungen eines Loggers als (Stufe, Text) in self.zeilen. (Bis Dezember 2026
+        test_material_dokumente._Log.)"""
+
+        def __init__(self):
+            super().__init__()
+            self.zeilen = []
+
+        def emit(self, record):
+            self.zeilen.append((record.levelno, record.getMessage()))
+    return LogStufen
+
+
+LogStufen = _log_stufen()
+
+
+def dok_altbestand(tmp, app, pid):
+    """Dateien und Zeilen, wie sie bis Schritt 17 entstanden: fünf Zeilen mit Zufallsnamen – drei Kopien von DOK_PDF_A
+    (Prüfsumme leer, falsch, richtig), DOK_PDF_B mit der Prüfsumme von A, eine Zeile ohne Datei – und ein Link; das
+    Kennzeichen „dok_inhalt“ fehlt wie vor Schritt 18. Liefert die fünf Namen. (Bis Dezember 2026
+    test_material_dokumente._altbestand.)"""
+    import secrets
+    ordner_ = dok_ordner(tmp)
+    os.makedirs(ordner_, exist_ok=True)
+    namen = [secrets.token_hex(10) + ".pdf" for _ in range(5)]
+    for n in namen[:3]:
+        with open(os.path.join(ordner_, n), "wb") as fh:
+            fh.write(DOK_PDF_A)
+    with open(os.path.join(ordner_, namen[3]), "wb") as fh:
+        fh.write(DOK_PDF_B)
+    # namen[4]: Zeile ohne Datei.
+    with app.app_context():
+        from app import db
+        for n, s, g in ((namen[0], "", 0), (namen[1], "f" * 64, 1), (namen[2], dok_sha(DOK_PDF_A), len(DOK_PDF_A)),
+                        (namen[3], dok_sha(DOK_PDF_A), len(DOK_PDF_B)), (namen[4], "", 0)):
+            db.execute("INSERT INTO mat_product_document (product_id, kind, title, file_path, mime, size, sha256, valid_from, "
+                       "uploaded_at) VALUES (?, 'gebrauchsanleitung', ?, ?, 'application/pdf', ?, ?, '2024-01-01', 'x')",
+                       (pid, "Alt " + n[:4], n, g, s))
+        db.execute("INSERT INTO mat_product_document (product_id, kind, title, url, valid_from, uploaded_at) "
+                   "VALUES (?, 'datenblatt', 'Link', 'https://hersteller.example/x', '2024-01-01', 'x')", (pid,))
+        db.execute("DELETE FROM mat_meta WHERE schluessel = 'dok_inhalt'")     # wie eine Datenbank vor Schritt 18
+    return namen
+
+
+def meta_wert(tmp, schluessel):
+    """Ein Wert aus mat_meta, an einer eigenen Verbindung gelesen (None, wenn es ihn nicht gibt). (Bis Dezember 2026
+    test_material_dokumente._meta.)"""
+    conn = sqlite3.connect(os.path.join(tmp, "stroemis.db"))
+    try:
+        r = conn.execute("SELECT wert FROM mat_meta WHERE schluessel = ?", (schluessel,)).fetchone()
+        return r[0] if r else None
+    finally:
+        conn.close()
+
+
+def datei_aelter(pfad, tage):
+    """Die Änderungszeit einer Datei um tage zurücksetzen. (Bis Dezember 2026 test_material_dokumente._alt_machen.)"""
+    alt = os.path.getmtime(pfad) - tage * 86400
+    os.utime(pfad, (alt, alt))
+
+
+def dok_aufbau(tmp):
+    """umgebung(tmp) und der Grundkatalog (katalog_grund) – liefert (app, k, ids)."""
+    app, k = umgebung(tmp)
+    return app, k, katalog_grund(k["adm"])
+
+
+def dok_welt(tmp):
+    """dok_aufbau(tmp), schnell kopiert (welt_kopie) – liefert (app, k, ids)."""
+    return welt_kopie(dok_aufbau, tmp)
+
+
+def antwort_ok(r, code=200):
+    """Der Statuscode ist code – liefert das JSON. (Bis Dezember 2026 test_material_anleitung.ok, test_material_wiki.ok.)"""
+    assert r.status_code == code, (r.status_code, r.get_json(silent=True))
+    return r.get_json()
+
+
+def anleitung_verweise(c, pfad="/materialablage/pruefungen"):
+    """Die Adressen der Anleitung, die eine Seite dem Browser mitgibt (data-anleitung am <main>) – {Thema: Adresse}.
+    (Bis Dezember 2026 test_material_anleitung.verweise.)"""
+    import html
+    import json
+    seite = c.get(pfad)
+    assert seite.status_code == 200, (pfad, seite.status_code)
+    m = re.search(r'data-anleitung="([^"]*)"', seite.get_data(as_text=True))
+    assert m, pfad
+    return json.loads(html.unescape(m.group(1)))
+
+
+def wiki_seite(adm, titel, inhalt, eltern=None):
+    """Eine Seite der Strömipedia anlegen – liefert sie (id, slug …)."""
+    d = {"title": titel, "content": inhalt}
+    if eltern:
+        d["parent_id"] = eltern
+    return antwort_ok(adm.post("/api/wiki/pages", json=d), 201)["page"]
+
+
+def wiki_freigeben(adm, seite, unterseiten=True):
+    """Eine Seite der Strömipedia für alle Angemeldeten freigeben (samt Unterseiten oder nur sie selbst). (Bis Dezember
+    2026 test_material_anleitung.freigeben.)"""
+    antwort_ok(adm.put(f"/api/wiki/pages/{seite['id']}/share", json={"is_public": True, "public_children": unterseiten}))
+
+
+def anleitung_artikel_freigeben(adm, p):
+    """Wurzel und Unterseiten einzeln freigeben – „Rechtesystem“ bleibt lesebeschränkt (beides zugleich geht nicht, und
+    eine Freigabe samt Unterseiten lehnt die Strömipedia ab, solange darunter eine beschränkte Seite liegt). (Bis Dezember
+    2026 test_material_anleitung.artikel_freigeben.)"""
+    for n in ("wurzel", "pruefung", "bestand", "import"):
+        wiki_freigeben(adm, p[n], unterseiten=False)
+
+
+def anleitung_artikel(adm, frei=True):
+    """Der Teilbaum wie nach dem ZIP-Import: „Materialablage“ mit Unterseiten; „Bestand“ ohne die Überschrift
+    „Artikelliste des Ordners“, „Rechtesystem“ lesebeschränkt, „Katalog“ fehlt. Dazu ein gleichnamiger Einzelartikel
+    ohne Unterseiten, der nicht gemeint ist. frei: „Materialablage“ samt Unterseiten für alle Angemeldeten freigegeben –
+    seit dem 01.11.2026 zählen nur solche Seiten (Entscheidung nach der Sicherheitsprüfung). Liefert {Name: Seite}. (Bis
+    Dezember 2026 test_material_anleitung.artikel.)"""
+    einzel = wiki_seite(adm, "Materialablage", "# Materialablage\n\nPlatzhalter ohne Unterseiten\n")
+    wurzel = wiki_seite(adm, "Materialablage", "# Materialablage\n\nPlatzhalter\n")
+    p = {"wurzel": wurzel, "einzel": einzel,
+         "pruefung": wiki_seite(adm, "Prüfung", "# Prüfung\n\n## Prüfung starten\n\nPlatzhalter\n\n```\n"
+                                                "## Speichern und Reservierung\n```\n", wurzel["id"]),
+         "bestand": wiki_seite(adm, "Bestand", "# Bestand\n\n## Nummern\n\nPlatzhalter\n", wurzel["id"]),
+         "rechte": wiki_seite(adm, "Rechtesystem", "# Rechtesystem\n\n## Freigaben je Ordner\n", wurzel["id"])}
+    p["import"] = wiki_seite(adm, "Bestandsimport", "# Bestandsimport\n\n## Wie Werte gelesen werden\n", p["bestand"]["id"])
+    antwort_ok(adm.put(f"/api/wiki/pages/{p['rechte']['id']}/restrict", json={"read_restricted": True}))
+    if frei:
+        anleitung_artikel_freigeben(adm, p)
+    return p
+
+
+def willkommen_zahl(c):
+    """Wie oft die Übersicht der Materialablage das Willkommen mitbringt (0 oder 1). (Bis Dezember 2026
+    test_material_anleitung.willkommen.)"""
+    return c.get("/materialablage").get_data(as_text=True).count('id="mat-willkommen"')
+
+
+@contextmanager
+def stroemis_name(wert):
+    """STROEMIS_NAME für die Dauer eines Blocks setzen (None: entfernen) – danach wie vorher; „stroemis-dev“ macht den
+    Server zur Entwicklung (Hinweis „Entwicklungsserver“). (Wie test_module_uiux_u3.Umgebung.)"""
+    alt = os.environ.get("STROEMIS_NAME")
+    if wert is None:
+        os.environ.pop("STROEMIS_NAME", None)
+    else:
+        os.environ["STROEMIS_NAME"] = wert
+    try:
+        yield
+    finally:
+        if alt is None:
+            os.environ.pop("STROEMIS_NAME", None)
+        else:
+            os.environ["STROEMIS_NAME"] = alt
+
+
+PRUEFANLEITUNG_TITEL = "Platzhalter Anleitung Alt"
+
+
+def pruefanleitung_aufbau(tmp):
+    """Für die entfernte Prüfanleitung aus der Strömipedia: Material-Verwaltung mit Wiki-Stufe (mvw, hätte früher
+    verknüpfen dürfen), Material-Verwaltung ohne (mv), Materialwart, Prüfer mit Wiki-Stufe (pw); eine öffentliche
+    Wiki-Seite mit Abschnitt „Prüfung“; ein Lager mit zwei Karabinern. Eine Verknüpfung aus der Zeit vor dem 04.11.2026
+    lässt sich nicht mehr anlegen – die Spalte gibt es seit Schritt 37 nicht mehr. (Bis Dezember 2026
+    test_material_wiki.aufbau.)"""
+    app, k = umgebung(tmp)
+    adm = k["adm"]
+    mvw, _ = neues_konto(app, "mvwiki@example.org", name="MV Wiki", rechte={"material": 3, "wiki": 1})
+    pw, _ = neues_konto(app, "pruefer3@example.org", "lesen", name="Prüfer Drei", mat_pruefer=True,
+                        urkundennummer="1012-4720", rechte={"material": 1, "wiki": 1})
+    ids = katalog_grund(adm)
+    formulare = pruef_formulare(k["katalog"], ids)
+    gid, _ = gliederung(adm)
+    lager = ordner(k["wart"], gid, "Lager Musterstadt")
+    art = [neuer_artikel(k["wart"], ids["hms"], lager, serial_no=f"WK-000{n}")["id"] for n in range(1, 3)]
+    unterschreiben(pw)
+    seite = antwort_ok(adm.post("/api/wiki/pages", json={"title": PRUEFANLEITUNG_TITEL,
+                                                         "content": "## Prüfung\n\nSchritt eins\n"}), 201)["page"]
+    antwort_ok(adm.put(f"/api/wiki/pages/{seite['id']}/share", json={"is_public": True, "public_children": False}))
+    return SimpleNamespace(app=app, k=k, adm=adm, mv=k["katalog"], mvw=mvw, pw=pw, ids=ids, fid=formulare["karabiner"],
+                           art=art, seite=seite)
