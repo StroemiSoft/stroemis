@@ -1645,10 +1645,11 @@ def mailfehler_einfuegen(app, konto_ref, folder_id=None, art="mangel", rolle="ve
 
 
 # --- Katalog: Austausch, Bestandsliste, Produkt mit allen Feldern ---------------------------------------------------------
-# Kopien für tests/test_mat_katalog.py (Plan „Tests nach Funktion“, katalog Teil A); die Originale bleiben in ihren Dateien,
-# solange die dort noch gebraucht werden (test_material_import.csv_bytes/probelauf/uebernehmen/nach_nr; das Original
-# test_material_export.csv_lesen ist mit dem Umbau export_bericht fort, csv_lesen gilt nur noch hier). Seit katalog Teil B (test_mat_katalogimport.py) sind test_material_katalog.py und
-# test_material_importauftrag.py fort; test_material.py reicht import_abwarten von hier weiter.
+# Kopien für tests/test_mat_katalog.py (Plan „Tests nach Funktion“, katalog Teil A). Das Original
+# test_material_export.csv_lesen ist mit dem Umbau export_bericht fort, csv_lesen gilt nur noch hier. Seit katalog Teil B
+# (test_mat_katalogimport.py) sind test_material_katalog.py und test_material_importauftrag.py fort; test_material.py reicht
+# import_abwarten von hier weiter. Seit bestandsimport (test_mat_bestandsimport.py) ist test_material_import.py fort – die
+# Bestandsliste-Hilfen hier und im Abschnitt „Bestandsimport“ unten sind die einzigen Fassungen.
 
 def import_abwarten(c, r, sekunden=120):
     """Katalogimport im Hintergrund (seit 24.10.2026): r ist die Antwort auf POST …/katalog/import (202 mit dem
@@ -1751,7 +1752,7 @@ def csv_lesen(daten):
 
 
 def bestandsliste_csv(zeilen_, kodierung="utf-8-sig", trenn=";"):
-    """Eine Bestandsliste als CSV-Bytes. (Wie test_material_import.csv_bytes.)"""
+    """Eine Bestandsliste als CSV-Bytes. (Bis Dezember 2026 test_material_import.csv_bytes.)"""
     import csv
     buf = io.StringIO()
     csv.writer(buf, delimiter=trenn, lineterminator="\r\n").writerows(zeilen_)
@@ -1767,17 +1768,17 @@ def _bestandsimport_senden(c, url, daten, name, felder):
 
 
 def bestandsimport_probelauf(c, fid, daten, name="liste.csv", **felder):
-    """Probelauf des Bestandsimports in den Ordner – liefert die Antwort. (Wie test_material_import.probelauf.)"""
+    """Probelauf des Bestandsimports in den Ordner – liefert die Antwort. (Bis Dezember 2026 test_material_import.probelauf.)"""
     return _bestandsimport_senden(c, f"/api/material/ordner/{fid}/import/probelauf", daten, name, felder)
 
 
 def bestandsimport_uebernehmen(c, fid, daten, name="liste.csv", **felder):
-    """Bestandsimport in den Ordner übernehmen – liefert die Antwort. (Wie test_material_import.uebernehmen.)"""
+    """Bestandsimport in den Ordner übernehmen – liefert die Antwort. (Bis Dezember 2026 test_material_import.uebernehmen.)"""
     return _bestandsimport_senden(c, f"/api/material/ordner/{fid}/import", daten, name, felder)
 
 
 def nach_nr(bericht):
-    """Die Zeilen eines Importberichts nach ihrer Nummer. (Wie test_material_import.nach_nr.)"""
+    """Die Zeilen eines Importberichts nach ihrer Nummer. (Bis Dezember 2026 test_material_import.nach_nr.)"""
     return {z["nr"]: z for z in bericht["zeilen"]}
 
 
@@ -2953,3 +2954,144 @@ def pruefanleitung_aufbau(tmp):
     antwort_ok(adm.put(f"/api/wiki/pages/{seite['id']}/share", json={"is_public": True, "public_children": False}))
     return SimpleNamespace(app=app, k=k, adm=adm, mv=k["katalog"], mvw=mvw, pw=pw, ids=ids, fid=formulare["karabiner"],
                            art=art, seite=seite)
+
+
+# --- Bestandsimport (Excel/CSV-Bestandslisten, Nacharbeit) --------------------------------------------------------------
+# Für tests/test_mat_bestandsimport.py und test_mat_bestand_browser.py (Abschnitt 8). Bis Dezember 2026 standen diese
+# Hilfen in test_material_import.py; bestandsliste_csv, bestandsimport_probelauf, bestandsimport_uebernehmen und nach_nr
+# (oben, Abschnitt Katalog) sind seitdem die einzigen Fassungen.
+
+BESTANDSLISTE_KOPF = ["Hersteller", "Modell", "Seriennummer"]
+
+
+def bestandsliste_xlsx(zeilen_, blaetter=None, formate=None):
+    """Eine Arbeitsmappe; blaetter: weitere Blätter davor (Liste von Zeilenlisten); formate: {(zeile, spalte): Format}
+    (1-basiert). (Bis Dezember 2026 test_material_import.xlsx_bytes.)"""
+    import openpyxl
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+    for n, inhalt in enumerate((blaetter or []) + [zeilen_]):
+        ws = wb.create_sheet(f"Blatt {n + 1}")
+        for z in inhalt:
+            ws.append(z)
+    for (r, c), fmt in (formate or {}).items():
+        ws.cell(row=r, column=c).number_format = fmt
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def grund_codes(z):
+    """Die Codes der Gründe einer Zeile des Importberichts. (Bis Dezember 2026 test_material_import.codes.)"""
+    return [g["code"] for g in z["gruende"]]
+
+
+def mat_tabellen_stand(app):
+    """Zeilenzahlen aller mat_-Tabellen und mat_meta (samt Inventarzähler) – vor und nach einem Probelauf gleich. (Bis
+    Dezember 2026 test_material_import.stand_aller_tabellen.)"""
+    with app.app_context():
+        from app import db
+        namen = [r["name"] for r in db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE "
+                                              "'mat\\_%' ESCAPE '\\' AND name NOT LIKE '%fts%' ORDER BY name")]
+        out = {t: db.query(f"SELECT COUNT(*) AS n FROM {t}", one=True)["n"] for t in namen}
+        out["mat_meta"] = db.query("SELECT * FROM mat_meta ORDER BY schluessel")
+        return out
+
+
+def mat_texte(app):
+    """Alles, was in den mat_-Tabellen steht, als ein Text (für „steht nirgends“). (Bis Dezember 2026
+    test_material_import.alle_texte.)"""
+    import json
+    with app.app_context():
+        from app import db
+        namen = [r["name"] for r in db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE "
+                                              "'mat\\_%' ESCAPE '\\' ORDER BY name")]
+        return json.dumps({t: db.query(f"SELECT * FROM {t}") for t in namen}, ensure_ascii=False, default=str)
+
+
+def plus_monate(d, monate):
+    """d plus monate Kalendermonate wie der Server (interval.plus_monate). (Bis Dezember 2026 test_material_import.plus.)"""
+    from app.material.services.interval import plus_monate as plus
+    return plus(d, monate)
+
+
+def import_produkt(mv, kategorie, hersteller, modell, nr, **felder):
+    """Ein Metallprodukt mit 12 Monaten Intervall (felder ändern es) – liefert die Kennung. (Bis Dezember 2026
+    test_material_import.produkt.)"""
+    d = dict({"category_id": kategorie, "manufacturer": hersteller, "model": modell, "article_no": nr,
+              "material_kind": "metall_hardware", "interval_months": 12}, **felder)
+    return antwort_ok(mv.post("/api/material/produkte", json=d), 201)["produkt"]["id"]
+
+
+def nacharbeit_offen(app, fid):
+    """Die offenen Zeilen der Nacharbeit im Zielordner fid. (Bis Dezember 2026 test_material_import.offene_zeilen.)"""
+    return zeilen(app, "SELECT r.* FROM mat_import_row r JOIN mat_import i ON i.id = r.import_id WHERE i.folder_id = ? "
+                       "AND r.status = 'offen' ORDER BY r.id", (fid,))
+
+
+def nacharbeit_csv_lesen(daten):
+    """Die Nacharbeits-CSV (BOM, „;“) als Liste von Zeilen. (Bis Dezember 2026 test_material_import._csv_lesen.)"""
+    import csv
+    return list(csv.reader(io.StringIO(daten.decode("utf-8-sig")), delimiter=";"))
+
+
+def dienst_abgelehnt(f, *a, code=400):
+    """f(*a) lehnt mit Abgelehnt(code) ab – liefert den Text. (Bis Dezember 2026 test_material_import._abgelehnt.)"""
+    from app.material.services import Abgelehnt
+    try:
+        f(*a)
+    except Abgelehnt as exc:
+        assert exc.code == code, (exc.code, str(exc))
+        return str(exc)
+    raise AssertionError(f"keine Ablehnung: {a!r}"[:200])
+
+
+def vereinsliste(p, T):
+    """Eine typische Vereinsliste: Titelzeilen, Personenspalte, Bezeichnung links vom Typ, Größe und Standort,
+    Baujahr nur als Jahr (Platzhalterwerte). p: Vorsatz der Seriennummern, T: heute. (Bis Dezember 2026
+    test_material_import.vereinsliste.)"""
+    letzte = datum_de(plus_monate(T, -7))
+    naechste = datum_de(plus_monate(T, 3))
+    return [["Bestandsliste OG Musterstadt (Platzhalter)"], ["Stand: 01.09.2026"], [],
+            ["Lfd. Nr.", "Bezeichnung", "Hersteller", "Typ", "Größe", "Seriennummer", "Baujahr", "Kaufdatum",
+             "letzte Prüfung", "nächste Prüfung", "Standort", "Ausgegeben an", "Anzahl", "Bemerkung"],
+            [1, "Karabiner", "Testwerk", "HMS Beta", "", f"{p}-0001", "2019", "05/2019", letzte, "", "MTW",
+             "Platzhalter Person A", 1, "Platzhalter-Bemerkung"],
+            [2, "Gurt", "Testwerk", "Gurt Alpha", "M", f"{p}-0002", "03/2019", "", letzte, "", "MTW", "", 1, ""],
+            [3, "Gurt", "Testwerk", "Gurt Alpha", "L", f"{p}-0003", "2019", "", "", "", "Lager", "", 1, ""],
+            [4, "Karabiner", "Testwerk", "HMS Beta", "", f"{p}-0004", "", "", "", naechste, "Lager", "", "", ""],
+            [5, "Helm", "Kopfwerk", "Platzhalterhelm", "", f"{p}-0005", "", "", "", "", "MTW", "", 1, ""],
+            [6, "Karabiner", "Testwerk", "HMS Beta", "", f"{p}-0006", "", "", "", "", "MTW", "Platzhalter Person B", 1,
+             "Größe egal"],
+            [7, "Karabiner", "Testwerk", "HMS Beta", "", "", "", "", "", "", "", "", 1, ""]]
+
+
+def bestandsimport_aufbau(tmp):
+    """Umgebung, Katalog (Gurt Alpha textil, HMS Beta Metall), Gliederung „OG Musterstadt“ mit „Lager Musterstadt“.
+    Liefert ein SimpleNamespace: app, k, ids, gid, system, lager, w (Materialwart), adm, mv (Material-Verwaltung). (Bis
+    Dezember 2026 test_material_import.aufbau.)"""
+    app, k = umgebung(tmp)
+    ids = katalog_grund(k["adm"])
+    gid, system = gliederung(k["adm"])
+    lager = ordner(k["wart"], gid, "Lager Musterstadt")
+    return SimpleNamespace(app=app, k=k, ids=ids, gid=gid, system=system, lager=lager, w=k["wart"], adm=k["adm"],
+                           mv=k["katalog"])
+
+
+def bestandsimport_welt(tmp):
+    """bestandsimport_aufbau(tmp), schnell kopiert (welt_kopie)."""
+    return welt_kopie(bestandsimport_aufbau, tmp)
+
+
+def _zwei_gliederungen_ohne_b(tmp):
+    """zwei_gliederungen ohne die Clients aus B (welt_kopie meldet nur die Konten aus umgebung() neu an)."""
+    t = zwei_gliederungen(tmp)
+    return SimpleNamespace(**{n: w for n, w in vars(t).items() if n not in ("wart_b", "pruefer_b")})
+
+
+def zwei_gliederungen_welt(tmp):
+    """zwei_gliederungen(tmp), schnell kopiert (welt_kopie); wart_b und pruefer_b melden sich in der Kopie neu an."""
+    t = welt_kopie(_zwei_gliederungen_ohne_b, tmp)
+    t.wart_b = anmelden(t.app, "wart_b@example.org", "passwort1")
+    t.pruefer_b = anmelden(t.app, "pruefer_b@example.org", "passwort1")
+    return t

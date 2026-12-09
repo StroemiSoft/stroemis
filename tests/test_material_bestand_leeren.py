@@ -25,7 +25,7 @@ from test_material import (H, PDF, jpeg, katalog_grund, make_app, neuer_artikel,
 from test_material_beispielbestand import laufen as beispiel_laufen  # noqa: E402
 from test_material_dev_zuruecksetzen import (DEV, KIND, bestand_aufbauen, dateien, rechte,  # noqa: E402
                                              umwelt)
-from test_material_import import ok  # noqa: E402
+from mat_welt import antwort_ok as ok  # noqa: E402
 from mat_welt import ordner as ordner_neu  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

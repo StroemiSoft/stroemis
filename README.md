@@ -1968,6 +1968,11 @@ python tests/test_mat_katalogimport.py  # Katalogimport (Teil B des Katalogs): E
                                         # Kategorie umbenennen, Warnungen bei Kategoriewechsel und verschobenen Kategorien, Import im
                                         # Hintergrund (Auftrag, Übernehmen, SIGKILL, Aufräumen, Plattenplatz), Petzl-Skript (dev → Export →
                                         # Import); im Browser: test_mat_bestand_browser (Abschnitt 7)
+python tests/test_mat_bestandsimport.py # Bestandsimport: Lesen (CSV, xlsx, Grenzen), Spalten und Werte (Seriennummer ab 3 Zeichen,
+                                        # Daten, Fälligkeit, Pflichtangaben, Sammelzeilen, ohne Seriennummernspalte), Produktabgleich
+                                        # (Varianten, Dubletten, Rückruf, DEMO), Probelauf und Übernehmen (Wiederholung, Ordnerspalte,
+                                        # Last), Nacharbeit (je Angabe übernehmen, melden, CSV-Rundweg), Rechte, Datenschutz und Frist,
+                                        # Migration 12; im Browser: test_mat_bestand_browser (Abschnitt 8)
 python tests/test_mat_bestand.py         # Bestand: Ordner, Artikel, Datumsangaben, Stammdaten fest nach der ersten Prüfung (Dienst 409,
                                         # Trigger, Migration 14), Systemnummer, Länge, Teilnummern, Ordnerseite mit dem ganzen Zweig;
                                         # Nummern- und Produktsuche, Suche außerhalb des eigenen Bereichs (Steckbrief, QR, Protokoll,
@@ -1979,7 +1984,9 @@ python tests/test_mat_bestand_browser.py # Bestand im Browser: Ordnerseite mit G
                                         # und Nutzerverwaltung (Material, einziger Materialwart, Häkchen „Prüfer“, Verlauf, Vorgabe) – 1280×900;
                                         # Katalog (Name und Bemerkung, Produktdialog, „Bestandteile bearbeiten“ mit Pfeilen, Nummern der
                                         # Bestandteile, Produktwechsel) und Katalogimport (fragen, hochladen mit Fortschritt, „Datei wird
-                                        # abgelegt …“, Fokus, „Übernehmen“, „Bericht ansehen“) – 1280×900
+                                        # abgelegt …“, Fokus, „Übernehmen“, „Bericht ansehen“) – 1280×900; Bestandsimport (Einstieg,
+                                        # zu groß, belegt, Bericht, Zuordnung ändern, ohne Seriennummernspalte, Nacharbeit mit Karten,
+                                        # Filter und „alle offenen“) – 1280×900, kurz 360×740
 python tests/test_mat_freigaben.py      # Freigaben und Rechte: Modulstufe und Rollen (Migration 9 → 10, ohne Stufe wirkt nichts – alle Routen),
                                         # Freigaben erteilen, ändern, entziehen, verlängern, Übernahme-Schutz, Rechte je Person in einer
                                         # Transaktion, Rollen gegen die Schnittstelle (Node), Personensuche, Nutzerverwaltung, Verlauf des Kontos
@@ -2017,8 +2024,6 @@ python tests/test_mat_antrag_browser.py  # Änderungsanträge im Browser 1280 Ma
                                         # Jahresbericht (Dateien auf Abruf frisch, Seite des Berichts, Datumsfehler am Feld),
                                         # „Fälligkeiten je Ordner“ (zugeklappt, Gliederung ausblenden) und die Anleitung in der
                                         # Strömipedia (Willkommen, „i“ an den Überschriften, „Mehr dazu“)
-python tests/test_material_systemnummer.py  # Seriennummern ab 3 Zeichen im Bestandsimport und in der globalen Suche (Systemnummer per
-                                         # Antrag: test_mat_antrag; direkt: test_mat_bestand)
 python tests/test_material_ohne_kritisch.py  # „kritisch“ entfernt (03.11.2026): Oberfläche statisch (Formular-Editor: test_mat_formular,
                                              # Prüfung: test_mat_pruefung, Jahresbericht und CSV: test_mat_export_bericht, Katalogimport mit
                                              # und Export ohne: test_mat_katalogimport)
@@ -2355,6 +2360,10 @@ tests/
                    Format 1 und JSON, Kommandozeile, Rechte), Befunde der Durchsicht, ZIP-Sicherheit, Kategorie
                    umbenennen, Warnungen bei Kategoriewechsel, Import im Hintergrund, Petzl-Skript (dev → Produktion);
                    im Browser test_mat_bestand_browser.py (Abschnitt 7)
+  test_mat_bestandsimport.py
+                   Materialablage, Bestandsimport: Lesen der Liste, Spalten und Werte, Produktabgleich, Probelauf und
+                   Übernehmen, Nacharbeit, Rechte, Datenschutz und Frist, Migration 12; im Browser
+                   test_mat_bestand_browser.py (Abschnitt 8)
   test_material_nach_merge.py
                    Materialablage, Liste nach dem Merge: Rückruf nach Antrag wieder offen, Rückruf-Text nach dem Stand
                    beim Versand, Oberfläche (statisch) (Lebenslauf-Kennung, HEAD, Bremse, Prüfseite und Schritt 32:
