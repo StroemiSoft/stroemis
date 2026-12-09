@@ -34,6 +34,14 @@ Funktion umbauen“); die Schnittstelle prüft test_mat_antrag.py.
      die Meldung mit Jahr-Auswahl); Datumsfehler am Feld (Format bzw. ungültiger Tag, aria-invalid). Ersetzt die
      Quelltext-Vergleiche aus test_material_export (test_lebenslauf_jeder_abruf_frisch, test_rechte), test_material_bericht
      (test_oberflaeche), test_material_uebersicht_aus (test_oberflaeche_statisch) und test_material_uebersicht_zu (Node.js).
+  8. Anleitung in der Strömipedia (Funktion „dokumente“, Schnittstelle in test_mat_dokumente.py; zuletzt, weil erst hier
+     der Artikel „Materialablage“ freigegeben wird): das Willkommen beim ersten Besuch der Übersicht ohne Übungsangebot
+     („Später“, „Anleitung lesen“ mit dem Fokus, Zurück schließt, danach nie wieder), die Anleitung als EIN „i“ IN der
+     Überschrift (Übersicht mit eigenem Satz, Prüfungen, Ordner, Artikel, Katalog, abgeschlossene und beendete
+     Prüfdurchgänge; Ziel und Anker je Thema), der offene Prüfdurchgang mit eigenem „i“ und „Mehr dazu“, „Mehr dazu“ auf
+     „Echtheit prüfen“ (inline-block). Ersetzt die Quelltext-Vergleiche aus test_material_anleitung
+     (test_willkommen_nach_dem_hinweis_entwicklungsserver, test_hinweis_und_links_in_der_oberflaeche) und die der
+     Materialablage aus test_module_kleinigkeiten (test_11_anleitung_als_i_an_der_ueberschrift).
 Alle Namen und Nummern sind Platzhalter."""
 import json
 import os
@@ -47,8 +55,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from mat_welt import (API, H, antrag_pruefen, beantragen, bestandsimport_uebernehmen, bestandsliste_csv,  # noqa: E402
-                      freigeben, katalog_grund, konto_mit_namen, konto_ref, mailfehler_einfuegen, mails, neuer_artikel,
-                      ohne_trigger, ordner, pruef_formulare, unterschrift_hinterlegen, zustand)
+                      durchgang, freigeben, katalog_grund, konto_mit_namen, konto_ref, mailfehler_einfuegen, mails,
+                      neuer_artikel, ohne_trigger, ordner, pruef_formulare, pruefung_festschreiben,
+                      unterschrift_hinterlegen, wiki_freigeben, wiki_seite, zustand)
 from test_mat_bestand_browser import alle_zu, da, rechteck, text, tippe, vorbereiten  # noqa: E402
 
 
@@ -917,6 +926,121 @@ def export_bericht(u, d, s):
     alle_zu(s)
 
 
+# --- 8. Anleitung in der Strömipedia (Funktion „dokumente“) ------------------------------------------------------------
+# Der Artikel „Materialablage“ wird erst hier angelegt und freigegeben – vorher hätte jede Rolle auf der Übersicht das
+# Willkommen bekommen (dieser Schritt läuft darum zuletzt).
+
+ANLEITUNG_NEU = "anleitung-neu@example.org"
+ANLEITUNG_SATZ = "Wie diese Seite funktioniert, erklärt die Anleitung in der Strömipedia."
+
+
+def _infos_im_h1(s):
+    """Die „i“ der Überschrift h1 (die Seite hat genau eine): je „i“ [aria-label, Text der Info, Links als [href, target,
+    rel, Klasse, Text]] – gelesen, nicht geöffnet. Dazu, ob ein „i“ einer Ansicht hinter statt in einer h1 steht."""
+    return s.js("""(() => { const h = [...document.querySelectorAll('h1')].filter((x) => x.getClientRects().length);
+      const i = h.length === 1 ? [...h[0].querySelectorAll('.info')] : [];
+      const hinter = [...document.querySelectorAll('h1 + .info, h1 ~ .info > .info-knopf')].length;
+      return { h1: h.length, hinter, infos: i.map((x) => [x.querySelector('.info-knopf').getAttribute('aria-label'),
+        x.querySelector('.info-text').textContent.replace(/\\s+/g, ' ').trim(),
+        [...x.querySelectorAll('.info-text a')].map((a) => [a.getAttribute('href'), a.target, a.rel, a.className,
+                                                             a.textContent.replace(/\\s+/g, ' ').trim()])]) }; })()""")
+
+
+def _kopf_anleitung(s, pfad, warten_auf, ziel, satz=ANLEITUNG_SATZ):
+    # Ersetzt: test_module_kleinigkeiten.py::test_11_anleitung_als_i_an_der_ueberschrift (material.js, anleitungKopf) –
+    # die Anleitung als EIN „i“ IN der Überschrift: ein Satz, worum es geht, und „Anleitung in der Strömipedia öffnen“
+    # (neuer Reiter); kein „i“ hinter der Überschrift.
+    vorbereiten(s, pfad, warten_auf)
+    assert da(s, "document.querySelector('h1 .info')", 10), pfad
+    i = _infos_im_h1(s)
+    assert i == {"h1": 1, "hinter": 0, "infos": [["Info zu Anleitung", f"{satz}Anleitung in der Strömipedia öffnen",
+                                                [[ziel, "_blank", "noopener", "mat-kopf-anleitung",
+                                                  "Anleitung in der Strömipedia öffnen"]]]]}, (pfad, i)
+
+
+def anleitung(u, d, s):
+    # Der Artikel wie nach dem ZIP-Import, für alle Angemeldeten freigegeben (samt Unterseiten).
+    wurzel = wiki_seite(u.adm, "Materialablage", "# Materialablage\n\nPlatzhalter\n")
+    seiten = {titel: wiki_seite(u.adm, titel, inhalt, wurzel["id"]) for titel, inhalt in (
+        ("Prüfung", "# Prüfung\n\n## Prüfung starten\n"), ("Bestand", "# Bestand\n\n## Artikelliste des Ordners\n"),
+        ("Prüfdurchgang", "# Prüfdurchgang\n\n## Abgeschlossene Prüfdurchgänge\n"),
+        ("Artikelseite und Lebenslauf", "# Artikelseite und Lebenslauf\n"), ("Katalog", "# Katalog\n"),
+        ("Nachweise und Protokolle", "# Nachweise und Protokolle\n\n## Seite „Echtheit prüfen“\n"))}
+    wiki_freigeben(u.adm, wurzel)
+    url = {t: f"/stroemipedia/{x['slug']}" for t, x in seiten.items()}
+    url["Materialablage"] = f"/stroemipedia/{wurzel['slug']}"
+    gid = u.sql("SELECT id FROM mat_folder WHERE name = 'Übung Gliederung'")[0]["id"]
+    _, neu_id = konto_mit_namen(u.app, u.adm, ANLEITUNG_NEU, name="Anleitung Neu")
+    freigeben(u.adm, gid, neu_id, "lesen")
+
+    # Ersetzt: test_material_anleitung.py::test_willkommen_nach_dem_hinweis_entwicklungsserver (material.js, willkommen) –
+    # ohne Übungsangebot (Seite mit angebot=False) und ohne Hinweis „Entwicklungsserver“ öffnet das Willkommen sofort,
+    # mit „Später“ und „Anleitung lesen“ (rot, mit dem Fokus); Zurück schließt es (S.dialogVerlauf). Mit Übung und nach dem
+    # Hinweis: test_einfuehrung_browser.py (_angebot_und_profil).
+    als(u, s, ANLEITUNG_NEU)
+    s.oeffnen("/materialablage", warten=0.3)
+    assert da(s, "document.querySelector('#mat-willkommen')?.open", 10), "Willkommen"
+    w = s.js("""(() => { const d = document.querySelector('#mat-willkommen'), a = d.querySelector('#mat-willkommen-los');
+      return { knoepfe: [...d.querySelectorAll('.dlg-actions > *')].filter((e) => !e.hidden).map((e) => [e.textContent, e.className]),
+               satz: d.querySelector('#mat-willkommen-uebung').hidden, fokus: document.activeElement.id,
+               los: [a.getAttribute('href'), a.target, a.rel], wieder: d.querySelector('#mat-willkommen-wieder').textContent,
+               offen: document.querySelectorAll('dialog[open]').length }; })()""")
+    # Ersetzt (Satz der Vorlage): test_module_kleinigkeiten.py::test_11_anleitung_als_i_an_der_ueberschrift (seite.html).
+    assert w == {"knoepfe": [["Später", "btn secondary"], ["Anleitung lesen", "btn"]], "satz": True,
+                 "fokus": "mat-willkommen-los", "los": [url["Materialablage"], "_blank", "noopener"],
+                 "wieder": "Den Weg dorthin findest du jederzeit im „i“ an der Überschrift der Übersicht.", "offen": 1}, w
+    s.js("history.back()")
+    assert da(s, "!document.querySelector('#mat-willkommen').open", 5), "Zurück schließt das Willkommen"
+    assert s.js("location.pathname") == "/materialablage"
+    # Genau einmal: beim nächsten Besuch kein Willkommen mehr.
+    vorbereiten(s, "/materialablage", "h1")
+    assert not s.js("!!document.querySelector('#mat-willkommen')")
+
+    # Ersetzt: test_material_anleitung.py::test_hinweis_und_links_in_der_oberflaeche – kein Hinweiskasten, die Anleitung
+    # steht im „i“ an der Überschrift „Materialablage“ (eigener Satz); Antippen öffnet die Info.
+    _kopf_anleitung(s, "/materialablage", "h1", url["Materialablage"],
+                    "Wie Rechte, Bestand, Prüfungen und Nachweise zusammenhängen, erklärt die Anleitung zur Materialablage "
+                    "in der Strömipedia.")
+    assert s.js("document.querySelector('h1').firstChild.textContent") == "Materialablage"
+    tippe(s, "h1 .info-knopf")
+    assert da(s, "!document.querySelector('h1 .info-text').hidden", 5), "Info öffnet"
+    assert s.js("document.querySelector('h1 .info-knopf').getAttribute('aria-expanded')") == "true"
+    s.taste()
+
+    # Weitere Ansichten mit dem „i“ der Anleitung (Ziel je Thema der Tabelle, Anker nur, wo der Artikel die Überschrift hat).
+    als(u, s, "matverwaltung")
+    _kopf_anleitung(s, "/materialablage/pruefungen", "h1", url["Prüfung"])
+    _kopf_anleitung(s, f"/materialablage/ordner/{d['lager']}", "h1", url["Bestand"] + "#artikelliste-des-ordners")
+    _kopf_anleitung(s, f"/materialablage/artikel/{d['fest']}", "h1 .mat-inv", url["Artikelseite und Lebenslauf"])
+    _kopf_anleitung(s, "/materialablage/katalog", "h1", url["Katalog"])
+    _kopf_anleitung(s, "/materialablage/durchgaenge", "h1", url["Prüfdurchgang"] + "#abgeschlossene-pruefdurchgaenge")
+    # Der offene Prüfdurchgang hat ein eigenes „i“ (wie er abläuft) mit „Mehr dazu“ am Ende – kein zweites; der beendete
+    # das „i“ der Anleitung (Plan Phase 5c, F2).
+    rid = durchgang(u.adm, d["lager"], "Platzhalter Anleitung")
+    vorbereiten(s, f"/materialablage/durchgang/{rid}", "h1 .info")
+    i = _infos_im_h1(s)
+    assert i["h1"] == 1 and i["hinter"] == 0 and len(i["infos"]) == 1, i
+    titel, inhalt, links = i["infos"][0]
+    assert titel == "Info zu Prüfdurchgang" and inhalt.startswith("Jeder öffnet seinen Artikel mit „Prüfen“"), i
+    assert inhalt.endswith("Mehr dazu in der Strömipedia") and links == [[url["Prüfdurchgang"], "_blank", "noopener", "",
+                                                                          "Mehr dazu in der Strömipedia"]], i
+    # Beendet (abgebrochen – ein Durchgang mit einer festgeschriebenen Prüfung bleibt stehen).
+    pruefung_festschreiben(d["p"], d["anders"], rid)
+    r = u.adm.post(f"{API}/durchgaenge/{rid}/abbrechen", json={})
+    assert r.status_code == 200, r.get_json()
+    _kopf_anleitung(s, f"/materialablage/durchgang/{rid}", "h1 .badge.grey", url["Prüfdurchgang"])
+
+    # „Echtheit prüfen“ (pruefen.html): „Mehr dazu in der Strömipedia“ als Zeile mit Anker – inline-block, damit die
+    # 44 px unter Touch (.lnk) mit der Zeilenhöhe rechnen (material.css).
+    # Ersetzt: test_module_kleinigkeiten.py::test_11_anleitung_als_i_an_der_ueberschrift (.mat-kopf-anleitung.lnk).
+    s.oeffnen("/materialablage/pruefen", warten=0.3)
+    assert da(s, "document.querySelector('a.mat-kopf-anleitung')", 10), "Echtheit prüfen"
+    a = s.js("""(() => { const a = document.querySelector('a.mat-kopf-anleitung');
+      return [a.getAttribute('href'), a.target, a.rel, a.textContent.trim(), getComputedStyle(a).display]; })()""")
+    assert a == [url["Nachweise und Protokolle"] + "#seite-echtheit-pruefen", "_blank", "noopener",
+                 "Mehr dazu in der Strömipedia", "inline-block"], a
+
+
 def test_browser():
     from einfuehrung_browser import Umgebung, uebersprungen
     if uebersprungen():
@@ -927,7 +1051,7 @@ def test_browser():
         s = u.seite("materialwart", 1280, 900, False, angebot=False)
         try:
             for schritt in (vor_der_pruefung, nach_der_pruefung, liste, ohne_materialwart, konto_loeschen, erinnerungen,
-                            export_bericht):
+                            export_bericht, anleitung):
                 los = time.time()
                 schritt(u, d, s)
                 s.sammeln()
