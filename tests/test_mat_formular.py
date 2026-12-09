@@ -641,7 +641,8 @@ def test_untergruppen_schnittstelle_und_transfer():
     Katalog-Export (Format 3) und Import in eine zweite Anlage rund, zweiter Import ändert nichts, eine geänderte
     Untergruppe gibt eine neue Version, eine ältere Datei ohne das Feld kommt mit leerer Untergruppe herein."""
     # Herkunft: test_material_untergruppen.py::test_schnittstelle_und_transfer.
-    from test_material_katalog import exportieren, importieren, katalogjson, umschreiben
+    from mat_welt import (katalog_export as exportieren, katalog_import as importieren, katalog_umschreiben as umschreiben,
+                          katalogjson)
     with tempfile.TemporaryDirectory() as tmp_a, tempfile.TemporaryDirectory() as tmp_b:
         app, k = umgebung(tmp_a)
         ids = katalog_grund(k["adm"])

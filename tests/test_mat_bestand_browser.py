@@ -31,6 +31,10 @@ test_mat_bestand.py.
      Hinweis bei doppelter Nummer; Produktwechsel im Dialog „Bearbeiten“. Ersetzt die Quelltext-Vergleiche aus
      test_material_beschreibung, test_material_bestandteile und test_material_produktwechsel; die Schnittstelle prüft
      test_mat_katalog.py.
+  7. Katalogimport (Funktion „katalog“, Teil B, im selben Lauf wie 6): Dialog „Katalog importieren“ – erst fragen, ob ein
+     Import läuft, dann hochladen mit Fortschritt (gedrosselt), „Datei wird abgelegt …“, Fokus auf den Stand des Berichts,
+     „Übernehmen“ mit Phase und Zahlen, nach dem Neuladen Fokus auf „Bericht ansehen“, „davon …“ in älteren Berichten.
+     Ersetzt die Quelltext-Vergleiche aus test_material_importauftrag; die Schnittstelle prüft test_mat_katalogimport.py.
 Alle Namen und Nummern sind Platzhalter."""
 import json
 import os
@@ -1364,7 +1368,11 @@ def katalog_bestandteile(u, d, s):
     # Prüfung eines Artikels davon (als Prüfer): Gruppe „Bestandteile“, je Zeile die Bemerkung mit Label vor den Nummern.
     als(u, s, "pruefer")
     s.oeffnen(f"/materialablage/pruefung/{d['kat_teile_pid']}", warten=0.5)
-    assert s.warte("!!document.querySelector('.mat-punkt-nummern')"), "Prüfung ohne Seriennummern der Bestandteile"
+    # Einmal (unter Last, --geaendert am 09.12.2026) blieb das Feld aus, allein grün – die Meldung nennt jetzt Seite,
+    # Inhalt und Fehler der Seite.
+    assert s.warte("!!document.querySelector('.mat-punkt-nummern')"), (
+        "Prüfung ohne Seriennummern der Bestandteile", s.js("location.href"), (text_von(s, "main") or "")[:800],
+        (s.sammeln(), s.fehler)[1])
     koepfe = s.js("[...document.querySelectorAll('.mat-gruppenkopf')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim())")
     from app.material.services import stueckliste
     assert any(k.startswith(stueckliste.BESTANDTEIL_GRUPPE) for k in koepfe), koepfe
@@ -1443,6 +1451,164 @@ def katalog_produktwechsel(u, d, s):
     assert eintrag >= 1, eintrag
 
 
+# --- 7. Katalogimport (Funktion „katalog“, Plan „Tests nach Funktion“, Teil B) ---------------------------------------------
+# Ersetzt (Grundsatz 3) test_material_importauftrag.py::test_oberflaeche_statisch (Quelltext von material.js): Der Dialog
+# „Katalog importieren“ fragt vor dem Hochladen, ob schon ein Import läuft, lädt mit Fortschritt hoch, zeigt „Datei wird
+# abgelegt …“, setzt den Fokus auf den Stand des Berichts, „Übernehmen“ zeigt Phase und Zahlen, nach dem Neuladen steht der
+# Fokus auf „Bericht ansehen“; ältere Berichte ohne „davon“ nennen die Zahl wie bisher. Die Schnittstelle prüft
+# test_mat_katalogimport.py.
+
+def katalogimport_datei():
+    """Ein Katalog (Format 2) mit zwei Platzhalter-Produkten in einer neuen Kategorie, je mit einem Datenblatt (PDF) von
+    gut 150 KB – gedrosselt dauert das Hochladen so einen Moment."""
+    import io
+    import zipfile
+    from mat_welt import PDF
+    produkte, dateien = [], {}
+    for i in (1, 2):
+        dateien[f"dateien/dokumente/d{i}.pdf"] = PDF + os.urandom(150_000)
+        produkte.append({"uid": f"c0ffee{i:026x}", "kategorie": ["Platzhalter Import"], "hersteller": "Importwerk",
+                         "modell": f"Platzhalter Import {i}", "artikelnummer": f"PH-IM-{i}", "materialart": "metall_hardware",
+                         "intervall_monate": 12, "dokumente": [{"art": "datenblatt", "titel": f"Platzhalter Blatt {i}",
+                                                                "datei": f"dateien/dokumente/d{i}.pdf"}]})
+    daten = {"format": "stroemis-material-katalog", "version": 2,
+             "kategorien": [{"uid": "c0ffee" + "0" * 26, "name": "Platzhalter Import"}], "produkte": produkte}
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+        z.writestr("katalog.json", json.dumps(daten))
+        for name, inhalt in dateien.items():
+            z.writestr(name, inhalt)
+    return buf.getvalue()
+
+
+def ki_mitschnitt(s):
+    """Jeden Stand von #ki-stand (Text, max und value des Balkens) in window.__ki festhalten – Zwischenstände wie
+    „Datei wird abgelegt …“ dauern nur einen Moment."""
+    assert s.js("""(() => { const st = document.querySelector('dialog[open] #ki-stand'); if (!st) return false;
+      window.__ki = [];
+      const merken = () => { const b = st.querySelector('.mat-import-balken');
+        window.__ki.push([st.textContent.replace(/\\s+/g, ' ').trim(), b ? b.getAttribute('max') : null,
+                          b ? b.getAttribute('value') : null]); };
+      new MutationObserver(merken).observe(st, { subtree: true, childList: true, characterData: true, attributes: true });
+      return true; })()""")
+
+
+def katalogimport_bericht_umschreiben(u, kennung, **kw):
+    """Den gespeicherten Bericht eines Auftrags ändern – wie ein Bericht von vor dem Feinschliff (er bleibt 7 Tage)."""
+    pfad = os.path.join(u.app.config["DATA_DIR"], "katalog-import", f"{kennung}.bericht.json")
+    with open(pfad, encoding="utf-8") as fh:
+        b = json.load(fh)
+    b.update(kw)
+    with open(pfad, "w", encoding="utf-8") as fh:
+        json.dump(b, fh)
+
+
+def katalogimport_hinweis_fokus(s):
+    """Nach dem Schließen (Übernehmen): die Seite lädt neu, der Fokus steht auf „Bericht ansehen“."""
+    assert s.warte("document.readyState === 'complete' && document.activeElement && "
+                   "document.activeElement.dataset.act === 'kat-import-stand'", 15), \
+        s.js("document.activeElement && document.activeElement.outerHTML")
+
+
+def katalog_import(u, d, s):
+    import base64
+    from app.material.services import importauftrag, importer
+    als(u, s, "matverwaltung")
+    vorbereiten(s, "/materialablage/katalog", "#kat-q")
+    assert s.warte("!!document.querySelector('#kat-import-hinweis')"), "Kein Platz für den Hinweis"
+    assert text_von(s, "#kat-import-hinweis") == ""                         # noch kein Import
+    # Menü „Export / Import“ → „Katalog importieren“ (mit der Maus).
+    klick(s, "main details.mat-menue > summary")
+    klick(s, 'main [data-act="kat-import"]')
+    assert s.warte("!!document.querySelector('dialog[open] #ki-datei')"), "Dialog „Katalog importieren“ öffnet nicht"
+    assert text_von(s, "dialog[open] h2") == "Katalog importieren"
+    assert s.js("document.querySelector('dialog[open] #ki-ok').hidden")
+    ki_mitschnitt(s)
+    # Hochladen gedrosselt (Fortschritt), der Server antwortet erst nach einer Pause (die Datei liegt dann schon ganz oben).
+    roh = katalogimport_datei()
+    echt_starten = importauftrag.starten
+
+    def langsam_starten(*a, **kw):
+        time.sleep(1.5)
+        return echt_starten(*a, **kw)
+    von = len(u.protokoll)
+    s.b.rufen("Network.emulateNetworkConditions", offline=False, latency=0, downloadThroughput=-1,
+              uploadThroughput=150 * 1024)
+    importauftrag.starten = langsam_starten
+    try:
+        s.js(f"""(() => {{ const b = Uint8Array.from(atob({json.dumps(base64.b64encode(roh).decode())}), (c) => c.charCodeAt(0));
+          const dt = new DataTransfer(); dt.items.add(new File([b], 'katalog.zip', {{ type: 'application/zip' }}));
+          const f = document.querySelector('dialog[open] #ki-datei'); f.files = dt.files;
+          f.dispatchEvent(new Event('change', {{ bubbles: true }})); return true; }})()""")
+        assert s.warte("!!document.querySelector('dialog[open] #ki-bericht .mat-austausch-stand')", 30), text_von(s, "dialog[open]")
+    finally:
+        importauftrag.starten = echt_starten
+        s.b.rufen("Network.emulateNetworkConditions", offline=False, latency=0, downloadThroughput=-1, uploadThroughput=-1)
+    # Erst gefragt, ob ein Import läuft, dann hochgeladen (früher: „katalog/import/aktuell“ im Quelltext).
+    wege = [(m, p) for m, p, _ in u.protokoll[von:] if "/katalog/import" in p]
+    assert wege[:2] == [("GET", f"{API}/katalog/import/aktuell"), ("POST", f"{API}/katalog/import")], wege
+    # Fortschritt beim Hochladen (upload.onprogress, Zahlen als Zahl), dann „Datei wird abgelegt …“ mit unbestimmtem Balken.
+    log = s.js("window.__ki")
+    prozent = [x for x in log if re.search(r"\d+ % · ", x[0])]
+    assert prozent and all(x[1] and float(x[1]) > len(roh) for x in prozent), log[:12]       # max: die ganze Anfrage
+    abgelegt = [x for x in log if x[0].startswith("Datei wird abgelegt …")]
+    assert abgelegt and "katalog.zip · " in abgelegt[-1][0] and abgelegt[-1][0].endswith("hochgeladen"), log
+    assert abgelegt[-1][2] is None, abgelegt[-1]                          # ohne value: der Balken läuft unbestimmt
+    # Bericht des Probelaufs; der Fokus steht auf dem Stand (ohne Ring nach der Maus).
+    assert text_von(s, "dialog[open] .mat-austausch-stand") == "Probelauf – noch nichts gespeichert."
+    assert s.js("document.activeElement.classList.contains('mat-austausch-stand')"), \
+        s.js("document.activeElement.outerHTML")
+    assert not s.js("document.activeElement.matches(':focus-visible')")
+    tabelle = s.js("[...document.querySelectorAll('dialog[open] table.mat-austausch tbody tr')]"
+                   ".map((r) => [...r.cells].map((c) => c.textContent.trim()).join(' '))")
+    assert {"Kategorien 1 0 0", "Produkte 2 0 0", "Dokumente 2 0 0"} <= set(tabelle), tabelle
+    assert not s.js("document.querySelector('dialog[open] #ki-ok').hidden")
+    assert u.sql("SELECT COUNT(*) AS n FROM mat_product WHERE manufacturer = 'Importwerk'")[0]["n"] == 0
+    # „Übernehmen“: startet den echten Lauf mit der Datei des Probelaufs; Phase und Zahlen im Stand, Balken mit max.
+    echt_ablegen = importer._ablegen
+
+    def langsam_ablegen(*a, **kw):
+        time.sleep(2.5)
+        return echt_ablegen(*a, **kw)
+    ki_mitschnitt(s)
+    von = len(u.protokoll)
+    importer._ablegen = langsam_ablegen
+    try:
+        klick(s, "dialog[open] #ki-ok")
+        assert s.warte("(document.querySelector('dialog[open] .mat-austausch-stand') || {}).textContent === 'Übernommen.'",
+                       30), text_von(s, "dialog[open]")
+    finally:
+        importer._ablegen = echt_ablegen
+    assert [p for m, p, _ in u.protokoll[von:] if m == "POST" and p.endswith("/uebernehmen")], u.protokoll[von:]
+    log = s.js("window.__ki")
+    ablegen = [x for x in log if x[0].startswith("Übernehmen: Dateien ablegen – ")]
+    assert ablegen and re.match(r"Übernehmen: Dateien ablegen – \d von 2 …", ablegen[0][0]), log
+    assert ablegen[0][1] == "2", ablegen
+    assert s.warte("(document.querySelector('#toast') || {}).textContent?.includes('Katalog übernommen')"), text_von(s, "#toast")
+    assert u.sql("SELECT COUNT(*) AS n FROM mat_product WHERE manufacturer = 'Importwerk'")[0]["n"] == 2
+    # Schließen: Die Seite lädt neu, der Fokus steht auf „Bericht ansehen“ (früher: sessionStorage im Quelltext).
+    klick(s, "dialog[open] [data-close]")
+    katalogimport_hinweis_fokus(s)
+    assert text_von(s, "#kat-import-hinweis strong") == "Katalogimport übernommen."
+    assert text_von(s, '[data-act="kat-import-stand"]') == "Bericht ansehen"
+    assert s.js("sessionStorage.getItem('mat-katalogimport-fokus')") is None
+    # Ein Bericht von vor dem Feinschliff hat kein „davon“, nur die Zahl – der Dialog nennt sie als Kategoriewechsel; ein
+    # neuer bringt den Satz selbst mit.
+    kennung = s.js("document.querySelector('[data-act=\"kat-import-stand\"]').dataset.id")
+    for kw, satz in (({"zuweisungen_geloest": 2}, "davon 2 durch Kategoriewechsel"),
+                     ({"zuweisungen_geloest": 0, "davon": "davon 2 durch verschobene Kategorien"},
+                      "davon 2 durch verschobene Kategorien")):
+        katalogimport_bericht_umschreiben(u, kennung, kategoriewechsel=kw,
+                                          zuweisungen={"neu": 0, "geloest": 2, "unveraendert": 0})
+        klick(s, '[data-act="kat-import-stand"]')
+        assert s.warte("!!document.querySelector('dialog[open] #ki-bericht .mat-austausch-stand')", 15), "Bericht fehlt"
+        zw = s.js("[...document.querySelectorAll('dialog[open] #ki-bericht p.help')].map((p) => p.textContent)"
+                  ".find((t) => t.startsWith('Zuweisungen der Prüfformulare'))")
+        assert zw == f"Zuweisungen der Prüfformulare: 0 gesetzt, 2 gelöst ({satz}), 0 unverändert.", zw
+        klick(s, "dialog[open] [data-close]")
+        katalogimport_hinweis_fokus(s)
+
+
 def test_browser():
     from einfuehrung_browser import Umgebung, uebersprungen
     if uebersprungen():
@@ -1486,10 +1652,11 @@ def test_browser():
             katalog_bemerkung(u, d, s)
             katalog_bestandteile(u, d, s)
             katalog_produktwechsel(u, d, s)
+            katalog_import(u, d, s)               # zuletzt: legt Kategorie und Produkte an
             ohne_fehler(s)
         finally:
             s.schliessen()
-        print(f"Katalog: Name und Bemerkung, Bestandteile, Produktwechsel 1280×900: bestanden ({time.time() - los:.1f} s)")
+        print(f"Katalog: Name und Bemerkung, Bestandteile, Produktwechsel, Katalogimport 1280×900: bestanden ({time.time() - los:.1f} s)")
     print("Browser bestanden.")
 
 

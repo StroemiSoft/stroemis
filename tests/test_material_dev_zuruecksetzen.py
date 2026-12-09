@@ -505,7 +505,7 @@ def test_katalogimport():
     import json
     import shutil
 
-    from test_material_importauftrag import hoch, katalog_zip
+    from mat_welt import katalog_hoch as hoch, katalog_zip
 
     from test_material import import_abwarten
     from app.material.services import importauftrag

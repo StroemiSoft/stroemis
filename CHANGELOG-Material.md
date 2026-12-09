@@ -16225,3 +16225,36 @@ Set-Funktion). Teil B (Katalogimport) folgt. Kein Code der App geändert.
   Zeilen, dazu mehr in `routes.py` und `routes_katalog.py`; in ganz `app/` keine Zeile weniger (16 623 → 16 635).
   Rechenzeit der beteiligten Dateien 151 s → 157 s (ohne Abdeckung, 4 Jobs; Entscheidung 10: Quelltext durch Verhalten
   ersetzt), mit Abdeckung 400 s → 298 s (Wanduhr 1,8 → 1,6 min).
+
+## Tests des Katalogs nach Funktion, Teil B – Katalogimport (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion katalog, Teil B (Katalogaustausch und
+Katalogimport). Kein Code der App geändert.
+
+- **`tests/test_mat_katalogimport.py`** (neu, 37 Tests, Schnittstelle, Dienst, Kommandozeile und Datenbank über den
+  Test-Client), gegliedert nach Verhalten: Katalogaustausch (Rundlauf A → B, Kennungen, Nebenwirkungen, Format 1 und
+  JSON, Kommandozeile, Rechte), Befunde der Durchsicht (Intervall wandert ans Produkt, Dokumentketten, Formular über die
+  Kennung, Namensketten, Bild an der Uploadgrenze, gekürzte Herkunft, „kritisch“ in der Datei), ZIP-Sicherheit,
+  Kategorie umbenennen und Warnungen bei Kategoriewechsel und verschobenen Kategorien, Import im Hintergrund (Auftrag,
+  Übernehmen, 409, SIGKILL beim Ablegen und Schreiben, Aufräumen, Fehlerfälle, gelöschtes Konto, Plattenplatz),
+  Petzl-Skript (dev → Export → Import). Die Herkunft steht als Kommentar am Test. Die beiden Aufbauten der
+  Kategoriewechsel-Tests laufen je Prozess einmal und werden kopiert (`mat_welt.welt_kopie`).
+- **`tests/test_mat_bestand_browser.py`** um Abschnitt 7 „Katalogimport“ ergänzt (im Katalog-Lauf zuletzt, 1280×900 Maus;
+  keine alte Browserdatei fällt weg, Entscheidung 3): Der Dialog „Katalog importieren“ fragt erst nach einem laufenden
+  Import, lädt dann (gedrosselt) mit Fortschritt hoch, zeigt „Datei wird abgelegt …“ mit unbestimmtem Balken, setzt den
+  Fokus auf den Stand des Berichts (nach der Maus ohne Ring), „Übernehmen“ zeigt „Dateien ablegen – n von 2 …“; nach dem
+  Schließen lädt die Seite neu und der Fokus steht auf „Bericht ansehen“; ein älterer Bericht ohne „davon“ nennt
+  „davon 2 durch Kategoriewechsel“. Ersetzt die Quelltext-Vergleiche aus `test_material_importauftrag` (Grundsatz 3).
+- **`tests/mat_welt.py`** ergänzt: `katalog_umschreiben`, `katalog_hoch`, `katalog_zip` (bis dahin in
+  `test_material_katalog` und `test_material_importauftrag`). `test_material` reicht `import_abwarten` von dort weiter
+  (keine eigene Kopie mehr); `test_mat_formular`, `test_material_dev_zuruecksetzen` und `test_material_bestand_leeren`
+  importieren die Katalog-Hilfen von dort.
+- **Gelöscht:** `test_material_katalog.py`, `test_material_importauftrag.py`, `test_material_import_kategoriewechsel.py`
+  und `test_plan_p5d_petzl_skript.py` ganz; `test_import` (samt `KATALOG`) aus `test_material`,
+  `test_katalog_import_und_export` aus `test_material_ohne_kritisch`, `test_importherkunft_gekuerzt` aus
+  `test_material_nach_merge`.
+- **Abdeckung:** `services/importer.py` (1 256), `importauftrag.py` (515 → 516), `katalog_export.py` (226),
+  `routes_katalog.py` (51), `katalog.py` (1 102), `cli.py` (125), `tageslauf.py` (26) vorher und nachher dieselben
+  Zeilen; in ganz `app/` keine Zeile weniger (18 825 → 18 827). Rechenzeit der beteiligten Dateien 304 s → 305 s (ohne
+  Abdeckung, 4 Jobs; der Browser-Ablauf kostet 10 s, die neue Datei ist so schnell wie die vier alten), mit Abdeckung
+  568 s → 525 s.

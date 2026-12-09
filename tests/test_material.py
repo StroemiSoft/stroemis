@@ -1,8 +1,8 @@
 """Rauchtest für das Modul „Material“ (ohne Browser):  python tests/test_material.py  oder  pytest tests/test_material.py
 
 Lieferung 1 – Fundament: Migration, Rollen, Katalog mit Dokumenten und Formularen, Ordnerbaum mit
-Systemordnern, Artikel mit vergebenen Nummern, Suche, Journal und Katalogimport. Der Katalog (ohne Import) steht seit dem
-09.12.2026 in tests/test_mat_katalog.py, Ordner, Artikel und Monatsangaben in tests/test_mat_bestand.py, Prüfen, Festschreiben, Berichtigung und Unterschrift in
+Systemordnern, Artikel mit vergebenen Nummern, Suche, Journal und Katalogimport. Der Katalog steht seit dem
+09.12.2026 in tests/test_mat_katalog.py, der Katalogimport in tests/test_mat_katalogimport.py, Ordner, Artikel und Monatsangaben in tests/test_mat_bestand.py, Prüfen, Festschreiben, Berichtigung und Unterschrift in
 tests/test_mat_pruefung.py, die Rollen in tests/test_mat_freigaben.py,
 Produktmeldungen in tests/test_mat_mangel_psa.py, Journal, Prüfseite und Befundtabelle des Prüfprotokolls in
 tests/test_mat_nachweis.py. Alle Namen, Hersteller und Prüfpunkte hier sind erfunden und
@@ -26,22 +26,11 @@ from mat_welt import (_KONTEN, NUTZUNG_TEST, NUTZUNG_TEST_JAHRE, H, _flach, _heu
                       unterschrift_daten, unterschrift_hinterlegen, zweiter_pruefer)
 # Seit dem Umbau der Prüfungstests (Dezember 2026) ebenfalls in mat_welt.py.
 from mat_welt import befund_zeile, pdf_layout_seiten, punkte_von  # noqa: E402,F401
+# Seit dem Umbau des Katalogimports (Dezember 2026, test_mat_katalogimport.py) ebenfalls in mat_welt.py.
+from mat_welt import import_abwarten  # noqa: E402,F401
 
 
 PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
-
-
-def import_abwarten(c, r, sekunden=120):
-    """Katalogimport im Hintergrund (seit 24.10.2026): r ist die Antwort auf POST …/katalog/import (202 mit dem
-    Auftrag). Wartet auf den Thread des Laufs und liefert den Auftrag samt Bericht."""
-    from app.material.services import importauftrag
-    assert r.status_code == 202, (r.status_code, r.get_json())
-    kennung = r.json["auftrag"]["id"]
-    assert importauftrag.warten(kennung, sekunden), "Der Import ist nicht fertig geworden."
-    s = c.get(f"/api/material/katalog/import/{kennung}")
-    assert s.status_code == 200, s.get_json()
-    assert s.json["auftrag"]["zustand"] in ("fertig", "fehlgeschlagen"), s.json
-    return s.json["auftrag"]
 
 
 # --- 1. Migration -----------------------------------------------------------------------------------
@@ -97,74 +86,6 @@ def test_migration():
 # --- 8. Formulare und Dokumente ------------------------------------------------------------------------------
 
 # --- 9. Status: Python und SQL sagen dasselbe ---------------------------------------------------------------
-
-# --- 10. Katalogimport ---------------------------------------------------------------------------------------
-
-KATALOG = {
-    "format": "stroemis-material-katalog", "version": 1,
-    "kategorien": [{"name": "PSA gegen Absturz", "unterkategorien": [
-        {"name": "Auffang- und Haltegurte", "norm": "EN 361, EN 12277, EN 813", "materialart": "textil", "intervall_monate": 12},
-        {"name": "HMS-Karabiner", "norm": "EN 362, EN 12275", "materialart": "metall_hardware", "intervall_monate": 12}]},
-        {"name": "Wasserrettung", "unterkategorien": [
-            {"name": "Schwimmhilfen", "norm": "EN 12402-5", "materialart": "sonstiges", "intervall_monate": 12}]}],
-    "produkte": [
-        {"kategorie": ["PSA gegen Absturz", "Auffang- und Haltegurte"], "hersteller": "Importwerk", "modell": "Gurt I",
-         "artikelnummer": "I-1", "materialart": "textil", "lebensdauer_jahre": 10, "lebensdauer_quelle": "Anleitung S. 3"},
-        {"kategorie": "PSA gegen Absturz / HMS-Karabiner", "hersteller": "Importwerk", "modell": "HMS I",
-         "materialart": "metall_hardware"}],
-    "formulare": [
-        {"kategorie": ["PSA gegen Absturz", "Auffang- und Haltegurte"], "titel": "Import generisch",
-         "punkte": [{"gruppe": "G", "text": "Importpunkt", "art": "yesno", "soll": "nein", "kritisch": True}]},
-        {"produkt": {"hersteller": "Importwerk", "modell": "HMS I"}, "titel": "Import spezifisch",
-         "punkte": [{"text": "Importpunkt Karabiner", "art": "yesno", "soll": "ja"}]}],
-}
-
-
-def test_import():
-    with tempfile.TemporaryDirectory() as tmp:
-        app = make_app(tmp)
-        datei = os.path.join(tmp, "katalog.json")
-        runner = app.test_cli_runner()
-
-        def lauf(daten, *zusatz):
-            with open(datei, "w", encoding="utf-8") as fh:
-                json.dump(daten, fh, ensure_ascii=False)
-            return runner.invoke(args=["material", "import-catalog", datei, *zusatz])
-
-        def zahl(sql):
-            with app.app_context():
-                from app import db
-                return db.query(sql, one=True)["n"]
-
-        r = lauf(KATALOG, "--trocken")
-        assert r.exit_code == 0 and "Trockenlauf" in r.output, r.output
-        assert zahl("SELECT COUNT(*) AS n FROM mat_product") == 0
-        r = lauf(KATALOG)
-        assert r.exit_code == 0 and "Gespeichert" in r.output, r.output
-        assert "Kategorien  neu 5" in r.output and "Produkte    neu 2" in r.output and "Formulare   neu 2" in r.output, r.output
-        assert zahl("SELECT COUNT(*) AS n FROM mat_form WHERE active = 1") == 2
-        assert zahl("SELECT COUNT(*) AS n FROM mat_audit WHERE user_name = 'Katalogimport (katalog.json)'") >= 9
-        # Wiederholt: nichts doppelt, nichts neu.
-        r = lauf(KATALOG)
-        assert "Kategorien  neu 0, geaendert 0, unveraendert 5" in r.output and "Formulare   neu 0, unveraendert 2" in r.output, r.output
-        # Eine Änderung in der Datei wird übernommen – ein geändertes Formular als neue Version.
-        geaendert = json.loads(json.dumps(KATALOG))
-        geaendert["produkte"][1]["norm"] = "EN 362"
-        geaendert["formulare"][0]["punkte"].append({"text": "Zweiter Importpunkt", "art": "text"})
-        r = lauf(geaendert)
-        assert "Produkte    neu 0, geaendert 1" in r.output and "Formulare   neu 1, unveraendert 1" in r.output, r.output
-        assert zahl("SELECT COUNT(*) AS n FROM mat_form WHERE active = 1") == 2
-        # Ein Fehler irgendwo: nichts gespeichert, jeder Fehler mit seiner Stelle.
-        kaputt = json.loads(json.dumps(KATALOG))
-        kaputt["produkte"].append({"kategorie": ["PSA gegen Absturz", "Auffang- und Haltegurte"], "hersteller": "X",
-                                   "modell": "Ohne Lebensdauer", "materialart": "textil"})
-        kaputt["produkte"].append({"kategorie": ["Gibt", "Es nicht"], "hersteller": "X", "modell": "Y", "materialart": "textil"})
-        r = lauf(kaputt)
-        assert r.exit_code == 1 and "produkte[2]" in r.output and "produkte[3]" in r.output and "Nichts gespeichert" in r.output, r.output
-        assert zahl("SELECT COUNT(*) AS n FROM mat_product") == 2
-        assert lauf({"format": "etwas anderes"}).exit_code == 1
-    print("Importtest bestanden.")
-
 
 # --- 11. Befunde aus dem Review vom 16.10.2026 – jeder einmal nachgestellt -------------------------------
 
@@ -584,7 +505,6 @@ def test_aussonderungsprotokoll():
 
 if __name__ == "__main__":
     test_migration()
-    test_import()
     test_review_befunde()
     test_sperre_und_aussonderung()
     test_migration_lieferung2()

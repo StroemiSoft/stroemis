@@ -396,7 +396,7 @@ def test_scheitern():
 def test_katalogimport():
     """Läuft ein Katalogimport, bricht der Befehl ab und ändert nichts; --trocken warnt. Die Aufträge des Katalogimports
     bleiben danach (der Katalog bleibt ja)."""
-    from test_material_importauftrag import hoch, katalog_zip
+    from mat_welt import katalog_hoch as hoch, katalog_zip
 
     from test_material import import_abwarten
     from app.material.services import importauftrag

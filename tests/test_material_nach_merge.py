@@ -1,8 +1,8 @@
 """Liste nach dem Merge, Teil A (27.10.2026):  python tests/test_material_nach_merge.py  oder pytest
 
 18 Rückruf „für alle Artikel“ nach einem bestätigten Antrag wieder offen (Antrag sagt es, Journal vermerkt es), 19
-Rückruf-Text „keine Mail hinaus“ nach dem Stand beim Versand, dazu die Oberfläche (statisch) und die gekürzte
-Importherkunft. 1 (Lebenslauf-Kennung nach dem Zurückspielen), 2 (HEAD auf lebenslauf.pdf), 3 (Abrufbremse), 5/6
+Rückruf-Text „keine Mail hinaus“ nach dem Stand beim Versand, dazu die Oberfläche (statisch); die gekürzte
+Importherkunft steht seit dem 09.12.2026 in test_mat_katalogimport.py. 1 (Lebenslauf-Kennung nach dem Zurückspielen), 2 (HEAD auf lebenslauf.pdf), 3 (Abrufbremse), 5/6
 (Seite „Echtheit prüfen“) und 15 (Schritt 32) stehen seit dem 09.12.2026 in test_mat_nachweis.py bzw. als Ablauf in
 test_mat_pruefung_browser.py. Alles Platzhalter."""
 import os
@@ -158,19 +158,7 @@ def test_oberflaeche_statisch():
     print("Oberfläche (statisch) bestanden.")
 
 
-def test_importherkunft_gekuerzt():
-    """Die Herkunft einer Katalogdatei (quelle) höchstens 200 Zeichen – am Wortende mit „…“, nicht mitten im Wort."""
-    from app.material.services.importer import _gekuerzt
-    assert _gekuerzt("kurz", 200) == "kurz"
-    lang = "Karabiner, Selbstsicherungen, Verbindungsmittel " * 10
-    k = _gekuerzt(lang, 200)
-    assert len(k) <= 200 and k.endswith("\u00a0…") and k[:-2] == lang[:len(k) - 2] and lang[len(k) - 2] == " ", k
-    assert _gekuerzt("x" * 300, 200) == "x" * 198 + "\u00a0…"
-    print("Importherkunft bestanden.")
-
-
 if __name__ == "__main__":
     test_rueckruf_wieder_offen()
     test_rueckruf_still_beim_versand()
     test_oberflaeche_statisch()
-    test_importherkunft_gekuerzt()
