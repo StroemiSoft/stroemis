@@ -1141,12 +1141,9 @@ def katalog_aufbauen(u, d):
 
 
 def als(u, s, rolle):
-    from einfuehrung_browser import PASSWORT, mail, treiber
-    # Erst eine leere Seite: Flask erneuert das Sitzungs-Cookie mit jeder Antwort (PERMANENT_SESSION_LIFETIME) – eine späte
-    # Antwort der vorigen Seite setzte sonst das alte Konto zurück (unter Last rot am 09.12.2026: Prüfseite als
-    # Material-Verwaltung statt als Prüfer).
-    s.b.oeffnen("about:blank", warten=0)
-    s.b.cookie("session", treiber().anmelden(u.basis, mail(rolle), PASSWORT))
+    """Rollenwechsel im Browser: mat_welt.als (wartet dort auch auf späte Antworten der vorigen Seite)."""
+    from mat_welt import als as wechseln
+    wechseln(u, s, rolle)
 
 
 def anfragen_seit(u, von, methode, teil):
@@ -1621,6 +1618,18 @@ def katalog_import(u, d, s):
         assert zw == f"Zuweisungen der Prüfformulare: 0 gesetzt, 2 gelöst ({satz}), 0 unverändert.", zw
         klick(s, "dialog[open] [data-close]")
         katalogimport_hinweis_fokus(s)
+    # Fundstellen lesbar: Der Server nennt sie wie in der Datei (ab 0 gezählt), der Dialog als „Produkt 1 „Name“: …“.
+    # Herkunft: test_material_nach_merge.py::test_oberflaeche_statisch (fundstelleLesbar, Browserprüfung vor dem Merge, V7).
+    katalogimport_bericht_umschreiben(u, kennung, kategoriewechsel={}, warnungen=[
+        "produkte[0] (Platzhalter-Produkt): Platzhalter-Satz A.", "kategorien[1].unterkategorien[0]: Platzhalter-Satz B.",
+        "produkte[2].bild: Platzhalter-Satz C.", "Platzhalter ohne Fundstelle."])
+    klick(s, '[data-act="kat-import-stand"]')
+    assert s.warte("!!document.querySelector('dialog[open] #ki-bericht .mat-austausch-stand')", 15), "Bericht fehlt"
+    zeilen = s.js("[...document.querySelectorAll('dialog[open] #ki-bericht .mat-austausch-liste.warnung li')].map((li) => li.textContent.trim())")
+    assert zeilen == ["Produkt 1 „Platzhalter-Produkt“: Platzhalter-Satz A.", "Kategorie 2 › Unterkategorie 1: Platzhalter-Satz B.",
+                      "Produkt 3 › Bild: Platzhalter-Satz C.", "Platzhalter ohne Fundstelle."], zeilen
+    klick(s, "dialog[open] [data-close]")
+    katalogimport_hinweis_fokus(s)
 
 
 # --- 8. Bestandsimport (Funktion „bestandsimport“, Plan „Tests nach Funktion“) ----------------------------------------------

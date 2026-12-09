@@ -460,6 +460,71 @@ def test_seitentitel_nur_ueber_s_titel():
     print("Seitentitel nur über S.titel bestanden.")
 
 
+def _ohne_hover_medien(css):
+    """CSS ohne die Blöcke @media (hover: hover) … – Klammern gezählt."""
+    aus, i = [], 0
+    while True:
+        j = css.find("@media (hover: hover)", i)
+        if j < 0:
+            return "".join(aus) + css[i:]
+        aus.append(css[i:j])
+        k, tiefe = css.index("{", j), 0
+        while True:
+            if css[k] == "{":
+                tiefe += 1
+            elif css[k] == "}":
+                tiefe -= 1
+                if tiefe == 0:
+                    break
+            k += 1
+        i = k + 1
+
+
+def test_hover_nur_mit_maus():
+    """Überfahren gibt es nur mit einer Maus: Jede :hover-Regel der Materialablage und der app-weiten Stile steht in
+    @media (hover: hover) – am Finger bliebe sie sonst nach dem Tippen hängen (Plan Phase 4, Gerätetest B4)."""
+    # Herkunft: test_plan_p4_material.py::test_statisch („kein :hover im neuen Teil“); test_material_uiux_u2.py::
+    # test_b1_ausgegraute_hauptknoepfe (Überfahren ausgegrauter Knöpfe – das Verhalten misst
+    # test_mat_oberflaeche_browser.py::pruefen_und_formular).
+    for pfad in ("app/material/static/material.css", "app/static/css/app.css", "app/material/static/freigaben.css"):
+        rest = re.sub(r"/\*.*?\*/", "", _ohne_hover_medien(lies(pfad)), flags=re.S)
+        assert ":hover" not in rest, (pfad, rest[max(0, rest.find(":hover") - 120):rest.find(":hover") + 40])
+    print("Hover nur mit Maus bestanden.")
+
+
+def test_kein_rest_der_alten_oberflaeche():
+    """Was die Plan-Phasen 2–5 und die Nachbesserungen vor und nach dem Merge ersetzt haben, kommt nicht zurück: der
+    Umbruch der Modulnavigation (heute rollen die Reiter), die 240 px breite Leiste, eigene Farben für Links in der Leiste
+    und Treffer der Nummernsuche, die alten Statustokens, feste Schatten und Schriftgrößen, alte Sätze in material.js und
+    die feste Liste der Ansichten mit Nummernsuche."""
+    # Herkunft: test_plan_p4_material.py::test_statisch (F18 kein Umbruch, A9 Leiste und Vorschläge);
+    # test_material_plan_p2.py::test_statisch (F3 nicht 240 px); test_material_nach_merge.py::test_oberflaeche_statisch
+    # (alter Satz zur Prüffreigabe, Schatten und .85rem); test_material_vor_merge.py::test_oberflaeche_statisch (Tokens);
+    # test_material_uiux_u2.py::test_b2_abschlussleiste, ::test_b13_kleinigkeiten (alte Sätze);
+    # test_material_vor_merge_3.py::test_materialablage_statisch (V4 feste Liste).
+    css, js = lies("app/material/static/material.css"), lies("app/material/static/material.js")
+    for alt in (".mat-nav.umbruch", "grid-template-columns: 240px", ".mat-side .lnk,", ".mv-inv mark", "--mat-gesperrt",
+                "--mat-lebensdauer", "rgba(0, 0, 0, .16)", "rgba(0, 0, 0, .18)", "font-size: .85rem"):
+        assert alt not in css, alt
+    for alt in ("Prüfen dürfen Prüfer mit Urkundennummer und Prüffreigabe (Häkchen", "Ihre Befunde",
+                "Den Zugang zur Strömipedia vergibt die Plattform-Verwaltung in der Leitstelle.", "„Mehr → Als CSV herunterladen“",
+                '["dashboard", "bestand", "suche"].includes(ANSICHT)'):
+        assert alt not in js, alt
+    print("Kein Rest der alten Oberfläche bestanden.")
+
+
+def test_aussonderung_an_der_pruefung():
+    """Eine Prüfung, aus der eine Aussonderung hervorging, verweist auf deren Protokoll – das PDF mit seinem Namen im
+    aria-label. Solche Aussonderungen entstehen seit Schritt 28 nicht mehr (aus einer Prüfung kommt nur noch „aussondern
+    empfohlen“), und eine abgeschlossene Prüfung lässt sich nicht nachträglich verknüpfen: Der Verweis zeigt nur noch alte
+    Daten und ist im Ablauf nicht herzustellen."""
+    # Herkunft: test_material_uiux_u2.py::test_b13_kleinigkeiten.
+    js = lies("app/material/static/material.js")
+    assert ('aria-label="Aussonderungsprotokoll ${esc(a.protokoll.id)} (PDF)"' in js
+            and "aussonderung = liste.find((x) => x.art === \"aussonderung\" && x.basis_id === pr.id)" in js)
+    print("Aussonderung an der Prüfung bestanden.")
+
+
 if __name__ == "__main__":
     for _name, _f in list(globals().items()):
         if _name.startswith("test_") and callable(_f):

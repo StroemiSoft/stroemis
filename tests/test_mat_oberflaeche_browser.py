@@ -8,8 +8,10 @@ wechselt per Emulation, die Rollen per Cookie (nach about:blank, Entscheidung 16
 material.css, app.css, common.js und den Vorlagen geprüft wurde (Oberfläche Teil A: test_material_l5, …_uiux_u2,
 …_vor_merge_3, …_suchzeile, …_geraetetest4, …_nachtrag_sammel, …_nach_merge, …_dg_archiv, …_vor_merge, …_textbreite,
 …_reste, …_ohne_kritisch, …_wuensche_2510, …_feinschliff), steht hier als Verhalten; dazu die Messungen aus
-test_audit0712_material (A15 lange Nummern, A4 Brotkrumen und Treffflächen). Was der Server ausliefert (Gerüst, Markup je
-Ansicht, Seitentitel), prüft test_mat_oberflaeche.py.
+test_audit0712_material (A15 lange Nummern, A4 Brotkrumen und Treffflächen). Seit Teil A2 auch die Browserprüfungen der
+Plan-Phasen 2, 4, 5b und 5c (test_material_plan_p2, test_plan_p4_material, test_plan_p5b_material, test_plan_p5c_material)
+als Abschnitte 11–16 – Größen und Rollen nur so oft, wie sie etwas Eigenes zeigen. Was der Server ausliefert (Gerüst,
+Markup je Ansicht, Seitentitel, Ordnerleiste), prüft test_mat_oberflaeche.py.
 
   1. Lange Seriennummern (Audit A15): Ordner bei 1280/1440 (Maus, mit und ohne Spalte „Prüfen“), enge Tabelle (768 Touch),
      Karten (360 Touch), Artikelseite, Dialog „Artikel aufnehmen“, Meine PSA.
@@ -31,6 +33,17 @@ Ansicht, Seitentitel), prüft test_mat_oberflaeche.py.
   8. Katalog (Wunsch 18.10.2026 Produktfoto, UI/UX B4/B6, Runde 3 V1/V3, Liste nach dem Merge 14).
   9. Dialoge, Fehlerkasten, Toast (Nachbesserung B2/B4, UI/UX B12); das Info-Symbol unter 6.
  10. Jahresbericht und Textbreiten (Nachbesserung B1, Zeilenlänge der Hinweis- und Hilfetexte, Feinschliff K-Texte).
+ 11. Übersicht (Plan Phase 2 F5, 5c F4, 6 F17): laufende Durchgänge zuerst, Kacheln dringend zuerst, unter 570 px die
+     Liste „Zahl + Wort“; Durchgangslink und hängender Einzug am Finger.
+ 12. Prüfungen (Plan Phase 2 F6/F7, 4 F18): Sortierknöpfe voll und eng („Sortieren nach“), laufender Durchgang oben,
+     Ablage als letztes Glied; am Telefon „Mehr“ und die Filter hinter „Filter“, im Ordner nur mit Artikeln.
+ 13. Reiter, Suche und „Mehr“ je Rolle (Plan Phase 4 F18/F19, Runde 3 V2): Rechner und Telefon je Rolle, Tablet einmal.
+ 14. Variante im Katalog, Kontrast (A9), Prüfformular-Editor (A11), Häkchen mit 22 px Fläche, Leistenbreite (F3).
+ 15. Laden ohne Sprünge (Plan Phase 5b B3, 5c; auch die Leitstelle), Tippflächen frei stehender Links (B7), Text 200 % (B11);
+     Ordnerleiste für das Mitglied und in der Übung vom Server.
+ 16. Kleinigkeiten aus den Nachbesserungen (Farben über Tokens, Felder und Knöpfe am Finger, Journal als Karten, Meine PSA,
+     Unterschrift, Berichtigen, Aussonderung, Formular-Menü, Seitentitel je Ansicht) und zuletzt der Leerzustand der
+     Prüfdurchgänge (bricht den Durchgang der Welt ab).
 Alle Namen und Nummern sind Platzhalter."""
 import json
 import os
@@ -41,7 +54,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from mat_welt import (API, H, formular_neu, freigeben, jpeg, katalog_grund, mangel_melden, neuer_artikel,  # noqa: E402
-                      ordner, produkt_neu, sperren, starten)
+                      ordner, pool_neu, produkt_neu, sperren, starten, zuweisen)
 from test_mat_antrag_browser import als  # noqa: E402
 from test_mat_bestand_browser import alle_zu, da, ohne_fehler, stil, tippe  # noqa: E402
 
@@ -61,7 +74,8 @@ def groesse(s, breite, hoehe):
 def laden(s, pfad, warten_auf="#mat-inhalt h1", zu=True):
     """Seite öffnen und warten, bis warten_auf da ist; offene Hinweise (Dialoge, Übungsangebot) beiseite, außer zu=False."""
     s.oeffnen(pfad, warten=0.2)
-    assert da(s, f"document.querySelector({json.dumps(warten_auf)})"), (pfad, warten_auf)
+    # 20 s: Im vollen Lauf (vier Dateien gleichzeitig) brauchte ein Ordner einmal länger als 10 s.
+    assert da(s, f"document.querySelector({json.dumps(warten_auf)})", 20), (pfad, warten_auf)
     if zu:
         s.js("document.querySelectorAll('dialog[open]').forEach((d) => d.close()); "
              "document.querySelectorAll('.einfuehrung-angebot').forEach((e) => e.remove()); true")
@@ -119,9 +133,19 @@ def aufbauen(u):
     lager = ordner(adm, gid, "Platzhalter Lager")
     regal = ordner(adm, lager, "Platzhalter Regal mit einem recht langen Namen für den Umbruch")
     fach = ordner(adm, regal, "Platzhalter Fach")
-    ordner(adm, fach, "Platzhalter Kiste")       # vierte Ebene unter der Gliederung (Einrückung gedeckelt)
+    kiste = ordner(adm, fach, "Platzhalter Kiste")       # vierte Ebene unter der Gliederung (Einrückung gedeckelt), leer
     fahrzeug = ordner(adm, gid, "Platzhalter Fahrzeug", "fahrzeug")
-    d = dict(ids, gid=gid, lager=lager, regal=regal, fach=fach, fahrzeug=fahrzeug)
+    d = dict(ids, gid=gid, lager=lager, regal=regal, fach=fach, kiste=kiste, fahrzeug=fahrzeug)
+    # Varianten (Plan Phase 4, F20): die Variante im Modell hinter „|“ bzw. als Bemerkung; dazu ein Prüfformular aus dem
+    # Pool, das beiden Produkten zugewiesen ist („Gilt für“ mit zwei Links, Plan Phase 5b B7; Editor A11).
+    for modell, beschr, nr in (("Platzhalter-Variantenkarabiner | Platzhalter-Variante", "", "PV-1"),
+                               ("Platzhalter-Variantenkarabiner", "Platzhalter-Bemerkung", "PV-2")):
+        d[nr] = produkt_neu(adm, ids["karabiner"], modell, nr, description=beschr)
+    pool, d["formular"] = pool_neu(adm, ids["karabiner"], "Platzhalter-Formular Varianten",
+                                   [{"text": "Platzhalter Hülse", "art": "yesno", "soll": "ja"},
+                                    {"text": "Platzhalter Feder", "art": "yesno", "soll": "ja"}])
+    r = zuweisen(adm, pool, produkte=[d["PV-1"], d["PV-2"]])
+    assert r.status_code == 200, r.get_json()
     # Gurt mit Journal: acht Einträge (Anlegen und sieben Änderungen) – die Artikelseite zeigt die letzten fünf.
     a = neuer_artikel(w, ids["gurt"], fach, serial_no="PLATZH-SN-0001", manufactured_on="2025-01")
     for n in range(7):
@@ -181,6 +205,12 @@ def aufbauen(u):
         eltern = r.json["page"]["id"]
         seiten.append(r.json["page"]["slug"])
     d["seiten"] = seiten
+    # Eine offene Kontoanfrage (Name mit Zeichen, die escapt werden müssen) für die Leitstelle (Plan Phase 5b, B3).
+    with u.app.test_client() as gast:
+        r = gast.post("/api/auth/register", json={"email": "anfrage-platzhalter@example.invalid", "password": "Platzhalter-2026",
+                                                  "name": "Platzhalter <b>Anfrage</b>", "gliederung": "Platzhalter-Gliederung",
+                                                  "reason": "Platzhalter-Grund"})
+        assert r.status_code == 201 and r.json["pending"], r.get_json()
     return d
 
 
@@ -468,6 +498,8 @@ def suchzeile_telefon(u, d, t):
     groesse(t, 360, 740)
     for pfad in ("/materialablage", "/materialablage/pruefungen"):
         laden(t, pfad)
+        # Erst messen, wenn „☰“ umgehängt und gezeichnet ist (unter Last einmal 0 × 0 px, 09.12.2026).
+        assert da(t, "document.querySelector('#mat-suchzeile #mat-side-auf') && document.querySelector('#mat-side-auf').getBoundingClientRect().height >= 44", 15), (pfad, zeile(t))
         z = zeile(t)
         assert z["zeile"] == {"hidden": False, "ohneFeld": False, "display": "flex", "position": "sticky", "top": "52px",
                               "kinder": ["mat-side-auf", "mat-suche"]}, (pfad, z)
@@ -823,6 +855,9 @@ def uebersicht(u, d, s, t):
     # Links der Übersicht: Kachel „überfällig“ – Liste mit gewähltem Filter, „Zu prüfen“ oben im Bild.
     tippe(s, ".mat-statuskacheln a.s-ueberfaellig")
     assert da(s, "location.pathname === '/materialablage/pruefungen' && document.querySelector('#pr-filter [aria-pressed=\"true\"]')", 10)
+    # Die Marke wird erst nach dem Zeichnen der Liste angesprungen – darauf warten (unter Last einmal zu früh gemessen).
+    assert da(s, "location.hash === '' && document.activeElement && document.activeElement.id === 'pr-zu-titel'", 10), \
+        s.js("[location.hash, document.activeElement && document.activeElement.id]")
     f = s.js("""(() => { const g = document.querySelector('#pr-filter'), t = document.querySelector('#pr-zu-titel');
       return { rolle: g.getAttribute('role'), name: g.getAttribute('aria-label'), klasse: g.className, gewaehlt: g.querySelector('[aria-pressed="true"]').textContent,
                knoepfe: [...g.querySelectorAll('button')].map((b) => [b.getAttribute('aria-pressed'), getComputedStyle(b).flexGrow, getComputedStyle(b).whiteSpace]),
@@ -1286,6 +1321,911 @@ def jahresbericht_textbreite(u, d, s, t):
     assert n == ["none", "none", "none", True], n
 
 
+# --- 11. Übersicht: Kacheln, Liste am Telefon, laufende Durchgänge ----------------------------------------------------------
+
+DRINGEND = ["ueberfaellig", "gesperrt", "lebensdauer", "neu", "bald_faellig", "einsatzbereit"]
+STATUSTITEL = {"ueberfaellig": "überfällig", "gesperrt": "gesperrt", "lebensdauer": "Lebensdauer erreicht",
+               "neu": "neu (Eingangsprüfung)", "einsatzbereit": "einsatzbereit"}
+UE_LAGE = r"""(() => { const sicht = (e) => Boolean(e) && e.getClientRects().length > 0, flach = (t) => t.replace(/­/g, '').replace(/\s+/g, ' ').trim();
+  const h2 = [...document.querySelectorAll('#mat-inhalt h2')].filter(sicht), box = document.querySelector('.mat-statuskacheln');
+  const runden = document.querySelector('#mat-runden .mat-runden'), naechste = h2.find((h) => h.textContent.startsWith('Als Nächstes'));
+  return { h2: h2.map((h) => h.firstChild.textContent.trim()), n: box.dataset.n,
+    kacheln: [...box.querySelectorAll('.mat-kachel')].filter(sicht).map((k) => [flach(k.innerText), k.getAttribute('href')]),
+    nullzeile: sicht(document.querySelector('.mat-nullzeile')), nullLinks: document.querySelectorAll('.mat-nullzeile a, .mat-kachel.null').length,
+    zeilen: [...document.querySelectorAll('.mat-statuszeilen > li')].filter(sicht).map((li) => { const a = li.querySelector('a'), r = (a || li).getBoundingClientRect();
+      return { text: flach(li.textContent), href: a ? a.getAttribute('href') : null, h: r.height, w: r.width }; }),
+    rahmen: document.querySelector('.mat-kachelrahmen').getBoundingClientRect().width,
+    rundenVorher: Boolean(runden && naechste && (runden.compareDocumentPosition(naechste) & Node.DOCUMENT_POSITION_FOLLOWING)),
+    runden: [...document.querySelectorAll('#mat-runden li > a')].filter(sicht).map((a) => [getComputedStyle(a).display, Math.round(a.getBoundingClientRect().height)]),
+    seitlich: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()"""
+
+
+def uebersicht_status(u, d, s, t):
+    """Übersicht: laufende Prüfdurchgänge vor „Als Nächstes zu prüfen“ vor „Fälligkeiten je Ordner“; Kacheln nur für
+    Status mit Artikeln, das Dringende zuerst (überfällig, gesperrt, Lebensdauer, neu, bald fällig, einsatzbereit), der
+    Bestand zuletzt (data-n zählt ihn mit), ab Tablet als Kacheln. Unter 570 px Kachelrahmen statt der Kacheln eine Liste
+    „Zahl + Wort“ in zwei Spalten ohne Nullzeile, dieselben Links, am Finger 44 px; der Tipp auf „überfällig“ filtert
+    „Prüfungen“. Am Finger: Durchgangslink 44 px (echte Fläche), Fälligkeiten mit hängendem Einzug."""
+    # Herkunft: test_material_plan_p2.py::uebersicht, ::test_browser (F5 mit laufendem Durchgang) und ::test_statisch (F5);
+    # test_plan_p5c_material.py::uebersicht und ::test_statisch (F4 Statuszeilen); test_material_l5.py::
+    # test_geraete_nachbesserung_zwei (B5 Durchgangslink 44 px), ::test_geraete_nachbesserung (hängender Einzug).
+    from einfuehrung_browser import PASSWORT, mail
+    start = u._anmelden(mail("materialwart"), PASSWORT).get(f"{API}/start").json
+    z = start["zaehlung"]
+    erwartet = [(st, z[st]) for st in DRINGEND if z[st]]
+    assert [st for st, _ in erwartet][:2] == ["ueberfaellig", "gesperrt"], erwartet        # die Welt deckt die Reihenfolge ab
+    hrefs = [f"/materialablage/pruefungen?status={st}#zu-pruefen" for st, _ in erwartet] + [None]
+    texte = [f"{n} bald fällig ({start['schwelle_tage']} Tage)" if st == "bald_faellig" else f"{n} {STATUSTITEL[st]}"
+             for st, n in erwartet] + [f"{start['bestand']} Artikel im Bestand"]
+    als(u, s, "materialwart")
+    groesse(s, 1280, 900)
+    laden(s, "/materialablage", "#mat-runden .mat-runden")
+    m = s.js(UE_LAGE)
+    assert m["h2"].index("Laufende Prüfdurchgänge") < m["h2"].index("Als Nächstes zu prüfen") < m["h2"].index("Fälligkeiten je Ordner"), m
+    assert m["rundenVorher"] and m["n"] == str(len(erwartet) + 1), m
+    assert [h for _, h in m["kacheln"]] == hrefs and [k for k, _ in m["kacheln"]] == texte, m
+    assert m["nullzeile"] and m["nullLinks"] == 0 and not m["zeilen"] and m["seitlich"] <= 0, m
+    n = s.js("(() => { const c = getComputedStyle(document.querySelector('.mat-nullzeile')); return [c.color, c.fontSize]; })()")
+    assert n == [s.js(f"{TOKEN_JS}('--grau')"), s.js(f"{TOKEN_JS}('--fs-klein', 'fontSize')")], n     # leise, klein
+    als(u, t, "materialwart")
+    groesse(t, 768, 1024)
+    laden(t, "/materialablage", "#mat-runden .mat-runden")
+    m = t.js(UE_LAGE)
+    assert m["rahmen"] >= 570 and [h for _, h in m["kacheln"]] == hrefs and not m["zeilen"], m
+    assert m["runden"] and all(art in ("inline-flex", "flex") and h >= 44 for art, h in m["runden"]), m     # (im Flex-Eltern „flex“)
+    e = t.js("(() => { const c = getComputedStyle(document.querySelector('#mat-inhalt table.list.mat-ue td.mat-ue-name')); return [c.textIndent, parseFloat(c.paddingLeft)]; })()")
+    assert e[0] == "-38px" and e[1] >= 44, e
+    groesse(t, 360, 740)
+    laden(t, "/materialablage", "#mat-runden .mat-runden")
+    m = t.js(UE_LAGE)
+    assert m["rahmen"] < 570 and not m["kacheln"] and not m["nullzeile"] and m["seitlich"] <= 0, m
+    assert [x["text"] for x in m["zeilen"]] == texte and [x["href"] for x in m["zeilen"]] == hrefs, m
+    assert all(x["w"] < m["rahmen"] * 0.6 and x["h"] >= 44 for x in m["zeilen"]), m
+    tippe(t, ".mat-statuszeilen a.s-ueberfaellig")
+    assert da(t, "location.pathname === '/materialablage/pruefungen' && location.search === '?status=ueberfaellig'", 10), t.js("location.href")
+
+
+# --- 12. Prüfungen: Sortierknöpfe, Filter hinter „Filter“, „Mehr“ am Telefon --------------------------------------------------
+
+SICHTBAR = "const sicht = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';"
+PR_KOPF = f"""(() => {{ {SICHTBAR}
+  const t = document.querySelector('#pr-liste table.mat-artikel');
+  const koepfe = [...t.querySelectorAll('thead th')].filter(sicht).map((th) => [th.innerText.replace(/\\s+/g, ' ').trim(),
+    [...th.querySelectorAll('.mat-sort')].filter(sicht).length]);
+  const sw = document.querySelector('.mat-sortwahl'), alle = document.querySelector('.mat-kartenkopf .mat-alle-feld');
+  return {{ koepfe, sortwahl: Boolean(sw && sicht(sw)), alle: Boolean(alle && sicht(alle)),
+           inhalt: document.querySelector('#mat-inhalt').getBoundingClientRect().width,
+           seitlich: document.documentElement.scrollWidth - document.documentElement.clientWidth }}; }})()"""
+
+
+def pruefungen_sortieren(u, d, s):
+    """Prüfungen: je sichtbarem Spaltenkopf höchstens ein Sortierknopf. Volle Tabelle (über 1099 px Inhaltsbreite): sieben
+    Sortierknöpfe, kein „Sortieren nach“. Enge Tabelle (1280 px neben der Ordnerleiste): zusammengelegte Köpfe als Text
+    („Inventar-Nr. … Seriennummer“, „Status … Nächste Prüfung“), sortiert wird danach über „Sortieren nach“ (ohne „alle
+    auswählen“). Mit laufendem Durchgang steht er oben, ohne Knopf „Prüfdurchgang anlegen“ im Kasten; im Durchgang steht die
+    Ablage als letztes Glied des Pfads (ganzer Pfad im title)."""
+    # Herkunft: test_material_plan_p2.py::pruefungen_eng (F6, 1920/1280/1100/760 – hier 1920 und 1280), ::test_browser
+    # (#pr-runden mit laufendem Durchgang), ::test_statisch (F6); test_material_uiux_u2.py::test_b13_kleinigkeiten
+    # (letztesGlied); test_material_nach_merge.py::test_oberflaeche_statisch (rundenKasten oben).
+    als(u, s, "materialwart")
+    groesse(s, 1920, 1080)
+    laden(s, "/materialablage/pruefungen", "#pr-liste table.mat-artikel")
+    m = s.js(PR_KOPF)
+    assert m["inhalt"] > 1099 and not m["sortwahl"] and m["seitlich"] <= 0, m
+    assert sum(n for _, n in m["koepfe"]) == 7 and all(n == 1 for k, n in m["koepfe"] if k != "Ablage"), m
+    groesse(s, 1280, 900)
+    laden(s, "/materialablage/pruefungen", "#pr-liste table.mat-artikel")
+    assert da(s, "document.querySelector('.mat-sortwahl') && !document.querySelector('.mat-sortwahl').hidden", 5)
+    m = s.js(PR_KOPF)
+    assert 600 < m["inhalt"] <= 1099 and all(n <= 1 for _, n in m["koepfe"]) and m["seitlich"] <= 0, m
+    assert any(k.startswith("Inventar-Nr.") and "Seriennummer" in k and n == 1 for k, n in m["koepfe"]), m
+    assert any(k.startswith("Status") and "Nächste Prüfung" in k and n == 1 for k, n in m["koepfe"]), m
+    assert m["sortwahl"] and not m["alle"], m
+    assert s.waehlen("#mat-sortwahl", "faellig") is None
+    assert da(s, "document.querySelector('#mat-sortwahl').value === 'faellig' && document.querySelector('th[aria-sort=\"ascending\"] [data-feld=\"faellig\"]')"), s.js(PR_KOPF)
+    m = s.js(PR_KOPF)
+    assert m["sortwahl"] and all(n <= 1 for _, n in m["koepfe"]), m
+    r = s.js("[Boolean(document.querySelector('#pr-runden .mat-runden')), document.querySelectorAll('#pr-runden [data-act=\"runde\"]').length, document.querySelectorAll('.mat-runden-alt').length]")
+    assert r == [True, 0, 0], r
+    # Im Prüfdurchgang steht die Ablage als letztes Glied des Pfads, der ganze Pfad im title.
+    laden(s, f"/materialablage/durchgang/{d['dg_uebung']}", "#mat-inhalt tbody tr")
+    ablage = s.js("[...document.querySelectorAll('#mat-inhalt tbody :is(.mat-eng-zusatz, td.mat-eng-weg)[title]')].map((e) => [e.textContent, e.title])")
+    assert ablage and all(text == titel.split(" / ")[-1].split(" › ")[-1] for text, titel in ablage), ablage
+    assert any(text != titel for text, titel in ablage), ablage
+
+
+def mehr_und_filter(u, d, s, t):
+    """Telefon (375 Touch, Material-Verwaltung): „Mehr“ auf „Prüfungen“ (44 px) öffnet „Prüfdurchgang anlegen“, Esc gibt
+    den Fokus an „Mehr“ zurück. Der Statusfilter steht zugeklappt hinter „Filter“ (44 px) in der Zeile von „Sortieren
+    nach“: aufklappen, „neu“ wählen – „Filter (1)“, bleibt offen, Fokus am Filter, ein Satz sagt, was gefiltert ist, und
+    setzt zurück. Archiv der Prüfdurchgänge: Ordner und Titel hinter „Filter (1)“, aufgeklappt Fokus auf dem Ordner. Ordner:
+    „Filter“ in der Zeile der Abschnittsüberschrift – nur, wo es Artikel gibt (ein leerer Ordner hat keinen). Am Rechner
+    stehen die Filter offen, ohne Klappe."""
+    # Herkunft: test_plan_p4_material.py::mehr_bedienen und ::test_statisch (F18 Filter); test_material_l5.py::
+    # test_geraete_nachbesserung (zeigeFilter, leerer Ordner).
+    als(u, t, "matverwaltung")
+    groesse(t, 375, 812)
+    laden(t, "/materialablage/pruefungen", "#pr-liste table")
+    assert da(t, "document.querySelector('.mat-kopf-mehr > summary') && document.querySelector('.mat-kopf-mehr > summary').getClientRects().length", 5)
+    g = t.js("(() => { const b = document.querySelector('.mat-kopf-mehr > summary').getBoundingClientRect(); return [b.width, b.height]; })()")
+    assert g[0] >= 44 and g[1] >= 44, g
+    tippe(t, ".mat-kopf-mehr > summary")
+    assert da(t, "document.querySelector('.mat-kopf-mehr[open]')", 5)
+    tippe(t, '.mat-kopf-mehr [data-act="runde"]')
+    assert da(t, "document.querySelector('#dlg[open] #rd-titel')"), "Dialog Prüfdurchgang"
+    t.taste()
+    assert da(t, "!document.querySelector('#dlg[open]') && document.activeElement && document.activeElement.matches('.mat-kopf-mehr > summary')"), \
+        t.js("document.activeElement.outerHTML.slice(0, 80)")
+    klappe = "document.querySelector('[data-act=\"filter-klappe\"]')"
+    zu = t.js(f"[{klappe}.getAttribute('aria-expanded'), {klappe}.textContent.trim(), document.querySelector('#pr-filter').getClientRects().length, {klappe}.getBoundingClientRect().height]")
+    assert zu[:3] == ["false", "Filter", 0] and zu[3] >= 44, zu
+    tippe(t, '[data-act="filter-klappe"]')
+    assert da(t, f"document.querySelector('#pr-filter').getClientRects().length && {klappe}.getAttribute('aria-expanded') === 'true'", 5)
+    tippe(t, '#pr-filter [data-f="neu"]')
+    assert da(t, f"{klappe}.textContent.trim() === 'Filter (1)' && document.activeElement && document.activeElement.dataset.f === 'neu'")
+    assert t.js("document.querySelector('#pr-filter').getClientRects().length > 0")
+    assert t.js("document.querySelector('.mat-filterklappe-stand').textContent.replace(/\\s+/g, ' ').trim()") == \
+        "Gefiltert: Status „neu (Eingangsprüfung)“ – Filter zurücksetzen"
+    z = t.js("(() => { const f = document.querySelector('.mat-filterklappe-knopf').getBoundingClientRect(), w = document.querySelector('.mat-sortwahl select').getBoundingClientRect(); return [f.top, f.bottom, w.top, w.bottom]; })()")
+    assert z[2] < z[1] and z[0] < z[3], z
+    tippe(t, ".mat-filterklappe-stand .lnk")
+    assert da(t, f"{klappe}.textContent.trim() === 'Filter' && !document.querySelector('.mat-filterklappe-stand')")
+    laden(t, "/materialablage/durchgaenge?q=Platzhalter", "[data-act=\"dg-filter-klappe\"]")
+    assert t.js("[document.querySelector('[data-act=\"dg-filter-klappe\"]').textContent.trim(), document.querySelector('#dg-filter').getClientRects().length]") == ["Filter (1)", 0]
+    tippe(t, '[data-act="dg-filter-klappe"]')
+    assert da(t, "document.querySelector('#dg-filter').getClientRects().length && document.activeElement.id === 'dg-ordner'")
+    laden(t, f"/materialablage/ordner/{d['gid']}", "#mat-artikel-titel")
+    assert da(t, "document.querySelector('.mat-filter-auf')", 5)
+    z = t.js("(() => { const h = document.querySelector('#mat-artikel-titel').getBoundingClientRect(), f = document.querySelector('.mat-filter-auf').getBoundingClientRect(); return [h.top, h.bottom, f.top + f.height / 2, f.height]; })()")
+    assert z[0] <= z[2] <= z[1] + 12 and z[3] >= 44, z
+    laden(t, f"/materialablage/ordner/{d['kiste']}")
+    assert da(t, "document.querySelector('#mat-inhalt .leerzustand, #mat-artikel-titel')", 5)
+    assert t.js("[document.querySelectorAll('.mat-filter-auf').length, document.querySelector('#mat-inhalt').textContent.includes('liegen in Unterordnern')]") == [0, False]
+    groesse(t, 360, 740)
+    als(u, s, "matverwaltung")
+    laden(s, "/materialablage/pruefungen", "#pr-liste table")
+    assert s.js("!document.querySelector('[data-act=\"filter-klappe\"]').getClientRects().length && document.querySelector('#pr-filter').getClientRects().length > 0")
+    laden(s, "/materialablage/durchgaenge", "#dg-filter")
+    assert s.js("!document.querySelector('[data-act=\"dg-filter-klappe\"]').getClientRects().length && document.querySelector('#dg-filter').getClientRects().length > 0")
+
+
+# --- 13. Reiter, Suche und „Mehr“ je Rolle -----------------------------------------------------------------------------------------
+
+# Die Aktionen des Seitenkopfs: am Rechner die sichtbaren grauen Knöpfe, Links und die Einträge ihrer Untermenüs; am
+# Telefon die Einträge von „Mehr“ (und was daneben sichtbar bleibt).
+AKTIONEN = r"""(() => {
+  const text = (el) => { if (el.getAttribute('aria-label') && !el.matches('summary')) return el.getAttribute('aria-label');
+    const k = el.cloneNode(true); k.querySelectorAll('[aria-hidden="true"], [hidden]').forEach((x) => x.remove());
+    k.querySelectorAll('.mat-meldezahl').forEach((x) => { x.textContent = x.textContent.trim() ? ` (${x.textContent.trim()})` : ''; });
+    return k.textContent.replace(/\s+/g, ' ').trim(); };
+  const ziel = (el) => (el.dataset.act ? `[${el.dataset.act}]` : '') + (el.getAttribute('href') && el.getAttribute('href') !== '#' ? ' → ' + el.getAttribute('href') : '');
+  const eintrag = (el) => { const s = el.querySelector(':scope > strong'); return (s ? text(s) : text(el)) + ziel(el); };
+  const reihe = document.querySelector('#mat-inhalt .page-head > .btn-row, #mat-inhalt .page-head > .mat-ordnertitel > .btn-row');
+  if (!reihe) return { reihe: false };
+  const sicht = (e) => e.getClientRects().length > 0;
+  const mehr = reihe.querySelector(':scope > .mat-kopf-mehr');
+  const knoepfe = [...reihe.children].filter((e) => sicht(e) && e !== mehr);
+  const flach = knoepfe.flatMap((e) => (e.matches('details.menue') ? [...e.querySelectorAll(':scope > .menue-liste > :is(a, button)')].map(eintrag) : [eintrag(e)]));
+  return { reihe: true, mehrSichtbar: Boolean(mehr && sicht(mehr)),
+           mehr: mehr ? [...mehr.querySelectorAll(':scope > .menue-liste > :is(a, button)')].map(eintrag) : [],
+           sichtbar: flach, teile: knoepfe.length };
+})()"""
+
+LAGE = r"""(() => {
+  const r = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, o: b.top + scrollY, u: b.bottom + scrollY, h: b.height, w: b.width }; };
+  const sicht = (e) => e && e.getClientRects().length > 0;
+  const nav = document.querySelector('.mat-nav'), reiter = document.querySelector('.mat-reiter');
+  const tabs = [...reiter.querySelectorAll('a')].map((a) => { const b = a.getBoundingClientRect(), rr = reiter.getBoundingClientRect();
+    const t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    return { aktiv: a.classList.contains('aktiv'), oben: Math.round(b.top), h: b.height,
+             imBild: b.left >= rr.left - 1 && b.right <= rr.right + 1, trifft: Boolean(t && (t === a || a.contains(t))) }; });
+  const feld = [...document.querySelectorAll('.mat-nav input[type=search], .mat-suchzeile input[type=search]')].find(sicht);
+  const zeile = feld ? feld.closest('.mat-nav, .mat-suchzeile') : null;
+  const erste = (sel) => { const e = [...document.querySelectorAll(sel)].find(sicht); return e ? Math.round(e.getBoundingClientRect().top + scrollY) : null; };
+  return { nav: r(nav), h1: r(document.querySelector('#mat-inhalt h1')), kopf: r(document.querySelector('#mat-inhalt .page-head')),
+           tabs, reiterRollt: reiter.scrollWidth - reiter.clientWidth, maske: getComputedStyle(reiter).maskImage || getComputedStyle(reiter).webkitMaskImage,
+           rolltRechts: reiter.classList.contains('rollt-rechts'),
+           feld: r(feld), feldIn: zeile ? (feld.closest('.mat-nav') ? 'nav' : 'suchzeile') : null, zeile: r(zeile),
+           suche: r(feld ? feld.closest('form, .mat-suchzeile-kopf') : null),
+           ersteListe: erste('#mat-inhalt table.list tbody tr, #mat-inhalt ul.mat-baum > li'), zuPruefen: erste('#pr-liste table.list tbody tr'),
+           filterZu: !sicht(document.querySelector('#pr-filter')), titel: document.title,
+           seitlich: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+})()"""
+
+
+def kopf_seiten(d):
+    return [("Übersicht", "/materialablage", "#mat-inhalt h1", "Übersicht"),
+            ("Prüfungen", "/materialablage/pruefungen", "#pr-liste table, #pr-liste .leerzustand", "Prüfungen"),
+            ("Bestand", "/materialablage/bestand", "#mat-inhalt .mat-baum, #mat-inhalt .leerzustand", "Bestand"),
+            ("Ordner", f"/materialablage/ordner/{d['gid']}", "#mat-artikel-titel", "Übung Gliederung"),
+            ("Katalog", "/materialablage/katalog", "#kat-liste table", "Katalog")]
+
+
+def kopf_ruhig(s, warten):
+    """Seite steht: das Ziel ist da, nichts lädt mehr, und Kopf und Reiter ändern sich zwischen zwei Bildern nicht mehr
+    (kopfMehr hängt an einem MutationObserver)."""
+    assert da(s, f"document.querySelector({json.dumps(warten)}) && !document.querySelector('#mat-inhalt .mat-laedt')"), warten
+    vorher, ende = None, time.time() + 5
+    while time.time() < ende:
+        jetzt = s.js(f"new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(JSON.stringify([{AKTIONEN}, document.querySelector('.mat-reiter').scrollLeft])))))")
+        if jetzt == vorher:
+            return
+        vorher = jetzt
+    raise AssertionError(("Kopf kommt nicht zur Ruhe", warten))
+
+
+def kopf_reiter_suche(u, d, s, t):
+    """Je Rolle (Materialwart, Prüfer, Material-Verwaltung) auf Übersicht, Prüfungen, Bestand, Ordner und Katalog:
+    Reiter in EINER Zeile, der aktive im Bild und treffbar, am Finger 44 px; rollt die Zeile, mit Randmaske. Eine Stelle für
+    die Suche – ab 1024 px rechts bündig in der Reiterzeile, darunter in der Zeile direkt unter den Reitern (mindestens 200 px
+    breit). Am Rechner die Aktionen des Seitenkopfs als Knöpfe, am Telefon (375) ab zwei Teilen alle in EINEM „Mehr“ –
+    dieselben Einträge –, ein einzelner Teil bleibt, wie er ist; der Kopf bleibt einzeilig. Der Reitertitel nennt die
+    Ansicht vorn und endet mit „Materialablage – strömis.de“. Am Tablet (768, nur Materialwart) dasselbe ohne „Mehr“."""
+    # Herkunft: test_plan_p4_material.py::je_seite (F18/F19, 3 Größen × 3 Rollen – hier Rechner und Telefon je Rolle, das
+    # Tablet nur für den Materialwart) und ::test_browser, ::test_statisch (Reiter rollen, kopfMehr, Suche in der Reiterzeile);
+    # test_material_vor_merge_3.py::test_materialablage_statisch (V2 seitenTitel je Ansicht).
+    rechner, zweige = {}, set()
+    for rolle in ("materialwart", "pruefer", "matverwaltung"):
+        als(u, s, rolle)
+        groesse(s, 1280, 900)
+        for titel, pfad, warten, name in kopf_seiten(d):
+            wo = (rolle, 1280, titel)
+            laden(s, pfad, warten)
+            kopf_ruhig(s, warten)
+            m, a = s.js(LAGE), s.js(AKTIONEN)
+            kopf_pruefen(m, wo, touch=False)
+            assert m["titel"] == f"{name} – Materialablage – strömis.de", (wo, m["titel"])
+            assert m["feldIn"] == "nav" and abs(m["suche"]["r"] - m["nav"]["r"]) <= 2 and m["feld"]["o"] < m["nav"]["u"], (wo, m)
+            if a["reihe"]:
+                assert not a["mehrSichtbar"], (wo, a)
+                rechner[(rolle, titel)] = (a["sichtbar"], a["teile"])
+    assert rechner[("matverwaltung", "Prüfungen")][0] == ["Echtheit prüfen → /materialablage/pruefen", "Prüfdurchgang anlegen[runde]",
+                                                         "Abgeschlossene Prüfdurchgänge → /materialablage/durchgaenge"], rechner
+    erste = {}
+    for rolle in ("materialwart", "pruefer", "matverwaltung"):
+        als(u, t, rolle)
+        groesse(t, 375, 812)
+        for titel, pfad, warten, _ in kopf_seiten(d):
+            wo = (rolle, 375, titel)
+            laden(t, pfad, warten)
+            kopf_ruhig(t, warten)
+            m, a = t.js(LAGE), t.js(AKTIONEN)
+            kopf_pruefen(m, wo, touch=True)
+            assert m["feldIn"] == "suchzeile" and m["nav"]["u"] - 12 <= m["zeile"]["o"] <= m["h1"]["o"] and m["feld"]["w"] >= 200, (wo, m)
+            sichtbar, teile = rechner.get((rolle, titel), ([], 0))
+            if a["reihe"] and teile >= 2:
+                assert a["mehrSichtbar"] and not a["sichtbar"] and a["mehr"] == sichtbar, (wo, a, sichtbar)
+                zweige.add("mehr")
+            elif a["reihe"]:
+                assert not a["mehrSichtbar"] and a["sichtbar"] == sichtbar, (wo, a)
+                zweige.add("einzeln")
+            if titel in ("Prüfungen", "Bestand", "Katalog", "Übersicht"):
+                assert m["kopf"]["h"] <= 62, (wo, m["kopf"])
+            erste[(rolle, titel)] = (m["zuPruefen"] if titel == "Prüfungen" else m["ersteListe"], m["filterZu"])
+    assert zweige == {"mehr", "einzeln"}, zweige
+    # Die erste Listenzeile steht am Telefon höher, weil die Statusfilter zugeklappt sind (F18): auf „Prüfungen“ ohne
+    # offene Filter, auf „Bestand“ im ersten Bild.
+    for (rolle, titel), (oben_, filter_zu) in erste.items():
+        if titel == "Prüfungen":
+            assert filter_zu, (rolle, titel)
+        if titel == "Bestand":
+            assert oben_ is not None and oben_ <= 270, (rolle, titel, oben_)          # Grenze aus F18
+    print(f"  erste Zeile am Telefon: {erste}")
+    als(u, t, "materialwart")
+    groesse(t, 768, 1024)
+    for titel, pfad, warten, _ in kopf_seiten(d):
+        wo = ("materialwart", 768, titel)
+        laden(t, pfad, warten)
+        kopf_ruhig(t, warten)
+        m = t.js(LAGE)
+        kopf_pruefen(m, wo, touch=True)
+        assert m["feldIn"] == "suchzeile" and m["nav"]["u"] - 12 <= m["zeile"]["o"] <= m["h1"]["o"] and m["feld"]["w"] >= 200, (wo, m)
+    groesse(t, 360, 740)
+
+
+def kopf_pruefen(m, wo, touch):
+    assert len({x["oben"] for x in m["tabs"]}) == 1, (wo, m["tabs"])
+    aktiv = [x for x in m["tabs"] if x["aktiv"]]
+    assert len(aktiv) == 1 and aktiv[0]["imBild"] and aktiv[0]["trifft"], (wo, m["tabs"])
+    assert not touch or all(x["h"] >= 44 for x in m["tabs"]), (wo, m["tabs"])
+    if m["reiterRollt"] > 1:
+        assert m["rolltRechts"] or not m["tabs"][0]["imBild"], (wo, "kein Randhinweis")
+        assert m["maske"] and m["maske"] != "none", (wo, m["maske"])
+    assert m["feld"] and m["seitlich"] <= 0, (wo, m)
+
+
+# --- 14. Katalog-Variante, Kontrast, Prüfformular-Editor, Häkchen, Leistenbreite ----------------------------------------------
+
+KONTRAST = r"""(() => {
+  const parse = (c) => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return [0, 0, 0, 0]; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; };
+  const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const mix = (o, u) => { const a = o[3]; return [o[0] * a + u[0] * (1 - a), o[1] * a + u[1] * (1 - a), o[2] * a + u[2] * (1 - a), 1]; };
+  const grund = (el) => { const s = []; for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c[3] > 0) { s.push(c); if (c[3] >= 1) break; } }
+    let bg = [255, 255, 255, 1]; for (let i = s.length - 1; i >= 0; i--) bg = mix(s[i], bg); return bg; };
+  const out = [];
+  for (const e of document.querySelectorAll('a, button, summary, .lnk, [role="menuitem"], mark, a *, button *, summary *')) {
+    if (!e.getClientRects().length || e.closest('[hidden], [inert], details:not([open]) > :not(summary), dialog:not([open]), .bauchbinde, header, .einfuehrung-angebot')) continue;
+    const eigen = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
+    const t = e.matches('a, button, summary, .lnk, [role="menuitem"]') ? eigen || (e.innerText || '').trim() : eigen;
+    const cs = getComputedStyle(e);
+    if (!t || cs.visibility === 'hidden' || +cs.opacity === 0) continue;
+    const bg = grund(e), fg = mix(parse(cs.color), bg);
+    const a = lum(fg), b = lum(bg), q = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    const gross = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.66 && +cs.fontWeight >= 700);
+    if (q < (gross ? 3 : 4.5)) out.push({ text: t.slice(0, 30), klasse: String(e.className).slice(0, 40), q: Math.round(q * 100) / 100, fg: cs.color, bg: bg.slice(0, 3).map(Math.round).join(',') });
+  }
+  return out;
+})()"""
+
+
+def variante_und_editor(u, d, s):
+    """Katalog: die Variante steht im fetten Link des Namens (gleiche Farbe, Stärke, Größe, nicht leise), auf der
+    Produktseite in der Schrift der Überschrift. Prüfformular-Editor: jede Auswahl „Art“ hat einen eigenen Namen („Art von
+    Prüfpunkt n“, auch im Zugänglichkeitsbaum), „Soll“ ebenso."""
+    # Herkunft: test_plan_p4_material.py::variante (F20), ::editor (A11), ::test_statisch.
+    als(u, s, "materialwart")
+    groesse(s, 1280, 900)
+    laden(s, f"/materialablage/katalog?kategorie={d['karabiner']}", "#kat-liste table")
+    for nr, wort in (("PV-1", "Platzhalter-Variante"), ("PV-2", "Platzhalter-Bemerkung")):
+        m = s.js(f"""(() => {{ const a = document.querySelector('#kat-liste a[href="/materialablage/katalog/produkt/{d[nr]}"]');
+          const v = a.querySelector('.mat-variante'), n = a.querySelector('strong'), cv = getComputedStyle(v), cn = getComputedStyle(n);
+          return [a.textContent.replace(/\\s+/g, ' ').trim(), v.textContent, cv.color === cn.color, cv.fontWeight === cn.fontWeight, +cv.fontWeight,
+                  cv.fontSize === cn.fontSize, v.classList.contains('muted')]; }})()""")
+        assert m[0] == f"Platzhalter-Variantenkarabiner {wort}" and m[1] == wort and m[2] and m[3] and m[4] >= 700 and m[5] and not m[6], m
+    laden(s, f"/materialablage/katalog/produkt/{d['PV-1']}", "#mat-inhalt h1 .mat-variante")
+    m = s.js("""(() => { const h = document.querySelector('#mat-inhalt h1'), v = h.querySelector('.mat-variante'), ch = getComputedStyle(h), cv = getComputedStyle(v);
+      return [v.textContent, cv.color === ch.color, cv.fontWeight === ch.fontWeight, cv.fontSize === ch.fontSize]; })()""")
+    assert m == ["Platzhalter-Variante", True, True, True], m
+    als(u, s, "matverwaltung")
+    laden(s, f"/materialablage/katalog/formular/{d['formular']}", "select.fp-art")
+    namen = s.js("[...document.querySelectorAll('select.fp-art')].map((e) => e.getAttribute('aria-label'))")
+    assert namen == ["Art von Prüfpunkt 1", "Art von Prüfpunkt 2"], namen
+    soll = s.js("[...document.querySelectorAll('.fp-soll')].map((e) => e.getAttribute('aria-label'))")
+    assert soll == ["Soll von Prüfpunkt 1", "Soll von Prüfpunkt 2"], soll
+    knoten = s.b.rufen("DOM.getDocument")["root"]["nodeId"]
+    sel = s.b.rufen("DOM.querySelector", nodeId=knoten, selector="select.fp-art")["nodeId"]
+    ax = s.b.rufen("Accessibility.getPartialAXTree", nodeId=sel, fetchRelatives=False)["nodes"][0]
+    assert ax["name"]["value"] == "Art von Prüfpunkt 1", ax.get("name")
+
+
+def kontrast(u, d, s, t):
+    """Auf Übersicht, Ordner (mit gewähltem Häkchen), Kategorie, Prüfungen (mit den Vorschlägen der Nummernsuche) und
+    Produktseite kein Link oder Textknopf unter 4,5 : 1 (groß: 3 : 1); am Telefon mit offener Schublade, deren „✕“
+    Anthrazit ist wie jeder Textknopf."""
+    # Herkunft: test_plan_p4_material.py::kontrast (A9) und ::test_statisch (Vorschläge, Inventarnummer, Leiste).
+    seiten = (("/materialablage", None), (f"/materialablage/ordner/{d['gid']}", "wahl"),
+              (f"/materialablage/katalog?kategorie={d['karabiner']}", None), ("/materialablage/pruefungen", "suche"),
+              (f"/materialablage/katalog/produkt/{d['PV-1']}", None))
+    anthrazit = s.js(f"{TOKEN_JS}('--anthrazit')")
+    for seite in (s, t):
+        als(u, seite, "matverwaltung")
+        if seite is t:
+            groesse(t, 375, 812)
+        for pfad, schritt in seiten:
+            laden(seite, pfad)
+            assert da(seite, "!document.querySelector('#mat-inhalt .mat-laedt')", 10), pfad
+            if seite is t and t.js("Boolean(document.querySelector('#mat-side-auf')) && getComputedStyle(document.querySelector('#mat-side-auf')).display !== 'none'"):
+                tippe(t, "#mat-side-auf")
+                assert da(t, "document.querySelector('#mat-side').classList.contains('open') && document.querySelector('#mat-side-zu').getClientRects().length", 5)
+                t.ruhe(1.0)
+                assert t.js("getComputedStyle(document.querySelector('#mat-side-zu')).color") == anthrazit, pfad
+            if schritt == "wahl" and seite is s:
+                s.js("document.querySelector('.mat-wahl-art').click(); true")
+                assert da(s, "document.querySelector('.mat-wahl-art').checked", 5)
+            if schritt == "suche":
+                seite.js("(() => { const i = [...document.querySelectorAll('.mat-suche input')].find((x) => x.getClientRects().length); i.focus(); i.value = 'PLATZH'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()")
+                assert da(seite, "document.querySelector('#mat-vorschlaege mark')"), "Vorschläge"
+                seite.js("(() => { const i = [...document.querySelectorAll('.mat-suche input')].find((x) => x.getClientRects().length); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); return true; })()")
+                assert da(seite, "document.querySelector('#mat-vorschlaege [aria-selected=\"true\"]')", 5)
+            schlecht = seite.js(KONTRAST)
+            assert not schlecht, ("Telefon" if seite is t else "Rechner", pfad, schlecht)
+    groesse(t, 360, 740)
+
+
+HAKEN = r"""(() => [...document.querySelectorAll('td.mat-wahlspalte .mat-wahl-feld, th.mat-wahlspalte .mat-wahl-feld')].filter((e) => e.getClientRects().length).map((l) => {
+  const i = l.querySelector('input'), b = i.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, z = l.closest('tr').getBoundingClientRect();
+  const daneben = [[0, 0], [-11, 0], [11, 0], [0, -11], [0, 11], [-11, -11], [11, 11], [-11, 11], [11, -11]].filter(([dx, dy]) => {
+    const t = document.elementFromPoint(x + dx, y + dy); return !(t && (t === l || l.contains(t))); });
+  return { kasten: [b.left, b.top + scrollY, b.width, b.height].map((v) => Math.round(v * 2) / 2), zeile: [z.top + scrollY, z.height].map((v) => Math.round(v * 2) / 2), daneben };
+}))()"""
+HAKEN_ALT = """.mat-wahl-feld::before { content: none !important; } .mat-wahl-feld, .mat-wahl-feld input { position: static !important; }"""
+
+
+def haken_und_leiste(u, d, s, t):
+    """Häkchen der Mehrfachauswahl mit der Maus: Ein Klick auf jede Stelle eines Quadrats von 22 px um das Kästchen trifft
+    das Häkchen, Kästchen und Zeilen stehen wie ohne die Fläche, ein echter Mausklick 9 px neben das Kästchen wählt den
+    Artikel; am Finger ist das Label 44 px hoch. Ordnerleiste: zwischen 1024 und 1199 px 260 px breit (Maus und Finger),
+    bei 1280 px 280 px."""
+    # Herkunft: test_plan_p4_material.py::haken und ::test_statisch (Häkchen); test_material_plan_p2.py::leiste (F3; die
+    # langen Namen ohne „…“ misst ordnerleiste).
+    als(u, s, "materialwart")
+    groesse(s, 1280, 900)
+    laden(s, f"/materialablage/ordner/{d['fach']}", ".mat-wahl-art")
+    jetzt = s.js(HAKEN)
+    assert len(jetzt) >= 3 and all(not h["daneben"] for h in jetzt), jetzt
+    s.js(f"(() => {{ const st = document.createElement('style'); st.id = 'haken-alt'; st.textContent = {json.dumps(HAKEN_ALT)}; document.head.append(st); return true; }})()")
+    vorher = s.js(HAKEN)
+    s.js("document.getElementById('haken-alt').remove(); true")
+    assert [h["kasten"] for h in jetzt] == [h["kasten"] for h in vorher] and [h["zeile"] for h in jetzt] == [h["zeile"] for h in vorher], (jetzt, vorher)
+    assert all(h["daneben"] for h in vorher), "ohne Fläche träfe schon die Mitte nicht daneben"
+    p = s.js("(() => { const i = document.querySelector('.mat-wahl-art'); i.scrollIntoView({ block: 'center' }); const b = i.getBoundingClientRect(); return [b.left + b.width / 2 + 9, b.top + b.height / 2 + 9]; })()")
+    for art in ("mouseMoved", "mousePressed", "mouseReleased"):
+        s.b.rufen("Input.dispatchMouseEvent", type=art, x=p[0], y=p[1], button="left", clickCount=1)
+    assert da(s, "document.querySelector('.mat-wahl-art').checked", 5), "Klick neben das Kästchen"
+    s.js("document.querySelector('.mat-wahl-art').click(); true")
+    als(u, t, "materialwart")
+    groesse(t, 375, 812)
+    laden(t, f"/materialablage/ordner/{d['fach']}", ".mat-wahl-art")
+    g = t.js("[...document.querySelectorAll('.mat-wahl-feld')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect().height)")
+    assert g and all(h >= 44 for h in g), g
+    for seite, breite, hoehe, soll in ((s, 1100, 800, 260), (t, 1024, 768, 260), (s, 1280, 900, 280)):
+        groesse(seite, breite, hoehe)
+        laden(seite, f"/materialablage/ordner/{d['fach']}", "#mat-side .mat-tree a")
+        b = seite.js("document.querySelector('#mat-side').getBoundingClientRect().width")
+        assert round(b) == soll and not waagerecht(seite), (breite, b)
+    groesse(t, 360, 740)
+
+
+# --- 15. Laden ohne Sprünge, Tippflächen, große Schrift ------------------------------------------------------------------------
+
+# Layout-Instability-API ab dem ersten Byte: jede Verschiebung ohne Eingabe davor, mit den Knoten, die sich bewegten.
+BEOBACHTER = """window.__ls = [];
+new PerformanceObserver((l) => { for (const e of l.getEntries()) { if (e.hadRecentInput) continue;
+  window.__ls.push({ t: e.startTime, v: e.value, q: (e.sources || []).map((s) => { const n = s.node;
+    return (n && n.nodeType === 1 ? n.tagName.toLowerCase() + (n.id ? '#' + n.id : '') + (typeof n.className === 'string' && n.className ? '.' + n.className.trim().split(/\\s+/).join('.') : '') : '#text')
+      + ' ' + Math.round(s.previousRect.y) + '→' + Math.round(s.currentRect.y); }) }); } }).observe({ type: 'layout-shift', buffered: true });"""
+BEREIT = """(() => { const m = document.getElementById('mat-inhalt');
+  if (m) return !m.querySelector('.mat-laedt') && !document.querySelector('#mat-side:not([hidden]) #mat-baumnav > p.help');
+  const t = document.querySelector('#users tbody'); return Boolean(t && t.children.length); })()"""
+CLS_GRENZE = 0.1
+
+
+def cls_wert(eintraege):
+    """Größtes Sitzungsfenster wie Web Vitals (Lücke < 1 s, Fenster ≤ 5 s)."""
+    best = fenster = 0.0
+    start = letzt = None
+    for e in sorted(eintraege, key=lambda x: x["t"]):
+        if start is None or e["t"] - letzt > 1000 or e["t"] - start > 5000:
+            fenster, start = 0.0, e["t"]
+        fenster += e["v"]
+        letzt = e["t"]
+        best = max(best, fenster)
+    return best
+
+
+def laden_messen(s, pfad):
+    """Seite frisch laden (erst about:blank), warten, bis sie steht und 1 s lang nichts mehr rückt – CLS und Quellen."""
+    s.b.oeffnen("about:blank", warten=0)
+    s.b.oeffnen(s.u.basis + pfad, warten=0)
+    assert s.warte(BEREIT, 20), (pfad, "lädt nicht fertig")
+    n, ruhig, ende = -1, time.time(), time.time() + 15
+    while time.time() < ende:
+        k = s.js("window.__ls.length")
+        if k != n:
+            n, ruhig = k, time.time()
+        elif time.time() - ruhig > 1.0:
+            break
+        s.b.warten(0.1)
+    ls = s.js("window.__ls")
+    return cls_wert(ls), sorted(ls, key=lambda e: -e["v"])[:3]
+
+
+def laden_ohne_spruenge(u, d, s, t):
+    """Keine Layoutsprünge beim Laden (CLS ≤ 0,1) auf Übersicht, Prüfungen, Bestand, Ordner, Katalog, Artikel und
+    Prüfdurchgang – mit der Maus bei 1280 px (Leiste sichtbar) und am Telefon (390 × 844, vierfach gedrosselte CPU, 150 ms
+    Netzlatenz); dazu die Leitstelle mit einer offenen Kontoanfrage (der Name escapt). Kein waagerechter Bildlauf."""
+    # Herkunft: test_plan_p5b_material.py::cls_browser (B3, dort auch 1024 Touch – die Leiste steht dort wie bei 1280 Maus),
+    # ::test_statisch (Leiste und „Wird geladen …“ im HTML, Übersicht und Prüfungen in einem Zug); test_plan_p5c_material.py::
+    # cls (Übersicht, Durchgang).
+    seiten = [("Übersicht", "/materialablage"), ("Prüfungen", "/materialablage/pruefungen"), ("Bestand", "/materialablage/bestand"),
+              ("Ordner", f"/materialablage/ordner/{d['gid']}"), ("Katalog", "/materialablage/katalog"),
+              ("Artikel", f"/materialablage/artikel/{d['journal']}"), ("Durchgang", f"/materialablage/durchgang/{d['dg_uebung']}")]
+    werte = {}
+    for seite, name, breite, hoehe, drossel, latenz in ((s, "1280 Maus", 1280, 900, 1, 0), (t, "390 Telefon", 390, 844, 4, 150)):
+        als(u, seite, "materialwart")
+        groesse(seite, breite, hoehe)
+        kennung = seite.b.rufen("Page.addScriptToEvaluateOnNewDocument", source=BEOBACHTER)["identifier"]
+        try:
+            for _, pfad in seiten[:2]:                      # einmal vorab: Zwischenspeicher der Skripte und Schriften
+                laden(seite, pfad, "#mat-inhalt")
+                assert seite.warte(BEREIT, 20), (name, pfad)
+            if latenz:
+                seite.b.rufen("Network.emulateNetworkConditions", offline=False, latency=latenz, downloadThroughput=-1, uploadThroughput=-1)
+            seite.b.rufen("Emulation.setCPUThrottlingRate", rate=drossel)
+            for titel, pfad in seiten:
+                wert, quellen = laden_messen(seite, pfad)
+                werte[(name, titel)] = wert
+                assert wert <= CLS_GRENZE, (name, titel, round(wert, 3), quellen)
+                assert not waagerecht(seite), (name, titel)
+            als(u, seite, "admin")
+            wert, quellen = laden_messen(seite, "/leitstelle")
+            werte[(name, "Leitstelle")] = wert
+            assert wert <= CLS_GRENZE, (name, "Leitstelle", round(wert, 3), quellen)
+            assert seite.js("document.querySelector('#pending .request strong').textContent") == "Platzhalter <b>Anfrage</b>"
+        finally:
+            seite.b.rufen("Emulation.setCPUThrottlingRate", rate=1)
+            seite.b.rufen("Network.emulateNetworkConditions", offline=False, latency=0, downloadThroughput=-1, uploadThroughput=-1)
+            seite.b.rufen("Page.removeScriptToEvaluateOnNewDocument", identifier=kennung)
+    groesse(s, 1280, 900)
+    groesse(t, 360, 740)
+    print("  CLS " + ", ".join(f"{n} {ti} {w:.3f}" for (n, ti), w in sorted(werte.items())))
+
+
+# Wirksame Trefferfläche eines Links am Finger: senkrecht von seiner Mitte aus, solange elementFromPoint ihn trifft.
+FLAECHEN = r"""((sel) => [...document.querySelectorAll(sel)].filter((a) => a.getClientRects().length).map((a) => {
+  a.scrollIntoView({ block: 'center' });
+  const r = a.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 20), y = r.top + r.height / 2;
+  const trifft = (py) => { const t = document.elementFromPoint(x, py); return Boolean(t && (t === a || a.contains(t))); };
+  let o = 0, n = 0;
+  while (o < 60 && trifft(y - o - 1)) o++;
+  while (n < 60 && trifft(y + n + 1)) n++;
+  return { text: a.textContent.trim().slice(0, 40), h: o + n + 1, w: Math.round(r.width), oben: Math.round(y - o + scrollY), unten: Math.round(y + n + scrollY),
+           mitte: trifft(y) };
+}))"""
+
+
+def tippflaechen(u, d, t):
+    """Frei stehende Links am Finger (390 Touch) 44 × 44 px als echte Fläche, ohne in die des Nachbarn zu reichen:
+    Bestandsbaum, Stammdaten-Werte, Produkt im Artikelkopf, Herstellerdokumente, „Nr. …“ im Journal, „Gilt für“ am
+    Prüfformular und auf beiden Fehlerseiten der Weg zurück."""
+    # Herkunft: test_plan_p5b_material.py::tippflaechen (B7) und ::test_statisch (Regel für frei stehende Links, „Alle n
+    # anzeigen →“, Fehlerseite).
+    als(u, t, "materialwart")
+    groesse(t, 390, 844)
+    assert t.js("matchMedia('(pointer: coarse)').matches")
+    for pfad, sel, mindestens in (
+            ("/materialablage/bestand", "#mat-inhalt .mat-baum .mat-knoten-name > a", 3),
+            (f"/materialablage/artikel/{d['journal']}", "#mat-inhalt :is(dl.mat-daten > dd, p.mat-produktzeile, ul.mat-doks > li, table.mat-diff td) > a:not(.btn)", 2),
+            (f"/materialablage/katalog/formular/{d['formular']}", "#mat-inhalt dl.mat-daten > dd > a", 2),
+            ("/materialablage/gibt-es-nicht", "main .fehler-weg > a", 1),
+            ("/gibt-es-nicht", "main .fehler-weg > a", 1)):
+        if "gibt-es-nicht" in pfad:
+            t.oeffnen(pfad, warten=0.1)
+            assert da(t, "document.querySelector('main .fehler-weg > a')", 10), pfad
+        else:
+            laden(t, pfad, "#mat-inhalt")
+            assert t.warte(BEREIT, 20), pfad
+        flaechen = t.js(f"({FLAECHEN})({json.dumps(sel)})")
+        assert len(flaechen) >= mindestens, (pfad, flaechen)
+        for f in flaechen:
+            assert f["mitte"] and f["h"] >= 44 and f["w"] >= 44, (pfad, f)
+        lagen = sorted((f["oben"], f["unten"], f["text"]) for f in flaechen)
+        for a, b in zip(lagen, lagen[1:]):
+            assert a[1] < b[0] or a[0] == b[0], (pfad, a, b)
+        assert not waagerecht(t), pfad
+    t.sammeln()
+    t.fehler[:] = [f for f in t.fehler if "404" not in f]          # die beiden Fehlerseiten antworten mit 404
+    groesse(t, 360, 740)
+
+
+# Überlauf bei großer Schrift: die Seite und jedes Element, das über den Rand reicht (außer in Rahmen, die selbst rollen).
+UEBERLAUF = r"""(() => { const W = document.documentElement.clientWidth, zu = [];
+  const rollt = (el) => { for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) { if (getComputedStyle(e).overflowX !== 'visible') return true; } return false; };
+  for (const el of document.querySelectorAll('body *')) {
+    // Zugeklappte Schublade (inert), der Inhalt zugeklappter Menüs (details ohne open) und Rahmen, die selbst rollen, zählen nicht.
+    const klapp = el.closest('details:not([open])');
+    if (!el.getClientRects().length || el.closest('[inert]') || (klapp && !el.closest('summary')) || rollt(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.right > W + 0.5 || r.left < -0.5) zu.push(`${el.tagName}.${typeof el.className === 'string' ? el.className : ''} ${Math.round(r.left)}..${Math.round(r.right)}`);
+  }
+  const r = (e) => { const b = e.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; };
+  return { mehr: document.documentElement.scrollWidth - W, zu: zu.slice(0, 6), schrift: parseFloat(getComputedStyle(document.documentElement).fontSize),
+           info: [...document.querySelectorAll('#mat-inhalt .info-knopf')].filter((e) => e.getClientRects().length).map(r),
+           reiter: [...document.querySelectorAll('.mat-nav .mat-reiter > a')].map(r) }; })()"""
+
+
+def grosse_schrift(u, d, t):
+    """390 px mit 32 px Grundschrift (Text 200 %) und mit 16 px: auf Übersicht, Prüfungen, Bestand, Ordner, Katalog,
+    Artikel und Prüfdurchgang kein seitlicher Überlauf (der app-weite Seitenfuß ausgeblendet); „i“ und Reiter bleiben am
+    Finger 44 px."""
+    # Herkunft: test_plan_p5c_material.py::text_200 (B11).
+    seiten = ["/materialablage", "/materialablage/pruefungen", "/materialablage/bestand", f"/materialablage/ordner/{d['gid']}",
+              "/materialablage/katalog", f"/materialablage/artikel/{d['ueber']}", f"/materialablage/durchgang/{d['dg_uebung']}"]
+    als(u, t, "materialwart")
+    groesse(t, 390, 844)
+    try:
+        for schrift in (32, 16):
+            t.b.rufen("Page.setFontSizes", fontSizes={"standard": schrift, "fixed": schrift})
+            for pfad in seiten:
+                laden(t, pfad, "#mat-inhalt")
+                assert da(t, "!document.querySelector('#mat-inhalt .mat-laedt')", 15), pfad
+                t.js("(() => { const st = document.createElement('style'); st.textContent = '.seitenfuss { display: none !important; }'; document.head.append(st); return true; })()")
+                m = t.js("new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(" + UEBERLAUF + "))))")
+                assert m["schrift"] >= schrift * 0.85, (pfad, m)
+                assert m["mehr"] <= 0 and not m["zu"], (schrift, pfad, m)
+                assert all(b >= 44 and h >= 44 for b, h in m["info"]) and all(h >= 44 for _, h in m["reiter"]), (schrift, pfad, m)
+    finally:
+        t.b.rufen("Page.setFontSizes", fontSizes={"standard": 16, "fixed": 13})
+    groesse(t, 360, 740)
+
+
+def leiste_ohne_leserecht_und_uebung(u):
+    """Ordnerleiste vom Server (Plan Phase 5b, B3) für das Mitglied ohne Leserecht im Bestand: keine Leiste auf der
+    Übersicht, im Katalog die Leiste „Kategorien“; in der Übung (Rechte des Teils: lesen) steht sie auf der Übersicht."""
+    # Herkunft: test_plan_p5b_material.py::server (Mitglied, Übung); die übrigen Seiten prüft test_mat_oberflaeche.py::
+    # test_leiste_und_ladeplatz_vom_server.
+    import re
+    from einfuehrung_browser import PASSWORT, mail
+
+    def schale(html):
+        m = re.search(r'<div class="mat-shell( mit-leiste)?" id="mat-shell">', html)
+        a = re.search(r'<aside class="mat-side" id="mat-side" aria-label="([^"]+)"( hidden)?>', html)
+        return bool(m.group(1)), not a.group(2), a.group(1)
+    m = u._anmelden(mail("mitglied"), PASSWORT)
+    assert schale(m.get("/materialablage").get_data(as_text=True)) == (False, False, "Ordner")
+    assert schale(m.get("/materialablage/katalog").get_data(as_text=True)) == (True, True, "Kategorien")
+    assert schale(m.get(u.adresse("material", "grund")).get_data(as_text=True)) == (True, True, "Ordner")
+
+
+# --- 16. Kleinigkeiten am Rechner und am Finger, Leerzustand der Prüfdurchgänge ---------------------------------------------
+
+def farben_und_kopfleiste(u, d, s, t):
+    """Farben über Tokens: Links Anthrazit (auch im Hinweis), Hilfetexte auf hellen Flächen (Callout, Mangelzeile) Anthrazit
+    statt Grau, --rot-auf-flaeche ist --rot-dunkel, der
+    gewählte Filter-Umschalter in der Auswahlschrift, die Zähler „gesperrt“ im Bestand hell mit Kante, Markierung der
+    Vorschläge. Kopfleiste: der Name so kräftig wie die Leiste, in Weiß; am Finger jeder kurze Punkt 44 px breit."""
+    # Herkunft: test_material_l5.py::test_geraete_nachbesserung (Kontrast-Token, Links, Auswahlschrift, .nav .user,
+    # .nav > a 44 px); test_material_nach_merge.py::test_oberflaeche_statisch (Text auf hellen Flächen, Links Anthrazit);
+    # test_material_vor_merge.py::test_oberflaeche_statisch (.mat-zahl.s-gesperrt); test_plan_p4_material.py::test_statisch
+    # (A9 Vorschläge, Inventarnummer Anthrazit).
+    als(u, s, "materialwart")
+    groesse(s, 1280, 900)
+    laden(s, f"/materialablage/ordner/{d['fach']}", "#mat-artikel-titel")
+    tok = lambda name, eig="color": s.js(f"{TOKEN_JS}({json.dumps(name)}, {json.dumps(eig)})")  # noqa: E731
+    anthrazit = tok("--anthrazit")
+    assert tok("--rot-auf-flaeche") == tok("--rot-dunkel")
+    # Probe im Inhalt: ein schlichter Link, ein Link im Hinweis, Hilfetext auf weißem Grund und auf den hellen Flächen.
+    f = s.js("""(() => { const c = (e) => getComputedStyle(e).color, k = document.createElement('div');
+      k.innerHTML = '<p><a href="#">Platzhalter</a> <span class="help">Platzhalter</span></p><p class="notice"><a href="#">Platzhalter</a></p>'
+        + '<div class="callout"><span class="help">Platzhalter</span> <small>Platzhalter</small></div><div class="mat-mangelzeile"><span class="muted">Platzhalter</span></div>';
+      document.querySelector('#mat-inhalt').append(k);
+      const w = { link: c(k.querySelector('p > a')), hinweis: c(k.querySelector('.notice a')), hilfe: c(k.querySelector('p > .help')),
+                  flaeche: [...k.querySelectorAll('.callout > *, .mat-mangelzeile > *')].map(c) };
+      k.remove(); const name = document.querySelector('.nav .user');
+      w.name = name ? [c(name), getComputedStyle(name).fontWeight, getComputedStyle(name.parentElement).fontWeight] : null; return w; })()""")
+    assert f["link"] == f["hinweis"] == anthrazit and f["flaeche"] == [anthrazit] * 3 and f["hilfe"] != anthrazit, (f, anthrazit)
+    assert f["name"] and f["name"][0] == tok("--weiss") and f["name"][1] == f["name"][2], f
+    laden(s, "/materialablage/pruefungen", "#pr-filter [aria-pressed=\"true\"]")
+    w = s.js("""(() => { const b = document.querySelector('#pr-filter [aria-pressed="true"]'), p = document.createElement('span');
+      p.style.color = 'var(--auswahl-schrift, var(--schwarz))'; b.append(p); const soll = getComputedStyle(p).color; p.remove(); return [getComputedStyle(b).color, soll]; })()""")
+    assert w[0] == w[1], w
+    laden(s, "/materialablage/bestand", "#mat-inhalt .mat-baum .mat-zahl.s-gesperrt")
+    # Systemordner tragen das Schloss als eigenes Zeichen (nicht vorgelesen), nicht im Namen.
+    sch = s.js("[...document.querySelectorAll('#mat-inhalt .mat-schloss')].map((e) => [e.textContent, e.getAttribute('aria-hidden'), (() => { const k = e.parentElement.cloneNode(true); k.querySelector('.mat-schloss').remove(); return k.textContent.includes('🔒'); })()])")
+    assert sch and all(x == ["🔒", "true", False] for x in sch), sch
+    z = s.js("(() => { const c = getComputedStyle(document.querySelector('#mat-inhalt .mat-baum .mat-zahl.s-gesperrt')); return [c.backgroundColor, c.color]; })()")
+    assert z == [tok("--status-gesperrt-fl", "backgroundColor"), tok("--status-gesperrt-text")], z
+    als(u, t, "materialwart")
+    groesse(t, 360, 740)
+    laden(t, "/materialablage")
+    n = t.js("[...document.querySelectorAll('.nav > a, .nav > button')].filter((e) => e.getClientRects().length).map((e) => [e.textContent.trim(), Math.round(e.getBoundingClientRect().width)])")
+    assert n and all(b >= 44 for _, b in n), n
+
+
+def am_finger(u, d, t):
+    """Am Finger (360 Touch): Felder im Inhalt und im Dialog 44 px; Journal als Karten (Spaltenname vor dem Wert, leeres
+    „vorher“ weg, Umbruch im Wort); Prüfsumme als 44-px-Fläche; Meine PSA mit 44-px-Links und „Deine Meldungen“; „Echtheit
+    prüfen“ und die Knöpfe des Unterschriftsfelds 44 px – „Übernehmen“ ist ausgegraut, bis unterschrieben ist, und sagt
+    warum; die Notiz in „Freigabe vergeben“ 44 px; Verlassen der Seite (pagehide) schließt die Schublade."""
+    # Herkunft: test_material_l5.py::test_geraete_nachbesserung_zwei (Felder 44 px, .mat-summe); test_material_nach_merge.py::
+    # test_oberflaeche_statisch (7 Journal als Karten, 14 Meine PSA am Finger); test_material_vor_merge.py::
+    # test_oberflaeche_statisch (B3: .mat-pruefen-form, .us-aktionen, .mf-notiz); test_material_vor_merge_3.py::
+    # test_materialablage_statisch (B-2 „Deine Meldungen“, V3 Schublade zu beim Verlassen); test_material_uiux_u2.py::
+    # test_b1_ausgegraute_hauptknoepfe (unterschrift.js).
+    from einfuehrung_browser import PASSWORT, mail
+    als(u, t, "materialwart")
+    groesse(t, 360, 740)
+    laden(t, f"/materialablage/artikel/{d['journal']}", ".mat-diff")
+    j = t.js("""(() => { const c = (e, p) => getComputedStyle(e, p), tab = document.querySelector('.mat-diff'), td = tab.querySelector('td[data-l]');
+      const leer = tab.querySelector('td.mat-j-vorher.leer');
+      return [c(tab).display, c(tab.querySelector('thead') || tab).display, c(td).display, c(td, '::before').content, leer ? c(leer).display : 'none', c(td).overflowWrap]; })()""")
+    assert j[0] == "block" and j[1] == "none" and j[2] == "block" and j[3].endswith(': "') and j[4] == "none" and j[5] == "break-word", j
+    tippe(t, "#mat-inhalt [data-act='bearbeiten']")
+    assert da(t, "document.querySelector('dialog[open] input:not([type=checkbox]):not([type=radio]):not([type=hidden])')", 5)
+    h = t.js("""[...document.querySelectorAll('dialog[open] :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]), select, textarea)')]
+      .filter((e) => e.getClientRects().length).map((e) => [e.id || e.name, Math.round(e.getBoundingClientRect().height)])""")
+    assert h and all(x >= 44 for _, x in h), h
+    alle_zu(t)
+    laden(t, f"/materialablage/pruefung/{d['fertig_pruefung']}", ".mat-summe")
+    m = t.js("(() => { const e = document.querySelector('#mat-inhalt .mat-summe'); return [getComputedStyle(e).display, Math.round(e.getBoundingClientRect().height)]; })()")
+    assert m[0] == "inline-flex" and m[1] >= 44, m
+    laden(t, f"/materialablage/ordner/{d['fach']}")
+    tippe(t, "#mat-side-auf")
+    assert da(t, "document.querySelector('#mat-side').classList.contains('open')", 5)
+    t.js("window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })); true")
+    assert da(t, "!document.querySelector('#mat-side').classList.contains('open')", 5)
+    laden(t, "/materialablage/pruefen", ".mat-pruefen-form .btn")
+    b = t.js("[...document.querySelectorAll('.mat-pruefen-form .btn')].filter((e) => e.getClientRects().length).map((e) => Math.round(e.getBoundingClientRect().height))")
+    assert b and all(x >= 44 for x in b), b
+    laden(t, f"/materialablage/ordner/{d['gid']}?freigaben", "dialog[open] .mf-notiz > summary", zu=False)
+    n = t.js("(() => { const s = document.querySelector('dialog[open] .mf-notiz > summary'), c = getComputedStyle(s); return [c.paddingTop, c.paddingBottom, c.cursor]; })()")
+    assert n[:2] == ["11px", "11px"], n
+    alle_zu(t)
+    als(u, t, "pruefer")
+    t.oeffnen("/profil", warten=0.1)
+    assert da(t, "!document.getElementById('us-zeichnen').disabled", 15)
+    tippe(t, "#us-zeichnen")
+    assert da(t, "document.querySelector('dialog[open] canvas')", 5)
+    p = t.js("""(() => { const ok = document.querySelector('dialog[open] [data-us="ok"]'), g = document.getElementById(ok.getAttribute('aria-describedby'));
+      return [ok.getAttribute('aria-disabled'), ok.hasAttribute('disabled'), g && g.textContent,
+              [...document.querySelectorAll('dialog[open] .us-aktionen .btn')].filter((e) => e.getClientRects().length).map((e) => Math.round(e.getBoundingClientRect().height))]; })()""")
+    assert p[:3] == ["true", False, "Unterschreibe zuerst im Feld."] and p[3] and all(x >= 44 for x in p[3]), p
+    t.js("document.querySelector('dialog[open] [data-us=\"ok\"]').click(); true")
+    assert t.js("Boolean(document.querySelector('dialog[open] canvas'))")              # nicht übernommen, der Dialog bleibt
+    tippe(t, 'dialog[open] [data-us="ab"]')
+    assert da(t, "!document.querySelector('dialog[open]')", 5)
+    # Eine eigene Meldung des Mitglieds (Artikel mit 80 Zeichen langer Seriennummer), damit „Deine Meldungen“ erscheint;
+    # sperrt den Artikel – darum erst hier, nach den Abschnitten, die zählen.
+    r = mangel_melden(u._anmelden(mail("mitglied"), PASSWORT), d["nummern"][LANG_80])
+    assert r.status_code == 201, r.get_json()
+    als(u, t, "mitglied")
+    laden(t, "/materialablage/meine-psa", "#mat-inhalt .mat-psa-meldungen")
+    k = t.js("""[...document.querySelectorAll('.mat-psa-doks .mat-doks > li > a, .mat-psa-titel h2 > a, .mat-psa-knoepfe > a, .mat-psa-meldungen > summary')]
+      .filter((e) => e.getClientRects().length).map((e) => [e.className || e.tagName, getComputedStyle(e).display, Math.round(e.getBoundingClientRect().height)])""")
+    assert k and all(h >= 44 for _, _, h in k) and all(art in ("inline-flex", "block", "list-item") for _, art, _ in k), k
+    assert any(x[0] == "SUMMARY" for x in k), ("„Deine Meldungen“ fehlt", k)
+    assert t.js("getComputedStyle(document.querySelector('.mat-psa-meldungen .mat-mangel-liste p')).overflowWrap") == "anywhere"
+
+
+def pruefen_und_formular(u, d, s, t):
+    """Prüfung (Prüfer, 1280 Maus): Inventarnummer in der Überschrift ohne Umbruch, die Ergebnisknöpfe brechen um, eine
+    Abweichung trägt die Farbe „gesperrt“ als Rand und Schrift statt einer Fläche, das ausgegraute „Festschreiben“ bleibt
+    beim Überfahren blass. Prüfformular-Editor: Titel „… v1“ im Reiter, aktiv mit grauem „Neue Version“ und „Deaktivieren“
+    im Menü. „Artikel anlegen“ mit „Anlegen und nächsten Artikel“; „Gliederung anlegen“ im Bestand, „Unterordner anlegen“
+    im Ordner; Katalogimport beginnt mit dem Probelauf. Am Telefon bekommen fünf Reiter eine eigene Zeile (.enger)."""
+    # Herkunft: test_material_uiux_u2.py::test_b1_ausgegraute_hauptknoepfe (Überfahren), ::test_b2_abschlussleiste
+    # (.mat-wahl3 abw), ::test_b6_knoepfe (formularKnoepfe), ::test_b13_kleinigkeiten (Anlegen und nächsten, Formulartitel,
+    # Probelauf); test_material_l5.py::test_geraete_nachbesserung_zwei (B2 Ergebnisknöpfe umbrechend);
+    # test_material_nach_merge.py::test_oberflaeche_statisch (h1 der Prüfung, „Gliederung/Unterordner anlegen“);
+    # test_material_vor_merge_3.py::test_materialablage_statisch (V4 .mat-nav.enger).
+    als(u, s, "pruefer")
+    groesse(s, 1280, 900)
+    laden(s, f"/materialablage/pruefung/{d['pruefung']}", "#pr-abschluss")
+    p = s.js("""(() => { const h = document.querySelector('#mat-inhalt h1'), i = h.querySelector('.mat-inv'); return [h.firstChild.textContent.trim(), i && getComputedStyle(i).whiteSpace,
+      getComputedStyle(document.querySelector('.mat-ergebnis')).flexWrap]; })()""")
+    assert p == ["Eingangsprüfung", "nowrap", "wrap"], p
+    gesperrt = s.js(f"{TOKEN_JS}('--status-gesperrt-text')")
+    s.js("(() => { const b = document.querySelector('#mat-inhalt .mat-wahl3 button.abw'); b.click(); return true; })()")
+    assert da(s, "document.querySelector('#mat-inhalt .mat-wahl3 button.abw').getAttribute('aria-checked') === 'true'", 5)
+    a = s.js("""(() => { const c = getComputedStyle(document.querySelector('#mat-inhalt .mat-wahl3 button.abw')); return [c.color, c.boxShadow, c.backgroundColor]; })()""")
+    assert a[0] == gesperrt and gesperrt in a[1] and a[2] != gesperrt, (a, gesperrt)
+    s.js("(() => { const b = document.querySelector('#mat-inhalt .mat-wahl3 button:not(.abw)'); b.click(); return true; })()")
+    s.js("window.scrollTo(0, document.documentElement.scrollHeight); true")      # die Abschlussleiste an ihrem Platz am Ende
+    k = s.js("""new Promise((ok) => requestAnimationFrame(() => { const k = document.getElementById('pr-ok'), r = k.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const e = document.elementFromPoint(x, y); ok([x, y, k.getAttribute('aria-disabled'), Boolean(e && (e === k || k.contains(e))), innerHeight]); }))""")
+    assert k[2] == "true" and k[3], k                                   # Festschreiben ist ausgegraut (Punkte offen) und frei
+    if k[2] == "true":
+        s.b.rufen("Input.dispatchMouseEvent", type="mouseMoved", x=k[0], y=k[1])
+        assert da(s, "document.getElementById('pr-ok').matches(':hover')", 5), k
+        assert s.js("getComputedStyle(document.getElementById('pr-ok')).opacity") == "0.55"
+        s.b.rufen("Input.dispatchMouseEvent", type="mouseMoved", x=1, y=1)
+    # Passen die fünf Reiter der Material-Verwaltung nicht neben „☰“ und Lupe (375 px), bekommen sie eine eigene Zeile:
+    # Lupe vor den Reitern, die Suche dahinter.
+    als(u, t, "matverwaltung")
+    groesse(t, 375, 812)
+    laden(t, "/materialablage/pruefungen", "#pr-liste table")
+    e = t.js("""(() => { const n = document.querySelector('.mat-nav'), o = (sel) => (n.querySelector(sel) ? getComputedStyle(n.querySelector(sel)).order : null), r = n.querySelector('.mat-reiter').getBoundingClientRect();
+      return [n.classList.contains('enger'), o('.mat-lupe'), o('.mat-reiter'), o('.mat-suche'), Math.round(r.width) >= Math.round(n.clientWidth) - 32]; })()""")
+    assert e[:3] == [True, "2", "3"] and e[3] in ("4", None) and e[4], e          # die Suche steht am Telefon in der Suchzeile
+    groesse(t, 344, 740)                                                # unter 350 px rücken die Reiter enger
+    assert da(t, "getComputedStyle(document.querySelector('.mat-nav.enger .mat-reiter > a')).paddingLeft === '4px'", 5)
+    groesse(t, 360, 740)
+    groesse(t, 360, 740)
+    # „Berichtigen“ der eigenen festgeschriebenen Prüfung: grau im Kopf; geht es gerade nicht (offene Mangelmeldung), ist er
+    # ausgegraut, und der Grund steht als Satz darüber.
+    from app.material.services.mangel import NUR_NEUE_PRUEFUNG
+    from einfuehrung_browser import PASSWORT, mail
+    BER = """(() => { const b = document.querySelector('#mat-inhalt .page-head [data-act="berichtigen"]'), g = document.getElementById('pr-ber-grund');
+      return [b.className, b.getAttribute('aria-disabled'), b.disabled, g && g.textContent,
+              Boolean(g && (g.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING))]; })()"""
+    laden(s, f"/materialablage/pruefung/{d['fertig_pruefung']}", '#mat-inhalt .page-head [data-act="berichtigen"]')
+    assert s.js(BER) == ["btn secondary small", None, False, None, False], s.js(BER)
+    w, p = u._anmelden(mail("materialwart"), PASSWORT), u._anmelden(mail("pruefer"), PASSWORT)
+    r = mangel_melden(w, d["fertig"], text="Platzhalter: Mangel nach der Prüfung")
+    assert r.status_code == 201, r.get_json()
+    laden(s, f"/materialablage/pruefung/{d['fertig_pruefung']}", '#mat-inhalt .page-head [data-act="berichtigen"]')
+    assert s.js(BER) == ["btn secondary small", "true", False, NUR_NEUE_PRUEFUNG, True], s.js(BER)
+    # Die Aussonderung (nach „aussondern empfohlen“) trägt ihr Ergebnis schon im Titel – keine zweite Ergebnismarke.
+    from mat_welt import pruefung_festschreiben, unterschrift_hinterlegen
+    unterschrift_hinterlegen(u.app, u.ids["materialwart"])              # das Aussonderungsprotokoll braucht sie
+    iid = neuer_artikel(w, d["gurt"], d["fach"], serial_no="PLATZH-SN-AUS", manufactured_on="2025-01")["id"]
+    pruefung_festschreiben(p, iid, ergebnis="aussondern_empfohlen", grund="Platzhalter verformt")
+    r = w.post(f"{API}/artikel/{iid}/aussondern", json={"grund": "irreparabel"})
+    assert r.status_code == 200, r.get_json()
+    aus = [x for x in w.get(f"{API}/artikel/{iid}").json["artikel"]["pruefungen"] if x["art"] == "aussonderung"][0]
+    laden(s, f"/materialablage/pruefung/{aus['id']}", "#mat-inhalt h1")
+    h = s.js("[document.querySelector('#mat-inhalt h1').textContent.replace(/\\s+/g, ' ').trim(), document.querySelectorAll('#mat-inhalt h1 .mat-ergebnis-marke').length]")
+    assert h[0].startswith("Aussonderung ") and h[1] == 0, h
+    als(u, s, "matverwaltung")
+    laden(s, f"/materialablage/katalog/formular/{d['formular']}", "select.fp-art")
+    assert da(s, "document.title.startsWith('Platzhalter-Formular Varianten v1 – ') && document.title.endsWith('Materialablage – strömis.de')", 5), s.js("document.title")
+    f = s.js("""(() => { const k = [...document.querySelectorAll('#mat-inhalt .page-head button[data-act]')].filter((b) => !b.closest('details')).map((b) => [b.dataset.act, b.className]);
+      const m = [...document.querySelectorAll('#mat-inhalt .page-head details.mat-menue [role=menuitem]')].map((e) => e.dataset.act);
+      return { k, m }; })()""")
+    assert ["neue-version", "btn secondary small"] in f["k"] and "deaktivieren" in f["m"] and "kopie" in f["m"], f
+    laden(s, f"/materialablage/artikel/neu?ordner={d['fach']}", "#an-q")
+    assert s.js("[...document.querySelectorAll('#mat-inhalt button')].some((b) => b.textContent.trim() === 'Anlegen und nächsten Artikel')")
+    laden(s, "/materialablage/bestand", "#mat-inhalt .mat-baum")
+    assert s.js("document.querySelector('#mat-inhalt').textContent.includes('Gliederung anlegen')")
+    laden(s, f"/materialablage/ordner/{d['gid']}", "#mat-artikel-titel")
+    assert s.js("[...document.querySelectorAll('#mat-inhalt .page-head *')].some((e) => e.textContent.replace(/\\s+/g, ' ').trim() === '+ Unterordner anlegen' || e.textContent.trim() === 'Unterordner anlegen')")
+    laden(s, "/materialablage/katalog", "#kat-liste table")
+    s.js("document.querySelector('[data-act=\"kat-import\"]').click(); true")
+    assert da(s, "document.querySelector('dialog[open] h2') && document.querySelector('dialog[open] h2').textContent === 'Katalog importieren'", 5)
+    assert s.js("document.querySelector('dialog[open] p').textContent.trim()").startswith("Erst ein Probelauf (speichert nichts)")
+    alle_zu(s)
+
+
+def seitentitel(u, d, s):
+    """Der Reitertitel nennt, was die Seite zeigt, vorn: Artikel mit Inventarnummer, Produkt mit Hersteller und Variante,
+    „Prüfformulare – Katalog“, Kategorie mit „Katalog“, Prüfdurchgang mit seinem Titel, „Änderungsanträge“, angesehene
+    Prüfung mit Art und Nummer, neue Prüfung, Jahresbericht mit Ordner und Jahr (dort „Bericht (PDF)“), „Deine
+    Produktmeldungen“ des Materialwarts (mit „+ Artikel anlegen“; die Material-Verwaltung sieht „Produktmeldungen“)."""
+    # Herkunft: test_material_vor_merge_3.py::test_materialablage_statisch (V2 seitenTitel je Ansicht);
+    # test_material_uiux_u2.py::test_b13_kleinigkeiten („Bericht (PDF)“, „Artikel anlegen“ bei den eigenen Meldungen).
+    import datetime
+    from einfuehrung_browser import PASSWORT, mail
+    c = u._anmelden(mail("matverwaltung"), PASSWORT)
+    inv = lambda iid: c.get(f"{API}/artikel/{iid}").json["artikel"]["inventory_no"]  # noqa: E731
+    jahr = datetime.date.today().year
+    als(u, s, "matverwaltung")
+    groesse(s, 1280, 900)
+    for pfad, titel in ((f"/materialablage/artikel/{d['journal']}", inv(d["journal"])),
+                        (f"/materialablage/katalog/produkt/{d['PV-1']}", "Testwerk Platzhalter-Variantenkarabiner Platzhalter-Variante"),
+                        ("/materialablage/katalog/formulare", "Prüfformulare – Katalog"),
+                        (f"/materialablage/katalog?kategorie={d['karabiner']}", "Karabiner – Katalog"),
+                        (f"/materialablage/durchgang/{d['dg_uebung']}", "Platzhalter-Durchgang Übung"),
+                        ("/materialablage/bestand/antraege", "Änderungsanträge"),
+                        (f"/materialablage/pruefung/{d['pruefung']}", f"Eingangsprüfung {inv(d['pruef'])}"),
+                        (f"/materialablage/artikel/{d['pruef']}/pruefung/neu", f"Prüfung {inv(d['pruef'])}"),
+                        (f"/materialablage/ordner/{d['gid']}/bericht", f"Jahresbericht Übung Gliederung {jahr}")):
+        laden(s, pfad, "#mat-inhalt")
+        assert da(s, f"document.title === {json.dumps(titel + ' – Materialablage – strömis.de')}", 10), (pfad, s.js("document.title"))
+    assert "Bericht (PDF)" in s.js("[...document.querySelectorAll('#mat-inhalt a')].map((a) => a.textContent)")
+    # Produktmeldungen: Die Material-Verwaltung sieht alle; der Materialwart „Deine Produktmeldungen“ mit „+ Artikel
+    # anlegen“ daneben (dort fiel ihm das fehlende Produkt auf).
+    MELD = "[document.querySelector('#mat-inhalt h1').firstChild.textContent.trim(), [...document.querySelectorAll('#mat-inhalt .page-head a.btn[href=\"/materialablage/artikel/neu\"]')].map((a) => a.textContent)]"
+    laden(s, "/materialablage/katalog/meldungen", "#mat-inhalt .page-head .btn-row")
+    assert s.js(MELD) == ["Produktmeldungen", []], s.js(MELD)
+    als(u, s, "materialwart")
+    laden(s, "/materialablage/katalog/meldungen", "#mat-inhalt .page-head .btn-row")
+    assert s.js(MELD) == ["Deine Produktmeldungen", ["+ Artikel anlegen"]], s.js(MELD)
+    assert da(s, "document.title === 'Deine Produktmeldungen – Materialablage – strömis.de'", 5), s.js("document.title")
+
+
+LEER = """(() => { const b = document.querySelector('#pr-runden [data-act="runde"]'), l = document.querySelector('#pr-runden .leerzustand');
+  return { leer: l && l.textContent, knopf: b && { klasse: b.className, text: b.textContent, h: b.getBoundingClientRect().height, sicht: b.getClientRects().length > 0 },
+           rot: document.querySelectorAll('#mat-inhalt .btn:not(.secondary):not(.danger)').length }; })()"""
+
+
+def leerzustand(u, d, s, t):
+    """Ohne laufenden Prüfdurchgang steht auf „Prüfungen“ „Gerade läuft kein Prüfdurchgang.“ – mit „+ Prüfdurchgang
+    anlegen“ (grau, kein zweiter roter Knopf, am Finger 44 px; derselbe Dialog wie im Menü) nur für, wer einen Durchgang
+    anlegen darf; das Mitglied sieht nur den Satz. Bricht den Durchgang der Welt ab – darum als letzter Schritt."""
+    # Herkunft: test_material_plan_p2.py::leerzustand und ::test_statisch (F7).
+    from einfuehrung_browser import PASSWORT, mail
+    w = u._anmelden(mail("materialwart"), PASSWORT)
+    r = w.post(f"{API}/durchgaenge/{d['dg_uebung']}/abbrechen", json={"grund": "Platzhalter"})
+    assert r.status_code == 200, r.get_json()
+    als(u, s, "materialwart")
+    groesse(s, 1280, 900)
+    laden(s, "/materialablage/pruefungen", "#pr-runden .leerzustand")
+    m = s.js(LEER)
+    assert m["leer"] == "Gerade läuft kein Prüfdurchgang." and m["rot"] == 0, m
+    assert m["knopf"] == {"klasse": "btn secondary", "text": "+ Prüfdurchgang anlegen", "h": m["knopf"]["h"], "sicht": True}, m
+    tippe(s, '#pr-runden [data-act="runde"]')
+    assert da(s, "document.querySelector('dialog[open] h2') && document.querySelector('dialog[open] h2').textContent === 'Prüfdurchgang anlegen'"), s.js(LEER)
+    alle_zu(s)
+    als(u, t, "materialwart")
+    laden(t, "/materialablage/pruefungen", "#pr-runden .leerzustand")
+    m = t.js(LEER)
+    assert m["knopf"] and m["knopf"]["sicht"] and m["knopf"]["h"] >= 44, m
+    als(u, s, "mitglied")
+    laden(s, "/materialablage/pruefungen", "#pr-runden .leerzustand")
+    m = s.js(LEER)
+    assert m["leer"] == "Gerade läuft kein Prüfdurchgang." and m["knopf"] is None, m
+
+
 # --- Ablauf ---------------------------------------------------------------------------------------------------------------------
 
 def test_browser():
@@ -1313,7 +2253,17 @@ def test_browser():
                     ("7. Prüfung ausfüllen", (lambda: pruefung_ausfuellen(u, d, s, t),)),
                     ("8. Produktwahl und Katalog", (lambda: produktwahl_foto(u, d, s, t), lambda: katalog(u, d, s, t))),
                     ("9. Dialoge, Toast, Fehlerzustand", (lambda: dialoge_toast_fehler(u, d, s, t),)),
-                    ("10. Jahresbericht und Zeilenbreite", (lambda: jahresbericht_textbreite(u, d, s, t),))):
+                    ("10. Jahresbericht und Zeilenbreite", (lambda: jahresbericht_textbreite(u, d, s, t),)),
+                    ("11. Übersicht: Kacheln und Liste", (lambda: uebersicht_status(u, d, s, t),)),
+                    ("12. Prüfungen: Sortieren, Filter, Mehr", (lambda: pruefungen_sortieren(u, d, s), lambda: mehr_und_filter(u, d, s, t))),
+                    ("13. Reiter, Suche, Mehr je Rolle", (lambda: kopf_reiter_suche(u, d, s, t),)),
+                    ("14. Variante, Editor, Kontrast, Häkchen", (lambda: variante_und_editor(u, d, s), lambda: kontrast(u, d, s, t),
+                                                                lambda: haken_und_leiste(u, d, s, t))),
+                    ("15. Laden, Tippflächen, große Schrift", (lambda: leiste_ohne_leserecht_und_uebung(u), lambda: laden_ohne_spruenge(u, d, s, t),
+                                                               lambda: tippflaechen(u, d, t), lambda: grosse_schrift(u, d, t))),
+                    ("16. Kleinigkeiten, Leerzustand", (lambda: farben_und_kopfleiste(u, d, s, t), lambda: am_finger(u, d, t),
+                                                        lambda: pruefen_und_formular(u, d, s, t), lambda: seitentitel(u, d, s),
+                                                        lambda: leerzustand(u, d, s, t)))):
                 los = time.time()
                 for schritt in schritte:
                     schritt()

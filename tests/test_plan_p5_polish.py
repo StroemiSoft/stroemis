@@ -353,7 +353,7 @@ def test_browser():
     if uebersprungen():
         print("übersprungen – kein Chromium")
         return
-    from test_plan_p4_material import aufbauen
+    from mat_welt import plan_aufbau as aufbauen
     with Umgebung() as u:
         riegen_medien(u)
         print("2 Riegenkarten-Medien bestanden.")

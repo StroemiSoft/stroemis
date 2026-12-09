@@ -1867,6 +1867,7 @@ python tests/test_pruefungen_import.py  # Excel-Erkennung
 python tests/test_umbenennung.py        # Neue Modulnamen: jede alte Adresse → neue (301, Abfrage, Umlaute, kein offener Sprung), Rechte,
                                         # Kopfleiste und Titel, Mails, neue PDFs mit /materialablage/pruefen, alte PDFs unverändert, Wiki-Links
 python tests/test_module_vor_merge.py   # Nachbesserung vor dem Merge (übrige Module): Titel der Anmeldeseiten, Rollennamen in Meldungen, Rechte-Raster, Verlauf, Esc/Fokus, Emoji-Raster
+                                        # Runde 3 (Titel, Vorlagen und Stellen der übrigen Module), Kontoanfragen der Leitstelle im HTML
 python tests/test_module_nach_merge.py  # Lieferung nach dem Merge (übrige Module): Wiki-Export (Namen bis frei, Titelzeile), Seitentitel ohne Namen,
                                         # Knopfsprache, Sprunglink, Tippflächen und Leitstelle (statisch), Reset-Mail
 python tests/test_module_info_i.py      # Info-„i“ app-weit: S.info und Jinja-Makro (Markup, aria, Verhalten, Esc im Dialog), alle 52
@@ -1912,8 +1913,6 @@ python tests/test_pruefungen_matrix.py  # Audit 04.12.2026, F12: Tabelle Teilneh
 python tests/test_pruefungen_tn_bild_gross.py  # Profilbild groß (04.12.2026): große Fassung (1600 px) ablegen, ausliefern, mitlöschen;
                                         # Leuchtkasten bis 720 px, „je TN“ 200/140 px, Druckansicht 104 px (Chromium 1280 Maus, 360 Touch);
                                         # scharf (05.12.2026): Verkleinern in Stufen (Streifentest), ältere Bilder in eigener Größe mit Hinweis
-python tests/test_material_uiux_u2.py   # UI/UX vor dem Merge, Teil U2 Materialablage (Rest, statisch): ausgegraute Knöpfe, Abschlussleiste,
-                                        # Knöpfe, Kleinigkeiten (das Übrige: test_mat_oberflaeche_browser)
 python tests/test_geraetetest_quer.py  # Gerätetest 01.11.2026, Teil X: :hover nur mit Maus (:active am Finger), Schrift 14/15 px,
                                         # Listen ab 760 px Inhalt als Tabelle, Abschlussleiste ohne Überbreite, Matrix quer (statisch)
 python tests/test_material.py           # Materialablage (Migrationen der Lieferungen 1 und 2; der Katalog: test_mat_katalog, der
@@ -1933,13 +1932,14 @@ python tests/test_mat_rueckruf.py       # Rückrufe: Rechte und Eingaben (nur di
                                         # Material-Verwaltung, ohne DEMO-Konten), Hintergrund, „still“ ohne Mailserver und unter der
                                         # Sperre, Zustand je Artikel (Sperre, Prüfung, Antrag, Entwurf), Beenden, Löschen, Lebenslauf –
                                         # keine echten Mails; Texte der Oberfläche: test_mat_antrag_browser
-python tests/test_material_l5.py         # Lieferung 5: Rest der Geräte-Nachbesserungen (statisch; Gerüst, Rechte je Ordner und Produktfoto:
-                                        # test_mat_oberflaeche, Prüfung: test_mat_pruefung)
 python tests/test_mat_oberflaeche.py    # Oberfläche vom Server: Seitengerüst mit „Mehr“, Modulnavigation und Suchzeile je Ansicht und
-                                        # Konto, ein Platzhalter, Seitentitel, Brotkrumen der Prüfseite, Produktfoto in der Liste
+                                        # Konto, ein Platzhalter, Seitentitel, Brotkrumen der Prüfseite, Produktfoto in der Liste,
+                                        # Ordnerleiste und „Wird geladen …“ schon im HTML
 python tests/test_mat_oberflaeche_browser.py  # Oberfläche im Browser (Chromium Maus und Touch): lange Nummern, Brotkrumen und
                                         # Treffflächen, Suchzeile und Schublade, Reiter, Ultrawide, Ordnerleiste, Bestandsbaum,
-                                        # Übersicht, Artikelseite, Prüfung, Produktfoto, Katalog, Dialoge, Toast, Fehlerkasten, Zeilenbreite
+                                        # Übersicht, Artikelseite, Prüfung, Produktfoto, Katalog, Dialoge, Toast, Fehlerkasten, Zeilenbreite;
+                                        # Kacheln/Liste der Übersicht, Sortieren und Filter, „Mehr“ und Suche je Rolle, Variante,
+                                        # Kontrast, Häkchen, Layoutsprünge (CLS, gedrosselt), Tippflächen, Text 200 %, Seitentitel
 python tests/test_ki.py                  # Läufe über die Claude API (app/ki.py): Tabelle, Kosten, Kontingent, Gesprächsschleife,
                                         # Abbruch, tote Läufe, Fehlerkette – Attrappe und echter SDK-Client gegen MockTransport, kein Netz
 python tests/test_mat_recherche.py      # Produktrecherche: Downloads (lokaler HTTPS-Server, tröpfelnd, SSRF, Adressen), Ergebnis und
@@ -2035,20 +2035,13 @@ python tests/test_mat_antrag_browser.py  # Änderungsanträge im Browser 1280 Ma
                                         # „Fälligkeiten je Ordner“ (zugeklappt, Gliederung ausblenden), die Anleitung in der
                                         # Strömipedia (Willkommen, „i“ an den Überschriften, „Mehr dazu“) und Rückrufe („still“ ohne
                                         # Mailserver, „wieder offen“ nach einem Antrag)
-python tests/test_material_plan_p2.py       # Plan Phase 2, Paket D: Übersicht (Reihenfolge, Nullzeile), ein Sortierknopf je Kopf
-                                             # („Sortieren nach“ in der engen Tabelle), Leerzustand Prüfdurchgang je Recht,
-                                             # Ordnerleiste 260 px ohne „…“, Zahlen an den Filtern der Ankerplätze (Browser)
 python tests/test_plan_p4_wiki.py           # Plan Phase 4, Paket G (Strömipedia): „Inhalt“ als Schublade (F13), Suchzeile rollt weg
                                              # (F14, gemessene Lage), Abschnitt gleichnamiger Seiten in Listen, Suche, Reitertitel,
                                              # Startseite, Lesemodus und ohne Leserecht (F17), Silbentrennung (F21), Brotkrumen (F22),
                                              # Randhinweis und Wortumbruch der Tabellen (A12); Chromium 360/390 Touch, 1024, 1280
-python tests/test_plan_p4_material.py      # Plan Phase 4, Paket H: Telefon „Wischzeile + Mehr“ (Reiter in einer Zeile, „Mehr“ mit
-                                             # allen Aktionen je Rolle, Filter zugeklappt, Lage der ersten Listenzeile), eine
-                                             # Suchposition, Variante im Katalog, Kontraste gemessen, Name von select.fp-art,
-                                             # Häkchen 24 px mit Trefferprobe (Chromium 375/768 Touch, 1280 Maus)
 python tests/test_plan_p3_ziele.py          # Plan Phase 3, Paket E: Maus-Ziele ≥ 24 × 24 px gemessen (Klappzeichen, +/⋯, Sortierknöpfe,
                                              # „i“, Datum der Riegenkarten; Layout unverändert, Finger weiter 44 px), Name und Tasten der
-                                             # Bilderstapel (Ankerplätze), scope an jeder Kopfzelle (Quellen und Chromium)
+                                             # Bilderstapel und Zahlen an den Filtern der Ankerplätze, scope an jeder Kopfzelle (Quellen und Chromium)
 python tests/test_plan_p4_rest.py           # Plan Phase 4, Paket I: Zeichen je Zeile vorher/nachher (Riegenkarten, Leitstelle, Profil,
                                              # Album; 1280 Maus, 360 Touch), „Löschen“ der Leistung im „Mehr“ mit Rückfrage, Alt-Texte
                                              # der Albumfotos, Dateiname neuer Uploads ohne 1970-Präfix, deutsche Kartenknöpfe (Chromium)
@@ -2068,19 +2061,10 @@ python tests/test_plan_p5b_wiki.py          # Plan Phase 5b (Strömipedia, gemei
                                              # (Leseaufrufe und Layouts gezählt), Randhinweis und Inhaltsverzeichnis wie vorher,
                                              # Sortierknöpfe mit Namen, aria-sort und Statuszeile, Kontrast mit Deckkraft, Seitenbaum
                                              # ohne Seitwärtsrollen 1024/1280/1920 (Chromium 1280 Maus, 360 Touch, Lesemodus)
-python tests/test_plan_p5b_material.py      # Plan Phase 5b, B3/B7: Leiste schon im HTML (je Rolle, Katalog, Übung), Kontoanfragen und
-                                             # Kontenzahl der Leitstelle im HTML (escapt, deutsche Zeit); CLS ≤ 0,1 auf Übersicht, Prüfungen,
-                                             # Bestand, Ordner, Katalog, Artikel, Leitstelle (1280 Maus, 1024 Touch, 390 Touch mit 4× CPU
-                                             # und 150 ms Latenz); frei stehende Links am Finger 44 px ohne Überlappung (Chromium)
 python tests/test_plan_p5b_riegen.py        # Plan Phase 5b, Riegenkarten und Ankerplätze: Profilbild 44 × 44 px am Finger (elementFromPoint,
                                              # ohne Nachbarn, 360/1024/844×390 Touch) und Name, Stempel ohne leeren Knopf (Accessibility-
                                              # Baum), Druck h1 → h2, Text 200 % bei 390 px ohne Seitwärtsrollen (auch Mängel), Kontrast der Ergebnis-
                                              # knöpfe und eingefrorenen Zellen mit Deckkraft, Ankerplätze: kurzer Satz, Fokus (Chromium)
-python tests/test_plan_p5c_material.py      # Plan Phase 5c, Materialablage: Prüfdurchgang mit einer Zählung (Filter + Balken), Erklärung
-                                             # im „i“, Knöpfe am Ende bzw. im Kopf, erste Karte am Telefon im ersten Bild, „Nächsten offenen
-                                             # Artikel prüfen“ (zweiter → dritter, letzter → erster); Übersicht am Telefon als Liste nur
-                                             # mit Werten über 0, dringende zuerst (Tablet/Rechner Kacheln); 390 px mit 32 px Schrift ohne
-                                             # Überlauf; CLS ≤ 0,1 auf Übersicht und Durchgang (Chromium)
 python tests/test_plan_p5c_navi.py          # Plan Phase 5c, Navigation: „☰“ nur an Schubladen (Seitenbaum, Ordner/Kategorien), „Inhalt“
                                              # im Artikelkopf und in der Suchzeile (angemeldet, Editor, Lesemodus; Accessibility-Baum),
                                              # kein ✏/🌐 – Schreiber am Telefon an „⋯“ der Suchzeile (344/390 px einzeilig,
@@ -2271,7 +2255,6 @@ tests/
   test_start_browser.py  Startseite und 404 in Chromium: Reihenfolge, Kacheln/kompakte Module bündig in einer Reihe, „…“, Tippflächen
   test_plan_p3_ziele.py  Maus-Ziele ≥ 24 px, Name und Tasten der Bilderstapel, scope an Kopfzellen (Audit A4–A6)
   test_plan_p4_wiki.py  Strömipedia: „Inhalt“-Schublade, Suchzeile rollt weg, gleichnamige Seiten, Tabellen, Brotkrumen (F13–F22, A12)
-  test_plan_p4_material.py  Materialablage am Telefon (Wischzeile + Mehr, Filter), Suchposition, Variante, Kontrast, fp-art, Häkchen
   test_plan_p3_profilmenue.py  Profilmenü der Kopfleiste (statisch und Chromium): Öffnen/Schließen, Abmelden, „Mehr“, 44 px
   test_plan_p4_rest.py  Zeilenlänge, „Löschen“ der Leistung im „Mehr“, Alt-Texte, 1970-Präfix, deutsche Kartenknöpfe (F15, F16, A10, A14)
   test_pruefungen_tn_bild_gross.py  Profilbild der Teilnehmenden groß: große Fassung, Leuchtkasten, „je TN“ 200 px
@@ -2280,9 +2263,7 @@ tests/
   test_plan_p5a_wiki.py  Strömipedia ohne Ziehen: „Verschieben“ als Dialog, Zuschneiden mit Tasten, Eckenflächen (Audit B2)
   test_plan_p5a_suche.py  Suchausschnitte der Strömipedia als Klartext ohne Markdown (F5): Klartext, Ausschnitt, Schnittstellen, Browser
   test_plan_p5b_wiki.py  Strömipedia: lange Artikel ohne erzwungene Layouts, Sortierknöpfe, Kontrast, Seitenbaum (B4, B5, B6, B9)
-  test_plan_p5b_material.py  Materialablage und Leitstelle ohne Layoutsprünge beim Laden (B3), frei stehende Links 44 px am Finger (B7)
   test_plan_p5b_riegen.py  Riegenkarten/Ankerplätze: Profilbild 44 px am Finger, Stempel, Druck-h2, Text 200 %, Ergebnisknöpfe, Leistenansage
-  test_plan_p5c_material.py  Materialablage am Telefon: Prüfdurchgang (eine Zählung, Nächsten offenen prüfen), Übersicht als Liste, Text 200 %
   test_plan_p5c_navi.py  „☰“ nur an Schubladen, „Inhalt“, Schreiber und Globus ohne Emoji, Ankerplätze-Leiste am Telefon, Kategoriefarben, Fuß (F10, F11, F42, F43, B11)
   test_plan_p5c_riegen.py  Riegenkarten: Rot nur im laufenden Lehrgang, Wischzeile, Tablet quer/hochkant, ✓/✗ statt Emoji, Linkstil, Initialen, Köpfe
   test_plan_p5d_seiten.py  Materialablage: Klartext und feste Plätze (Platzhalter, F16, F21, F32–F38, F40, F46, F53–F56; F58 in test_einfuehrung_browser)
@@ -2351,15 +2332,15 @@ tests/
                    (Empfänger, Hintergrund, „still“), Zustand je Artikel nach Sperre, Prüfung, Antrag und Entwurf, Beenden,
                    Löschen, Lebenslauf; im Browser test_mat_antrag_browser.py (Abschnitt 9), Sperrdialog
                    test_mat_pruefung_browser.py (Katalogaustausch: test_mat_katalogimport.py)
-  test_material_l5.py
-                   Materialablage, Lieferung 5: Rest der Geräte-Nachbesserungen (statisch, im Inventar offen für Teil A2)
   test_mat_oberflaeche.py, test_mat_oberflaeche_browser.py
                    Materialablage, Oberfläche über die Funktionen hinweg: Seitengerüst, Modulnavigation und Suchzeile je
                    Ansicht, Seitentitel (Server); im Browser lange Nummern, Brotkrumen und Treffflächen, Suchzeile und
                    Schublade am Telefon, Reiter, Ultrawide, Ordnerleiste, Bestandsbaum, Übersicht, Artikelseite,
                    Prüfung (Abschlussleiste, Radiogruppen), Produktfoto, Katalog, Dialoge, Toast, Fehlerkasten,
-                   Zeilenbreite; Regeln zu CSS-Klammern, Knopftexten, Zeilenbreite, alten Wortlauten und „kritisch“:
-                   test_regeln_quelltext.py
+                   Zeilenbreite, Übersicht als Kacheln oder Liste, Sortieren und Filter, „Mehr“ und Suche je Rolle,
+                   Kontrast, Häkchen, Layoutsprünge beim Laden, Tippflächen, Text 200 %, Seitentitel (Plan-Phasen 2–5c);
+                   Regeln zu CSS-Klammern, Knopftexten, Zeilenbreite, alten Wortlauten, „kritisch“ und :hover nur mit
+                   Maus: test_regeln_quelltext.py
   test_mat_lebensdauer.py
                    Materialablage, Lebensdauer und Aussonderung: Rechnung nach Nutzung, Nutzung im Prüfformular,
                    Nachziehen, Sperre, Empfehlung und Aussonderung, Aussonderungsdatum und -protokoll, Löschkonzept,
@@ -2384,10 +2365,6 @@ tests/
                    Sicherung, Scheitern, Signale, laufender Katalogimport), Aufräumen (Schritt 37, Schnittstelle je
                    Rolle); Beispielbestand (Katalog unverändert, Geschichte, DEMO-Kennzeichnung, Konten, Formulare,
                    Artikelzahl, Grenze der Demodaten); „kein Rest von Schritt 37“: test_regeln_quelltext.py
-  test_material_nach_merge.py
-                   Materialablage, Liste nach dem Merge: Oberfläche (statisch) (Rückruf wieder offen und Text nach dem
-                   Stand beim Versand: test_mat_rueckruf.py; Lebenslauf-Kennung, HEAD, Bremse, Prüfseite und Schritt 32:
-                   test_mat_nachweis.py; Importherkunft: test_mat_katalogimport.py)
   rundlauf.html    Rundlauf, Rückgängig-Verlauf und verbundene Zellen im Browser prüfen (Datei einfach öffnen)
   gleichstand.html Leseansicht und Editor nebeneinander messen (Datei einfach öffnen)
   nachgeholtes_speichern.html

@@ -10,7 +10,8 @@ Bis Dezember 2026 standen diese Prüfungen in test_material_l5.py (test_shell_ge
 test_katalog_ohne_nummernsuche_knopf_in_suchzeile und test_produktfoto_gross_in_der_produktwahl),
 test_material_suchzeile.py (test_markup_je_ansicht, Vorlagenteil von test_katalog_unveraendert),
 test_material_vor_merge_3.py (Materialteil von test_seitentitel_vom_server, Brotkrumen der Prüfseite) und
-test_material_geraetetest4.py (test_t2_ein_platzhalter); die Herkunft steht an jedem Test.
+test_material_geraetetest4.py (test_t2_ein_platzhalter) sowie test_plan_p5b_material.py (Serverteil); die Herkunft steht
+an jedem Test.
 
 Die Welt wird je Prozess einmal gebaut und je Test kopiert (mat_welt.welt_kopie). Alle Namen und Nummern sind Platzhalter.
 
@@ -18,6 +19,7 @@ Die Welt wird je Prozess einmal gebaut und je Test kopiert (mat_welt.welt_kopie)
   2. Modulnavigation und Suchzeile je Ansicht und Konto.
   3. Seitentitel und „☰ Kategorien“ vom Server; Brotkrumen der Prüfseite.
   4. Produktfoto in der Produktliste (Bild, Vorschau, Original).
+  5. Ordnerleiste („Ordner“/„Kategorien“) und Platzhalter „Wird geladen …“ schon im HTML, je Ansicht und Konto.
 """
 import os
 import re
@@ -161,13 +163,18 @@ def test_seitentitel_und_pruefseite():
     Katalog schon im HTML „Kategorien“, „☰“ nur zum Ansehen. Die Seite „Echtheit prüfen“ hat Brotkrumen mit „/ “ am
     folgenden Glied."""
     # Herkunft: test_material_vor_merge_3.py::test_seitentitel_vom_server (Teil Materialablage),
-    # ::test_materialablage_statisch (pruefen.html).
+    # ::test_materialablage_statisch (pruefen.html, die Wörter je Ansicht in seite.html; den Namen, den material.js danach
+    # setzt, prüft test_mat_oberflaeche_browser.py::seitentitel).
     with tempfile.TemporaryDirectory() as tmp:
         w = welt(tmp)
         c = w.k["katalog"]
         for pfad, titel in (("/materialablage", "Übersicht"), ("/materialablage/pruefungen", "Prüfungen"),
                             ("/materialablage/bestand", "Bestand"), ("/materialablage/katalog", "Katalog"),
-                            ("/materialablage/katalog/meldungen", "Produktmeldungen"), ("/materialablage/suche?q=PLATZHALTER", "Suche")):
+                            ("/materialablage/katalog/meldungen", "Produktmeldungen"), ("/materialablage/suche?q=PLATZHALTER", "Suche"),
+                            (f"/materialablage/ordner/{w.gid}", "Ordner"), (f"/materialablage/artikel/{w.artikel}", "Artikel"),
+                            (f"/materialablage/katalog/produkt/{w.ids['gurt']}", "Produkt"), ("/materialablage/katalog/formulare", "Prüfformulare"),
+                            (f"/materialablage/pruefung/{w.pruefung}", "Prüfung"), (f"/materialablage/durchgang/{w.durchgang}", "Prüfdurchgang"),
+                            (f"/materialablage/ordner/{w.gid}/bericht", "Jahresbericht"), ("/materialablage/bestand/antraege", "Änderungsanträge")):
             r = c.get(pfad)
             assert r.status_code == 200 and _titel(r.text) == f"{titel} – Materialablage – strömis.de", (pfad, r.status_code, _titel(r.text))
         assert '<span aria-hidden="true">☰</span><span class="mat-side-auf-text"> Kategorien</span>' in c.get("/materialablage/katalog").text
@@ -197,6 +204,37 @@ def test_produktfoto_in_der_liste():
         assert all(c.get(hms[x]).status_code == 200 for x in ("bild", "vorschau", "original")), hms
         assert gurt["bild"] is None and gurt["vorschau"] is None and gurt["original"] is None, gurt
     print("Produktfoto in der Liste bestanden.")
+
+
+# --- 5. Ordnerleiste und Ladeplatz im HTML --------------------------------------------------------------------------------------
+
+def _schale(html):
+    """(mit-leiste?, Leiste sichtbar?, Beschriftung der Leiste) aus dem HTML einer Seite der Materialablage."""
+    m = re.search(r'<div class="mat-shell( mit-leiste)?" id="mat-shell">', html)
+    a = re.search(r'<aside class="mat-side" id="mat-side" aria-label="([^"]+)"( hidden)?>', html)
+    assert m and a, html[:400]
+    return bool(m.group(1)), not a.group(2), a.group(1)
+
+
+def test_leiste_und_ladeplatz_vom_server():
+    """Ob die Ordnerleiste steht, entscheidet der Server (Plan Phase 5b, B3): mit Leserecht im Bestand auf Übersicht,
+    Prüfungen, Ordner und Artikel, nicht im Bestand (dort ist der Baum der Inhalt); im Katalog die Leiste „Kategorien“
+    (Überschrift als Link, „✕ Kategorien schließen“, „☰ Kategorien“). Jede Seite hat im Inhalt den Platzhalter „Wird geladen …“, bis material.js zeichnet."""
+    # Herkunft: test_plan_p5b_material.py::server (Material) und ::test_statisch (_mit_leiste, mat-laedt im HTML); das
+    # Mitglied ohne Leserecht und die Übung prüft test_mat_oberflaeche_browser.py::leiste_ohne_leserecht_und_uebung.
+    with tempfile.TemporaryDirectory() as tmp:
+        w = welt(tmp)
+        wart = w.k["wart"]
+        for pfad, erwartet in ((f"/materialablage/ordner/{w.gid}", (True, True, "Ordner")), ("/materialablage", (True, True, "Ordner")),
+                               ("/materialablage/pruefungen", (True, True, "Ordner")), (f"/materialablage/artikel/{w.artikel}", (True, True, "Ordner")),
+                               ("/materialablage/bestand", (False, False, "Ordner")), ("/materialablage/katalog", (True, True, "Kategorien"))):
+            html = wart.get(pfad).get_data(as_text=True)
+            assert _schale(html) == erwartet, (pfad, _schale(html))
+            assert '<p class="help mat-laedt">Wird geladen …</p>' in html, pfad
+        kat = wart.get("/materialablage/katalog").get_data(as_text=True)
+        assert '<a href="/materialablage/katalog">Kategorien</a>' in kat and 'aria-label="Kategorien schließen"' in kat
+        assert '<span class="mat-side-auf-text"> Kategorien</span>' in kat
+    print("Leiste und Ladeplatz bestanden.")
 
 
 if __name__ == "__main__":
