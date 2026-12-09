@@ -16566,3 +16566,37 @@ leeren, Beispielbestand, Aufräumen von Schritt 37). Kein Code der App geändert
   nachher dieselben Zeilen; einzig `app/ki.py:864` (Abbruch im Lebenszeichen-Thread, ein Wettlauf in
   `test_mat_recherche`) fehlte im Nachher-Lauf – `test_ki` deckt sie ab, über die Suite also keine Zeile von `app/`
   verloren. Rechenzeit der beteiligten Dateien 278 s → 249 s (ohne Abdeckung, 4 Jobs), mit Abdeckung 499 s → 427 s.
+
+## Tests der Oberfläche nach Funktion, Teil A1 (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion oberflaeche, Teil A1 (reine
+Material-Dateien ohne die Browserdateien des Plans Phase 2–5; die schlägt der Bericht als Teil A2 vor). Kein Code der App
+geändert.
+
+- **`tests/test_mat_oberflaeche_browser.py`** (neu, ein Server, ein Chromium mit Maus und eines mit Touch, 21 Abläufe in
+  zehn Abschnitten, rund 45 s): lange Seriennummern (Audit A15), Brotkrumen und Treffflächen (A4, Reste 2, Runde 3 B-1),
+  Suchzeile und Schublade am Telefon, Katalogsuche, Reiter im Dialog, Ultrawide, Ordnerleiste mit Klappzeichen und
+  Pfeiltasten der Reiter, Bestandsbaum am Telefon, Übersicht (Kacheln, Nullzeile, Sprung zu „Zu prüfen“, Einrückung,
+  nebeneinander ab 1600 px), Hinweis auf „Prüfungen“ je Rolle, Artikelseite (Sperre einmal, Menü „Mehr“, Journal,
+  Namen als Einheit, Stammdaten), angesehene Prüfung (Ergebnis einmal, Prüfsumme mit „i“), Prüfung ausfüllen
+  (eingeklappte Abschlussleiste, „Zum Abschluss“, Radiogruppen, ausgegrautes „Festschreiben“), Produktfoto in der
+  Produktwahl, Katalog (enge Tabelle, Kategorie-Menü, Zurück an die Stelle), Fokus nach Dialog und Rückfrage, Toast am
+  Finger, Fehlerkasten bei 500, Jahresbericht als Karten ab 760 px, Zeilenbreite gemessen. Ersetzt `test_audit0712_material.py`
+  ganz (Entscheidung 3: darum ein eigener Server) und 268 Quelltext-Vergleiche (Grundsatz 3).
+- **`tests/test_mat_oberflaeche.py`** (neu, 4 Tests über den Test-Client, Welt je Prozess einmal gebaut und kopiert):
+  Seitengerüst mit „Mehr“, Modulnavigation und Suchzeile je Ansicht und Konto (ein Platzhalter, „✕“ je Leiste),
+  Seitentitel vom Server und Brotkrumen der Prüfseite, Produktfoto in der Produktliste.
+- **`tests/test_regeln_quelltext.py`** um neun Regeln ergänzt: CSS-Klammern, Knopftexte ohne „…“, eine Zeilenbreite für
+  Hilfetexte, Kästen ohne Höchstbreite, alte Wortlaute (Feinschliff), kein Rest von „kritisch“, Doku zu Schublade und
+  CSV, Journalbeschriftung vollständig, Seitentitel nur über `S.titel`.
+- **Gelöscht:** `test_audit0712_material.py`, `test_material_suchzeile.py`, `test_material_geraetetest4.py`,
+  `test_material_nachtrag_sammel.py`, `test_material_dg_archiv.py`, `test_material_reste.py`, `test_material_textbreite.py`,
+  `test_material_ohne_kritisch.py`, `test_material_feinschliff.py`, `test_material_wuensche_2510.py` ganz; aus
+  `test_material_l5.py` fünf Tests (übrig: die beiden Geräte-Nachbesserungen), aus `test_material_uiux_u2.py` sechs
+  (übrig: B1, B2, B6, B13). `test_material_vor_merge_3.py`, `test_material_vor_merge.py` und
+  `test_material_nach_merge.py` bleiben unverändert (teilweise übernommen; 61 Inventarzeilen offen für Teil A2).
+- **Befund (App nicht geändert):** Am Telefon verliert die Nummernsuche beim Drehen in die Breite den Fokus – beim
+  Umhängen ist ihr Ziel noch verborgen; die Katalogsuche behält ihn.
+- **Abdeckung:** keine Zeile von `app/` verloren (10 521 → 12 247 über dieselben beteiligten Dateien); `routes.py`
+  515 → 582, `bestand.py` 528 → 636, `pruefung.py` 240 → 481. Rechenzeit der beteiligten Dateien 48 s → 52 s (ohne
+  Abdeckung, 4 Jobs; Entscheidung 10: mehr Verhalten statt Quelltext), mit Abdeckung 154 s → 120 s.

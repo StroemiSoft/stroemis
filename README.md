@@ -1864,8 +1864,6 @@ python tests/test_plan_p3_profilmenue.py  # Plan Phase 3, F9: Profilmenü der Ko
 python tests/test_pruefungen_leistung_sortierung.py  # „je Leistung“: Reihenfolge „Nach Name“ / „Offene zuerst“ (gesperrt am Ende), gemerkt je Gerät
 python tests/test_pruefungen_in_arbeit.py  # Versuch „in Arbeit“ (ohne Bewertung), Prüfer = wer bewertet, ein Verlaufseintrag je Öffnen, leerer Versuch fällt weg, Mängel/Zähler, Einfrieren; Dialog speichert von selbst (Telefon, Chromium)
 python tests/test_pruefungen_import.py  # Excel-Erkennung
-python tests/test_material_feinschliff.py  # Feinschliff aus den Wiki-Fragen: Texte (K9, K19, K21, T); „Deine PSA“ trotz
-                                        # „Erinnerungsmails aus“ (E2 B): test_mat_erinnerung, „Artikel online“: test_mat_nachweis
 python tests/test_umbenennung.py        # Neue Modulnamen: jede alte Adresse → neue (301, Abfrage, Umlaute, kein offener Sprung), Rechte,
                                         # Kopfleiste und Titel, Mails, neue PDFs mit /materialablage/pruefen, alte PDFs unverändert, Wiki-Links
 python tests/test_module_vor_merge.py   # Nachbesserung vor dem Merge (übrige Module): Titel der Anmeldeseiten, Rollennamen in Meldungen, Rechte-Raster, Verlauf, Esc/Fokus, Emoji-Raster
@@ -1914,12 +1912,10 @@ python tests/test_pruefungen_matrix.py  # Audit 04.12.2026, F12: Tabelle Teilneh
 python tests/test_pruefungen_tn_bild_gross.py  # Profilbild groß (04.12.2026): große Fassung (1600 px) ablegen, ausliefern, mitlöschen;
                                         # Leuchtkasten bis 720 px, „je TN“ 200/140 px, Druckansicht 104 px (Chromium 1280 Maus, 360 Touch);
                                         # scharf (05.12.2026): Verkleinern in Stufen (Streifentest), ältere Bilder in eigener Größe mit Hinweis
-python tests/test_material_uiux_u2.py   # UI/UX vor dem Merge, Teil U2 Materialablage: Ultrawide, ausgegraute Hauptknöpfe mit Grund,
-                                        # Abschlussleiste, Mangel je Rolle, Knöpfe, Banner, Journal, Radiogruppe, Fehlerzustand
+python tests/test_material_uiux_u2.py   # UI/UX vor dem Merge, Teil U2 Materialablage (Rest, statisch): ausgegraute Knöpfe, Abschlussleiste,
+                                        # Knöpfe, Kleinigkeiten (das Übrige: test_mat_oberflaeche_browser)
 python tests/test_geraetetest_quer.py  # Gerätetest 01.11.2026, Teil X: :hover nur mit Maus (:active am Finger), Schrift 14/15 px,
                                         # Listen ab 760 px Inhalt als Tabelle, Abschlussleiste ohne Überbreite, Matrix quer (statisch)
-python tests/test_material_geraetetest4.py  # Gerätetest 01.11.2026, Teil 4: Suche und QR im Prüfdurchgang, eine Zählweise, eingeklappte
-                                        # Abschlussleiste, Sprung zum fehlenden Schritt, Filter mit aria-pressed, Bestandsbaum am Telefon, ein Platzhalter
 python tests/test_material.py           # Materialablage (Migrationen der Lieferungen 1 und 2; der Katalog: test_mat_katalog, der
                                         # Katalogimport: test_mat_katalogimport, Sperre und Aussonderung: test_mat_lebensdauer)
 python tests/test_mat_export_bericht.py  # Export, Jahresbericht und Überblick: Artikelliste (CSV), Protokoll-ZIP, ASCII-Ersatzname,
@@ -1937,8 +1933,13 @@ python tests/test_mat_rueckruf.py       # Rückrufe: Rechte und Eingaben (nur di
                                         # Material-Verwaltung, ohne DEMO-Konten), Hintergrund, „still“ ohne Mailserver und unter der
                                         # Sperre, Zustand je Artikel (Sperre, Prüfung, Antrag, Entwurf), Beenden, Löschen, Lebenslauf –
                                         # keine echten Mails; Texte der Oberfläche: test_mat_antrag_browser
-python tests/test_material_l5.py         # Lieferung 5: Oberfläche (Gerüst, CSS, Ordnerfoto, Suchfeld; Prüfung: test_mat_pruefung);
-                                        # Phase 2: Oberfläche nach Rechten je Ordner (statisch)
+python tests/test_material_l5.py         # Lieferung 5: Rest der Geräte-Nachbesserungen (statisch; Gerüst, Rechte je Ordner und Produktfoto:
+                                        # test_mat_oberflaeche, Prüfung: test_mat_pruefung)
+python tests/test_mat_oberflaeche.py    # Oberfläche vom Server: Seitengerüst mit „Mehr“, Modulnavigation und Suchzeile je Ansicht und
+                                        # Konto, ein Platzhalter, Seitentitel, Brotkrumen der Prüfseite, Produktfoto in der Liste
+python tests/test_mat_oberflaeche_browser.py  # Oberfläche im Browser (Chromium Maus und Touch): lange Nummern, Brotkrumen und
+                                        # Treffflächen, Suchzeile und Schublade, Reiter, Ultrawide, Ordnerleiste, Bestandsbaum,
+                                        # Übersicht, Artikelseite, Prüfung, Produktfoto, Katalog, Dialoge, Toast, Fehlerkasten, Zeilenbreite
 python tests/test_ki.py                  # Läufe über die Claude API (app/ki.py): Tabelle, Kosten, Kontingent, Gesprächsschleife,
                                         # Abbruch, tote Läufe, Fehlerkette – Attrappe und echter SDK-Client gegen MockTransport, kein Netz
 python tests/test_mat_recherche.py      # Produktrecherche: Downloads (lokaler HTTPS-Server, tröpfelnd, SSRF, Adressen), Ergebnis und
@@ -2034,9 +2035,6 @@ python tests/test_mat_antrag_browser.py  # Änderungsanträge im Browser 1280 Ma
                                         # „Fälligkeiten je Ordner“ (zugeklappt, Gliederung ausblenden), die Anleitung in der
                                         # Strömipedia (Willkommen, „i“ an den Überschriften, „Mehr dazu“) und Rückrufe („still“ ohne
                                         # Mailserver, „wieder offen“ nach einem Antrag)
-python tests/test_material_ohne_kritisch.py  # „kritisch“ entfernt (03.11.2026): Oberfläche statisch (Formular-Editor: test_mat_formular,
-                                             # Prüfung: test_mat_pruefung, Jahresbericht und CSV: test_mat_export_bericht, Katalogimport mit
-                                             # und Export ohne: test_mat_katalogimport)
 python tests/test_material_plan_p2.py       # Plan Phase 2, Paket D: Übersicht (Reihenfolge, Nullzeile), ein Sortierknopf je Kopf
                                              # („Sortieren nach“ in der engen Tabelle), Leerzustand Prüfdurchgang je Recht,
                                              # Ordnerleiste 260 px ohne „…“, Zahlen an den Filtern der Ankerplätze (Browser)
@@ -2114,10 +2112,6 @@ python tests/test_plan_p5d_formulare.py     # Plan Phase 5d, Formulare: Petzl-Pr
 python tests/test_audit0712_rest.py         # Audit 07.12.2026, alle Module: Reiter der Leitstelle (aria-selected, Tastatur), Bildmaße und
                                              # schmalere Artikelbilder (srcset, ?b=), gzip und CSS ohne Kommentare aus /static,
                                              # Diashow der Anmeldeseite endet (A1, A3, A18, A19, A21)
-python tests/test_audit0712_material.py     # Audit 07.12.2026, Materialablage: lange Seriennummern (23–80 Zeichen) brechen um, kurze
-                                             # nicht – Ordnertabelle 1280/1440 ohne Bildlauf, Artikelseite, Meine PSA, Dialog „Artikel
-                                             # aufnehmen“; Brotkrumen mit der Maus ≥ 24 px, Finger 44 px; Häkchen und Rundknopf über
-                                             # elementFromPoint (A15, A4)
 python tests/test_audit0712_wiki.py         # Audit 07.12.2026, Strömipedia: „Inhalt“ in jeder Breite (A16), Randhinweis (A12), lange
                                              # Links (A22), Links auf Flächen (A9), Bildbeschreibung nach dem Einfügen und Liste der
                                              # Bilder ohne Beschreibung (A17)
@@ -2296,7 +2290,6 @@ tests/
   test_plan_p5d_navi.py  Ankerplätze-Filter und Zahlen, Leitstelle (Rückfrage, Rückgängig, Tastatur, Testmail), Toast unten, „/“, Riegenkarten-Begriffe und Plakette (F7, F15, F26, F27, F44, F47, F57, F60, F61)
   test_plan_p5d_formulare.py  Beispielbestand: Petzl-Prüfpunkte als Frage ohne Anrede, Struktur gleich, Herstellerwortlaut im Feld „wortlaut“
   test_audit0712_rest.py  Leitstelle-Reiter, width/height an Bildern, schmalere Fassungen der Artikelbilder, /static gepackt und CSS ohne Kommentare (CSSOM gleich), Diashow der Anmeldeseite (A1, A3, A18, A19, A21)
-  test_audit0712_material.py  Lange Seriennummern brechen um (Ordner, Artikel, Meine PSA, „Artikel aufnehmen“), Brotkrumen mit der Maus 24 px (A15, A4)
   test_audit0712_wiki.py  Inhaltsverzeichnis in jeder Breite, Randhinweis, lange Links, Links auf Flächen, Bildbeschreibung und Liste (A16, A12, A22, A9, A17)
   test_plan_p6_tabellen.py  Materialablage-Listen nach der Neubewertung: Fokusring, Sortieren per Tastatur, enge Tabelle bei 1280 px, Zahlmarken, Kopfzellen, Randhinweis, Kachelreihenfolge (C1, C4, F1, B6, C12, C15, B12, F17, F29, B13, B16)
   test_plan_p6_riegen.py   Phase 6: Matrix (Fokus, dichte Zellen), Listenzelle, Dialoge, Lehrgangskarten, Kleinigkeiten der Riegenkarten
@@ -2359,8 +2352,14 @@ tests/
                    Löschen, Lebenslauf; im Browser test_mat_antrag_browser.py (Abschnitt 9), Sperrdialog
                    test_mat_pruefung_browser.py (Katalogaustausch: test_mat_katalogimport.py)
   test_material_l5.py
-                   Materialablage, Lieferung 5: Feinschliff nach Pilot; dazu die
-                   statische Prüfung der Oberfläche nach Rechten je Ordner (Phase 2)
+                   Materialablage, Lieferung 5: Rest der Geräte-Nachbesserungen (statisch, im Inventar offen für Teil A2)
+  test_mat_oberflaeche.py, test_mat_oberflaeche_browser.py
+                   Materialablage, Oberfläche über die Funktionen hinweg: Seitengerüst, Modulnavigation und Suchzeile je
+                   Ansicht, Seitentitel (Server); im Browser lange Nummern, Brotkrumen und Treffflächen, Suchzeile und
+                   Schublade am Telefon, Reiter, Ultrawide, Ordnerleiste, Bestandsbaum, Übersicht, Artikelseite,
+                   Prüfung (Abschlussleiste, Radiogruppen), Produktfoto, Katalog, Dialoge, Toast, Fehlerkasten,
+                   Zeilenbreite; Regeln zu CSS-Klammern, Knopftexten, Zeilenbreite, alten Wortlauten und „kritisch“:
+                   test_regeln_quelltext.py
   test_mat_lebensdauer.py
                    Materialablage, Lebensdauer und Aussonderung: Rechnung nach Nutzung, Nutzung im Prüfformular,
                    Nachziehen, Sperre, Empfehlung und Aussonderung, Aussonderungsdatum und -protokoll, Löschkonzept,
@@ -2389,13 +2388,6 @@ tests/
                    Materialablage, Liste nach dem Merge: Oberfläche (statisch) (Rückruf wieder offen und Text nach dem
                    Stand beim Versand: test_mat_rueckruf.py; Lebenslauf-Kennung, HEAD, Bremse, Prüfseite und Schritt 32:
                    test_mat_nachweis.py; Importherkunft: test_mat_katalogimport.py)
-  test_material_reste.py
-                   Materialablage, Reste vor dem finalen Test: Brotkrumen am Telefon in einer Zeile, Ergebnisseite
-                   („Weiterlesen“ und „Produktmeldungen“: test_mat_mangel_psa.py und test_mat_pruefung_browser.py)
-  test_material_dg_archiv.py
-                   Materialablage, abgeschlossene Prüfdurchgänge (27.10.2026): Schnittstelle je Jahr mit Filtern und
-                   Seiten, Rechte und Gliederungstrennung, Seite und Menü je Rolle, Info-„i“, Namen als Einheit,
-                   Knopftexte ohne „…“ in allen Modulen
   rundlauf.html    Rundlauf, Rückgängig-Verlauf und verbundene Zellen im Browser prüfen (Datei einfach öffnen)
   gleichstand.html Leseansicht und Editor nebeneinander messen (Datei einfach öffnen)
   nachgeholtes_speichern.html

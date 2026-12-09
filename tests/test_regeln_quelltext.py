@@ -201,6 +201,265 @@ def test_kein_rest_von_schritt_37():
     print("Kein Rest von Schritt 37 bestanden.")
 
 
+def test_css_klammern():
+    """Die Stylesheets lassen sich parsen: Jede geöffnete Klammer wird geschlossen (Kommentare und Zeichenketten
+    ausgenommen). Beim Zusammenführen der Geräte-Pakete gingen zwei „}“ verloren – die Regeln dahinter hingen dann in
+    fremden Media-Abfragen und griffen fast nirgends, ohne dass ein Test es merkte."""
+    # Herkunft: test_material_l5.py::test_css_klammern.
+    for rel in ("app/static/css/app.css", "app/static/css/pruefungen.css", "app/material/static/material.css"):
+        text = lies(rel)
+        text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+        text = re.sub(r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'', '""', text)
+        tiefe = 0
+        for nr, zeile in enumerate(text.split("\n"), 1):
+            for z in zeile:
+                tiefe += (z == "{") - (z == "}")
+                assert tiefe >= 0, f"{rel}: überzählige }} (Zeile {nr} ohne Kommentare)"
+        assert tiefe == 0, f"{rel}: {tiefe} Block/Blöcke nicht geschlossen"
+    print("CSS-Klammern bestanden.")
+
+
+def test_knopftexte_ohne_auslassung():
+    """Nachtrag 4: kein nachgestelltes „…“ in Knopf- und Menütexten aller Module (reine „…“-Knöpfe, Platzhalter,
+    Ladeanzeigen und gekürzte Werte ausgenommen). Nachtrag 3: Katalog-Export ohne „von dev in die Produktion“. Nachtrag 5:
+    „Änderung beantragen“ und „Bestandteile bearbeiten“ neben der Überschrift."""
+    # Herkunft: test_material_dg_archiv.py::test_knopftexte_ohne_auslassung (Nachträge 3–5).
+    dateien = []
+    for wurzel in ("app/static/js", "app/material/static", "app/templates", "app/material/templates"):
+        for ordner, _, namen in os.walk(os.path.join(WURZEL, wurzel)):
+            dateien += [os.path.join(ordner, n) for n in namen if n.endswith((".js", ".html")) and "vendor" not in ordner]
+    funde = []
+    muster = re.compile(r"[^\s>…⋯] ?(…|\.\.\.)\s*(</(button|strong|summary|a)>|<input)")
+    for d in dateien:
+        with open(d, encoding="utf-8") as fh:
+            for nr, zeile in enumerate(fh, 1):
+                for m in muster.finditer(zeile):
+                    if not re.search(r"(Wird|wird|Lade|Hochladen|Prüfen, ob)[^<>]*$", zeile[:m.start() + 1]):
+                        funde.append(f"{os.path.relpath(d, WURZEL)}:{nr}: {zeile.strip()[:120]}")
+    assert not funde, "\n".join(funde)
+    js = lies("app/material/static/material.js")
+    for alt in ("Mangel melden …", "Zuordnen …", "Änderung beantragen …", "Verschieben nach …</button>", "Zuordnen an …</button>",
+                "Prüfdurchgang anlegen …", "Löschen …</strong>", "Übernehmen …</button>"):
+        assert alt not in js, alt
+    assert '<label class="btn secondary mat-bildwahl-knopf">${esc(wort)} wählen<input' in js
+    assert '{ text: "Reset-Mail senden", attrs: \'data-act="reset"\' }' in lies("app/static/js/admin.js")   # S.menue (A3)
+    assert ">Seiten aus ZIP importieren</button>" in lies("app/static/js/wiki.js")
+    assert "von dev in die Produktion" not in js and "Zum Sichern oder für eine andere Installation" in js
+    assert ("<div class=\"abschnittskopf\"><h2>Bestandteile${infoKnopf(\"Bestandteile\", BESTANDTEILE_INFO + mehrDazu(\"bestandteile\"))}</h2>${k ? '<button class=\"btn secondary small\" "
+            "data-act=\"stueckliste\">") in js
+    assert ".section .abschnittskopf:has(> :not(h2, h3)) { border-bottom: 1px solid var(--linie);" in lies("app/static/css/app.css")
+    print("Knopftexte ohne „…“ bestanden.")
+
+
+# Zeilenbreite (bis Dezember 2026 test_material_textbreite.py, dort die Geschichte der Regeln).
+TEXTKLASSEN = re.compile(r"\.(notice|help|muted|mat-text)\b|p\.small\b|\.mat-bericht-fuss\b")
+REGEL_TEXT = ":where(#mat-inhalt, #mat-side) :is(.help, p.small, p.muted, .mat-bericht-fuss):not(.notice, .notice *) { max-width: var(--zeilenbreite); }"
+REGEL_KASTEN = ".notice:not(dialog *) { padding-right: var(--kasten-rand, 12px); }"
+KASTEN = re.compile(r"\.(notice|mat-anleitung-hinweis)\b")
+# Alle Stylesheets, die auf Seiten mit Hinweiskästen geladen werden (app.css zuerst, dann die der Module).
+BLAETTER = ("app/static/css/app.css", "app/static/css/pruefungen.css", "app/material/static/material.css",
+            "app/material/static/freigaben.css", "app/material/static/global.css")
+
+
+def _regeln(css):
+    """(Selektor, Block) je Regel – auch in @media/@container (eine Ebene tief genügt hier)."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    return re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+
+
+def _oben(text, zeichen):
+    """text an zeichen zerlegen, aber nicht innerhalb von Klammern (:is(a, b), :not(x y))."""
+    teile, tiefe, puffer = [], 0, ""
+    for c in text:
+        tiefe += (c == "(") - (c == ")")
+        if tiefe == 0 and c in zeichen:
+            teile.append(puffer)
+            puffer = ""
+        else:
+            puffer += c
+    return [t for t in teile + [puffer] if t.strip()]
+
+
+def _trifft_kasten(selektor):
+    """Wählt der Selektor (ein Teil der Liste) den Kasten SELBST – nicht ein Element darin? Maßgeblich ist der letzte
+    Teil nach dem letzten Kombinator; was in :not(…) steht, schließt aus und zählt nicht."""
+    letzter = _oben(selektor.strip(), " >+~")[-1]
+    return bool(KASTEN.search(re.sub(r":not\((?:[^()]|\([^()]*\))*\)", "", letzter)))
+
+
+def test_eine_zeilenbreite_fuer_hilfetexte():
+    """Hilfe- und Erklärtexte ohne Kasten haben genau EINE Höchstbreite (--zeilenbreite, etwa 70 Zeichen); keine andere
+    Regel setzt eine eigene (gemessen: test_mat_oberflaeche_browser.py::jahresbericht_textbreite)."""
+    # Herkunft: test_material_textbreite.py::test_texte_hoechstens_70_zeichen.
+    for datei in ("app/material/static/material.css", "app/material/static/global.css"):
+        css = lies(datei)
+        for selektor, block in _regeln(css):
+            if TEXTKLASSEN.search(selektor) and re.search(r"(^|;|\s)max-width\s*:", block):
+                regel = f"{selektor.strip()} {{ {block.strip()} }}"
+                assert regel == REGEL_TEXT, f"{datei}: {regel}"
+        assert "--mat-kastenmass" not in css
+    mat_css = lies("app/material/static/material.css")
+    assert mat_css.count(REGEL_TEXT) == 1
+    # Weitere Sätze der Materialablage mit derselben Breite; keine Regel dort setzt noch 100ch.
+    assert ".mat-knopfgrund { margin: 0 0 6px; font-size: var(--fs-klein); color: var(--anthrazit); max-width: var(--zeilenbreite); }" in mat_css
+    assert ".mat-recherche-zeile > span { max-width: var(--zeilenbreite); }" in mat_css
+    assert ".mat-journal > li { max-width: 90ch; }" in mat_css
+    assert not re.search(r"max-width:\s*100ch", re.sub(r"/\*.*?\*/", "", mat_css, flags=re.S))
+    app_css = lies("app/static/css/app.css")
+    assert ".leitstelle-hilfe .accordion-body, #bereich-nutzer > p.help, #bereich-einstellungen > p.help { max-width: var(--zeilenbreite); }" in app_css
+    # Riegenkarten: die Hilfetexte (auch div.help) und Beschreibungen – der Hinweiskasten nicht (F15).
+    assert '.pruef .help:not(.notice, .notice *), .pruef .beschreibung-kopf .md, .leistung-karte .md-vorschau, .pruef-dlg details.beschreibung .md,\n#dlg .pl-fest > * { max-width: var(--zeilenbreite); }' in lies("app/static/css/pruefungen.css")
+    # Der Wiki-Fließtext behält seine Lesebreite.
+    assert "--lesebreite: 690px;" in app_css and "max-width: calc(var(--lesebreite) + 2 * var(--lesepad));" in app_css
+    print("Texte höchstens 70 Zeichen bestanden.")
+
+
+def test_kaesten_und_ihr_text_ganze_breite():
+    """Ein Kasten hat keine Höchstbreite (und keine feste Breite), sein Text auch nicht – über die eine Regel."""
+    # Herkunft: test_material_textbreite.py::test_kaesten_und_ihr_text_ganze_breite.
+    assert "100% - 100ch" not in lies("app/static/css/app.css")
+    app_css = lies("app/static/css/app.css")
+    assert app_css.count(REGEL_KASTEN) == 1
+    # Die Regel steht direkt hinter der Grundregel des Kastens; nur die setzt den Innenabstand als Kurzform.
+    grund = ".notice { background: var(--grau-hell); border-left: 4px solid var(--gelb); padding: 10px 12px; margin: 12px 0; }"
+    assert app_css.index(grund) < app_css.index(REGEL_KASTEN)
+    for datei in BLAETTER:
+        for selektor, block in _regeln(lies(datei)):
+            regel = f"{selektor.strip()} {{ {block.strip()} }}"
+            if regel in (REGEL_KASTEN, grund) or not any(_trifft_kasten(s) for s in _oben(selektor, ",")):
+                continue
+            eigenschaften = [e.split(":", 1)[0].strip() for e in block.split(";") if ":" in e]
+            for verboten in ("max-width", "width", "max-inline-size", "inline-size"):
+                assert verboten not in eigenschaften, f"{datei}: {regel}"
+            # Kein späterer Innenabstand rechts – er überstimmte die Regel (die Kurzform „padding“ setzt ihn mit).
+            for verboten in ("padding", "padding-right", "padding-inline", "padding-inline-end"):
+                assert verboten not in eigenschaften, f"{datei}: {regel}"
+    # Den Anleitungshinweis (eigener Rahmen) gibt es seit dem 02.11.2026 nicht mehr – die Anleitung steht als „i“ an der
+    # Überschrift (test_module_kleinigkeiten.py).
+    assert "mat-anleitung-hinweis {" not in lies("app/material/static/material.css")
+    # Gegenprobe der Prüfung selbst: Diese Regeln wären Verstöße bzw. keine.
+    assert _trifft_kasten(".notice.mat-anleitung-hinweis") and _trifft_kasten("#mat-inhalt p.notice")
+    assert not _trifft_kasten("#mat-inhalt .notice :is(a:not(.btn), .lnk)")
+    # Die Zeile zur Prüfanleitung (.mat-wikizeile) entfiel am 04.11.2026 mit der Funktion.
+    assert not any("mat-wikizeile" in lies(b) for b in BLAETTER)
+    assert not _trifft_kasten(":where(#mat-inhalt, #mat-side) :is(.help, p.small, p.muted, .mat-bericht-fuss):not(.notice)")
+    print("Kästen über die ganze Breite bestanden.")
+
+
+def test_kein_alter_wortlaut_feinschliff():
+    """Alte Wortlaute fehlen, neue stehen da (Feinschliff K9, K19, K21, T12, T20, T24, E1 A, E2 B, E6 C)."""
+    # Herkunft: test_material_feinschliff.py::test_texte_statisch.
+    mjs, fjs, ajs = lies("app/material/static/material.js"), lies("app/material/static/freigaben.js"), \
+        lies("app/static/js/admin.js")
+    profil, basis, bericht = lies("app/templates/profil.html"), lies("app/material/templates/material/pdf/basis.html"), \
+        lies("app/material/templates/material/pdf/bericht.html")
+    weg = {
+        "freigaben.js": (fjs, ["Offene Prüfungen freigeben"]),
+        "admin.js": (ajs, ["Offene Prüfungen freigeben", "Qualifikation 1012"]),
+        "material.js": (mjs, ["ausgesonderte bei ihrer Gliederung", "Sperren und Freigaben im Jahr",
+                              "Das geht nur, solange er leer ist.", "ohne Unterordner, Artikel und Prüfdurchgänge;",
+                              "generisches Prüfformular von ${DARF.katalog"]),
+        "basis.html": (basis, ["Lebenslauf online"]),
+        "bericht.html": (bericht, ["Sperren und Freigaben im Jahr"]),
+        "profil.html": (profil, ["Qualifikation 1012"]),
+    }
+    for name, (text, alt) in weg.items():
+        for w in alt:
+            assert w not in text, (name, w)
+    da = {
+        "freigaben.js": (fjs, ["→ „Offene Prüfungen“ mit „Reservierung aufheben“."]),
+        "admin.js": (ajs, ["→ „Offene Prüfungen“ mit „Reservierung aufheben“.", "> Prüfer (Sachkundiger)${S.info(\"Prüfer\", "]),
+        "material.js": (mjs, [
+            # Menüeinträge seit UI/UX vor dem Merge (A3 e) kurz – die Bedingungen nennt die Rückfrage darunter.
+            'satz: "Alle Artikel hier und darunter – für Excel."',
+            "Sperren und Freiprüfungen im Jahr",
+            '{ text: "Löschen", satz: "Nur ein leerer Ordner.", attrs: \'data-act="loeschen"\' }',
+            "endgültig löschen? Danach ist er weg. Das geht nur bei einem leeren Ordner – ohne Unterordner und Artikel, "
+            "ohne Prüfdurchgänge und Set-Protokolle,",
+            "„Deine PSA“ an die Personen, denen hier etwas zugeordnet ist",
+            # K9: geerbtes generisches Formular in der Angabenzeile der Kategorie – seit dem Formular-Pool (Schritt 38)
+            # das Standard-Prüfformular der nächsten Oberkategorie mit einem („geerbt von“).
+            "pfad.slice(0, -1).reverse().find((x) => x.standard_formular)",
+            'Standard-Prüfformular <a href="/materialablage/katalog/formular/${std.version_id}">',
+            'data-act="kategorie" data-id="${geerbt.id}">„${esc(geerbt.name)}“</a>']),
+        "basis.html": (basis, ['<div class="qr-titel">Artikel online</div>']),
+        "bericht.html": (bericht, ["Sperren und Freiprüfungen im Jahr"]),
+        "profil.html": (profil, ["Urkundennummer (Prüfernummer)</label>", "zusammen mit deiner Anmeldung (E-Mail-Adresse)",
+                                 "auch wenn der Materialwart für den Ordner die Erinnerungsmails abgeschaltet hat"]),
+    }
+    for name, (text, neu) in da.items():
+        for w in neu:
+            assert w in text, (name, w)
+    print("Texte bestanden.")
+
+
+def test_kein_rest_von_kritisch():
+    """Prüfung, Befunde, Jahresbericht, CSS, PDF-Vorlagen und Anleitungsthemen ohne „kritisch“."""
+    # Herkunft: test_material_ohne_kritisch.py::test_oberflaeche_statisch.
+    sys.path.insert(0, WURZEL)
+    js = lies("app/material/static/material.js")
+    css = lies("app/material/static/material.css")
+    for alt in ("mat-kritisch", "mat-krit-spalte", "x.kritisch", "h.kritisch", "pr.kritisch", "mit kritischem Mangel",
+                'infoKnopf("kritisch"', 'mehrDazu("kritisch")', "kritischer Mangel – nicht einsatzbereit",
+                "ein kritischer schließt"):
+        assert alt not in js, alt
+    assert "mat-kritisch" not in css and "mat-krit-spalte" not in css
+    assert "<h2>Befunde</h2>" in js and "Ein Mangel braucht ein Foto und eine Bemerkung." in js
+    # Die Sperre von „einsatzbereit“ in der Oberfläche: nur noch das Lebensende (wie auf dem Server).
+    assert "einsatzSperre: !!ldErreicht" in js
+    protokoll = lies("app/material/templates/material/pdf/pruefprotokoll.html")
+    assert "c-krit" not in protokoll and 'class="krit' not in protokoll and "p.kritisch" not in protokoll
+    assert 'colspan="5"' in protokoll and 'colspan="6"' not in protokoll
+    assert "kritisch" not in lies("app/material/templates/material/pdf/bericht.html")
+    from app.material.services import anleitung, bericht
+    assert "kritisch" not in anleitung.THEMEN and "pruefpunkte" in anleitung.THEMEN
+    assert "kritischer Mangel" not in bericht.CSV_SPALTEN
+    print("Oberfläche statisch bestanden.")
+
+
+def test_doku_schublade_und_csv():
+    """CHANGELOG und README beschreiben das Verhalten, wie es ist: Nach Zurück, Esc und „✕“ kehrt der Fokus zu „☰“
+    zurück, nach Tippen daneben nicht (gemessen: test_mat_oberflaeche_browser.py::suchzeile_telefon, ::ordnerleiste);
+    die Nacharbeit korrigiert man über den Knopf „Als CSV herunterladen“ (test_mat_bestand_browser.py)."""
+    # Herkunft: test_material_nachtrag_sammel.py::test_changelog_fokus_und_readme_csv (Teil Doku).
+    log = lies("CHANGELOG-Material.md")
+    abschnitt = log[log.index("### Nachtrag: auf alle Seiten ausgeweitet"):log.index("## Letzte offene Punkte")]
+    assert "Zurück, Esc und Tippen daneben schließen\n  sie, der Fokus kehrt zu dem Knopf zurück" not in abschnitt
+    assert ("Nach Zurück, Esc und „✕“ kehrt der Fokus zu dem Knopf zurück, der sie geöffnet hat, nach Tippen daneben\n"
+            "  nicht") in abschnitt
+    readme = lies("README.md")
+    assert "Mehr → Als CSV herunterladen" not in readme
+    assert "Werte korrigiert man in der CSV (Knopf „Als CSV herunterladen“, Spalte „Nacharbeit-Nr.“ nicht ändern)" in readme
+    print("Doku Schublade und CSV bestanden.")
+
+
+def test_journalbeschriftung_vollstaendig():
+    """Die Tabellen FELD und AKTION in material.js sind dieselben wie beschriftung.FELD und .AKTION (Journal und
+    Lebenslauf-PDF) – kein Eintrag fehlt oder weicht ab, auch für Freigaben und Zuordnung."""
+    # Herkunft: test_material_l5.py::test_oberflaeche_rechte_je_ordner (Journal).
+    sys.path.insert(0, WURZEL)
+    from app.material.services import beschriftung
+    js = lies("app/material/static/material.js")
+    for name, py in (("FELD", beschriftung.FELD), ("AKTION", beschriftung.AKTION)):
+        anfang = js.index(f"const {name} = {{")
+        paare = dict(re.findall(r'([a-z_0-9]+): "([^"]*)"', js[anfang:js.index("}", anfang)]))
+        assert paare == py, (name, {k: (paare.get(k), py.get(k)) for k in set(paare) | set(py) if paare.get(k) != py.get(k)})
+    for schluessel in ("freigabe_erteilt", "freigabe_geaendert", "freigabe_entzogen", "freigabe_entfernt", "zugeordnet",
+                       "zuordnung_geloest"):
+        assert schluessel in beschriftung.AKTION, schluessel
+    print("Journalbeschriftung vollständig bestanden.")
+
+
+def test_seitentitel_nur_ueber_s_titel():
+    """material.js setzt den Titel im Reiter nur über S.titel (common.js) – mit „Materialablage“ und „strömis.de“ wie die
+    übrigen Module, nie selbst über document.title (Runde 3 V2; die Titel vom Server prüft test_mat_oberflaeche.py)."""
+    # Herkunft: test_material_vor_merge_3.py::test_materialablage_statisch (V2).
+    js = lies("app/material/static/material.js")
+    assert 'const seitenTitel = (...teile) => S.titel(teile, OHNE_MODUL ? "" : "material");' in js
+    assert "document.title" not in js
+    print("Seitentitel nur über S.titel bestanden.")
+
+
 if __name__ == "__main__":
     for _name, _f in list(globals().items()):
         if _name.startswith("test_") and callable(_f):
