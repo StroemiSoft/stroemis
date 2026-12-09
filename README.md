@@ -1864,8 +1864,8 @@ python tests/test_plan_p3_profilmenue.py  # Plan Phase 3, F9: Profilmenü der Ko
 python tests/test_pruefungen_leistung_sortierung.py  # „je Leistung“: Reihenfolge „Nach Name“ / „Offene zuerst“ (gesperrt am Ende), gemerkt je Gerät
 python tests/test_pruefungen_in_arbeit.py  # Versuch „in Arbeit“ (ohne Bewertung), Prüfer = wer bewertet, ein Verlaufseintrag je Öffnen, leerer Versuch fällt weg, Mängel/Zähler, Einfrieren; Dialog speichert von selbst (Telefon, Chromium)
 python tests/test_pruefungen_import.py  # Excel-Erkennung
-python tests/test_material_feinschliff.py  # Feinschliff aus den Wiki-Fragen: „Deine PSA“ trotz „Erinnerungsmails aus“ (E2 B), Verlauf des
-                                        # Kontos für die Leitstelle (E3 A), „Artikel online“ im Protokoll, Texte (K9, K19, K21, T)
+python tests/test_material_feinschliff.py  # Feinschliff aus den Wiki-Fragen: „Deine PSA“ trotz „Erinnerungsmails aus“ (E2 B), Texte
+                                        # (K9, K19, K21, T); „Artikel online“ im Protokoll: test_mat_nachweis
 python tests/test_umbenennung.py        # Neue Modulnamen: jede alte Adresse → neue (301, Abfrage, Umlaute, kein offener Sprung), Rechte,
                                         # Kopfleiste und Titel, Mails, neue PDFs mit /materialablage/pruefen, alte PDFs unverändert, Wiki-Links
 python tests/test_module_vor_merge.py   # Nachbesserung vor dem Merge (übrige Module): Titel der Anmeldeseiten, Rollennamen in Meldungen, Rechte-Raster, Verlauf, Esc/Fokus, Emoji-Raster
@@ -1915,16 +1915,15 @@ python tests/test_pruefungen_tn_bild_gross.py  # Profilbild groß (04.12.2026): 
                                         # Leuchtkasten bis 720 px, „je TN“ 200/140 px, Druckansicht 104 px (Chromium 1280 Maus, 360 Touch);
                                         # scharf (05.12.2026): Verkleinern in Stufen (Streifentest), ältere Bilder in eigener Größe mit Hinweis
 python tests/test_material_uiux_u2.py   # UI/UX vor dem Merge, Teil U2 Materialablage: Ultrawide, ausgegraute Hauptknöpfe mit Grund,
-                                        # Abschlussleiste, Mangel je Rolle, Knöpfe, Banner, Journal, „Echtheit prüfen“, Radiogruppe, Fehlerzustand
+                                        # Abschlussleiste, Mangel je Rolle, Knöpfe, Banner, Journal, Radiogruppe, Fehlerzustand
 python tests/test_geraetetest_quer.py  # Gerätetest 01.11.2026, Teil X: :hover nur mit Maus (:active am Finger), Schrift 14/15 px,
                                         # Listen ab 760 px Inhalt als Tabelle, Abschlussleiste ohne Überbreite, Matrix quer (statisch)
 python tests/test_material_geraetetest4.py  # Gerätetest 01.11.2026, Teil 4: Suche und QR im Prüfdurchgang, eine Zählweise, eingeklappte
                                         # Abschlussleiste, Sprung zum fehlenden Schritt, Filter mit aria-pressed, Bestandsbaum am Telefon, ein Platzhalter
-python tests/test_material.py           # Materialablage (Migration, Rollen, Katalog, Ordner, Artikel, Suche, Journal, Import, Prüfung, Durchgang, Produktmeldungen,
-                                        # Festschreiben, Protokolle, Prüfsumme, Prüfseite, Berichtigung) – braucht WeasyPrint samt Pango;
-                                        # den Stempel liest pdftotext (poppler-utils), ohne es pypdf
-python tests/test_material_ueberblick.py  # Lieferung 4: Zählung je Ordner, Führungskraft nur lesend (alle Routen), /m/<token> ausgesondert
-python tests/test_material_export.py     # Lieferung 4: CSV je Ordner, Protokoll-ZIP, Lebenslauf-PDF
+python tests/test_material.py           # Materialablage (Migration, Katalog, Formulare und Dokumente, Import, Review-Befunde, Sperre und
+                                        # Aussonderung, Aussonderungsprotokoll, Produktvarianten) – braucht WeasyPrint samt Pango
+python tests/test_material_ueberblick.py  # Lieferung 4: Zählung je Ordner, Führungskraft nur lesend (alle Routen)
+python tests/test_material_export.py     # Lieferung 4: CSV je Ordner, Protokoll-ZIP, Lebenslauf frisch je Abruf, Rechte
 python tests/test_material_katalog.py    # Lieferung 4: Katalog-Export und -Import (Rundlauf, ohne DEMO, ZIP-Sicherheit)
 python tests/test_material_import_kategoriewechsel.py  # Katalogimport: Warnung und Zusammenfassung, wenn Produkte die Kategorie wechseln oder eine Kategorie verschoben wird (Probelauf, echter Lauf, Gruppen, Kommandozeile)
 python tests/test_material_rueckruf.py   # Lieferung 4: Rückrufe (Rechte, betroffene Artikel, Mail, Sperre, Lebenslauf)
@@ -1940,6 +1939,10 @@ python tests/test_material_recherche_reiter.py  # Recherche als Reiter im Produk
                                         # Verwerfen, Anhängen mit und ohne Meldung, Aufräumen, Kontolöschung, Rechte
 python tests/test_material_zuordnung.py  # Phase 2: Löschkonzept, Prüfnachweise bleiben (Zuordnung: test_mat_bestand; Meldungen je Bereich:
                                         # test_mat_mangel_psa)
+python tests/test_mat_nachweis.py       # Nachweise: Prüfprotokoll (Befundtabelle, „Artikel online“, Umbrüche), Sammel- und Set-Protokolle
+                                        # (Verzeichnis, Zwischenzeilen), Echtheit prüfen (Protokoll, Lebenslauf, Set-Protokoll, Seite),
+                                        # Lebenslauf (Inhalt, PDF/A, Kennung, Zurückspielen, HEAD, Bremse), QR-Ziel, Journal, Trigger und
+                                        # Migrationen 27, 30, 31, 32 – den Stempel liest pdftotext (poppler-utils), ohne es pypdf
 python tests/test_mat_mangel_psa.py     # Mängel, Verlust, Meine PSA, Produktmeldungen: Melden (Rechte, Fotos, Vorprüfung, Grenzen), Sperre
                                         # und Erledigung (Freiprüfung mit Häkchen, Aussondern, Berichtigung), Mails, Sichtbarkeit,
                                         # Trigger und Migration 13, Meine PSA (auch ohne Modulstufe: Karte, QR, Medien, Kopfleiste,
@@ -1966,7 +1969,8 @@ python tests/test_mat_pruefung_browser.py # Prüfung im Browser: Prüfseite (Ang
                                         # Festschreiben, Fotobeschreibung) 390 Touch und 1280; Unterschrift-Dialog; Artikelkopf mit fremdem
                                         # Entwurf 320–430 Touch; „Artikel bearbeiten“ nach der ersten Prüfung; „Artikel anlegen“; Leitstelle;
                                         # Mängel, Verlust, Meine PSA (Dialog, Banner, „Weiterlesen“, Häkchen beim Festschreiben, Marke,
-                                        # Kasten, Rückruf, Karten mit und ohne Modulstufe, „fremd“, Konto löschen, „Produktmeldungen“)
+                                        # Kasten, Rückruf, Karten mit und ohne Modulstufe, „fremd“, Konto löschen, „Produktmeldungen“);
+                                        # „Echtheit prüfen“ (Knopf, ohne Datei, Protokoll, Lebenslauf, fremd, Fehler ohne Toast, ohne Anmeldung)
 python tests/test_mat_formular.py        # Prüfformulare: Pool (Auflösung, Zuweisen, Titel/Kopie/Vorlage, Verschieben, Löschen, Trigger,
                                         # Rechte und Routen samt Reiter „Prüfformulare“, katalog_stand), Formular in der Prüfung,
                                         # Journal-Regel des Speicherns, ohne „kritisch“, Untergruppen, optionale Punkte, Prüfpunkt „Länge“,
@@ -2284,8 +2288,7 @@ tests/
   test_plan0812_p3.py  Maßnahmenplan 08.12.2026, Phase 3: Reihenfolge „Als Nächstes zu prüfen“, Lebensdauer „verbraucht“ mit Balken, Artikelkopf, Startseite „Zu erledigen“
   test_pruefungen.py  Prüfungsbereich: Rechte, Kataloge, Import, Kopieren, Pflichtkommentar, Nachprüfung, Medien, Mängel
   test_pruefungen_import.py  Excel-Erkennung mit synthetischen Dateien
-  test_material.py Materialablage: Migration, Rollen, Katalog, Journal, Import, Sperre und Aussonderung,
-                   Prüfseite, Befundtabelle
+  test_material.py Materialablage: Migration, Rollen, Katalog, Import, Sperre und Aussonderung
   test_mat_freigaben.py (Abläufe im Browser: test_mat_bestand_browser.py)
                    Materialablage, Freigaben: Modulstufe, Rollen, Freigaben je Ordner und je Person, Gültigkeit,
                    Personensuche, Nutzerverwaltung (einziger Materialwart, Verlauf des Kontos)
@@ -2294,7 +2297,13 @@ tests/
                    Gliederung in irgendeiner Antwort, Heimat, Prüfsicht
   test_mat_pruefung.py, test_mat_pruefung_browser.py
                    Materialablage, Prüfung: Status, Fälligkeit, Prüfen, Festschreiben, Protokolle mit Prüfsumme,
-                   Berichtigung, Unterschrift, Urkundennummer; Prüfseite im Browser (dort auch Mängel und Meine PSA)
+                   Berichtigung, Unterschrift, Urkundennummer; Prüfseite im Browser (dort auch Mängel, Meine PSA und
+                   „Echtheit prüfen“)
+  test_mat_nachweis.py
+                   Materialablage, Nachweise: Prüfprotokoll (Befundtabelle, „Artikel online“, Umbrüche), Sammel- und
+                   Set-Protokolle (Verzeichnis, Zwischenzeilen), Echtheit prüfen (Protokoll, Lebenslauf, Set-Protokoll),
+                   Lebenslauf (Inhalt, PDF/A, Kennung und Verzeichnis, Zurückspielen, HEAD, Bremse), QR-Ziel, Journal,
+                   Trigger und Migrationen 27, 30, 31, 32; „Echtheit prüfen“ im Browser: test_mat_pruefung_browser.py
   test_mat_mangel_psa.py
                    Materialablage, Mängel, Verlust melden, Meine PSA, Produktmeldungen: Melden und Sperre, Erledigung
                    per Freiprüfung, Mails, Sichtbarkeit, Trigger und Migration 13, Meine PSA auch ohne Modulstufe
@@ -2305,7 +2314,8 @@ tests/
                    Materialablage, Änderungsanträge: Rechte und Zuständigkeit, Entscheiden, Felder, Mails, Trigger und
                    Migrationen; Dialoge, Liste und Blase im Browser
   test_material_ueberblick.py, test_material_export.py, test_material_katalog.py, test_material_rueckruf.py
-                   Materialablage, Lieferung 4: Übersicht und Rechte, Export, Katalogaustausch, Rückrufe
+                   Materialablage, Lieferung 4: Übersicht und Rechte, Export (Inhalt des Lebenslaufs und QR-Ziel:
+                   test_mat_nachweis.py), Katalogaustausch, Rückrufe
   test_material_l5.py
                    Materialablage, Lieferung 5: Feinschliff nach Pilot; dazu die
                    statische Prüfung der Oberfläche nach Rechten je Ordner (Phase 2)
@@ -2318,17 +2328,12 @@ tests/
                    Set-Altbestand, Trigger, Schnittstelle (entfallene Routen, Katalogdatei, Meldung, CSV), Rechte am
                    Reiter „Bestandteile“, kein Set-Rest im Code
   test_material_setprotokolle.py
-                   Materialablage, Set-Protokolle im Prüfdurchgang (Schritt 27): Inhalt je PDF (verschachtelt, gesperrt,
-                   aus dem Bereich), Zwischenzeilen und Verzeichnis, Abbruch, Fehler beim Rendern, Trigger, Prüfseite,
-                   Nummernschutz, Rechte je Rolle, Ordnerseite, ZIP des Durchgangs und Ordner-Export
-  test_material_lebenslauf_summe.py
-                   Materialablage, Prüfsumme und Kennung für den Lebenslauf (Schritt 31): Abruf und Verzeichnis, Kennung
-                   je Jahr, Prüfseite (unverändert, Stempel fehlt, angehängt, verändert, fremd, falsche Kennung), Trigger,
-                   Migration 30 → 31
+                   Materialablage, ASCII-Ersatzname der Downloads (die Set-Protokolle selbst: test_mat_nachweis.py und
+                   test_mat_durchgang.py)
   test_material_nach_merge.py
-                   Materialablage, Liste nach dem Merge (Schritt 32): Lebenslauf-Kennung nach dem Zurückspielen,
-                   HEAD und Abrufbremse, Prüfseite, REPLACE ohne recursive_triggers (Trigger, Migration 31 → 32),
-                   Rückruf nach Antrag wieder offen, Rückruf-Text nach dem Stand beim Versand
+                   Materialablage, Liste nach dem Merge: Rückruf nach Antrag wieder offen, Rückruf-Text nach dem Stand
+                   beim Versand, Oberfläche (statisch), Importherkunft (Lebenslauf-Kennung, HEAD, Bremse, Prüfseite und
+                   Schritt 32: test_mat_nachweis.py)
   test_material_reste.py
                    Materialablage, Reste vor dem finalen Test: Brotkrumen am Telefon in einer Zeile, Ergebnisseite
                    („Weiterlesen“ und „Produktmeldungen“: test_mat_mangel_psa.py und test_mat_pruefung_browser.py)
@@ -2337,10 +2342,6 @@ tests/
                    Seiten, Rechte und Gliederungstrennung, Seite und Menü je Rolle, Info-„i“, Namen als Einheit,
                    Knopftexte ohne „…“ in allen Modulen
 
-  test_material_pdf_umbruch.py
-                   Materialablage, Seitenumbrüche in den PDF-Protokollen: Verzeichnis und Artikelliste des
-                   Sammelprotokolls (Anfang, Ende, kurz), Abschluss des Prüfprotokolls auf neuer Seite,
-                   Herstellerdokumente ohne zerhackte Spalten, Tabellenkopf bei langen Bemerkungen
   test_material_produktwechsel.py
                    Materialablage, Feintuning (23.10.2026): Produkt am Artikel ändern – Rechte, Entwurf,
                    DEMO-Grenze, Folgen (Lebensende, Länge, Fälligkeit, Rückrufe, Durchgang, Meine PSA), Journal,

@@ -1,8 +1,8 @@
 """Rauchtest für das Modul „Material“, Lieferung 4 – Überblick:  python tests/test_material_ueberblick.py
 
 Die Smoke-Tests aus dem Auftrag: Die Zählung je Ordner stimmt mit dem abgeleiteten Status überein; die
-Führungskraft sieht alles und kann nichts ändern; /m/<token> öffnet den richtigen Artikel und zeigt
-„ausgesondert“ prominent. Alle Namen, Hersteller und Prüfpunkte hier sind erfunden und nur für den Test da."""
+Führungskraft sieht alles und kann nichts ändern. (/m/<token> öffnet den richtigen Artikel und zeigt „ausgesondert“
+prominent: seit dem 09.12.2026 test_mat_nachweis.py::test_qr_ausgesondert.) Alle Namen, Hersteller und Prüfpunkte hier sind erfunden und nur für den Test da."""
 import io
 import os
 import re
@@ -10,7 +10,6 @@ import sys
 import tempfile
 from collections import Counter
 from datetime import timedelta
-from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -60,7 +59,7 @@ def test_zaehlung_je_ordner():
         leer_gid, _ = gliederung(w, "OG Leerstadt")
 
         # Artikel in allen Zuständen.
-        neu = neuer_artikel(w, ids["hms"], satz)                                        # neu (Eingangsprüfung offen)
+        neuer_artikel(w, ids["hms"], satz)                                              # neu (Eingangsprüfung offen)
         bereit = neuer_artikel(w, ids["hms"], fahrzeug)
         zustand(app, bereit["id"], last_inspected_on=tag(-30), next_due_on=tag(200))     # einsatzbereit
         bald = neuer_artikel(w, ids["hms"], lager)
@@ -382,68 +381,8 @@ def test_fuehrungskraft_nur_lesen():
     print("Führungskraft nur lesend bestanden.")
 
 
-# --- 3. QR-Ziel eines ausgesonderten Artikels ------------------------------------------------------------------
-
-def test_qr_ausgesondert():
-    """/m/<token> führt zum richtigen Artikel; ist er ausgesondert (oder gesperrt, am Lebensende), steht das schon
-    im HTML der Seite – vor material.js – und die Schnittstelle meldet den Status."""
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        w, p1, f = k["wart"], k["pruefer"], k["fuehrung"]
-        h = _heute()
-        gid, system = gliederung(w)
-        a = neuer_artikel(w, ids["hms"], gid)
-        b = neuer_artikel(w, ids["hms"], gid)
-        alt = neuer_artikel(w, ids["gurt"], gid, manufactured_on=f"{h.year - 11}-01")
-
-        def token(x):
-            return x["qr_adresse"].rsplit("/", 1)[1]
-
-        def seite_ueber_qr(x):
-            r = f.get(f"/m/{token(x)}")
-            assert r.status_code == 302 and urlparse(r.headers["Location"]).path == f"/materialablage/artikel/{x['id']}", r.headers
-            r = f.get(r.headers["Location"])
-            assert r.status_code == 200
-            return r.get_data(as_text=True)
-
-        # Im Dienst: kein Hinweis.
-        assert "mat-banner" not in seite_ueber_qr(b)
-        # Gesperrt: Hinweis mit Grund; Lebensdauer erreicht: ebenso.
-        sperren(p1, a["id"])
-        html = seite_ueber_qr(a)
-        assert 'class="mat-banner s-gesperrt"' in html and f"– {a['inventory_no']} nicht verwenden" in html, html[-900:]
-        assert "Rückruf: Testsperre" in html
-        assert 'class="mat-banner s-lebensdauer"' in seite_ueber_qr(alt)
-        # Ausgesondert: Weiterleitung zum richtigen Artikel, der Hinweis prominent in #mat-inhalt (material.js ersetzt
-        # ihn beim Zeichnen durch die Ansicht mit eigenem Banner), die Schnittstelle meldet „ausgesondert“.
-        # Seit Schritt 28 sondert der Materialwart erst nach einer Prüfung aus („instandsetzen“ am gesperrten Artikel).
-        pruef_formulare(k["katalog"], ids)
-        pr = starten(p1, a["id"]).json["pruefung"]
-        assert festschreiben(p1, pr["id"], ergebnis="instandsetzen", grund="Platzhalter").status_code == 200
-        r = w.post(f"/api/material/artikel/{a['id']}/aussondern", json={"grund": "irreparabel"})
-        assert r.status_code == 200, r.get_json()
-        html = seite_ueber_qr(a)
-        assert re.search(r'<div id="mat-inhalt"><p class="mat-banner s-ausgesondert" role="alert">AUSGESONDERT – '
-                         + re.escape(a["inventory_no"]) + " ist außer Dienst und darf nicht mehr verwendet werden.</p>", html), \
-            html[-900:]
-        x = f.get(f"/api/material/artikel/{a['id']}").json["artikel"]
-        assert x["status"] == "ausgesondert" and x["folder_id"] == system["ausgesondert"], x
-        assert "mat-banner" not in seite_ueber_qr(b)
-        # Unbekanntes Token: 404. Ohne Anmeldung: zur Anmeldung, danach zurück zum Token. Ohne Zugang: 403, kein Hinweis.
-        assert f.get("/m/GibtEsNicht-0000").status_code == 404
-        r = app.test_client().get(f"/m/{token(a)}")
-        ziel = urlparse(r.headers["Location"])
-        assert r.status_code == 302 and ziel.path == "/login" and parse_qs(ziel.query)["next"] == [f"/m/{token(a)}"], r.headers
-        assert k["nutzer"].get(f"/m/{token(a)}").status_code == 403
-        r = k["nutzer"].get(f"/materialablage/artikel/{a['id']}")
-        assert r.status_code == 403 and "AUSGESONDERT" not in r.get_data(as_text=True)
-        r = app.test_client().get(f"/materialablage/artikel/{a['id']}")
-        assert r.status_code == 302 and "AUSGESONDERT" not in r.get_data(as_text=True)
-    print("QR-Ziel ausgesondert bestanden.")
-
+# --- 3. QR-Ziel eines ausgesonderten Artikels: seit dem 09.12.2026 in tests/test_mat_nachweis.py --------------
 
 if __name__ == "__main__":
     test_zaehlung_je_ordner()
     test_fuehrungskraft_nur_lesen()
-    test_qr_ausgesondert()

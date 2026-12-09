@@ -2,8 +2,9 @@
 pytest tests/test_material_export.py
 
 CSV je Ordner, ZIP aller Protokolle, Lebenslauf-PDF je Artikel – „lassen sich herunterladen“, mit dem richtigen
-Inhalt und nur für die, die den Ordner lesen dürfen. Die Helfer kommen aus test_material.py; alle Namen, Hersteller
-und Prüfpunkte sind erfunden und nur für den Test da."""
+Inhalt und nur für die, die den Ordner lesen dürfen. Inhalt des Lebenslaufs (test_lebenslauf, test_review_lieferung4)
+seit dem 09.12.2026 in test_mat_nachweis.py; der Aufbau steht seit dann in tests/mat_welt.py (export_aufbau) und ist hier
+unter dem alten Namen weitergereicht. Alle Namen, Hersteller und Prüfpunkte sind erfunden und nur für den Test da."""
 import csv
 import hashlib
 import io
@@ -19,63 +20,11 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from test_material import (_flach, _heute, festschreiben, gliederung, katalog_grund, neuer_artikel,  # noqa: E402
-                           pdf_seiten, protokoll_zeile, pruef_formulare, starten, umgebung)
+from test_material import (_flach, _heute, gliederung, katalog_grund, neuer_artikel,  # noqa: E402
+                           pdf_seiten, protokoll_zeile, starten, umgebung)
+from mat_welt import export_aufbau as aufbau  # noqa: E402
 
 CSP_PDF = "default-src 'none'; object-src 'self'; img-src 'self' data:"
-
-
-def aufbau(tmp):
-    """Eine Gliederung mit Fahrzeug (darin ein Fach), Lager und fünf Artikeln:
-      formel    im Fach, Seriennummer und Bemerkung wie Formeln; im Durchgang geprüft, danach berichtigt
-      textil    im Fahrzeug, Monatsangaben, noch ohne Prüfung („neu“)
-      gesperrt  im Fahrzeug geprüft, dann gesperrt – liegt in „Gesperrt“, Herkunft Fahrzeug
-      lager     im Lager
-      weg       im Fahrzeug, verloren gemeldet und ausgesondert – liegt in „Ausgesondert“, Herkunft Fahrzeug (Phase 2)"""
-    app, k = umgebung(tmp)
-    ids = katalog_grund(k["adm"])
-    pruef_formulare(k["katalog"], ids)
-    w, p1 = k["wart"], k["pruefer"]
-    gid, system = gliederung(w, "OG Übungsstadt")
-
-    def ordner(name, parent, art="standort"):
-        r = w.post("/api/material/ordner", json={"name": name, "kind": art, "parent_id": parent})
-        assert r.status_code == 201, r.get_json()
-        return r.json["ordner"]["id"]
-
-    fz = ordner("Fahrzeug GW-Wasserrettung", gid, "fahrzeug")
-    fach = ordner("Fach 1 – Gurte", fz)
-    lager = ordner("Lager Süd", gid)
-    a = {"formel": neuer_artikel(w, ids["hms"], fach, serial_no="=1+2", notes="@SUMME(A1:A2)\nzweite Zeile äöüß"),
-         "textil": neuer_artikel(w, ids["gurt"], fz, manufactured_on="2021-03", purchased_on="2021-04",
-                                 first_use_on="2021-05-17"),
-         "gesperrt": neuer_artikel(w, ids["hms"], fz, serial_no="-7"),
-         "lager": neuer_artikel(w, ids["hms"], lager),
-         "weg": neuer_artikel(w, ids["hms"], fz, serial_no="WEG-1")}
-    # Durchgang im Fach: eine Prüfung, dann das Sammelprotokoll.
-    rid = w.post("/api/material/durchgaenge", json={"folder_id": fach, "titel": "Jahresprüfung Fach 1"}).json["durchgang"]["id"]
-    pid = starten(p1, a["formel"]["id"], durchgang_id=rid).json["pruefung"]["id"]
-    assert festschreiben(p1, pid, ergebnis="einsatzbereit").status_code == 200
-    assert w.post(f"/api/material/durchgaenge/{rid}/abschliessen", json={}).status_code == 200
-    # Berichtigung: Original und Berichtigung gehören beide in ZIP und Lebenslauf.
-    r = p1.post(f"/api/material/pruefungen/{pid}/berichtigen", json={"grund": "Bemerkung vergessen"})
-    assert r.status_code == 201, r.get_json()
-    ber = r.json["pruefung"]["id"]
-    assert festschreiben(p1, ber, ergebnis="einsatzbereit", bemerkung="Nachgetragen").status_code == 200
-    # Geprüft, dann gesperrt: wandert nach „Gesperrt“, der Herkunftsordner bleibt das Fahrzeug.
-    pid_g = starten(p1, a["gesperrt"]["id"]).json["pruefung"]["id"]
-    assert festschreiben(p1, pid_g, ergebnis="einsatzbereit").status_code == 200
-    r = p1.post(f"/api/material/artikel/{a['gesperrt']['id']}/sperren",
-                json={"grund": "rueckruf", "text": "Riss am Schnapper"})
-    assert r.status_code == 200, r.get_json()
-    # Verloren und ausgesondert: liegt danach in „Ausgesondert“ der Gliederung; seit Phase 2 bleibt die Herkunft
-    # (Fahrzeug) – sie ist seine Heimat.
-    assert p1.post(f"/api/material/artikel/{a['weg']['id']}/sperren", json={"grund": "verlust"}).status_code == 200
-    r = w.post(f"/api/material/artikel/{a['weg']['id']}/aussondern", json={"grund": "verlust", "bemerkung": "Bei Übung weg"})
-    assert r.status_code == 200, r.get_json()
-    o = {"gid": gid, "gesperrt": system["gesperrt"], "ausgesondert": system["ausgesondert"], "fz": fz, "fach": fach,
-         "lager": lager, "rid": rid, "pid": pid, "ber": ber, "pid_g": pid_g, "aus": r.json["aussonderung"]}
-    return app, k, o, a
 
 
 def csv_lesen(daten):
@@ -273,82 +222,6 @@ def test_zip():
 
 # --- Lebenslauf-PDF ----------------------------------------------------------------------------------------------
 
-def _dateien(wurzel):
-    """Dateien unter wurzel – ohne die Zählerdatei der Lebensläufe (pdf/lebenslauf/<Kennung>, leer; seit der Liste nach
-    dem Merge, test_material_nach_merge.py)."""
-    return {os.path.join(d, n) for d, _, namen in os.walk(wurzel) for n in namen
-            if os.path.basename(d) != "lebenslauf"}
-
-
-def _zahlen(app):
-    with app.app_context():
-        from app import db
-        return {t: db.query(f"SELECT COUNT(*) AS n FROM {t}", one=True)["n"] for t in ("mat_inspection", "mat_audit", "mat_round")}
-
-
-def test_lebenslauf():
-    from pypdf import PdfReader
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k, o, a = aufbau(tmp)
-        f = k["fuehrung"]
-        p, b, s = protokoll_zeile(app, o["pid"]), protokoll_zeile(app, o["ber"]), protokoll_zeile(app, rid=o["rid"])
-        vorher, zahlen = _dateien(os.path.join(tmp, "pdf")), _zahlen(app)
-        r = f.get(f"/materialablage/artikel/{a['formel']['id']}/lebenslauf.pdf")
-        assert r.status_code == 200 and r.mimetype == "application/pdf" and r.data.startswith(b"%PDF"), r.status_code
-        cd = r.headers["Content-Disposition"]
-        assert cd.startswith("inline") and re.search(
-            rf"Lebenslauf_{a['formel']['inventory_no']}_{_heute().isoformat()}_\d{{4}}_L-{_heute().year}-\d{{6}}\.pdf", cd), cd
-        assert "no-store" in r.headers["Cache-Control"] and r.headers["Content-Security-Policy"] == CSP_PDF
-        # Kein Protokoll: keine neue Datei unter DATA_DIR/pdf, keine Zeile in mat_inspection, kein Journaleintrag (die Zeile
-        # in mat_lebenslauf prüft test_material_lebenslauf_summe.py).
-        assert _dateien(os.path.join(tmp, "pdf")) == vorher and _zahlen(app) == zahlen
-        pfad = os.path.join(tmp, "lebenslauf.pdf")
-        with open(pfad, "wb") as fh:
-            fh.write(r.data)
-        seiten = pdf_seiten(pfad)
-        text = _flach(" ".join(seiten))
-        for wert in (a["formel"]["inventory_no"], p["protocol_id"], b["protocol_id"], s["protocol_id"], "Kennung L-",
-                     "Lebenslauf", "Testwerk HMS Beta", "Jahresprüfung Fach 1", "Bemerkung vergessen", "Nachgetragen",
-                     "Urkunde 1012-4711", "zweite Zeile äöüß", "angelegt", "geprüft"):
-            assert wert in text, (wert, text[:1500])
-        # Prüfsummen der Protokolldateien in voller Länge; älteste Prüfung zuerst, die Berichtigung dahinter.
-        ohne_leer = text.replace(" ", "")
-        assert p["file_sha256"] in ohne_leer and b["file_sha256"] in ohne_leer and s["file_sha256"] in ohne_leer
-        assert text.index(f"Protokoll {p['protocol_id']}") < text.index(f"Protokoll {b['protocol_id']}"), text[:2000]
-        # Kein Protokoll: keine Unterschrift, keine Protokoll-Kennung im Kopf, kein „festgeschrieben“ (Nachtrag des Nutzers
-        # vom 27.10.2026); eigener Fuß mit Kennung und der Prüfsummen-Stempel auf jeder Seite (Schritt 31).
-        assert "Unterschrift" not in text and "Prüfnachweis" not in text and "nicht festgeschrieben" not in text
-        kennung = re.search(r"L-\d{4}-\d{6}", cd).group(0)
-        assert all(f"Lebenslauf {a['formel']['inventory_no']} · {kennung} · Stand" in _flach(x)
-                   and f"Lebenslauf {kennung} · SHA-256 (erste" in _flach(x) for x in seiten), seiten[0][-400:]
-        leser = PdfReader(pfad)
-        assert leser.metadata.get("/Keywords", "").startswith("strömis-lebenslauf"), leser.metadata
-        assert "protokoll" not in leser.metadata.get("/Keywords", "")
-        # PDF/A-3b wie die Protokolle (die Kennung steht in den XMP-Metadaten; geprüft mit veraPDF, siehe Notizen).
-        xmp = leser.trailer["/Root"]["/Metadata"].get_object().get_data()
-        assert b'pdfaid:part="3"' in xmp and b'pdfaid:conformance="B"' in xmp, xmp[:600]
-        # Ausgesondert: Aussonderungsnachweis mit Protokoll und Grund; gesperrt: Sperrgrund und Herkunft.
-        aus = protokoll_zeile(app, o["aus"])
-        r = f.get(f"/materialablage/artikel/{a['weg']['id']}/lebenslauf.pdf")
-        with open(pfad, "wb") as fh:
-            fh.write(r.data)
-        text = _flach(" ".join(pdf_seiten(pfad)))
-        assert "AUSGESONDERT" in text and aus["protocol_id"] in text and "Bei Übung weg" in text and "Verlust" in text, text[:1200]
-        r = f.get(f"/materialablage/artikel/{a['gesperrt']['id']}/lebenslauf.pdf")
-        with open(pfad, "wb") as fh:
-            fh.write(r.data)
-        text = _flach(" ".join(pdf_seiten(pfad)))
-        assert "GESPERRT" in text and "Riss am Schnapper" in text and "Fahrzeug GW-Wasserrettung" in text, text[:1200]
-        # Ohne Prüfung: ein kurzer Lebenslauf mit Hinweis.
-        r = f.get(f"/materialablage/artikel/{a['lager']['id']}/lebenslauf.pdf")
-        with open(pfad, "wb") as fh:
-            fh.write(r.data)
-        text = _flach(" ".join(pdf_seiten(pfad)))
-        assert "noch keine abgeschlossene Prüfung" in text and "Eingangsprüfung ausstehend" in text, text[:1200]
-        assert _dateien(os.path.join(tmp, "pdf")) == vorher and _zahlen(app) == zahlen
-    print("Lebenslauftest bestanden.")
-
-
 @contextmanager
 def uhrzeit(stunde, minute):
     """Stellt jetzt() (services.datetime) auf heute, stunde:minute deutscher Zeit – für die Uhrzeit im Dateinamen.
@@ -447,56 +320,8 @@ def test_rechte():
     print("Rechtetest (Export) bestanden.")
 
 
-def test_review_lieferung4():
-    """Befunde aus dem Review: Das Datum einer Ausnahme im Durchgang steht in deutscher Zeit (nicht als UTC-Datum),
-    und „die ältesten fehlen“ erscheint nur, wenn das Journal wirklich mehr Einträge hat, als der Lebenslauf aufnimmt."""
-    import sqlite3
-    from test_material import H, gliederung, katalog_grund, neuer_artikel, pdf_seiten, pruef_formulare, umgebung
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        pruef_formulare(k["katalog"], ids)
-        w = k["wart"]
-        gid, _ = gliederung(w)
-        a = neuer_artikel(w, ids["hms"], gid)
-        rid = w.post("/api/material/durchgaenge", json={"folder_id": gid, "titel": "Nachtschicht"}).json["durchgang"]["id"]
-        r = w.post(f"/api/material/durchgaenge/{rid}/ausnehmen", json={"item_id": a["id"], "grund": "nicht auffindbar"}, headers=H)
-        assert r.status_code == 200, r.get_json()
-        conn = sqlite3.connect(os.path.join(tmp, "stroemis.db"))
-        conn.execute("UPDATE mat_round_item SET excluded_at = '2026-01-15T23:30:00+00:00' WHERE round_id = ?", (rid,))
-        conn.commit()
-        conn.close()
-        r = w.get(f"/materialablage/artikel/{a['id']}/lebenslauf.pdf")
-        pfad = os.path.join(tmp, "ll.pdf")
-        with open(pfad, "wb") as fh:
-            fh.write(r.data)
-        text = " ".join(" ".join(pdf_seiten(pfad)).split())
-        assert "16.01.2026" in text and "15.01.2026" not in text, text[:1500]
-        for bemerkung in ("erste", "zweite"):                     # Journal: angelegt plus zwei Änderungen
-            assert w.put(f"/api/material/artikel/{a['id']}", json={"notes": bemerkung}).status_code == 200
-        # Genau so viele Journaleinträge, wie der Lebenslauf aufnimmt: nichts fehlt.
-        from app.material.services import lebenslauf
-        with app.app_context():
-            from app import db
-            n = db.query("SELECT COUNT(*) AS n FROM mat_audit WHERE entity = 'item' AND entity_id = ?", (a["id"],), one=True)["n"]
-            alt = lebenslauf.JOURNAL_MAX
-            try:
-                lebenslauf.JOURNAL_MAX = n
-                d = lebenslauf.daten(a["id"])
-                assert not d["ereignisse_gekuerzt"] and len(d["ereignisse"]) == n, (n, d["ereignisse_gekuerzt"])
-                lebenslauf.JOURNAL_MAX = n - 1
-                d = lebenslauf.daten(a["id"])
-                assert d["ereignisse_gekuerzt"] and len(d["ereignisse"]) == n - 1, (n, d["ereignisse_gekuerzt"])
-                assert d["ereignisse"][0]["aktion"] != "angelegt"      # der älteste („angelegt“) fällt weg
-            finally:
-                lebenslauf.JOURNAL_MAX = alt
-    print("Review-Befunde Lieferung 4 (Export) bestanden.")
-
-
 if __name__ == "__main__":
     test_csv()
     test_zip()
-    test_lebenslauf()
     test_lebenslauf_jeder_abruf_frisch()
     test_rechte()
-    test_review_lieferung4()

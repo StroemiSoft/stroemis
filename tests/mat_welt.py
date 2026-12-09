@@ -1479,3 +1479,165 @@ def jahresbericht(c, fid, **args):
     assert r.status_code == 200, (r.status_code, r.get_json())
     assert "no-store" in r.headers["Cache-Control"], r.headers["Cache-Control"]
     return r.json["bericht"]
+
+
+# --- Nachweise: Protokolle, Lebenslauf, Echtheit prüfen ----------------------------------------------------------------
+# Bis Dezember 2026 in test_material_export.py (aufbau), test_material_vor_merge.py (_versuch, _zeilen_je_tabelle) und
+# test_material_mailprotokoll.py (einfuegen); test_mat_nachweis.py baut damit auf.
+
+def export_aufbau(tmp):
+    """Eine Gliederung mit Fahrzeug (darin ein Fach), Lager und fünf Artikeln:
+      formel    im Fach, Seriennummer und Bemerkung wie Formeln; im Durchgang geprüft, danach berichtigt
+      textil    im Fahrzeug, Monatsangaben, noch ohne Prüfung („neu“)
+      gesperrt  im Fahrzeug geprüft, dann gesperrt – liegt in „Gesperrt“, Herkunft Fahrzeug
+      lager     im Lager
+      weg       im Fahrzeug, verloren gemeldet und ausgesondert – liegt in „Ausgesondert“, Herkunft Fahrzeug (Phase 2)
+    Liefert (app, k, o, a). (Bis Dezember 2026 test_material_export.aufbau – dort weitergereicht.)"""
+    app, k = umgebung(tmp)
+    ids = katalog_grund(k["adm"])
+    pruef_formulare(k["katalog"], ids)
+    w, p1 = k["wart"], k["pruefer"]
+    gid, system = gliederung(w, "OG Übungsstadt")
+    fz = ordner(w, gid, "Fahrzeug GW-Wasserrettung", "fahrzeug")
+    fach = ordner(w, fz, "Fach 1 – Gurte")
+    lager = ordner(w, gid, "Lager Süd")
+    a = {"formel": neuer_artikel(w, ids["hms"], fach, serial_no="=1+2", notes="@SUMME(A1:A2)\nzweite Zeile äöüß"),
+         "textil": neuer_artikel(w, ids["gurt"], fz, manufactured_on="2021-03", purchased_on="2021-04",
+                                 first_use_on="2021-05-17"),
+         "gesperrt": neuer_artikel(w, ids["hms"], fz, serial_no="-7"),
+         "lager": neuer_artikel(w, ids["hms"], lager),
+         "weg": neuer_artikel(w, ids["hms"], fz, serial_no="WEG-1")}
+    # Durchgang im Fach: eine Prüfung, dann das Sammelprotokoll.
+    rid = w.post(f"{API}/durchgaenge", json={"folder_id": fach, "titel": "Jahresprüfung Fach 1"}).json["durchgang"]["id"]
+    pid = starten(p1, a["formel"]["id"], durchgang_id=rid).json["pruefung"]["id"]
+    assert festschreiben(p1, pid, ergebnis="einsatzbereit").status_code == 200
+    assert w.post(f"{API}/durchgaenge/{rid}/abschliessen", json={}).status_code == 200
+    # Berichtigung: Original und Berichtigung gehören beide in ZIP und Lebenslauf.
+    r = p1.post(f"{API}/pruefungen/{pid}/berichtigen", json={"grund": "Bemerkung vergessen"})
+    assert r.status_code == 201, r.get_json()
+    ber = r.json["pruefung"]["id"]
+    assert festschreiben(p1, ber, ergebnis="einsatzbereit", bemerkung="Nachgetragen").status_code == 200
+    # Geprüft, dann gesperrt: wandert nach „Gesperrt“, der Herkunftsordner bleibt das Fahrzeug.
+    pid_g = starten(p1, a["gesperrt"]["id"]).json["pruefung"]["id"]
+    assert festschreiben(p1, pid_g, ergebnis="einsatzbereit").status_code == 200
+    r = p1.post(f"{API}/artikel/{a['gesperrt']['id']}/sperren", json={"grund": "rueckruf", "text": "Riss am Schnapper"})
+    assert r.status_code == 200, r.get_json()
+    # Verloren und ausgesondert: liegt danach in „Ausgesondert“ der Gliederung; die Herkunft (Fahrzeug) bleibt.
+    assert p1.post(f"{API}/artikel/{a['weg']['id']}/sperren", json={"grund": "verlust"}).status_code == 200
+    r = w.post(f"{API}/artikel/{a['weg']['id']}/aussondern", json={"grund": "verlust", "bemerkung": "Bei Übung weg"})
+    assert r.status_code == 200, r.get_json()
+    o = {"gid": gid, "gesperrt": system["gesperrt"], "ausgesondert": system["ausgesondert"], "fz": fz, "fach": fach,
+         "lager": lager, "rid": rid, "pid": pid, "ber": ber, "pid_g": pid_g, "aus": r.json["aussonderung"]}
+    return app, k, o, a
+
+
+_WELT_VORLAGEN = {}
+
+
+def welt_kopie(aufbau, tmp):
+    """Dieselbe Welt wie aufbau(tmp), aber schnell (Entscheidung 12 des Plans, wie antrag_welt und psa_welt – hier für jeden
+    Aufbau auf umgebung()): aufbau läuft je Prozess einmal in einen eigenen Ordner; jeder Aufruf kopiert dessen
+    Datenordner nach tmp (die Datenbank per SQLite-Backup), startet darauf eine App, meldet die Konten aus umgebung() neu
+    an und liefert das Ergebnis von aufbau mit der neuen App und den neuen Clients (Listen, Wörterbücher und
+    SimpleNamespace kopiert, alles andere wie in der Vorlage). Nur für Tests auf dem neuesten Stand, nicht unter
+    bis_schritt."""
+    import atexit
+    import shutil
+    import tempfile
+    from flask.testing import FlaskClient
+    if aufbau not in _WELT_VORLAGEN:
+        vorlage = tempfile.mkdtemp(prefix=f"{aufbau.__name__}-welt-")
+        atexit.register(shutil.rmtree, vorlage, True)
+        ergebnis = aufbau(vorlage)
+        v_app = ergebnis.app if isinstance(ergebnis, SimpleNamespace) else ergebnis[0]
+        v_k = ergebnis.k if isinstance(ergebnis, SimpleNamespace) else ergebnis[1]
+        konten = {k: dict(w) for k, w in _konten(v_app).items() if k != "adm"}
+        _WELT_VORLAGEN[aufbau] = (ergebnis, v_app, v_k, konten)
+    ergebnis, v_app, v_k, konten = _WELT_VORLAGEN[aufbau]
+    shutil.copytree(v_app.config["DATA_DIR"], tmp, dirs_exist_ok=True, ignore=shutil.ignore_patterns("stroemis.db*"))
+    quelle, ziel = sqlite3.connect(v_app.config["DB_PATH"]), sqlite3.connect(os.path.join(tmp, "stroemis.db"))
+    try:
+        quelle.backup(ziel)
+    finally:
+        ziel.close()
+        quelle.close()
+    app = make_app(tmp)
+    _KONTEN.pop(app, None)
+    neu = {id(v_app): app}
+    for rolle, c in v_k.items():
+        if isinstance(c, FlaskClient):
+            adresse, pw = ("admin@example.org", "geheim123") if rolle == "adm" else (f"{rolle}@example.org", "passwort1")
+            neu[id(c)] = anmelden(app, adresse, pw)
+    _konten(app).update(adm=neu[id(v_k["adm"])], **{k: dict(w) for k, w in konten.items()})
+
+    def tauschen(x):
+        if id(x) in neu:
+            return neu[id(x)]
+        if isinstance(x, FlaskClient):
+            raise AssertionError("welt_kopie: ein Client außerhalb von umgebung() – Konto in aufbau nicht vorgesehen")
+        if isinstance(x, SimpleNamespace):
+            return SimpleNamespace(**{n: tauschen(w) for n, w in vars(x).items()})
+        if isinstance(x, dict):
+            return {n: tauschen(w) for n, w in x.items()}
+        if isinstance(x, (list, tuple)):
+            return type(x)(tauschen(w) for w in x)
+        return x
+    return tauschen(ergebnis)
+
+
+def nachweis_welt(tmp):
+    """export_aufbau(tmp), schnell kopiert (welt_kopie) – liefert (app, k, o, a)."""
+    return welt_kopie(export_aufbau, tmp)
+
+
+def sets_welt(tmp):
+    """sets_abgeschlossen(tmp), schnell kopiert (welt_kopie) – liefert das SimpleNamespace mit t.rid und t.antwort."""
+    return welt_kopie(sets_abgeschlossen, tmp)
+
+
+def versuch(pfad, befehl, args=(), fk=True, rekursiv=True):
+    """Eine Anweisung an einer eigenen Verbindung, immer zurückgerollt: None, wenn sie durchging (und etwas änderte),
+    sonst die Meldung der Datenbank. (Bis Dezember 2026 test_material_vor_merge._versuch – dort weitergereicht.)"""
+    c = sqlite3.connect(pfad, isolation_level=None)
+    c.execute(f"PRAGMA foreign_keys = {'ON' if fk else 'OFF'}")
+    c.execute(f"PRAGMA recursive_triggers = {'ON' if rekursiv else 'OFF'}")
+    c.execute("BEGIN")
+    try:
+        c.execute(befehl, args)
+        return None if c.execute("SELECT changes()").fetchone()[0] else "nichts geändert"
+    except sqlite3.Error as exc:
+        return str(exc)
+    finally:
+        c.execute("ROLLBACK")
+        c.close()
+
+
+def zeilen_je_tabelle(pfad, ohne_leere=()):
+    """Zeilen je mat_-Tabelle; Tabellen aus ohne_leere fehlen, wenn sie leer sind (seit Schritt 31: mat_lebenslauf, die
+    ein Stand 29 noch nicht hat). Ohne die Spalten, die Schritt 37 entfernt (models.SPALTEN_WEG_37) – so gleicht ein
+    älterer Stand dem Endstand. Ebenso ohne mat_product.formular_von (Schritt 35 bis 38). (Bis Dezember 2026
+    test_material_vor_merge._zeilen_je_tabelle – dort weitergereicht.)"""
+    from app.material import models
+    c = sqlite3.connect(pfad)
+    out = {}
+    for (t,) in c.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'mat_%' AND name NOT LIKE "
+                          "'%fts%' AND name <> 'mat_meta' ORDER BY name").fetchall():
+        spalten = ", ".join(f'"{r[1]}"' for r in c.execute(f"PRAGMA table_info({t})")
+                            if (t, r[1]) not in models.SPALTEN_WEG_37 + (("mat_product", "formular_von"),))
+        out[t] = c.execute(f"SELECT {spalten} FROM {t} ORDER BY rowid").fetchall()
+        if t in ohne_leere and not out[t]:
+            del out[t]
+    c.close()
+    return out
+
+
+def mailfehler_einfuegen(app, konto_ref, folder_id=None, art="mangel", rolle="verwalter", klasse="verbindung",
+                         bezug=("report", 1), betreff="Testbetreff", created_at=None, erledigt=None):
+    """Eine Zeile in mat_mail_fehler (gescheiterte Modul-Mail) direkt. (Wie test_material_mailprotokoll.einfuegen.)"""
+    with app.app_context():
+        from app import db
+        return db.execute(
+            "INSERT INTO mat_mail_fehler (art, klasse, bezug_art, bezug_id, folder_id, konto_ref, rolle, betreff, meldung, "
+            "created_at, erledigt_at, erledigt_von_name) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            (art, klasse, bezug[0], bezug[1], folder_id, konto_ref, rolle, betreff, "[Mailserver] nicht erreichbar",
+             created_at or db.now(), erledigt, "Test" if erledigt else None))

@@ -21,6 +21,10 @@ Verhalten. Die Schnittstelle prüft test_mat_pruefung.py.
      Häkchen im Festschreib-Dialog samt Meldung dazwischen (409), „wieder offen“, „Verlust melden“, „Sperren (Rückruf)“,
      „Meine PSA“ mit und ohne Modulstufe, „fremd“ nach dem QR-Scan, Konto löschen, Knopf „Produktmeldungen“. Die
      Schnittstelle dazu prüft test_mat_mangel_psa.py.
+  5. Echtheit prüfen (Funktion „nachweis“, seit 09.12.2026; ersetzt die Quelltext-Vergleiche aus
+     test_material_nach_merge::test_pruefseite_texte und test_material_uiux_u2::test_b10_echtheit_pruefen): Knopf auf
+     „Prüfungen“, „Prüfen“ ohne Datei, Prüfprotokoll, Lebenslauf und fremdes PDF, Fehler nur im Ergebniskasten (kein
+     Toast), ohne Anmeldung. Die Schnittstelle dazu prüft test_mat_nachweis.py.
 Alle Namen und Nummern sind Platzhalter."""
 import json
 import os
@@ -1006,6 +1010,104 @@ def mangel_psa(u, d):
         s.schliessen()
 
 
+# --- 5. Echtheit prüfen (Funktion „nachweis“) ---------------------------------------------------------------------------
+# Seit dem 09.12.2026; ersetzt die Quelltext-Vergleiche aus test_material_nach_merge::test_pruefseite_texte (pruefen.js:
+# kein Toast, „Nicht geprüft“; material.js: Link „Echtheit prüfen“ statt „Protokoll (oder Lebenslauf) prüfen“) und
+# test_material_uiux_u2::test_b10_echtheit_pruefen (material.js: kein „Prüfseite“, Link „Echtheit prüfen“). Die
+# Schnittstelle prüft test_mat_nachweis.py.
+
+# Eine Datei in die Dateiwahl der Seite „Echtheit prüfen“ – wie eine Wahl im Dateidialog. Quelle: eine Adresse der App
+# (mit der Sitzung des Kontos geholt) oder ein fester Text; dazu der Name.
+ECHT_DATEI = r"""(async (quelle, text, name) => { const b = quelle ? await (await fetch(quelle)).blob()
+    : new Blob([text], { type: 'application/pdf' });
+  const dt = new DataTransfer(); dt.items.add(new File([b], name, { type: 'application/pdf' }));
+  const i = document.getElementById('pr-datei'); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true }));
+  return b.size; })"""
+ECHT_STAND = r"""(() => { const t = (id) => (document.getElementById(id) || {}).innerText.replace(/\s+/g, ' ').trim();
+  const e = document.getElementById('pr-ergebnis'), a = e.querySelector('a'), los = document.getElementById('pr-los');
+  return { aus: los.getAttribute('aria-disabled'), grund: document.getElementById('pr-grund').hidden,
+           betont: document.getElementById('pr-grund').classList.contains('betont'), name: t('pr-name'),
+           kasten: e.hidden ? null : e.className, text: e.hidden ? null : t('pr-ergebnis'),
+           link: a ? [a.textContent.trim(), a.getAttribute('href')] : null, knopf: los.textContent.trim(),
+           toast: (document.getElementById('toast') || {}).textContent || '' }; })()"""
+
+
+def _echt_pruefen(s, quelle=None, text="", name="protokoll.pdf"):
+    """Datei wählen, „Prüfen“ klicken, auf den Ergebniskasten warten – liefert den Stand der Seite."""
+    assert s.js(f"{ECHT_DATEI}({json.dumps(quelle)}, {json.dumps(text)}, {json.dumps(name)})") > 0
+    st = s.js(ECHT_STAND)
+    assert st["aus"] is None and st["grund"] is True and name in st["name"], st
+    _klick(s, "#pr-los")
+    assert da(s, "!document.getElementById('pr-ergebnis').hidden && document.getElementById('pr-los').textContent.trim() "
+                 "=== 'Prüfen'", 10)
+    return s.js(ECHT_STAND)
+
+
+def echtheit_pruefen(u, d):
+    """Prüfungen: „Echtheit prüfen“ als Knopf (kein „Prüfseite“, kein „Protokoll prüfen“) führt zur Seite. Dort ist
+    „Prüfen“ ohne Datei ausgegraut, der Klick hebt nur den Grund hervor (keine Anfrage). Ein festgeschriebenes
+    Prüfprotokoll: „Unverändert“ mit Art und Protokoll-ID und „Zum Vorgang“; ein Lebenslauf: Kennung, Stand und „Zum
+    Artikel“; ein fremdes PDF: „Nicht erkannt“. Antwortet der Server mit einem Fehler (etwa die Bremse), steht er nur im
+    Ergebniskasten als „Nicht geprüft“ – kein Toast dazu. Ohne Anmeldung: dieselbe Seite ohne Pfad."""
+    from mat_welt import PDF
+    pid, iid = d["fest_pid"], d["fest"]
+    protokoll_id = u.sql("SELECT protocol_id FROM mat_inspection WHERE id = ?", (pid,))[0]["protocol_id"]
+    s = u.seite("pruefer", 1280, 900, False, angebot=False)
+    try:
+        s.oeffnen("/materialablage/pruefungen", warten=0.4)
+        sel = '#mat-inhalt .page-head a.btn[href="/materialablage/pruefen"]'
+        assert da(s, f"document.querySelector('{sel}')", 15), "Knopf „Echtheit prüfen“"
+        knopf = s.js(f"(() => {{ const a = document.querySelector('{sel}'); return [a.textContent.trim(), a.className, a.title]; }})()")
+        assert knopf == ["Echtheit prüfen", "btn secondary", "Ist ein Protokoll oder Lebenslauf (PDF) unverändert?"], knopf
+        links = s.js("[...document.querySelectorAll('a')].map((a) => a.textContent.trim())")
+        assert "Protokoll prüfen" not in links and "Protokoll oder Lebenslauf prüfen" not in links, links
+        assert "Prüfseite" not in s.js("document.body.innerText"), "„Prüfseite“ auf „Prüfungen“"
+        _klick(s, sel)
+        assert da(s, "location.pathname === '/materialablage/pruefen' && document.getElementById('pr-los')", 15)
+        assert s.js("document.title") == "Echtheit prüfen – Materialablage – strömis.de"
+        assert s.js("[...document.querySelectorAll('.mat-pfad a')].map((a) => a.textContent)") == ["Materialablage", "Prüfungen"]
+        assert s.js(MITSCHNITT)
+        st = s.js(ECHT_STAND)
+        assert (st["aus"], st["grund"], st["betont"], st["kasten"]) == ("true", False, False, None), st
+        _klick(s, "#pr-los")                                                   # ohne Datei: nur der Grund, betont
+        assert da(s, "document.getElementById('pr-grund').classList.contains('betont')", 5)
+        assert s.js("window.__anfragen.filter((x) => x.u.includes('/pruefen')).length") == 0
+        # Ein festgeschriebenes Prüfprotokoll.
+        st = _echt_pruefen(s, f"/materialablage/pruefung/{pid}/pdf")
+        assert st["kasten"] == "mat-pruefergebnis ok" and st["text"].startswith("Unverändert"), st
+        assert f"Prüfprotokoll {protokoll_id}" in st["text"] and "Byte für Byte" in st["text"], st
+        assert st["link"] == ["Zum Vorgang in strömis.de", f"/materialablage/pruefung/{pid}"], st
+        # Ein Lebenslauf: Kennung und Stand, der Link führt zum Artikel.
+        st = _echt_pruefen(s, f"/materialablage/artikel/{iid}/lebenslauf.pdf", name="lebenslauf.pdf")
+        assert st["kasten"] == "mat-pruefergebnis ok" and re.search(r"Lebenslauf L-\d{4}-\d{6} · Stand \d\d\.\d\d\.\d{4}, "
+                                                                     r"\d\d:\d\d Uhr", st["text"]), st
+        assert st["link"] == ["Zum Artikel in strömis.de", f"/materialablage/artikel/{iid}"], st
+        # Ein fremdes PDF.
+        st = _echt_pruefen(s, text=PDF.decode(), name="fremd.pdf")
+        assert st["kasten"] == "mat-pruefergebnis neutral" and st["text"].startswith("Nicht erkannt") and not st["link"], st
+        # Fehler des Servers (gespielt: die nächste Anfrage antwortet 429): nur im Kasten, kein Toast.
+        s.js("(() => { const f = window.fetch; window.fetch = (u, i) => { window.fetch = f; return Promise.resolve(new Response("
+             "JSON.stringify({ error: 'Platzhalter: zu viele Prüfungen.' }), { status: 429, headers: { 'Content-Type': "
+             "'application/json' } })); }; return true; })()")
+        st = _echt_pruefen(s, text=PDF.decode(), name="fremd.pdf")
+        assert st["kasten"] == "mat-pruefergebnis fehler", st
+        assert st["text"] == "Nicht geprüft Platzhalter: zu viele Prüfungen.", st
+        s.ruhe(0.5)
+        assert not s.js(ECHT_STAND)["toast"].strip(), "Toast zum Fehler"
+        assert len(_posts(u, 0, "/api/material/pruefen")) >= 3
+        ohne_fehler(s)
+        # Ohne Anmeldung: dieselbe Seite, ohne Pfad zur Materialablage, Prüfen geht.
+        s.b.cookie("session", "")
+        s.oeffnen("/materialablage/pruefen", warten=0.4)
+        assert da(s, "document.getElementById('pr-los')", 15)
+        assert s.js("document.querySelectorAll('.mat-pfad').length") == 0
+        st = _echt_pruefen(s, text=PDF.decode(), name="fremd.pdf")
+        assert st["kasten"] == "mat-pruefergebnis neutral" and not st["link"], st
+        ohne_fehler(s)
+    finally:
+        s.schliessen()
+
+
 def test_browser():
     from einfuehrung_browser import Umgebung, uebersprungen
     if uebersprungen():
@@ -1023,6 +1125,9 @@ def test_browser():
         leitstelle_bald_faellig(u)
         print("Leitstelle „Bald fällig“ bestanden.")
         mangel_psa(u, d)
+        los = time.time()
+        echtheit_pruefen(u, d)
+        print(f"Echtheit prüfen: bestanden ({time.time() - los:.1f} s)")
     print("Browser bestanden.")
 
 

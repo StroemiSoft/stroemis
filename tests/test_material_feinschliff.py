@@ -3,8 +3,8 @@ pytest tests/test_material_feinschliff.py
 
 Bauentwurf entwurf_feinschliff_wiki_fragen.md mit den Entscheidungen E1 A (E-Mail im Feld „Anmeldung“ bleibt, Texte
 ehrlich), E2 B („Deine PSA“ läuft auch in Ordnern mit „Erinnerungsmails aus“), E3 A (Verlauf des Kontos für die
-Leitstelle), E6 C („Qualifikation 1012“ entfällt). Geprüft: E2 B im Plan und im Tageslauf, neue Protokolle mit
-„Artikel online“, die Texte von K9, K19, K21 und T statisch. E3 A (Verlauf des Kontos) steht seit dem 09.12.2026 in
+Leitstelle), E6 C („Qualifikation 1012“ entfällt). Geprüft: E2 B im Plan und im Tageslauf, die Texte von K9, K19, K21 und T statisch („Artikel online“ in neuen
+Protokollen seit dem 09.12.2026 in tests/test_mat_nachweis.py). E3 A (Verlauf des Kontos) steht seit dem 09.12.2026 in
 tests/test_mat_freigaben.py::test_e3_verlauf_des_kontos, das Akkordeon in tests/test_mat_bestand_browser.py. Alle Namen, Seiten und Prüfpunkte sind
 Platzhalter."""
 import os
@@ -14,8 +14,6 @@ from datetime import timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from test_material import (_flach, festschreiben, gliederung, katalog_grund, neuer_artikel, pdf_seiten,  # noqa: E402
-                           protokoll_zeile, pruef_formulare, starten, umgebung)
 from test_material_erinnerung import (T0, an, artikel, aufbau, lauf, planen, post, psa_log, psa_mail,  # noqa: E402
                                       psa_person, sql, uhr, um, versand, zuordnen_sql)
 
@@ -72,27 +70,6 @@ def test_e2_psa_trotz_ordner_aus():
     print("E2 B bestanden.")
 
 
-def test_protokoll_artikel_online():
-    """T12: Der QR-Code neuer Prüfprotokolle heißt „Artikel online“ (er führt zur Artikelseite bzw. „Meine PSA“)."""
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        pruef_formulare(k["katalog"], ids)
-        gid, _ = gliederung(k["wart"])
-        a = neuer_artikel(k["wart"], ids["hms"], gid)
-        pid = starten(k["pruefer"], a["id"]).json["pruefung"]["id"]
-        assert festschreiben(k["pruefer"], pid, ergebnis="einsatzbereit").status_code == 200
-        zeile = protokoll_zeile(app, pid)
-        text = _flach(" ".join(pdf_seiten(os.path.join(tmp, zeile["pdf_path"]))))
-        assert "Artikel online" in text and "Lebenslauf online" not in text, text[:600]
-        # Für veraPDF (Browserprobe/Abschluss): eine Kopie, wenn ST_PDF_KOPIE gesetzt ist.
-        ziel = os.environ.get("ST_PDF_KOPIE")
-        if ziel:
-            with open(os.path.join(tmp, zeile["pdf_path"]), "rb") as q, open(ziel, "wb") as z:
-                z.write(q.read())
-    print("Protokoll „Artikel online“ bestanden.")
-
-
 def test_texte_statisch():
     """Alte Wortlaute fehlen, neue stehen da (K9, K19, K21, T12, T20, T24, E1 A, E2 B, E6 C)."""
     mjs, fjs, ajs = lesen("app/material/static/material.js"), lesen("app/material/static/freigaben.js"), \
@@ -141,5 +118,4 @@ def test_texte_statisch():
 
 if __name__ == "__main__":
     test_e2_psa_trotz_ordner_aus()
-    test_protokoll_artikel_online()
     test_texte_statisch()
