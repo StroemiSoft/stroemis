@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_material import (make_app, mails_abfangen, mails_zurueck, neuer_artikel, neues_konto,  # noqa: E402
                            pdf_seiten)
 from test_material_a4_n5 import _geprueft, aufbau  # noqa: E402
-from test_material_produktwechsel import produkt_neu  # noqa: E402
+from mat_welt import produkt_anlegen as produkt_neu  # noqa: E402
 
 API = "/api/material"
 

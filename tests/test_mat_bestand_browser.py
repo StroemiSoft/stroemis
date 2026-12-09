@@ -23,9 +23,18 @@ test_mat_bestand.py.
      (Material, einziger Materialwart, Häkchen „Prüfer“, Verlauf, Vorgabe neuer Konten). Ersetzt die Quelltext-Vergleiche
      aus test_material_rechte_dialog, test_material_freigaben, test_material_stufen und test_material_feinschliff (E3);
      die Schnittstelle prüft test_mat_freigaben.py.
+  6. Katalog (Funktion „katalog“, zuletzt und nur 1280×900): die Regel für Name und Bemerkung (window.MatProdukt gleich
+     katalog.produktname), Name und grauer Zusatz in Katalogliste, Produktseite, Artikelliste, Produktsuche, Vorschlägen
+     und Steckbrief, Kategorie über dem Hersteller (900–979 px), Kontrast im Rückruf-Kasten; Produktdialog mit dem Feld
+     „Bemerkung“ (Höchstlänge, „Bitte kürzen“, Meldung ohne Anfrage), „Schon vergeben“, Menü „Mehr“, Produkt aus Meldung;
+     „Bestandteile bearbeiten“ mit den Pfeilen der Reihenfolge, Seriennummern der Bestandteile in der Prüfung mit
+     Hinweis bei doppelter Nummer; Produktwechsel im Dialog „Bearbeiten“. Ersetzt die Quelltext-Vergleiche aus
+     test_material_beschreibung, test_material_bestandteile und test_material_produktwechsel; die Schnittstelle prüft
+     test_mat_katalog.py.
 Alle Namen und Nummern sind Platzhalter."""
 import json
 import os
+import re
 import sys
 import time
 from datetime import timedelta
@@ -34,7 +43,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from mat_welt import (API, H, formular_neu, freigeben, heute, jpeg, katalog_grund, neuer_artikel, ordner,  # noqa: E402
-                      pruefung_festschreiben, unterschrift_hinterlegen)
+                      pruefung_festschreiben, starten, unterschrift_hinterlegen)
 
 GROESSEN = ((1280, 900, False), (360, 740, True))
 
@@ -1062,6 +1071,378 @@ def freigaben_leitstelle(u, d, s):
         s.b.cookie("session", treiber().anmelden(u.basis, mail("materialwart"), PASSWORT))
 
 
+# --- 6. Katalog (Funktion „katalog“, Plan „Tests nach Funktion“, Teil A) ---------------------------------------------------
+# Ersetzt (Grundsatz 3) die Quelltext-Vergleiche aus test_material_beschreibung.py (test_oberflaeche_statisch,
+# test_bemerkung_heisst_so, test_regel_gleich_in_material_js), test_material_bestandteile.py::test_oberflaeche_statisch und
+# test_material_produktwechsel.py::test_oberflaeche_statisch. Die Schnittstelle prüft test_mat_katalog.py.
+
+LANG_BEMERKUNG = ("Platzhalter für eine ältere, lange Bemerkung aus der Zeit vor der Grenze von achtzig Zeichen, mit "
+                  "mehreren Sätzen.\nZweite Zeile des Platzhalters.")
+TEILE = [{"bezeichnung": "Platzhalter Teil A", "anzahl": 2}, {"bezeichnung": "Platzhalter Teil B", "anzahl": 1},
+         {"bezeichnung": "Platzhalter Teil C", "anzahl": 1}]
+
+
+def katalog_aufbauen(u, d):
+    """„Platzhalter Katalog“ (Materialwart verwaltet, Prüfer liest und prüft) und „Platzhalter Katalog fremd“ (ohne Freigabe
+    für den Materialwart). Im Katalog unter Karabiner: „Platzhalter Zusatz“ (Bemerkung „Screwlock“), „Platzhalter Lang“
+    (eine ältere, lange Bemerkung – per SQL wie vor der Grenze) und „Platzhalter Teile“ (Bestandteile A ×2, B, C). Artikel:
+    ein HMS Beta für den Produktwechsel, einer mit offenem Entwurf, ein „Platzhalter Zusatz“ (auch einer in der fremden
+    Gliederung), ein „Platzhalter Teile“ in einer offenen Prüfung; eine offene Produktmeldung mit Bemerkung."""
+    from einfuehrung_browser import PASSWORT, mail
+    ids = d["ids"]
+    p = u._anmelden(mail("pruefer"), PASSWORT)
+    kg = {}
+    for name in ("Platzhalter Katalog", "Platzhalter Katalog fremd"):
+        r = u.adm.post(f"{API}/ordner", json={"name": name, "kind": "gliederung"})
+        assert r.status_code == 201, r.get_json()
+        kg[name] = r.json["ordner"]["id"]
+    d["kg"] = kg["Platzhalter Katalog"]
+    freigeben(u.adm, d["kg"], u.ids["materialwart"], "verwalten")
+    for recht in ("lesen", "pruefen"):
+        freigeben(u.adm, d["kg"], u.ids["pruefer"], recht)
+
+    def produkt(modell, nr, **mehr):
+        r = u.adm.post(f"{API}/produkte", json=dict({"category_id": ids["karabiner"], "manufacturer": "Testwerk", "model": modell,
+                                                     "article_no": nr, "material_kind": "metall_hardware",
+                                                     "interval_months": 12}, **mehr))
+        assert r.status_code == 201, r.get_json()
+        return r.json["produkt"]["id"]
+    d["p_zusatz"] = produkt("Platzhalter Zusatz", "PH-ZU-1", description="Screwlock")
+    d["p_lang"] = produkt("Platzhalter Lang", "PH-LA-1")
+    u.sql("UPDATE mat_product SET description = ? WHERE id = ?", (LANG_BEMERKUNG, d["p_lang"]))
+    d["p_teile"] = produkt("Platzhalter Teile", "PH-TE-1", bestandteile=TEILE)
+    d["kat_wechsel"] = neuer_artikel(u.adm, ids["hms"], d["kg"], serial_no="PH-KAT-W")["id"]
+    d["kat_entwurf"] = neuer_artikel(u.adm, ids["hms"], d["kg"], serial_no="PH-KAT-E")["id"]
+    d["kat_zusatz"] = neuer_artikel(u.adm, d["p_zusatz"], d["kg"], serial_no="PH-KAT-Z")["id"]
+    neuer_artikel(u.adm, d["p_zusatz"], kg["Platzhalter Katalog fremd"], serial_no="PH-KAT-FREMD")
+    d["kat_teile"] = neuer_artikel(u.adm, d["p_teile"], d["kg"], serial_no="PH-KAT-T")["id"]
+    for iid in (d["kat_entwurf"], d["kat_teile"]):
+        r = starten(p, iid)
+        assert r.status_code == 201, r.get_json()
+    d["kat_teile_pid"] = r.json["pruefung"]["id"]
+    r = u.adm.post(f"{API}/meldungen", headers=H, json={"manufacturer": "Meldewerk", "model": "Platzhalter Gemeldet",
+                                                        "note": "Platzhalter Hinweis des Melders", "folder_id": d["kg"]})
+    assert r.status_code == 201, r.get_json()
+    d["kat_meldung"] = r.json["meldung"]["id"]
+
+
+def als(u, s, rolle):
+    from einfuehrung_browser import PASSWORT, mail, treiber
+    s.b.cookie("session", treiber().anmelden(u.basis, mail(rolle), PASSWORT))
+
+
+def anfragen_seit(u, von, methode, teil):
+    return [p for m, p, _ in u.protokoll[von:] if m == methode and teil in p]
+
+
+def text_von(s, sel):
+    return s.js(f"(document.querySelector({json.dumps(sel)}) || {{}}).textContent?.replace(/\\s+/g, ' ').trim() ?? null")
+
+
+def stil_von(s, sel, *namen):
+    return s.js(f"(() => {{ const e = document.querySelector({json.dumps(sel)}); if (!e) return null; const c = getComputedStyle(e); "
+                f"return {json.dumps(list(namen))}.map((n) => c.getPropertyValue(n)); }})()")
+
+
+def katalog_regel(u, d, s):
+    # Ersetzt test_material_beschreibung.py::test_regel_gleich_in_material_js (Node.js mit einem Ausschnitt aus material.js)
+    # und die Konstanten aus ::test_oberflaeche_statisch: window.MatProdukt in der Seite liefert dasselbe wie der Server.
+    from app.material.services import katalog
+    als(u, s, "matverwaltung")
+    vorbereiten(s, "/materialablage/katalog", "#kat-q")
+    assert s.js("['name', 'nameHtml', 'zusatzHtml', 'zusatz', 'max', 'artNr'].every((n) => n in window.MatProdukt)")
+    assert s.js("window.MatProdukt.max") == katalog.BESCHREIBUNG_MAX == 80
+    faelle = [["D Classic", ""], ["D Classic", None], ["D Classic", "Screwlock"], ["D Classic | Screwlock", ""],
+              ["D Classic | Screwlock", " screwlock "], ["D Classic | Screwlock", "Twistlock"],
+              ["D Classic", "Screw\n  lock\tAlu"], ["A | B | C", ""], ["| Nur", ""], ["A |", "x"], ["A||B", ""],
+              ["D Test", LANG_BEMERKUNG], ["D Test | Screwlock", LANG_BEMERKUNG], ["D <b>", 'a&b "c"'], ["D", "y" * 84]]
+    aus = s.js(f"""{json.dumps(faelle)}.map(([m, b]) => {{ const p = {{ manufacturer: "Testwerk", model: m, description: b }};
+      return [window.MatProdukt.name(p), window.MatProdukt.nameHtml(p), window.MatProdukt.zusatzHtml(p)]; }})""")
+    zeichen = {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}
+
+    def escape(t):                                     # wie esc in common.js
+        return re.sub("[&<>\"']", lambda m: zeichen[m[0]], t)
+    for (modell, beschr), (text, name_html, zusatz_html) in zip(faelle, aus):
+        p = {"manufacturer": "Testwerk", "model": modell, "description": beschr}
+        name, zusatz = katalog.produkt_teile(p)
+        assert text == katalog.produktname(p) and "|" not in text, (modell, beschr, text)
+        assert name_html == escape(name), (modell, name_html)
+        if zusatz:
+            assert zusatz_html.startswith(' <span class="muted mat-zusatz"') and zusatz_html.endswith(
+                f">{escape(zusatz)}</span>"), (modell, zusatz_html)
+            assert ("title=" in zusatz_html) == (beschr == LANG_BEMERKUNG or len(beschr or "") > 80), zusatz_html
+        else:
+            assert zusatz_html == "", (modell, zusatz_html)
+    assert s.js("window.MatProdukt.artNr('PH-1')").count("mat-ganz") == 1
+
+
+def katalog_bemerkung(u, d, s):
+    # Ersetzt test_material_beschreibung.py::test_oberflaeche_statisch und den Teil der Oberfläche aus
+    # ::test_bemerkung_heisst_so: Name und grauer Zusatz in Katalogliste, Produktseite, Artikelliste, Produktsuche,
+    # Vorschlägen, Steckbrief und Hinweis „Schon vergeben“; das Feld „Bemerkung“ im Produktdialog (einzeilig, Höchstlänge,
+    # Hilfe, Hinweis „Bitte kürzen“, Meldung ohne Anfrage), Journal und Platzhalter mit „Bemerkung“, Ordner und Rückruf
+    # weiter mit „Beschreibung“.
+    from app.material.services import katalog
+    zid, lid = d["p_zusatz"], d["p_lang"]
+    # Katalogliste (F20): Name (in der Kategorie ohne Hersteller) und Bemerkung fett im roten Link, dann grau die
+    # Artikelnummer; nirgends ein Strich.
+    vorbereiten(s, f"/materialablage/katalog?kategorie={d['ids']['karabiner']}", f'a[href="/materialablage/katalog/produkt/{zid}"]')
+    link = f'a[href="/materialablage/katalog/produkt/{zid}"]'
+    assert text_von(s, f"{link} strong") == "Platzhalter Zusatz Screwlock", text_von(s, f"{link} strong")
+    assert s.js(f"document.querySelector('{link}').nextElementSibling.textContent.trim()").endswith("PH-ZU-1")
+    assert s.js(f"document.querySelector('{link}').nextElementSibling.classList.contains('muted')")
+    name_farbe = stil_von(s, f"{link} strong", "color")
+    variante = s.js(f"(() => {{ const e = [...document.querySelectorAll('{link} strong *')].find((x) => x.textContent.includes('Screwlock'));"
+                    " return e ? getComputedStyle(e).color : null; })()")
+    assert variante == name_farbe[0], (variante, name_farbe)          # so sichtbar wie der Name, nicht grau
+    assert "|" not in text_von(s, "#mat-inhalt")
+    # Katalogsuche: der volle Text mit „Bemerkung“ (als Name; der Platzhalter kürzt sich nach der Breite der Seite).
+    voll = "Produkte suchen: Hersteller, Modell, Bemerkung, Artikelnummer, Norm"
+    assert s.js("document.querySelector('#kat-q').getAttribute('aria-label')") == voll
+    assert s.js("document.querySelector('#kat-q').placeholder") in (voll, "Hersteller, Modell, Art.-Nr., Norm")
+    muted = stil_von(s, f"{link} + .muted", "color")[0]
+    # Produktseite mit älterer, langer Bemerkung: in der Überschrift gekürzt mit dem vollen Text im title, so sichtbar wie
+    # der Name (F20); darunter die ganze Bemerkung mit Hinweis.
+    vorbereiten(s, f"/materialablage/katalog/produkt/{lid}", "main h1")
+    z = katalog.zusatz("Platzhalter Lang", LANG_BEMERKUNG)
+    assert text_von(s, "main h1 .mat-variante") == z and z.endswith("…")
+    assert s.js("document.querySelector('main h1 .mat-variante').title") == " ".join(LANG_BEMERKUNG.split())
+    assert stil_von(s, "main h1 .mat-variante", "font-weight", "color") == stil_von(s, "main h1", "font-weight", "color")
+    dl = text_von(s, "dl.mat-daten")
+    assert "Bemerkung" in dl and "Länger als 80 Zeichen, in der Überschrift gekürzt" in dl, dl
+    # Artikelnummer als ein Stück (bricht nicht am Bindestrich): inline-block, höchstens so breit wie die Zeile.
+    assert stil_von(s, "dl.mat-daten .mat-ganz", "display", "max-width") == ["inline-block", "100%"]
+    # Dialog „Bearbeiten“: ein einzeiliges Feld „Bemerkung“ mit Höchstlänge und Hilfe; die alte, lange steht mit „Bitte
+    # kürzen“ darüber; Speichern ohne Kürzen meldet es, ohne zu senden; gekürzt geht es, das Journal sagt „Bemerkung“.
+    klick(s, 'main [data-act="bearbeiten"]')
+    assert s.warte("!!document.querySelector('dialog[open] #pd-desc')"), "Produktdialog öffnet nicht"
+    feld = "dialog[open] #pd-desc"
+    assert s.js(f"document.querySelector('{feld}').tagName + ':' + document.querySelector('{feld}').type") == "INPUT:text"
+    assert s.js(f"document.querySelector('{feld}').maxLength") == katalog.BESCHREIBUNG_MAX
+    assert text_von(s, "dialog[open] label[for=pd-desc]") == "Bemerkung", text_von(s, "dialog[open] label[for=pd-desc]")
+    assert text_von(s, "dialog[open] #pd-desc-hilfe") == "Kurzer Zusatz hinter dem Namen, z. B. die Verschlussart.", text_von(s, "dialog[open] #pd-desc-hilfe")
+    alt = text_von(s, "dialog[open] #pd-desc-alt")
+    assert alt.startswith("Bitte kürzen:") and f"Die bisherige Bemerkung hat {len(LANG_BEMERKUNG)} Zeichen" in alt, alt
+    assert "Beschreibung" not in text_von(s, "dialog[open]")
+    von = len(u.protokoll)
+    klick(s, "dialog[open] #pd-ok")
+    assert s.warte("(document.querySelector('#toast') || {}).textContent?.includes('Bitte kürzen')"), text_von(s, "#toast")
+    laenge = len(" ".join(LANG_BEMERKUNG.split()))
+    assert text_von(s, "#toast") == (f"Die Bemerkung ist ein kurzer Zusatz hinter dem Namen – höchstens 80 Zeichen, hier "
+                                     f"sind es {laenge}. Bitte kürzen.")
+    assert not anfragen_seit(u, von, "PUT", f"/produkte/{lid}")
+    s.js(f"(() => {{ const f = document.querySelector('{feld}'); f.value = 'Platzhalter kurz'; f.dispatchEvent(new Event('input', {{ bubbles: true }})); }})()")
+    klick(s, "dialog[open] #pd-ok")
+    assert s.warte("!document.querySelector('dialog[open]')", 15), text_von(s, "#toast")
+    assert u.sql("SELECT description FROM mat_product WHERE id = ?", (lid,))[0]["description"] == "Platzhalter kurz"
+    assert s.warte("document.querySelector('main h1').textContent.includes('Platzhalter kurz')")
+    journal = s.js("[...document.querySelectorAll('main section h2')].find((h) => h.textContent.trim() === 'Journal').parentElement.textContent")
+    assert "Bemerkung" in journal and "Beschreibung" not in journal, journal
+    # Menü „Mehr“ der Produktseite: „Als Variante kopieren“ mit Satz; „Rückruf anlegen“ – dort weiter „Beschreibung“.
+    klick(s, "main details.mat-menue > summary")
+    menue = text_von(s, "main .mat-menue")
+    assert "Als Variante kopieren" in menue and "Neues Produkt mit diesen Stammdaten." in menue, menue
+    assert s.js("!document.querySelector('main .btn-row > [data-act=\"variante\"]')")         # nicht als eigener Knopf
+    klick(s, 'main [data-act="rr-neu"]')
+    assert s.warte("!!document.querySelector('dialog[open] #rr-text')"), "Rückrufdialog öffnet nicht"
+    assert s.js("document.querySelector('dialog[open] #rr-text').placeholder") == "Beschreibung und Empfehlung des Herstellers"
+    klick(s, "dialog[open] [data-close]")
+    # Hinweis „Schon vergeben“ im Dialog „Produkt anlegen“: der Name im Link, der Zusatz grau dahinter, außerhalb.
+    vorbereiten(s, f"/materialablage/katalog?kategorie={d['ids']['karabiner']}", '[data-act="produkt-neu"]')
+    klick(s, '[data-act="produkt-neu"]')
+    assert s.warte("!!document.querySelector('dialog[open] #pd-art')"), "Produktdialog öffnet nicht"
+    s.js("(() => { for (const [id, v] of [['pd-her', 'Testwerk'], ['pd-art', 'PH-ZU-1']]) { const f = document.querySelector("
+         "'dialog[open] #' + id); f.value = v; f.dispatchEvent(new Event('input', { bubbles: true })); "
+         "f.dispatchEvent(new Event('change', { bubbles: true })); } })()")
+    assert s.warte("!!document.querySelector('dialog[open] .mat-warn a')"), text_von(s, "dialog[open]")
+    assert text_von(s, "dialog[open] .mat-warn a") == "Testwerk Platzhalter Zusatz", text_von(s, "dialog[open] .mat-warn a")
+    assert s.js("document.querySelector('dialog[open] .mat-warn a').nextElementSibling.textContent.trim()") == "Screwlock"
+    assert s.js("document.querySelector('dialog[open] .mat-warn a').nextElementSibling.classList.contains('mat-zusatz')")
+    klick(s, "dialog[open] [data-close]")
+    # Produkt aus einer Meldung: die Bemerkung der Meldung heißt dort „Bemerkung des Melders“.
+    vorbereiten(s, "/materialablage/katalog/meldungen", f'[data-act="anlegen"][data-id="{d["kat_meldung"]}"]')
+    klick(s, f'[data-act="anlegen"][data-id="{d["kat_meldung"]}"]')
+    assert s.warte("!!document.querySelector('dialog[open] #pd-desc')"), "Dialog „Produkt anlegen“ öffnet nicht"
+    kasten = text_von(s, "dialog[open] .mat-meldekasten")
+    assert "Bemerkung des Melders" in kasten and "Platzhalter Hinweis des Melders" in kasten, kasten
+    assert text_von(s, "dialog[open] label[for=pd-desc]") == "Bemerkung", text_von(s, "dialog[open] label[for=pd-desc]")
+    klick(s, "dialog[open] [data-close]")
+    # Als Materialwart: Artikelliste (Name als Link, Zusatz und Nummer grau dahinter), Ordnerdialog mit „Beschreibung“,
+    # Produktsuche beim Anlegen, Vorschläge des Suchfelds und Steckbrief außerhalb des Bereichs.
+    als(u, s, "materialwart")
+    vorbereiten(s, f"/materialablage/ordner/{d['kg']}")
+    zeile = f'tr[data-id="{d["kat_zusatz"]}"]'
+    assert text_von(s, f"{zeile} a.mat-produktname") == "Platzhalter Zusatz", text_von(s, f"{zeile} a.mat-produktname")
+    assert s.js(f"document.querySelector('{zeile} a.mat-produktname').nextElementSibling.textContent.trim()") == "Screwlock"
+    assert stil_von(s, f"{zeile} .mat-zusatz", "font-weight")[0] == "400"
+    assert s.js(f"!document.querySelector('{zeile} .mat-zusatz').closest('a, strong')")
+    # Kategorie über dem Hersteller, wenn die Seite 900–979 px breit ist (@container mat-seite): Spalte weg, Zusatz da.
+    for breite, spalte, zusatz in ((940, "none", "block"), (1000, "table-cell", "none")):
+        # Breite des Inhalts (der Container misst ohne Innenabstand).
+        s.js(f"(() => {{ const m = document.querySelector('#mat'), c = getComputedStyle(m); m.style.width = "
+             f"({breite} + parseFloat(c.paddingLeft) + parseFloat(c.paddingRight) + parseFloat(c.borderLeftWidth) "
+             f"+ parseFloat(c.borderRightWidth)) + 'px'; }})()")
+        s.b.warten(0.1)
+        assert stil_von(s, f"{zeile} td[data-l=Kategorie]", "display")[0] == spalte, breite
+        assert stil_von(s, f"{zeile} .mat-kat-zusatz", "display")[0] == zusatz, breite
+    s.js("document.querySelector('#mat').style.width = ''")
+    s.oeffnen(f"/materialablage/ordner/{d['kg']}?freigaben", warten=0.3)          # „Ordner bearbeiten“
+    assert s.warte("!!document.querySelector('dialog[open] #od-desc')"), "Ordnerdialog öffnet nicht"
+    assert text_von(s, "dialog[open] label[for=od-desc]") == "Beschreibung", text_von(s, "dialog[open] label[for=od-desc]")
+    s.js("document.querySelectorAll('dialog[open]').forEach((d) => d.close())")
+    vorbereiten(s, f"/materialablage/artikel/neu?ordner={d['kg']}", "#an-sn")
+    assert s.js("document.querySelector('#an-q').placeholder") == "Hersteller, Modell, Bemerkung, Artikelnummer …"
+    befund = s.tippen("#an-q", "Platzhalter Zusatz")
+    assert not befund, befund
+    treffer = "main .mat-treffer strong"
+    assert s.warte(f"[...document.querySelectorAll('{treffer}')].some((e) => e.textContent.trim() === 'Testwerk Platzhalter Zusatz')"), \
+        text_von(s, "main .mat-treffer")
+    folge = s.js(f"(() => {{ const e = [...document.querySelectorAll('{treffer}')].find((x) => x.textContent.trim() === "
+                 "'Testwerk Platzhalter Zusatz'); const z = e.nextElementSibling; return [z.className, z.textContent.trim(), "
+                 "z.nextElementSibling ? z.nextElementSibling.textContent.trim() : null, getComputedStyle(z).fontWeight, "
+                 "getComputedStyle(z).color]; })()")
+    assert folge[:3] == ["muted mat-zusatz", "Screwlock", "PH-ZU-1"] and folge[3] == "400", folge
+    assert folge[4] == muted, (folge, muted)                       # grau wie die Artikelnummer in der Katalogliste
+    feld_neu(s, "PH-KAT-Z")
+    assert s.warte("!!document.querySelector('#mat-vorschlaege .mv-produkt .mat-zusatz')"), text(s, "#mat-vorschlaege")
+    assert text(s, "#mat-vorschlaege .mv-produkt .mat-zusatz") == "Screwlock"
+    feld_neu(s, "PH-KAT-FREMD")
+    assert s.warte("!!document.querySelector('#mat-vorschlaege .mv-global button')"), text(s, "#mat-vorschlaege")
+    klick(s, "#mat-vorschlaege .mv-global button")
+    assert s.warte("!!document.querySelector('dialog[open] #mg-ok')"), "Rückfrage fehlt"
+    klick(s, "dialog[open] #mg-ok")
+    assert s.warte("!!document.querySelector('#mat-vorschlaege .mg-produkt')"), text(s, "#mat-vorschlaege")
+    assert text(s, "#mat-vorschlaege .mg-produkt .mat-zusatz") == "Screwlock"
+    assert "PH-ZU-1" in text(s, "#mat-vorschlaege .mg-produkt .mat-ganz")
+    s.taste()
+    # Im Rückruf-Kasten der Übersicht (hellroter Grund) ist der graue Zusatz dunkler – sonst unter WCAG AA (4,5:1).
+    s.js("(() => { const k = document.createElement('div'); k.className = 'mat-rr-kasten'; k.id = 'probe-rr'; "
+         "k.innerHTML = '<span class=\"muted mat-zusatz\">Probe</span>'; document.querySelector('main').append(k); "
+         "const z = document.createElement('span'); z.className = 'muted mat-zusatz'; z.id = 'probe-zusatz'; "
+         "document.querySelector('main').append(z); })()")
+    farben = s.js("""(() => { const rgb = (t) => t.match(/[\\d.]+/g).slice(0, 3).map(Number);
+      const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const vorne = rgb(getComputedStyle(document.querySelector('#probe-rr .mat-zusatz')).color);
+      const grund = rgb(getComputedStyle(document.querySelector('#probe-rr')).backgroundColor);
+      const [a, b] = [lum(vorne), lum(grund)].sort((x, y) => y - x);
+      return [getComputedStyle(document.querySelector('#probe-rr .mat-zusatz')).color,
+              getComputedStyle(document.querySelector('#probe-zusatz')).color, (a + 0.05) / (b + 0.05)]; })()""")
+    assert farben[0] != farben[1] and farben[2] >= 4.5, farben
+    s.js("document.querySelectorAll('#probe-rr, #probe-zusatz').forEach((e) => e.remove())")
+
+
+def katalog_bestandteile(u, d, s):
+    # Ersetzt test_material_bestandteile.py::test_oberflaeche_statisch (Entscheidung 9: die Pfeile als Ablauf): Abschnitt
+    # „Bestandteile“ mit „Bestandteile bearbeiten“ öffnet den Reiter „Bestandteile“; Pfeile und ✕ je Position (oben kein
+    # „hoch“, unten kein „runter“); „runter“ tauscht, Speichern schickt die neue Reihenfolge. In der Prüfung: Gruppe
+    # „Bestandteile“, die Bemerkung mit Label vor den Seriennummern, Hinweis bei doppelter Nummer.
+    als(u, s, "matverwaltung")
+    pid = d["p_teile"]
+    vorbereiten(s, f"/materialablage/katalog/produkt/{pid}", '[data-act="stueckliste"]')
+    assert text_von(s, '[data-act="stueckliste"]') == "Bestandteile bearbeiten", text_von(s, '[data-act="stueckliste"]')
+    klick(s, '[data-act="stueckliste"]')
+    assert s.warte("!!document.querySelector('dialog[open] .mat-bt')"), "Reiter „Bestandteile“ öffnet nicht"
+    assert s.js("document.querySelector('dialog[open] #pd-reiter-bestandteile').getAttribute('aria-selected')") == "true"
+    aus = s.js("[...document.querySelectorAll('dialog[open] .mat-bt')].map((f) => [f.querySelector('[data-bt=hoch]').disabled, "
+               "f.querySelector('[data-bt=runter]').disabled, !!f.querySelector('[data-bt=weg]'), f.querySelector('.bt-bez').value])")
+    assert aus == [[True, False, True, "Platzhalter Teil A"], [False, False, True, "Platzhalter Teil B"],
+                   [False, True, True, "Platzhalter Teil C"]], aus
+    assert s.js("document.querySelector('dialog[open] [data-bt=hoch][data-i=\"1\"]').getAttribute('aria-label')") == "Position 2 nach oben"
+    klick(s, 'dialog[open] [data-bt="runter"][data-i="0"]')
+    assert s.js("[...document.querySelectorAll('dialog[open] .bt-bez')].map((f) => f.value)") == [
+        "Platzhalter Teil B", "Platzhalter Teil A", "Platzhalter Teil C"]
+    assert s.js("document.activeElement.matches('[data-bt=\"runter\"][data-i=\"1\"]')")          # der Fokus wandert mit
+    klick(s, 'dialog[open] [data-bt="hoch"][data-i="2"]')
+    von = len(u.protokoll)
+    klick(s, "dialog[open] #pd-ok")
+    assert s.warte("!document.querySelector('dialog[open]')", 15), text_von(s, "#toast")
+    assert anfragen_seit(u, von, "PUT", f"/produkte/{pid}/bestandteile")
+    reihe = [z["bezeichnung"] for z in u.sql("SELECT bezeichnung FROM mat_product_component WHERE set_product_id = ? "
+                                              "ORDER BY position", (pid,))]
+    assert reihe == ["Platzhalter Teil B", "Platzhalter Teil C", "Platzhalter Teil A"], reihe
+    # Prüfung eines Artikels davon (als Prüfer): Gruppe „Bestandteile“, je Zeile die Bemerkung mit Label vor den Nummern.
+    als(u, s, "pruefer")
+    s.oeffnen(f"/materialablage/pruefung/{d['kat_teile_pid']}", warten=0.5)
+    assert s.warte("!!document.querySelector('.mat-punkt-nummern')"), "Prüfung ohne Seriennummern der Bestandteile"
+    koepfe = s.js("[...document.querySelectorAll('.mat-gruppenkopf')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim())")
+    from app.material.services import stueckliste
+    assert any(k.startswith(stueckliste.BESTANDTEIL_GRUPPE) for k in koepfe), koepfe
+    lage = s.js("""[...document.querySelectorAll('.mat-punkt-nummern')].map((f) => { const l = f.closest('.mat-punkt').querySelector('.mat-pnotiz-label');
+      return l ? [Boolean(l.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING), l.textContent.trim()] : null; })""")
+    assert lage and all(x and x[0] and x[1] == "Bemerkung" for x in lage), lage
+    felder = s.js("[...document.querySelectorAll('.mat-pnummer')].filter((f) => f.dataset.name.startsWith('Platzhalter Teil A')).map((f) => '#' + f.id)")
+    assert len(felder) == 2, felder
+    von = len(u.protokoll)
+    punkte = f"/pruefungen/{d['kat_teile_pid']}/punkte/"
+
+    def gespeichert(n):                                # gespeichert wird beim Verlassen des Feldes („change“)
+        s.js("document.activeElement.blur()")
+        for _ in range(50):
+            if len(anfragen_seit(u, von, "PUT", punkte)) >= n:
+                break
+            s.b.warten(0.1)
+        s.b.warten(0.5)                                # die Karte ist danach neu gezeichnet
+        assert len(anfragen_seit(u, von, "PUT", punkte)) == n
+    befund = s.tippen(felder[0], "PH-DOPPELT")
+    assert not befund, befund
+    gespeichert(1)
+    befund = s.tippen(felder[1], "PH-DOPPELT")
+    assert not befund, befund
+    hinweis = s.js(f"(document.getElementById('{felder[1][1:]}-doppelt') || {{}}).textContent")
+    assert hinweis == "Diese Nummer steht schon an „Platzhalter Teil A (2×), Stück 1“.", hinweis
+    assert s.js(f"document.querySelector('{felder[1]}').getAttribute('aria-describedby')") == f"{felder[1][1:]}-doppelt"
+    gespeichert(2)
+    assert s.js(f"(document.getElementById('{felder[1][1:]}-doppelt') || {{}}).textContent") == hinweis
+    als(u, s, "materialwart")
+    # Im Dialog „Bearbeiten“ des Artikels: die Gruppe „Seriennummern der Bestandteile“, je Stück ein Feld.
+    bearbeiten_oeffnen(s, d["kat_teile"])
+    assert text_von(s, "dialog[open] fieldset.mat-teilnr-satz > legend") == "Seriennummern der Bestandteile"
+    assert s.js("document.querySelectorAll('dialog[open] fieldset.mat-teilnr-satz input.mat-teilnr').length") == 4
+    klick(s, "dialog[open] [data-close]")
+
+
+def katalog_produktwechsel(u, d, s):
+    # Ersetzt test_material_produktwechsel.py::test_oberflaeche_statisch: Im Dialog „Bearbeiten“ eines ungeprüften Artikels
+    # „anderes Produkt“, Suche wie beim Anlegen, Folgen-Hinweis, „zurück zum bisherigen“, ein roter Knopf; Speichern schickt
+    # product_id, das Journal sagt „Produkt geändert“ (Feld „Produkt“, keine Kennung). Mit offenem Entwurf kein „anderes
+    # Produkt“, sondern der Satz des Servers (bestand.PRODUKT_ENTWURF).
+    from app.material.services import bestand
+    bearbeiten_oeffnen(s, d["kat_entwurf"])
+    assert s.js("!document.querySelector('dialog[open] #ad-anders')")
+    assert text_von(s, "dialog[open] #ad-produkt-hilfe") == bestand.PRODUKT_ENTWURF
+    klick(s, "dialog[open] [data-close]")
+    bearbeiten_oeffnen(s, d["kat_wechsel"])
+    assert s.js("document.querySelectorAll('dialog[open] .btn:not(.secondary)').length") == 1
+    assert s.js("!document.querySelector('dialog[open] .btn.danger, dialog[open] .btn.ghost')")
+    assert text_von(s, "dialog[open] #ad-produkt-hilfe") == "Bis zur ersten Prüfung änderbar – danach per Änderungsantrag.", text_von(s, "dialog[open] #ad-produkt-hilfe")
+    klick(s, "dialog[open] #ad-anders")
+    assert s.warte("!document.querySelector('dialog[open] #ad-wahl').hidden"), "Produktwahl öffnet nicht"
+    assert s.js("document.querySelector('dialog[open] #ad-q').placeholder") == "Hersteller, Modell, Bemerkung, Artikelnummer …"
+    befund = s.tippen("dialog[open] #ad-q", "Platzhalter Zusatz")
+    assert not befund, befund
+    wahl = "dialog[open] #ad-treffer button.mat-treffer-wahl"
+    assert s.warte(f"[...document.querySelectorAll('{wahl}')].some((b) => b.textContent.includes('Platzhalter Zusatz'))"), \
+        text_von(s, "dialog[open] #ad-treffer")
+    s.js(f"[...document.querySelectorAll('{wahl}')].find((b) => b.textContent.includes('Platzhalter Zusatz')).click()")
+    assert s.warte("!document.querySelector('dialog[open] #ad-folgen').hidden"), "kein Folgen-Hinweis"
+    folgen = text_von(s, "dialog[open] #ad-folgen")
+    assert folgen.startswith("Neues Produkt: Testwerk Platzhalter Zusatz Screwlock. Beim Speichern:"), folgen
+    assert text_von(s, "dialog[open] #ad-zurueck") == "zurück zum bisherigen", text_von(s, "dialog[open] #ad-zurueck")
+    assert "Platzhalter Zusatz" in text_von(s, "dialog[open] #ad-produkt")
+    von = len(u.protokoll)
+    klick(s, "dialog[open] #ad-ok")
+    assert s.warte("!document.querySelector('dialog[open]')", 15), text_von(s, "#toast")
+    assert anfragen_seit(u, von, "PUT", f"/artikel/{d['kat_wechsel']}")
+    assert u.sql("SELECT product_id FROM mat_item WHERE id = ?", (d["kat_wechsel"],))[0]["product_id"] == d["p_zusatz"]
+    vorbereiten(s, f"/materialablage/artikel/{d['kat_wechsel']}", '[data-act="bearbeiten"]')
+    journal = s.js("document.body.innerText")
+    assert "Produkt geändert" in journal and "product_id" not in journal, journal[-1500:]
+    eintrag = s.js("(() => { const t = [...document.querySelectorAll('main *')].filter((e) => e.children.length === 0 && "
+                   "e.textContent.trim() === 'Produkt'); return t.length; })()")
+    assert eintrag >= 1, eintrag
+
+
 def test_browser():
     from einfuehrung_browser import Umgebung, uebersprungen
     if uebersprungen():
@@ -1095,6 +1476,20 @@ def test_browser():
             mehr = "" if touch else ", Nutzerverwaltung und Suche außerhalb des Bereichs"
             print(f"Ordnerseite, Filter, Artikeldialoge, Freigaben{mehr} {breite}×{hoehe}{' Touch' if touch else ''}: bestanden "
                   f"({time.time() - los:.1f} s)")
+        # Der Katalog (Funktion „katalog“) zuletzt und einmal: seine Gliederungen stünden sonst in den Zielen der
+        # Abläufe oben, und die Abläufe ändern Produkte und Artikel.
+        los = time.time()
+        katalog_aufbauen(u, d)
+        s = u.seite("materialwart", 1280, 900, False, angebot=False)
+        try:
+            katalog_regel(u, d, s)
+            katalog_bemerkung(u, d, s)
+            katalog_bestandteile(u, d, s)
+            katalog_produktwechsel(u, d, s)
+            ohne_fehler(s)
+        finally:
+            s.schliessen()
+        print(f"Katalog: Name und Bemerkung, Bestandteile, Produktwechsel 1280×900: bestanden ({time.time() - los:.1f} s)")
     print("Browser bestanden.")
 
 

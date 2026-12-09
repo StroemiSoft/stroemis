@@ -4,6 +4,7 @@ python tests/test_regeln_quelltext.py  oder  pytest tests/test_regeln_quelltext.
 Hier steht nur, was sich nicht als Verhalten prüfen lässt, weil es um die Abwesenheit von etwas im Code geht. Die Regeln
 kommen gesammelt mit den Phasen des Umbaus dazu; jede nennt ihre Herkunft."""
 import os
+import re
 import sys
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -26,8 +27,8 @@ def test_kein_kamerabild():
 
 
 def test_journalfelder_in_beiden_sprachen():
-    """Ein Journalfeld trägt dieselbe Beschriftung im Server (beschriftung.FELD, für PDF und Export) und in der Oberfläche
-    (material.js) – die zwei Tabellen sind von Hand gepflegt."""
+    """Ein Journalfeld und eine Journalaktion tragen dieselbe Beschriftung im Server (beschriftung.FELD und .AKTION, für
+    PDF und Export) und in der Oberfläche (material.js) – die Tabellen sind von Hand gepflegt."""
     # Herkunft: test_material_setprotokolle.py::test_oberflaeche_statisch (Schritt 27).
     sys.path.insert(0, WURZEL)
     from app.material.services import beschriftung
@@ -35,6 +36,12 @@ def test_journalfelder_in_beiden_sprachen():
     # Dazu die Felder der Änderungsanträge (test_material_antrag.py::test_oberflaeche_statisch und ::…_pruefung).
     for feld in ("set_protokolle", "antrag", "beantragt_von", "ablehnung", "rueckruf_nicht_mehr", "rueckruf_neu"):
         assert f'{feld}: "{beschriftung.FELD[feld]}"' in js, feld
+    # Katalog: Seriennummern der Bestandteile, Produktwechsel (test_material_bestandteile.py und
+    # test_material_produktwechsel.py::test_oberflaeche_statisch) – Felder und Aktionen.
+    for feld in ("bestandteil_nummern", "produkt"):
+        assert f'{feld}: "{beschriftung.FELD[feld]}"' in js, feld
+    for aktion in ("bestandteile", "bestandteil_nummern", "produkt_geaendert"):
+        assert f'{aktion}: "{beschriftung.AKTION[aktion]}"' in js, aktion
     print("Journalfelder in beiden Sprachen bestanden.")
 
 
@@ -61,6 +68,55 @@ def test_doku_nennt_bedienelemente():
     for pfad in ("README.md", "CHANGELOG-Material.md"):
         assert "Durch Systemnummer ersetzen" in lies(pfad), pfad
     print("Doku nennt die Bedienelemente bestanden.")
+
+
+
+# Set-Rückbau (Plan „Tests nach Funktion“, katalog Teil A): die Set-Funktion ist ausgebaut, nur Lesetexte bleiben.
+ERLAUBT = {"app/material/models.py", "app/material/services/beschriftung.py", "app/material/services/bestand_leeren.py",
+           "tests/mat_welt.py", "tests/test_mat_katalog.py", "tests/test_regeln_quelltext.py"}
+SET_BEGRIFFE = re.compile(r"parent_item_id|lock_cause|set_lock_origin|set_pruefen|\bis_set\b|set_lauf_id|mat_item_set_slot|"
+                          r"mat_set_lauf|mat_set_protokoll_zeile|\b(?:sets|setlauf|setaustausch|setkopie)\.")
+
+
+def test_kein_set_rest():
+    """Kein Bezug mehr auf die Set-Strukturen in app/ und scripts/ (außer ERLAUBT; Docstrings und Kommentare zählen mit –
+    nur Hinweise auf „is_set“ als übergangener Schlüssel sind erlaubt) und keiner auf die Set-Module in tests/; keine
+    Set-Module; material.js ohne die Wege der Set-Funktion."""
+    # Herkunft: test_material_set_rueckbau.py::test_kein_set_rest (Set-Rückbau). Die Migration und den Altbestand prüft
+    # test_mat_katalog.py (test_set_rueckbau_*).
+    for name in ("sets", "setlauf", "setaustausch", "setkopie"):
+        assert not os.path.exists(os.path.join(WURZEL, "app", "material", "services", f"{name}.py")), name
+    assert not os.path.exists(os.path.join(WURZEL, "app", "material", "routes_sets.py"))
+    funde = []
+    for wurzel in ("app", "scripts"):
+        for ordner, _, dateien in os.walk(os.path.join(WURZEL, wurzel)):
+            for datei in dateien:
+                if not datei.endswith((".py", ".html")):
+                    continue
+                pfad = os.path.relpath(os.path.join(ordner, datei), WURZEL)
+                if pfad in ERLAUBT:
+                    continue
+                for n, zeile in enumerate(lies(pfad).splitlines(), start=1):
+                    if SET_BEGRIFFE.search(zeile.replace("„is_set“", "")):
+                        funde.append(f"{pfad}:{n}: {zeile.strip()[:100]}")
+    # Tests prüfen die Abwesenheit der Schlüssel („"is_set" not in …“) – dort zählen nur Bezüge auf die Set-Module.
+    for ordner, _, dateien in os.walk(os.path.join(WURZEL, "tests")):
+        for datei in dateien:
+            pfad = os.path.relpath(os.path.join(ordner, datei), WURZEL)
+            if datei.endswith(".py") and pfad not in ERLAUBT:
+                for n, zeile in enumerate(lies(pfad).splitlines(), start=1):
+                    if re.search(r"\b(?:sets|setlauf|setaustausch|setkopie)\.|test_material_sets", zeile):
+                        funde.append(f"{pfad}:{n}: {zeile.strip()[:100]}")
+    assert not funde, "\n".join(funde)
+    # Die Lesetexte des Journals (FELD, AKTION, SET_WERTE) behalten die Wörter der Set-Funktion für den Altbestand.
+    js = re.sub(r"\n  const (?:FELD|AKTION|SET_WERTE) = \{.*?\n  \};", "", lies("app/material/static/material.js"), flags=re.S)
+    for wort in ("Set anlegen", "Set prüfen", "set_lauf", "teil_von", "is_set", "Set-Ordner", "stueckliste-uebertragen",
+                 "/set-lauf", "teil-entnehmen", "aufloesen"):
+        assert wort not in js, wort
+    sys.path.insert(0, WURZEL)
+    from app.material.models import ORDNERARTEN
+    assert ORDNERARTEN["set"] == "Set"
+    print("Kein Set-Rest bestanden.")
 
 
 if __name__ == "__main__":
