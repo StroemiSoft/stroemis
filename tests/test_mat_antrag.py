@@ -674,7 +674,6 @@ def test_bescheid_nur_mit_recht():
     """Befund 2: Den Bescheid bekommt der Antragsteller nur, solange er den Artikel liest (Grund- oder Prüfrecht) – nach
     abgelaufener befristeter Prüffreigabe oder nach dem Verschieben in eine fremde Gliederung gar keinen; liest er ihn
     noch, wie bisher. Entscheiden die Materialwarte des Ordners, in dem der Artikel gerade liegt."""
-    from datetime import date, timedelta
     with antrag_post() as liste, tempfile.TemporaryDirectory() as tmp:
         t = antrag_welt(tmp)
         ext, ext_id = neues_konto(t.app, "extern@example.org", None, mat_pruefer=True, urkundennummer="1012-9999")
