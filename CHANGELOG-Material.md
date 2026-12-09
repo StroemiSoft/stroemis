@@ -16410,3 +16410,46 @@ geändert.
   `katalog.py`, `importer.py`, `cli.py`, `models.py` vorher und nachher dieselben Zeilen, `routes.py` 565 → 589,
   `durchgang.py` 68 → 267, `pruefung.py` 460 → 470 (der Durchgang im Browser); keine Zeile von `app/` verloren
   (15 066 → 15 491). Rechenzeit der beteiligten Dateien 64 s → 64 s (ohne Abdeckung, 4 Jobs), mit Abdeckung 171 s → 140 s.
+
+## Tests des Bestandsimports nach Funktion (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion bestandsimport (Bestandslisten aus Excel
+oder CSV: Probelauf, Übernehmen, Nacharbeit je Zielordner). Kein Code der App geändert.
+
+- **`tests/test_mat_bestandsimport.py`** (neu, 32 Tests, Dienst, Schnittstelle und Datenbank über den Test-Client),
+  gegliedert nach Verhalten: Lesen der Datei (CSV, xlsx, Grenzen), Spalten und Werte (Seriennummer ab 3 Zeichen, Daten,
+  Fälligkeit, Pflichtangaben, Sammelzeilen, Liste ohne Seriennummernspalte), Produktabgleich (Varianten zeilenweise,
+  Serie/Variante, fremde Dubletten, Rückruf im Probelauf, DEMO), Probelauf und Übernehmen (Vereinsliste von Ende zu Ende,
+  Probelauf schreibt nichts, Wiederholung, Ordnerspalte, Last), Nacharbeit (je Angabe übernehmen, Produkt melden mit
+  vorbelegter Meldung, CSV-Rundweg), Rechte, Seite und Hinweise, Datenschutz und Frist, Befunde vor der Auslieferung,
+  Migration 12. Die Herkunft steht als Kommentar am Test; die Welt wird je Prozess einmal gebaut und kopiert
+  (`bestandsimport_welt`, für zwei Gliederungen `zwei_gliederungen_welt`).
+- **`tests/test_mat_bestand_browser.py`** (Entscheidung 3: keine alte Browserdatei fällt weg, darum kein eigener Server)
+  um Abschnitt 8 „Bestandsimport“ ergänzt (nach dem Katalogimport, eigene Gliederung, 1280×900 und kurz 360×740):
+  Einstieg über „Export / Import“ (als Prüfer nur „Export“), Reiter und Ordnerleiste, Satz zur Abstimmung mit der
+  Plattform-Verwaltung (ohne Kontaktadresse keiner, am Telefon kurz); Datei zu groß vor und vom Server (413), anderer
+  Import läuft (429, „Erneut versuchen“); Bericht mit Personenspalte und Dateiinhalten nur als Text, nur „Übernehmen“
+  rot; Zuordnung ändern (ein Probelauf nach 600 ms, ein laufender bricht ab); Übernehmen mit Fokus auf dem Ergebnis,
+  dieselbe Datei gesperrt; Liste ohne Seriennummernspalte (Häkchen, seine vier Rücksetzer, STR-Nummern); Hinweise auf
+  offene Nacharbeit (Ordnerkopf, Menü, Übersicht, Sprung zum Abschnitt); Nacharbeit mit Karten (melden vorbelegt,
+  zeilenweise zuordnen, „Übernehmen“ an der Karte, Dialog „Übernommen“ 820 px mit Fokus auf dem Titel,
+  Material-Verwaltung legt an), Filter, „alle n offenen“ verwerfen, schon erledigte Zeilen mit „–“; am Telefon
+  Knöpfe in voller Breite, Kästchen links oben, Auswahl vorn in der Karte, „Übernommen“ als Karten. Ersetzt 73
+  Quelltext-Vergleiche aus `test_material_import::test_oberflaeche_statisch` (49),
+  `test_material_wuensche_2510::test_nacharbeit_oberflaeche` (11) und den Teilen Bestandsimport aus
+  `test_module_pwa_kontakt` (7), `test_module_letzte_offene` (4), `test_module_info_i` (1) und
+  `test_material_nachtrag_sammel` (1) – Grundsatz 3; drei weitere sind doppelt (`test_mat_recherche_browser`,
+  `test_regeln_quelltext::test_kein_ghost_knopf`).
+- **`tests/mat_welt.py`** ergänzt (Abschnitt „Bestandsimport“): `BESTANDSLISTE_KOPF`, `bestandsliste_xlsx`,
+  `grund_codes`, `mat_tabellen_stand`, `mat_texte`, `plus_monate`, `import_produkt`, `nacharbeit_offen`,
+  `nacharbeit_csv_lesen`, `dienst_abgelehnt`, `vereinsliste`, `bestandsimport_aufbau`/`_welt`, `zwei_gliederungen_welt`.
+  `test_material_dev_zuruecksetzen.py` und `test_material_bestand_leeren.py` holen ihre Helfer jetzt dort.
+- **Gelöscht:** `test_material_import.py` (30 Tests) und `test_material_systemnummer.py` (der letzte Test,
+  `test_import_drei_zeichen`, steht in `test_mat_bestandsimport.py`, sein Teil zur globalen Suche schon in
+  `test_mat_bestand.py::test_globalsuche`) ganz; aus `test_material_wuensche_2510.py` der Abschnitt W2 (drei Tests).
+  Die gemischten Tests in `test_module_pwa_kontakt.py`, `test_module_letzte_offene.py`, `test_module_info_i.py` und
+  `test_material_nachtrag_sammel.py` bleiben unverändert.
+- **Abdeckung:** `services/bestandsimport.py` (1 221), `services/tabelle.py` (178), `routes_import.py` (94),
+  `models.py`, `meldung.py`, `cli.py` vorher und nachher dieselben Zeilen, `routes.py` 635 → 637; `globalsuche.py` Zeile
+  95 trifft jetzt nur noch `test_mat_bestand.py`. Keine Zeile von `app/` verloren (16 888 → 16 912). Rechenzeit der
+  beteiligten Dateien 226 s → 221 s (ohne Abdeckung, 4 Jobs), mit Abdeckung 436 s → 405 s.

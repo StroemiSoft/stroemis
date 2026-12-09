@@ -29,7 +29,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_material import (H, PDF, gliederung, jpeg, katalog_grund, make_app, neuer_artikel,  # noqa: E402
                            pruef_formulare, umgebung)
-from test_material_import import csv_bytes, ok, uebernehmen  # noqa: E402
+from mat_welt import (antwort_ok as ok, bestandsimport_uebernehmen as uebernehmen,  # noqa: E402
+                      bestandsliste_csv as csv_bytes)
 from test_material_beispielbestand import laufen as beispiel_laufen  # noqa: E402
 from mat_welt import ordner as ordner_neu  # noqa: E402
 from mat_welt import endversion  # noqa: E402

@@ -35,6 +35,16 @@ test_mat_bestand.py.
      Import läuft, dann hochladen mit Fortschritt (gedrosselt), „Datei wird abgelegt …“, Fokus auf den Stand des Berichts,
      „Übernehmen“ mit Phase und Zahlen, nach dem Neuladen Fokus auf „Bericht ansehen“, „davon …“ in älteren Berichten.
      Ersetzt die Quelltext-Vergleiche aus test_material_importauftrag; die Schnittstelle prüft test_mat_katalogimport.py.
+  8. Bestandsimport (Funktion „bestandsimport“, nach 7 in derselben Seite, eigene Gliederung): Einstieg über „Export /
+     Import“, Reiter und Ordnerleiste, Satz zur Abstimmung mit der Plattform-Verwaltung; Datei zu groß (vor und vom
+     Server), anderer Import läuft (429), Bericht mit Personenspalte und Dateiinhalten nur als Text, Zuordnung ändern
+     (ein Probelauf nach 600 ms, ein laufender bricht ab), Übernehmen mit Fokus auf dem Ergebnis, dieselbe Datei gesperrt;
+     Liste ohne Seriennummernspalte (Häkchen und seine Rücksetzer); Hinweise auf offene Nacharbeit; Nacharbeit mit
+     Karten (melden vorbelegt, zeilenweise zuordnen, „Übernehmen“, Material-Verwaltung legt an), Filter, „alle n
+     offenen“ verwerfen, schon erledigte Zeilen; am Telefon (360×740) kurze Fassungen, Knöpfe und Karten. Ersetzt die
+     Quelltext-Vergleiche aus test_material_import, test_material_wuensche_2510 und die Teile Bestandsimport aus
+     test_module_pwa_kontakt, test_module_letzte_offene, test_module_info_i und test_material_nachtrag_sammel; die
+     Schnittstelle prüft test_mat_bestandsimport.py.
 Alle Namen und Nummern sind Platzhalter."""
 import json
 import os
@@ -1613,6 +1623,563 @@ def katalog_import(u, d, s):
         katalogimport_hinweis_fokus(s)
 
 
+# --- 8. Bestandsimport (Funktion „bestandsimport“, Plan „Tests nach Funktion“) ----------------------------------------------
+# Ersetzt (Grundsatz 3) test_material_import.py::test_oberflaeche_statisch und test_material_wuensche_2510.py::
+# test_nacharbeit_oberflaeche (material.js/.css), dazu die Teile Bestandsimport aus test_module_pwa_kontakt.py::
+# test_bestandsimport_satz_und_profil (importKontakt), test_module_letzte_offene.py::test_datenschutz_eine_zeile und
+# test_module_info_i.py::test_sichtbar_geblieben (IMPORT_PERSONEN) und test_material_nachtrag_sammel.py::
+# test_changelog_fokus_und_readme_csv („Als CSV herunterladen“). Die Schnittstelle prüft test_mat_bestandsimport.py.
+
+BI_KOPF = ["Hersteller", "Modell", "Seriennummer", "Ordner", "Kaufdatum", "Ausgegeben an", "<b>Titel</b>", "Größe",
+           "Standort"]
+BI_ZEILEN = [["Testwerk", "HMS Beta", "PH-BI-1", "", "", "", "", "", ""],
+             ["Testwerk", "HMS Beta", "PH-BI-2", "", "Frühjahr <i>2018</i>", "Platzhalter Person", "<b>x</b>", "", ""],
+             ["Nirgendwerk", "Platzhalter Phantom", "PH-BI-3", "", "", "", "", "L", "Lager"],
+             ["Nirgendwerk", "Platzhalter Phantom", "PH-BI-4", "", "", "", "", "M", "Lager"],
+             ["Importmeldewerk", "Platzhalter Delta", "PH-BI-5", "", "", "", "", "", ""],
+             ["Testwerk", "HMS Beta", "", '<a href="/x">MTW</a>', "", "", "", "", ""]]
+BI_ZU_GROSS = "Die Datei ist größer als 5 MB – bitte nur die Liste speichern (ohne Bilder und weitere Blätter) oder als CSV."
+BI_OHNE_SERIE_HILFE = ("Keine Spalte ist als Seriennummer zugeordnet. Steht die Seriennummer doch in einer Spalte, ordne sie oben "
+                       "unter „Spalten“ zu – dann braucht es kein Häkchen.")
+BI_NEU_BESCHRIFTEN = ("Alte Inventarnummern stehen in der Bemerkung und sind nicht suchbar – die Artikel bitte neu beschriften. "
+                      "Eine Liste dafür liefert „Export“ im Ordner.")
+
+
+def bi_aufbauen(u, d):
+    """„Platzhalter Import“ mit „Platzhalter Importlager“: der Materialwart verwaltet, der Prüfer liest."""
+    r = u.adm.post(f"{API}/ordner", json={"name": "Platzhalter Import", "kind": "gliederung"})
+    assert r.status_code == 201, r.get_json()
+    d["bi_gid"] = r.json["ordner"]["id"]
+    freigeben(u.adm, d["bi_gid"], u.ids["materialwart"], "verwalten")
+    freigeben(u.adm, d["bi_gid"], u.ids["pruefer"], "lesen")
+    d["bi_lager"] = ordner(u.adm, d["bi_gid"], "Platzhalter Importlager")
+
+
+def bi_csv(zeilen):
+    import csv
+    import io
+    buf = io.StringIO()
+    csv.writer(buf, delimiter=";", lineterminator="\r\n").writerows(zeilen)
+    return buf.getvalue().encode("utf-8-sig")
+
+
+def bi_datei(s, roh, name="liste.csv"):
+    """Eine Datei ins Feld „Datei wählen“ legen (wie gewählt) – ohne Pfad, auch für ein Chromium, das /tmp nicht liest."""
+    import base64
+    s.js(f"""(() => {{ const b = Uint8Array.from(atob({json.dumps(base64.b64encode(roh).decode())}), (c) => c.charCodeAt(0));
+      const dt = new DataTransfer(); dt.items.add(new File([b], {json.dumps(name)}, {{ type: 'text/csv' }}));
+      const f = document.querySelector('#bi-datei'); f.files = dt.files; f.dispatchEvent(new Event('change', {{ bubbles: true }}));
+      return true; }})()""")
+
+
+def bi_bericht(s, sek=15):
+    """Wartet auf den Bericht eines Probelaufs (die Reiter der Zeilen; kein Probelauf läuft oder folgt gleich) – liefert
+    den Text des Berichts."""
+    assert da(s, "document.querySelector('#bi-bericht .mat-import-reiter') && !document.querySelector('#bi-bericht.laedt') "
+                 "&& !document.querySelector('#bi-stand p')", sek), (text_von(s, "#bi-stand"), text_von(s, "#bi-bericht"))
+    return text_von(s, "#bi-bericht")
+
+
+def bi_knopf(s):
+    """Text, Klasse und disabled des Knopfs „Übernehmen: …“ – None, wenn es ihn nicht gibt."""
+    return s.js("(() => { const k = document.querySelector('#bi-bericht [data-act=\"bi-uebernehmen\"]'); "
+                "return k ? [k.textContent.trim(), k.className, k.disabled] : null; })()")
+
+
+def bi_probelaeufe(u, von):
+    return [p for m, p, _ in u.protokoll[von:] if m == "POST" and p.endswith("/import/probelauf")]
+
+
+def bi_seite(s, lager):
+    vorbereiten(s, f"/materialablage/ordner/{lager}/import", "#bi-nacharbeit .mat-nacharbeit-kopf, #bi-nacharbeit .leerzustand")
+    alle_zu(s)
+
+
+def bi_karte(s, teil):
+    """Der Index (data-i) der Karte der Nacharbeit, deren Angabe teil enthält."""
+    i = s.js(f"(() => {{ const k = [...document.querySelectorAll('.mat-na-karte')].find((k) => k.querySelector('.mat-na-angabe')"
+             f".textContent.includes({json.dumps(teil)})); return k ? [...document.querySelectorAll('.mat-na-karte')].indexOf(k) : null; }})()")
+    assert i is not None, (teil, text_von(s, "#bi-nacharbeit"))
+    return i
+
+
+def bi_karte_knoepfe(s, i):
+    """Klasse, Text und data-act der Knöpfe der Karte i."""
+    return s.js(f"[...[...document.querySelectorAll('.mat-na-karte')][{i}].querySelectorAll('.btn-row button')]"
+                ".map((b) => [b.className, b.textContent.trim(), b.dataset.act])")
+
+
+def bi_karte_text(s, i):
+    return s.js(f"[...document.querySelectorAll('.mat-na-karte')][{i}].textContent.replace(/\\s+/g, ' ').trim()")
+
+
+def bi_dialog(s, titel_anfang, sek=10):
+    assert da(s, f"document.querySelector('dialog[open] h2') && document.querySelector('dialog[open] h2').textContent"
+                 f".startsWith({json.dumps(titel_anfang)})", sek), text_von(s, "dialog[open]")
+    return text_von(s, "dialog[open]")
+
+
+def bi_einstieg(u, d, s):
+    """Einstieg über „Export / Import“ im Ordnerkopf, Reiter und Ordnerleiste, Satz zur Abstimmung (importKontakt)."""
+    lager = d["bi_lager"]
+    als(u, s, "pruefer")
+    vorbereiten(s, f"/materialablage/ordner/{lager}", "details.mat-menue")
+    menue = s.js("[...document.querySelectorAll('details.mat-menue')].map((m) => [m.querySelector('summary').textContent.trim(), "
+                 "[...m.querySelectorAll('a strong')].map((a) => a.textContent)])")
+    export = [x for x in menue if x[0].startswith("Export")]
+    assert len(export) == 1 and export[0][0] == "Export" and "Bestandsliste importieren" not in export[0][1], menue  # nur lesen
+    als(u, s, "materialwart")
+    vorbereiten(s, f"/materialablage/ordner/{lager}", "details.mat-menue")
+    menue = s.js("[...document.querySelectorAll('details.mat-menue')].map((m) => [m.querySelector('summary').textContent.trim(), "
+                 "[...m.querySelectorAll('a strong')].map((a) => a.textContent)])")
+    export = [x for x in menue if x[0].startswith("Export")]
+    assert len(export) == 1 and export[0][0] == "Export / Import" and export[0][1][-1] == "Bestandsliste importieren", menue
+    assert not any(x.startswith("Nacharbeit") for x in export[0][1]), menue                    # noch nichts offen
+    # Die Seite: Reiter „Bestand“ markiert, Ordnerleiste mit dem Zielordner markiert.
+    bi_seite(s, lager)
+    assert text_von(s, "main h1").startswith("Bestandsliste importieren")
+    assert s.js("document.querySelector('.mat-nav a[aria-current=page]').dataset.nav") == "bestand"
+    assert s.js("!document.querySelector('#mat-side').hidden && document.querySelector('#mat-shell').classList.contains('mit-leiste')")
+    assert da(s, f"document.querySelector('#mat-side [aria-current=page]') && document.querySelector('#mat-side [aria-current=page]')"
+                 f".getAttribute('href').endsWith('/ordner/{lager}')", 5), "Zielordner in der Leiste"
+    # Satz zur Abstimmung über dem Abschnitt „Neue Liste“: die lange Fassung, kein „i“, Link an die Kontaktadresse.
+    k = s.js("""(() => { const p = document.querySelector('.mat-import-kontakt'); if (!p) return null;
+      let n = p.nextElementSibling; return { vor: n && n.id, lang: getComputedStyle(p.querySelector('.lang')).display,
+        kurz: getComputedStyle(p.querySelector('.kurz')).display, text: p.querySelector('.lang').textContent.replace(/\\s+/g, ' '),
+        href: p.querySelector('a').getAttribute('href'), a: p.querySelector('a').textContent, i: p.querySelectorAll('.info').length }; })()""")
+    adresse = u.app.config["KONTAKT_EMAIL"]
+    assert k == {"vor": "bi-neu", "lang": "inline", "kurz": "none", "i": 0, "href": f"mailto:{adresse}", "a": adresse,
+                 "text": "Übernimmst du einen bestehenden Bestand? Stimm dich vorher mit der Plattform-Verwaltung ab:"}, k
+    # Ohne Kontaktadresse kein Satz.
+    u.app.config["KONTAKT_EMAIL"] = ""
+    try:
+        bi_seite(s, lager)
+        assert not s.js("document.querySelector('.mat-import-kontakt')")
+    finally:
+        u.app.config["KONTAKT_EMAIL"] = adresse
+
+
+def bi_neue_liste(u, d, s):
+    """Datei wählen: zu groß (vor und vom Server), belegt (429), Bericht mit Spalten, Zuordnung ändern, Übernehmen."""
+    from app.material.services import bestandsimport, tabelle
+    lager = d["bi_lager"]
+    bi_seite(s, lager)
+    # Größer als 5 MB: kein Probelauf, der Satz sofort.
+    von = len(u.protokoll)
+    s.js("""(() => { const dt = new DataTransfer(); dt.items.add(new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'gross.csv'));
+      const f = document.querySelector('#bi-datei'); f.files = dt.files; f.dispatchEvent(new Event('change', { bubbles: true })); })()""")
+    assert da(s, "document.querySelector('#bi-stand .error')", 5), text_von(s, "#bi-stand")
+    assert text_von(s, "#bi-stand .error") == BI_ZU_GROSS and text_von(s, "#bi-name").startswith("gross.csv · ")
+    s.b.warten(0.3)
+    assert not bi_probelaeufe(u, von)
+    # Der Server sagt 413 (hier mit kleiner Grenze): derselbe Satz statt der Meldung des Servers.
+    roh = bi_csv([BI_KOPF] + BI_ZEILEN)
+    alt_max = tabelle.MAX_BYTES
+    tabelle.MAX_BYTES = 100
+    try:
+        bi_datei(s, roh)
+        assert da(s, "document.querySelector('#bi-stand .error')", 10), text_von(s, "#bi-stand")
+    finally:
+        tabelle.MAX_BYTES = alt_max
+    assert text_von(s, "#bi-stand .error") == BI_ZU_GROSS and len(bi_probelaeufe(u, von)) == 1
+    assert not s.js("document.querySelector('#bi-stand [data-act=bi-wiederholen]')")
+    # Ein anderer Import läuft (429): die Meldung mit „Erneut versuchen“; danach geht es.
+    alt_warten = bestandsimport.SPERRE_WARTEN
+    bestandsimport.SPERRE_WARTEN = 0.1
+    assert bestandsimport.SPERRE.acquire(timeout=5)
+    try:
+        bi_datei(s, roh)
+        assert da(s, "document.querySelector('#bi-stand .error [data-act=bi-wiederholen]')", 10), text_von(s, "#bi-stand")
+        assert "anderer Bestandsimport" in text_von(s, "#bi-stand .error")
+        assert s.js("document.querySelector('#bi-stand [data-act=bi-wiederholen]').className") == "lnk"
+    finally:
+        bestandsimport.SPERRE.release()
+        bestandsimport.SPERRE_WARTEN = alt_warten
+    tippe(s, "#bi-stand [data-act=bi-wiederholen]")
+    bericht = bi_bericht(s)
+    # Die Konsole meldet die beiden absichtlich abgewiesenen Probeläufe – nur sie.
+    s.sammeln()
+    erwartet = [f for f in s.fehler if re.search(r"status of (413|429) .*/import/probelauf$", f)]
+    assert len(erwartet) == 2, s.fehler
+    s.fehler = [f for f in s.fehler if f not in erwartet]
+    # Dateiinhalte nur als Text: kein Element aus Spaltentitel, Beispiel, Ordner oder Datum.
+    assert not s.js("document.querySelector('#bi-bericht b, #bi-bericht i, #bi-bericht a[href=\"/x\"], #bi-bericht img')")
+    beispiele = s.js("[...document.querySelectorAll('#bi-bericht .mat-beispiel')].map((e) => e.textContent)")
+    assert "<b>x</b>" in beispiele, beispiele
+    spalten = s.js("[...document.querySelectorAll('#bi-bericht .mat-spaltenwahl td[data-l=Spalte]')].map((e) => e.textContent)")
+    assert "<b>Titel</b>" in spalten, spalten
+    # Personenspalte: gesperrt; „Personen werden nicht übernommen.“ sichtbar, der Rest im „i“ an „Spalten“.
+    assert text_von(s, "#bi-bericht details.mat-import-spalten > p.help") == "Personen werden nicht übernommen."
+    info = s.js("document.querySelector('#bi-bericht details.mat-import-spalten summary .info-text').textContent")
+    assert "Artikel ordnest du nach dem Import im Ordner über „Zuordnen“ einer Person zu." in info, info
+    assert "Personenangaben – werden nicht übernommen" in text_von(s, "#bi-bericht .mat-spaltenwahl")
+    # Gründe und Hinweise als Text (Ordner mit HTML, Kaufdatum mit HTML).
+    gruende = s.js("[...document.querySelectorAll('#bi-bericht .mat-gruende li, #bi-bericht .mat-hinweise li, "
+                   "#bi-bericht .mat-austausch-liste li')].map((e) => e.textContent)")
+    assert any('<a href="/x">MTW</a>' in g for g in gruende), gruende
+    # Zahlen im Knopf; rot nur er (die Knopfregel der Seite), „Neu wählen“ grau davor.
+    assert bi_knopf(s) == ["Übernehmen: 2 Artikel anlegen, 4 Zeilen in die Nacharbeit", "btn", False], bi_knopf(s)
+    assert s.js("[...document.querySelectorAll('main .btn')].filter((b) => b.getClientRects().length && "
+                "!b.classList.contains('secondary')).map((b) => b.dataset.act)") == ["bi-uebernehmen"]
+    assert s.js("[...document.querySelectorAll('#bi-bericht .mat-import-knoepfe .btn')].map((b) => b.textContent.trim())")[0] == "Neu wählen"
+    # Die Frist der Nacharbeit steht über den Knöpfen.
+    assert bestandsimport.FRIST_TEXT in s.js("[...document.querySelectorAll('#bi-bericht > p.help')].map((p) => p.textContent)"), bericht
+    # Reiter „Nacharbeit“: Nummern und Daten am Stück.
+    tippe(s, '#bi-bericht [data-act=bi-reiter][data-r="nacharbeit"]')
+    assert da(s, "document.querySelector('#bi-bericht table.mat-import-zeilen .mat-ungeteilt')", 5)
+    assert stil(s, "#bi-bericht table.mat-import-zeilen .mat-ungeteilt", "whiteSpace", "overflowWrap") == ["nowrap", "normal"]
+    assert s.js("[...document.querySelectorAll('#bi-bericht table.mat-import-zeilen tbody tr')].length") == 4
+    # Zuordnung ändern: sofort „Zuordnung geändert …“, „Übernehmen“ gesperrt; zwei Änderungen kurz nacheinander ergeben
+    # EINEN Probelauf, 600 ms nach der letzten.
+    von = len(u.protokoll)
+    s.waehlen('#bi-bericht select[data-spalte="7"]', "ignorieren")
+    assert text_von(s, "#bi-stand") == "Zuordnung geändert – der Probelauf folgt gleich …"
+    assert bi_knopf(s)[2] is True
+    s.waehlen('#bi-bericht select[data-spalte="8"]', "ignorieren")
+    s.b.warten(0.3)
+    assert not bi_probelaeufe(u, von)
+    bi_bericht(s)
+    assert da(s, "!document.querySelector('#bi-stand p')", 5) and len(bi_probelaeufe(u, von)) == 1, u.protokoll[von:]
+    assert bi_knopf(s)[2] is False
+    # Läuft ein Probelauf, bricht eine neue Zuordnung ihn ab (der Satz sagt „folgt gleich“, nicht „läuft“).
+    echt = bestandsimport.probelauf
+
+    def langsam(*a, **kw):
+        time.sleep(1.5)
+        return echt(*a, **kw)
+    bestandsimport.probelauf = langsam
+    try:
+        tippe(s, "#bi-bericht [data-act=bi-automatisch]")          # „Zuordnung wie erkannt“
+        assert da(s, "(document.querySelector('#bi-stand') || {}).textContent === 'Probelauf läuft …'", 5), text_von(s, "#bi-stand")
+        s.waehlen('#bi-bericht select[data-spalte="7"]', "ignorieren")
+        assert text_von(s, "#bi-stand") == "Zuordnung geändert – der Probelauf folgt gleich …"
+        bi_bericht(s, 20)
+    finally:
+        bestandsimport.probelauf = echt
+    assert s.js("document.querySelector('#bi-bericht select[data-spalte=\"7\"]').value") == "ignorieren"
+    tippe(s, "#bi-bericht [data-act=bi-automatisch]")
+    bi_bericht(s)
+    assert da(s, "document.querySelector('#bi-bericht select[data-spalte=\"7\"]').value === 'bemerkung'", 10)
+    assert not s.js("document.querySelector('#bi-bericht [data-act=bi-automatisch]')")
+    # Übernehmen: Ergebnis mit Fokus, Reiter „angelegt“ mit den neuen Nummern, Satz zum Beschriften.
+    tippe(s, "#bi-bericht [data-act=bi-uebernehmen]")
+    assert da(s, "document.querySelector('#bi-bericht .mat-austausch-stand')", 15), text_von(s, "#bi-bericht")
+    assert text_von(s, "#bi-bericht .mat-austausch-stand") == "Übernommen: 2 Artikel angelegt, 4 Zeilen in die Nacharbeit."
+    assert s.js("document.activeElement.classList.contains('mat-austausch-stand')"), s.js("document.activeElement.outerHTML")
+    assert BI_NEU_BESCHRIFTEN in text_von(s, "#bi-bericht")
+    nummern = s.js("[...document.querySelectorAll('#bi-bericht table.mat-angelegt a.mat-inv')].map((a) => a.textContent)")
+    assert nummern == [z["inventory_no"] for z in u.sql("SELECT inventory_no FROM mat_item WHERE folder_id = ? ORDER BY id",
+                                                        (lager,))], nummern
+    assert stil(s, "#bi-bericht table.mat-angelegt .mat-ungeteilt", "whiteSpace") == ["nowrap"]
+    assert s.js("[...document.querySelectorAll('#bi-bericht .mat-import-knoepfe .btn')].map((b) => [b.className, b.textContent.trim()])") \
+        == [["btn secondary", "Weitere Liste importieren"]]
+    assert da(s, "document.querySelector('#bi-nacharbeit h2').textContent === 'Nacharbeit – 4 offen'", 10), text_von(s, "#bi-nacharbeit h2")
+    # Dieselbe Datei gleich noch einmal: gesperrt bis …, kein „Übernehmen“.
+    bi_datei(s, roh)
+    text = bi_bericht(s)
+    assert "noch einmal übernehmen geht erst ab" in text and " Uhr (dann „Probelauf wiederholen“)" in text, text
+    assert bi_knopf(s) is None
+
+
+def bi_ohne_serie(u, d, s):
+    """Liste ohne Seriennummernspalte: Kästchen über dem roten Knopf, gesperrt bis zum Häkchen; neue Datei, neuer
+    Probelauf, geänderte Zuordnung und „Neu wählen“ nehmen es zurück; mit Häkchen bekommt jeder Artikel eine STR-Nummer."""
+    lager = d["bi_lager"]
+    bi_seite(s, lager)
+    roh = bi_csv([["Hersteller", "Modell", "Kennung", "Bemerkung"], ["Testwerk", "HMS Beta", "PH-K-1", ""],
+                  ["Testwerk", "HMS Beta", "PH-K-2", ""]])
+    haken = "document.querySelector('#bi-ohne-serie')"
+
+    def setzen():
+        tippe(s, "#bi-ohne-serie")
+        assert s.js(f"{haken}.checked") and bi_knopf(s)[2] is False
+
+    def zurueck(wie):
+        assert da(s, f"{haken} && !{haken}.checked", 10), wie
+        assert bi_knopf(s)[2] is True, wie
+    bi_datei(s, roh, "ohne.csv")
+    bi_bericht(s)
+    r = s.js("""(() => { const h = document.querySelector('#bi-ohne-serie'), k = document.querySelector('[data-act="bi-uebernehmen"]');
+      return { satz: h.closest('label').textContent.trim(), hilfe: document.getElementById(h.getAttribute('aria-describedby')).textContent,
+               vor: Boolean(h.compareDocumentPosition(k.closest('.mat-import-knoepfe')) & Node.DOCUMENT_POSITION_FOLLOWING) }; })()""")
+    assert r == {"satz": "Diese Liste hat keine Seriennummern – alle 2 Artikel bekommen eine Seriennummer vom System (STR-…).",
+                 "hilfe": BI_OHNE_SERIE_HILFE, "vor": True}, r
+    zurueck("anfangs")
+    # Das Häkchen gibt den Knopf frei, ohne neu zu zeichnen: dasselbe Kästchen, der Fokus bleibt daran.
+    s.js(f"{haken}.dataset.alt = '1'")
+    setzen()
+    assert s.js(f"{haken}.dataset.alt") == "1" and s.js("document.activeElement.id") == "bi-ohne-serie"
+    tippe(s, "#bi-bericht [data-act=bi-wiederholen]")                 # neuer Probelauf
+    bi_bericht(s)
+    zurueck("Probelauf wiederholen")
+    setzen()
+    s.waehlen('#bi-bericht select[data-spalte="3"]', "ignorieren")    # geänderte Zuordnung
+    assert not s.js(f"{haken}.checked") and bi_knopf(s)[2] is True
+    bi_bericht(s)
+    zurueck("Zuordnung")
+    setzen()
+    bi_datei(s, roh, "ohne.csv")                                       # dieselbe Datei neu gewählt
+    bi_bericht(s)
+    zurueck("neue Datei")
+    setzen()
+    s.js("document.querySelector('#bi-datei').click = () => {}")      # „Neu wählen“ öffnet sonst die Dateiauswahl
+    tippe(s, "#bi-bericht [data-act=bi-neu]")
+    assert da(s, "!document.querySelector('#bi-bericht').textContent.trim()", 5)
+    bi_datei(s, roh, "ohne.csv")
+    bi_bericht(s)
+    zurueck("Neu wählen")
+    setzen()
+    bis = u.sql("SELECT MAX(id) AS n FROM mat_item")[0]["n"]
+    tippe(s, "#bi-bericht [data-act=bi-uebernehmen]")
+    assert da(s, "document.querySelector('#bi-bericht .mat-austausch-stand')", 15), text_von(s, "#bi-bericht")
+    serien = [z["serial_no"] for z in u.sql("SELECT serial_no FROM mat_item WHERE folder_id = ? AND id > ? ORDER BY id",
+                                            (lager, bis))]
+    assert len(serien) == 2 and all(x.startswith("STR-") for x in serien), serien
+
+
+def bi_hinweise(u, d, s):
+    """Offene Nacharbeit: Hinweis im Ordnerkopf, Eintrag im Menü, Hinweis auf der Übersicht; der Link springt zur Nacharbeit."""
+    lager = d["bi_lager"]
+    vorbereiten(s, f"/materialablage/ordner/{lager}", "details.mat-menue")
+    hinweis = s.js("(() => { const p = [...document.querySelectorAll('p.notice')].find((x) => x.textContent.includes('Bestandsimport'));"
+                   " return p ? [p.textContent.replace(/\\s+/g, ' ').trim(), p.querySelector('a').getAttribute('href')] : null; })()")
+    assert hinweis == ["Aus einem Bestandsimport warten 4 Zeilen auf Nacharbeit. Nacharbeit öffnen",
+                       f"/materialablage/ordner/{lager}/import#bi-nacharbeit"], hinweis
+    eintraege = s.js("[...document.querySelectorAll('details.mat-menue')].find((m) => m.querySelector('summary').textContent"
+                     ".startsWith('Export')).querySelectorAll('a strong')].map((a) => a.textContent)".replace(
+                         "[...document", "[...[...document", 1))
+    assert eintraege[-2:] == ["Bestandsliste importieren", "Nacharbeit (4 offen)"], eintraege
+    vorbereiten(s, "/materialablage", "#mat-ue")
+    start = s.js("(() => { const p = [...document.querySelectorAll('p.notice')].find((x) => x.textContent.includes('Nacharbeit aus "
+                 "Bestandsimporten')); return p ? [...p.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href'), "
+                 "p.textContent.replace(/\\s+/g, ' ').trim()]) : null; })()")
+    assert start == [["Platzhalter Import / Platzhalter Importlager", f"/materialablage/ordner/{lager}/import#bi-nacharbeit",
+                      "Nacharbeit aus Bestandsimporten: Platzhalter Import / Platzhalter Importlager (4)"]], start
+    tippe(s, f'p.notice a[href="/materialablage/ordner/{lager}/import#bi-nacharbeit"]')
+    assert da(s, "document.querySelector('#bi-nacharbeit .mat-nacharbeit-kopf')", 15)
+    assert da(s, "Math.abs(document.querySelector('#bi-nacharbeit').getBoundingClientRect().top) < 120", 5), \
+        s.js("document.querySelector('#bi-nacharbeit').getBoundingClientRect().top")
+
+
+def bi_nacharbeit(u, d, s):
+    """Nacharbeit: Kopf mit „Als CSV herunterladen“, Frist, Karten (melden, zuordnen – auch zeilenweise –, übernehmen),
+    Dialoge mit Fokus, Material-Verwaltung legt an, Filter, „alle n offenen“ verwerfen, schon erledigte Zeilen."""
+    lager = d["bi_lager"]
+    bi_seite(s, lager)
+    s.sammeln()
+    url = f"{u.basis}{API}/ordner/{lager}/nacharbeit?gruppe=alle&seite=1"
+    assert any(a == url for a, _, _ in s.anfragen), [a for a, _, _ in s.anfragen if "nacharbeit" in a]
+    na = u.app.test_client()
+    from einfuehrung_browser import PASSWORT, mail
+    na.post("/api/auth/login", json={"email": mail("materialwart"), "password": PASSWORT})
+    stand = na.get(f"{API}/ordner/{lager}/nacharbeit").get_json()
+    # Kopf: ein Eintrag im Menü-Baustein wird ein grauer Knopf.
+    assert s.js(f"(() => {{ const a = document.querySelector('.mat-nacharbeit-kopf a[href=\"/materialablage/ordner/{lager}/nacharbeit.csv\"]');"
+                " return a ? [a.className, a.textContent] : null; })()") == ["btn secondary small", "Als CSV herunterladen"]
+    assert stand["frist"] in text_von(s, "#bi-nacharbeit > p.help")
+    offen_bis = s.js("[...document.querySelectorAll('#bi-nacharbeit table.mat-na-zeilen td[data-l=Gründe] .small')].map((e) => e.textContent)")
+    assert offen_bis and all(x == f"offen bis {fmt(z['offen_bis'][:10])}" for x, z in zip(offen_bis, stand["zeilen"])), (offen_bis, stand["zeilen"][:1])
+    # Bemerkung aus zwei Spalten: je Spalte eine Zeile.
+    assert stil(s, "#bi-nacharbeit .mat-na-bem", "whiteSpace") == ["pre-line"]
+    assert s.js("(() => { const e = document.querySelector('#bi-nacharbeit .mat-na-bem'); return e.getClientRects().length; })()") >= 1
+    assert s.js("(() => { const e = document.querySelector('#bi-nacharbeit .mat-na-bem'); const r = document.createRange(); "
+                "r.selectNodeContents(e); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; })()") == 2
+    # Karten als Materialwart: „Fehlendes Produkt melden“ statt „Im Katalog anlegen“, alle Knöpfe grau.
+    i = bi_karte(s, "Importmeldewerk")
+    assert "nicht im Katalog" in bi_karte_text(s, i)
+    assert bi_karte_knoepfe(s, i) == [["btn secondary small", "Produkt zuordnen", "na-gruppe-zuordnen"],
+                                      ["btn secondary small", "Fehlendes Produkt melden", "na-melden"]], bi_karte_knoepfe(s, i)
+    # Melden: vorbelegt aus der Karte (auch die Bemerkung), geschickt an die Nacharbeit mit der Angabe.
+    karte = next(g for g in stand["gruppen"] if g["hersteller"] == "Importmeldewerk")
+    tippe(s, f'.mat-na-karte [data-act="na-melden"][data-i="{i}"]')
+    bi_dialog(s, "Fehlendes Produkt melden")
+    werte = s.js("['me-her', 'me-mod', 'me-art', 'me-norm', 'me-kat', 'me-note'].map((x) => document.getElementById(x).value)")
+    assert werte == ["Importmeldewerk", "Platzhalter Delta", "", "", "", karte["meldung_bemerkung"]], werte
+    assert s.js("document.querySelectorAll('#me-kat option').length") > 1             # die Kategorien zur Wahl
+    von = len(u.protokoll)
+    tippe(s, "dialog[open] #me-ok")
+    assert da(s, "!document.querySelector('dialog[open]')", 10), text_von(s, "dialog[open]")
+    posts = [p for m, p, _ in u.protokoll[von:] if m == "POST"]
+    assert posts == [f"{API}/ordner/{lager}/nacharbeit/melden"], posts
+    m = u.sql("SELECT note FROM mat_product_request WHERE manufacturer = 'Importmeldewerk'")
+    assert len(m) == 1 and m[0]["note"] == karte["meldung_bemerkung"], m
+    assert da(s, f"[...document.querySelectorAll('.mat-na-karte')][{bi_karte(s, 'Importmeldewerk')}].textContent.includes('Gemeldet')", 10)
+    assert [k[2] for k in bi_karte_knoepfe(s, bi_karte(s, "Importmeldewerk"))] == ["na-gruppe-zuordnen"]
+    # Eine Zeile der Karte „Phantom“ einzeln zuordnen (Suche, Fokus auf „Zuordnen“), danach gleich „übernehmen?“.
+    zeile = s.js("[...document.querySelectorAll('#bi-nacharbeit table.mat-na-zeilen tbody tr')].find((r) => r.textContent.includes('PH-BI-3')).dataset.id")
+    tippe(s, f'#bi-nacharbeit input.mat-na-wahl[value="{zeile}"]')
+    assert text_von(s, "#na-sammel-n") == "1 Zeile ausgewählt"
+    tippe(s, "#na-sammel [data-act=na-zeilen-zuordnen]")
+    bi_dialog(s, "Produkt zuordnen: 1 Zeile")
+    befund = s.tippen("dialog[open] #nz-q", "HMS Beta")
+    assert not befund, befund
+    assert da(s, "document.querySelector('dialog[open] #nz-treffer .mat-treffer-wahl')", 10), text_von(s, "dialog[open]")
+    tippe(s, "dialog[open] #nz-treffer .mat-treffer-wahl")
+    assert da(s, "document.activeElement && document.activeElement.id === 'nz-ok'", 5), s.js("document.activeElement.outerHTML")
+    tippe(s, "dialog[open] #nz-ok")
+    text = bi_dialog(s, "Zugeordnet – übernehmen?")
+    assert "1 Zeile zugeordnet." in text and "1 Zeile geprüft: 1 übernehmbar" in text, text
+    assert s.js("[...document.querySelectorAll('dialog[open] .dlg-actions .btn')].map((b) => [b.className, b.textContent.trim()])") == \
+        [["btn secondary", "Abbrechen"], ["btn mat-knopf-umbruch", "1 Artikel übernehmen"]]
+    assert stil(s, "dialog[open] #np-ok", "whiteSpace") == ["normal"]
+    tippe(s, "dialog[open] [data-close]")
+    alle_zu(s)
+    i = bi_karte(s, "Phantom")
+    assert "zeilenweise zugeordnet: 1 von 2" in bi_karte_text(s, i) and "nicht im Katalog" in bi_karte_text(s, i), bi_karte_text(s, i)
+    assert [k[1] for k in bi_karte_knoepfe(s, i)] == ["Produkt zuordnen", "Fehlendes Produkt melden", "Übernehmen"]
+    assert all(k[0] == "btn secondary small" for k in bi_karte_knoepfe(s, i))
+    # „Produkt zuordnen“ an der Karte sagt, dass es die zeilenweise Zuordnung ersetzt.
+    tippe(s, f'.mat-na-karte [data-act="na-gruppe-zuordnen"][data-i="{i}"]')
+    text = bi_dialog(s, "Produkt zuordnen: Nirgendwerk Platzhalter Phantom")
+    assert "Das ersetzt die zeilenweise Zuordnung (1 Zeile)" in text, text
+    alle_zu(s)
+    # „Übernehmen“ an der Karte: prüft genau diese Angabe; „1 Artikel übernehmen“ → Ergebnis breit, Fokus auf dem Titel.
+    von = len(u.protokoll)
+    tippe(s, f'.mat-na-karte [data-act="na-uebernehmen"][data-i="{i}"]')
+    text = bi_dialog(s, "Übernehmen")
+    assert "2 Zeilen geprüft: 1 übernehmbar, 1 weiter offen." in text, text
+    tippe(s, "dialog[open] #np-ok")
+    bi_dialog(s, "Übernommen")
+    assert s.js("document.activeElement.tagName + ' ' + document.activeElement.textContent") == "H2 Übernommen"
+    assert s.js("document.querySelector('dialog[open]').classList.contains('mat-uebernommen')")
+    assert s.js("Math.round(document.querySelector('dialog[open]').getBoundingClientRect().width)") == 820
+    assert s.js("[...document.querySelectorAll('dialog[open] .mat-dlg-liste table.mat-angelegt th')].map((t) => t.textContent)")[0] == "Nacharbeit-Nr."
+    assert stil(s, "dialog[open] .mat-dlg-liste", "containerType", "containerName") == ["inline-size", "mat-seite"]
+    assert BI_NEU_BESCHRIFTEN in text_von(s, "dialog[open]")
+    pruefen = [p for m, p, _ in u.protokoll[von:] if m == "POST" and p.endswith("/nacharbeit/pruefen")]
+    assert len(pruefen) == 2, pruefen
+    alle_zu(s)
+    assert not s.js("document.querySelector('#dlg').classList.contains('mat-uebernommen')")
+    # Die Material-Verwaltung: „Im Katalog anlegen“ statt „Melden“; ganz zugeordnet heißt die Karte „zugeordnet“.
+    als(u, s, "matverwaltung")
+    bi_seite(s, lager)
+    i = bi_karte(s, "Phantom")
+    assert [k[1] for k in bi_karte_knoepfe(s, i)] == ["Produkt zuordnen", "Im Katalog anlegen"], bi_karte_knoepfe(s, i)
+    tippe(s, f'.mat-na-karte [data-act="na-gruppe-zuordnen"][data-i="{i}"]')
+    bi_dialog(s, "Produkt zuordnen")
+    befund = s.tippen("dialog[open] #nz-q", "HMS Beta")
+    assert not befund, befund
+    assert da(s, "document.querySelector('dialog[open] #nz-treffer .mat-treffer-wahl')", 10)
+    tippe(s, "dialog[open] #nz-treffer .mat-treffer-wahl")
+    tippe(s, "dialog[open] #nz-ok")
+    bi_dialog(s, "Zugeordnet – übernehmen?")
+    alle_zu(s)
+    assert da(s, f"[...document.querySelectorAll('.mat-na-karte')][{bi_karte(s, 'Phantom')}].querySelector('.mat-na-art').textContent === 'zugeordnet'", 10)
+    i = bi_karte(s, "Phantom")
+    assert [k[1] for k in bi_karte_knoepfe(s, i)] == ["Produkt zuordnen", "Übernehmen"], bi_karte_knoepfe(s, i)
+    als(u, s, "materialwart")
+    bi_seite(s, lager)
+    # Die Nacharbeits-CSV vor dem Verwerfen (für „schon erledigt“ unten).
+    csv_daten = na.get(f"/materialablage/ordner/{lager}/nacharbeit.csv").data
+    # Filter „Ordner“: eine Zeile; „alle 3 offenen auswählen (alle Gründe)“ → Verwerfen schickt „alle“.
+    tippe(s, '#bi-nacharbeit [data-act=na-filter][data-g="ordner"]')
+    assert da(s, "document.querySelector('#bi-nacharbeit [data-act=na-filter][data-g=\"ordner\"]').getAttribute('aria-pressed') === 'true'", 10)
+    s.sammeln()
+    assert any(a.endswith("/nacharbeit?gruppe=ordner&seite=1") for a, _, _ in s.anfragen)
+    assert s.js("document.querySelectorAll('#bi-nacharbeit table.mat-na-zeilen tbody tr').length") == 1
+    tippe(s, "#bi-nacharbeit thead input.mat-na-alle")
+    assert da(s, "!document.querySelector('#na-sammel [data-act=na-alle-offen]').hidden", 5)
+    assert text_von(s, "#na-sammel [data-act=na-alle-offen]") == "alle 3 offenen auswählen (alle Gründe)"
+    tippe(s, "#na-sammel [data-act=na-alle-offen]")
+    assert text_von(s, "#na-sammel-n") == "alle 3 offenen Zeilen ausgewählt"
+    tippe(s, "#na-sammel [data-act=na-verwerfen]")
+    # Rot mit „danger“ nur hier, in der Rückfrage (die Werte werden gelöscht) – auf der Seite nie.
+    assert da(s, "document.querySelector('dialog[open] #c-ok')", 10), "Rückfrage"
+    r = s.js("[...document.querySelectorAll('dialog[open] .btn')].map((b) => [b.className, b.textContent.trim()])")
+    assert r == [["btn secondary", "Abbrechen"], ["btn danger", "Verwerfen"]], r
+    assert "3 Zeilen verwerfen?" in text_von(s, "dialog[open]")
+    tippe(s, "dialog[open] #c-ok")
+    assert da(s, "document.querySelector('#bi-nacharbeit h2') && document.querySelector('#bi-nacharbeit h2').textContent === 'Nacharbeit – 0 offen'", 10), \
+        text_von(s, "#bi-nacharbeit")
+    assert not u.sql("SELECT 1 FROM mat_import_row r JOIN mat_import i ON i.id = r.import_id WHERE i.folder_id = ? "
+                     "AND r.status = 'offen'", (lager,))
+    assert "Zuletzt erledigt" in text_von(s, "#bi-nacharbeit")
+    # Die alte Nacharbeits-CSV noch einmal: die verworfenen Zeilen sind „schon erledigt“; ohne Seriennummer steht „–“.
+    bi_datei(s, csv_daten, "nacharbeit.csv")
+    bi_bericht(s)
+    tippe(s, '#bi-bericht [data-act=bi-reiter][data-r="erledigt"]')
+    assert da(s, "document.querySelector('#bi-bericht table.mat-import-zeilen')", 5)
+    serien = s.js("[...document.querySelectorAll('#bi-bericht table.mat-import-zeilen td[data-l=Seriennummer]')].map((t) => t.textContent.trim())")
+    assert "–" in serien and "ohne" not in serien and "PH-BI-5" in serien, serien
+
+
+def bi_telefon(u, d, s):
+    """Am Telefon (360 px, Container „mat-seite“): kurze Fassung des Abstimmungssatzes, „Datei wählen“ breit, Knöpfe untereinander
+    in voller Breite und umbrechend, Kästchen links oben, Auswahlkästchen der Nacharbeit vorn in der Karte, das Ergebnis
+    „Übernommen“ als Karten."""
+    lager = d["bi_lager"]
+    s.b.rufen("Emulation.setDeviceMetricsOverride", width=360, height=740, deviceScaleFactor=1, mobile=True)
+    s.b.warten(0.3)
+    try:
+        # Eine Liste nur für die Nacharbeit: der Knopf sagt es so; danach zwei offene Zeilen für die Karten.
+        bi_seite(s, lager)
+        bi_datei(s, bi_csv([["Hersteller", "Modell", "Seriennummer"], ["Nirgendwerk", "Platzhalter Omega", "PH-TE-1"],
+                            ["Nirgendwerk", "Platzhalter Omega", "PH-TE-2"]]), "telefon.csv")
+        bi_bericht(s)
+        assert bi_knopf(s) == ["2 Zeilen in die Nacharbeit übernehmen", "btn", False], bi_knopf(s)
+        tippe(s, "#bi-bericht [data-act=bi-uebernehmen]")
+        assert da(s, "document.querySelector('#bi-bericht .mat-austausch-stand')", 15), text_von(s, "#bi-bericht")
+        bi_seite(s, lager)
+        assert stil(s, ".mat-import-kontakt .lang", "display") == ["none"] and stil(s, ".mat-import-kontakt .kurz", "display") == ["inline"]
+        assert text_von(s, ".mat-import-kontakt .kurz") == "Übernahme abstimmen:"
+        knopf, ablage = rechteck(s, ".mat-import .mat-ablage-knopf"), rechteck(s, "#bi-ablage")
+        assert stil(s, ".mat-import .mat-ablage-knopf", "display") == ["flex"] and knopf["w"] >= ablage["w"] - 40, (knopf, ablage)
+        bi_datei(s, bi_csv([["Hersteller", "Modell", "Kennung"], ["Testwerk", "HMS Beta", "PH-T-1"],
+                            ["Nirgendwerk", "Platzhalter Omega", "PH-T-3"]]), "telefon2.csv")
+        bi_bericht(s)
+        lage = s.js("""(() => { const l = document.querySelector('.mat-import-ohne-serie label.inline').getBoundingClientRect(),
+          h = document.querySelector('#bi-ohne-serie').getBoundingClientRect();
+          return [Math.round(h.left - l.left), Math.round(h.top - l.top), Math.round(l.height)]; })()""")
+        assert lage[0] <= 2 and lage[1] <= 6 and lage[2] > 30, lage                       # Kästchen links oben, Satz daneben
+        assert stil(s, ".mat-import-ohne-serie label.inline", "display") == ["flex"]
+        knoepfe = s.js("""[...document.querySelectorAll('#bi-bericht .mat-import-knoepfe .btn')].map((b) => {
+          const r = b.getBoundingClientRect(), p = b.parentElement.getBoundingClientRect();
+          return [Math.round(r.width), Math.round(p.width), getComputedStyle(b).whiteSpace, b.scrollWidth <= b.clientWidth]; })""")
+        assert len(knoepfe) == 2 and all(k[0] == k[1] and k[2] == "normal" and k[3] for k in knoepfe), knoepfe
+        assert s.js("(() => { const k = document.querySelectorAll('#bi-bericht .mat-import-knoepfe .btn'); "
+                    "return k[1].getBoundingClientRect().top > k[0].getBoundingClientRect().bottom; })()")       # untereinander
+        # Nacharbeit als Karten: das Auswahlkästchen vorn (order −3) – links in der ersten Zeile der Karte.
+        zellen = s.js("""(() => { const tr = document.querySelector('#bi-nacharbeit table.mat-na-zeilen tbody tr');
+          const w = tr.querySelector('td.mat-k-wahl'), r = w.getBoundingClientRect();
+          const zeile = [...tr.cells].filter((c) => c !== w && c.getClientRects().length).map((c) => c.getBoundingClientRect())
+            .filter((x) => Math.abs(x.top - r.top) < 20);
+          return [getComputedStyle(w).order, zeile.length, zeile.every((x) => x.left >= r.right - 1),
+                  Math.round(r.top - tr.getBoundingClientRect().top)]; })()""")
+        assert zellen[0] == "-3" and zellen[1] >= 1 and zellen[2] and zellen[3] < 30, zellen
+        # Das Ergebnis „Übernommen“ im Dialog: Karten (ohne Tabellenkopf), der Dialog nicht auf 820 px.
+        i = bi_karte(s, "Omega")
+        tippe(s, f'.mat-na-karte [data-act="na-gruppe-zuordnen"][data-i="{i}"]')
+        bi_dialog(s, "Produkt zuordnen")
+        befund = s.tippen("dialog[open] #nz-q", "HMS Beta")
+        assert not befund, befund
+        assert da(s, "document.querySelector('dialog[open] #nz-treffer .mat-treffer-wahl')", 10)
+        tippe(s, "dialog[open] #nz-treffer .mat-treffer-wahl")
+        tippe(s, "dialog[open] #nz-ok")
+        bi_dialog(s, "Zugeordnet – übernehmen?")
+        np = s.js("(() => { const b = document.querySelector('dialog[open] #np-ok'); return [getComputedStyle(b).whiteSpace, b.scrollWidth <= b.clientWidth]; })()")
+        assert np == ["normal", True], np
+        tippe(s, "dialog[open] #np-ok")
+        bi_dialog(s, "Übernommen")
+        dlg = s.js("""(() => { const d = document.querySelector('dialog[open]'), t = d.querySelector('.mat-dlg-liste table.mat-angelegt');
+          return [Math.round(d.getBoundingClientRect().width) <= 360, getComputedStyle(t.querySelector('thead')).display,
+                  getComputedStyle(t.querySelector('tbody tr')).display]; })()""")
+        assert dlg[0] and dlg[1] == "none" and dlg[2] != "table-row", dlg
+        alle_zu(s)
+    finally:
+        s.b.rufen("Emulation.setDeviceMetricsOverride", width=1280, height=900, deviceScaleFactor=1, mobile=False)
+        s.b.warten(0.3)
+
+
+def bestandsimport(u, d, s):
+    bi_aufbauen(u, d)
+    bi_einstieg(u, d, s)
+    bi_neue_liste(u, d, s)
+    bi_ohne_serie(u, d, s)
+    bi_hinweise(u, d, s)
+    bi_nacharbeit(u, d, s)
+    bi_telefon(u, d, s)
+
+
 def test_browser():
     from einfuehrung_browser import Umgebung, uebersprungen
     if uebersprungen():
@@ -1656,11 +2223,16 @@ def test_browser():
             katalog_bemerkung(u, d, s)
             katalog_bestandteile(u, d, s)
             katalog_produktwechsel(u, d, s)
-            katalog_import(u, d, s)               # zuletzt: legt Kategorie und Produkte an
+            katalog_import(u, d, s)               # legt Kategorie und Produkte an
+            ohne_fehler(s)
+            print(f"Katalog: Name und Bemerkung, Bestandteile, Produktwechsel, Katalogimport 1280×900: bestanden "
+                  f"({time.time() - los:.1f} s)")
+            los = time.time()
+            bestandsimport(u, d, s)               # eigene Gliederung; zuletzt, kurz auch 360×740
             ohne_fehler(s)
         finally:
             s.schliessen()
-        print(f"Katalog: Name und Bemerkung, Bestandteile, Produktwechsel, Katalogimport 1280×900: bestanden ({time.time() - los:.1f} s)")
+        print(f"Bestandsimport 1280×900 und 360×740: bestanden ({time.time() - los:.1f} s)")
     print("Browser bestanden.")
 
 
