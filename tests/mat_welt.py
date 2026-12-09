@@ -1786,3 +1786,326 @@ def produkt_anlegen(c, **d):
     r = c.post("/api/material/produkte", json=dict({"manufacturer": "Testwerk"}, **d))
     assert r.status_code == 201, r.get_json()
     return r.json["produkt"]["id"]
+
+
+# --- Recherche per Claude API: lokaler HTTPS-Server, Attrappe der Antworten, Aufbau -----------------------------------------
+# Bis Dezember 2026 in test_material_recherche.py (pdf, zertifikat, Server, netz_einsetzen, netz_zurueck, routen,
+# netz_server, _beleg, ergebnis_probe, pruefung_antwort, abruf, antworter) und test_material_recherche_reiter.py
+# (_umgebung); test_mat_recherche.py und test_mat_recherche_browser.py bauen damit auf. Keine echten Downloads: alle
+# Testnamen lösen auf 127.0.0.1 auf (ausgewählte auf private Adressen), das Zertifikat ist selbst signiert.
+
+RECHERCHE_HOSTS = ("hersteller.test", "cdn.hersteller.test", "web.archive.org", "haendler.test", "intern.hersteller.test",
+                   "privat.hersteller.test", "linklocal.hersteller.test")
+
+
+def recherche_pdf(titel, seiten=1):
+    """Ein leeres PDF mit Titel und Seitenzahl."""
+    from pypdf import PdfWriter
+    w = PdfWriter()
+    for _ in range(seiten):
+        w.add_blank_page(width=200, height=200)
+    w.add_metadata({"/Title": titel})
+    buf = io.BytesIO()
+    w.write(buf)
+    return buf.getvalue()
+
+
+_RECHERCHE_PDF = {}
+
+
+def recherche_pdfs():
+    """Die Dateien des Testservers (je Prozess einmal gebaut): a Gebrauchsanleitung (auch als Datenblatt), b
+    Konformitätserklärung, c Prüfanweisung im Webarchiv, lang 45 Seiten."""
+    if not _RECHERCHE_PDF:
+        _RECHERCHE_PDF.update(a=recherche_pdf("Gebrauchsanleitung"), b=recherche_pdf("Konformitaetserklaerung"),
+                              c=recherche_pdf("Pruefanweisung alt"), lang=recherche_pdf("Lange Anleitung", seiten=45))
+    return SimpleNamespace(**_RECHERCHE_PDF)
+
+
+def recherche_zertifikat(ordner):
+    """Ein selbst signiertes Zertifikat für die Testnamen – geschrieben nach ordner/{cert,key}.pem."""
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Testserver")])
+    jetzt = datetime.now(ZoneInfo("UTC"))
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+            .serial_number(x509.random_serial_number()).not_valid_before(jetzt - timedelta(days=1))
+            .not_valid_after(jetzt + timedelta(days=2))
+            .add_extension(x509.SubjectAlternativeName([x509.DNSName(h) for h in RECHERCHE_HOSTS]), critical=False)
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+            .sign(key, hashes.SHA256()))
+    pfade = os.path.join(ordner, "cert.pem"), os.path.join(ordner, "key.pem")
+    with open(pfade[0], "wb") as fh:
+        fh.write(cert.public_bytes(serialization.Encoding.PEM))
+    with open(pfade[1], "wb") as fh:
+        fh.write(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                   serialization.NoEncryption()))
+    return pfade
+
+
+class RechercheServer:
+    """HTTPS auf 127.0.0.1 (freier Port). routen: Pfad → (Status, Kopfzeilen, Inhalt | Funktion(handler)); jeder Abruf
+    steht in abrufe (Host, Pfad, Kopfzeilen)."""
+
+    def __init__(self, ordner, routen):
+        import ssl
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        cert, key = recherche_zertifikat(ordner)
+        self.cert = cert
+        self.routen = routen
+        self.abrufe = []
+        server = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                server.abrufe.append((self.headers.get("Host"), self.path, dict(self.headers)))
+                ziel = server.routen.get(self.path)
+                if ziel is None and self.path.startswith("/web/"):
+                    ziel = server.routen.get("/web/*")
+                if ziel is None:
+                    self.send_response(404)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                if callable(ziel):
+                    return ziel(self)
+                status, kopf, inhalt = ziel
+                self.send_response(status)
+                for k, v in kopf.items():
+                    self.send_header(k, v.replace("PORT", str(server.port)))
+                if "Content-Length" not in kopf:
+                    self.send_header("Content-Length", str(len(inhalt)))
+                self.end_headers()
+                self.wfile.write(inhalt)
+
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(cert, key)
+        self.httpd.socket = ctx.wrap_socket(self.httpd.socket, server_side=True)
+        self.port = self.httpd.server_address[1]
+        self.faden = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+        self.faden.start()
+
+    def url(self, host, pfad):
+        return f"https://{host}:{self.port}{pfad}"
+
+    def stop(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+def netz_einsetzen(server, privat=None):
+    """Auflöser (alle Testnamen → 127.0.0.1, ausgewählte auf private Adressen), Zulassung nur für 127.0.0.1 (sonst die
+    echte Regel), ein TLS-Kontext, der dem Testzertifikat traut, und der Port des Servers neben 443. Liefert den alten
+    Stand."""
+    import socket
+    import ssl
+    from app.material.services import recherche_netz as netz
+    alt = (netz.AUFLOESER, netz.ADRESSE_ERLAUBT, netz.KONTEXT, netz.PORTE)
+    netz.PORTE = (443, server.port)
+    privat = privat or {"intern.hersteller.test": "10.0.0.5", "privat.hersteller.test": "192.168.1.2",
+                        "linklocal.hersteller.test": "169.254.169.254"}
+
+    def aufloeser(host, port, type=0):
+        ip = privat.get(host, "127.0.0.1")
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, port))]
+    netz.AUFLOESER = aufloeser
+    netz.ADRESSE_ERLAUBT = lambda ip: ip == "127.0.0.1" or netz.oeffentlich(ip)
+    netz.KONTEXT = lambda: ssl.create_default_context(cafile=server.cert)
+    return alt
+
+
+def netz_zurueck(alt):
+    from app.material.services import recherche_netz as netz
+    netz.AUFLOESER, netz.ADRESSE_ERLAUBT, netz.KONTEXT, netz.PORTE = alt
+
+
+def _rs_langsam(h):
+    import time
+    h.send_response(200)
+    h.send_header("Content-Length", "100000")
+    h.end_headers()
+    h.wfile.write(b"%PDF-1.4\n")
+    h.wfile.flush()
+    time.sleep(3)
+
+
+def _rs_gross_ohne_laenge(h):
+    h.send_response(200)
+    h.send_header("Connection", "close")
+    h.end_headers()
+    h.wfile.write(b"%PDF-1.4\n" + b"0" * 6000)
+
+
+def _rs_routen(bild):
+    p = recherche_pdfs()
+    return {
+        "/anleitung.pdf": (200, {"Content-Type": "application/pdf"}, p.a),
+        "/erklaerung.pdf": (200, {"Content-Type": "application/pdf"}, p.b),
+        "/datenblatt.pdf": (200, {"Content-Type": "application/pdf"}, p.a),      # gleicher Inhalt wie die Anleitung
+        "/lang.pdf": (200, {"Content-Type": "application/pdf"}, p.lang),
+        "/seite.pdf": (200, {"Content-Type": "application/pdf"}, b"<!doctype html><html><body>Bitte anmelden</body>"),
+        "/kaputt.pdf": (200, {}, b"%PDF-1.4\nkeine Objekte, kein Ende"),
+        "/falsch.png": (200, {"Content-Type": "image/png"}, b"GIF89a" + b"\0" * 40),
+        "/bild.jpg": (200, {"Content-Type": "image/jpeg"}, bild),
+        "/gross.pdf": (200, {}, b"%PDF-1.4\n" + b"0" * 6000),
+        "/gross-ohne-laenge.pdf": _rs_gross_ohne_laenge,
+        "/langsam.pdf": _rs_langsam,
+        "/weiter": (302, {"Location": "/anleitung.pdf"}, b""),
+        "/weiter-fremd": (302, {"Location": "https://haendler.test:PORT/anleitung.pdf"}, b""),
+        "/weiter-privat": (302, {"Location": "https://intern.hersteller.test:PORT/anleitung.pdf"}, b""),
+        "/weiter-http": (302, {"Location": "http://hersteller.test/anleitung.pdf"}, b""),
+        "/schleife": (302, {"Location": "/schleife"}, b""),
+        "/fehlt.pdf": (404, {}, b"weg"),
+    }
+
+
+def netz_server(tmp):
+    """Der Testserver mit allen Routen (Downloads, Weiterleitungen, Fehlerfälle) und dem Webarchiv – liefert (Server,
+    Bild als JPEG-Bytes)."""
+    bild = jpeg(60, 40).getvalue()
+    r = _rs_routen(bild)
+    pdf_c = recherche_pdfs().c
+
+    def archiv(h):
+        """Webarchiv: nur die Roh-Fassung (…id_/…) liefert die Datei, die Ansicht mit Leiste nicht."""
+        roh = re.match(r"^/web/(\d+)id_/(https?://.+)$", h.path)
+        inhalt = pdf_c if roh and roh.group(2) == "https://hersteller.test/alt.pdf" else None
+        h.send_response(200 if inhalt else 404)
+        h.send_header("Content-Length", str(len(inhalt or b"")))
+        h.end_headers()
+        h.wfile.write(inhalt or b"")
+    r["/web/*"] = archiv
+    return RechercheServer(tmp, r), bild
+
+
+def recherche_beleg(wert, url="", art="hersteller", fundstelle="Produktseite", zitat="Zitat"):
+    """Ein Feld von ergebnis_abgeben mit Beleg."""
+    return {"wert": wert, "quelle_url": url, "fundstelle": fundstelle, "zitat": zitat, "beleg": art}
+
+
+def ergebnis_probe(server, kategorie_id):
+    """Das Ergebnis der Recherche (ergebnis_abgeben): drei Ausführungen PR-1, PR-2, PR-9; Dokumente vom Hersteller, aus
+    dem Webarchiv und von einem Händler, ein Bild."""
+    _beleg = recherche_beleg
+    seite = server.url("hersteller.test", "/produkt")
+    return {
+        "gemeinsam": {
+            "hersteller": _beleg("hersteller", seite), "modell": _beleg("Rettungsgurt Probe", seite),
+            "kategorie_id": _beleg(kategorie_id, seite, "hersteller"), "materialart": _beleg("textil", seite),
+            "normen_seite": _beleg(["CE", "EN 813", "UIAA", "UKCA"], seite),
+            "lebensdauer_jahre": _beleg(None, "", "nicht_belegt"),
+            "pruefintervall_monate": _beleg(None, "", "nicht_belegt"),
+            "dokumente": [
+                {"art": "gebrauchsanleitung", "url": server.url("hersteller.test", "/anleitung.pdf"),
+                 "titel": "Gebrauchsanleitung Probe", "sprache": "de", "quelle_url": seite},
+                {"art": "konformitaetserklaerung", "url": server.url("hersteller.test", "/erklaerung.pdf"),
+                 "titel": "EU-Konformitätserklärung Probe", "sprache": "de", "quelle_url": seite},
+                {"art": "pruefanweisung",
+                 "url": server.url("web.archive.org", "/web/20240501123000/https://hersteller.test/alt.pdf"),
+                 "titel": "Prüfanweisung (alt)", "sprache": "de", "quelle_url": seite},
+                {"art": "datenblatt", "url": server.url("haendler.test", "/blatt.pdf"), "titel": "Händlerblatt",
+                 "sprache": "de", "quelle_url": server.url("haendler.test", "/angebot")}],
+            "nicht_mehr_im_angebot": False, "nachfolger": ""},
+        "ausfuehrungen": [
+            {"artikelnummer": _beleg("PR-1", seite), "bemerkung": _beleg("Gr. M/L", seite),
+             "dokumente": [], "bild": {"url": server.url("cdn.hersteller.test", "/bild.jpg"), "quelle_url": seite,
+                                       "beleg": "hersteller"}},
+            {"artikelnummer": _beleg("PR-2", seite),
+             "bemerkung": _beleg("Gr. XL laut Händler", server.url("haendler.test", "/angebot")),
+             "dokumente": [{"art": "datenblatt", "url": server.url("hersteller.test", "/datenblatt.pdf"),
+                            "titel": "Datenblatt PR-2", "sprache": "de", "quelle_url": seite},
+                           {"art": "sonstiges", "url": server.url("hersteller.test", "/seite.pdf"),
+                            "titel": "Prüfbericht", "sprache": "de", "quelle_url": seite}],
+             "bild": None},
+            {"artikelnummer": _beleg("PR-9", seite), "bemerkung": _beleg(None, "", "nicht_belegt"),
+             "dokumente": [], "bild": None}],
+        "hinweise": ["Größe S nicht gefunden."], "rueckfragen": ["Gibt es eine deutsche Prüfanweisung?"],
+    }
+
+
+def pruefung_antwort(url, server):
+    """Die Antwort der Dokumentprüfung je Datei (Structured Output als Text)."""
+    import json
+    leer = {"seite": None, "zitat": ""}
+    basis = {"passt": "ja", "gehoert_zu": ["PR-1", "PR-2", "PR-9"], "beleg": {"seite": 1, "zitat": "PR-1, PR-2, PR-9"},
+             "begruendung": "Artikelnummern auf dem Titelblatt", "art": "gebrauchsanleitung", "sprache": "de",
+             "version": "A-2024", "datum": None, "normen": [],
+             "lebensdauer": {"jahre": None, "seite": None, "zitat": ""},
+             "pruefintervall": {"monate": None, "seite": None, "zitat": ""},
+             "ukca": {"genannt": False, **leer}, "hinweise": []}
+    if url.endswith("/anleitung.pdf"):
+        basis.update(lebensdauer={"jahre": 12, "seite": 4, "zitat": "Lebensdauer: 12 Jahre ab Herstellung"},
+                     pruefintervall={"monate": 12, "seite": 5, "zitat": "mindestens alle 12 Monate prüfen"})
+    elif url.endswith("/erklaerung.pdf"):
+        basis.update(art="konformitaetserklaerung", gehoert_zu=["PR-1"], version="DoC 7", datum="2024-03-01",
+                     normen=[{"norm": "EN 813:2008", "einschraenkung": ""},
+                             {"norm": "EN 12277:2015", "einschraenkung": "außer Typ D"}])
+    elif "alt.pdf" in url:
+        basis.update(passt="nein", gehoert_zu=[], begruendung="anderes Modell", art="pruefanweisung")
+    return json.dumps(basis)
+
+
+def web_fetch_abruf(server, kennung, pfad, host="hersteller.test"):
+    """Ein web_fetch mit Ergebnis (Server-Werkzeug) – die Seite gilt danach als abgerufen."""
+    url = server.url(host, pfad)
+    return [{"type": "server_tool_use", "id": kennung, "name": "web_fetch", "input": {"url": url}},
+            {"type": "web_fetch_tool_result", "tool_use_id": kennung, "content": {
+                "type": "web_fetch_result", "url": url, "retrieved_at": "2026-11-21T10:00:00Z",
+                "content": {"type": "document", "source": {"type": "text", "media_type": "text/plain",
+                                                           "data": "Produktseite (Platzhalter)"}}}}]
+
+
+def antworter(server, kategorie_id, stand, nummern=None):
+    """Die Antworten der Attrappe (test_ki.Attrappe): Aufruf 1 erst ein Schemaverstoß (mit Websuche und Abruf der
+    Produktseite davor), dann das Ergebnis; Aufruf 2 je PDF nach Adresse (stand["geprueft"] sammelt sie). nummern:
+    andere Artikelnummern statt PR-1, PR-2, PR-9 (z. B. {"PR-1": "RS-1"}) – in Ergebnis und Dokumentprüfung."""
+    import json
+    from test_ki import nachricht, text, werkzeug
+
+    def umbenannt(x):
+        roh = json.dumps(x)
+        for alt, neu in (nummern or {}).items():
+            roh = roh.replace(f'"{alt}"', f'"{neu}"').replace(f"{alt},", f"{neu},").replace(f", {alt}\"", f", {neu}\"")
+        return json.loads(roh)
+
+    def antwort(anfrage, nr):
+        if (anfrage.get("output_config") or {}).get("format"):
+            frage = anfrage["messages"][0]["content"][-1]["text"]
+            url = re.search(r"geladen von (\S+?)\.\n", frage).group(1)
+            stand["geprueft"].append(url)
+            return nachricht([text(json.dumps(umbenannt(json.loads(pruefung_antwort(url, server)))))],
+                             usage={"input_tokens": 3000, "output_tokens": 500})
+        if nr == 0:
+            return nachricht([
+                {"type": "server_tool_use", "id": "srvtoolu_1", "name": "web_search", "input": {"query": "Probe"}},
+                {"type": "web_search_tool_result", "tool_use_id": "srvtoolu_1",
+                 "content": {"type": "web_search_tool_result_error", "error_code": "unavailable"}},
+                *web_fetch_abruf(server, "srvtoolu_2", "/produkt"),
+                werkzeug("ergebnis_abgeben", {"gemeinsam": {}, "ausfuehrungen": []}, "toolu_1")], stop="tool_use",
+                usage={"input_tokens": 20000, "output_tokens": 3000,
+                       "server_tool_use": {"web_search_requests": 1, "web_fetch_requests": 0}})
+        return nachricht([werkzeug("ergebnis_abgeben", umbenannt(ergebnis_probe(server, kategorie_id)), "toolu_2")],
+                         stop="tool_use", usage={"input_tokens": 5000, "output_tokens": 4000,
+                                                 "cache_read_input_tokens": 18000})
+    return antwort
+
+
+def recherche_aufbau(tmp):
+    """umgebung() mit Grundkatalog und der Gliederung des Materialwarts – liefert (app, k, ids, gid)."""
+    app, k = umgebung(tmp)
+    ids = katalog_grund(k["adm"])
+    gid, _ = gliederung(k["wart"])
+    return app, k, ids, gid
+
+
+def recherche_welt(tmp):
+    """recherche_aufbau(tmp), schnell kopiert (welt_kopie) – liefert (app, k, ids, gid)."""
+    return welt_kopie(recherche_aufbau, tmp)

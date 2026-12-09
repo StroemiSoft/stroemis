@@ -1929,12 +1929,12 @@ python tests/test_material_l5.py         # Lieferung 5: Oberfläche (Gerüst, CS
                                         # Phase 2: Oberfläche nach Rechten je Ordner (statisch)
 python tests/test_ki.py                  # Läufe über die Claude API (app/ki.py): Tabelle, Kosten, Kontingent, Gesprächsschleife,
                                         # Abbruch, tote Läufe, Fehlerkette – Attrappe und echter SDK-Client gegen MockTransport, kein Netz
-python tests/test_material_recherche.py  # Recherche an Produktmeldungen: Downloads (lokaler HTTPS-Server, SSRF), ganzer Lauf, Vorschlag,
-                                        # Mehrfach-Übernahme, Nachladen, Rechte, Wechselwirkungen, von Anthropic gesperrte Domains
-python tests/test_material_recherche_robust.py  # Recherche: tröpfelnder Server, Adressen, Fotos, „unklar“, Ausweichen, Wettläufe,
-                                        # gleichzeitiges Nachladen, tote Läufe, Domains (Nachbesserung 21.11.2026)
-python tests/test_material_recherche_reiter.py  # Recherche als Reiter im Produktdialog: Start ohne Meldung, eigener Lauf,
-                                        # Verwerfen, Anhängen mit und ohne Meldung, Aufräumen, Kontolöschung, Rechte
+python tests/test_mat_recherche.py      # Produktrecherche: Downloads (lokaler HTTPS-Server, tröpfelnd, SSRF, Adressen), Ergebnis und
+                                        # Zusammenführen, ganzer Lauf an der Meldung, Vorschlag, Mehrfach-Übernahme, Nachladen, von
+                                        # Anthropic gesperrte Domains, Rechte, Wettläufe, tote Läufe; Reiter „Recherche“ im
+                                        # Produktdialog: Start ohne Meldung, eigener Lauf, Verwerfen, Anhängen, Aufräumen, Rechte
+python tests/test_mat_recherche_browser.py  # Produktrecherche im Browser: Karte, Startdialog, Nachfragen, Abbrechen, Vorschlag,
+                                        # Übernahme, Teilfehler, Reiter „Recherche“ (Telefon/Maus), Nacharbeit eines Imports, Übung
 python tests/test_material_zuordnung.py  # Phase 2: Löschkonzept, Prüfnachweise bleiben (Zuordnung: test_mat_bestand; Meldungen je Bereich:
                                         # test_mat_mangel_psa)
 python tests/test_mat_nachweis.py       # Nachweise: Prüfprotokoll (Befundtabelle, „Artikel online“, Umbrüche), Sammel- und Set-Protokolle
