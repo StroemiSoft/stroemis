@@ -3,19 +3,12 @@ pytest tests/test_material_feinschliff.py
 
 Bauentwurf entwurf_feinschliff_wiki_fragen.md mit den Entscheidungen E1 A (E-Mail im Feld „Anmeldung“ bleibt, Texte
 ehrlich), E2 B („Deine PSA“ läuft auch in Ordnern mit „Erinnerungsmails aus“), E3 A (Verlauf des Kontos für die
-Leitstelle), E6 C („Qualifikation 1012“ entfällt). Geprüft: E2 B im Plan und im Tageslauf, die Texte von K9, K19, K21 und T statisch („Artikel online“ in neuen
-Protokollen seit dem 09.12.2026 in tests/test_mat_nachweis.py). E3 A (Verlauf des Kontos) steht seit dem 09.12.2026 in
+Leitstelle), E6 C („Qualifikation 1012“ entfällt). Geprüft: die Texte von K9, K19, K21 und T statisch (E2 B im Plan und im
+Tageslauf seit dem 09.12.2026 in tests/test_mat_erinnerung.py::test_psa_trotz_ordner_aus, „Artikel online“ in neuen
+Protokollen in tests/test_mat_nachweis.py). E3 A (Verlauf des Kontos) steht seit dem 09.12.2026 in
 tests/test_mat_freigaben.py::test_e3_verlauf_des_kontos, das Akkordeon in tests/test_mat_bestand_browser.py. Alle Namen, Seiten und Prüfpunkte sind
 Platzhalter."""
 import os
-import sys
-import tempfile
-from datetime import timedelta
-
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-
-from test_material_erinnerung import (T0, an, artikel, aufbau, lauf, planen, post, psa_log, psa_mail,  # noqa: E402
-                                      psa_person, sql, uhr, um, versand, zuordnen_sql)
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -23,51 +16,6 @@ WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def lesen(pfad):
     with open(os.path.join(WURZEL, pfad), encoding="utf-8") as fh:
         return fh.read()
-
-
-def test_e2_psa_trotz_ordner_aus():
-    """E2 B: In einem Ordner mit „Erinnerungsmails aus“ bekommen die Verwalter keine Sammelmail, die zugeordnete Person
-    aber „Deine PSA“ – auch wenn sie den Ordner selbst verwaltet; abbestellt (Profil) bekommt sie nichts. Der Ordner zählt
-    weiter als ausgelassen; ein nicht zugeordneter Artikel dort bleibt ganz still."""
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k, ids, gid, system, lager = aufbau(tmp)
-        with uhr(um(T0)):
-            _, pid = psa_person(app, k["adm"])
-            a = artikel(app, k["wart"], ids["hms"], lager, "AUS-1", faellig=T0 + timedelta(days=10))
-            b = artikel(app, k["wart"], ids["hms"], lager, "AUS-2", faellig=T0 + timedelta(days=10))
-            c = artikel(app, k["wart"], ids["hms"], lager, "AUS-3", faellig=T0 + timedelta(days=10))
-            zuordnen_sql(app, a["id"], pid)
-            zuordnen_sql(app, b["id"], k["wart_id"])                 # der Materialwart trägt selbst ein Teil
-            assert k["wart"].put(f"/api/material/ordner/{lager}", json={"reminders_off": True}).status_code == 200
-            p = planen(app)
-            person = psa_mail(p)
-            assert person and [(e.kennung, e.psa) for e in person.eintraege] == [(a["id"], True)], person
-            assert "DEINE PSA" in person.text and "AUS-1" in person.text
-            wart = psa_mail(p, "wart@example.org")
-            assert wart and [(e.kennung, e.psa) for e in wart.eintraege] == [(b["id"], True)], wart
-            assert "\nARTIKEL\n" not in wart.text and "AUS-2" in wart.text and "AUS-3" not in wart.text
-            assert all("AUS-3" not in m.text for m in p.mails)
-            assert all(e.kennung != c["id"] for e in p.ohne_empfaenger)
-            assert [(o["id"], o["artikel"]) for o in p.ausgelassen["ordner_aus"]] == [(lager, 3)], p.ausgelassen
-            # Der Tageslauf verschickt und vermerkt sie wie jede „Deine PSA“ – einmal je Stufe.
-            with versand(app), post() as liste:
-                lauf(app)
-            assert len(an(liste, "person@example.org")) == 1 and psa_log(app, pid) == [(a["id"], "30_tage")]
-            assert len(an(liste, "wart@example.org")) == 1 and "\nARTIKEL\n" not in an(liste, "wart@example.org")[0][2]
-            with versand(app), post() as liste:
-                lauf(app)
-            assert an(liste, "person@example.org") == []
-            # Abbestellt: nichts, auch nicht als Verwalter (der Ordner ist ja aus).
-            sql(app, "UPDATE users SET mat_psa_mails = 0 WHERE id = ?", (k["wart_id"],))
-            sql(app, "DELETE FROM mat_reminder_log")
-            p = planen(app)
-            assert psa_mail(p, "wart@example.org") is None and psa_mail(p) is not None
-            # Schalter wieder an: wie vorher – Verwalter unter ARTIKEL, Person unter „Deine PSA“.
-            assert k["wart"].put(f"/api/material/ordner/{lager}", json={"reminders_off": False}).status_code == 200
-            p = planen(app)
-            assert "AUS-3" in psa_mail(p, "wart@example.org").text and psa_mail(p).eintraege[0].psa
-            assert p.ausgelassen["ordner_aus"] == []
-    print("E2 B bestanden.")
 
 
 def test_texte_statisch():
@@ -117,5 +65,4 @@ def test_texte_statisch():
 
 
 if __name__ == "__main__":
-    test_e2_psa_trotz_ordner_aus()
     test_texte_statisch()

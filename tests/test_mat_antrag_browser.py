@@ -17,17 +17,27 @@ Funktion umbauen“); die Schnittstelle prüft test_mat_antrag.py.
      „erledigt“ mit Marken; das Journal des Artikels benennt die Anträge; Produktmeldungen ohne Anträge.
   4. Ordner ohne Materialwart: Rückmeldung nennt die Material-Verwaltung, die Karte sagt, was sie tun kann.
   5. Konto löschen (Leitstelle): Die Folgen nennen die Änderungsanträge, die den Namen behalten.
+  6. Erinnerungen und Mailversand auf der Übersicht (Funktion „erinnerung“, Schnittstelle in test_mat_erinnerung.py): der
+     Probelauf-Dialog (Zeile je Mail mit „eigene Freigabe“, ein Knopf, Kästchen „DEMO-Bestand einbeziehen“ nur bei
+     ausgelassenem DEMO, Umschalten lädt mit ?demo=1 neu und behält den Fokus, öffnet einen inzwischen geschlossenen
+     Dialog nicht wieder) und der Kasten „Mailversand“ (vier Spalten, Fehler vor der Antwort des Mailservers, „Weitere
+     anzeigen“, Fokus nach „Erledigt“, „Alle erledigt“ mit Rückfrage und EINEM roten Knopf, Karten bis 800 px
+     Inhaltsbreite). Ersetzt die Quelltext-Vergleiche aus test_material_erinnerung (test_demo_probelauf, test_inhaber)
+     und test_material_mailprotokoll (test_oberflaeche_kasten).
 Alle Namen und Nummern sind Platzhalter."""
 import json
 import os
 import sys
 import time
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from mat_welt import (API, H, antrag_pruefen, beantragen, freigeben, katalog_grund, mails, neuer_artikel,  # noqa: E402
-                      ohne_trigger, ordner, pruef_formulare, unterschrift_hinterlegen)
+from mat_welt import (API, H, antrag_pruefen, beantragen, freigeben, katalog_grund, konto_mit_namen, konto_ref,  # noqa: E402
+                      mailfehler_einfuegen, mails, neuer_artikel, ohne_trigger, ordner, pruef_formulare,
+                      unterschrift_hinterlegen, zustand)
 from test_mat_bestand_browser import alle_zu, da, rechteck, text, tippe, vorbereiten  # noqa: E402
 
 
@@ -502,6 +512,149 @@ def konto_loeschen(u, d, s):
     assert u.sql("SELECT COUNT(*) AS n FROM users WHERE id = ?", (pid,))[0]["n"] == 1
 
 
+# --- 6. Erinnerungen und Mailversand auf der Übersicht (Funktion „erinnerung“) ---------------------------------------------
+
+def _probelauf_oeffnen(s):
+    tippe(s, "#mat-erinnerungen [data-act=probelauf]")
+    assert da(s, "document.querySelector('dialog[open].mat-probelauf .mat-probemail')", 10), "Probelauf"
+
+
+def _probemails(s):
+    """Je Mail im Probelauf der Text der Zeile (summary) und ob sie die Marke DEMO trägt."""
+    return s.js("""[...document.querySelectorAll('dialog[open] .mat-probemail > summary')].map((x) => {
+      const k = x.cloneNode(true); k.querySelectorAll('.mat-demo').forEach((m) => m.remove());
+      return [k.textContent.replace(/\\s+/g, ' ').trim(), !!x.querySelector('.mat-demo')]; })""")
+
+
+def erinnerungen(u, d, s):
+    heute = datetime.now(ZoneInfo("Europe/Berlin")).date()
+    gid = u.adm.post(f"{API}/ordner", json={"name": "Platzhalter Erinnerung", "kind": "gliederung"}).json["ordner"]["id"]
+    lager = ordner(u.adm, gid, "Platzhalter Erinnerungslager")
+    _, wart_id = konto_mit_namen(u.app, u.adm, "erinnerung-wart@example.org", name="Erinnerung Wart")
+    _, inh_id = konto_mit_namen(u.app, u.adm, "erinnerung-inhaber@example.org", name="Erinnerung Inhaberin")
+    freigeben(u.adm, gid, wart_id, "verwalten")
+    freigeben(u.adm, gid, inh_id, "lesen", bis=heute + timedelta(days=10))
+    iid = neuer_artikel(u.adm, d["ids"]["hms"], lager, serial_no="PH-ERI-1")["id"]
+    zustand(u.app, iid, next_due_on=(heute + timedelta(days=5)).isoformat(), last_inspected_on="2025-01-15")
+    als(u, s, "matverwaltung")
+
+    # Ersetzt: test_material_erinnerung.py::test_inhaber und ::test_demo_probelauf (material.js, probelaufDialog) – die
+    # Zeile je Mail nennt „n eigene Freigaben“ (mailZahlen; eine Mail nur dafür ohne leere Zahlen), der Dialog hat EINEN
+    # Knopf („Schließen“, grau, data-close); ohne DEMO im Bestand kein Kästchen.
+    vorbereiten(s, "/materialablage", "#mat-erinnerungen")
+    _probelauf_oeffnen(s)
+    zeilen_ = dict(_probemails(s))
+    inhaberin = next(z for z in zeilen_ if z.startswith("Erinnerung Inhaberin"))
+    assert inhaberin == "Erinnerung Inhaberin – 1 eigene Freigabe" and not zeilen_[inhaberin], zeilen_
+    wart = next(z for z in zeilen_ if z.startswith("Erinnerung Wart"))
+    assert wart.endswith("– 1 Artikel, 1 Freigabe"), wart
+    knoepfe = oben(s)["knoepfe"]
+    assert len(knoepfe) == 1 and knoepfe[0][1:] == ["btn secondary", "Schließen"], knoepfe
+    assert s.js("document.querySelector('dialog[open] .btn').hasAttribute('data-close')")
+    assert not s.js("document.querySelector('#pl-demo')"), "Kästchen ohne DEMO"
+    alle_zu(s)
+
+    # Eine Freigabe eines DEMO-Kontos läuft ab: Sie wird ausgelassen, das Kästchen „DEMO-Bestand einbeziehen (nur
+    # Ansicht)“ erscheint; Umschalten lädt mit ?demo=1 neu, der Fokus bleibt am (jetzt angehakten) Kästchen, die Mail
+    # des DEMO-Kontos trägt die Marke.
+    freigeben(u.adm, gid, u.ids["mitglied"], "lesen", bis=heute + timedelta(days=12))
+    vorbereiten(s, "/materialablage", "#mat-erinnerungen")
+    _probelauf_oeffnen(s)
+    assert "Ausgelassen: 1 DEMO-Freigabe" in text(s, "dialog[open]"), text(s, "dialog[open]")
+    assert text(s, "dialog[open] .mat-probelauf-demo") == "DEMO-Bestand einbeziehen (nur Ansicht)"
+    assert s.js("document.querySelector('#pl-demo').checked") is False
+    assert not any(demo for _, demo in _probemails(s))
+    vor = len(anfragen_netz(s, "/erinnerungen/probelauf"))
+    tippe(s, "#pl-demo")
+    # Erst die neu geladene Fassung abwarten – das alte Kästchen ist gleich nach dem Tippen schon angehakt.
+    assert da(s, "[...document.querySelectorAll('dialog[open] p.notice')].some((x) => "
+                 "x.textContent.includes('DEMO-Bestand einbezogen – nur zur Ansicht.'))", 10), "Umschalten"
+    assert da(s, "(() => { const f = document.querySelector('#pl-demo'); "
+                 "return f.checked && !f.disabled && document.activeElement === f; })()", 3), "Kästchen nach dem Neuladen"
+    neu = anfragen_netz(s, "/erinnerungen/probelauf")[vor:]
+    assert len(neu) == 1 and neu[0].endswith("/api/material/erinnerungen/probelauf?demo=1"), neu
+    mitglied = [[z, demo] for z, demo in _probemails(s) if z.startswith("Übungskonto mitglied")]
+    assert mitglied == [["Übungskonto mitglied – 1 eigene Freigabe", True]], _probemails(s)
+    assert len(oben(s)["knoepfe"]) == 1
+    # Umschalten, aber der Dialog ist zu, bevor die Antwort kommt: Er öffnet sich nicht wieder (Prüfung vom 19.10.2026).
+    s.js("""(() => { const f = window.fetch; window.fetch = (a, o) => String(a).includes('/erinnerungen/probelauf')
+      ? new Promise((r) => setTimeout(r, 600)).then(() => f(a, o)) : f(a, o); })()""")
+    tippe(s, "#pl-demo")
+    tippe(s, "dialog[open] [data-close]")
+    assert da(s, "!document.querySelector('dialog[open]')", 5), "Dialog zu"
+    s.b.warten(1.2)
+    assert not s.js("document.querySelector('dialog[open]')"), "Dialog nach dem Schließen wieder geöffnet"
+    assert len(anfragen_netz(s, "/erinnerungen/probelauf")) == vor + 2
+    alle_zu(s)
+
+    # Ersetzt: test_material_mailprotokoll.py::test_oberflaeche_kasten (material.js mailZeile … mailKastenLeeren,
+    # material.css) – Kasten „Mailversand“ mit 22 offenen Zeilen.
+    ref = konto_ref(u.app, wart_id)
+    ids = [mailfehler_einfuegen(u.app, ref, gid, betreff=f"Platzhalter-Betreff {n:02d}") for n in range(22)]
+    vorbereiten(s, "/materialablage", "#mat-mail-tabelle")
+    kasten = s.js("""(() => { const k = document.querySelector('#mat-mail'), t = k.querySelector('#mat-mail-titel');
+      return { titel: [t.tagName, t.textContent.trim(), t.getAttribute('tabindex')],
+               spalten: [...k.querySelectorAll('thead th')].map((x) => x.textContent.trim()),
+               zeilen: k.querySelectorAll('tbody tr').length,
+               mehr: k.querySelector('#mat-mail-mehr').textContent.replace(/\\s+/g, ' ').trim(),
+               text: k.textContent, ghost: k.querySelectorAll('.btn.ghost').length, danger: k.querySelectorAll('.btn.danger').length,
+               alle: [k.querySelector('#mat-mail-alle').className, k.querySelector('#mat-mail-alle').textContent.trim()] }; })()""")
+    assert kasten["titel"] == ["H2", "Mailversand", "-1"], kasten["titel"]
+    assert kasten["spalten"] == ["Mail", "Empfänger", "Fehler", "Aktionen"], kasten["spalten"]
+    assert kasten["zeilen"] == 20 and kasten["mehr"] == "… und 2 weitere. Weitere anzeigen", kasten
+    assert "deiner Sicht" not in kasten["text"] and kasten["ghost"] == 0 and kasten["danger"] == 0, kasten
+    assert kasten["alle"] == ["btn secondary small", "Alle erledigt"], kasten["alle"]
+    # Fehler: erst der deutsche Text, darunter klein die gereinigte Antwort des Mailservers.
+    fehler = s.js("""(() => { const td = document.querySelector('#mat-mail-tabelle tbody td.mat-mail-fehler');
+      return [td.firstChild.textContent.trim(), td.lastElementChild.className, td.lastElementChild.textContent.trim()]; })()""")
+    assert fehler == ["keine Verbindung zum Mailserver", "mat-mail-meldung", "[Mailserver] nicht erreichbar"], fehler
+    # Karten bis 800 px Inhaltsbreite (Container „mat-seite“), darüber eine Tabelle (früher Karten bis 1100 px).
+    for breite, soll in ((1000, ["table-header-group", "table-row"]), (790, ["none", "grid"])):
+        s.js(f"document.querySelector('#mat').style.width = '{breite}px'")
+        s.b.warten(0.1)
+        ist = s.js("""[getComputedStyle(document.querySelector('#mat-mail-tabelle thead')).display,
+                       getComputedStyle(document.querySelector('#mat-mail-tabelle tbody tr')).display]""")
+        assert ist == soll, (breite, ist)
+    s.js("document.querySelector('#mat').style.width = ''")
+    # „Weitere anzeigen“: alle offenen über GET …/mailfehler, der Fokus auf der ersten dazugekommenen Zeile.
+    von = len(u.protokoll)
+    tippe(s, "#mat-mail-mehr [data-act=mail-mehr]")
+    assert da(s, "document.querySelectorAll('#mat-mail-tabelle tbody tr').length === 22", 10), "Weitere"
+    assert ("GET", "/api/material/mailfehler") in [(m, p) for m, p, _ in u.protokoll[von:]], u.protokoll[von:]
+    assert not s.js("document.querySelector('#mat-mail-mehr')")
+    fokus = "(document.activeElement.closest('tr') || {}).dataset"
+    assert s.js(f"{fokus}.mail") == str(ids[1]), s.js(f"{fokus}.mail")     # neueste zuerst: Zeile 21 ist die zweitälteste
+    # „Erledigt“: die Zeile geht, der Fokus auf „Erledigt“ der nächsten Zeile; an der letzten auf die vorige.
+    reihen = s.js("[...document.querySelectorAll('#mat-mail-tabelle tbody tr')].map((x) => x.dataset.mail)")
+    tippe(s, f"#mat-mail-tabelle tr[data-mail='{reihen[0]}'] [data-act=mail-erledigt]")
+    assert da(s, f"!document.querySelector(\"tr[data-mail='{reihen[0]}']\")", 10), "Erledigt"
+    assert s.js(f"{fokus}.mail") == reihen[1] and s.js("document.activeElement.dataset.act") == "mail-erledigt"
+    tippe(s, f"#mat-mail-tabelle tr[data-mail='{reihen[-1]}'] [data-act=mail-erledigt]")
+    assert da(s, f"!document.querySelector(\"tr[data-mail='{reihen[-1]}']\")", 10), "Erledigt (letzte)"
+    assert s.js(f"{fokus}.mail") == reihen[-2]
+    assert u.sql("SELECT COUNT(*) AS n FROM mat_mail_fehler WHERE erledigt_at IS NOT NULL")[0]["n"] == 2
+    # „Alle erledigt“: Rückfrage mit EINEM roten Knopf; danach die Meldung im Kasten mit dem Fokus.
+    tippe(s, "#mat-mail-alle")
+    assert da(s, "document.querySelector('dialog[open] #mf-alle-ok')", 10), "Rückfrage"
+    r = oben(s)
+    assert "20 Zeilen als erledigt markieren?" in r["text"], r["text"]
+    assert [k[1:] for k in r["knoepfe"]] == [["btn secondary", "Abbrechen"], ["btn danger", "Alle erledigt"]], r["knoepfe"]
+    assert s.js("document.querySelectorAll('.btn.danger').length") == 1
+    tippe(s, "#mf-alle-ok")
+    assert da(s, "document.activeElement && document.activeElement.id === 'mat-mail-stand'", 10), "Fokus Meldung"
+    assert text(s, "#mat-mail-stand") == "20 Zeilen erledigt." and \
+        s.js("document.querySelector('#mat-mail-stand').getAttribute('tabindex')") == "-1"
+    assert not s.js("document.querySelector('#mat-mail-tabelle')")
+    assert not u.sql("SELECT id FROM mat_mail_fehler WHERE erledigt_at IS NULL")
+    alle_zu(s)
+    # Die letzte offene Zeile abgehakt: Meldung im Kasten, der Fokus auf die Überschrift.
+    letzte = mailfehler_einfuegen(u.app, ref, gid, betreff="Platzhalter-Betreff letzte")
+    vorbereiten(s, "/materialablage", "#mat-mail-tabelle")
+    tippe(s, f"#mat-mail-tabelle tr[data-mail='{letzte}'] [data-act=mail-erledigt]")
+    assert da(s, "document.activeElement && document.activeElement.id === 'mat-mail-titel'", 10), "Fokus Überschrift"
+    assert text(s, "#mat-mail-stand") == "Alle Zeilen sind erledigt."
+
+
 def test_browser():
     from einfuehrung_browser import Umgebung, uebersprungen
     if uebersprungen():
@@ -511,7 +664,7 @@ def test_browser():
         d = aufbauen(u)
         s = u.seite("materialwart", 1280, 900, False, angebot=False)
         try:
-            for schritt in (vor_der_pruefung, nach_der_pruefung, liste, ohne_materialwart, konto_loeschen):
+            for schritt in (vor_der_pruefung, nach_der_pruefung, liste, ohne_materialwart, konto_loeschen, erinnerungen):
                 los = time.time()
                 schritt(u, d, s)
                 s.sammeln()

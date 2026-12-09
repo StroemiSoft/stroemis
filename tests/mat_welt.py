@@ -656,8 +656,8 @@ ZONE = ZoneInfo("Europe/Berlin")
 
 
 class Uhr(datetime):
-    """Ersetzt services.datetime: heute() und jetzt() rechnen dann mit dieser Uhr (Muster aus test_material_erinnerung).
-    db.now() (UTC-Zeitstempel der Zeilen) bleibt die echte Uhr – Zeitstempel des Vorjahrs setzt der Aufbau direkt."""
+    """Ersetzt services.datetime: heute() und jetzt() rechnen dann mit dieser Uhr (Muster aus test_mat_erinnerung, dort
+    uhr_um). db.now() (UTC-Zeitstempel der Zeilen) bleibt die echte Uhr – Zeitstempel des Vorjahrs setzt der Aufbau direkt."""
     jetzt = None
 
     @classmethod
@@ -1284,7 +1284,7 @@ def schema_unterschied(a, b):
 
 @contextmanager
 def umwelt(**werte):
-    """Umgebungsvariablen für die Dauer des Blocks (None entfernt sie). (Wie test_material_erinnerung.umwelt.)"""
+    """Umgebungsvariablen für die Dauer des Blocks (None entfernt sie). (Bis Dezember 2026 auch als test_material_erinnerung.umwelt.)"""
     alt = {k: os.environ.get(k) for k in werte}
     for k, v in werte.items():
         if v is None:
@@ -1633,7 +1633,8 @@ def zeilen_je_tabelle(pfad, ohne_leere=()):
 
 def mailfehler_einfuegen(app, konto_ref, folder_id=None, art="mangel", rolle="verwalter", klasse="verbindung",
                          bezug=("report", 1), betreff="Testbetreff", created_at=None, erledigt=None):
-    """Eine Zeile in mat_mail_fehler (gescheiterte Modul-Mail) direkt. (Wie test_material_mailprotokoll.einfuegen.)"""
+    """Eine Zeile in mat_mail_fehler (gescheiterte Modul-Mail) direkt. (Bis Dezember 2026 auch als
+    test_material_mailprotokoll.einfuegen.)"""
     with app.app_context():
         from app import db
         return db.execute(
@@ -2109,3 +2110,298 @@ def recherche_aufbau(tmp):
 def recherche_welt(tmp):
     """recherche_aufbau(tmp), schnell kopiert (welt_kopie) – liefert (app, k, ids, gid)."""
     return welt_kopie(recherche_aufbau, tmp)
+
+
+# --- Erinnerungen, Tageslauf und Mailprotokoll ------------------------------------------------------------------------
+# Bis Dezember 2026 in test_material_erinnerung.py (Uhr, Versand, Aufbau, „Deine PSA“), test_material_mailprotokoll.py
+# (Ersatz des Versand-Wrappers, Mailfehler) und test_material_rueckruf.py (konto, post_abfangen, anlegen – dort bis zum
+# Umbau „rueckruf“ unverändert); test_mat_erinnerung.py baut damit auf. Echte Mails gehen nie hinaus: Die Nahtstelle des
+# Versand-Wrappers (mailprotokoll.versand) ist ersetzt, der Mailserver heißt smtp.example.invalid.
+
+SMTP_TEST = "smtp.example.invalid"
+
+
+def _t0():
+    from datetime import date
+    return date(2026, 11, 2)              # ein Montag; jeder Test stellt die Uhr selbst
+
+
+ERINNERUNG_T0 = _t0()
+
+
+def um(tag, stunde=8, minute=0):
+    """Ein Zeitpunkt in deutscher Zeit."""
+    return datetime(tag.year, tag.month, tag.day, stunde, minute, tzinfo=ZONE)
+
+
+@contextmanager
+def uhr_um(jetzt):
+    """services.datetime für die Dauer des Blocks durch Uhr ersetzen und auf jetzt stellen (datetime mit Zone) – heute()
+    und jetzt() rechnen dann mit dieser Uhr; Uhr.jetzt lässt sich im Block weiterstellen (uhr_tag)."""
+    from app.material import services
+    alt = services.datetime
+    Uhr.jetzt = jetzt
+    services.datetime = Uhr
+    try:
+        yield Uhr
+    finally:
+        services.datetime = alt
+
+
+def uhr_tag(n, stunde=8):
+    """Die Uhr auf ERINNERUNG_T0 + n Tage stellen (deutsche Zeit)."""
+    Uhr.jetzt = um(ERINNERUNG_T0 + timedelta(days=n), stunde)
+
+
+@contextmanager
+def post_liste(scheitert=(), wirft=(), bei=None, schlaf=0):
+    """mailprotokoll.versand (die Nahtstelle des Versand-Wrappers) durch eine Liste [(an, betreff, text), …] ersetzen: an
+    Adressen aus scheitert geht nichts hinaus (abgewiesen), an Adressen aus wirft gibt es eine Ausnahme; bei(an) läuft vor
+    jeder Mail (etwa: etwas löschen, die Uhr stellen); schlaf verzögert jede Mail (Wettläufe)."""
+    import time
+    from app.material.services import mailprotokoll
+    liste = []
+    alt = mailprotokoll.versand
+
+    def senden(an, betreff, text):
+        liste.append((an, betreff, text))
+        if bei:
+            bei(an)
+        if schlaf:
+            time.sleep(schlaf)
+        if an in wirft:
+            raise RuntimeError("Testausnahme beim Senden")
+        if an in scheitert:
+            return False, f"Der Mailserver hat den Empfänger abgewiesen – {an}: 550 Testablehnung"
+        return True, "angenommen (Test)"
+    mailprotokoll.versand = senden
+    try:
+        yield liste
+    finally:
+        mailprotokoll.versand = alt
+
+
+@contextmanager
+def versand_an(app, an=True, smtp=SMTP_TEST):
+    """Schalter „Erinnerungsmails verschicken“ und Mailserver nur für die Dauer des Blocks (der Mailserver ist erfunden,
+    gesendet wird nie)."""
+    alt = {k: app.config.get(k) for k in ("MATERIAL_ERINNERUNGEN", "SMTP_HOST")}
+    app.config.update(MATERIAL_ERINNERUNGEN=an, SMTP_HOST=smtp)
+    try:
+        yield
+    finally:
+        app.config.update(alt)
+
+
+def erinnerung_modul():
+    from app.material.services import erinnerung
+    return erinnerung
+
+
+def tageslauf(app, **kw):
+    """erinnerung.tageslauf im App-Kontext – liefert sein Ergebnis."""
+    with app.app_context():
+        return erinnerung_modul().tageslauf(**kw)
+
+
+def erinnerung_planen(app, stichtag=None):
+    """Der Plan der Erinnerungsmails für den Stichtag (ohne: heute nach der Uhr des Moduls)."""
+    from app.material import services
+    with app.app_context():
+        return erinnerung_modul().planen(stichtag or services.heute())
+
+
+def im_app(app, f, *a, **kw):
+    """f(*a, **kw) im App-Kontext."""
+    with app.app_context():
+        return f(*a, **kw)
+
+
+def erinnerungslog(app, ab=0):
+    """Die Zeilen von mat_reminder_log nach der Kennung ab."""
+    return zeilen(app, "SELECT * FROM mat_reminder_log WHERE id > ? ORDER BY id", (ab,))
+
+
+def letzte_log_id(app):
+    return zeilen(app, "SELECT COALESCE(MAX(id), 0) AS m FROM mat_reminder_log")[0]["m"]
+
+
+def mat_ref(app, uid):
+    """Der Kontoverweis users.mat_ref, wie er dasteht (None, solange das Konto keinen hat)."""
+    return zeilen(app, "SELECT mat_ref FROM users WHERE id = ?", (uid,))[0]["mat_ref"]
+
+
+def mails_an(liste, adresse):
+    """Die Mails aus post_liste an eine Adresse."""
+    return [m for m in liste if m[0] == adresse]
+
+
+def remind_cli(app, *args):
+    """flask material remind … – Rückgabe (Exit-Code, Ausgabe samt Fehlerausgabe)."""
+    r = app.test_cli_runner().invoke(args=["material", "remind", *args])
+    if r.exception and not isinstance(r.exception, SystemExit):
+        raise r.exception
+    text = r.output
+    try:
+        text += r.stderr
+    except (ValueError, AttributeError):
+        pass
+    return r.exit_code, text
+
+
+def erinnerung_artikel(app, c, produkt, ordner_id, serie, faellig=None, lebensende=None, neu=False):
+    """Ein Artikel über die Schnittstelle, danach Fälligkeit, Lebensende und letzte Prüfung direkt gesetzt."""
+    a = neuer_artikel(c, produkt, ordner_id, serial_no=serie, manufactured_on="2024-03")   # textil: Herstellung Pflicht
+    zustand(app, a["id"], next_due_on=faellig.isoformat() if faellig else None,
+            retire_by=lebensende.isoformat() if lebensende else None,
+            last_inspected_on=None if neu else "2025-01-15")
+    return a
+
+
+def viele_artikel(app, produkt, ordner_id, n, faellig, vorsatz):
+    """n Artikel direkt in der Datenbank (schneller als über die Schnittstelle) – alle mit derselben Fälligkeit."""
+    with app.app_context():
+        from app import db
+        jetzt = db.now()
+        with db.transaction():
+            for i in range(n):
+                db.execute("INSERT INTO mat_item (product_id, folder_id, serial_no, inventory_no, next_due_on, "
+                           "last_inspected_on, qr_token, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                           (produkt, ordner_id, f"{vorsatz}-{i}", f"{vorsatz}-{i:05d}", faellig.isoformat(), "2025-01-15",
+                            f"tok-{vorsatz}-{i}", jetzt, jetzt))
+
+
+def konto_mit_namen(app, adm, mail, **felder):
+    """Ein Konto mit Namen (Teil der Adresse vor dem „@“, wenn felder keinen nennen) – ohne Angabe mit Stufe Mitglied in
+    der Materialablage (wie neue Konten). Liefert (Client, Kennung). (Wie test_material_rueckruf.konto.)"""
+    felder = dict(felder, rechte=dict({"material": 1}, **felder.get("rechte", {})))
+    r = adm.post("/api/admin/users", json=dict({"email": mail, "password": "passwort1", "name": mail.split("@")[0]},
+                                               **felder))
+    assert r.status_code == 201, (mail, r.get_json())
+    return anmelden(app, mail, "passwort1"), r.json["user"]["id"]
+
+
+def erinnerung_aufbau(tmp):
+    """Umgebung mit Katalog und der Gliederung „OG Musterstadt“ samt „Lager“ – wart verwaltet sie (Standardfreigaben),
+    katalog ist die Material-Verwaltung, adm die Plattform-Verwaltung („Administrator“). Liefert (app, k, ids, gid,
+    system, lager); k["adm_id"] ist die Kennung des Admins."""
+    app, k = umgebung(tmp)
+    ids = katalog_grund(k["adm"])
+    gid, system = gliederung(k["wart"])
+    lager = ordner(k["wart"], gid, "Lager")
+    k["adm_id"] = zeilen(app, "SELECT id FROM users WHERE email = 'admin@example.org'")[0]["id"]
+    return app, k, ids, gid, system, lager
+
+
+def erinnerung_welt(tmp):
+    """erinnerung_aufbau(tmp), schnell kopiert (welt_kopie) – liefert (app, k, ids, gid, system, lager)."""
+    return welt_kopie(erinnerung_aufbau, tmp)
+
+
+def psa_person(app, adm, mail="person@example.org", name="Person Platzhalter", stufe=0):
+    """Eine Person, der PSA zugeordnet wird – ohne Angabe ohne Modulstufe."""
+    return konto_mit_namen(app, adm, mail, name=name, rechte={"material": stufe})
+
+
+def zuordnen_sql(app, iid, uid):
+    sql(app, "UPDATE mat_item SET assigned_user_id = ? WHERE id = ?", (uid, iid))
+
+
+def psa_mail(p, adresse="person@example.org"):
+    """Die Mail eines Plans an eine Adresse (oder None)."""
+    return next((m for m in p.mails if m.adresse.casefold() == adresse), None)
+
+
+def psa_log(app, uid):
+    """(Artikel, Stufe) der Log-Zeilen unter dem Kontoverweis des Kontos."""
+    return [(z["item_id"], z["kind"]) for z in erinnerungslog(app) if z["konto_ref"] == mat_ref(app, uid)]
+
+
+def mailprotokoll_modul():
+    from app.material.services import mailprotokoll
+    return mailprotokoll
+
+
+def mailfehler_zeilen(app, wo="", args=()):
+    """Zeilen von mat_mail_fehler (wo: etwa „WHERE erledigt_at IS NULL“)."""
+    return zeilen(app, f"SELECT * FROM mat_mail_fehler {wo} ORDER BY id", args)
+
+
+def konto_ref(app, uid):
+    """Der Kontoverweis des Kontos über journal.konto_ref (legt ihn an, wenn er fehlt)."""
+    with app.app_context():
+        from app.material.services import journal
+        return journal.konto_ref(uid)["ref"]
+
+
+class MailErsatz:
+    """mailprotokoll.versand und MAILSERVER für die Dauer des Blocks ersetzen: antwort(an, betreff, text) liefert
+    (ok, meldung) oder wirft; alle Aufrufe stehen in der Liste, die der Block bekommt."""
+
+    def __init__(self, antwort=None, mailserver=True):
+        self.antwort = antwort or (lambda an, b, t: (True, "angenommen (Test)"))
+        self.mailserver = mailserver
+        self.liste = []
+
+    def __enter__(self):
+        m = mailprotokoll_modul()
+        self.alt = (m.versand, m.MAILSERVER)
+
+        def versand(an, betreff, text):
+            self.liste.append((an, betreff, text))
+            return self.antwort(an, betreff, text)
+        m.versand = versand
+        m.MAILSERVER = lambda: self.mailserver
+        return self.liste
+
+    def __exit__(self, *a):
+        m = mailprotokoll_modul()
+        m.versand, m.MAILSERVER = self.alt
+
+
+def mail_senden(app, an, betreff="Testbetreff", text="Testtext", **kw):
+    """mailprotokoll.senden im App-Kontext."""
+    with app.app_context():
+        return mailprotokoll_modul().senden(an, betreff, text, **kw)
+
+
+def mailprotokoll_aufbau(tmp):
+    """zwei_gliederungen (A mit wart, fuehrung, katalog = Material-Verwaltung, pruefer; B mit wart_b und pruefer_b); die
+    Konten von B stehen zusätzlich in k, damit welt_kopie sie neu anmeldet."""
+    t = zwei_gliederungen(tmp)
+    t.k["wart_b"], t.k["pruefer_b"] = t.wart_b, t.pruefer_b
+    return t
+
+
+def mailprotokoll_welt(tmp):
+    """mailprotokoll_aufbau(tmp), schnell kopiert (welt_kopie), mit einem Mailserver in der Konfiguration (erfunden,
+    gesendet wird nie)."""
+    t = welt_kopie(mailprotokoll_aufbau, tmp)
+    t.app.config["SMTP_HOST"] = SMTP_TEST
+    t.app.config["SMTP_PORT"] = 587
+    return t
+
+
+def mailfehler_start(c):
+    """Der Block „mailfehler“ aus /start (None heißt: kein Kasten „Mailversand“)."""
+    r = c.get("/api/material/start")
+    assert r.status_code == 200, r.get_json()
+    return r.json["mailfehler"]
+
+
+def rueckruf_post_abfangen(scheitert=()):
+    """Rückruf-Mails direkt statt im Hintergrund und nur in eine Liste – an Adressen aus „scheitert“ geht nichts hinaus.
+    Liefert (liste, alt) für rueckruf_post_zurueck. (Wie test_material_rueckruf.post_abfangen.)"""
+    from app.material.services import rueckruf
+    post = []
+    alt = mails_abfangen(rueckruf, lambda an, betreff, inhalt: post.append((an, betreff, inhalt)) or an not in scheitert)
+    return post, alt
+
+
+def rueckruf_post_zurueck(alt):
+    mails_zurueck(alt)
+
+
+def rueckruf_anlegen(c, pid, **d):
+    """Ein Rückruf zum Produkt pid (POST …/produkte/<pid>/rueckrufe). (Wie test_material_rueckruf.anlegen.)"""
+    return c.post(f"{API}/produkte/{pid}/rueckrufe", json=dict({"title": "Testrückruf"}, **d))
