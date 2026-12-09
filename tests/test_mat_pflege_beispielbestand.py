@@ -1,23 +1,29 @@
-"""Beispielbestand (scripts/material_beispielbestand.py):  python tests/test_material_beispielbestand.py  oder  pytest …
+"""Beispielbestand (scripts/material_beispielbestand.py):  python tests/test_mat_pflege_beispielbestand.py  oder  pytest …
 
-Ein Testkatalog mit offensichtlichen Platzhaltern wie in den anderen Tests (echte Produkte ohne DEMO-Kennzeichen: ein
-textiles mit Lebensdauer und spezifischem Formular, ein Metallprodukt mit generischem Formular, eines ohne Formular;
-dazu ein Produktbild, ein Dokument und ein DEMO-Teil). Der Generator läuft mit kleiner Zahl: Der Katalog bleibt Zeile
-für Zeile und Datei für Datei gleich – auch sein Export im Format 2 – bis auf DEMO-Formulare an Kategorien ohne
-wirksames Formular (nicht im Export); jeder Zustand kommt vor, die Geschichte reicht über zwei Jahre (Jahresdurchgänge,
-Mängel mit Reparatur, Aussonderungen mit Nachkauf, Verschiebungen, Zuordnungen auch beendet, Änderungsanträge), jede
-abgeschlossene Prüfung ist festgeschrieben und hat ihr Protokoll, und die DEMO-Kennzeichnung greift an Artikel, Liste,
-Protokoll, Sammelprotokoll, Lebenslauf, CSV und Steckbrief – auch für echte Produkte, weil ihre Heimat ein DEMO-Ordner
-ist (bestand.demo_sql). Ein zweiter Lauf legt nichts an, ohne Schalter endet das Skript mit 2, außerhalb von dev und
-ohne echte Produkte mit 1; ein abgebrochener Lauf (Strg-C oder SIGHUP) hinterlässt einen Teilbestand, den der nächste
-Lauf als unvollständig meldet (Rückgabewert 1) statt „schon da“. Die Prüfer prüfen dauerhaft, nur der externe befristet.
-Die Formulare nach den Petzl-Prüfberichten (scripts/beispielbestand_petzl_punkte.json) prüft test_formulare.
-Nur die Materialablage (Wunsch vom 08.11.2026): Die Tabellen und Dateien der übrigen Module, die Einstellungen und die
-vorhandenen Konten bleiben unverändert, neue DEMO-Konten haben nur dort eine Stufe (test_beispielbestand); ohne --artikel
-fragt das Skript am Terminal nach der Zahl, sonst gilt die Vorgabe (test_artikelzahl).
-Alle Namen und Nummern hier sind erfunden und nur für den Test da."""
+Funktion „pflege“ des Plans „Tests der Materialablage nach Funktion umbauen“, zweite Datei (dev zurücksetzen, Bestand
+leeren und Aufräumen stehen in test_mat_pflege.py). Ein Testkatalog mit offensichtlichen Platzhaltern (echte Produkte
+ohne DEMO-Kennzeichen: ein textiles mit Lebensdauer und spezifischem Formular, ein Metallprodukt mit generischem Formular,
+eines ohne Formular; dazu ein Produktbild, ein Dokument und ein DEMO-Teil). Der Generator läuft mit kleiner Zahl: Der
+Katalog bleibt Zeile für Zeile und Datei für Datei gleich – auch sein Export – bis auf DEMO-Formulare an Kategorien ohne
+wirksames Formular; jeder Zustand kommt vor, die Geschichte reicht über zwei Jahre (Jahresdurchgänge, Mängel mit
+Reparatur, Aussonderungen mit Nachkauf, Verschiebungen, Zuordnungen auch beendet, Änderungsanträge), jede abgeschlossene
+Prüfung ist festgeschrieben und hat ihr Protokoll, und die DEMO-Kennzeichnung greift an Artikel, Liste, Protokoll,
+Sammelprotokoll, Lebenslauf, CSV und Steckbrief. Ein zweiter Lauf legt nichts an, ohne Schalter endet das Skript mit 2,
+außerhalb von dev und ohne echte Produkte mit 1; ein abgebrochener Lauf hinterlässt einen Teilbestand, den der nächste
+Lauf als unvollständig meldet. Nur die Materialablage (Wunsch vom 08.11.2026): Die übrigen Module, die Einstellungen und
+die vorhandenen Konten bleiben unverändert; ohne --artikel fragt das Skript am Terminal nach der Zahl.
+
+  1. Sperren: ohne Schalter, außerhalb von dev, ohne echte Produkte; Grenze der Demodaten beim Verschieben.
+  2. Der ganze Lauf (50 Artikel) und ein zweiter Lauf.
+  3. Formulare nach den Petzl-Prüfberichten (scripts/beispielbestand_petzl_punkte.json), Typen nach Kategorienamen,
+     Schlingen, Mangelpunkte, neue Version eines DEMO-Formulars.
+  4. Abgebrochener Lauf, Artikelzahl am Terminal, Uhr des Laufs, vorhandene DEMO-Konten.
+
+Bis Dezember 2026 stand das in test_material_beispielbestand.py; die Herkunft steht an jedem Test. Das Skript legt Daten
+an: Jeder Test arbeitet in einem eigenen temporären Ordner, beispiel_laufen (mat_welt.py) prüft das vorher (nur_tmp). Die
+Körper rufen die Hilfen unter ihren alten Kurznamen (Import mit „as“). Alle Namen und Nummern hier sind erfunden und nur
+für den Test da."""
 import contextlib
-import hashlib
 import importlib.util
 import io
 import json
@@ -29,201 +35,31 @@ import time
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, WURZEL)
+sys.path.insert(0, os.path.join(WURZEL, "tests"))
 
-from test_material import (H, PDF, _flach, anmelden, gliederung, jpeg, katalog_grund, make_app,  # noqa: E402
-                           neuer_artikel, pdf_seiten, pruef_formulare, starten, umgebung)
+from mat_welt import (H, anmelden, bestand_stand, fremd_stand, gliederung, katalog_grund, katalog_stand,  # noqa: E402
+                      make_app, neuer_artikel, platzhalterkatalog, protokoll_text, starten, umgebung)
+from mat_welt import BEISPIEL_KATALOG_TABELLEN as KATALOG_TABELLEN  # noqa: E402
+from mat_welt import beispiel_am_terminal as am_terminal  # noqa: E402
+from mat_welt import beispiel_antworten as antworten  # noqa: E402
+from mat_welt import beispiel_erstbestand as erstbestand  # noqa: E402
+from mat_welt import beispiel_lauf_merken as lauf_merken  # noqa: E402
+from mat_welt import beispiel_laufen as laufen  # noqa: E402
+from mat_welt import beispiel_skript as skript  # noqa: E402
+from mat_welt import datei_summe as sha  # noqa: E402
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = WURZEL
 HINWEIS = "DEMO – nicht für echte Prüfungen"
-KATALOG_TABELLEN = ("mat_category", "mat_product", "mat_product_document", "mat_form", "mat_checklist_item",
-                    "mat_recall", "mat_product_request", "mat_formular", "mat_formular_zuweisung")
-DEMO_TITEL = ("DEMO-Prüfformular (Platzhalter) – ", "DEMO – Prüfformular nach Petzl-Prüfbericht")
-BESTAND_TABELLEN = ("mat_folder", "mat_item", "mat_inspection", "mat_inspection_result", "mat_round", "mat_round_item",
-                    "mat_folder_grant", "mat_audit", "users")
 GLIEDERUNGEN = ("DEMO-Kreisverband Flussland", "DEMO-OG Nachbarstadt")
 ARTIKEL = 50
 PETZL = os.path.join(REPO, "scripts", "beispielbestand_petzl_punkte.json")
 
 
-def laufen(*schalter, adresse="https://dev.strömis.de", name="stroemis-dev", anpassen=None):
-    """Das Skript wie von der Kommandozeile – (Ausgabe, Rückgabewert). adresse: BASE_URL für den Lauf (make_app setzt die
-    der Produktion, dort legt das Skript nichts an; None: nicht gesetzt), name: STROEMIS_NAME (die dev-Kennung; None:
-    nicht gesetzt). anpassen(modul) darf das Skript vorher ändern – vor dem Laden der Umgebung (es belegt dabei nur
-    DATA_DIR vor, das make_app schon gesetzt hat); ein Lauf, der mit KeyboardInterrupt endet, liefert den Rückgabewert
-    „unterbrochen“."""
-    alt = {v: os.environ.get(v) for v in ("BASE_URL", "STROEMIS_NAME")}
-    for v, wert in (("BASE_URL", adresse), ("STROEMIS_NAME", name)):
-        if wert is None:
-            os.environ.pop(v, None)
-        else:
-            os.environ[v] = wert
-    puffer, code = io.StringIO(), 0
-    try:
-        spec = importlib.util.spec_from_file_location("material_beispielbestand_test",
-                                                      os.path.join(REPO, "scripts", "material_beispielbestand.py"))
-        modul = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(modul)
-        if anpassen:
-            anpassen(modul)
-        with contextlib.redirect_stdout(puffer):
-            modul.main(list(schalter))
-    except SystemExit as exc:
-        code = exc.code
-    except KeyboardInterrupt:
-        code = "unterbrochen"
-    finally:
-        for v, wert in alt.items():
-            if wert is None:
-                os.environ.pop(v, None)
-            else:
-                os.environ[v] = wert
-    return puffer.getvalue(), code
+# --- 1. Sperren: ohne Schalter, außerhalb von dev, ohne echte Produkte, Grenze der Demodaten ---------------------------
 
-
-def lauf_merken(ablage):
-    """Für laufen(anpassen=…): legt die Instanz des Laufs (Beispielbestand) unter ablage["lauf"] ab – für Prüfungen, die
-    den Plan brauchen (wer wann ausschied)."""
-    def anpassen(modul):
-        init = modul.Beispielbestand.__init__
-
-        def merken(self, *a, **kw):
-            init(self, *a, **kw)
-            ablage["lauf"] = self
-        modul.Beispielbestand.__init__ = merken
-    return anpassen
-
-
-def skript():
-    spec = importlib.util.spec_from_file_location("material_beispielbestand_einzeln",
-                                                  os.path.join(REPO, "scripts", "material_beispielbestand.py"))
-    modul = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modul)
-    return modul
-
-
-def sha(pfad):
-    with open(pfad, "rb") as fh:
-        return hashlib.sha256(fh.read()).hexdigest()
-
-
-def katalog_stand(app, ohne_demo_formulare=False):
-    """Alles, was zum Katalog gehört: jede Zeile jeder Katalogtabelle, der Export im Format 3 (katalog.json ohne
-    Zeitstempel, Prüfsummen der Dateien im Archiv) und die Dateien hinter Produktbildern und Dokumenten.
-    ohne_demo_formulare: die DEMO-Formulare des Beispielbestands samt Prüfpunkten, Formular im Pool und Zuweisung nicht
-    mitzählen – auch nicht im Export (er nimmt aktive Formulare seit dem 04.11.2026 mit, auch DEMO)."""
-    with app.app_context():
-        from app import db
-        from app.material.services import katalog, katalog_export
-        tabellen = {t: db.query(f"SELECT * FROM {t} ORDER BY id") for t in KATALOG_TABELLEN}
-        daten, dateien, _ = katalog_export.sammeln()
-        daten.pop("erstellt")
-        if ohne_demo_formulare:
-            demo = {f["id"] for f in tabellen["mat_form"] if f["demo"] and f["title"].startswith(DEMO_TITEL)}
-            pool = {f["formular_id"] for f in tabellen["mat_form"] if f["id"] in demo}
-            tabellen["mat_form"] = [f for f in tabellen["mat_form"] if f["id"] not in demo]
-            tabellen["mat_checklist_item"] = [c for c in tabellen["mat_checklist_item"] if c["form_id"] not in demo]
-            tabellen["mat_formular"] = [f for f in tabellen["mat_formular"] if f["id"] not in pool]
-            tabellen["mat_formular_zuweisung"] = [z for z in tabellen["mat_formular_zuweisung"]
-                                                  if z["formular_id"] not in pool]
-            daten["formulare"] = [f for f in daten["formulare"] if not f["titel"].startswith(DEMO_TITEL)]
-        medien = katalog.medien_dir()
-        files = {}
-        for p in tabellen["mat_product"]:
-            if p["image"]:
-                stamm = os.path.splitext(p["image"])[0]
-                for art, name in (("orig", p["image"]), ("web", stamm + ".jpg"), ("thumb", stamm + ".jpg")):
-                    files[f"{art}/{name}"] = sha(os.path.join(medien, art, name))
-        for d in tabellen["mat_product_document"]:
-            if d["file_path"]:
-                files[f"dok/{d['file_path']}"] = sha(os.path.join(medien, "dok", d["file_path"]))
-        return {"tabellen": tabellen, "export": json.dumps(daten, ensure_ascii=False, sort_keys=True),
-                "export_dateien": {k: sha(v) for k, v in dateien.items()}, "dateien": files}
-
-
-def bestand_stand(app):
-    with app.app_context():
-        from app import db
-        return {t: db.query(f"SELECT * FROM {t} ORDER BY rowid") for t in BESTAND_TABELLEN}
-
-
-# Dateien, die der Beispielbestand schreiben darf: die Datenbank, die Medien und Protokolle der Materialablage.
-EIGENE_DATEIEN = ("stroemis.db", "media/material/", "pdf/")
-
-
-def fremd_stand(app):
-    """Alles außerhalb der Materialablage: jede Zeile jeder Tabelle, die nicht mat_* heißt (die Konten extra, ohne
-    sqlite_sequence – die zählt auch die Tabellen des Moduls), und jede Datei im Datenordner außer Datenbank, Medien
-    und Protokollen des Moduls (mit Prüfsumme)."""
-    with app.app_context():
-        from flask import current_app
-
-        from app import db
-        tabellen = [r["name"] for r in db.query("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
-                    if not r["name"].startswith(("mat_", "sqlite_")) and r["name"] != "users"]
-        daten = current_app.config["DATA_DIR"]
-        stand = {t: db.query(f"SELECT * FROM {t} ORDER BY rowid") for t in tabellen}
-    dateien = {}
-    for wurzel, _, namen in os.walk(daten):
-        for name in namen:
-            rel = os.path.relpath(os.path.join(wurzel, name), daten).replace(os.sep, "/")
-            if not rel.startswith(EIGENE_DATEIEN):
-                dateien[rel] = sha(os.path.join(wurzel, name))
-    return {"tabellen": stand, "dateien": dateien}
-
-
-def platzhalterkatalog(k):
-    """Echte Produkte (ohne DEMO-Kennzeichen, Platzhalter): Gurt Alpha (textil, 10 Jahre, zugewiesenes Formular mit
-    Ja/Nein, Zahl ohne Soll und freiem Text), HMS Beta (Metall, Standard der Kategorie), Helm Gamma (ohne Formular). Dazu
-    ein Produktbild, ein Dokument als Datei und eins als Link, ein inaktiver Formularentwurf und ein DEMO-Teil."""
-    kp = k["katalog"]
-    ids = katalog_grund(k["adm"])
-    ids["formulare"] = pruef_formulare(kp, ids)
-    r = kp.post("/api/material/kategorien", json={"name": "Helme (Test)", "parent_id": ids["psa"],
-                                                  "default_material_kind": "sonstiges", "default_interval_months": 12})
-    assert r.status_code == 201, r.get_json()
-    r = kp.post("/api/material/produkte", json={"category_id": r.json["kategorie"]["id"], "manufacturer": "Testwerk",
-                                                "model": "Helm Gamma", "article_no": "HG-3", "material_kind": "sonstiges"})
-    assert r.status_code == 201, r.get_json()
-    ids["helm"] = r.json["produkt"]["id"]
-    r = kp.post(f"/api/material/produkte/{ids['gurt']}/bild", data={"file": (jpeg(), "gurt.jpg")}, headers=H,
-                content_type="multipart/form-data")
-    assert r.status_code == 200, r.get_json()
-    r = kp.post(f"/api/material/produkte/{ids['hms']}/dokumente", headers=H, content_type="multipart/form-data",
-                data={"file": (io.BytesIO(PDF + b"%test"), "anleitung.pdf"), "kind": "gebrauchsanleitung",
-                      "title": "Anleitung HMS Beta (Test)", "valid_from": "2024-01-01"})
-    assert r.status_code == 201, r.get_json()
-    r = kp.post(f"/api/material/kategorien/{ids['gurte']}/dokumente",
-                json={"kind": "pflegehinweis", "title": "Pflege (Test)", "url": "https://hersteller.example/pflege"})
-    assert r.status_code == 201, r.get_json()
-    r = kp.post("/api/material/formular-pool", json={"kategorie_id": ids["karabiner"], "titel": "HMS Beta (Entwurf)",
-                                                      "punkte": [{"text": "Testpunkt Entwurf", "art": "yesno", "soll": "ja"}]})
-    assert r.status_code == 201, r.get_json()
-    # DEMO-Teil über die Dienste (der Katalogimport übernimmt seit dem 04.11.2026 kein DEMO-Kennzeichen mehr).
-    with k["adm"].application.test_request_context():
-        from flask import g
-
-        from app.material.services import katalog
-        g.mat_akteur = "Test"
-        baum = katalog.kategorie_anlegen({"name": "DEMO Testbaum", "default_material_kind": "metall_hardware",
-                                          "default_interval_months": 12}, demo=True)
-        ids["demo"] = katalog.produkt_anlegen({"category_id": baum, "manufacturer": "DEMO-Testwerk", "model": "DEMO Teil",
-                                               "article_no": "DEMO-T-1", "material_kind": "metall_hardware"}, demo=True)
-        pf, vid = katalog.pool_anlegen({"kategorie_id": baum, "titel": "DEMO-Formular", "punkte": [
-            {"text": "DEMO-Prüfpunkt", "art": "yesno", "soll": "ja"}]}, demo=True)
-        katalog.formular_aktivieren(vid)
-        katalog.zuweisung_setzen(pf, {"kategorien": [baum]})
-    return ids
-
-
-def protokoll_text(app, rel):
-    with app.app_context():
-        from flask import current_app
-        return _flach(" ".join(pdf_seiten(os.path.join(current_app.config["DATA_DIR"], rel))))
-
-
-# --- Tests -------------------------------------------------------------------------------------------------------------
-
+# Herkunft: test_material_beispielbestand::test_ohne_schalter
 def test_ohne_schalter():
     """Ohne --beispielbestand (oder mit Unbekanntem): Hilfe, Rückgabewert 2; außerhalb von dev (Positivliste BASE_URL
     wie flask material dev-zuruecksetzen): 1. Beides legt nichts an."""
@@ -263,6 +99,7 @@ def test_ohne_schalter():
     print("Ohne Schalter bestanden.")
 
 
+# Herkunft: test_material_beispielbestand::test_ohne_echte_produkte
 def test_ohne_echte_produkte():
     """Nur DEMO-Produkte im Katalog: Abbruch mit Klartext (Rückgabewert 1) – kein Ordner, kein Konto."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -284,6 +121,7 @@ def test_ohne_echte_produkte():
     print("Ohne echte Produkte bestanden.")
 
 
+# Herkunft: test_material_beispielbestand::test_demo_grenze_beim_verschieben
 def test_demo_grenze_beim_verschieben():
     """Über die Grenze der Demodaten verschiebt niemand, auch nicht die Plattform-Verwaltung (409, bestand.DEMO_GRENZE) –
     in beide Richtungen, Artikel wie Ordner, auch ein Ordner ohne Kennzeichen in einer DEMO-Gliederung und eine Auswahl,
@@ -343,6 +181,9 @@ def test_demo_grenze_beim_verschieben():
     print("Grenze der Demodaten beim Verschieben bestanden.")
 
 
+# --- 2. Der ganze Lauf -------------------------------------------------------------------------------------------------
+
+# Herkunft: test_material_beispielbestand::test_beispielbestand
 def test_beispielbestand():
     with tempfile.TemporaryDirectory() as tmp:
         app, k = umgebung(tmp)
@@ -661,6 +502,9 @@ def test_beispielbestand():
     print(f"Beispielbestand bestanden ({ARTIKEL} Artikel in {dauer:.0f} s).")
 
 
+# --- 3. Formulare, Typen, Schlingen, Mangelpunkte ----------------------------------------------------------------------
+
+# Herkunft: test_material_beispielbestand::test_formulare
 def test_formulare():
     """Formulare für echte Kategorien ohne wirksamen Standard: nach dem Petzl-Prüfbericht, wo die Datei die Kategorie
     nach ihrem Namen kennt – genau ihre Punkte (Text in der neutralen Fassung, Gruppe, Art, Pflicht, Soll; „kritisch“ der Datei nicht
@@ -759,7 +603,182 @@ def test_formulare():
     assert modul.petzl_vorlagen(os.path.join(REPO, "fehlt.json"))[0] == {}
     print("Formulare nach Petzl-Prüfbericht und Platzhalter bestanden.")
 
+OBEN = "Persöhnliche Schutzausrüstung gegen Absturz"
 
+KATEGORIE_TYPEN = {
+    "Gurte": "gurt", "Karabiner": "karabiner", "Anschlageinrichtungen": "sonstiges", "Abseilgeräte": "abseil",
+    "Abseilachten": "abseil", "Seilrollen": "rolle", "Schlingen": "schlinge", "Textilmaterial": "schlinge",
+    "Bandmaterial": "schlinge", "Seile": "seil", "Seilklemmen": "seilklemme", "Kantenschutz": "sonstiges",
+    "Flaschenzüge": "rolle", "Selbstsicherungen": "sonstiges", "Verbindungselemente": "sonstiges",
+}
+
+
+# Herkunft: test_material_beispielbestand::test_typen
+def test_typen():
+    """Der Artikeltyp hängt am Kategorienamen (unterste Ebene zuerst), nicht an einem Teilstring des Pfads: Abseilgeräte,
+    Abseilachten und Seilklemmen sind keine Seile, Schlingen (auch unter den früheren Namen Band- und Textilmaterial)
+    Schlingen, Flaschenzüge (mit ü) Rollen. Die Petzl-Vorlage „Schlingen“ gilt auch für „Textilmaterial“ und
+    „Bandmaterial“ (ältere Katalogstände); einen Schlüssel unter einem früheren Namen hat die Datei nicht mehr."""
+    modul = skript()
+    for name, typ in KATEGORIE_TYPEN.items():
+        assert modul.typ_fuer([OBEN, name]) == typ, (name, modul.typ_fuer([OBEN, name]))
+    assert modul.typ_fuer([OBEN]) == "sonstiges"
+    assert modul.typ_fuer(["Seile", "Unterart ohne Stichwort (Test)"]) == "seil"     # erst dann die Oberkategorie
+    assert modul.typ_fuer(["Gurte", "Seilklemmen"]) == "seilklemme"                # die unterste zuerst
+    vorlagen, _ = modul.petzl_vorlagen()
+    for name in ("Schlingen", "Textilmaterial", "Bandmaterial"):
+        assert modul.petzl_vorlage(vorlagen, name) is vorlagen["Schlingen"], name
+    assert not set(modul.PETZL_ALIAS) & set(vorlagen), modul.PETZL_ALIAS
+    assert modul.petzl_vorlage(vorlagen, "Sonderbau (Test)") is None
+    for name in ("Schlingen", "Textilmaterial", "Bandmaterial"):
+        with tempfile.TemporaryDirectory() as tmp:
+            app = make_app(tmp)
+            with app.app_context():
+                from flask import g
+
+                from app import db
+                from app.material.services import importer, katalog
+                g.mat_akteur = "Test"
+                assert not importer.importieren({"format": "stroemis-material-katalog", "version": 1, "kategorien": [
+                    {"name": OBEN, "unterkategorien": [
+                        {"name": name, "materialart": "textil", "intervall_monate": 12}]}]},
+                    quelle="Test")["fehler"]
+                petzl, platzhalter = modul.formulare(vorlagen)
+                assert petzl == [name] and platzhalter == [OBEN], (name, petzl, platzhalter)
+                f = db.query("SELECT f.* FROM mat_form f JOIN mat_formular p ON p.id = f.formular_id JOIN mat_category k "
+                             "ON k.id = p.category_id WHERE k.name = ?", (name,), one=True)
+                assert f["demo"] and f["title"].endswith(f"– {name}"), f
+                assert [p["label"] for p in katalog.punkte(f["id"])] == [p["text"] for p in vorlagen["Schlingen"]["punkte"]]
+    print("Typen nach Kategorienamen bestanden.")
+
+
+# Herkunft: test_material_beispielbestand::test_schlingen
+def test_schlingen():
+    """Der Beispielbestand mit der Schlingen-Kategorie unter ihrem Namen seit dem 09.11.2026 („Schlingen“) und den
+    früheren („Textilmaterial“, „Bandmaterial“), mit einem Katalog wie die Serie (Oberkategorie, darunter Schlingen und
+    Gurte): Ihre Produkte sind verwendbar und Schlingen – sie gehören zur persönlichen Ausrüstung jeder Einsatzkraft
+    (KIT; die Verteilung prüft test_beispielbestand) –, die Kategorie bekommt das DEMO-Formular nach der Petzl-Vorlage
+    „Schlingen“, die Oberkategorie den Platzhalter. Ohne den ganzen Lauf (die Geschichte über zwei Jahre)."""
+    modul = skript()
+    vorlagen, _ = modul.petzl_vorlagen()
+    assert ("schlinge", 1) in modul.KIT
+    for name in ("Schlingen", "Textilmaterial", "Bandmaterial"):
+        with tempfile.TemporaryDirectory() as tmp:
+            app = make_app(tmp)
+            with app.app_context():
+                from flask import g
+
+                from app import db
+                from app.material.services import importer, katalog
+                g.mat_akteur = "Test"
+                produkte = [{"kategorie": [OBEN, kat], "hersteller": "Testwerk", "modell": modell, "artikelnummer": nr,
+                             "materialart": "textil", "lebensdauer_jahre": 10, "lebensdauer_quelle": "Testquelle S. 1"}
+                            for kat, modell, nr in ((name, "Schlinge Delta", "SD-1"), ("Gurte", "Gurt Zeta", "GZ-1"))]
+                assert not importer.importieren({"format": "stroemis-material-katalog", "version": 1, "kategorien": [
+                    {"name": OBEN, "unterkategorien": [
+                        {"name": name, "materialart": "textil", "intervall_monate": 12},
+                        {"name": "Gurte", "materialart": "textil", "intervall_monate": 12}]}],
+                    "produkte": produkte}, quelle="Test")["fehler"]
+                lauf = modul.Beispielbestand(app, 40, None)
+                gut, ausgelassen = lauf.produkte()
+                assert not ausgelassen and {p["name"]: p["typ"] for p in gut} == {
+                    "Testwerk Schlinge Delta": "schlinge", "Testwerk Gurt Zeta": "gurt"}, (name, gut, ausgelassen)
+                petzl, platzhalter = modul.formulare(vorlagen)
+                assert sorted(petzl) == sorted([name, "Gurte"]) and platzhalter == [OBEN], (name, petzl, platzhalter)
+                kid = db.query("SELECT id FROM mat_category WHERE name = ?", (name,), one=True)["id"]
+                f = db.query("SELECT f.* FROM mat_form f JOIN mat_formular p ON p.id = f.formular_id "
+                             "WHERE p.category_id = ?", (kid,), one=True)
+                assert f["demo"] and f["active"] and f["title"].endswith(f"– {name}"), (name, dict(f))
+                assert [p["label"] for p in katalog.punkte(f["id"])] == [p["text"] for p in vorlagen["Schlingen"]["punkte"]]
+                schlinge = db.query("SELECT id FROM mat_product WHERE model = 'Schlinge Delta'", one=True)["id"]
+                assert katalog.formular_fuer_produkt(schlinge)["id"] == f["id"]
+    print("Schlingen unter allen Namen bestanden.")
+
+
+# Herkunft: test_material_beispielbestand::test_mangelpunkt
+def test_mangelpunkt():
+    """Wo ein Befund abweicht: Ein Mangel (instandsetzen) wie ein schwerer (aussondern empfohlen) an einem Ja/Nein-Punkt,
+    gestreut und nicht an den vorangehenden Kontrollen (Seriennummer lesbar …) – die Marke „kritisch“ der Petzl-Datei
+    spielt seit dem 03.11.2026 keine Rolle mehr; das Lebensende am Punkt zur Lebensdauer – nie umgekehrt. Mit den
+    Punkten der Petzl-Vorlagen."""
+    modul = skript()
+    vorlagen, _ = modul.petzl_vorlagen()
+
+    class Lauf:
+        rnd = __import__("random").Random(1)
+        _mangelpunkt = modul.Beispielbestand._mangelpunkt
+
+    lauf = Lauf()
+    for name in ("Abseilachten", "Gurte", "Abseilgeräte", "Seile"):
+        punkte = [{"id": k, "editor": p["art_app"], "checklist_text": p["text"], "group_name": p["gruppe"] or ""}
+                  for k, p in enumerate(vorlagen[name]["punkte"])]
+        lebensdauer = lauf._mangelpunkt(punkte, "lebensdauer")
+        assert lebensdauer and "Lebensdauer" in lebensdauer["checklist_text"], name
+        gewaehlt, schwer = Counter(), Counter()
+        for _ in range(200):
+            for art, zaehler in (("mangel", gewaehlt), ("schwer", schwer)):
+                m = lauf._mangelpunkt(punkte, art)
+                assert m["editor"] == "yesno", (name, art, m)
+                assert "Lebensdauer" not in m["checklist_text"] and m["group_name"] != "Vorangehende Kontrollen", (name, m)
+                zaehler[m["id"]] += 1
+        assert len(gewaehlt) > 2 and len(schwer) > 2, (name, gewaehlt, schwer)                       # gestreut
+    # Platzhalter: der eine Ja/Nein-Punkt für Mangel und schweren Mangel, für das Lebensende keiner.
+    platz = [{"id": 1, "editor": "yesno", "checklist_text": "DEMO Ja/Nein-Punkt (Platzhalter)", "group_name": "DEMO-Gruppe"},
+             {"id": 2, "editor": "text", "checklist_text": "DEMO Text-Punkt (Platzhalter)", "group_name": "DEMO-Gruppe"}]
+    assert lauf._mangelpunkt(platz, "mangel")["id"] == 1 and lauf._mangelpunkt(platz, "schwer")["id"] == 1
+    assert lauf._mangelpunkt(platz, "lebensdauer") is None
+    print("Mangelpunkte bestanden.")
+
+
+# Herkunft: test_material_beispielbestand::test_neue_version_demo
+def test_neue_version_demo():
+    """„Neue Version“ eines DEMO-Formulars (ohne eigene Punkte, wie die Oberfläche) bleibt DEMO – auch aus einer gewählten
+    DEMO-Vorlage; mit eigenen Punkten (Katalogimport) zählt nur der Parameter. Der Export nimmt die aktive DEMO-Version
+    seit dem 04.11.2026 mit (der Bericht nennt sie), der Import macht daraus ein echtes Formular ohne „DEMO“ im Titel."""
+    modul = skript()
+    with tempfile.TemporaryDirectory() as tmp:
+        app, k = umgebung(tmp)
+        kp = k["katalog"]
+        r = kp.post("/api/material/kategorien", json={"name": "Gurte", "default_material_kind": "textil",
+                                                      "default_interval_months": 12})
+        assert r.status_code == 201, r.get_json()
+        kid = r.json["kategorie"]["id"]
+        vorlagen, _ = modul.petzl_vorlagen()
+        with app.app_context():
+            from flask import g
+
+            from app import db
+            from app.material.services import katalog, katalog_export
+            g.mat_akteur = "Test"
+            assert modul.formulare(vorlagen)[0] == ["Gurte"]
+            pf = db.query("SELECT id FROM mat_formular WHERE category_id = ?", (kid,), one=True)["id"]
+        # „Neue Version“ ohne Vorlage nimmt die letzte (DEMO) – auch die Punkte; mit gewählter DEMO-Vorlage ebenso.
+        r = kp.post("/api/material/formulare", json={"formular_id": pf})
+        assert r.status_code == 201 and r.json["formular"]["demo"] is True, r.get_json()
+        assert r.json["formular"]["titel"].startswith("DEMO – Prüfformular nach Petzl-Prüfbericht"), r.get_json()
+        with app.app_context():
+            erste = db.query("SELECT id FROM mat_form WHERE formular_id = ? ORDER BY version LIMIT 1", (pf,),
+                             one=True)["id"]
+        r = kp.post("/api/material/formulare", json={"formular_id": pf, "vorlage_id": erste})
+        assert r.status_code == 201 and r.json["formular"]["demo"] is True, r.get_json()
+        neu = r.json["formular"]["id"]
+        assert kp.post(f"/api/material/formulare/{neu}/aktivieren", headers=H).status_code == 200
+        with app.app_context():
+            daten, _, bericht = katalog_export.sammeln(mit_dateien=False)
+            assert [f["titel"] for f in daten["formulare"]] == [r.json["formular"]["titel"]], daten["formulare"]
+            assert bericht["formular_liste"][0]["demo"] is True
+            assert "auf dieser Instanz DEMO" in katalog_export.bericht_text(bericht)
+            # Mit eigenen Punkten (wie der Katalogimport) wird die neue Version echt – der Parameter entscheidet.
+            fid = katalog.formular_anlegen({"formular_id": pf, "titel": "Gurte (Test)", "punkte": [
+                {"text": "Testpunkt", "art": "yesno", "soll": "ja"}]})
+            assert not db.query("SELECT demo FROM mat_form WHERE id = ?", (fid,), one=True)["demo"]
+            assert not db.query("SELECT demo FROM mat_formular WHERE id = ?", (pf,), one=True)["demo"]
+    print("Neue Version eines DEMO-Formulars bestanden.")
+
+
+# --- 4. Abbruch, Artikelzahl, Uhr, vorhandene Konten -------------------------------------------------------------------
+
+# Herkunft: test_material_beispielbestand::test_abgebrochener_lauf
 def test_abgebrochener_lauf():
     """Abbruch mitten im Lauf (abgerissene Verbindung, SIGHUP – wie beim SSH-Abbruch während docker exec): Der Vorgang in
     Arbeit rollt samt Protokolldateien zurück, die fertigen bleiben, der Hinweis erscheint, der Merker fehlt, die Uhr
@@ -833,47 +852,7 @@ def test_abgebrochener_lauf():
     print("Abgebrochener Lauf bestanden.")
 
 
-def antworten(*liste):
-    """Ersatz für input() im Skript: liefert die Antworten der Reihe nach (eine Ausnahmeklasse wird geworfen) und merkt
-    sich die Fragen."""
-    fragen, rest = [], list(liste)
-
-    def eingabe(frage=""):
-        fragen.append(frage)
-        a = rest.pop(0)
-        if isinstance(a, type) and issubclass(a, BaseException):
-            raise a
-        return a
-    return eingabe, fragen
-
-
-def am_terminal(*liste, vorgabe=None, ablage=None):
-    """Für laufen(anpassen=…): als säße jemand am Terminal und tippte liste (ohne liste: kein Terminal); vorgabe ersetzt
-    die Vorgabe der Artikelzahl, ablage merkt sich den Lauf (lauf_merken) und die Fragen (ablage["fragen"])."""
-    ablage = {} if ablage is None else ablage
-    merken = lauf_merken(ablage)
-
-    def anpassen(modul):
-        merken(modul)
-        if vorgabe:
-            modul.VORGABE_ARTIKEL = vorgabe
-        if liste:
-            modul.interaktiv = lambda: True
-            modul.input, ablage["fragen"] = antworten(*liste)
-        else:
-            modul.interaktiv = lambda: False
-            modul.input, ablage["fragen"] = antworten()
-    return anpassen
-
-
-def erstbestand(app):
-    """Zahl der Artikel des Beispielbestands ohne Nachkäufe (Seriennummer „DEMO-…“ ohne -E/-N am Ende)."""
-    with app.app_context():
-        from app import db
-        return len([i for i in db.query("SELECT serial_no FROM mat_item WHERE serial_no LIKE 'DEMO-%'")
-                    if not re.search(r"-[EN]$", i["serial_no"])])
-
-
+# Herkunft: test_material_beispielbestand::test_artikelzahl
 def test_artikelzahl():
     """Die Zahl der Artikel: --artikel N (1 bis 5000, nur Ziffern 0–9); ohne fragt das Skript am Terminal – erst nach den
     Sperren und Vorprüfungen, Eingabe ohne Zahl nimmt die Vorgabe, Ungültiges fragt erneut, Strg-D/Strg-C oder dreimal
@@ -949,131 +928,7 @@ def test_artikelzahl():
     print("Artikelzahl bestanden.")
 
 
-# Die echten Kategorienamen der Katalogstände (lieferung-20261024, die Lieferungen bis 09.11.2026 und die aktuelle) – nur
-# die Namen, keine Produktdaten – mit dem Typ, den der Beispielbestand ihnen gibt. Die Schlingen hießen erst
-# „Bandmaterial“, dann „Textilmaterial“, seit dem 09.11.2026 „Schlingen“.
-OBEN = "Persöhnliche Schutzausrüstung gegen Absturz"
-KATEGORIE_TYPEN = {
-    "Gurte": "gurt", "Karabiner": "karabiner", "Anschlageinrichtungen": "sonstiges", "Abseilgeräte": "abseil",
-    "Abseilachten": "abseil", "Seilrollen": "rolle", "Schlingen": "schlinge", "Textilmaterial": "schlinge",
-    "Bandmaterial": "schlinge", "Seile": "seil", "Seilklemmen": "seilklemme", "Kantenschutz": "sonstiges",
-    "Flaschenzüge": "rolle", "Selbstsicherungen": "sonstiges", "Verbindungselemente": "sonstiges",
-}
-
-
-def test_typen():
-    """Der Artikeltyp hängt am Kategorienamen (unterste Ebene zuerst), nicht an einem Teilstring des Pfads: Abseilgeräte,
-    Abseilachten und Seilklemmen sind keine Seile, Schlingen (auch unter den früheren Namen Band- und Textilmaterial)
-    Schlingen, Flaschenzüge (mit ü) Rollen. Die Petzl-Vorlage „Schlingen“ gilt auch für „Textilmaterial“ und
-    „Bandmaterial“ (ältere Katalogstände); einen Schlüssel unter einem früheren Namen hat die Datei nicht mehr."""
-    modul = skript()
-    for name, typ in KATEGORIE_TYPEN.items():
-        assert modul.typ_fuer([OBEN, name]) == typ, (name, modul.typ_fuer([OBEN, name]))
-    assert modul.typ_fuer([OBEN]) == "sonstiges"
-    assert modul.typ_fuer(["Seile", "Unterart ohne Stichwort (Test)"]) == "seil"     # erst dann die Oberkategorie
-    assert modul.typ_fuer(["Gurte", "Seilklemmen"]) == "seilklemme"                # die unterste zuerst
-    vorlagen, _ = modul.petzl_vorlagen()
-    for name in ("Schlingen", "Textilmaterial", "Bandmaterial"):
-        assert modul.petzl_vorlage(vorlagen, name) is vorlagen["Schlingen"], name
-    assert not set(modul.PETZL_ALIAS) & set(vorlagen), modul.PETZL_ALIAS
-    assert modul.petzl_vorlage(vorlagen, "Sonderbau (Test)") is None
-    for name in ("Schlingen", "Textilmaterial", "Bandmaterial"):
-        with tempfile.TemporaryDirectory() as tmp:
-            app = make_app(tmp)
-            with app.app_context():
-                from flask import g
-
-                from app import db
-                from app.material.services import importer, katalog
-                g.mat_akteur = "Test"
-                assert not importer.importieren({"format": "stroemis-material-katalog", "version": 1, "kategorien": [
-                    {"name": OBEN, "unterkategorien": [
-                        {"name": name, "materialart": "textil", "intervall_monate": 12}]}]},
-                    quelle="Test")["fehler"]
-                petzl, platzhalter = modul.formulare(vorlagen)
-                assert petzl == [name] and platzhalter == [OBEN], (name, petzl, platzhalter)
-                f = db.query("SELECT f.* FROM mat_form f JOIN mat_formular p ON p.id = f.formular_id JOIN mat_category k "
-                             "ON k.id = p.category_id WHERE k.name = ?", (name,), one=True)
-                assert f["demo"] and f["title"].endswith(f"– {name}"), f
-                assert [p["label"] for p in katalog.punkte(f["id"])] == [p["text"] for p in vorlagen["Schlingen"]["punkte"]]
-    print("Typen nach Kategorienamen bestanden.")
-
-
-def test_schlingen():
-    """Der Beispielbestand mit der Schlingen-Kategorie unter ihrem Namen seit dem 09.11.2026 („Schlingen“) und den
-    früheren („Textilmaterial“, „Bandmaterial“), mit einem Katalog wie die Serie (Oberkategorie, darunter Schlingen und
-    Gurte): Ihre Produkte sind verwendbar und Schlingen – sie gehören zur persönlichen Ausrüstung jeder Einsatzkraft
-    (KIT; die Verteilung prüft test_beispielbestand) –, die Kategorie bekommt das DEMO-Formular nach der Petzl-Vorlage
-    „Schlingen“, die Oberkategorie den Platzhalter. Ohne den ganzen Lauf (die Geschichte über zwei Jahre)."""
-    modul = skript()
-    vorlagen, _ = modul.petzl_vorlagen()
-    assert ("schlinge", 1) in modul.KIT
-    for name in ("Schlingen", "Textilmaterial", "Bandmaterial"):
-        with tempfile.TemporaryDirectory() as tmp:
-            app = make_app(tmp)
-            with app.app_context():
-                from flask import g
-
-                from app import db
-                from app.material.services import importer, katalog
-                g.mat_akteur = "Test"
-                produkte = [{"kategorie": [OBEN, kat], "hersteller": "Testwerk", "modell": modell, "artikelnummer": nr,
-                             "materialart": "textil", "lebensdauer_jahre": 10, "lebensdauer_quelle": "Testquelle S. 1"}
-                            for kat, modell, nr in ((name, "Schlinge Delta", "SD-1"), ("Gurte", "Gurt Zeta", "GZ-1"))]
-                assert not importer.importieren({"format": "stroemis-material-katalog", "version": 1, "kategorien": [
-                    {"name": OBEN, "unterkategorien": [
-                        {"name": name, "materialart": "textil", "intervall_monate": 12},
-                        {"name": "Gurte", "materialart": "textil", "intervall_monate": 12}]}],
-                    "produkte": produkte}, quelle="Test")["fehler"]
-                lauf = modul.Beispielbestand(app, 40, None)
-                gut, ausgelassen = lauf.produkte()
-                assert not ausgelassen and {p["name"]: p["typ"] for p in gut} == {
-                    "Testwerk Schlinge Delta": "schlinge", "Testwerk Gurt Zeta": "gurt"}, (name, gut, ausgelassen)
-                petzl, platzhalter = modul.formulare(vorlagen)
-                assert sorted(petzl) == sorted([name, "Gurte"]) and platzhalter == [OBEN], (name, petzl, platzhalter)
-                kid = db.query("SELECT id FROM mat_category WHERE name = ?", (name,), one=True)["id"]
-                f = db.query("SELECT f.* FROM mat_form f JOIN mat_formular p ON p.id = f.formular_id "
-                             "WHERE p.category_id = ?", (kid,), one=True)
-                assert f["demo"] and f["active"] and f["title"].endswith(f"– {name}"), (name, dict(f))
-                assert [p["label"] for p in katalog.punkte(f["id"])] == [p["text"] for p in vorlagen["Schlingen"]["punkte"]]
-                schlinge = db.query("SELECT id FROM mat_product WHERE model = 'Schlinge Delta'", one=True)["id"]
-                assert katalog.formular_fuer_produkt(schlinge)["id"] == f["id"]
-    print("Schlingen unter allen Namen bestanden.")
-
-def test_mangelpunkt():
-    """Wo ein Befund abweicht: Ein Mangel (instandsetzen) wie ein schwerer (aussondern empfohlen) an einem Ja/Nein-Punkt,
-    gestreut und nicht an den vorangehenden Kontrollen (Seriennummer lesbar …) – die Marke „kritisch“ der Petzl-Datei
-    spielt seit dem 03.11.2026 keine Rolle mehr; das Lebensende am Punkt zur Lebensdauer – nie umgekehrt. Mit den
-    Punkten der Petzl-Vorlagen."""
-    modul = skript()
-    vorlagen, _ = modul.petzl_vorlagen()
-
-    class Lauf:
-        rnd = __import__("random").Random(1)
-        _mangelpunkt = modul.Beispielbestand._mangelpunkt
-
-    lauf = Lauf()
-    for name in ("Abseilachten", "Gurte", "Abseilgeräte", "Seile"):
-        punkte = [{"id": k, "editor": p["art_app"], "checklist_text": p["text"], "group_name": p["gruppe"] or ""}
-                  for k, p in enumerate(vorlagen[name]["punkte"])]
-        lebensdauer = lauf._mangelpunkt(punkte, "lebensdauer")
-        assert lebensdauer and "Lebensdauer" in lebensdauer["checklist_text"], name
-        gewaehlt, schwer = Counter(), Counter()
-        for _ in range(200):
-            for art, zaehler in (("mangel", gewaehlt), ("schwer", schwer)):
-                m = lauf._mangelpunkt(punkte, art)
-                assert m["editor"] == "yesno", (name, art, m)
-                assert "Lebensdauer" not in m["checklist_text"] and m["group_name"] != "Vorangehende Kontrollen", (name, m)
-                zaehler[m["id"]] += 1
-        assert len(gewaehlt) > 2 and len(schwer) > 2, (name, gewaehlt, schwer)                       # gestreut
-    # Platzhalter: der eine Ja/Nein-Punkt für Mangel und schweren Mangel, für das Lebensende keiner.
-    platz = [{"id": 1, "editor": "yesno", "checklist_text": "DEMO Ja/Nein-Punkt (Platzhalter)", "group_name": "DEMO-Gruppe"},
-             {"id": 2, "editor": "text", "checklist_text": "DEMO Text-Punkt (Platzhalter)", "group_name": "DEMO-Gruppe"}]
-    assert lauf._mangelpunkt(platz, "mangel")["id"] == 1 and lauf._mangelpunkt(platz, "schwer")["id"] == 1
-    assert lauf._mangelpunkt(platz, "lebensdauer") is None
-    print("Mangelpunkte bestanden.")
-
-
+# Herkunft: test_material_beispielbestand::test_uhr
 def test_uhr():
     """Die Uhr des Laufs stellt nie über gestern hinaus (was heute geschieht, läuft mit der echten Uhr) und nie zurück."""
     modul = skript()
@@ -1096,6 +951,7 @@ def test_uhr():
     print("Uhr bestanden.")
 
 
+# Herkunft: test_material_beispielbestand::test_konten
 def test_konten():
     """Vorhandene Konten mit den DEMO-Adressen: Eine offene Kontoanfrage „DEMO-…“ (jeder kann sie stellen), ein
     deaktiviertes DEMO-Konto und eines ohne die Stufe seiner Rolle übernimmt der Lauf nicht und stuft nichts hoch – er
@@ -1148,62 +1004,18 @@ def test_konten():
     print("Vorhandene Konten bestanden.")
 
 
-def test_neue_version_demo():
-    """„Neue Version“ eines DEMO-Formulars (ohne eigene Punkte, wie die Oberfläche) bleibt DEMO – auch aus einer gewählten
-    DEMO-Vorlage; mit eigenen Punkten (Katalogimport) zählt nur der Parameter. Der Export nimmt die aktive DEMO-Version
-    seit dem 04.11.2026 mit (der Bericht nennt sie), der Import macht daraus ein echtes Formular ohne „DEMO“ im Titel."""
-    modul = skript()
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        kp = k["katalog"]
-        r = kp.post("/api/material/kategorien", json={"name": "Gurte", "default_material_kind": "textil",
-                                                      "default_interval_months": 12})
-        assert r.status_code == 201, r.get_json()
-        kid = r.json["kategorie"]["id"]
-        vorlagen, _ = modul.petzl_vorlagen()
-        with app.app_context():
-            from flask import g
-
-            from app import db
-            from app.material.services import katalog, katalog_export
-            g.mat_akteur = "Test"
-            assert modul.formulare(vorlagen)[0] == ["Gurte"]
-            pf = db.query("SELECT id FROM mat_formular WHERE category_id = ?", (kid,), one=True)["id"]
-        # „Neue Version“ ohne Vorlage nimmt die letzte (DEMO) – auch die Punkte; mit gewählter DEMO-Vorlage ebenso.
-        r = kp.post("/api/material/formulare", json={"formular_id": pf})
-        assert r.status_code == 201 and r.json["formular"]["demo"] is True, r.get_json()
-        assert r.json["formular"]["titel"].startswith("DEMO – Prüfformular nach Petzl-Prüfbericht"), r.get_json()
-        with app.app_context():
-            erste = db.query("SELECT id FROM mat_form WHERE formular_id = ? ORDER BY version LIMIT 1", (pf,),
-                             one=True)["id"]
-        r = kp.post("/api/material/formulare", json={"formular_id": pf, "vorlage_id": erste})
-        assert r.status_code == 201 and r.json["formular"]["demo"] is True, r.get_json()
-        neu = r.json["formular"]["id"]
-        assert kp.post(f"/api/material/formulare/{neu}/aktivieren", headers=H).status_code == 200
-        with app.app_context():
-            daten, _, bericht = katalog_export.sammeln(mit_dateien=False)
-            assert [f["titel"] for f in daten["formulare"]] == [r.json["formular"]["titel"]], daten["formulare"]
-            assert bericht["formular_liste"][0]["demo"] is True
-            assert "auf dieser Instanz DEMO" in katalog_export.bericht_text(bericht)
-            # Mit eigenen Punkten (wie der Katalogimport) wird die neue Version echt – der Parameter entscheidet.
-            fid = katalog.formular_anlegen({"formular_id": pf, "titel": "Gurte (Test)", "punkte": [
-                {"text": "Testpunkt", "art": "yesno", "soll": "ja"}]})
-            assert not db.query("SELECT demo FROM mat_form WHERE id = ?", (fid,), one=True)["demo"]
-            assert not db.query("SELECT demo FROM mat_formular WHERE id = ?", (pf,), one=True)["demo"]
-    print("Neue Version eines DEMO-Formulars bestanden.")
-
-
 if __name__ == "__main__":
     test_ohne_schalter()
+    test_ohne_echte_produkte()
+    test_demo_grenze_beim_verschieben()
+    test_beispielbestand()
+    test_formulare()
     test_typen()
     test_schlingen()
     test_mangelpunkt()
-    test_uhr()
-    test_konten()
     test_neue_version_demo()
-    test_ohne_echte_produkte()
-    test_demo_grenze_beim_verschieben()
-    test_formulare()
-    test_beispielbestand()
     test_abgebrochener_lauf()
     test_artikelzahl()
+    test_uhr()
+    test_konten()
+    print("Alle Tests des Beispielbestands bestanden.")

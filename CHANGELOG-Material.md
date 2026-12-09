@@ -16526,3 +16526,43 @@ Sperre, Empfehlung und Aussonderung, Löschkonzept). Kein Code der App geändert
   vorher und nachher dieselben Zeilen (verloren keine); die Zeilen, die `test_review_befunde` außerhalb der Lebensdauer
   traf, treffen `test_mat_bestand`, `test_mat_pruefung` und `test_mat_katalog` – mit ihnen keine Zeile von `app/`
   verloren. Rechenzeit der beteiligten Dateien 142 s → 124 s (ohne Abdeckung, 4 Jobs), mit Abdeckung 296 s → 203 s.
+
+## Tests der Pflege nach Funktion (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion pflege (dev zurücksetzen, nur den Bestand
+leeren, Beispielbestand, Aufräumen von Schritt 37). Kein Code der App geändert.
+
+- **`tests/test_mat_pflege.py`** (neu, 18 Tests, Kommandozeile, Datenbank und Schnittstelle über den Test-Client),
+  gegliedert nach Verhalten: dev zurücksetzen (Sperren samt aller Schreibweisen der BASE_URL, vollständiger Lauf mit
+  Sicherung und zweitem Lauf, Scheitern, SIGTERM/SIGHUP/SIGKILL, laufender Katalogimport), nur den Bestand leeren
+  (Einordnung jeder Tabelle, Sperren, Lauf, Scheitern, Katalogimport, SIGTERM) und Aufräumen (Schritt 37 frisch und mit
+  Altbestand, SQLite < 3.35, Schnittstelle je Rolle, Reste, Übungsdateien-Skript). Der Bestand mit jeder Art Modulinhalt
+  wird je Prozess einmal gebaut und kopiert (`pflege_bestand_welt`).
+- **`tests/test_mat_pflege_beispielbestand.py`** (neu, 13 Tests): der Beispielbestand – Sperren, Grenze der Demodaten
+  beim Verschieben, der ganze Lauf mit 50 Artikeln, Formulare nach den Petzl-Prüfberichten, Typen, Schlingen,
+  Mangelpunkte, neue Version eines DEMO-Formulars, abgebrochener Lauf, Artikelzahl, Uhr, vorhandene Konten. Eine eigene
+  Datei, weil die Funktion zusammen über ~200 s liefe (Entscheidung 9). Die Herkunft steht in beiden Dateien als
+  Kommentar am Test.
+- **Schutz:** Die Befehle löschen Daten. Jeder Test arbeitet in einem eigenen temporären Ordner, und die Hilfen, die einen
+  Befehl aufrufen (`zuruecksetzen_aufrufen`, `leeren_aufrufen`, `beispiel_laufen`, `zuruecksetzen_kind_abbrechen`), prüfen
+  jetzt vorher, dass der Datenordner unter dem temporären Verzeichnis liegt (`mat_welt.nur_tmp`).
+- **Quelltext-Vergleiche** aus `test_material_aufraeumen::test_statisch` (8): 4 durch die Schnittstelle in
+  `test_schritt_37_schnittstelle` ersetzt (Produkt ohne `wiki_page_id`, Meldung ohne `set_teile`, `…/abschliessen` und
+  `/api/wiki/watches` wie unbekannte Wege – Grundsatz 3); 3 als Regel `test_regeln_quelltext.py::test_kein_rest_von_schritt_37`
+  (`komm-kopf`/`erg-kopf` im Prüfungen-Modul, „Teile laut Meldung“ in `material.js`, `wiki_page_id` in der Übung), die
+  Beschriftungen `mat_katalog` und `set_teile` in `material.js` in `test_journalfelder_in_beiden_sprachen`.
+- **`tests/mat_welt.py`** ergänzt (Abschnitt „Pflege“): `nur_tmp`, `DEV`, `dev_umwelt`, `zuruecksetzen_aufrufen`/`_stand`/
+  `_sicherungen`/`_kind_abbrechen`, `ZURUECKSETZEN_KIND`, `MODUL_SQL`, `MODUL_MEDIEN`, `datei_summen`, `modul_tabellen`,
+  `tabellen_inhalt`, `schema_modul`, `dateirechte`, `pflege_bestand_aufbauen`/`_welt`, `LEEREN_BEFEHL`, `LEEREN_SCHALTER`,
+  `leeren_aufrufen`/`_sicherungen`/`_stand`/`_bestand_voll`, `datenbank_inhalt`, `zeilen_ohne`, `beispiel_laufen`/
+  `_lauf_merken`/`_skript`/`_antworten`/`_am_terminal`/`_erstbestand`, `katalog_stand`, `bestand_stand`, `fremd_stand`,
+  `platzhalterkatalog`, `protokoll_text`, `BEISPIEL_*`-Tabellenlisten, `spalten_von`, `schema_alle`, `tabellen_von`,
+  `tabelle_summe`, `tabellen_summen`, `ohne_mails`, `startprotokoll`, `aufraeumen_altbestand`. `test_mat_recherche.py`
+  holt `DEV`, `dev_umwelt` und die beiden Aufrufe jetzt dort.
+- **Gelöscht:** `test_material_beispielbestand.py` (13 Tests), `test_material_dev_zuruecksetzen.py` (6),
+  `test_material_bestand_leeren.py` (6) und `test_material_aufraeumen.py` (6) ganz.
+- **Abdeckung:** `services/zuruecksetzen.py` (351), `services/bestand_leeren.py` (342), `cli.py` (93), `models.py`,
+  `routes.py`, `katalog.py`, `meldung.py`, `importauftrag.py`, `bestand.py`, `recherche.py` und `api_wiki.py` vorher und
+  nachher dieselben Zeilen; einzig `app/ki.py:864` (Abbruch im Lebenszeichen-Thread, ein Wettlauf in
+  `test_mat_recherche`) fehlte im Nachher-Lauf – `test_ki` deckt sie ab, über die Suite also keine Zeile von `app/`
+  verloren. Rechenzeit der beteiligten Dateien 278 s → 249 s (ohne Abdeckung, 4 Jobs), mit Abdeckung 499 s → 427 s.
