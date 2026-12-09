@@ -369,6 +369,24 @@ def neuer_artikel(c, produkt_id, ordner_id, **felder):
     return r.json["artikel"]
 
 
+def sperren(p, iid, grund="rueckruf"):
+    """Einen Artikel sperren (Prüfer; „verlust“ geht auch ohne Prüfung) – liefert den Artikel. Kopie aus
+    test_material_ueberblick, das Original bleibt (dort importieren ihn andere Dateien)."""
+    r = p.post(f"/api/material/artikel/{iid}/sperren", json={"grund": grund, "text": "Testsperre"})
+    assert r.status_code == 200, r.get_json()
+    return r.json["artikel"]
+
+
+def global_suchen(c, q, **mehr):
+    """Die globale Seriennummernsuche – bestätigt (POST /api/material/globalsuche)."""
+    return c.post("/api/material/globalsuche", json=dict({"q": q, "bestaetigt": True}, **mehr), headers=H)
+
+
+def such_protokoll(app):
+    """Das Protokoll der globalen Suchen (mat_global_search), älteste Zeile zuerst."""
+    return zeilen(app, "SELECT * FROM mat_global_search ORDER BY id")
+
+
 def jpeg(breite=320, hoehe=240):
     """Ein rotes JPEG als Datei-Objekt (Fotos von Ordnern, Produkten, Mängeln)."""
     buf = io.BytesIO()

@@ -1,4 +1,4 @@
-"""Bestand im Browser – Ordnerseite und Artikeldialoge:  python tests/test_mat_bestand_browser.py  oder  pytest …
+"""Bestand im Browser – Ordnerseite, Artikeldialoge und Suche außerhalb des eigenen Bereichs:  python tests/test_mat_bestand_browser.py  oder  pytest …
 
 Die Abläufe und Messungen der Ordnerseite (ganzer Zweig mit Überschriften, „Weitere anzeigen“, Mehrfachauswahl über
 Gruppen, Filtermenü mit Status und Kategorie) und der Dialoge „Artikel bearbeiten“ und „Artikel anlegen“ in der echten
@@ -12,6 +12,11 @@ test_mat_bestand.py.
   2. Filtermenü mit Kategorie: Wahl, „Filter (n)“, „Gefiltert: …“, leere Liste, Spalte „Kategorie“ (Wunsch W3, 25.10.2026).
   3. Dialog „Artikel bearbeiten“: Seriennummer und Herstellung oben nebeneinander, Reihenfolge, nach der ersten Prüfung
      schreibgeschützt (Nachbesserung 21.10.2026); „Durch Systemnummer ersetzen“ (Wunsch vom 08.11.2026); „Artikel anlegen“.
+  4. Suche außerhalb des eigenen Bereichs (Teil B, nur 1280×900): Angebot unter der Trefferliste, Rückfrage, Ergebnis
+     mit Trennlinie und Steckbrief, dasselbe in den Vorschlägen des Suchfelds, Bildgrößen gemessen, QR-Seite eines
+     fremden Artikels, Übersicht eines Kontos ohne Freigabe (Entscheidungen vom 18.10.2026, Prüfung der Nachbesserung).
+     Ersetzt die Quelltext-Vergleiche aus test_material_globalsuche (global.js, suche.js, material.js) und die Bildgrößen
+     der Suche aus test_audit0712_rest; die Schnittstelle prüft test_mat_bestand.py (Abschnitt 9).
 Alle Namen und Nummern sind Platzhalter."""
 import json
 import os
@@ -21,8 +26,8 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from mat_welt import (API, formular_neu, freigeben, katalog_grund, neuer_artikel, ordner, pruefung_festschreiben,  # noqa: E402
-                      unterschrift_hinterlegen)
+from mat_welt import (API, H, formular_neu, freigeben, jpeg, katalog_grund, neuer_artikel, ordner,  # noqa: E402
+                      pruefung_festschreiben, unterschrift_hinterlegen)
 
 GROESSEN = ((1280, 900, False), (360, 740, True))
 
@@ -358,6 +363,136 @@ def artikel_dialog(u, d, s, breite):
     assert r.status_code == 200, r.get_json()
 
 
+# --- 4. Suche außerhalb des eigenen Bereichs (Teil B) ------------------------------------------------------------------------
+
+def global_aufbauen(u, d):
+    """Ein Produkt mit Bild; „Platzhalter Fremd“ (keine Freigabe für den Materialwart) mit einem gesperrten Artikel
+    PH-GLOBAL-1, „Platzhalter Suche“ (Materialwart verwaltet) mit PH-BILD-1 – beide vom Produkt mit Bild."""
+    r = u.adm.post(f"{API}/produkte", json={"category_id": d["ids"]["karabiner"], "manufacturer": "Testwerk",
+                                            "model": "Platzhalter Bildkarabiner", "material_kind": "metall_hardware",
+                                            "interval_months": 12})
+    assert r.status_code == 201, r.get_json()
+    bild = r.json["produkt"]["id"]
+    r = u.adm.post(f"{API}/produkte/{bild}/bild", data={"file": (jpeg(), "bild.jpg")}, headers=H,
+                   content_type="multipart/form-data")
+    assert r.status_code == 200, r.get_json()
+    gliederungen = {}
+    for name in ("Platzhalter Fremd", "Platzhalter Suche"):
+        r = u.adm.post(f"{API}/ordner", json={"name": name, "kind": "gliederung"})
+        assert r.status_code == 201, r.get_json()
+        gliederungen[name] = r.json["ordner"]["id"]
+    freigeben(u.adm, gliederungen["Platzhalter Suche"], u.ids["materialwart"], "verwalten")
+    neuer_artikel(u.adm, bild, gliederungen["Platzhalter Suche"], serial_no="PH-BILD-1")
+    d["fremd"] = fremd = neuer_artikel(u.adm, bild, gliederungen["Platzhalter Fremd"], serial_no="PH-GLOBAL-1")["id"]
+    gesperrt = u.sql("SELECT id FROM mat_folder WHERE parent_id = ? AND system_kind = 'gesperrt'",
+                     (gliederungen["Platzhalter Fremd"],))[0]["id"]
+    u.sql("UPDATE mat_item SET lock_state = 'gesperrt', lock_reason = 'Platzhalter', folder_id = ?, origin_folder_id = ? "
+          "WHERE id = ?", (gesperrt, gliederungen["Platzhalter Fremd"], fremd))
+
+
+def text(s, sel):
+    """Text des ersten Treffers (textContent – innerText folgte text-transform), Leerraum zusammengezogen."""
+    return s.js(f"((document.querySelector({json.dumps(sel)}) || {{}}).textContent || '').replace(/\\s+/g, ' ').trim()")
+
+
+def such_protokoll(u):
+    return [z["art"] for z in u.sql("SELECT art FROM mat_global_search ORDER BY id")]
+
+
+def bildmass(s, sel):
+    """[Breite, Höhe, width-Attribut, height-Attribut, loading] des ersten Bilds."""
+    return s.js(f"""(() => {{ const e = document.querySelector({json.dumps(sel)}); if (!e) return null;
+      e.scrollIntoView({{ block: 'nearest' }}); const r = e.getBoundingClientRect();
+      return [Math.round(r.width), Math.round(r.height), e.getAttribute('width'), e.getAttribute('height'),
+              e.getAttribute('loading')]; }})()""")
+
+
+def ohne_alte_worte(s):
+    # Seit der Prüfung der Nachbesserung heißt es überall „außerhalb deines Bereichs“, nie „andere Gliederungen“ oder
+    # „globale Suche“ (test_material_globalsuche.py::test_teilfreigabe).
+    seite = s.js("document.body.innerText")
+    for alt in ("Aus anderen Gliederungen", "In anderen Gliederungen", "Suche in anderen Gliederungen",
+                "Artikel anderer Gliederungen", "auch in allen Gliederungen", "globale Suche", "Nur Stammdaten und Zugehörigkeit"):
+        assert alt not in seite, alt
+
+
+def feld_neu(s, wert):
+    """Das Suchfeld der Kopfzeile leeren und wert hineintippen (wie die Tastatur: ein input-Ereignis)."""
+    feld = 'form.mat-suche input[name="q"]'
+    s.js(f"(() => {{ const f = document.querySelector({json.dumps(feld)}); f.value = ''; "
+         "f.dispatchEvent(new Event('input', { bubbles: true })); })()")
+    befund = s.tippen(feld, wert)
+    assert not befund, befund
+
+
+def globalsuche(u, d, s):
+    # Ersetzt (Grundsatz 3): test_material_globalsuche.py::test_sperrwort und ::test_teilfreigabe (Texte in global.js,
+    # suche.js und material.js) und test_audit0712_rest.py::test_bilder_statisch (Bildgrößen .mv-bild und .mg-bild) –
+    # Angebot unter der Trefferliste, Rückfrage, Ergebnis mit Trennlinie und Steckbrief, dasselbe in den Vorschlägen
+    # des Suchfelds, die QR-Seite eines fremden Artikels und die Übersicht eines Kontos ohne Freigabe.
+    # 1. Trefferseite ohne eigenen Treffer: darunter das Angebot – gesucht wird erst nach der Rückfrage.
+    vorbereiten(s, "/materialablage/suche?q=PH-GLOBAL-1", '[data-mg="suchen"]')
+    assert text(s, '[data-mg="suchen"]') == "Außerhalb deines Bereichs nach der Seriennummer „PH-GLOBAL-1“ suchen"
+    assert "Nur Stammdaten, Zugehörigkeit und Sperrzustand – die Suche wird mit deinem Namen protokolliert." \
+        in text(s, ".mg-angebot")
+    ohne_alte_worte(s)
+    vorher = len(such_protokoll(u))
+    klick(s, '[data-mg="suchen"]')
+    assert s.warte("!!document.querySelector('dialog[open] #mg-ok')"), "Rückfrage fehlt"
+    frage = text(s, "dialog[open]")
+    assert frage.startswith("Außerhalb deines Bereichs suchen") and "PH-GLOBAL-1" in frage, frage
+    assert "ob der Artikel gesperrt, verloren gemeldet oder ausgesondert ist" in frage, frage
+    assert len(such_protokoll(u)) == vorher
+    klick(s, "dialog[open] #mg-ok")
+    assert s.warte("!!document.querySelector('.mg-fremde .mg-karte')"), "kein Steckbrief"
+    assert text(s, ".mg-fremde h2") == "Außerhalb deines Bereichs"
+    karte = text(s, ".mg-fremde .mg-karte")
+    assert "Platzhalter Fremd" in karte and "gesperrt" in karte and "PH-GLOBAL-1" in karte, karte
+    assert bildmass(s, ".mg-karte img.mg-bild") == [72, 72, "72", "72", "lazy"]
+    assert such_protokoll(u)[vorher:] == ["suche"]
+    ohne_alte_worte(s)
+    # 2. Vorschläge im Suchfeld (suche.js): ein eigener Artikel mit Produktbild; bei genau seiner Nummer sagt das Angebot,
+    # dass es nur Fremdes zeigt; zu einer fremden Nummer das Angebot, nach der Rückfrage Trennzeile und Steckbrief.
+    feld_neu(s, "PH-BILD")
+    assert s.warte("!document.querySelector('#mat-vorschlaege').hidden && "
+                   "!!document.querySelector('#mat-vorschlaege img.mv-bild')"), "keine Vorschläge"
+    assert bildmass(s, "#mat-vorschlaege img.mv-bild") == [52, 52, "52", "52", "lazy"]
+    feld_neu(s, "PH-BILD-1")
+    assert s.warte("(document.querySelector('#mat-vorschlaege .mv-global') || {}).textContent"
+                   "?.includes('Zeigt nur Artikel außerhalb deines Bereichs')"), text(s, "#mat-vorschlaege")
+    feld_neu(s, "PH-GLOBAL-1")
+    assert s.warte("(document.querySelector('#mat-vorschlaege .mv-global') || {}).textContent"
+                   "?.includes('„PH-GLOBAL-1“')"), text(s, "#mat-vorschlaege")
+    vorschlaege = text(s, "#mat-vorschlaege")
+    assert "Kein Artikel in deinem Bereich mit „PH-GLOBAL-1“" in vorschlaege, vorschlaege
+    assert text(s, "#mat-vorschlaege .mv-global") == ("Außerhalb deines Bereichs nach der Seriennummer „PH-GLOBAL-1“ "
+                                                       "suchen Nur Stammdaten, Zugehörigkeit und Sperrzustand – die Suche "
+                                                       "wird protokolliert.")
+    klick(s, "#mat-vorschlaege .mv-global button")
+    assert s.warte("!!document.querySelector('dialog[open] #mg-ok')"), "Rückfrage fehlt"
+    klick(s, "dialog[open] #mg-ok")
+    assert s.warte("!!document.querySelector('#mat-vorschlaege .mv-steckbrief .mg-karte')"), text(s, "#mat-vorschlaege")
+    assert text(s, "#mat-vorschlaege .mv-trenner") == "Außerhalb deines Bereichs"
+    assert such_protokoll(u)[vorher:] == ["suche", "suche"]
+    # 3. QR-Seite eines fremden Artikels (global.js, Ansicht „fremd“): erst nichts, nach dem Knopf der Steckbrief.
+    token = u.sql("SELECT qr_token FROM mat_item WHERE id = ?", (d["fremd"],))[0]["qr_token"]
+    vorbereiten(s, f"/m/{token}", '[data-mg="steckbrief"]')
+    assert text(s, "h1") == "Artikel aus einem anderen Bereich"
+    assert "PH-GLOBAL-1" not in s.js("document.body.innerText")
+    klick(s, '[data-mg="steckbrief"]')
+    assert s.warte("!!document.querySelector('.mg-ergebnis .mg-karte')"), "kein Steckbrief"
+    assert "PH-GLOBAL-1" in text(s, ".mg-ergebnis .mg-karte")
+    assert such_protokoll(u)[vorher:] == ["suche", "suche", "qr"]
+    # 4. Übersicht eines Kontos ohne Freigabe (material.js) – dieselbe Seite, angemeldet als Mitglied.
+    from einfuehrung_browser import PASSWORT, mail, treiber
+    s.b.cookie("session", treiber().anmelden(u.basis, mail("mitglied"), PASSWORT))
+    vorbereiten(s, "/materialablage", ".page-head h1")
+    assert s.warte("document.body.innerText.includes('außerhalb deines Bereichs')"), text(s, "main")
+    assert ("Die Nummernsuche oben findet eine Herstellerseriennummer auf Wunsch auch außerhalb deines Bereichs – das "
+            "wird mit deinem Namen protokolliert.") in s.js("document.body.innerText.replace(/\\s+/g, ' ')")
+    ohne_alte_worte(s)
+
+
 def test_browser():
     from einfuehrung_browser import Umgebung, uebersprungen
     if uebersprungen():
@@ -365,6 +500,7 @@ def test_browser():
         return
     with Umgebung() as u:
         d = aufbauen(u)
+        global_aufbauen(u, d)
         for breite, hoehe, touch in GROESSEN:
             los = time.time()
             s = u.seite("materialwart", breite, hoehe, touch, angebot=False)
@@ -374,10 +510,13 @@ def test_browser():
                 artikel_dialog(u, d, s, breite)
                 if touch:
                     leerzustand(s, d)
+                else:
+                    globalsuche(u, d, s)      # zuletzt: meldet die Seite am Ende als Mitglied an
                 ohne_fehler(s)
             finally:
                 s.schliessen()
-            print(f"Ordnerseite, Filter und Artikeldialoge {breite}×{hoehe}{' Touch' if touch else ''}: bestanden "
+            print(f"Ordnerseite, Filter, Artikeldialoge{'' if touch else ' und Suche außerhalb des Bereichs'} "
+                  f"{breite}×{hoehe}{' Touch' if touch else ''}: bestanden "
                   f"({time.time() - los:.1f} s)")
     print("Browser bestanden.")
 
