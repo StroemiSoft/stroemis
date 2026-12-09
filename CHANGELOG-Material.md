@@ -15862,3 +15862,30 @@ selben Augenblick, in dem der Test „2 aufnehmen“ klickte, und überschrieb d
 Muster (einmal beim Laden „Nicht jetzt“ klicken) stand in 37 weiteren Browser-Testdateien. Sie öffnen ihre Seiten jetzt
 mit `Umgebung.seite(…, angebot=False)` (207 Aufrufe); wo ein Test das Angebot selbst prüft (`test_plan_p6_folge2`,
 Menü über der Leiste des Angebots; die Dateien `test_einfuehrung*`), bleibt es an. Kein Code der App geändert.
+
+## Tests der Prüfdurchgänge nach Funktion (08.12.2026)
+
+Phase 1 (Pilot) des Plans „Tests der Materialablage nach Funktion umbauen“: Alle Prüfungen der Prüfdurchgänge stehen
+jetzt in einer Datei je Art statt verteilt über neun Dateien aus Lieferungen, Plan-Phasen und Gerätetests. Kein Code
+der App geändert.
+
+- **`tests/test_mat_durchgang.py`** (neu, 12 Tests, Schnittstelle und gerenderte Seiten über den Test-Client): Eröffnen,
+  Reservieren, Ausnehmen, Abschließen, Löschen; Kennungen, Einbeziehen, Berichtigung; Aufnehmen; Abbrechen;
+  Sammelprotokoll; Sets (Set-Protokolle, Rechte und ZIP, zweistufiger und gleichzeitiger Abschluss); Verschieben und
+  Gliederungstrennung; Archiv; Seiten je Rolle. Die Herkunft steht als Kommentar am Test.
+- **`tests/test_mat_durchgang_browser.py`** (neu, ein Server, je Ablauf eine eigene Gliederung): Aufnehmen, Filter
+  „offen“, Suche, Ausnehmen und Einbeziehen mit Meldung, „Prüfen“/„Weiter prüfen“ mit Rückkehr, Verwerfen mit
+  Rückkehr, QR-Code scannen (BarcodeDetector nachgebildet), Kasten und Menü auf „Prüfungen“, Durchgang am Telefon,
+  Tablet und Rechner, Set-Protokolle und Rückfragen, Abgeschlossene Prüfdurchgänge, „Nächsten offenen Artikel prüfen“.
+  Was früher als Quelltext von `material.js`, `material.css` und `common.js` verglichen wurde, ist hier gemessenes
+  Verhalten (Grundsatz 3 des Plans).
+- **`tests/test_regeln_quelltext.py`** (neu): Regeln, die der Quelltext selbst ist – kein `getUserMedia`, Journalfeld in
+  beiden Beschriftungstabellen, kein Rückfall auf „einzelner Stück“.
+- **`tests/mat_welt.py`** (neu): die gemeinsamen Bausteine (Konten, Gliederung, Katalog, Artikel, Prüfung, Durchgang,
+  Set-Aufbau, Uhr, PDF-Text). `test_material`, `test_material_trennung`, `_ueberblick`, `_bericht`, `_set_rueckbau` und
+  `_setprotokolle` reichen sie unter den alten Namen weiter – die übrigen Testdateien importieren unverändert.
+- **Gelöscht:** `test_material_durchgang_aufnehmen.py` ganz; die Durchgang-Tests aus `test_material`,
+  `test_material_dg_archiv`, `test_material_setprotokolle`, `test_material_trennung`, `test_material_geraetetest4`,
+  `test_plan_p5c_material`, `test_plan_p5d_seiten` und `test_plan_p6_pruefung`.
+- **Abdeckung:** `app/material/services/durchgang.py` und die Durchgang-Routen vorher und nachher dieselben Zeilen (441
+  bzw. 70); in ganz `app/` keine Zeile weniger.

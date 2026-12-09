@@ -15,9 +15,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
-from contextlib import contextmanager
-from datetime import date, datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import date, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -26,31 +24,11 @@ from test_material import (H, _flach, _heute, festschreiben, freigeben, gliederu
                            starten, umgebung)
 from test_material_export import CSP_PDF, csv_lesen  # noqa: E402
 
-ZONE = ZoneInfo("Europe/Berlin")
-
 
 # --- Hilfen --------------------------------------------------------------------------------------------------------
 
-class Uhr(datetime):
-    """Ersetzt services.datetime: heute() und jetzt() rechnen dann mit dieser Uhr (Muster aus test_material_erinnerung).
-    db.now() (UTC-Zeitstempel der Zeilen) bleibt die echte Uhr – Zeitstempel des Vorjahrs setzt der Aufbau direkt."""
-    jetzt = None
-
-    @classmethod
-    def now(cls, tz=None):
-        return cls.jetzt.astimezone(tz) if tz else cls.jetzt
-
-
-@contextmanager
-def uhr(tag):
-    from app.material import services
-    alt = services.datetime
-    Uhr.jetzt = datetime(tag.year, tag.month, tag.day, 9, 0, tzinfo=ZONE)
-    services.datetime = Uhr
-    try:
-        yield
-    finally:
-        services.datetime = alt
+# Uhr und uhr stehen seit Dezember 2026 in tests/mat_welt.py.
+from mat_welt import Uhr, uhr  # noqa: E402,F401
 
 
 def sql(tmp, befehl, args=()):
