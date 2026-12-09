@@ -15945,3 +15945,39 @@ eigenen Bereichs, Personenzuordnung). Kein Code der App geändert.
 - **Abdeckung:** `search.py` (123), `globalsuche.py` (88), `zuordnung.py` (56), `routes_global.py` (23),
   `routes_zuordnung.py` (20) und `routes.py` (794) vorher und nachher dieselben Zeilen; in ganz `app/` keine Zeile
   weniger. Rechenzeit der beteiligten Dateien 161 s → 148 s.
+
+## Tests der Prüfung nach Funktion, Teil A (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion Prüfung, Teil A (Prüfablauf: Status,
+Fälligkeit, Prüfen, Ergebnis, Sperre, Festschreiben, Berichtigung, Unterschrift, Urkundennummer; die Prüfformulare mit
+Editor und Pool folgen als Teil B). Kein Code der App geändert.
+
+- **`tests/test_mat_pruefung.py`** (neu, 17 Tests, Schnittstelle und Dienst über den Test-Client): Status und
+  Fälligkeit (Intervall aus Artikel, Ordner, Produkt, Katalog; veralteter Dialog), „Bald fällig“ aus Leitstelle und
+  `.env`, Prüfen und Prüfpunkte (Pflicht, Mangel mit Foto und Bemerkung, Zahlen, alte Markierung „kritisch“), Ergebnis,
+  Grund und „Nächste Prüfung“ als Entwurf am Server samt Migration 42, Sperren ohne Prüfung, Anhänge, Festschreiben
+  (Protokoll-ID, Prüfsumme, Stempel auf jeder Seite, Trigger, Auslieferung) und die Befunde der Durchsicht von
+  Lieferung 3, Berichtigung, Unterschrift und Unterschriftsfelder, Urkundennummer im Profil, Kennungen. Die Herkunft
+  steht als Kommentar am Test.
+- **`tests/test_mat_pruefung_browser.py`** (neu, ein Server): Prüfseite bei 390×844 Touch und 1280×900 Maus von Anfang
+  bis Festschreiben (Angaben zur Prüfung, „n. z.“, „☰“ neben dem Pfad, Speicherstand in der Leiste, Entwurf am Server
+  mit keepalive, Rücknahme des Ergebnisses, Fokus auf „Foto“, nur die Bemerkung im Festschreiben), Fotobeschreibung,
+  Unterschrift-Dialog im Profil, Artikelkopf mit fremdem Entwurf 320–430 px, „Artikel bearbeiten“ nach der ersten
+  Prüfung (Platzhalter mit Kontrast ≥ 4,5 : 1), „Artikel anlegen“, Leitstelle „Bald fällig“ 0–365. Ersetzt die
+  Quelltext-Vergleiche über `material.js`, `material.css`, `unterschrift.js` und `admin.js` (Grundsatz 3 des Plans).
+- **`tests/mat_welt.py`**: dazu `punkte_von`, `pdf_layout_seiten` und `befund_zeile`; `test_material` reicht sie unter
+  dem alten Namen weiter.
+- **Gelöscht:** `test_material_profil.py`, `test_plan_p5d_pruefung.py` und `test_plan_p6_pruefung.py` ganz;
+  `test_status_einheitlich`, `test_pruefung`, `test_anhang_scan`, `test_review_lieferung2`,
+  `test_review_lieferung2_robust`, `test_festschreiben`, `test_berichtigung`, `test_unterschrift`,
+  `test_unterschriftsfeld`, `test_lieferung2_bestand`, `test_review_lieferung3` (samt `pdf_roh`, `bilder_im_pdf`,
+  `pdf_mit_skript`) aus `test_material`; `test_mangel_braucht_bemerkung`, `test_urkunde_korrekturen`,
+  `test_pruefform_tippen_speichern` aus `test_material_l5`; `test_profil_unterschrift` aus `test_material_stufen`;
+  `test_unterschrift_fokus` aus `test_material_reste`; `test_server_gruende` aus `test_material_verlust_melden`;
+  `test_bald_faellig_bereich` aus `test_material_vor_merge`; `test_bald_faellig_aus_der_env` aus
+  `test_material_vor_merge_2`; `test_pruefung_einsatzbereit_trotz_alter_markierung` aus `test_material_ohne_kritisch`.
+- **Abdeckung:** `status.py` (50), `interval.py` (63), `faelligkeit.py` (31), `unterschrift.py` (76), `stempel.py` (177)
+  vorher und nachher dieselben Zeilen, `katalog.py` 950 → 954; in `pruefung.py` (781 → 780) und `routes.py`
+  (788 → 784) fehlen in der Auswahl nur Zeilen zu Durchgang und Ordner, die `test_mat_durchgang` bzw.
+  `test_mat_bestand` schon abdecken (Berichtigung im offenen Durchgang, Einbeziehen, Löschen eines Durchgangs, Zielordner
+  ohne Recht). Rechenzeit der beteiligten Dateien 230 s → 224 s (mit Abdeckung 506 s → 478 s).

@@ -2,10 +2,8 @@
 
 N-A1: Als Prüfung zum Rückruf zählt nur eine, deren ENTWURF nach dem späteren von Rückruf-Anlage und letztem bestätigtem
 Antrag auf Produkt oder Seriennummer begann – ein Entwurf, der schon offen war, als der Rückruf bzw. der Antrag kam,
-erledigt ihn nicht (Banner, Marke, Übersicht, Jahresbericht, Meine PSA, Lebenslauf). „Bald fällig“ aus der .env: nur
-eine ganze Zahl 0–365, sonst Warnung im Log und Vorgabe 30 – die App startet auch bei „abc“, die Leitstelle zeigt den
-wirksamen Wert. Alles Platzhalter."""
-import logging
+erledigt ihn nicht (Banner, Marke, Übersicht, Jahresbericht, Meine PSA, Lebenslauf). „Bald fällig“ aus der .env steht
+seit Dezember 2026 in tests/test_mat_pruefung.py. Alles Platzhalter."""
 import os
 import sys
 import tempfile
@@ -13,7 +11,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from test_material import anmelden, festschreiben, make_app, neuer_artikel, neues_konto, starten  # noqa: E402
+from test_material import festschreiben, neuer_artikel, neues_konto, starten  # noqa: E402
 from test_material_a4_n5 import _geprueft, aufbau  # noqa: E402
 from test_material_vor_merge import _antrag_bestaetigt, _lebenslauf, _rueckruf_am_artikel  # noqa: E402
 
@@ -99,55 +97,6 @@ def test_n_a1_rueckruf_waehrend_entwurf():
     print("N-A1 bestanden.")
 
 
-class _Sammler(logging.Handler):
-    def __init__(self):
-        super().__init__(logging.WARNING)
-        self.zeilen = []
-
-    def emit(self, record):
-        self.zeilen.append(record.getMessage())
-
-
-def test_bald_faellig_aus_der_env():
-    """MATERIAL_BALD_FAELLIG_TAGE in der Umgebung: 0–365 gilt (Leitstelle „umgebung“); alles andere – auch „abc“ – gilt
-    nicht: Warnung im Log, Vorgabe 30, Leitstelle zeigt 30 als Vorgabe. Leer heißt Vorgabe ohne Warnung."""
-    sammler = _Sammler()
-    log = logging.getLogger("app")
-    log.addHandler(sammler)
-    alt = os.environ.get("MATERIAL_BALD_FAELLIG_TAGE")
-    try:
-        for roh, wirksam, warnung in (("abc", 30, True), ("1000", 30, True), ("366", 30, True), ("-5", 30, True),
-                                      ("1.5", 30, True), ("1e2", 30, True), ("", 30, False), ("0", 0, False),
-                                      ("365", 365, False), (" 45 ", 45, False)):
-            os.environ["MATERIAL_BALD_FAELLIG_TAGE"] = roh
-            sammler.zeilen.clear()
-            with tempfile.TemporaryDirectory() as tmp:
-                app = make_app(tmp)                      # startet – auch bei „abc“
-                assert app.config["MATERIAL_BALD_FAELLIG_TAGE"] == wirksam, (roh, app.config["MATERIAL_BALD_FAELLIG_TAGE"])
-                treffer = [z for z in sammler.zeilen if "MATERIAL_BALD_FAELLIG_TAGE" in z]
-                assert bool(treffer) == warnung, (roh, sammler.zeilen)
-                if warnung:
-                    assert "es gilt die Vorgabe 30" in treffer[0] and repr(roh.strip()) in treffer[0], treffer
-                adm = anmelden(app, "admin@example.org", "geheim123")
-                felder = adm.get("/api/admin/einstellungen").json["felder"]
-                f = [x for x in felder if x["schluessel"] == "MATERIAL_BALD_FAELLIG_TAGE"][0]
-                erwartet = (roh, "umgebung") if not warnung and roh else (str(wirksam), "vorgabe")
-                assert (f["wert"], f["quelle"]) == erwartet, (roh, f)
-                assert adm.get(f"{API}/start").json["schwelle_tage"] == wirksam
-                # Ein gültiger gespeicherter Wert liegt weiter darüber.
-                r = adm.put("/api/admin/einstellungen", json={"werte": {"MATERIAL_BALD_FAELLIG_TAGE": "12"}})
-                assert r.status_code == 200, r.get_json()
-                assert adm.get(f"{API}/start").json["schwelle_tage"] == 12
-    finally:
-        log.removeHandler(sammler)
-        if alt is None:
-            os.environ.pop("MATERIAL_BALD_FAELLIG_TAGE", None)
-        else:
-            os.environ["MATERIAL_BALD_FAELLIG_TAGE"] = alt
-    print("„Bald fällig“ aus der .env bestanden.")
-
-
 if __name__ == "__main__":
     test_n_a1_rueckruf_waehrend_entwurf()
-    test_bald_faellig_aus_der_env()
     print("Alle Tests der Nachbesserung vor dem Merge, Runde 2, bestanden.")

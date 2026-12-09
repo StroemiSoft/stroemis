@@ -658,6 +658,32 @@ def pdf_text(daten):
     return _flach(" ".join(p.extract_text() or "" for p in PdfReader(io.BytesIO(daten)).pages))
 
 
+def pdf_layout_seiten(pfad):
+    """Text je Seite in der Anordnung der Seite (pdftotext -layout; fehlt es, pypdf im Layout-Modus): Die Zellen
+    einer Tabellenzeile stehen in einer Textzeile, in der Reihenfolge der Spalten. (Bis Dezember 2026 in test_material.)"""
+    import shutil
+    import subprocess
+    if shutil.which("pdftotext"):
+        return [subprocess.run(["pdftotext", "-q", "-layout", "-f", str(i), "-l", str(i), pfad, "-"], capture_output=True,
+                               check=True).stdout.decode("utf-8", "replace") for i in range(1, _seitenzahl(pfad) + 1)]
+    from pypdf import PdfReader
+    return [s.extract_text(extraction_mode="layout") or "" for s in PdfReader(pfad).pages]
+
+
+def befund_zeile(seiten, punkt):
+    """Die Textzeile der Befundtabelle, die mit dem Prüfpunkt „punkt“ beginnt (nach der laufenden Nummer)."""
+    import re
+    muster = re.compile(r"^\s*\d+\s+" + re.escape(punkt) + r"(\s|$)")
+    treffer = [z for s in seiten for z in s.splitlines() if muster.search(z)]
+    assert len(treffer) == 1, (punkt, treffer)
+    return treffer[0]
+
+
+def punkte_von(pr):
+    """Die Prüfpunkte einer Prüfung (JSON) als {Text: Kennung der Befundzeile}. (Bis Dezember 2026 in test_material.)"""
+    return {x["text"]: x["id"] for x in pr["punkte"]}
+
+
 def protokoll_zeile(app, pid=None, rid=None):
     with app.app_context():
         from app import db

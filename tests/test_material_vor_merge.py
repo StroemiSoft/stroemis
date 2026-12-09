@@ -2,8 +2,8 @@
 
 R1: Ein Artikel kommt per bestätigtem Änderungsantrag (Seriennummer oder Produkt) in einen laufenden Rückruf – als
 Prüfung zum Rückruf zählt nur eine nach dem Antrag (Banner, Marke, Übersicht, Lebenslauf). Rückruf ohne Mailserver sagt
-ehrlich, dass keine Mail hinausging (still). DEMO-Konten zählen nicht als Material-Verwaltung. „Bald fällig ab … Tagen“
-nur 0–365; gespeichert = angezeigt = wirksam. Schritt 30: Kennungen und Kontoverweise festgeschriebener Nachweise auch
+ehrlich, dass keine Mail hinausging (still). DEMO-Konten zählen nicht als Material-Verwaltung. („Bald fällig ab … Tagen“
+steht seit Dezember 2026 in tests/test_mat_pruefung.py und …_browser.py.) Schritt 30: Kennungen und Kontoverweise festgeschriebener Nachweise auch
 gegen SQL von Hand („SET rowid“, INSERT OR REPLACE ins Journal, mit und ohne recursive_triggers/Fremdschlüssel); frisch,
 29 → 30 mit Altbestand, zweiter Lauf. Alles Platzhalter."""
 import os
@@ -16,7 +16,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_material import (make_app, mails_abfangen, mails_zurueck, neuer_artikel, neues_konto,  # noqa: E402
-                           pdf_seiten, umgebung)
+                           pdf_seiten)
 from test_material_a4_n5 import _geprueft, aufbau  # noqa: E402
 from test_material_produktwechsel import produkt_neu  # noqa: E402
 
@@ -153,44 +153,6 @@ def test_demo_konto_keine_material_verwaltung():
             assert [u["id"] for u in rechte.material_verwaltung_konten()] == [echt_id]
             assert demo_id != echt_id
     print("DEMO-Konto der Material-Verwaltung bestanden.")
-
-
-def test_bald_faellig_bereich():
-    """Befund 2 (übrige Module): Werte außerhalb 0–365 lehnt die Leitstelle mit 400 ab; was gespeichert ist, wird
-    angezeigt und gilt – auch in einem Arbeitsprozess, der vorher einen anderen Wert hatte."""
-    from app import db, einstellungen
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        adm, w = k["adm"], k["wart"]
-        url = "/api/admin/einstellungen"
-
-        def feld(d):
-            return [f for f in d["felder"] if f["schluessel"] == "MATERIAL_BALD_FAELLIG_TAGE"][0]
-        for roh in ("-5", "366", "1000", "abc", "1.5"):
-            r = adm.put(url, json={"werte": {"MATERIAL_BALD_FAELLIG_TAGE": roh}})
-            assert r.status_code == 400, (roh, r.get_json())
-            assert "zwischen 0 und 365" in r.json["error"] or "braucht eine Zahl" in r.json["error"], r.json
-        assert feld(adm.get(url).json)["quelle"] != "gespeichert"
-        assert w.get(f"{API}/start").json["schwelle_tage"] == 30
-        for roh, zahl in (("365", 365), ("0", 0), (" 045 ", 45)):
-            r = adm.put(url, json={"werte": {"MATERIAL_BALD_FAELLIG_TAGE": roh}})
-            assert r.status_code == 200, r.get_json()
-            f = feld(r.json)
-            assert (f["wert"], f["quelle"], f["bereich"]) == (str(zahl), "gespeichert", [0, 365]), f
-            assert w.get(f"{API}/start").json["schwelle_tage"] == zahl
-        # Ein unbrauchbarer Wert aus der Zeit vor der Prüfung (von Hand in der Datenbank): nicht angezeigt, nicht
-        # wirksam – in jedem Arbeitsprozess der Grundstand, nicht der zuletzt geltende Wert (hier 45).
-        with app.app_context():
-            db.execute("UPDATE einstellungen SET wert = '-5' WHERE schluessel = 'MATERIAL_BALD_FAELLIG_TAGE'")
-        f = feld(adm.get(url).json)
-        assert (f["wert"], f["quelle"]) == ("30", "vorgabe"), f
-        assert w.get(f"{API}/start").json["schwelle_tage"] == 30
-        with app.app_context():
-            assert einstellungen.NACH_SCHLUESSEL["MATERIAL_BALD_FAELLIG_TAGE"].wert("1000") is None
-    js = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app/static/js/admin.js"),
-              encoding="utf-8").read()
-    assert re.search(r'const bereich = f\.bereich \? ` min="\$\{Number\(f\.bereich\[0\]\)\}"', js)
-    print("„Bald fällig“ 0–365 bestanden.")
 
 
 def _versuch(pfad, sql, args=(), fk=True, rekursiv=True):
@@ -413,7 +375,6 @@ if __name__ == "__main__":
     test_r1_rueckruf_nach_antrag()
     test_rueckruf_ohne_mailserver()
     test_demo_konto_keine_material_verwaltung()
-    test_bald_faellig_bereich()
     test_schritt_30_trigger()
     test_schritt_30_migration()
     test_oberflaeche_statisch()

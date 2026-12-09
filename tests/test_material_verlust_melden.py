@@ -4,7 +4,8 @@ tests/test_material_verlust_melden.py  oder pytest
 Ohne Prüfung sperrt ein Prüfer nur noch bei Verlust („Verlust melden“ im Menü „Mehr“, Zustand „verloren“) und Rückruf
 („Sperren (Rückruf)“ im Rückruf-Banner); Beschädigung und Sturzbelastung gehen über „Mangel melden“. Der Server lehnt
 „sturz“ und „beschaedigung“ mit Klartext ab (400). Ältere Sperren mit diesen Gründen bleiben in Artikel, Journal,
-Lebenslauf, Jahresbericht und „Meine PSA“ lesbar. Dazu die Oberfläche statisch (Menü, Dialog, Banner, Marke).
+Lebenslauf, Jahresbericht und „Meine PSA“ lesbar. Dazu die Oberfläche statisch (Menü, Dialog, Banner, Marke). Die
+Gründe am Server (test_server_gruende) prüft seit Dezember 2026 tests/test_mat_pruefung.py::test_sperren.
 
 Alle Namen, Nummern und Texte hier sind Platzhalter."""
 import os
@@ -27,45 +28,6 @@ def artikel(c, iid):
 
 def sperren(c, iid, grund, text=""):
     return c.post(f"{API}/artikel/{iid}/sperren", json={"grund": grund, "text": text})
-
-
-def test_server_gruende():
-    """sturz und beschaedigung: 400 mit Hinweis auf „Mangel melden“, nichts ändert sich (auch kein Journal); verlust
-    sperrt als „verloren“, rueckruf als „gesperrt“; ohne Grund und mit unbekanntem Grund 400; wer nicht prüft, 403."""
-    from app.material.services import pruefung as dienst
-    with post_mangel(), tempfile.TemporaryDirectory() as tmp:
-        t = aufbau(tmp)
-        a1, a2, a3 = t.art
-        p = t.k["pruefer"]
-        vorher = artikel(t.w, a1)
-        for alt in ("sturz", "beschaedigung"):
-            r = sperren(p, a1, alt, "Platzhalter")
-            assert r.status_code == 400 and r.json["error"] == dienst.SPERRE_ALT_GRUND, r.get_json()
-            assert "„Mangel melden“" in r.json["error"]
-        nachher = artikel(t.w, a1)
-        assert nachher["lock_state"] == "frei" and nachher["journal"] == vorher["journal"], nachher["journal"][:2]
-        for falsch in ("", "unfug", None):
-            assert sperren(p, a1, falsch).status_code == 400
-        # Wer nicht prüfen darf, kommt gar nicht bis zum Grund.
-        assert sperren(t.w, a1, "verlust").status_code == 403
-        assert sperren(t.w, a1, "sturz").status_code == 403
-        r = sperren(p, a1, "verlust", "Platzhalter nach dem Einsatz weg")
-        assert r.status_code == 200, r.get_json()
-        a = r.json["artikel"]
-        assert a["lock_state"] == "verloren" and a["status"] == "gesperrt" and a["folder_id"] == t.system["gesperrt"]
-        assert a["lock_reason"] == "Verlust: Platzhalter nach dem Einsatz weg"
-        # Verloren gemeldet: Der Materialwart kann sofort aussondern, Grund „Verlust“.
-        assert artikel(t.w, a1)["aussondern"] == {"ok": True, "grund": ""}
-        r = sperren(p, a2, "rueckruf", "Platzhalter-Rückruf")
-        assert r.status_code == 200 and r.json["artikel"]["lock_state"] == "gesperrt", r.get_json()
-        assert r.json["artikel"]["lock_reason"] == "Rückruf: Platzhalter-Rückruf"
-        # Schon gesperrt: 409 wie bisher – ein alter Grund bleibt dennoch 400 (er ist nie erlaubt).
-        assert sperren(p, a2, "verlust").status_code == 409
-        assert sperren(p, a2, "sturz").status_code == 400
-        # Der Text bleibt auf 300 Zeichen begrenzt.
-        assert sperren(p, a3, "verlust", "x" * 301).status_code == 400
-        assert sperren(p, a3, "verlust", "x" * 300).status_code == 200
-    print("Gründe am Server bestanden.")
 
 
 def test_alte_sperre_lesbar():
@@ -157,7 +119,6 @@ def test_oberflaeche():
 
 
 if __name__ == "__main__":
-    test_server_gruende()
     test_alte_sperre_lesbar()
     test_meine_psa_verloren()
     test_oberflaeche()

@@ -5,7 +5,7 @@ python tests/test_material_reste.py  oder  pytest tests/test_material_reste.py
   2  Brotkrumen am Telefon in einer Zeile: lange Glieder mit „…“, ab vier Gliedern „…“ für den Mittelteil.
   3  Knopf „Produktmeldungen“ im Katalog (vorher „Meldungen“), Seitentitel ebenso.
   4  Ergebnisseite einer Prüfung ohne doppeltes „Ergebnis / Ergebnis“.
-  5  Unterschrift-Dialog: Fokus beim Öffnen auf der Zeichenfläche (Rechner) bzw. dem Titel (Touch), nicht auf „Abbrechen“.
+  5  Unterschrift-Dialog: Fokus beim Öffnen – seit Dezember 2026 im Browser in tests/test_mat_pruefung_browser.py.
 
 Gemessen wird im Browser (Bericht); hier die Server-Seite und die Stellen im Code, an denen die Lösungen hängen. Alle
 Namen und Texte sind Platzhalter."""
@@ -116,20 +116,8 @@ def test_ergebnis_einmal():
     print("Ergebnis bestanden.")
 
 
-def test_unterschrift_fokus():
-    """5: autofocus auf Zeichenfläche bzw. Titel, gesetzt vor showModal() (sonst nähme der Dialog „Abbrechen“)."""
-    js = lies("app/material/static/unterschrift.js")
-    teil = js[js.index("      const start = "):js.index("      dlg.showModal();") + len("      dlg.showModal();")]
-    assert 'const start = window.matchMedia("(pointer: coarse)").matches ? dlg.querySelector("h2") : canvas;' in teil
-    assert "start.tabIndex = -1;" in teil and "start.autofocus = true;" in teil
-    # Die Knöpfe bleiben in ihrer Reihenfolge; „Abbrechen“ trägt kein autofocus.
-    assert 'data-us="ab">Abbrechen</button>' in js and "autofocus" not in js[js.index("dlg.innerHTML"):js.index("document.body.appendChild(dlg);")]
-    print("Unterschrift bestanden.")
-
-
 if __name__ == "__main__":
     test_mangeltext_weiterlesen()
     test_brotkrumen_eine_zeile()
     test_produktmeldungen()
     test_ergebnis_einmal()
-    test_unterschrift_fokus()

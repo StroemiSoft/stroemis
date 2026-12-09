@@ -1928,9 +1928,8 @@ python tests/test_material_export.py     # Lieferung 4: CSV je Ordner, Protokoll
 python tests/test_material_katalog.py    # Lieferung 4: Katalog-Export und -Import (Rundlauf, ohne DEMO, ZIP-Sicherheit)
 python tests/test_material_import_kategoriewechsel.py  # Katalogimport: Warnung und Zusammenfassung, wenn Produkte die Kategorie wechseln oder eine Kategorie verschoben wird (Probelauf, echter Lauf, Gruppen, Kommandozeile)
 python tests/test_material_rueckruf.py   # Lieferung 4: Rückrufe (Rechte, betroffene Artikel, Mail, Sperre, Lebenslauf)
-python tests/test_material_l5.py         # Lieferung 5: Mangel mit Bemerkung, Urkundennummer, Oberfläche (Gerüst, CSS, Prüfformular, Ordnerfoto, Suchfeld);
+python tests/test_material_l5.py         # Lieferung 5: Oberfläche (Gerüst, CSS, Ordnerfoto, Suchfeld; Prüfung: test_mat_pruefung);
                                         # Phase 2: Oberfläche nach Rechten je Ordner (statisch)
-python tests/test_material_profil.py     # Lieferung 5: Urkundennummer im Profil
 python tests/test_material_trennung.py   # Phase 2: Trennung je Gliederung (Migration 7 → 8, nichts aus einer fremden Gliederung in irgendeiner Antwort,
                                         # Kennungen im Inhalt, Heimat, Verschieben und Durchgänge, Prüfsicht, Ablauf)
 python tests/test_material_freigaben.py  # Phase 2: Freigaben vergeben, ändern, entziehen, verlängern; Übernahme-Schutz; Nutzerverwaltung; Rechte je Person (02.11.2026)
@@ -1952,6 +1951,12 @@ python tests/test_mat_bestand.py         # Bestand: Ordner, Artikel, Datumsangab
 python tests/test_mat_bestand_browser.py # Bestand im Browser: Ordnerseite mit Gruppen, Nachladen, Auswahl und Verschieben, Kategorie-Filter,
                                         # Artikeldialoge (Stammzeile, Systemnummer, fester Block) – 1280×900 Maus, 360×740 Touch;
                                         # Suche außerhalb des Bereichs (Angebot, Rückfrage, Vorschläge, QR-Seite, Bildgrößen) – 1280×900
+python tests/test_mat_pruefung.py        # Prüfung: Status, Fälligkeit, „Bald fällig“, Prüfen und Prüfpunkte, Entwurf des Abschlusses (Schema 42),
+                                        # Sperren ohne Prüfung, Anhänge, Festschreiben (Protokoll, Prüfsumme, Stempel, Trigger), Berichtigung,
+                                        # Unterschrift und Unterschriftsfelder, Urkundennummer im Profil, Kennungen
+python tests/test_mat_pruefung_browser.py # Prüfung im Browser: Prüfseite (Angaben, n. z., Speicherstand, Entwurf am Server, Fokus auf „Foto“,
+                                        # Festschreiben, Fotobeschreibung) 390 Touch und 1280; Unterschrift-Dialog; Artikelkopf mit fremdem
+                                        # Entwurf 320–430 Touch; „Artikel bearbeiten“ nach der ersten Prüfung; „Artikel anlegen“; Leitstelle
 python tests/test_material_antrag.py      # Änderungsanträge: Nachtragen nur per Antrag, Antrag/Bestätigen/Ablehnen, Rechte, Trigger, Mails, Rückruf,
                                          # Löschkonzept, Migration 15 bis 17 (7 → 17 mit MATERIAL_KOPIE_STAND_7), Oberfläche statisch;
                                          # Prüfung: Leser ohne Begründung/Namen, Bescheid nur mit Recht, Trigger 16, Rückruf-Hinweis,
@@ -2041,10 +2046,6 @@ python tests/test_plan_p5c_riegen.py        # Plan Phase 5c, Riegenkarten: Rot n
                                              # (alle Spalten im Bild, gemerkte Ansicht vor Vorgabe), kein 👍/👎/📎/⬜/✅/❌/✎ mehr, Titel und
                                              # Namen im Linkstil, „zurück“ am Datum, Initialen bei 32 px im Kreis, kein Seitwärtsrollen,
                                              # Voraussetzungsköpfe waagerecht/senkrecht nach Platz, Auswahl hell mit Rand (Kontrast) (Chromium)
-python tests/test_plan_p5d_pruefung.py      # Plan Phase 5d, Prüfseite: Ergebnis, Grund und nächste Prüfung als Entwurf am Server
-                                             # (Schema 42: Dienst, Rechte, Migration 41 → 42, Trigger), Fokus auf „Foto“ nach dem
-                                             # Festschreiben-Fehler, Statuszeile zweizeilig, „Angaben zur Prüfung“ am Telefon,
-                                             # „nicht zutreffend“/„n. z.“ (Chromium 390 Touch, 1280)
 python tests/test_plan_p5d_seiten.py        # Plan Phase 5d, Materialablage: Platzhalter nach Feldbreite, Prüfformulare mit
                                              # „Standard für alle Produkte … (n)“ (standard_n), „☰“ an einem Platz, „Freigaben
                                              # vergeben“, Durchgang „Prüfen“/„Ausnehmen“, „in Prüfung bei dir – weiter“, Sortierung
@@ -2077,9 +2078,6 @@ python tests/test_plan_p6_tabellen.py       # Phase 6 (Neubewertung 07.12.2026),
                                              # „Zu prüfen“/Suche/Übersicht als enge Tabelle bei 1280 px, Zahlmarken beim Überfahren,
                                              # Kopfzellen, Lebensdauer-Vorschau mit Randhinweis, Kachelreihenfolge, Leerzustand der
                                              # Suche, Satz und Umbruch (C1, C4, F1, B6, C12, C15, B12, F17, F29, B13, B16; Chromium)
-python tests/test_plan_p6_pruefung.py       # Phase 6 „pruefung“: Durchgang am Telefon (Angaben zugeklappt, Filter als Wischzeile),
-                                             # „ansehen · Reservierung aufheben“ in einer Zeile, kein Trennpunkt am Zeilenanfang,
-                                             # Speicherstand in der Leiste, „Festschreiben“ ausgegraut, „☰“ neben dem Pfad, „Ausnehmen“ grau
 python tests/test_plan_p6_riegen.py        # Phase 6 (Neubewertung 07.12.2026), Riegenkarten: Tastaturfokus der Matrix nie unter der
                                             # Namensspalte, dichte Zellen nach Messung (alle Leistungen im Bild), Listenzelle einzeilig,
                                             # Nebenzeile 14 px, Knopfzeile der Dialoge klebt, Lehrgangskarten ohne Etiketten, Pflicht am
@@ -2266,7 +2264,6 @@ tests/
   test_plan_p5c_material.py  Materialablage am Telefon: Prüfdurchgang (eine Zählung, Nächsten offenen prüfen), Übersicht als Liste, Text 200 %
   test_plan_p5c_navi.py  „☰“ nur an Schubladen, „Inhalt“, Schreiber und Globus ohne Emoji, Ankerplätze-Leiste am Telefon, Kategoriefarben, Fuß (F10, F11, F42, F43, B11)
   test_plan_p5c_riegen.py  Riegenkarten: Rot nur im laufenden Lehrgang, Wischzeile, Tablet quer/hochkant, ✓/✗ statt Emoji, Linkstil, Initialen, Köpfe
-  test_plan_p5d_pruefung.py  Prüfseite: Abschluss als Entwurf am Server (Schema 42), Fokus auf „Foto“, Angaben zur Prüfung, „nicht zutreffend“
   test_plan_p5d_seiten.py  Materialablage: Klartext und feste Plätze (Platzhalter, F16, F21, F32–F38, F40, F46, F53–F56; F58 in test_einfuehrung_browser)
   test_plan_p5d_wiki.py  Leuchtkasten-Zoom, Artikelkopf mit Wörtern, Symbol, Umschalter, zweites Gerät, Lesemodus, Übersicht, Startseite (F17–F20, F39, F48–F52, F59)
   test_plan_p5d_navi.py  Ankerplätze-Filter und Zahlen, Leitstelle (Rückfrage, Rückgängig, Tastatur, Testmail), Toast unten, „/“, Riegenkarten-Begriffe und Plakette (F7, F15, F26, F27, F44, F47, F57, F60, F61)
@@ -2276,7 +2273,6 @@ tests/
   test_audit0712_material.py  Lange Seriennummern brechen um (Ordner, Artikel, Meine PSA, „Artikel aufnehmen“), Brotkrumen mit der Maus 24 px (A15, A4)
   test_audit0712_wiki.py  Inhaltsverzeichnis in jeder Breite, Randhinweis, lange Links, Links auf Flächen, Bildbeschreibung und Liste (A16, A12, A22, A9, A17)
   test_plan_p6_tabellen.py  Materialablage-Listen nach der Neubewertung: Fokusring, Sortieren per Tastatur, enge Tabelle bei 1280 px, Zahlmarken, Kopfzellen, Randhinweis, Kachelreihenfolge (C1, C4, F1, B6, C12, C15, B12, F17, F29, B13, B16)
-  test_plan_p6_pruefung.py   Phase 6: Prüfdurchgang am Telefon, Artikelkopf (Tippflächen, Trennpunkt), Prüfseite (Speicherstand, Festschreiben, „☰“)
   test_plan_p6_riegen.py   Phase 6: Matrix (Fokus, dichte Zellen), Listenzelle, Dialoge, Lehrgangskarten, Kleinigkeiten der Riegenkarten
   test_plan_p6_editor.py  Editor per Tastatur verlassen, Fokus am Umschalter, Rückfragen als Dialog, Rundknopf im Editor, Bildbeschreibung in der Liste, eine h1 je Seite (B1, B15, F11, B11, Zusatz 1, Zusatz 2)
   test_plan_p6_lesen.py   Rot auf Grau, aria-current im Seitenbaum, Menü „Mehr“ in Gruppen, gelber Text, Ansage der Suchvorschläge, Lesemodus-Hinweis, Callout-Farben, ohne public.html (C5, B8, C6, F7, Zusatz 3, C10, F23, C16, C17)
@@ -2291,13 +2287,15 @@ tests/
   test_plan0812_p3.py  Maßnahmenplan 08.12.2026, Phase 3: Reihenfolge „Als Nächstes zu prüfen“, Lebensdauer „verbraucht“ mit Balken, Artikelkopf, Startseite „Zu erledigen“
   test_pruefungen.py  Prüfungsbereich: Rechte, Kataloge, Import, Kopieren, Pflichtkommentar, Nachprüfung, Medien, Mängel
   test_pruefungen_import.py  Excel-Erkennung mit synthetischen Dateien
-  test_material.py Materialablage: Migration, Rollen, Katalog, Ordner, Artikel, Suche, Journal, Status, Import,
-                   Prüfung, Sperre und Aussonderung, Anhänge, Prüfdurchgang, Produktmeldungen, Festschreiben,
-                   Protokolle mit Prüfsumme, Prüfseite, Berichtigung, Unterschrift
+  test_material.py Materialablage: Migration, Rollen, Katalog, Journal, Import, Sperre und Aussonderung,
+                   Produktmeldungen, Prüfseite, Befundtabelle
+  test_mat_pruefung.py, test_mat_pruefung_browser.py
+                   Materialablage, Prüfung: Status, Fälligkeit, Prüfen, Festschreiben, Protokolle mit Prüfsumme,
+                   Berichtigung, Unterschrift, Urkundennummer; Prüfseite im Browser
   test_material_ueberblick.py, test_material_export.py, test_material_katalog.py, test_material_rueckruf.py
                    Materialablage, Lieferung 4: Übersicht und Rechte, Export, Katalogaustausch, Rückrufe
-  test_material_l5.py, test_material_profil.py
-                   Materialablage, Lieferung 5: Feinschliff nach Pilot, Urkundennummer im Profil; dazu die
+  test_material_l5.py
+                   Materialablage, Lieferung 5: Feinschliff nach Pilot; dazu die
                    statische Prüfung der Oberfläche nach Rechten je Ordner (Phase 2)
   test_material_trennung.py, test_material_freigaben.py, test_material_zuordnung.py, test_material_stufen.py
                    Materialablage, Phase 2: Trennung je Gliederung, Freigaben, Meldungen je Bereich, Löschkonzept
