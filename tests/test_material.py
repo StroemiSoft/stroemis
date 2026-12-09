@@ -3,7 +3,8 @@
 Lieferung 1 – Fundament: Migration, Rollen, Katalog mit Dokumenten und Formularen, Ordnerbaum mit
 Systemordnern, Artikel mit vergebenen Nummern, Suche, Journal und Katalogimport. Ordner, Artikel und Monatsangaben
 stehen seit dem 09.12.2026 in tests/test_mat_bestand.py, Prüfen, Festschreiben, Berichtigung und Unterschrift in
-tests/test_mat_pruefung.py, die Rollen in tests/test_mat_freigaben.py. Alle Namen, Hersteller und Prüfpunkte hier sind erfunden und
+tests/test_mat_pruefung.py, die Rollen in tests/test_mat_freigaben.py,
+Produktmeldungen in tests/test_mat_mangel_psa.py. Alle Namen, Hersteller und Prüfpunkte hier sind erfunden und
 nur für den Test da."""
 import io
 import json
@@ -846,203 +847,6 @@ def test_migration_lieferung2():
 
 # --- Meldungen fehlender Produkte ----------------------------------------------------------------------
 
-def test_produktmeldung():
-    """Ein Materialwart meldet ein Produkt, das im Katalog fehlt; die Material-Verwaltung pflegt es ein (neu oder
-    vorhanden) oder lehnt ab. Die Material-Verwaltung bekommt die Meldung, der Melder den Bescheid per Mail."""
-    from app.material.services import meldung
-    post = []
-    alt = mails_abfangen(meldung, lambda an, betreff, inhalt: post.append((an, betreff, inhalt)) or True)
-    try:
-        with tempfile.TemporaryDirectory() as tmp:
-            app, k = umgebung(tmp)
-            ids = katalog_grund(k["adm"])
-            gid, _ = gliederung(k["wart"])
-
-            def melden(c, **f):
-                return c.post("/api/material/meldungen", json=dict({"manufacturer": "Irgendwer", "model": "Ding"}, **f), headers=H)
-
-            # Melden mit Foto, Links (doppelt, ohne Schema, Leerzeile), Kategorie und Ordner – als Formular.
-            r = k["wart"].post("/api/material/meldungen", headers=H, data={
-                "manufacturer": "Bergwerk", "model": "Rettungsgurt Gamma", "article_no": "RG-3", "norm": "EN 813",
-                "category_id": str(ids["gurte"]), "folder_id": str(gid),
-                "links": "https://example.org/gamma\nwww.example.org/gamma.pdf\n\nhttps://example.org/gamma",
-                "note": "Größe M/L\nfür die Strömungsretter", "fotos": (jpeg(), "etikett.jpg")})
-            assert r.status_code == 201, r.get_json()
-            m = r.json["meldung"]
-            assert m["status"] == "offen" and m["eigen"] and m["note"] == "Größe M/L\nfür die Strömungsretter", m
-            assert m["links"] == ["https://example.org/gamma", "https://www.example.org/gamma.pdf"], m["links"]
-            assert len(m["fotos"]) == 1 and m["fotos"][0]["vorschau"].startswith("/media/material/thumb/"), m["fotos"]
-            assert m["kategorie"]["pfad"] == "PSA gegen Absturz / Gurte" and m["ordner"]["pfad"] == "OG Musterstadt", m
-            assert k["wart"].get(m["fotos"][0]["vorschau"]).status_code == 200
-            assert [p[0] for p in post] == ["katalog@example.org"], post
-            assert "Rettungsgurt Gamma" in post[0][1] and "https://www.example.org/gamma.pdf" in post[0][2] \
-                and "https://strömis.de/materialablage/katalog/meldungen" in post[0][2] and "OG Musterstadt" in post[0][2], post[0]
-
-            # Eingaben: Pflichtfelder, nur http(s)-Links, höchstens fünf, Kategorie muss es geben.
-            for falsch, teil in (({"manufacturer": " "}, "Hersteller"), ({"links": "javascript:alert(1)"}, "http"),
-                                 ({"links": "ftp://example.org/x"}, "http"), ({"links": ["https://example.org/a", 3]}, "Text"),
-                                 ({"links": "\n".join(f"https://example.org/{i}" for i in range(6))}, "Höchstens"),
-                                 ({"links": "https://example.org/" + "x" * 500}, "zu lang"), ({"category_id": 99999}, "Kategorie"),
-                                 ({"folder_id": 99999}, "Ordner"), ({"note": "x" * 2001}, "Bemerkung")):
-                r = melden(k["wart"], **falsch)
-                assert r.status_code in (400, 404) and teil in r.json["error"], (falsch, r.get_json())
-            # Fotos: höchstens drei, nur Bilder – und ein abgewiesenes lässt keine Datei zurück.
-            orig = os.path.join(app.config["MEDIA_DIR"], "material", "orig")
-            vorher = sorted(os.listdir(orig))
-            r = k["wart"].post("/api/material/meldungen", headers=H, data={
-                "manufacturer": "X", "model": "Y", "fotos": [(jpeg(), "a.jpg"), (io.BytesIO(PDF), "b.pdf")]})
-            assert r.status_code == 400 and "kein Foto" in r.json["error"] and sorted(os.listdir(orig)) == vorher, r.get_json()
-            r = k["wart"].post("/api/material/meldungen", headers=H, data={
-                "manufacturer": "X", "model": "Y", "fotos": [(jpeg(), f"{i}.jpg") for i in range(4)]})
-            assert r.status_code == 400 and "Höchstens 3 Fotos" in r.json["error"] and sorted(os.listdir(orig)) == vorher
-            # Was schon im Katalog steht (gleiche Dublette, andere Schreibweise), wird nicht gemeldet.
-            r = melden(k["wart"], manufacturer="testwerk", model="Gurt-Alpha", article_no="GA 100")
-            assert r.status_code == 409 and "steht schon im Katalog" in r.json["error"], r.get_json()
-            # Melden dürfen Materialwarte (die Material-Verwaltung ist überall Materialwart), sonst niemand.
-            for wer in ("fuehrung", "pruefer", "nutzer"):
-                assert melden(k[wer]).status_code == 403, wer
-            r = melden(k["adm"], manufacturer="Adminwerk", model="Seil Delta", folder_id=gid)
-            assert r.status_code == 201
-            m2 = r.json["meldung"]["id"]
-            assert post[-1][0] == "katalog@example.org"
-
-            # Sehen: der Materialwart standardmäßig seine, die Material-Verwaltung alle offenen (älteste zuerst). Lesen
-            # darf jeder mit Zugang zum Modul (Lieferung 4), seit Phase 2 nur, wer den Ordner der Meldung sieht (beide hier
-            # für die Gliederung; ohne Ordner nur Melder und Material-Verwaltung: test_material_zuordnung) – abarbeiten
-            # („bearbeiten“) nur die Material-Verwaltung.
-            r = k["wart"].get("/api/material/meldungen")
-            assert r.status_code == 200 and not r.json["alle"] and [x["id"] for x in r.json["meldungen"]] == [m["id"]]
-            assert k["wart"].get(f"/api/material/meldungen/{m2}").status_code == 200
-            r = k["katalog"].get("/api/material/meldungen")
-            assert r.json["alle"] and r.json["bearbeiten"] and [x["id"] for x in r.json["meldungen"]] == [m["id"], m2] \
-                and r.json["offen"] == 2
-            for wer in ("fuehrung", "wart"):
-                r = k[wer].get("/api/material/meldungen", query_string={} if wer == "fuehrung" else {"eigene": "0"})
-                assert r.status_code == 200 and r.json["alle"] and not r.json["bearbeiten"], (wer, r.get_json())
-                assert [x["id"] for x in r.json["meldungen"]] == [m["id"], m2], wer
-            assert k["nutzer"].get("/api/material/meldungen").status_code == 403
-            assert k["katalog"].get("/api/material/start").json["meldungen_offen"] == 2
-            assert k["wart"].get("/api/material/start").json["meldungen_offen"] is None
-            assert k["katalog"].get("/materialablage/katalog/meldungen").status_code == 200
-            assert k["wart"].get("/materialablage/katalog/meldungen").status_code == 200
-            assert k["nutzer"].get("/materialablage/katalog/meldungen").status_code == 403
-
-            # Einpflegen als neues Produkt: Produkt und erledigte Meldung in einem Zug, Bescheid an den Melder.
-            post.clear()
-            daten = {"category_id": ids["gurte"], "manufacturer": "Bergwerk", "model": "Rettungsgurt Gamma", "article_no": "RG-3",
-                     "material_kind": "textil", "lifetime_years": 10, "antwort": "Mit Gebrauchsanleitung angelegt."}
-            assert k["wart"].post(f"/api/material/meldungen/{m['id']}/produkt", json=daten, headers=H).status_code == 403
-            r = k["katalog"].post(f"/api/material/meldungen/{m['id']}/produkt", json=daten, headers=H)
-            assert r.status_code == 201, r.get_json()
-            pid = r.json["produkt"]["id"]
-            assert r.json["meldung"]["status"] == "eingepflegt" and r.json["meldung"]["produkt"]["id"] == pid
-            assert [p[0] for p in post] == ["wart@example.org"], post
-            assert f"https://strömis.de/materialablage/artikel/neu?produkt={pid}&ordner={gid}" in post[0][2] \
-                and "Mit Gebrauchsanleitung angelegt." in post[0][2] and "ist im Katalog" in post[0][1], post[0]
-            with app.app_context():
-                from app import db
-                anzahl = db.query("SELECT COUNT(*) AS n FROM mat_product", one=True)["n"]
-            r = k["katalog"].post(f"/api/material/meldungen/{m['id']}/produkt", json=dict(daten, model="Gurt Gamma 2"), headers=H)
-            assert r.status_code == 409 and "schon erledigt" in r.json["error"], r.get_json()
-            with app.app_context():
-                assert db.query("SELECT COUNT(*) AS n FROM mat_product", one=True)["n"] == anzahl
-            journal = k["katalog"].get(f"/api/material/produkte/{pid}").json["produkt"]["journal"]
-            assert {("request", "angelegt"), ("request", "eingepflegt"), ("product", "angelegt")} <= \
-                {(e["entity"], e["action"]) for e in journal}, journal
-            # Eine Meldung, deren Produkt inzwischen anders in den Katalog kam, zeigt es als Treffer – ein Klick ordnet zu.
-            r = k["katalog"].post("/api/material/produkte", headers=H, json={
-                "category_id": ids["karabiner"], "manufacturer": "Adminwerk", "model": "Seil-Delta", "material_kind": "metall_hardware",
-                "interval_months": 12})
-            p2 = r.json["produkt"]["id"]
-            treffer = {x["id"]: x["treffer"] for x in k["katalog"].get("/api/material/meldungen").json["meldungen"]}
-            assert treffer == {m2: treffer[m2]} and treffer[m2]["id"] == p2, treffer
-            post.clear()
-            r = k["katalog"].post(f"/api/material/meldungen/{m2}/zuordnen", json={"product_id": p2}, headers=H)
-            assert r.status_code == 200 and r.json["meldung"]["status"] == "eingepflegt" and r.json["meldung"]["treffer"] is None
-            assert [p[0] for p in post] == ["admin@example.org"], post
-
-            # Ablehnen nur mit Begründung; danach ist die Meldung zu.
-            m3 = melden(k["wart"], manufacturer="Leuchtwerk", model="Stirnlampe").json["meldung"]["id"]
-            assert k["katalog"].post(f"/api/material/meldungen/{m3}/ablehnen", json={"antwort": "  "}, headers=H).status_code == 400
-            post.clear()
-            r = k["katalog"].post(f"/api/material/meldungen/{m3}/ablehnen", json={"antwort": "Lampen gehören nicht ins Modul."},
-                                  headers=H)
-            assert r.status_code == 200 and r.json["meldung"]["status"] == "abgelehnt", r.get_json()
-            assert [p[0] for p in post] == ["wart@example.org"] and "nicht aufgenommen" in post[0][1] \
-                and "Lampen gehören nicht ins Modul." in post[0][2], post
-            assert k["katalog"].post(f"/api/material/meldungen/{m3}/zuordnen", json={"product_id": p2}, headers=H).status_code == 409
-            eigene = k["wart"].get("/api/material/meldungen").json
-            assert eigene["filter"] == "alle" and [(x["id"], x["status"]) for x in eigene["meldungen"]] == \
-                [(m3, "abgelehnt"), (m["id"], "eingepflegt")], eigene
-            assert {x["id"] for x in k["katalog"].get("/api/material/meldungen?status=erledigt").json["meldungen"]} == {m["id"], m2, m3}
-            assert k["katalog"].get("/api/material/meldungen").json["meldungen"] == []
-
-            # Wird das Produkt gelöscht, bleibt die Meldung eingepflegt – ohne Produkt.
-            assert k["katalog"].delete(f"/api/material/produkte/{pid}", headers=H).status_code == 200
-            x = k["wart"].get(f"/api/material/meldungen/{m['id']}").json["meldung"]
-            assert x["status"] == "eingepflegt" and x["produkt"] is None and x["produkt_geloescht"], x
-            # Ohne Material-Verwaltung (außer der Plattform-Verwaltung) geht die Meldung an die Plattform-Verwaltung.
-            with app.app_context():
-                db.execute("UPDATE users SET recht_material = 1 WHERE recht_material = 3 AND recht_verwaltung < 3")
-            post.clear()
-            assert melden(k["wart"], manufacturer="Helmwerk", model="Helm Epsilon").status_code == 201
-            assert [p[0] for p in post] == ["admin@example.org"], post
-    finally:
-        mails_zurueck(alt)
-    print("Meldungstest bestanden.")
-
-
-def test_produktmeldung_loeschen():
-    """Wer eine Meldung gemacht hat, löscht sie – offen oder erledigt; sonst niemand. Ein Produkt aus der Meldung
-    bleibt, ihre Fotos gehen mit, das Journal vermerkt die Löschung."""
-    from app.material.services import meldung
-    alt = mails_abfangen(meldung, lambda an, betreff, inhalt: True)
-    try:
-        with tempfile.TemporaryDirectory() as tmp:
-            app, k = umgebung(tmp)
-            ids = katalog_grund(k["adm"])
-            gliederung(k["adm"])      # melden darf, wer irgendwo verwaltet – seit Phase 2 über eine Freigabe
-            orig = os.path.join(app.config["MEDIA_DIR"], "material", "orig")
-            vorher = sorted(os.listdir(orig)) if os.path.isdir(orig) else []
-            r = k["wart"].post("/api/material/meldungen", headers=H, data={"manufacturer": "Bergwerk", "model": "Gurt Zeta",
-                                                                          "fotos": (jpeg(), "etikett.jpg")})
-            assert r.status_code == 201, r.get_json()
-            m1 = r.json["meldung"]["id"]
-            assert len(os.listdir(orig)) == len(vorher) + 1
-            # Wer die Meldung sieht (Katalogpflege, Verwaltung), aber nicht gemacht hat: 403. Wer sie nicht sieht
-            # (ohne Ordner nur Melder, Katalogpflege und Verwaltung): dieselbe 404 wie für eine, die es nicht gibt.
-            for wer in ("katalog", "adm"):
-                assert k[wer].delete(f"/api/material/meldungen/{m1}", headers=H).status_code == 403, wer
-            for wer in ("fuehrung", "nutzer"):
-                r = k[wer].delete(f"/api/material/meldungen/{m1}", headers=H)
-                assert r.status_code == 404 and r.json == k[wer].delete("/api/material/meldungen/999999", headers=H).json, wer
-            assert app.test_client().delete(f"/api/material/meldungen/{m1}", headers=H).status_code == 401
-            assert k["wart"].delete(f"/api/material/meldungen/{m1}", headers=H).status_code == 200
-            assert k["wart"].get(f"/api/material/meldungen/{m1}").status_code == 404
-            assert sorted(os.listdir(orig)) == vorher
-            # Wer die Meldung gerade abarbeiten wollte, erfährt, dass sie weg ist – und es entsteht kein Produkt.
-            gamma = {"category_id": ids["gurte"], "manufacturer": "Bergwerk", "model": "Gurt Zeta", "material_kind": "textil",
-                     "lifetime_years": 10}
-            assert k["katalog"].post(f"/api/material/meldungen/{m1}/produkt", headers=H, json=gamma).status_code == 404
-            assert k["katalog"].get("/api/material/produkte?q=Zeta").json["gesamt"] == 0
-            # Eine erledigte Meldung löschen: Das Produkt aus ihr bleibt.
-            m2 = k["wart"].post("/api/material/meldungen", headers=H, json={"manufacturer": "Bergwerk", "model": "Gurt Eta"}).json["meldung"]["id"]
-            r = k["katalog"].post(f"/api/material/meldungen/{m2}/produkt", headers=H, json=dict(gamma, model="Gurt Eta"))
-            assert r.status_code == 201, r.get_json()
-            pid = r.json["produkt"]["id"]
-            assert k["wart"].delete(f"/api/material/meldungen/{m2}", headers=H).status_code == 200
-            assert k["katalog"].get(f"/api/material/produkte/{pid}").status_code == 200
-            assert k["wart"].get("/api/material/meldungen").json["meldungen"] == []
-            with app.app_context():
-                from app import db
-                aktionen = [x["action"] for x in db.query("SELECT action FROM mat_audit WHERE entity = 'request' AND entity_id = ? "
-                                                          "ORDER BY id", (m2,))]
-            assert aktionen == ["angelegt", "eingepflegt", "geloescht"], aktionen
-    finally:
-        mails_zurueck(alt)
-    print("Meldungs-Löschtest bestanden.")
-
-
 def test_artikelnummer_eindeutig():
     """Eine Artikelnummer gibt es je Hersteller nur einmal – Schreibweise egal, leer zählt nicht; bei einem anderen
     Hersteller ist sie ein anderes Produkt (Entscheidung vom 22.10.2026: Petzl und Rock Exotica vergeben beide P53
@@ -1494,8 +1298,6 @@ if __name__ == "__main__":
     test_sperre_und_aussonderung()
     test_listen_und_formular()
     test_migration_lieferung2()
-    test_produktmeldung()
-    test_produktmeldung_loeschen()
     test_artikelnummer_eindeutig()
     test_produkt_variante()
     test_pruefseite()

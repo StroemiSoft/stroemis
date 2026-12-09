@@ -1336,3 +1336,146 @@ def antrag_welt(tmp):
     t.app, t.k = app, k
     t.w, t.p, t.f, t.mv, t.adm = k["wart"], k["pruefer"], k["fuehrung"], k["katalog"], adm
     return t
+
+
+# --- Mängel, Meine PSA, Produktmeldungen ----------------------------------------------------------------------------------
+# Bis Dezember 2026 in test_material_meine_psa.py und test_material_mangel.py (Funktion „mangel_psa“); test_mat_mangel_psa.py
+# baut damit auf, dazu einige ältere Dateien (Einführung, Startseite, Aussondern, Vor dem Merge 3).
+
+PSA_LISTE = f"{API}/meine-psa"
+ZUORDNUNG = API + "/artikel/{}/zuordnung"
+
+
+def zustand(app, iid, **felder):
+    """Spalten des Artikels direkt setzen (letzte Prüfung, Fälligkeit …) – so entstehen Zustände ohne eine Prüfung je
+    Artikel. (Wie test_material_ueberblick.zustand.)"""
+    with app.app_context():
+        from app import db
+        db.execute(f"UPDATE mat_item SET {', '.join(f'{k} = ?' for k in felder)} WHERE id = ?", (*felder.values(), iid))
+
+
+def psa_aufbau(tmp):
+    """Umgebung mit Katalog, Formularen und der Gliederung „OG Musterstadt“ (Standardfreigaben: wart verwaltet,
+    fuehrung und katalog lesen, pruefer liest und prüft) samt „Lager Platzhalter“ mit drei Karabinern (PSA-1 … PSA-3).
+    Dazu person (aktiv, mit Namen „Person Platzhalter“, ohne Modulstufe), person2 („Person Zwei“, ebenso) und mitglied
+    (Stufe Mitglied, keine Freigabe). Liefert ein SimpleNamespace (app, k, adm, ids, gid, system, lager, art, w, person,
+    person_id, person2, person2_id, mitglied, mitglied_id). (Bis Dezember 2026 test_material_meine_psa.aufbau.)"""
+    app, k = umgebung(tmp)
+    ids = katalog_grund(k["adm"])
+    pruef_formulare(k["katalog"], ids)
+    gid, system = gliederung(k["adm"])
+    lager = ordner(k["wart"], gid, "Lager Platzhalter")
+    art = [neuer_artikel(k["wart"], ids["hms"], lager, serial_no=f"PSA-{n}")["id"] for n in (1, 2, 3)]
+    person, person_id = neues_konto(app, "person@example.org", name="Person Platzhalter", stufe=0)
+    person2, person2_id = neues_konto(app, "person2@example.org", name="Person Zwei", stufe=0)
+    mitglied, mitglied_id = neues_konto(app, "mitglied@example.org", name="Mitglied Platzhalter", stufe=1)
+    return SimpleNamespace(app=app, k=k, adm=k["adm"], ids=ids, gid=gid, system=system, lager=lager, art=art,
+                           w=k["wart"], person=person, person_id=person_id, person2=person2, person2_id=person2_id,
+                           mitglied=mitglied, mitglied_id=mitglied_id)
+
+
+_PSA_VORLAGE = {}
+_PSA_KONTEN = {"person": "person@example.org", "person2": "person2@example.org", "mitglied": "mitglied@example.org"}
+
+
+def psa_welt(tmp):
+    """Dieselbe Welt wie psa_aufbau(tmp), aber schnell (wie antrag_welt): Der Aufbau läuft je Prozess einmal in einen
+    eigenen Ordner; jeder Aufruf kopiert dessen Datenordner nach tmp (die Datenbank per SQLite-Backup), startet darauf eine
+    App und meldet die Konten neu an – die Kennungen sind dieselben. Nur für Tests auf dem neuesten Stand."""
+    import atexit
+    import shutil
+    import tempfile
+    if "t" not in _PSA_VORLAGE:
+        vorlage = tempfile.mkdtemp(prefix="psa-welt-")
+        atexit.register(shutil.rmtree, vorlage, True)
+        _PSA_VORLAGE["t"] = psa_aufbau(vorlage)
+        _PSA_VORLAGE["konten"] = {k: dict(v) for k, v in _konten(_PSA_VORLAGE["t"].app).items() if k != "adm"}
+    v = _PSA_VORLAGE["t"]
+    shutil.copytree(v.app.config["DATA_DIR"], tmp, dirs_exist_ok=True, ignore=shutil.ignore_patterns("stroemis.db*"))
+    quelle, ziel = sqlite3.connect(v.app.config["DB_PATH"]), sqlite3.connect(os.path.join(tmp, "stroemis.db"))
+    try:
+        quelle.backup(ziel)
+    finally:
+        ziel.close()
+        quelle.close()
+    app = make_app(tmp)
+    adm = anmelden(app, "admin@example.org", "geheim123")
+    _KONTEN.pop(app, None)
+    _konten(app).update(adm=adm, **{k: dict(w) for k, w in _PSA_VORLAGE["konten"].items()})
+    k = {"adm": adm}
+    for rolle in ("katalog", "wart", "fuehrung", "pruefer", "nutzer"):
+        k[rolle], k[f"{rolle}_id"] = anmelden(app, f"{rolle}@example.org", "passwort1"), v.k[f"{rolle}_id"]
+    t = SimpleNamespace(**{n: w for n, w in vars(v).items() if n not in ("app", "k", "adm", "w", *_PSA_KONTEN)})
+    t.app, t.k, t.adm, t.w = app, k, adm, k["wart"]
+    for name, adresse in _PSA_KONTEN.items():
+        setattr(t, name, anmelden(app, adresse, "passwort1"))
+    return t
+
+
+def psa_zuordnen(t, iid, uid):
+    """Den Artikel einer Person zuordnen (als Materialwart t.w)."""
+    r = t.w.put(ZUORDNUNG.format(iid), json={"user_id": uid})
+    assert r.status_code == 200, r.get_json()
+
+
+@contextmanager
+def post_mangel():
+    """Mangel-Mails direkt statt im Hintergrund und nur in eine Liste [(an, betreff, text), …] – nie hinaus. Die Liste
+    spielt den Mailserver (ohne ihn gingen die Mails nur ins Log, mailprotokoll.MAILSERVER). (Bis Dezember 2026
+    test_material_meine_psa.post_mangel.)"""
+    from app.material.services import mangel
+    with mails(mangel) as liste:
+        yield liste
+
+
+def mangel_melden(c, iid, text="Platzhalter: Mangel am Testartikel", fotos=0, namen=None):
+    """POST …/mangel – mit Fotos als Formular (jpeg), sonst als JSON. (Bis Dezember 2026 test_material_meine_psa.melden.)"""
+    url = f"{API}/artikel/{iid}/mangel"
+    if fotos or namen:
+        dateien = [(jpeg(), n) for n in (namen or [f"foto{i}.jpg" for i in range(fotos)])]
+        return c.post(url, headers=H, content_type="multipart/form-data", data={"beschreibung": text, "fotos": dateien})
+    return c.post(url, headers=H, json={"beschreibung": text})
+
+
+def geprueft(app, iid):
+    """Als „einsatzbereit, zuletzt geprüft“ setzen – ohne Prüfung (dann ist die Eingangsprüfung vorbei)."""
+    zustand(app, iid, last_inspected_on="2025-01-15", next_due_on="2099-01-01")
+
+
+def pruefung_offen(c, iid, **d):
+    """Eine Prüfung starten (201, oder 200 für den schon offenen Entwurf) – liefert den Entwurf.
+    (Bis Dezember 2026 test_material_mangel.pruefung.)"""
+    r = starten(c, iid, **d)
+    assert r.status_code in (200, 201), r.get_json()
+    return r.json["pruefung"]
+
+
+def neue_sekunde():
+    """Zeitstempel haben ganze Sekunden; „seit der Meldung geprüft“ verlangt einen späteren (gleiche Sekunde zählt als
+    vorher)."""
+    import time
+    time.sleep(1.05)
+
+
+PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"      # ein kleinstes PDF (wie test_material.PDF)
+ST_VERA = "/home/harness/devtools/bin/st-vera"
+
+
+def pdfa_pruefer():
+    """Der Aufruf, mit dem die Tests ein PDF als PDF/A prüfen (Datei als letztes Argument; bestanden: Rückgabewert 0 und
+    „PASS“ in der Ausgabe) – st-vera auf dem Entwicklungsrechner, sonst veraPDF selbst, wenn VERAPDF den Aufruf nennt;
+    sonst None. (Wie test_material.pdfa_pruefer.)"""
+    import shlex
+    if os.path.exists(ST_VERA):
+        return [ST_VERA]
+    if os.environ.get("VERAPDF"):
+        return shlex.split(os.environ["VERAPDF"]) + ["--format", "text"]
+    return None
+
+
+def jahresbericht(c, fid, **args):
+    """GET …/ordner/<fid>/bericht (200, nicht zwischengespeichert) – liefert den Bericht. (Wie test_material_bericht.bericht.)"""
+    r = c.get(f"{API}/ordner/{fid}/bericht", query_string=args)
+    assert r.status_code == 200, (r.status_code, r.get_json())
+    assert "no-store" in r.headers["Cache-Control"], r.headers["Cache-Control"]
+    return r.json["bericht"]
