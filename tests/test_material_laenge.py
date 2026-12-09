@@ -5,7 +5,8 @@ Migration 19 → 20 (wiederholbar, Umbau von mat_checklist_item mit allen Zeilen
 der Kategorie mit Vererbung, Katalogdatei (Format 2) mit „artikel_laenge“, Artikel mit Länge (Anlegen, Bearbeiten,
 Rundung, Grenzen, 409 ohne vorgesehene Länge, Journal), CSV-Spalte, Bestandsimport-Spalte, Formular mit Prüfpunkt
 „Länge“, Prüfung vorbelegt, Festschreiben übernimmt einen abweichenden Wert in den Artikel (Journal, Protokoll),
-Berichtigung, Lebenslauf und Meine PSA, Trennung. Alle Namen, Hersteller, Längen und Prüfpunkte sind Platzhalter."""
+Berichtigung, Lebenslauf und Meine PSA, Trennung. Der Artikel mit Länge steht seit dem 09.12.2026 in
+tests/test_mat_bestand.py. Alle Namen, Hersteller, Längen und Prüfpunkte sind Platzhalter."""
 import csv
 import io
 import json
@@ -348,71 +349,6 @@ def test_katalogformat():
         ber = importieren(b, json.dumps(j).encode(), False, "katalog.json")
         assert not ber["gespeichert"] and any("Artikel haben eine Länge" in f for f in ber["fehler"]), ber
     print("Katalogformat bestanden.")
-
-
-# --- 4. Artikel mit Länge ----------------------------------------------------------------------------------------------
-
-def test_artikel_laenge():
-    """Anlegen und Bearbeiten mit „57,5“ oder „57.5“, Rundung auf eine Nachkommastelle, Grenzen 0,1 bis 9999,9, 409 ohne
-    vorgesehene Länge (Kategorie), Journal „geaendert“ mit length_m, Steckbrief-Felder, Listen tragen die Länge; weg ist
-    das Häkchen, bleibt die Länge – nur ein anderer Wert ist dann 409."""
-    with tempfile.TemporaryDirectory() as tmp:
-        t = aufbau(tmp)
-        a = neuer_artikel(t.w, t.seil, t.lager, manufactured_on=t.herst, serial_no="SL-1", length_m="57,5")
-        assert a["length_m"] == 57.5 and a["laenge_text"] == "57,5 m" and a["laenge_moeglich"] is True, a
-        b = neuer_artikel(t.w, t.seil, t.lager, manufactured_on=t.herst, serial_no="SL-2", length_m="57.56")
-        assert b["length_m"] == 57.6, b
-        c = neuer_artikel(t.w, t.seil, t.lager, manufactured_on=t.herst, serial_no="SL-3", length_m=30)
-        assert c["length_m"] == 30.0 and c["laenge_text"] == "30,0 m"
-        ohne = neuer_artikel(t.w, t.seil, t.lager, manufactured_on=t.herst, serial_no="SL-4")
-        assert ohne["length_m"] is None and ohne["laenge_text"] == "" and ohne["laenge_moeglich"] is True
-        for wert, text in (("0", "zwischen 0,1 und 9999,9"), ("0,04", "zwischen"), ("10000", "zwischen"), ("abc", "keine Zahl"),
-                           (True, "keine Zahl"), ("-5", "zwischen")):
-            r = t.w.post(ART, json={"product_id": t.seil, "folder_id": t.lager, "manufactured_on": t.herst,
-                                    "serial_no": "SL-X", "length_m": wert})
-            assert r.status_code == 400 and text in r.json["error"], (wert, r.get_json())
-        # Ohne vorgesehene Länge (Karabiner): 409 mit Klartext – ohne Länge geht es.
-        r = t.w.post(ART, json={"product_id": t.ids["hms"], "folder_id": t.lager, "serial_no": "HB-1", "length_m": "1,5"})
-        assert r.status_code == 409 and "keine Länge vorgesehen" in r.json["error"], r.get_json()
-        hms = neuer_artikel(t.w, t.ids["hms"], t.lager, serial_no="HB-1")
-        assert hms["length_m"] is None and hms["laenge_moeglich"] is False
-        assert t.w.put(f"{ART}/{hms['id']}", json={"length_m": "2"}).status_code == 409
-        assert t.w.put(f"{ART}/{hms['id']}", json={"length_m": None}).status_code == 200
-        # Bearbeiten: Komma oder Punkt, Journal „geaendert“ mit length_m; weggelassen bleibt; null leert.
-        r = t.w.put(f"{ART}/{a['id']}", json={"stand": a["stand"], "length_m": "60.0"})
-        assert r.status_code == 200 and r.json["artikel"]["length_m"] == 60.0, r.get_json()
-        j = zeilen(t.app, "SELECT before_json, after_json FROM mat_audit WHERE entity = 'item' AND entity_id = ? "
-                          "AND action = 'geaendert' ORDER BY id DESC LIMIT 1", (a["id"],))[0]
-        assert json.loads(j["before_json"]) == {"length_m": 57.5} and json.loads(j["after_json"]) == {"length_m": 60.0}, j
-        assert t.w.put(f"{ART}/{a['id']}", json={"notes": "Platzhalter"}).json["artikel"]["length_m"] == 60.0
-        assert t.w.put(f"{ART}/{a['id']}", json={"length_m": "60,0"}).status_code == 200
-        assert zeilen(t.app, "SELECT COUNT(*) AS n FROM mat_audit WHERE entity = 'item' AND entity_id = ? AND action = 'geaendert'",
-                      (a["id"],))[0]["n"] == 2                                   # derselbe Wert: kein neuer Eintrag
-        assert t.w.put(f"{ART}/{a['id']}", json={"length_m": None}).json["artikel"]["length_m"] is None
-        assert t.w.put(f"{ART}/{a['id']}", json={"length_m": "57,5"}).json["artikel"]["length_m"] == 57.5
-        assert artikel(t.w, a["id"])["journal"][0]["action"] == "geaendert"
-        # Listen: die Ordneransicht trägt die Länge je Artikel.
-        liste = {x["id"]: x for x in t.w.get(f"/api/material/ordner/{t.lager}").json["ordner"]["artikel"]}
-        assert liste[a["id"]]["length_m"] == 57.5 and liste[a["id"]]["laenge_text"] == "57,5 m" and liste[hms["id"]]["length_m"] is None
-        # Häkchen weg: die Länge bleibt lesbar und unverändert speicherbar, ein anderer Wert ist 409, leeren geht.
-        assert t.kp.put(f"/api/material/kategorien/{t.seile}", json={"items_have_length": False}).status_code == 200
-        x = artikel(t.w, a["id"])
-        assert x["length_m"] == 57.5 and x["laenge_moeglich"] is False
-        assert t.w.put(f"{ART}/{a['id']}", json={"notes": "bleibt"}).status_code == 200
-        assert t.w.put(f"{ART}/{a['id']}", json={"length_m": "57,5"}).status_code == 200
-        assert t.w.put(f"{ART}/{a['id']}", json={"length_m": "58"}).status_code == 409
-        assert t.w.put(f"{ART}/{c['id']}", json={"length_m": None}).json["artikel"]["length_m"] is None
-        assert t.w.put(f"{ART}/{c['id']}", json={"length_m": "30"}).status_code == 409
-        # Datenbank: ein Wert außerhalb der Grenzen kommt nicht hinein (CHECK).
-        conn = sqlite3.connect(os.path.join(tmp, "stroemis.db"))
-        try:
-            conn.execute("UPDATE mat_item SET length_m = 12000 WHERE id = ?", (a["id"],))
-            raise AssertionError("CHECK fehlt")
-        except sqlite3.IntegrityError:
-            pass
-        finally:
-            conn.close()
-    print("Artikel mit Länge bestanden.")
 
 
 # --- 5. CSV-Export und Bestandsimport ----------------------------------------------------------------------------------
@@ -777,7 +713,6 @@ if __name__ == "__main__":
     test_migration_20()
     test_haekchen_vererbt()
     test_katalogformat()
-    test_artikel_laenge()
     test_csv_und_import()
     test_pruefung_laenge()
     test_nachbesserung_pruefung()

@@ -1946,7 +1946,10 @@ python tests/test_material_recherche_reiter.py  # Recherche als Reiter im Produk
 python tests/test_material_zuordnung.py  # Phase 2: Personenzuordnung, Meldungen je Bereich, Löschkonzept, Prüfnachweise bleiben
 python tests/test_material_meine_psa.py  # Phase 3: Meine PSA (auch ohne Modulstufe), Kopfleiste, QR, Medien, Karte, Profil
 python tests/test_material_mangel.py    # Phase 3: Mangelmeldung (Sperre, Fotos, Mails, Freiprüfung mit Häkchen, Aussondern, Migration 13, Oberfläche statisch)
-python tests/test_material_stammdaten.py  # Stammdaten fest nach der ersten Prüfung (Dienst 409, Trigger, Migration 14, Dialog statisch)
+python tests/test_mat_bestand.py         # Bestand: Ordner, Artikel, Datumsangaben, Stammdaten fest nach der ersten Prüfung (Dienst 409,
+                                        # Trigger, Migration 14), Systemnummer, Länge, Teilnummern, Ordnerseite mit dem ganzen Zweig
+python tests/test_mat_bestand_browser.py # Bestand im Browser: Ordnerseite mit Gruppen, Nachladen, Auswahl und Verschieben, Kategorie-Filter,
+                                        # Artikeldialoge (Stammzeile, Systemnummer, fester Block) – 1280×900 Maus, 360×740 Touch
 python tests/test_material_antrag.py      # Änderungsanträge: Nachtragen nur per Antrag, Antrag/Bestätigen/Ablehnen, Rechte, Trigger, Mails, Rückruf,
                                          # Löschkonzept, Migration 15 bis 17 (7 → 17 mit MATERIAL_KOPIE_STAND_7), Oberfläche statisch;
                                          # Prüfung: Leser ohne Begründung/Namen, Bescheid nur mit Recht, Trigger 16, Rückruf-Hinweis,

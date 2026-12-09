@@ -44,6 +44,16 @@ def test_wortlaut_ohne_rueckfall():
     assert "einzelner Stücke" in js and "einzelner Stück " not in js
     print("Wortlaut ohne Rückfall bestanden.")
 
+
+def test_doku_nennt_bedienelemente():
+    """README und CHANGELOG nennen die Bedienelemente, die eine Funktion sichtbar machen – die Doku ist hier selbst die
+    Regel."""
+    # Herkunft: test_material_systemnummer.py::test_oberflaeche_statisch (Wunsch vom 08.11.2026).
+    for pfad in ("README.md", "CHANGELOG-Material.md"):
+        assert "Durch Systemnummer ersetzen" in lies(pfad), pfad
+    print("Doku nennt die Bedienelemente bestanden.")
+
+
 if __name__ == "__main__":
     for _name, _f in list(globals().items()):
         if _name.startswith("test_") and callable(_f):

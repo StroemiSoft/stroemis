@@ -1,8 +1,9 @@
 """Rauchtest für das Modul „Material“ (ohne Browser):  python tests/test_material.py  oder  pytest tests/test_material.py
 
 Lieferung 1 – Fundament: Migration, Rollen, Katalog mit Dokumenten und Formularen, Ordnerbaum mit
-Systemordnern, Artikel mit vergebenen Nummern, Suche, Journal und Katalogimport. Alle Namen, Hersteller
-und Prüfpunkte hier sind erfunden und nur für den Test da."""
+Systemordnern, Artikel mit vergebenen Nummern, Suche, Journal und Katalogimport. Ordner, Artikel und Monatsangaben
+stehen seit dem 09.12.2026 in tests/test_mat_bestand.py. Alle Namen, Hersteller und Prüfpunkte hier sind erfunden und
+nur für den Test da."""
 import io
 import json
 import os
@@ -18,7 +19,8 @@ from PIL import Image  # noqa: E402
 # Die Grundbausteine (Konten, Gliederung, Katalog, Prüfung, PDF-Text) stehen seit Dezember 2026 in tests/mat_welt.py –
 # hier weitergereicht, weil viele Testdateien sie von hier importieren.
 from mat_welt import (_KONTEN, NUTZUNG_TEST, NUTZUNG_TEST_JAHRE, H, _flach, _heute, _konten, _seitenzahl,  # noqa: E402,F401
-                      abschluss, anmelden, festschreiben, formular_neu, freigeben, gliederung, katalog_grund, make_app,
+                      abschluss, anmelden, festschreiben, formular_neu, freigeben, gliederung, jpeg, katalog_grund,
+                      make_app,
                       mails_abfangen, mails_zurueck, neuer_artikel, neues_konto, nutzung_setzen, pdf_seiten,
                       protokoll_zeile, pruef_formulare, standardfreigaben, starten, umgebung, unterschreiben,
                       unterschrift_daten, unterschrift_hinterlegen, zweiter_pruefer)
@@ -38,13 +40,6 @@ def import_abwarten(c, r, sekunden=120):
     assert s.status_code == 200, s.get_json()
     assert s.json["auftrag"]["zustand"] in ("fertig", "fehlgeschlagen"), s.json
     return s.json["auftrag"]
-
-
-def jpeg(breite=320, hoehe=240):
-    buf = io.BytesIO()
-    Image.new("RGB", (breite, hoehe), (200, 30, 30)).save(buf, "JPEG")
-    buf.seek(0)
-    return buf
 
 
 # --- 1. Migration -----------------------------------------------------------------------------------
@@ -263,167 +258,6 @@ def test_katalog():
         r = k["fuehrung"].get(f"/api/material/produkte?kategorie={ids['psa']}&pro_seite=2&seite=2")
         assert r.json["gesamt"] == 5 and len(r.json["produkte"]) == 2 and r.json["seite"] == 2, r.get_json()
     print("Katalogtest bestanden.")
-
-
-# --- 4. Ordnerbaum und Systemordner --------------------------------------------------------------------
-
-def test_ordner():
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        w = k["wart"]
-        gid, system = gliederung(w)
-        assert set(system) == {"gesperrt", "ausgesondert"}, system
-        for sid in system.values():
-            assert w.delete(f"/api/material/ordner/{sid}", headers=H).status_code == 409
-            assert w.put(f"/api/material/ordner/{sid}", json={"name": "Umbenannt"}).status_code == 409
-            assert w.post(f"/api/material/ordner/{sid}/verschieben", json={"parent_id": None}).status_code == 409
-            assert w.post("/api/material/ordner", json={"name": "Darin", "parent_id": sid}).status_code == 409
-            r = w.post("/api/material/artikel", json={"product_id": ids["hms"], "folder_id": sid})
-            assert r.status_code == 409, r.get_json()
-        # Oben stehen nur Gliederungen – und die legt seit Phase 2 nur die Verwaltung an.
-        assert w.post("/api/material/ordner", json={"name": "Lose", "kind": "standort"}).status_code == 403
-        assert k["adm"].post("/api/material/ordner", json={"name": "Lose", "kind": "standort"}).status_code == 400
-        r = w.post("/api/material/ordner", json={"name": "Fahrzeug GW-W", "kind": "fahrzeug", "parent_id": gid})
-        assert r.status_code == 201
-        fz = r.json["ordner"]["id"]
-        assert w.post(f"/api/material/ordner/{fz}/verschieben", json={"parent_id": None}).status_code == 400
-        assert w.post(f"/api/material/ordner/{gid}/verschieben", json={"parent_id": fz}).status_code == 400   # in sich selbst
-        # Eine Gliederung bleibt eine Gliederung.
-        assert w.put(f"/api/material/ordner/{gid}", json={"kind": "standort"}).status_code == 409
-        # Ein Ordner, der zur Gliederung wird, bekommt seine Systemordner.
-        r = w.post("/api/material/ordner", json={"name": "Bezirk", "kind": "standort", "parent_id": gid})
-        bez = r.json["ordner"]["id"]
-        assert w.put(f"/api/material/ordner/{bez}", json={"kind": "gliederung"}).status_code == 200
-        kinder = [o for o in w.get("/api/material/ordner").json["ordner"] if o["parent_id"] == bez]
-        assert sorted(o["system_kind"] for o in kinder) == ["ausgesondert", "gesperrt"]
-        # Lesen ja, ändern nein: Führungskraft und Prüfer verwalten keine Ordner.
-        for wer in ("fuehrung", "pruefer"):
-            assert k[wer].get(f"/api/material/ordner/{gid}").status_code == 200
-            assert k[wer].post("/api/material/ordner", json={"name": "X", "kind": "gliederung"}).status_code == 403
-            assert k[wer].put(f"/api/material/ordner/{fz}", json={"name": "X"}).status_code == 403
-        # Löschen nur leer; die Gliederung nimmt ihre leeren Systemordner mit.
-        r = w.post("/api/material/artikel", json={"product_id": ids["hms"], "folder_id": fz})
-        assert r.status_code == 201, r.get_json()
-        assert w.delete(f"/api/material/ordner/{fz}", headers=H).status_code == 409
-        assert w.delete(f"/api/material/artikel/{r.json['artikel']['id']}", headers=H).status_code == 200
-        assert w.delete(f"/api/material/ordner/{fz}", headers=H).status_code == 200
-        # Löschen darf, wer den Ordner darüber verwaltet – eine Gliederung auf oberster Ebene nur die Verwaltung.
-        assert w.delete(f"/api/material/ordner/{gid}", headers=H).status_code == 403
-        assert k["adm"].delete(f"/api/material/ordner/{gid}", headers=H).status_code == 409     # Bezirk liegt darin
-        assert w.delete(f"/api/material/ordner/{bez}", headers=H).status_code == 200
-        assert k["adm"].delete(f"/api/material/ordner/{gid}", headers=H).status_code == 200
-        assert not [o for o in k["adm"].get("/api/material/ordner").json["ordner"]]
-    print("Ordnertest bestanden.")
-
-
-# --- 5. Artikel: Nummern, Lebensende, Fälligkeit, Verschieben ------------------------------------------------
-
-def test_artikel():
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        w = k["wart"]
-        gid, system = gliederung(w)
-        heute = _heute()
-        # Ohne Herstellernummer: eindeutige Inventar- und Seriennummer vom System.
-        nummern = []
-        for _ in range(3):
-            r = w.post("/api/material/artikel", json={"product_id": ids["hms"], "folder_id": gid})
-            assert r.status_code == 201, r.get_json()
-            a = r.json["artikel"]
-            nummern.append((a["inventory_no"], a["serial_no"], a["serial_generated"]))
-        assert [n[0] for n in nummern] == ["M-000001", "M-000002", "M-000003"], nummern
-        assert [n[1] for n in nummern] == ["STR-000001", "STR-000002", "STR-000003"] and all(n[2] for n in nummern)
-        # Mit Herstellernummer bleibt sie; dieselbe Nummer beim selben Produkt ist eine Dublette.
-        r = w.post("/api/material/artikel", json={"product_id": ids["hms"], "folder_id": gid, "serial_no": "HB7-0001"})
-        assert r.status_code == 201 and r.json["artikel"]["serial_no"] == "HB7-0001" and not r.json["artikel"]["serial_generated"]
-        hms_mit = r.json["artikel"]
-        assert w.post("/api/material/artikel", json={"product_id": ids["hms"], "folder_id": gid, "serial_no": "hb7-0001"}).status_code == 409
-        # Das Muster der vergebenen Nummern ist für Herstellernummern gesperrt.
-        assert w.post("/api/material/artikel", json={"product_id": ids["hms"], "folder_id": gid, "serial_no": "STR-999999"}).status_code == 400
-        # Eine gelöschte Inventarnummer wird nie wieder vergeben.
-        assert w.delete(f"/api/material/artikel/{hms_mit['id']}", headers=H).status_code == 200
-        r = w.post("/api/material/artikel", json={"product_id": ids["hms"], "folder_id": gid})
-        assert r.json["artikel"]["inventory_no"] == "M-000005", r.json["artikel"]["inventory_no"]
-
-        # retire_by nur bei textil: Herstelldatum (Monat genügt) + Lebensdauer; bei Metall leer.
-        r = w.post("/api/material/artikel", json={"product_id": ids["gurt"], "folder_id": gid})
-        assert r.status_code == 400 and "Herstelldatum" in r.json["error"]
-        r = w.post("/api/material/artikel", json={"product_id": ids["gurt"], "folder_id": gid, "manufactured_on": "2020-03"})
-        assert r.status_code == 201 and r.json["artikel"]["retire_by"] == "2030-03-01", r.get_json()
-        gurt = r.json["artikel"]
-        assert gurt["lebensdauer"]["festgeschrieben"] and gurt["lebensdauer"]["jahre"] == 10
-        metall = w.get(f"/api/material/artikel/{nummern and 1}").json["artikel"]
-        assert metall["retire_by"] is None and metall["lebensdauer"] is None
-        assert w.post("/api/material/artikel", json={"product_id": ids["hms"], "folder_id": gid,
-                                                     "retire_by": "2030-01-01"}).status_code == 400
-        assert w.put("/api/material/artikel/1", json={"retire_by": "2030-01-01"}).status_code == 400
-        # Lebensende nur vorziehen, nie verschieben.
-        r = w.put(f"/api/material/artikel/{gurt['id']}", json={"retire_by": "2031-01-01"})
-        assert r.status_code == 400 and "vorziehen" in r.json["error"]
-        r = w.put(f"/api/material/artikel/{gurt['id']}", json={"retire_by": "2029-06-30"})
-        assert r.status_code == 200 and r.json["artikel"]["retire_by"] == "2029-06-30"
-        # Eine textile Probe mit abgelaufener Lebensdauer: Status „Lebensdauer erreicht“.
-        r = w.post("/api/material/artikel", json={"product_id": ids["gurt"], "folder_id": gid, "manufactured_on": "2010-05"})
-        assert r.json["artikel"]["status"] == "lebensdauer", r.json["artikel"]["status"]
-
-        # Fälligkeit: Vorschlag = Beginn der Nutzung + Intervall; ohne Prüfung höchstens heute + Intervall;
-        # danach nur vorziehen.
-        erst = (heute - timedelta(days=30)).isoformat()
-        v = w.get(f"/api/material/artikel/vorschlag?product_id={ids['hms']}&folder_id={gid}&first_use_on={erst}").json["vorschlag"]
-        assert v["intervall"]["monate"] == 12 and v["retire_by"] is None
-        r = w.post("/api/material/artikel", json={"product_id": ids["hms"], "folder_id": gid, "first_use_on": erst})
-        a = r.json["artikel"]
-        assert a["next_due_on"] == v["next_due_on"], (a["next_due_on"], v)
-        zu_spaet = (heute + timedelta(days=400)).isoformat()
-        r = w.post("/api/material/artikel", json={"product_id": ids["hms"], "folder_id": gid, "next_due_on": zu_spaet})
-        assert r.status_code == 400 and "höchstens ein Intervall" in r.json["error"]
-        frueher = (date.fromisoformat(a["next_due_on"]) - timedelta(days=60)).isoformat()
-        r = w.put(f"/api/material/artikel/{a['id']}", json={"next_due_on": frueher})
-        assert r.status_code == 200 and r.json["artikel"]["next_due_on"] == frueher
-        r = w.put(f"/api/material/artikel/{a['id']}", json={"next_due_on": a["next_due_on"]})
-        assert r.status_code == 400 and "vorziehen" in r.json["error"]
-        # Intervall: Die Organisation kann verschärfen, nicht verlängern.
-        assert w.put(f"/api/material/artikel/{a['id']}", json={"interval_months": 18}).status_code == 400
-        r = w.post("/api/material/ordner", json={"name": "Fahrzeug", "kind": "fahrzeug", "parent_id": gid, "interval_months": 6})
-        fz = r.json["ordner"]["id"]
-        assert w.post("/api/material/artikel/verschieben", json={"ids": [a["id"]], "folder_id": fz}).status_code == 200
-        iv = w.get(f"/api/material/artikel/{a['id']}").json["artikel"]["intervall"]
-        assert iv["monate"] == 6 and "Fahrzeug" in iv["quelle"], iv
-        assert w.put(f"/api/material/ordner/{fz}", json={"interval_months": 24}).status_code == 200
-        iv = w.get(f"/api/material/artikel/{a['id']}").json["artikel"]["intervall"]
-        assert iv["monate"] == 12 and iv["organisation"][0] == 24, iv
-
-        # Mehrfachauswahl: mehrere Artikel auf einmal verschieben; nie in einen Systemordner.
-        # Die Ordnerseite zeigt seit dem 05.11.2026 den ganzen Zweig – hier die Artikel direkt in der Gliederung.
-        alle = [x["id"] for x in w.get(f"/api/material/ordner/{gid}").json["ordner"]["artikel"] if x["folder_id"] == gid]
-        assert w.post("/api/material/artikel/verschieben", json={"ids": alle, "folder_id": system["gesperrt"]}).status_code == 409
-        r = w.post("/api/material/artikel/verschieben", json={"ids": alle, "folder_id": fz})
-        assert r.status_code == 200 and r.json["verschoben"] == len(alle)
-        assert [g["id"] for g in w.get(f"/api/material/ordner/{gid}").json["ordner"]["gruppen"]] == [fz]
-        # Ein gesperrter Artikel bleibt, wo er ist (hier von Hand gesetzt; die Sperre selbst prüft test_pruefung).
-        with app.app_context():
-            from app import db
-            db.execute("UPDATE mat_item SET lock_state = 'gesperrt', folder_id = ?, origin_folder_id = ? WHERE id = ?",
-                       (system["gesperrt"], fz, alle[0]))
-        r = w.post("/api/material/artikel/verschieben", json={"ids": [alle[0]], "folder_id": fz})
-        assert r.status_code == 409 and "Freiprüfung" in r.json["error"]
-        # Nur der Materialwart (und die Material-Verwaltung) legt an und verschiebt.
-        for wer in ("fuehrung", "pruefer"):
-            assert k[wer].post("/api/material/artikel", json={"product_id": ids["hms"], "folder_id": fz}).status_code == 403
-            assert k[wer].post("/api/material/artikel/verschieben", json={"ids": alle[1:2], "folder_id": gid}).status_code == 403
-        # Die QR-Adresse führt über die Anmeldung zum Artikel.
-        art = w.get(f"/api/material/artikel/{alle[1]}").json["artikel"]
-        assert art["qr_adresse"].startswith("https://xn--strmis-yxa.de/m/"), art["qr_adresse"]
-        token = art["qr_adresse"].rsplit("/", 1)[1]
-        r = app.test_client().get(f"/m/{token}")
-        assert r.status_code == 302 and "/login" in r.headers["Location"]
-        r = k["fuehrung"].get(f"/m/{token}")
-        assert r.status_code == 302 and r.headers["Location"].endswith(f"/materialablage/artikel/{alle[1]}")
-        assert k["nutzer"].get(f"/m/{token}").status_code == 403
-        assert k["fuehrung"].get("/m/gibt-es-nicht").status_code == 404
-    print("Artikeltest bestanden.")
 
 
 # --- 6. Suche ---------------------------------------------------------------------------------------------
@@ -1889,46 +1723,6 @@ def test_produkt_variante():
     print("Variantentest bestanden.")
 
 
-def test_monatsangaben():
-    """Kauf und Erstgebrauch wie die Herstellung auch als Monat: gespeichert wie eingegeben, gerechnet ab dem
-    Monatsersten; der laufende Monat liegt nicht in der Zukunft, der Monat der Herstellung nicht davor."""
-    with tempfile.TemporaryDirectory() as tmp:
-        app, k = umgebung(tmp)
-        ids = katalog_grund(k["adm"])
-        w = k["wart"]
-        gid, _ = gliederung(w)
-        dieser = _heute().strftime("%Y-%m")
-        naechster = (_heute().replace(day=28) + timedelta(days=5)).strftime("%Y-%m")
-
-        def anlegen(**f):
-            return w.post("/api/material/artikel", json=dict({"product_id": ids["hms"], "folder_id": gid}, **f))
-        r = w.get(f"/api/material/artikel/vorschlag?product_id={ids['hms']}&folder_id={gid}&first_use_on=2025-04")
-        assert r.status_code == 200 and r.json["vorschlag"]["next_due_on"] == "2026-04-01", r.get_json()
-        r = anlegen(manufactured_on="2025-01", purchased_on="2025-03", first_use_on="2025-04")
-        assert r.status_code == 201, r.get_json()
-        a = r.json["artikel"]
-        assert (a["purchased_on"], a["first_use_on"], a["next_due_on"]) == ("2025-03", "2025-04", "2026-04-01"), a
-        # Der laufende Monat ist erlaubt, der nächste liegt in der Zukunft.
-        assert anlegen(purchased_on=dieser).status_code == 201
-        r = anlegen(first_use_on=naechster)
-        assert r.status_code == 400 and "Zukunft" in r.json["error"], r.get_json()
-        r = w.get(f"/api/material/artikel/vorschlag?product_id={ids['hms']}&folder_id={gid}&purchased_on={naechster}")
-        assert r.status_code == 400 and "Zukunft" in r.json["error"], r.get_json()
-        # Vor der Herstellung nicht – im selben Monat schon, auch neben einem Tagesdatum der Herstellung.
-        r = anlegen(manufactured_on="2025-05", first_use_on="2025-04")
-        assert r.status_code == 400 and "vor dem Herstelldatum" in r.json["error"], r.get_json()
-        assert anlegen(manufactured_on="2025-05-20", first_use_on="2025-05").status_code == 201
-        for falsch in ("2025-13", "05/2025", "2025-5"):
-            assert anlegen(purchased_on=falsch).status_code == 400, falsch
-        # Ändern: ein Monat statt eines Tagesdatums und zurück.
-        stand = w.get(f"/api/material/artikel/{a['id']}").json["artikel"]["stand"]
-        r = w.put(f"/api/material/artikel/{a['id']}", json={"stand": stand, "purchased_on": "2025-02-14"})
-        assert r.status_code == 200 and r.json["artikel"]["purchased_on"] == "2025-02-14", r.get_json()
-        r = w.put(f"/api/material/artikel/{a['id']}", json={"stand": r.json["artikel"]["stand"], "purchased_on": "2025-02"})
-        assert r.status_code == 200 and r.json["artikel"]["purchased_on"] == "2025-02", r.get_json()
-    print("Monatstest bestanden.")
-
-
 # --- Lieferung 3: Nachweis ----------------------------------------------------------------------------------
 
 ST_VERA = "/home/harness/devtools/bin/st-vera"
@@ -2839,8 +2633,6 @@ if __name__ == "__main__":
     test_migration()
     test_rollen()
     test_katalog()
-    test_ordner()
-    test_artikel()
     test_suche()
     test_journal()
     test_formulare_und_dokumente()
@@ -2858,7 +2650,6 @@ if __name__ == "__main__":
     test_produktmeldung_loeschen()
     test_artikelnummer_eindeutig()
     test_produkt_variante()
-    test_monatsangaben()
     test_festschreiben()
     test_berichtigung()
     test_pruefseite()
