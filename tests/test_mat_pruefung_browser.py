@@ -548,8 +548,7 @@ def _text(s, sel):
 
 
 def _dialog_zu(s):
-    s.js("document.querySelectorAll('dialog[open]').forEach((x) => x.close())")
-    assert da(s, "!document.querySelector('dialog[open]') && !(history.state && history.state.stroemisOverlay)", 5)
+    assert s.dialoge_zu(), s.js("JSON.stringify(history.state)")
 
 
 def _toast(s):

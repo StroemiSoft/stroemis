@@ -16635,3 +16635,37 @@ des Plans Phase 2–5c und die 61 in Teil A1 offenen Zeilen. Kein Code der App g
 - **Abdeckung:** keine Zeile von `app/` verloren (13 567 → 18 651 über die beteiligten Dateien); `routes.py` 628 → 754,
   `pruefung.py` 501 → 814, `durchgang.py` 249 → 389. Browser-Laufzeit der Oberfläche ≈ 305 s (vier Plan-Dateien 250 s
   und die alte Browserdatei) → ≈ 130 s.
+
+## Tests der Oberfläche nach Funktion, Teil B – Übung der Materialablage (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion oberflaeche, Teil B: der Material-Teil der
+Einführung (Angebot, Übungsseiten, Übungsdatei, Katalogauswahl, Durchläufe). Kein Code der App geändert.
+
+- **`tests/test_mat_oberflaeche.py`** um neun Tests (Abschnitte 6–9, zusammen rund 20 s) ergänzt: Angebot der Übung je
+  Rolle (Teile, „Nicht jetzt“, neue Rolle, Unterbrechen und Ablauf), Übungsseiten nur als Hülle ohne echte Daten,
+  Übungsdatei über Node ausgewertet (Teile gegen `TEILE`, Bestand nur aus Platzhaltern, Hersteller „Übung“, ohne
+  Prüfintervall und Lebensdauer), Katalogauswahl je Rolle, DEMO-Kategorie, Sperre und CSP, Zwischenspeicher und
+  Bildausnahme, zwei Änderungen in einer Sekunde. Welten als Kopie (`mat_welt.welt_kopie`, `psa_welt`).
+- **Neu `tests/test_mat_oberflaeche_uebung_browser.py`** (rund 80 s): Willkommen und Angebot bei 1280 und 360, Seiten
+  ohne Übungszweig (einmal am Telefon, wo „Echtheit prüfen“ im Menü „Mehr“ steht), alle vier Teile bis „Geschafft“ bei
+  360 Touch, Systemnummer. **Neu `tests/test_mat_oberflaeche_uebung_katalog_browser.py`** (rund 130 s, eigene Datei nach
+  Entscheidung 9): alle Teile mit Platzhalter-Katalog bei 1280 und 360, der Grundteil bei 844 quer, Produktbilder,
+  Lebensdauer gegen `lebensdauer.rechnen`. Jeder Teil läuft je Größe einmal statt bis zu fünfmal (der Grundteil lief in
+  `test_einfuehrung_browser` und `test_einfuehrung_material` doppelt).
+- **`tests/test_regeln_quelltext.py`**: Seitenwechsel der Modulskripte nur über `S.ziel`, die Übungsdatei der
+  Materialablage nur mit Platzhaltern (IDs, keine Adressen und Medien, Mails `@example.invalid`, Übungspersonen).
+- **Browser-Helfer** `tests/einfuehrung_browser.py`: `Seite.warte` zählt ein gefundenes Element (über CDP `{}`) als
+  gefunden; neu `Seite.dialoge_zu()` und `Seite.verlauf_ruhig()` – nach dem Schließen eines Dialogs warten, bis dessen
+  Schritt zurück im Verlauf gelaufen ist, statt fester Pausen. Genutzt in `test_mat_bestand_browser.py`,
+  `test_mat_pruefung_browser.py`, `test_mat_formular_browser.py`. `mat_welt.py` ergänzt um `katalog_platzhalter`,
+  `einfuehrung_von`, `material_anleitung`, `uebung_pruefsumme`, `uebung_durchlauf`.
+- **Nicht Materialablage, bleibt:** `test_einfuehrung.py` (Sperre, Merker, Profil, Seiten ohne Übungszweig, statisch)
+  und `test_einfuehrung_browser.py` (Strömipedia, Ankerplätze, Riegenkarten, Esc, Ablage, Referer, Abmelden,
+  Unterbrechen, Strg-Klick) ohne ihre Material-Teile.
+- **Gelöscht:** `test_einfuehrung_katalog.py`, `test_einfuehrung_material.py` ganz; `test_mat_formular_gruppen_browser.py`
+  holt seine Hilfen aus `mat_welt.py`. Inventar: 454 Zeilen erledigt (übernommen 212, ersetzt 2, entfällt 240 – nicht
+  Materialablage, Tests bleiben), die 23 offenen Zeilen von `test_material.py` der Funktion migration (Phase 4)
+  zugeordnet. 8 Quelltext-Vergleiche: 2 durch die Node-Auswertung der Übungsdatei ersetzt, 6 als Regel in
+  `test_regeln_quelltext.py`.
+- **Abdeckung:** keine Zeile von `app/` verloren; `einfuehrung.py`, `material/routes.py`, `rechte.py`, `katalog.py`,
+  `lebensdauer.py` unverändert abgedeckt. Laufzeit der beteiligten Dateien 4,3 → 3,2 min (4 Jobs; Summe 707 → 620 s).

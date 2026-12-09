@@ -293,7 +293,10 @@ class Seite:
         """Bis der Ausdruck etwas Wahres liefert – sonst None. Fristen ab 5 s gelten mindestens 15 s: Ein grüner Test
         wartet ohnehin nur, bis der Ausdruck wahr ist; auf einem ausgelasteten Rechner (vier Testdateien je Runner in
         GitHub Actions) reichten 5 s aber nicht immer, und der Lauf wurde rot, ohne dass etwas falsch war
-        (test_pruefungen_tn_bild_gross, 08.12.2026). Kürzere Fristen bleiben: Sie fragen, ob gerade etwas offen ist."""
+        (test_pruefungen_tn_bild_gross, 08.12.2026). Kürzere Fristen bleiben: Sie fragen, ob gerade etwas offen ist.
+        Ein gefundenes Element kommt über CDP als leeres Objekt ({}) – in JavaScript wahr, in Python falsch; es zählt als
+        gefunden und liefert True (Entscheidung 10 des Plans „Tests der Materialablage nach Funktion umbauen“; vorher
+        wartete z. B. warte("document.querySelector(…)") die ganze Frist und lieferte None)."""
         ende = time.time() + (max(sek, 15) if sek >= 5 else sek)
         while time.time() < ende:
             try:
@@ -302,8 +305,29 @@ class Seite:
                 r = None
             if r:
                 return r
+            if isinstance(r, dict):                 # {} – ein Element (oder ein leeres Objekt): wahr wie in JavaScript
+                return True
             self.b.warten(0.1)
         return None
+
+    def verlauf_ruhig(self, stufe=0, sek=5):
+        """Nach dem Schließen eines Dialogs warten, bis dessen Schritt zurück im Verlauf gelaufen ist: Ein Overlay legt
+        beim Öffnen einen Verlaufseintrag an (history.state.stroemisOverlay = Tiefe) und geht beim Schließen per
+        history.back() zurück. Öffnet ein Test gleich danach den nächsten Dialog, kann der in diesen Schritt geraten und
+        sofort wieder zugehen (unter Last rot, Freigaben 09.12.2026). stufe: wie viele Overlays offen bleiben (0: keins,
+        1: der Dialog unter einem geschlossenen Unterdialog). True, wenn es so weit ist – sonst None nach sek Sekunden."""
+        tiefe = "((history.state && history.state.stroemisOverlay) || 0)"
+        return self.warte(f"{tiefe} <= {int(stufe)}", sek)
+
+    def dialoge_zu(self, sek=5):
+        """Alle offenen Dialoge schließen (wie „Abbrechen“) und warten, bis keiner mehr offen ist und der Schritt zurück im
+        Verlauf gelaufen ist (verlauf_ruhig) – statt einer festen Pause. True oder None (Frist vorbei)."""
+        try:
+            self.b.js("document.querySelectorAll('dialog[open]').forEach((d) => d.close())")
+        except RuntimeError:
+            pass
+        return self.warte("!document.querySelector('dialog[open]') && !((history.state && history.state.stroemisOverlay) || 0)",
+                          sek)
 
     def zustand(self):
         return self.js("window.S && S.einfuehrung ? S.einfuehrung.zustand() : null")

@@ -176,8 +176,7 @@ def tippflaechen(s, sel):
 def oeffnen(s, fid):
     s.oeffnen(f"/materialablage/katalog/formular/{fid}", warten=0.6)
     s.warte("!!document.querySelector('#fp-tabelle')")
-    s.js("document.querySelectorAll('dialog[open]').forEach((d) => d.close())")
-    s.b.warten(0.3)
+    s.dialoge_zu()                          # statt einer festen Pause: bis der Schritt zurück im Verlauf gelaufen ist
 
 
 def farbe(s, token):

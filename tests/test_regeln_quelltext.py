@@ -525,6 +525,53 @@ def test_aussonderung_an_der_pruefung():
     print("Aussonderung an der Prüfung bestanden.")
 
 
+def test_seitenwechsel_ueber_s_ziel():
+    """In der Übung trägt jede Seite die Kennung ?uebung=… – darum geht in den Skripten der Materialablage jeder
+    programmatische Seitenwechsel über S.ziel(…) (common.js), außer den Wegen nach /login. Ein vergessener hielte die
+    Übung nicht an (die Führung fängt ihn mit der Navigation API ab, Toast „In der Übung nicht verfügbar.“ –
+    test_mat_oberflaeche_uebung_browser.py::seiten_ohne_uebungszweig), führte aber auf einer Seite mit Übungszweig aus
+    der Übung heraus. Welche Wege es gibt, steht nur im Quelltext."""
+    # Herkunft: test_einfuehrung_material.py::test_statisch (Bauvorlage planung/tutorial/entwurf.md 2.2).
+    for pfad in ("app/material/static/material.js", "app/material/static/suche.js", "app/material/static/global.js",
+                 "app/material/static/freigaben.js"):
+        for nr, zeile in enumerate(lies(pfad).splitlines(), 1):
+            for treffer in re.finditer(r"location\.href\s*=(?!=)|location\.(?:replace|assign)\(|window\.open\(", zeile):
+                rest = zeile[treffer.end():].lstrip()
+                if rest.startswith("S.ziel(") or rest.startswith('"/login') or "/login?next=" in rest[:40]:
+                    continue
+                raise AssertionError(f"{pfad}:{nr}: Seitenwechsel ohne S.ziel: {zeile.strip()}")
+    print("Seitenwechsel über S.ziel bestanden.")
+
+
+def test_uebungsdatei_material_nur_platzhalter():
+    """Die Übungsdatei der Materialablage (app/static/js/uebung/material.js) nennt nur Platzhalter: Kennungen im Bereich
+    der Materialablage (900000001–900000999), keine Adressen außerhalb, keine echten Medien, nur Übungsdateien unter
+    /static/uebung/ (die es gibt), nur Adressen @example.invalid, Namen von Ordnern, Produkten, Personen, Formular und
+    Prüfpunkten mit „Übung“ bzw. „Platzhalter“. Was die Datei zur Laufzeit liefert (Teile, Abläufe, Bestand), prüft
+    test_mat_oberflaeche.py::test_uebungsdatei_teile_und_bestand; dass keine Anfrage das Netz erreicht, die Durchläufe in
+    test_mat_oberflaeche_uebung_browser.py."""
+    # Herkunft: test_einfuehrung_material.py::test_statisch.
+    js = lies("app/static/js/uebung/material.js")
+    for zahl in re.findall(r"\b9\d{8}\b", js):
+        assert 900000001 <= int(zahl) <= 900000999, zahl
+    assert not re.search(r"https?://", js), "keine Adressen außerhalb"
+    assert "/media/" not in js, "keine echten Medien"
+    for adresse in re.findall(r'"(/static/[^"]+)"', js):
+        assert adresse.startswith("/static/uebung/") and os.path.isfile(os.path.join(WURZEL, "app", adresse[1:])), adresse
+    for mail in re.findall(r"[\w.+-]+@[\w.-]+", js):
+        assert mail.endswith("@example.invalid"), mail
+    namen = re.findall(r'\b(?:ordner\(ID\.\w+|produkt\(ID\.\w+, "\w+"|name:)\s*,?\s*"([^"]+)"', js)
+    assert namen
+    for n in namen:
+        if n in ("Gesperrt", "Ausgesondert"):            # die Systemordner jeder Gliederung heißen so
+            continue
+        assert "Übung" in n or "Platzhalter" in n, n
+    # Personen der Freigaben und die Unterschrift: Platzhalter (Hersteller, Prüfintervall und Lebensdauer der Produkte
+    # prüft test_mat_oberflaeche.py::test_uebungsdatei_teile_und_bestand an dem, was die Datei liefert).
+    assert "Übungsperson A" in js and "Übungsperson B" in js and "data:image/png;base64," in js
+    print("Übungsdatei nur mit Platzhaltern bestanden.")
+
+
 if __name__ == "__main__":
     for _name, _f in list(globals().items()):
         if _name.startswith("test_") and callable(_f):
