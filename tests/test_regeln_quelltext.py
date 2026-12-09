@@ -42,6 +42,14 @@ def test_journalfelder_in_beiden_sprachen():
         assert f'{feld}: "{beschriftung.FELD[feld]}"' in js, feld
     for aktion in ("bestandteile", "bestandteil_nummern", "produkt_geaendert"):
         assert f'{aktion}: "{beschriftung.AKTION[aktion]}"' in js, aktion
+    # Produktrecherche (test_material_recherche.py::test_statisch, test_material_recherche_reiter.py::
+    # test_oberflaeche_statisch) – Aktionen, Felder und die Einträge „Recherche“ und „KI-Lauf“.
+    for aktion in ("recherche_gestartet", "recherche_beendet", "recherche_uebernommen", "recherche_nachgeladen"):
+        assert f'{aktion}: "{beschriftung.AKTION[aktion]}"' in js, aktion
+    for feld in ("domains", "bemerkung_mit", "ki_modell", "effort", "ki_lauf", "belegt", "produkte", "ausfuehrung", "felder"):
+        assert f'{feld}: "{beschriftung.FELD[feld]}"' in js, feld
+    for art in ("recherche", "ki_lauf"):
+        assert f'{art}: "{beschriftung.ENTITAET[art]}"' in js, art
     print("Journalfelder in beiden Sprachen bestanden.")
 
 

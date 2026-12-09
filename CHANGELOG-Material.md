@@ -16258,3 +16258,41 @@ Katalogimport). Kein Code der App geändert.
   Zeilen; in ganz `app/` keine Zeile weniger (18 825 → 18 827). Rechenzeit der beteiligten Dateien 304 s → 305 s (ohne
   Abdeckung, 4 Jobs; der Browser-Ablauf kostet 10 s, die neue Datei ist so schnell wie die vier alten), mit Abdeckung
   568 s → 525 s.
+
+## Tests der Produktrecherche nach Funktion (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion recherche (Produktrecherche per Claude API
+an Produktmeldungen, im Reiter „Recherche“ des Produktdialogs und in der Nacharbeit eines Imports). Kein Code der App
+geändert.
+
+- **`tests/test_mat_recherche.py`** (neu, 19 Tests, Schnittstelle, Dienst und Datenbank über den Test-Client; Claude als
+  Attrappe, Herstellerseiten auf einem lokalen HTTPS-Server, kein Netz nach außen), gegliedert nach Verhalten: Downloads
+  und Adressen (`recherche_netz`: tröpfelnder und stummer Server, Größen, SSRF), Ergebnis und Zusammenführen nach den
+  Katalogregeln (robust gegen kaputte Antworten, Fotos, „unklar“, Ausweichen), der Lauf an einer Meldung (Vorschlag,
+  Mehrfach-Übernahme, Nachladen, von Anthropic gesperrte Domains), Rechte, Wechselwirkungen und Wettläufe, Reiter
+  „Recherche“ ohne Meldung (Start, eigener Lauf, Verwerfen, Anhängen mit und ohne Meldung, Nachbesserung, Aufräumen,
+  Kontolöschung, Rechte). Die Herkunft steht als Kommentar am Test; die Welt wird je Prozess einmal gebaut und kopiert
+  (`recherche_welt`).
+- **`tests/test_mat_recherche_browser.py`** (neu, ein Ablauf, eigener Server; Entscheidung 3: die alte Browserdatei
+  `test_material_nacharbeit_recherche.py` fällt dafür weg): Karte der Meldung (Knopf, ein Sperrsatz über der Liste,
+  Statuszeile mit „Abbrechen“, ohne Schlüssel ohne), Startdialog (eine Hauptaktion, Fehler am Feld ohne Anfrage),
+  Nachfragen alle 5 s nur bei sichtbarer Seite, Abbrechen nicht endgültig, Kontingent; „Vorschlag ansehen“ (Fokus,
+  Links nur http(s), Karten nach der Dialogbreite), Übernahme (Felder des Produktdialogs, abgewählte Ausführung ruht,
+  „Schon vergeben“, Esc fragt nach, Fehler an der Artikelnummer, Teilfehler mit „Fehlendes nachladen“); Reiter
+  „Recherche“ (Reihenfolge, Sätze, nur graue Knöpfe, Lage des Dialogs, Telefon 344 px mit 8 px Reiterabstand und 18 px
+  Tippabstand, E2, laufender Lauf, Verwerfen, In die Felder mit Fundstellen und Dateien, eigenes Bild, AB2, Teilfehler
+  mit fester Ausführung, AB5, „alle schon im Katalog“, kein Reiter bei Bearbeiten und Variante); Nacharbeit eines
+  Imports mit und ohne Schlüssel; die Übung ohne Recherche. Ersetzt die Quelltext-Vergleiche aus `test_statisch` und
+  den beiden `test_oberflaeche_statisch` (Grundsatz 3).
+- **`tests/test_regeln_quelltext.py`**: die Journalbeschriftungen der Recherche (Aktionen, Felder, „Recherche“,
+  „KI-Lauf“) in Server und Oberfläche.
+- **`tests/mat_welt.py`** ergänzt (Abschnitt „Recherche per Claude API“): `recherche_pdf(s)`, `recherche_zertifikat`,
+  `RechercheServer`, `netz_einsetzen`, `netz_zurueck`, `netz_server`, `recherche_beleg`, `ergebnis_probe`,
+  `pruefung_antwort`, `web_fetch_abruf`, `antworter` (mit eigenen Artikelnummern), `recherche_aufbau`, `recherche_welt`.
+- **Gelöscht:** `test_material_recherche.py`, `test_material_recherche_robust.py`, `test_material_recherche_reiter.py`
+  und `test_material_nacharbeit_recherche.py` ganz.
+- **Abdeckung:** `services/recherche.py` (1 393), `recherche_netz.py` (267), `routes_recherche.py` (86), `app/ki.py`
+  (508), `meldung.py` (242), `models.py` (1 377), `importer.py` (166), `beschriftung.py` (141) vorher und nachher
+  dieselben Zeilen, dazu mehr in `katalog.py`, `routes_katalog.py` und `routes.py`; in ganz `app/` keine Zeile weniger
+  (12 620 → 12 770). Rechenzeit der beteiligten Dateien 54 s → 53 s (ohne Abdeckung, 4 Jobs), mit Abdeckung
+  144 s → 109 s.
