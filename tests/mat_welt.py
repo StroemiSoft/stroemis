@@ -2115,8 +2115,8 @@ def recherche_welt(tmp):
 
 # --- Erinnerungen, Tageslauf und Mailprotokoll ------------------------------------------------------------------------
 # Bis Dezember 2026 in test_material_erinnerung.py (Uhr, Versand, Aufbau, „Deine PSA“), test_material_mailprotokoll.py
-# (Ersatz des Versand-Wrappers, Mailfehler) und test_material_rueckruf.py (konto, post_abfangen, anlegen – dort bis zum
-# Umbau „rueckruf“ unverändert); test_mat_erinnerung.py baut damit auf. Echte Mails gehen nie hinaus: Die Nahtstelle des
+# (Ersatz des Versand-Wrappers, Mailfehler) und test_material_rueckruf.py (konto, post_abfangen, anlegen);
+# test_mat_erinnerung.py und test_mat_rueckruf.py bauen damit auf. Echte Mails gehen nie hinaus: Die Nahtstelle des
 # Versand-Wrappers (mailprotokoll.versand) ist ersetzt, der Mailserver heißt smtp.example.invalid.
 
 SMTP_TEST = "smtp.example.invalid"
@@ -2274,7 +2274,7 @@ def viele_artikel(app, produkt, ordner_id, n, faellig, vorsatz):
 
 def konto_mit_namen(app, adm, mail, **felder):
     """Ein Konto mit Namen (Teil der Adresse vor dem „@“, wenn felder keinen nennen) – ohne Angabe mit Stufe Mitglied in
-    der Materialablage (wie neue Konten). Liefert (Client, Kennung). (Wie test_material_rueckruf.konto.)"""
+    der Materialablage (wie neue Konten). Liefert (Client, Kennung). (Bis Dezember 2026 test_material_rueckruf.konto.)"""
     felder = dict(felder, rechte=dict({"material": 1}, **felder.get("rechte", {})))
     r = adm.post("/api/admin/users", json=dict({"email": mail, "password": "passwort1", "name": mail.split("@")[0]},
                                                **felder))
@@ -2392,7 +2392,7 @@ def mailfehler_start(c):
 
 def rueckruf_post_abfangen(scheitert=()):
     """Rückruf-Mails direkt statt im Hintergrund und nur in eine Liste – an Adressen aus „scheitert“ geht nichts hinaus.
-    Liefert (liste, alt) für rueckruf_post_zurueck. (Wie test_material_rueckruf.post_abfangen.)"""
+    Liefert (liste, alt) für rueckruf_post_zurueck. (Bis Dezember 2026 test_material_rueckruf.post_abfangen.)"""
     from app.material.services import rueckruf
     post = []
     alt = mails_abfangen(rueckruf, lambda an, betreff, inhalt: post.append((an, betreff, inhalt)) or an not in scheitert)
@@ -2404,7 +2404,7 @@ def rueckruf_post_zurueck(alt):
 
 
 def rueckruf_anlegen(c, pid, **d):
-    """Ein Rückruf zum Produkt pid (POST …/produkte/<pid>/rueckrufe). (Wie test_material_rueckruf.anlegen.)"""
+    """Ein Rückruf zum Produkt pid (POST …/produkte/<pid>/rueckrufe). (Bis Dezember 2026 test_material_rueckruf.anlegen.)"""
     return c.post(f"{API}/produkte/{pid}/rueckrufe", json=dict({"title": "Testrückruf"}, **d))
 
 
@@ -3095,3 +3095,136 @@ def zwei_gliederungen_welt(tmp):
     t.wart_b = anmelden(t.app, "wart_b@example.org", "passwort1")
     t.pruefer_b = anmelden(t.app, "pruefer_b@example.org", "passwort1")
     return t
+
+
+# --- Rückrufe (Herstellerwarnungen) --------------------------------------------------------------------------------------
+# Bis Dezember 2026 in test_material_rueckruf.py (aufbau, produkt_anlegen, pruefen, zeile, zwei_bereiche),
+# test_material_vor_merge.py (_rueckruf_am_artikel, _antrag_bestaetigt, _lebenslauf), test_material_vor_merge_2.py
+# (_festschreiben) und test_material_a4_n5.py (aufbau – dort unverändert bis zum Umbau „lebensdauer“); test_mat_rueckruf.py
+# baut damit auf. Konto, Mails und Anlegen stehen oben bei den Erinnerungen (konto_mit_namen, rueckruf_post_abfangen,
+# rueckruf_post_zurueck, rueckruf_anlegen).
+
+def rueckruf_aufbau(tmp):
+    """Umgebung mit Katalog, Formularen, der Gliederung „OG Musterstadt“ mit Lager und drei Karabinern (HMS Beta,
+    Seriennummern RR-1, rr-2, RR-3). Liefert (app, k, ids, system, lager, art) – art: Seriennummer → Kennung. (Bis Dezember
+    2026 test_material_rueckruf.aufbau.)"""
+    app, k = umgebung(tmp)
+    ids = katalog_grund(k["adm"])
+    pruef_formulare(k["katalog"], ids)
+    w = k["wart"]
+    gid, system = gliederung(w)
+    lager = w.post("/api/material/ordner", json={"name": "Lager", "kind": "standort", "parent_id": gid}).json["ordner"]["id"]
+    art = {s: neuer_artikel(w, ids["hms"], lager, serial_no=s)["id"] for s in ("RR-1", "rr-2", "RR-3")}
+    return app, k, ids, system, lager, art
+
+
+def rueckruf_welt(tmp):
+    """rueckruf_aufbau(tmp), schnell kopiert (welt_kopie) – liefert (app, k, ids, system, lager, art)."""
+    return welt_kopie(rueckruf_aufbau, tmp)
+
+
+def rueckruf_zwei_bereiche(tmp):
+    """rueckruf_welt und dazu eine zweite Gliederung „OG Nachbarstadt“ mit eigenem Verwalter und zwei Karabinern
+    (TEST-NS-…) – niemand aus rueckruf_aufbau hat dort eine Freigabe. Liefert (app, k, ids, lager, art, wart_ns, ns_art).
+    (Bis Dezember 2026 test_material_rueckruf.zwei_bereiche.)"""
+    app, k, ids, system, lager, art = rueckruf_welt(tmp)
+    ns, _ = gliederung(k["adm"], "OG Nachbarstadt", standard=False)
+    wart_ns, wart_ns_id = neues_konto(app, "wart_ns@example.org", name="Wart Nachbarstadt")
+    freigeben(k["adm"], ns, wart_ns_id, "verwalten")
+    lager_ns = ordner(wart_ns, ns, "Lager Nachbarstadt")
+    ns_art = {s: neuer_artikel(wart_ns, ids["hms"], lager_ns, serial_no=s)["id"] for s in ("TEST-NS-1", "TEST-NS-2")}
+    return app, k, ids, lager, art, wart_ns, ns_art
+
+
+def rueckruf_produkt(kp, ids, modell, artikelnummer):
+    """Ein weiteres erfundenes Metallprodukt in der Kategorie Karabiner (generisches Formular) – liefert die Kennung.
+    (Bis Dezember 2026 test_material_rueckruf.produkt_anlegen.)"""
+    r = kp.post("/api/material/produkte", json={"category_id": ids["karabiner"], "manufacturer": "Testwerk", "model": modell,
+                                                "article_no": artikelnummer, "material_kind": "metall_hardware",
+                                                "interval_months": 12})
+    assert r.status_code == 201, r.get_json()
+    return r.json["produkt"]["id"]
+
+
+def rueckruf_pruefen(c, iid):
+    """Eine Prüfung mit dem Ergebnis „einsatzbereit“ abschließen (Karabiner: die Sollwerte sind vorbelegt) – liefert die
+    Kennung der Prüfung. (Bis Dezember 2026 test_material_rueckruf.pruefen.)"""
+    r = starten(c, iid)
+    assert r.status_code in (200, 201), r.get_json()
+    r = abschluss(c, r.json["pruefung"]["id"], ergebnis="einsatzbereit")
+    assert r.status_code == 200, r.get_json()
+    return r.json["pruefung"]["id"]
+
+
+def zeile_datei(tmp, befehl, args=()):
+    """Eine Zeile direkt aus der Datenbankdatei unter tmp als dict (oder None). (Bis Dezember 2026
+    test_material_rueckruf.zeile; schreiben dort = sql_datei.)"""
+    conn = sqlite3.connect(os.path.join(tmp, "stroemis.db"))
+    conn.row_factory = sqlite3.Row
+    try:
+        r = conn.execute(befehl, args).fetchone()
+        return dict(r) if r else None
+    finally:
+        conn.close()
+
+
+def nordsued_aufbau(tmp):
+    """Umgebung mit Katalog und Formularen, „OG Nordstadt“ (ga, Standardfreigaben) und „OG Südstadt“ (gb) mit eigenem
+    Materialwart wart_b; der Prüfer liest und prüft auch dort. Liefert ein SimpleNamespace: app, k, adm, w, p, mv
+    (Material-Verwaltung), ids, ga, sys_a, gb, sys_b, wart_b, wart_b_id. (Wie test_material_a4_n5.aufbau – dort bis zum
+    Umbau „lebensdauer“.)"""
+    app, k = umgebung(tmp)
+    t = SimpleNamespace(app=app, k=k, adm=k["adm"], w=k["wart"], p=k["pruefer"], mv=k["katalog"])
+    t.ids = katalog_grund(t.adm)
+    pruef_formulare(k["katalog"], t.ids)
+    t.ga, t.sys_a = gliederung(t.adm, "OG Nordstadt")
+    t.gb, t.sys_b = gliederung(t.adm, "OG Südstadt", standard=False)
+    t.wart_b, t.wart_b_id = neues_konto(app, "wart_b@example.org")
+    freigeben(t.adm, t.gb, t.wart_b_id, "verwalten")
+    freigeben(t.adm, t.gb, k["pruefer_id"], "lesen")
+    freigeben(t.adm, t.gb, k["pruefer_id"], "pruefen")
+    return t
+
+
+def _nordsued_ohne_b(tmp):
+    t = nordsued_aufbau(tmp)
+    del t.wart_b
+    return t
+
+
+def nordsued_welt(tmp):
+    """nordsued_aufbau(tmp), schnell kopiert (welt_kopie); wart_b meldet sich in der Kopie neu an."""
+    t = welt_kopie(_nordsued_ohne_b, tmp)
+    t.wart_b = anmelden(t.app, "wart_b@example.org", "passwort1")
+    return t
+
+
+def rueckruf_am_artikel(c, iid):
+    """Die Rückrufe am Artikel als [(Titel, Zustand, Grund)]. (Bis Dezember 2026 test_material_vor_merge._rueckruf_am_artikel.)"""
+    return [(r["title"], r["zustand"], r["grund"]) for r in c.get(f"{API}/artikel/{iid}").json["artikel"]["rueckrufe"]]
+
+
+def antrag_bestaetigt(t, iid, **wuensche):
+    """Der Prüfer t.p beantragt (Begründung „Platzhalter Tippfehler“), der Materialwart t.w bestätigt. (Bis Dezember 2026
+    test_material_vor_merge._antrag_bestaetigt.)"""
+    r = t.p.post(f"{API}/artikel/{iid}/antrag", json=dict(wuensche, begruendung="Platzhalter Tippfehler"))
+    assert r.status_code == 201, r.get_json()
+    r = t.w.post(f"{API}/antraege/{r.json['antrag']['id']}/bestaetigen", json={})
+    assert r.status_code == 200, r.get_json()
+
+
+def lebenslauf_text(c, tmp, iid):
+    """Der Text des Lebenslaufs (PDF) eines Artikels, Leerraum zusammengezogen. (Bis Dezember 2026
+    test_material_vor_merge._lebenslauf.)"""
+    r = c.get(f"/materialablage/artikel/{iid}/lebenslauf.pdf")
+    assert r.status_code == 200 and r.data[:4] == b"%PDF", r.status_code
+    pfad = os.path.join(tmp, f"ll_{iid}.pdf")
+    with open(pfad, "wb") as fh:
+        fh.write(r.data)
+    return " ".join(" ".join(pdf_seiten(pfad)).split())
+
+
+def entwurf_festschreiben(c, pid):
+    """Einen offenen Entwurf mit „einsatzbereit“ festschreiben. (Bis Dezember 2026 test_material_vor_merge_2._festschreiben.)"""
+    r = festschreiben(c, pid, ergebnis="einsatzbereit")
+    assert r.status_code == 200, r.get_json()
