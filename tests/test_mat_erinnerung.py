@@ -1027,8 +1027,7 @@ def test_freigabe_ablauf():
             p_c, p_id = konto(app, adm, "pruef2@example.org", name="Paul Probe", mat_pruefer=True,
                               urkundennummer="1012-4800")
             freigeben(adm, gid, p_id, "lesen", bis=T0 + timedelta(days=93))
-            gp = freigeben(adm, gid, p_id, "pruefen")
-            sql(app, "UPDATE mat_folder_grant SET valid_until = NULL WHERE id = ?", (gp,))
+            freigeben(adm, gid, p_id, "pruefen", ohne_ende=True)
             a = artikel(app, k["wart"], ids["hms"], lager, "FA-3")
             assert starten(p_c, a["id"]).status_code in (200, 201)
             _, l_id = konto(app, adm, "leser@example.org", name="Lena Leser")

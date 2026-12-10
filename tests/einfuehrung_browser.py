@@ -319,15 +319,45 @@ class Seite:
         tiefe = "((history.state && history.state.stroemisOverlay) || 0)"
         return self.warte(f"{tiefe} <= {int(stufe)}", sek)
 
-    def dialoge_zu(self, sek=5):
+    def dialoge_zu(self, sek=5, still=3):
         """Alle offenen Dialoge schließen (wie „Abbrechen“) und warten, bis keiner mehr offen ist und der Schritt zurück im
-        Verlauf gelaufen ist (verlauf_ruhig) – statt einer festen Pause. True oder None (Frist vorbei)."""
+        Verlauf gelaufen ist (verlauf_ruhig) – statt einer festen Pause. True oder None.
+
+        Hält etwas anderes als ein Dialog seinen Verlaufseintrag – ein Menü, das mit seiner Ansicht neu gezeichnet wurde,
+        gibt ihn erst beim nächsten Klick ab (common.js, menueVerlauf) –, käme der Schritt zurück nie. Dann wartet
+        dialoge_zu nicht still bis zur Frist (bis Dezember 2026: 15 s ohne Fehler, Oberfläche C1), sondern meldet es nach
+        still Sekunden ohne Änderung auf stderr und liefert None (Entscheidung 26 des Plans „Tests der Materialablage nach
+        Funktion umbauen“). Wer das Ergebnis braucht, prüft es mit assert."""
         try:
             self.b.js("document.querySelectorAll('dialog[open]').forEach((d) => d.close())")
         except RuntimeError:
             pass
-        return self.warte("!document.querySelector('dialog[open]') && !((history.state && history.state.stroemisOverlay) || 0)",
-                          sek)
+        lage_js = ("JSON.stringify([document.querySelectorAll('dialog[open]').length, "
+                   "(history.state && history.state.stroemisOverlay) || 0])")
+        ende = time.time() + (max(sek, 15) if sek >= 5 else sek)
+        letzte, seit = None, time.time()
+        while time.time() < ende:
+            try:
+                offen, tiefe = json.loads(self.b.js(lage_js) or "[1, 0]")
+            except (RuntimeError, ValueError):
+                offen, tiefe = 1, 0                 # Seitenwechsel: noch einmal fragen
+            if not offen and not tiefe:
+                return True
+            if (offen, tiefe) != letzte:
+                letzte, seit = (offen, tiefe), time.time()
+            elif not offen and time.time() - seit >= still:
+                break
+            self.b.warten(0.1)
+        offen, tiefe = letzte or (None, None)
+        grund = (f"{offen} Dialog(e) bleiben offen" if offen else
+                 f"kein Dialog offen, aber der Verlaufseintrag stroemisOverlay={tiefe} bleibt – ein Menü oder eine "
+                 "Schublade hält ihn (ein neu gezeichnetes Menü gibt ihn erst beim nächsten Klick ab)")
+        try:
+            zustand = self.b.js("JSON.stringify(history.state)")
+        except RuntimeError:
+            zustand = "?"
+        print(f"dialoge_zu: {grund}; history.state = {zustand}", file=sys.stderr, flush=True)
+        return None
 
     def zustand(self):
         return self.js("window.S && S.einfuehrung ? S.einfuehrung.zustand() : null")

@@ -99,11 +99,9 @@ def aufbauen(u):
     d["gid"] = u.sql("SELECT id FROM mat_folder WHERE name = 'Übung Gliederung'")[0]["id"]
     d["lager"] = ordner(adm, d["gid"], "Platzhalter Lager")
     d["regal"] = ordner(adm, d["lager"], "Platzhalter Regal")
-    for recht in ("lesen", "pruefen"):
-        freigeben(adm, d["gid"], u.ids["pruefer"], recht)
+    freigeben(adm, d["gid"], u.ids["pruefer"], "lesen")
     # Die Prüffreigabe dauerhaft (ohne Ende): Sie hängt am Grundrecht „lesen“ – das sagt die Liste der Freigaben.
-    u.sql("UPDATE mat_folder_grant SET valid_until = NULL WHERE folder_id = ? AND user_id = ? AND permission = 'pruefen'",
-          (d["gid"], u.ids["pruefer"]))
+    freigeben(adm, d["gid"], u.ids["pruefer"], "pruefen", ohne_ende=True)
     # Eine zweite Gliederung mit einem Karabiner (Metall, ohne Lebensdauer) – nur die Material-Verwaltung sieht sie.
     r = adm.post(f"{API}/ordner", json={"name": "Platzhalter Gliederung Metall", "kind": "gliederung"})
     assert r.status_code == 201, r.get_json()

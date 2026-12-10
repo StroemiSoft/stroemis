@@ -38,6 +38,8 @@ from mat_welt import (API, H, abgewiesen, anmelden, artikel_lesen, beantragen, b
                       gleich_wie_unbekannt, gliederung, global_suchen, heute, item, journal, jpeg, katalog_grund, mails,
                       make_app, neuer_artikel, neues_konto, ordner, pdf_seiten, pruefung_festschreiben, roh, sperren,
                       sql, starten, such_protokoll, umgebung, welt, zeilen, zwei_gliederungen)
+# Seit Phase 4 nur noch in mat_welt (vorher Kopien hier, Entscheidung 21 des Plans).
+from mat_welt import nur_verweis, ref_von, zugeordnet  # noqa: E402
 
 ART = f"{API}/artikel"
 FEST = ("Seit der ersten Prüfung stehen die Stammdaten fest – sie sind Teil des Prüfnachweises. Eine Änderung beantragst "
@@ -112,11 +114,13 @@ def test_ordner():
 
 
 def test_ordner_verschieben_foto_suchfeld():
-    """Ein Aufbau für „Verschieben ohne Zyklus“ und „Ordnerfoto und Suchfeld“."""
+    """Ein Aufbau für „Verschieben ohne Zyklus“, „Ordner in den eigenen Zweig verschieben“ und „Ordnerfoto und
+    Suchfeld“."""
     with tempfile.TemporaryDirectory() as tmp:
         app, k = umgebung(tmp)
         gid, _ = gliederung(k["wart"])
         ordner_verschieben_ohne_zyklus(app, k, gid)
+        ordner_in_den_eigenen_zweig(app, k, gid)
         ordnerfoto_und_suchfeld(k, gid)
 
 
@@ -142,6 +146,42 @@ def ordner_verschieben_ohne_zyklus(app, k, gid):
         for f in (fa, fb):
             w.post(f"{API}/ordner/{f}/verschieben", json={"parent_id": gid})
     print("Verschieben ohne Zyklus bestanden.")
+
+
+def ordner_in_den_eigenen_zweig(app, k, gid):
+    """Ein Ordner in seinen eigenen Elternordner verschoben: nichts geschieht (kein Journaleintrag, Antwort 200). Der
+    Elternordner in seinen eigenen Unterordner: Die Schnittstelle lehnt ab, und der Dienst selbst lehnt unter seiner
+    Schreibsperre ebenso ab – bisher erreichte das nur der Wettlauf in ordner_verschieben_ohne_zyklus (bestand.py,
+    „Ein Ordner kann nicht in sich selbst liegen.“)."""
+    # Herkunft: Plan „Tests der Materialablage nach Funktion umbauen“, Entscheidung 13 (Phase 4, 10.12.2026).
+    from flask import g
+
+    from app import db
+    from app.material.services import Abgelehnt, bestand
+    w = k["wart"]
+    eltern = ordner(w, gid, "Platzhalter Eltern")
+    kind = ordner(w, eltern, "Platzhalter Kind")
+
+    def verschoben(fid):
+        return zeilen(app, "SELECT COUNT(*) AS n FROM mat_audit WHERE entity = 'folder' AND entity_id = ? "
+                           "AND action = 'verschoben'", (fid,))[0]["n"]
+
+    r = w.post(f"{API}/ordner/{kind}/verschieben", json={"parent_id": eltern})
+    assert r.status_code == 200 and r.json["ordner"]["parent_id"] == eltern, r.get_json()
+    assert verschoben(kind) == 0
+    r = w.post(f"{API}/ordner/{eltern}/verschieben", json={"parent_id": kind})
+    assert r.status_code == 400, r.get_json()
+    with app.test_request_context():
+        g.user = db.query("SELECT * FROM users WHERE id = ?", (k["wart_id"],), one=True)
+        try:
+            bestand.ordner_verschieben(eltern, kind)
+            raise AssertionError("Elternordner in den eigenen Unterordner verschoben")
+        except Abgelehnt as exc:
+            assert str(exc) == "Ein Ordner kann nicht in sich selbst liegen." and exc.code == 400, (str(exc), exc.code)
+    baum = {o["id"]: o["parent_id"] for o in w.get(f"{API}/ordner").json["ordner"]}
+    assert baum[eltern] == gid and baum[kind] == eltern, baum
+    assert verschoben(eltern) == 0
+    print("Ordner in den eigenen Zweig verschieben bestanden.")
 
 
 def ordnerfoto_und_suchfeld(k, gid):
@@ -2041,43 +2081,9 @@ def karabiner(t, fid, *nummern):
     return [neuer_artikel(t.w, t.ids["hms"], fid, serial_no=n)["id"] for n in nummern]
 
 
-def ref_von(app, uid):
-    return zeilen(app, "SELECT mat_ref FROM users WHERE id = ?", (uid,))[0]["mat_ref"]
-
-
 def journal_am(app, iid, *aktionen):
     return zeilen(app, f"SELECT * FROM mat_audit WHERE entity = 'item' AND entity_id = ? AND action IN "
                        f"({','.join('?' * len(aktionen))}) ORDER BY id", (iid, *aktionen))
-
-
-def zugeordnet(app, iid):
-    return zeilen(app, "SELECT assigned_user_id FROM mat_item WHERE id = ?", (iid,))[0]["assigned_user_id"]
-
-
-def _werte(daten):
-    """Alle Werte eines JSON-Gebildes (verschachtelt) – für „keine Kontokennung im Journal“."""
-    if isinstance(daten, dict):
-        for v in daten.values():
-            yield from _werte(v)
-    elif isinstance(daten, list):
-        for v in daten:
-            yield from _werte(v)
-    else:
-        yield daten
-
-
-def nur_verweis(eintrag, ref, namen=(), uid=None, **sonst):
-    """Ein Journaleintrag am Artikel nennt die Person nur über ihren Verweis: genau {"konto": {"ref"}} (und, wo
-    angegeben, die übrigen Felder) – kein Name, keine E-Mail, keine Kontokennung. Herkunft:
-    test_material_zuordnung.py::nur_verweis."""
-    daten = json.loads(eintrag)
-    assert daten == dict({"konto": {"ref": ref}}, **sonst), daten
-    assert re.fullmatch(r"[0-9a-f]{32}", ref), ref
-    for n in namen:
-        assert n not in eintrag, (n, eintrag)
-    assert "@" not in eintrag, eintrag
-    if uid is not None:
-        assert uid not in list(_werte(daten)) and str(uid) not in list(_werte(daten)), daten
 
 
 def lebenslauf_text(t, tmp, iid):
