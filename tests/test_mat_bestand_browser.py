@@ -748,6 +748,11 @@ def freigaben_anlegen(u, d, s):
     assert (gewaehlt(s, "mf-pruefen-g"), wert(s, "#mf-pruefen-g-bis")) == ("bis", "")
     assert text(s, "#mf-pruefen-g-hilfe").startswith("Spätestens ")
 
+    # Ohne Person: der Fehler steht am Feld (aus test_module_uiux_verhalten.py::test_a2_fehler_am_feld, Umbau C1).
+    tippe(s, "#mf-erteilen")
+    assert da(s, "document.getElementById('mf-person').getAttribute('aria-invalid') === 'true'", 5), "Fehler am Feld „Person“"
+    assert s.js("document.getElementById('mf-person').closest('dialog').querySelector('.feld-fehler').textContent") == \
+        "Bitte zuerst eine Person wählen."
     # Person suchen: nur mit Zugang; ohne Qualifikation sind die Rollen mit Prüfen ausgegraut – mit einem Satz darunter.
     befund = s.tippen("#mf-person", "Platzhalter Hel")
     assert not befund, befund

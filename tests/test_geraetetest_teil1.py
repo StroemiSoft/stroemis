@@ -126,8 +126,8 @@ def test_b14_schubladen():
     for vorlage in ("app/templates/wiki.html", "app/templates/wiki_lesemodus.html"):
         assert ('aria-controls="wiki-side" aria-expanded="false" id="wiki-menu"><span aria-hidden="true">☰</span><span '
                 'class="nur-vorlesen">Seiten</span></button>') in lies(vorlage), vorlage
-    assert 'if (leiste.inert) leiste.setAttribute("aria-hidden", "true"); else leiste.removeAttribute("aria-hidden");' in lies(
-        "app/material/static/material.js")
+    # Die Ordnerleiste der Materialablage (inert und aria-hidden, solange zu): test_mat_oberflaeche_browser.py::
+    # schublade_und_pruefung_am_finger (Umbau C1).
 
 
 def test_q1_wenig_hoehe():

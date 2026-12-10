@@ -44,6 +44,11 @@ Markup je Ansicht, Seitentitel, Ordnerleiste), prüft test_mat_oberflaeche.py.
  16. Kleinigkeiten aus den Nachbesserungen (Farben über Tokens, Felder und Knöpfe am Finger, Journal als Karten, Meine PSA,
      Unterschrift, Berichtigen, Aussonderung, Formular-Menü, Seitentitel je Ansicht) und zuletzt der Leerzustand der
      Prüfdurchgänge (bricht den Durchgang der Welt ab).
+ 17. Bausteine der Plattform (Teil C1: test_module_*, test_audit0712_rest, test_geraetetest_*): Bilder in ihren Maßen,
+     Abschnittsköpfe (Protokoll, Sammelprotokoll, Herstellerdokumente, „Gilt für“, Prüfformular nur mit „i“), Rückruf,
+     benutzte Formularversion und Jahresbericht mit dem sichtbaren Datenschutzsatz, Zurück schließt Großansicht, Rückfrage
+     und „Unterschreiben“, Pflichtgrund am Feld, „Ordner“ über der Leiste, die Schublade inert am Telefon, 44 px am Finger,
+     die Abschlussleiste ohne Überbreite.
 Alle Namen und Nummern sind Platzhalter."""
 import json
 import os
@@ -2226,6 +2231,211 @@ def leerzustand(u, d, s, t):
     assert m["leer"] == "Gerade läuft kein Prüfdurchgang." and m["knopf"] is None, m
 
 
+# --- 17. Bausteine der Plattform in der Materialablage ----------------------------------------------------------------------
+# Seit Teil C1 des Umbaus „oberflaeche“ (Dezember 2026): der Materialteil der plattformweiten Prüfungen
+# (test_module_letzte_offene, test_module_info_i, test_module_uiux_verhalten, test_module_uiux_u1b, test_geraetetest_teil1,
+# test_geraetetest_quer, test_audit0712_rest), dort als Quelltext von material.js/.css – hier am Bildschirm. Welche
+# Bausteine die Materialablage überall benutzt (Dialogverlauf, Menüs, Leerzustand, Tokens), steht als Regel in
+# test_regeln_quelltext.py.
+
+BILDER_JS = """[...document.querySelectorAll('#mat-inhalt img')].filter((i) => i.getClientRects().length).map((i) => {
+  const r = i.getBoundingClientRect(); return [i.className, i.getAttribute('width'), i.getAttribute('height'), Math.round(r.width), Math.round(r.height)]; })"""
+# Ein Abschnittskopf: Überschrift, die Aktion daneben in derselben Zeile rechts davon, die Linie darunter.
+KOPF_JS = """((anfang) => { const k = [...document.querySelectorAll('#mat-inhalt .abschnittskopf')].find((x) => x.querySelector('h2')
+    && x.querySelector('h2').firstChild.textContent.trim().startsWith(anfang)); if (!k) return null;
+  const h = k.querySelector('h2'), a = k.querySelector(':scope > :not(h2)'), c = getComputedStyle(k), rh = h.getBoundingClientRect();
+  const ra = a && a.getBoundingClientRect();
+  return { h2: h.firstChild.textContent.trim(), aktion: a && (a.matches('a, button') ? a : a.querySelector('button, a') || a).textContent.trim(),
+           linie: [c.borderBottomWidth, c.borderBottomStyle],
+           zeile: a ? Math.abs((rh.top + rh.bottom) / 2 - (ra.top + ra.bottom) / 2) < 14 && ra.left >= rh.right - 0.5 : null,
+           info: Boolean(h.querySelector('.info-knopf')) }; })"""
+
+
+def bilder_pruefen(s, wo):
+    """Jedes sichtbare Bild im Inhalt trägt width und height (kein Sprung beim Laden)."""
+    b = s.js(BILDER_JS)
+    assert all(w and h for _, w, h, _, _ in b), (wo, b)
+    return b
+
+
+def bilder_und_abschnittskoepfe(u, d, s):
+    """Am Rechner (1280, Maus) als Material-Verwaltung: Produktseite mit Produktbild in seinen Maßen (180 × 180 wie im
+    HTML), „Prüfformular“ nur mit „i“ (ohne Aktion), „Herstellerdokumente“ mit „+ Dokument“ als Aktion im Kopf; die
+    Rückfrage „Rückruf anlegen“ nennt das Produkt und sagt, wo der Hinweis steht – Zurück schließt sie. Die Seite einer
+    benutzten Formularversion sagt, dass sie unverändert bleibt, „Gilt für“ trägt „Zuweisen“ im Kopf. Die angesehene
+    Prüfung: „Protokoll (PDF)“ neben „Protokoll“, die Kennung darunter. Der Jahresbericht: „Prüfer nennen“ mit „i“, der
+    Datenschutz als eine sichtbare Zeile."""
+    # Herkunft: test_audit0712_rest.py::test_bilder_statisch (A3, Materialteil); test_module_letzte_offene.py::
+    # test_abschnittsaktion_in_der_kopfzeile, ::test_datenschutz_eine_zeile (Jahresbericht); test_module_info_i.py::
+    # test_sichtbar_geblieben (Datenschutz, benutzte Version, Rückruf); test_module_uiux_u1b.py::test_d5_abschnittskopf.
+    from mat_welt import geltend
+    als(u, s, "matverwaltung")
+    groesse(s, 1280, 900)
+    laden(s, f"/materialablage/katalog/produkt/{d['hms']}", "#mat-inhalt img.mat-produktbild")
+    assert da(s, "document.querySelector('#mat-inhalt img.mat-produktbild').complete", 10)
+    b = bilder_pruefen(s, "Produkt")
+    assert ["mat-produktbild", "180", "180", 180, 180] in b, b
+    assert s.js(f"{KOPF_JS}('Prüfformular')") is None                     # nur Anzeige – kein Kopf mit Aktion
+    assert s.js("""(() => { const h = [...document.querySelectorAll('#mat-inhalt h2')].find((x) => x.firstChild.textContent.trim() === 'Prüfformular');
+      return Boolean(h && h.querySelector('.info-knopf')); })()""")
+    k = s.js(f"{KOPF_JS}('Herstellerdokumente')")
+    assert k and k["zeile"] and k["linie"] == ["1px", "solid"] and k["info"], k
+    assert s.js("Boolean(document.querySelector('#mat-inhalt .abschnittskopf [data-act=\"dok-neu\"]'))")
+    tippe(s, "main details.mat-menue > summary")
+    tippe(s, 'main [data-act="rr-neu"]')
+    assert da(s, "document.querySelector('dialog[open] #rr-titel')", 10), "Dialog „Rückruf anlegen“"
+    satz = s.js("document.querySelector('dialog[open] p.help').textContent")
+    assert satz.startswith("Für „Testwerk HMS Beta“. Der Hinweis steht danach am Produkt, an jedem betroffenen Artikel und auf der Übersicht."), satz
+    s.js("history.back(); true")                                                # Zurück schließt die Rückfrage, die Seite bleibt
+    assert da(s, "!document.querySelector('dialog[open]')", 5) and s.js("location.pathname") == f"/materialablage/katalog/produkt/{d['hms']}"
+    fid = geltend(u.adm, d["hms"])["id"]
+    laden(s, f"/materialablage/katalog/formular/{fid}", "#mat-inhalt h2.mat-fp-punkte")
+    assert "Diese Version wurde schon für Prüfungen benutzt und bleibt unverändert – Änderungen gehen über eine neue Version." in s.js(
+        "document.querySelector('#mat-inhalt').textContent.replace(/\\s+/g, ' ')")
+    k = s.js(f"{KOPF_JS}('Gilt für')")
+    assert k and k["zeile"] and k["info"] and k["aktion"], k
+    laden(s, f"/materialablage/pruefung/{d['fertig_pruefung']}", "#mat-inhalt .mat-protokoll")
+    k = s.js(f"{KOPF_JS}('Protokoll')")
+    assert k and (k["h2"], k["aktion"], k["linie"], k["zeile"], k["info"]) == ("Protokoll", "Protokoll (PDF)", ["1px", "solid"], True, False), k
+    assert s.js("""(() => { const k = document.querySelector('.mat-protokoll .abschnittskopf'), id = document.querySelector('.mat-protokoll .mat-protokoll-kopf .mat-protokoll-id');
+      return Boolean(id) && id.getBoundingClientRect().top >= k.getBoundingClientRect().bottom && id.textContent.trim().length > 0; })()""")
+    laden(s, f"/materialablage/ordner/{d['fach']}", "#mat-artikel-titel")
+    bilder_pruefen(s, "Ordner")
+    als(u, s, "materialwart")
+    laden(s, f"/materialablage/ordner/{d['gid']}/bericht", "#mat-inhalt .mat-bericht-wahl")
+    w = s.js("""(() => { const l = document.querySelector('label[for="be-pruefer"]'), k = l.querySelector('.info-knopf'), h = l.parentElement.querySelector('.help');
+      const zeile = parseFloat(getComputedStyle(h).lineHeight);
+      return [k && k.getAttribute('aria-label'), k && document.getElementById(k.getAttribute('aria-controls')).textContent, h.textContent,
+              h.getClientRects().length > 0 && h.getBoundingClientRect().height < zeile * 1.5, document.body.textContent.includes('weder die Seite noch PDF oder CSV')]; })()""")
+    assert w == ["Info zu Prüfer nennen", "Mit Haken nennen die Seite, das PDF und die CSV die Prüfer mit Urkundennummer und wer ausgesondert hat.",
+                 "Ohne Haken nennt keine Ausgabe einen Prüfer.", True, False], w
+
+
+FLAECHEN_JS = """(() => { const k = document.createElement('div');
+  k.innerHTML = '<div class="mat-importhinweis bad"><p class="help">Platzhalter</p><span class="muted">Platzhalter</span></div>'
+    + '<fieldset class="mat-fs-maengel"><legend>Platzhalter</legend><p class="help">Platzhalter</p><small>Platzhalter</small></fieldset>';
+  document.querySelector('#mat-inhalt').append(k);
+  const f = [...k.querySelectorAll('.help, .muted, small')].map((e) => getComputedStyle(e).color); k.remove(); return f; })()"""
+
+
+def zurueck_und_felder(u, d, s):
+    """Am Rechner: Die Ordnerleiste steht neben dem Inhalt und ist bedienbar (nicht inert), ihr Kopf „Ordner“ in der
+    kleinen Schrift (14 px, fett, Anthrazit); Hilfetexte auf dem roten Importhinweis und im Kasten „Gemeldete Mängel“ in
+    Anthrazit. Zurück schließt die Großansicht eines Produktfotos und den Dialog „Unterschreiben“. „Artikel ausnehmen“
+    meldet den fehlenden Pflichtgrund am Feld; „Prüfung beginnen“ verweist auf den Satz darüber; „Anlegen und nächsten
+    Artikel“ erklärt sich im title."""
+    # Herkunft: test_geraetetest_quer.py::test_b12_schriftgroessen (.mat-side-kopf); test_geraetetest_teil1.py::
+    # test_b14_schubladen (Leiste); test_module_uiux_u1b.py::test_a5_text_auf_hellen_flaechen (Materialflächen);
+    # test_module_uiux_verhalten.py::test_a1_zurueck_schliesst_overlays (S.dialogVerlauf in material.js und
+    # unterschrift.js), ::test_a2_fehler_am_feld (Grund beim Ausnehmen); test_module_info_i.py::test_nebenbefunde.
+    als(u, s, "materialwart")
+    groesse(s, 1280, 900)
+    laden(s, f"/materialablage/ordner/{d['fach']}", "#mat-artikel-titel")
+    tok = lambda name, eig="color": s.js(f"{TOKEN_JS}({json.dumps(name)}, {json.dumps(eig)})")  # noqa: E731
+    assert s.js("[document.querySelector('#mat-side').inert, document.querySelector('#mat-side').hasAttribute('aria-hidden')]") == [False, False]
+    assert stil(s, "#mat-side .mat-side-kopf a", "fontSize", "fontWeight", "color") == [tok("--fs-klein", "fontSize"), "700", tok("--anthrazit")]
+    assert s.js(FLAECHEN_JS) == [tok("--anthrazit")] * 4, s.js(FLAECHEN_JS)
+    # „Anlegen und nächsten Artikel“: der Satz im title, keine Zeile darunter.
+    laden(s, f"/materialablage/artikel/neu?ordner={d['fach']}", "#an-q")
+    assert s.js("document.querySelector('[data-act=\"anlegen-weiter\"]').title") == "Produkt und Ordner bleiben für den nächsten Artikel stehen"
+    assert "„Anlegen und nächsten“: Produkt und Ordner" not in s.js("document.querySelector('#mat-inhalt').textContent")
+    s.js("""(() => { const q = document.querySelector('#an-q'); q.focus(); q.value = 'HMS'; q.dispatchEvent(new Event('input', { bubbles: true })); return true; })()""")
+    assert da(s, "document.querySelector('.mat-treffer-produkt > a.mat-bildlink')", 10)
+    bilder_pruefen(s, "Produktwahl")
+    tippe(s, ".mat-treffer-produkt > a.mat-bildlink")
+    assert da(s, "document.querySelector('dialog.mat-lightbox[open] img')", 5)
+    s.js("history.back(); true")
+    assert da(s, "!document.querySelector('dialog.mat-lightbox[open]')", 5), "Zurück schließt die Großansicht"
+    assert s.js("location.pathname") == "/materialablage/artikel/neu"
+    s.dialoge_zu()
+    # „Artikel ausnehmen“ ohne Grund: Fehler am Feld (aria-invalid, Satz verbunden), der Dialog bleibt offen.
+    als(u, s, "matverwaltung")
+    laden(s, f"/materialablage/durchgang/{d['durchgang']}", '#dg-liste [data-act="ausnehmen"]')
+    tippe(s, '#dg-liste [data-act="ausnehmen"]')
+    assert da(s, "document.querySelector('dialog[open] #dn-grund')", 5), "Dialog „ausnehmen“"
+    assert s.js("document.querySelector('dialog[open] label[for=\"dn-grund\"]').textContent") == "Grund (Pflicht)"
+    tippe(s, "dialog[open] #dn-ok")
+    assert da(s, "document.getElementById('dn-grund').getAttribute('aria-invalid') === 'true'", 5), "Fehler am Feld"
+    f = s.js("""(() => { const f = document.getElementById('dn-grund'), ids = (f.getAttribute('aria-describedby') || '').split(' ');
+      return [ids.map((i) => document.getElementById(i)).filter((e) => e && e.classList.contains('feld-fehler')).map((e) => [e.textContent, e.getAttribute('role')]),
+              document.activeElement === f, Boolean(document.querySelector('dialog[open]'))]; })()""")
+    assert f == [[["Bitte einen Grund angeben – er steht im Sammelprotokoll.", "alert"]], True, True], f
+    alle_zu(s)
+    # „Prüfung beginnen“: der Satz über der Knopfzeile beschreibt den Knopf.
+    als(u, s, "pruefer")
+    laden(s, f"/materialablage/artikel/{d['fertig']}/pruefung/neu", "#pa-folge")
+    p = s.js("""(() => { const h = document.getElementById('pa-folge'), b = document.querySelector('[data-act="beginnen"]');
+      return [h.textContent.startsWith('Mit dem Beginn reservierst du den Artikel'), b.getAttribute('aria-describedby'),
+              h.getBoundingClientRect().bottom <= b.getBoundingClientRect().top]; })()""")
+    assert p == [True, "pa-folge", True], p
+    # Zurück schließt den Dialog „Unterschreiben“ (unterschrift.js).
+    s.oeffnen("/profil", warten=0.1)
+    assert da(s, "!document.getElementById('us-zeichnen').disabled", 15)
+    tippe(s, "#us-zeichnen")
+    assert da(s, "document.querySelector('dialog[open] canvas')", 5)
+    s.js("history.back(); true")
+    assert da(s, "!document.querySelector('dialog[open]')", 5), "Zurück schließt „Unterschreiben“"
+    assert s.js("location.pathname") == "/profil"
+
+
+SONDE_FINGER_JS = """(() => { const k = document.createElement('div');
+  k.innerHTML = '<details class="mat-na-werte"><summary>alle Werte</summary></details><ul class="mat-vorschlaege"><li class="mv-alle"><a href="#">Platzhalter</a></li></ul>';
+  document.querySelector('#mat-inhalt').append(k);
+  const h = [...k.querySelectorAll('summary, .mv-alle a')].map((e) => Math.round(e.getBoundingClientRect().height)); k.remove(); return h; })()"""
+
+
+def schublade_und_pruefung_am_finger(u, d, t):
+    """Am Telefon (360, Touch): Die zugeklappte Ordnerleiste ist inert und für Vorleser verborgen (aria-hidden), offen
+    keins von beiden, ihr Kopf „Ordner“ 44 px hoch; „alle Werte“ der Nacharbeit und „Alle Treffer“ der Vorschläge 44 px.
+    In der Prüfung bleibt die Abschlussleiste in ihrem Kasten (Fläche und Linie reichen nur als Zeichnung bis an den
+    Rand), nichts ragt über die Fensterbreite; über den Punkten steht, dass sie mit dem Sollwert vorbelegt sind."""
+    # Herkunft: test_geraetetest_teil1.py::test_b14_schubladen; test_module_uiux_u1b.py::test_a8_tippflaechen
+    # (.mat-na-werte), ::test_a15_touchregeln (.mv-alle); test_geraetetest_quer.py::test_mat_pruefung_ohne_ueberbreite;
+    # test_module_info_i.py::test_sichtbar_geblieben (Anleitung in der Prüfung).
+    als(u, t, "materialwart")
+    groesse(t, 360, 740)
+    laden(t, f"/materialablage/ordner/{d['fach']}", "#mat-artikel-titel")
+    zustand = "[document.querySelector('#mat-side').inert, document.querySelector('#mat-side').getAttribute('aria-hidden')]"
+    assert t.js(zustand) == [True, "true"], t.js(zustand)
+    tippe(t, "#mat-side-auf")
+    assert da(t, "document.querySelector('#mat-side').classList.contains('open')", 5)
+    assert t.js(zustand) == [False, None], t.js(zustand)
+    assert t.js("Math.round(document.querySelector('#mat-side .mat-side-kopf a').getBoundingClientRect().height)") >= 44
+    t.taste("Escape")
+    assert da(t, "!document.querySelector('#mat-side').classList.contains('open') && document.querySelector('#mat-side').inert", 5), t.js(zustand)
+    assert t.js(zustand) == [True, "true"]
+    assert all(h >= 44 for h in t.js(SONDE_FINGER_JS)), t.js(SONDE_FINGER_JS)
+    als(u, t, "pruefer")
+    laden(t, f"/materialablage/pruefung/{d['pruefung']}", "#pr-abschluss")
+    m = t.js("""(() => { const a = document.getElementById('pr-abschluss'), p = a.closest('.mat-pruefung'), c = getComputedStyle(a);
+      const ra = a.getBoundingClientRect(), rp = p.getBoundingClientRect();
+      return { drin: ra.left >= rp.left - 0.5 && ra.right <= rp.right + 0.5, breit: document.documentElement.scrollWidth <= innerWidth,
+               rand: c.borderImageOutset, schatten: c.boxShadow,
+               satz: [...document.querySelectorAll('#mat-inhalt p.help')].some((h) => h.textContent.startsWith('Vorbelegt mit dem Sollwert – ändere nur, was abweicht.')) }; })()""")
+    assert m["drin"] and m["breit"] and m["rand"].replace("0px", "0") == "0 12px" and m["satz"], m
+    assert m["schatten"].startswith(t.js(f"{TOKEN_JS}('--weiss')") + " -12px 0px 0px"), m
+
+
+def sammelprotokoll_im_kopf(u, d, s):
+    """Ein abgeschlossener Prüfdurchgang trägt „Protokoll (PDF)“ neben der Überschrift „Sammelprotokoll“ – nicht mehr im
+    Seitenkopf als „Sammelprotokoll (PDF)“. Legt einen Artikel in die leere Kiste und schließt einen Durchgang darüber ab
+    – darum nach dem Leerzustand."""
+    # Herkunft: test_module_letzte_offene.py::test_abschnittsaktion_in_der_kopfzeile (Durchgang).
+    from einfuehrung_browser import PASSWORT, mail
+    from mat_welt import durchgang, pruefung_festschreiben
+    a = neuer_artikel(u.adm, d["hms"], d["kiste"], serial_no="PLATZH-SN-0017")["id"]
+    rid = durchgang(u.adm, d["kiste"], "Platzhalter-Durchgang mit Protokoll")
+    pruefung_festschreiben(u._anmelden(mail("pruefer"), PASSWORT), a, rid)
+    r = u.adm.post(f"{API}/durchgaenge/{rid}/abschliessen", json={})
+    assert r.status_code == 200, r.get_json()
+    als(u, s, "materialwart")
+    groesse(s, 1280, 900)
+    laden(s, f"/materialablage/durchgang/{rid}", "#mat-inhalt .mat-protokoll .abschnittskopf")
+    k = s.js(f"{KOPF_JS}('Sammelprotokoll')")
+    assert k and (k["h2"], k["aktion"], k["zeile"]) == ("Sammelprotokoll", "Protokoll (PDF)", True), k
+    assert "Sammelprotokoll (PDF)" not in s.js("[...document.querySelectorAll('#mat-inhalt a')].map((a) => a.textContent).join('|')")
+
+
 # --- Ablauf ---------------------------------------------------------------------------------------------------------------------
 
 def test_browser():
@@ -2263,7 +2473,10 @@ def test_browser():
                                                                lambda: tippflaechen(u, d, t), lambda: grosse_schrift(u, d, t))),
                     ("16. Kleinigkeiten, Leerzustand", (lambda: farben_und_kopfleiste(u, d, s, t), lambda: am_finger(u, d, t),
                                                         lambda: pruefen_und_formular(u, d, s, t), lambda: seitentitel(u, d, s),
-                                                        lambda: leerzustand(u, d, s, t)))):
+                                                        lambda: leerzustand(u, d, s, t))),
+                    ("17. Bausteine der Plattform", (lambda: bilder_und_abschnittskoepfe(u, d, s), lambda: zurueck_und_felder(u, d, s),
+                                                     lambda: schublade_und_pruefung_am_finger(u, d, t),
+                                                     lambda: sammelprotokoll_im_kopf(u, d, s)))):
                 los = time.time()
                 for schritt in schritte:
                     schritt()

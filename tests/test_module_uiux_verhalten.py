@@ -22,11 +22,10 @@ from test_smoke import H, make_app  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COMMON = "app/static/js/common.js"
-MAT = "app/material/static/material.js"
+# Die Skripte der Materialablage prüft seit dem Umbau C1 (Dezember 2026) test_regeln_quelltext.py::
+# test_bausteine_der_plattform (kein Nachbau) und test_mat_*_browser.py (Verhalten).
 JS = ["app/static/js/common.js", "app/static/js/wiki.js", "app/static/js/map.js", "app/static/js/pruefungen.js",
-      "app/static/js/admin.js", "app/static/js/markdown.js", "app/static/js/public.js", "app/static/js/profile.js",
-      MAT, "app/material/static/freigaben.js", "app/material/static/unterschrift.js", "app/material/static/global.js",
-      "app/material/static/profil_unterschrift.js"]
+      "app/static/js/admin.js", "app/static/js/markdown.js", "app/static/js/public.js", "app/static/js/profile.js"]
 
 
 def lies(pfad):
@@ -49,8 +48,7 @@ def test_a1_zurueck_schliesst_overlays():
     assert "if (!dlg.open) dlg.showModal();\n    dialogVerlauf(dlg);" in dlg
     conf = co[co.index("  function confirm(text, okLabel, neinLabel, opt = {}) {"):co.index("  function fmtDate(")]
     assert "dlg.showModal();\n      dialogVerlauf(dlg);" in conf
-    for pfad, anzahl in (("app/static/js/map.js", 1), ("app/static/js/pruefungen.js", 3), (MAT, 2),
-                         ("app/material/static/freigaben.js", 1), ("app/material/static/unterschrift.js", 1)):
+    for pfad, anzahl in (("app/static/js/map.js", 1), ("app/static/js/pruefungen.js", 3)):
         assert lies(pfad).count("S.dialogVerlauf(") == anzahl, pfad
     # Jedes showModal außerhalb von S.dialog/S.confirm hat seinen Verlauf.
     for pfad in JS:
@@ -64,7 +62,6 @@ def test_a1_zurueck_schliesst_overlays():
     assert 'S.klassenVerlauf(side, "open", () => side.classList.remove("open"), () => getComputedStyle(side).position === "fixed");' \
         in lies("app/static/js/wiki.js")
     assert "S.klassenVerlauf(side, \"open\"" in lies("app/static/js/public.js")
-    assert 'S.klassenVerlauf(leiste, "open", () => leisteZu(true), alsSchublade);' in lies(MAT)
     assert 'S.klassenVerlauf(panel, "open", closePanel);' in lies("app/static/js/map.js")
     assert "verlauf = S.overlayVerlauf(() => { verlauf = null; close(); });" in lies("app/static/js/markdown.js")
     # Die Leitstelle hat keine eigene Rückfrage mehr (A4) – also auch kein eigenes <dialog> ohne Verlauf.
@@ -85,20 +82,14 @@ def test_a2_fehler_am_feld():
     alt = re.compile(r"toast\((\w+)\.message, true\);\s*\w+\.disabled = false|\w+\.disabled = false; (S\.)?toast\(\w+\.message, true\)")
     for pfad in JS:
         assert not alt.search(lies(pfad)), (pfad, alt.search(lies(pfad)).group(0))
-    mat = lies(MAT)
-    # Pflicht „Grund“ sichtbar: Ausnehmen mit „(Pflicht)“ in der Beschriftung, in der Prüfleiste als Satz.
-    assert '<label for="dn-grund">Grund (Pflicht)</label>' in mat
-    assert 'S.feldFehler($("#dn-grund", body), "Bitte einen Grund angeben – er steht im Sammelprotokoll.")' in mat
-    # Seit UI/UX vor dem Merge (B2) steht das Feld Grund im Dialog „Prüfung festschreiben“: Pflicht in der Beschriftung.
-    assert '${grundPflicht ? " (Pflicht – ohne Mangel)" : " (freiwillig – die Mängel stehen im Protokoll)"}' in mat
-    assert 'S.feldFehler(grundFeld, `Ohne Mangel braucht „${ERGEBNIS[daten.ergebnis]}“ einen Grund.`)' in mat
-    # Pflichtfelder in Dialogen der anderen Module.
+    # Pflichtfelder in Dialogen der anderen Module (die der Materialablage – „Artikel ausnehmen“, „Prüfung festschreiben“,
+    # „Freigabe erteilen“ – im Browser: test_mat_oberflaeche_browser.py, test_mat_pruefung_browser.py,
+    # test_mat_bestand_browser.py).
     for pfad, teil in (("app/static/js/pruefungen.js", 'S.feldFehler($("#lg-titel", body), "Bitte einen Titel angeben.")'),
                        ("app/static/js/pruefungen.js", 'S.feldFehler($("#tn-name", body), "Bitte den Nachnamen angeben.")'),
                        ("app/static/js/map.js", 'S.feldFehler(titel, "Bitte einen Titel für das Album angeben.")'),
                        ("app/static/js/admin.js", 'S.feldFehler(body.querySelector("#u-email"), EMAIL_FEHLT)'),
-                       ("app/static/js/wiki.js", 'S.feldFehler(body.querySelector("#c-text"), "Der Kommentar ist leer.")'),
-                       ("app/material/static/freigaben.js", 'S.feldFehler(feld("mf-person"), "Bitte zuerst eine Person wählen.")')):
+                       ("app/static/js/wiki.js", 'S.feldFehler(body.querySelector("#c-text"), "Der Kommentar ist leer.")')):
         assert teil in lies(pfad), (pfad, teil)
     css = lies("app/static/css/app.css")
     assert ':is(input, select, textarea)[aria-invalid="true"] { border-color: var(--rot); box-shadow: inset 0 0 0 1px var(--rot); }' in css
@@ -121,15 +112,8 @@ def test_a3_ein_menuebaustein():
     assert lies("app/static/js/wiki.js").count("S.menueSchwebend(") == 4
     # Ein Eintrag → grauer Knopf: Mailversand, Nacharbeit, Prüfdurchgänge (ohne Anlegen), Leitstelle eigenes Konto. Seit
     # dem Maßnahmenplan F16 (04.12.2026) bleibt „Löschen“ der Prüfungsleistung allein im „Mehr“ (alsMenue).
-    mat = lies(MAT)
-    assert "S.menue({ art: \"mat-menue\", links: true, eintraege: [{ text: \"Alle erledigt\"" in mat
-    assert 'S.menue({ art: "mat-menue", links: true, eintraege: [{ text: "Als CSV herunterladen"' in mat
-    assert '(DARF.verwalten || DARF.pruefen) && { text: "Prüfdurchgang anlegen"' in mat
     assert 'u.id !== STROEMIS.user.id && { text: "Löschen", attrs: \'data-act="delete"\' }' in lies("app/static/js/admin.js")
     assert '${zeilenMenue([["Löschen", `data-act="${praefix}-del" data-lid="${l.id}"`]], true)}' in lies("app/static/js/pruefungen.js")
-    # Kurze Sätze unter den Einträgen (am 390er höchstens zwei Zeilen): keiner länger als 45 Zeichen.
-    saetze = re.findall(r'satz: "([^"]+)"', mat)
-    assert len(saetze) >= 15 and all(len(x) <= 45 for x in saetze), [x for x in saetze if len(x) > 45]
     print("A3/D1 Ein Menübaustein bestanden.")
 
 
@@ -137,7 +121,7 @@ def test_a4_rueckfrage_nicht_endgueltig():
     co = lies(COMMON)
     assert 'class="${opt.endgueltig === false ? "btn" : "btn danger"}" id="c-ok"' in co
     assert "Bist du sicher?" not in co.replace('titel: t || "Bist du sicher?"', "")   # nur noch Rückfall ohne Frage
-    stellen = {"app/static/js/admin.js": 2, "app/static/js/wiki.js": 1, MAT: 3, "app/material/static/freigaben.js": 1}
+    stellen = {"app/static/js/admin.js": 2, "app/static/js/wiki.js": 1}
     for pfad, n in stellen.items():
         assert lies(pfad).count("{ endgueltig: false }") >= n, pfad
     admin = lies("app/static/js/admin.js")
@@ -169,9 +153,6 @@ def test_a16_beschriftungen_d2_d3():
     w = lies("app/static/js/wiki.js")
     assert 'aria-label="Konto suchen"' in w and '<label for="be-body">' in w and '<label for="be-col-${i}">' in w
     # D2: dritte Aktion links außen, Infodialog mit grauem „Schließen“, „Teilen“ mit „Abbrechen“.
-    mat = lies(MAT)
-    # Seit dem 04.11.2026 nur noch „Zuordnung entfernen“ – „Verknüpfung entfernen“ (Prüfanleitung) entfiel mit der Funktion.
-    assert 'class="btn secondary dlg-neben" id="nz-weg"' in mat and ">OK</button>" not in mat
     assert '<button class="btn secondary dlg-neben" id="ic-clear" type="button">Entfernen</button>' in w
     assert 'data-close type="button">Abbrechen</button><button class="btn" id="sh-save"' in w
     assert "dialog .dlg-actions > .dlg-neben { margin-right: auto; }" in lies("app/static/css/app.css")

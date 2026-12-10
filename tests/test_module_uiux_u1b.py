@@ -24,7 +24,6 @@ import re
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_CSS = "app/static/css/app.css"
-MAT_CSS = "app/material/static/material.css"
 RK_CSS = "app/static/css/pruefungen.css"
 
 
@@ -65,11 +64,13 @@ def test_a5_text_auf_hellen_flaechen():
         assert kontrast(t["--anthrazit"], t[flaeche]) >= 4.5, flaeche
     # Das Hausrot und das Grau reichen dort nicht – deshalb die Regel.
     assert kontrast(t["--rot"], t["--rot-hell"]) < 4.5 and kontrast(t["--grau"], t["--rot-hell"]) < 4.5
-    css, rk, mat = lies(APP_CSS), lies(RK_CSS), lies(MAT_CSS)
+    css, rk = lies(APP_CSS), lies(RK_CSS)
     regel = css[css.index("/* Text auf hellen Flächen (UI/UX A5"):]
     regel = regel[:regel.index("{ color: var(--anthrazit); }")]
     # .tn-karte.offen und die roten Zeilen der Teilnehmenden gibt es seit Plan Phase 5c (F9) nicht mehr.
-    for flaeche in (".callout", ".zelle.st-mangelhaft", ".mat-mangelzeile", ".mat-importhinweis.bad", ".mat-fs-maengel"):
+    # Die Flächen der Materialablage (.mat-mangelzeile, .mat-importhinweis.bad, .mat-fs-maengel) misst seit dem Umbau C1
+    # test_mat_oberflaeche_browser.py (farben_und_kopfleiste, zurueck_und_felder).
+    for flaeche in (".callout", ".zelle.st-mangelhaft"):
         assert flaeche in regel, flaeche
     # Links und Textknöpfe sind seit dem Maßnahmenplan vom 08.12.2026 (Phase 1) überall Anthrazit – keine eigene Regel
     # für Flächen mehr.
@@ -92,11 +93,11 @@ def test_a5_text_auf_hellen_flaechen():
     assert "background: var(--rot-hell); color: var(--rot-auf-flaeche); font-size: 1.7rem" in css      # Profilbild
     assert ".zelle.st-mangelhaft .txt, .zelle.st-nachpruefung_mangelhaft .txt { color: var(--status-gesperrt-text); }" in rk
     assert "background: var(--rot-hell); color: var(--rot-auf-flaeche); font-size: var(--fs-marke)" in rk     # .tn-bild
-    # Kein Rot auf Rot-hell mehr als Schrift.
-    for datei in (css, rk, mat):
+    # Kein Rot auf Rot-hell mehr als Schrift (material.css: test_regeln_quelltext.py::test_tokens_im_materialblatt).
+    for datei in (css, rk):
         assert not re.search(r"background: var\(--rot-hell\); color: var\(--rot\);", ohne_kommentare(datei))
-    # Fokus in Menüeinträgen: Rahmen bleibt (kein outline: none), Stern mit anthrazitfarbener Kontur.
-    assert ".mat-menue-liste a:hover, .mat-menue-liste a:focus-visible { background: var(--grau-hell); outline: none; }" not in mat
+    # Fokus in Menüeinträgen: Rahmen bleibt (kein outline: none; material.css: test_regeln_quelltext.py::
+    # test_bausteine_der_plattform), Stern mit anthrazitfarbener Kontur.
     assert "outline-offset: -3px; box-shadow: none; }" in css
     assert ".tree .fav { color: var(--gelb); -webkit-text-stroke: 1px var(--anthrazit); paint-order: stroke fill; }" in css
     assert kontrast(t["--anthrazit"], t["--grau-hell"]) >= 3
@@ -128,7 +129,7 @@ def coarse_bloecke(css):
 
 
 def test_a8_tippflaechen():
-    css, rk, mat = lies(APP_CSS), lies(RK_CSS), lies(MAT_CSS)
+    css, rk = lies(APP_CSS), lies(RK_CSS)
     touch = coarse_bloecke(css)
     assert (":where(main) :where(input:not([type=checkbox], [type=radio], [type=file], [type=hidden], [type=range], [type=color]),\n"
             "    select, .btn):not(:where(.ed-bubble, .ed-ctx, .toastui-editor-defaultUI) *) { min-height: 44px; }") in touch
@@ -142,7 +143,7 @@ def test_a8_tippflaechen():
     assert ".start-liste li > a { align-items: center; min-height: 44px; }" in touch
     assert '<span class="start-meta">${S.wann(meta(r))}</span></a></li>' in lies("app/static/js/wiki.js")
     assert ".maengel-filter label.inline { min-height: 44px; }" in coarse_bloecke(rk)
-    assert ".mat-na-werte > summary { display: flex; align-items: center; min-height: 44px;" in coarse_bloecke(mat)
+    # „alle Werte“ der Nacharbeit misst test_mat_oberflaeche_browser.py::schublade_und_pruefung_am_finger (Umbau C1).
     print("A8 bestanden.")
 
 
@@ -157,11 +158,8 @@ def test_a9_grosse_schrift():
 # 44-px-Regeln, die bewusst ohne pointer: coarse gelten (Bericht U1b, A15): Prüf- und Bewertungsdialog, Bild- und Griffmaße,
 # Leisten- und Schubladenknöpfe in schmalen Fenstern (auch mit Maus), Karten-Häkchen in Container-Abfragen (die Nullkacheln
 # der Übersicht sind seit Plan Phase 2, F5 eine Textzeile).
+# material.css: test_regeln_quelltext.py::test_44px_nur_am_finger (Umbau C1).
 A15_BEWUSST = {
-    MAT_CSS: (".mat-suchzeile > .mat-side-auf", ".mat-abschluss-zeile .btn", ".mat-us-feld .btn", ".mat-lb-pfeil",
-              ".mat-nav.eng .mat-side-auf", ".mat-side-zu", ".mat-ergebnis button", "td.mat-k-wahl .mat-wahl-feld",
-              # Phase 6, F18: „☰“ und der Pfad daneben, solange die Leiste eine Schublade ist (eine Zeile, 44 px hoch).
-              ".mat-suchzeile.ohne-feld > .mat-side-auf", ".mat-pfad-oben #mat-inhalt .mat-pfad"),
     RK_CSS: (".erg-knopf", ".vk-zeile", ".zelle-zeile .zelle", ".stoppuhr .su-knoepfe .btn", ".krit-zeile", ".medien-wahl li .btn",
              ".medien-knopf", ".bew-wahl button"),
     APP_CSS: (".maskottchen img", ".locate-banner img", ".ed-resize", ".lb-side .close"),
@@ -183,13 +181,12 @@ def test_a15_touchregeln():
     # „Mehr“ und (seit F9 des Maßnahmenplans vom 04.12.2026) das Profilmenü der Kopfleiste.
     assert ("@media (pointer: coarse) { .nav :is(.nav-mehr-liste, .nav-profil-liste) :is(a, button) { min-height: 44px; } }"
             in css)
-    assert "@media (pointer: coarse) { .mv-alle a { min-height: 44px; } }" in lies(MAT_CSS)
     assert "@media (pointer: coarse) { .tn-karte .tn-kopf .linkbtn { min-height: 44px; } }" in lies(RK_CSS)
     print("A15 bestanden.")
 
 
 def test_d4_ein_menue():
-    css, mat = lies(APP_CSS), lies(MAT_CSS)
+    css = lies(APP_CSS)
     assert "details:is(.menue, .mat-menue, .zeilenmenue) { position: relative; display: inline-block; }" in css
     assert ":is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste) { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; }" in css
     assert ":is(.menue-schwebend, .tree-menu) { position: absolute; z-index: 1400; }" in css
@@ -197,17 +194,17 @@ def test_d4_ein_menue():
     assert "font-weight: 600;\n  color: var(--anthrazit); text-align: left;" in css
     # Die alten Einzelbausteine sind weg.
     assert ".zeilenmenue-liste button {" not in css and ".tree-menu button.danger" not in css and ".tree-menu {" not in css
-    assert ".mat-menue-liste {" not in mat and ".mat-menue-liste a {" not in mat
+    # material.css ohne eigene Menüregeln: test_regeln_quelltext.py::test_bausteine_der_plattform (Umbau C1).
     print("D4 bestanden.")
 
 
 def test_d5_abschnittskopf():
-    css, mat, rk = lies(APP_CSS), lies("app/material/static/material.js"), lies("app/static/js/pruefungen.js")
+    css, rk = lies(APP_CSS), lies("app/static/js/pruefungen.js")
     assert ".abschnittskopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;" in css
-    # 8 seit Schritt 41: „Wertetabelle“ mit „Wertetabelle ändern“ auf der Seite „Lebensdauer nach Nutzung“.
-    assert mat.count('<div class="abschnittskopf">') == 8 and "mat-kastenkopf" not in mat
+    # Die Köpfe der Materialablage misst test_mat_oberflaeche_browser.py (Abschnitt 17), ohne Nachbau:
+    # test_regeln_quelltext.py::test_bausteine_der_plattform (Umbau C1).
     assert rk.count('<div class="abschnittskopf">') == 5 and "reiter-kopf" not in rk
-    assert ".mat-kastenkopf {" not in lies(MAT_CSS) and ".reiter-kopf {" not in lies(RK_CSS)
+    assert ".reiter-kopf {" not in lies(RK_CSS)
     profil = lies("app/templates/profil.html")
     assert '<div class="abschnittskopf"><h3 class="us-titel">Unterschrift</h3>{{ us_knoepfe }}</div>' in profil
     assert '<div class="abschnittskopf"><h2>Unterschrift</h2>{{ us_knoepfe }}</div>' in profil
@@ -218,9 +215,9 @@ def test_d5_abschnittskopf():
 def test_d6_leerzustand():
     css = lies(APP_CSS)
     assert ".leerzustand { color: var(--grau); padding: 14px 0; max-width: var(--zeilenbreite); }" in css   # Zeilenlänge seit F15
-    assert ".empty {" not in css and ".mat-leer {" not in lies(MAT_CSS) and ".pruef .leer {" not in lies(RK_CSS)
-    for datei in ("app/material/static/material.js", "app/static/js/pruefungen.js", "app/static/js/map.js",
-                  "app/static/js/wiki.js", "app/static/js/public.js", "app/material/static/freigaben.js"):
+    # Die Materialablage (material.css, material.js, freigaben.js): test_regeln_quelltext.py::test_bausteine_der_plattform.
+    assert ".empty {" not in css and ".pruef .leer {" not in lies(RK_CSS)
+    for datei in ("app/static/js/pruefungen.js", "app/static/js/map.js", "app/static/js/wiki.js", "app/static/js/public.js"):
         js = lies(datei)
         assert 'class="empty"' not in js and 'class="mat-leer"' not in js and '<div class="leer">' not in js, datei
         assert "leerzustand" in js, datei
@@ -240,7 +237,6 @@ def test_d7_statusmarken():
         assert kontrast(t["--weiss"], t[flaeche]) >= 4.5
     # Eine Umbruchregel: --radius-gross, kein freier Radius.
     assert "#u-freigaben .badge {\n  border-radius: var(--radius-gross); line-height: 1.3; }" in css
-    assert "border-radius: 9px" not in lies(MAT_CSS)
     print("D7 bestanden.")
 
 
@@ -251,8 +247,7 @@ def test_d8_reiter():
     # Rot nur im laufenden Lehrgang (Plan Phase 5c, F8).
     assert '<span class="reiter-zahl${handeln(lg) ? " offen" : ""}" title="offene Mängel">' in rk and "badge rot\">${lg.offene_maengel}" not in rk
     assert ".reiter-zahl.offen { background: var(--rot); color: var(--weiss); }" in css
-    mat = lies("app/material/static/material.js")
-    assert mat.count('<div class="c-tabs reiter-linie mat-reiter" role="tablist"') == 2
+    # Die Reiter der Materialablage im Dialog misst test_mat_oberflaeche_browser.py::reiter_im_dialog_und_ultrawide.
     print("D8 bestanden.")
 
 
@@ -260,7 +255,7 @@ def test_d9_textknopf():
     css = lies(APP_CSS)
     assert ("@media (pointer: coarse) { .lnk { padding-top: 14px; padding-bottom: 14px; margin-top: -14px; margin-bottom: -14px; } }"
             in css)
-    assert ".lnk { min-height" not in css and ".lnk { min-height: 44px; }" not in lies(MAT_CSS)
+    assert ".lnk { min-height" not in css
     print("D9 bestanden.")
 
 
@@ -292,7 +287,8 @@ def test_d11_tokens():
     t = tokens()
     for name in ("--abdunkeln-leicht", "--abdunkeln", "--abdunkeln-stark", "--fokus-hof", "--markierung", "--ok-hell"):
         assert name in t, name
-    for datei in (APP_CSS, MAT_CSS, RK_CSS):
+    # material.css: test_regeln_quelltext.py::test_tokens_im_materialblatt (Umbau C1).
+    for datei in (APP_CSS, RK_CSS):
         css = ohne_kommentare(lies(datei))
         if datei == APP_CSS:
             css = css[css.index("\n}\n", css.index(":root {")):]

@@ -146,28 +146,8 @@ def leitstelle_browser(u):
 # --- A3 Rest -----------------------------------------------------------------------------------------------------------
 
 def test_bilder_statisch():
-    mat = lies("app/material/static/material.js")
-    for stueck in ('<img class="mat-ordnerfoto" src="${esc(d.vorschau)}" alt="" width="96" height="96">',
-                   '<img class="mat-mini" src="${esc(a.vorschau)}" alt="" width="40" height="40" loading="lazy">',
-                   '<img class="mat-mini" src="${esc(x.vorschau)}" alt="" width="40" height="40" loading="lazy">',
-                   '<img class="mat-mini" src="${esc(f.vorschau)}" alt="" width="64" height="64">',
-                   '<img class="mat-produktbild" src="${esc(p.bild_mittel || p.bild)}" alt="" width="180" height="180">',
-                   '<img class="mat-psa-bild" src="${esc(p.vorschau)}" alt="" width="88" height="88">',
-                   'alt="Foto zur Meldung" width="72" height="72" loading="lazy">'):
-        assert stueck in mat, stueck
-    assert mat.count('<img class="mat-mini" src="${esc(p.vorschau)}" alt="" width="40" height="40">') == 2
-    assert mat.count('alt="Foto zu ${esc(x.text)}" width="64" height="64">') == 2
-    # Die Kästen dazu stehen im CSS – ändert sich dort eine Größe, gehört sie hier nachgezogen.
-    css = lies("app/material/static/material.css")
-    for regel in (".mat-mini { width: 40px; height: 40px;", ".mat-produktbild { width: 180px; height: 180px;",
-                  ".mat-ordnerfoto { display: block; width: 96px; height: 96px;", ".mat-psa-bild { display: block; width: 88px; height: 88px;",
-                  ".mat-mangel-fotos .mat-mini { width: 64px; height: 64px;", ".mat-meldung-fotos img { width: 72px; height: 72px;",
-                  ".mat-punkt-foto img { width: 64px; height: 64px;", ".mat-vs-bild img { display: block; width: 72px; height: 72px;",
-                  ".mat-ue-bild img { width: 56px; height: 56px;", ".mv-bild { flex: 0 0 52px; width: 52px; height: 52px;"):
-        assert regel in css, regel
-    assert ".mg-bild { flex: 0 0 72px; width: 72px; height: 72px;" in lies("app/material/static/global.css")
-    assert 'class="mv-bild" src="${esc(a.vorschau)}" alt="" width="52" height="52" loading="lazy">' in lies("app/material/static/suche.js")
-    assert 'class="mg-bild" src="${esc(t.vorschau)}" alt="" width="72" height="72" loading="lazy">' in lies("app/material/static/global.js")
+    # Die Bilder der Materialablage (material.js, suche.js, global.js und ihre Kästen in material.css, global.css) prüft
+    # seit dem Umbau C1 test_regeln_quelltext.py::test_bilder_mit_massen, gemessen in test_mat_oberflaeche_browser.py.
     karte = lies("app/static/js/map.js")
     assert '<img src="${esc(a.cover)}" alt="" width="56" height="56">' in karte
     assert 'width="256" height="256" loading="lazy">' in karte and '${S.webMasse(p.width, p.height)}>' in karte

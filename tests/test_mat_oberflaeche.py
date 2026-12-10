@@ -34,6 +34,12 @@ test_mat_oberflaeche_uebung_browser.py.
   8. Übungsdatei uebung/material.js mit Node: Teile und Abläufe wie app/einfuehrung.py, Bestand aus Platzhaltern.
   9. Übung mit Katalog: Auswahl je Rolle, Übungsseite nur mit Katalogfeldern, Bildausnahme und CSP, Zwischenspeicher,
      DEMO-Kategorie, zwei Änderungen in einer Sekunde.
+
+Seit Teil C1 (plattformweite Dateien, Dezember 2026) der Materialteil von test_module_startseite.py und
+test_module_pwa_kontakt.py:
+ 10. Startseite: Kachel der Materialablage je Rolle, „Meine PSA“, „Zuletzt besucht“ mit Artikeln, die Zahlen wie die
+     Übersicht samt „Zu erledigen“, die 404 der Materialablage mit Suchfeld und zuletzt besuchten Zielen.
+ 11. Fuß der Plattform auf den Seiten der Materialablage und der öffentlichen Prüfseite.
 """
 import hashlib
 import json
@@ -752,6 +758,183 @@ def test_katalog_zwei_aenderungen_in_einer_sekunde():
                            (w.ids["form_gurte"],))
         assert _auswahl(app)["formulare"][0]["punkte"][0]["text"] == "Platzhalter geändert"
     print("Katalog: zwei Änderungen in einer Sekunde bestanden.")
+
+
+# --- 10. Startseite: die Kachel der Materialablage ---------------------------------------------------------------------------
+# Seit Teil C1 des Umbaus (Dezember 2026) aus test_module_startseite.py: dort bleibt die Startseite über alle Module (Route,
+# Rechte je Rolle, „Zuletzt besucht“, „Neu seit dem Besuch“, Abschnitte, „Zu erledigen“, Fehlerseite); hier, was die
+# Materialablage zur Startseite beiträgt.
+
+def _start(c):
+    r = c.get("/api/start")
+    assert r.status_code == 200, r.get_json()
+    return r.json
+
+
+def _kachel(d, modul):
+    return next((k for k in d["kacheln"] if k["modul"] == modul), None)
+
+
+def _erledigen(d, modul):
+    return [z for z in d["zu_erledigen"] if z["modul"] == modul]
+
+
+def _zahlen(d, modul):
+    """Alle Zahlen eines Moduls: aus der Kachel und aus „Zu erledigen“ (dort stehen sie dann nicht mehr in der Kachel)."""
+    k = _kachel(d, modul)
+    return dict({z["art"]: z["zahl"] for z in k["zeilen"]}, **{z["art"]: z["zahl"] for z in _erledigen(d, modul)})
+
+
+def _merker(app, uid):
+    return {z["schluessel"] for z in zeilen(app, "SELECT schluessel FROM mat_meta WHERE schluessel IN (?, ?)",
+                                            (f"start:besuch:{uid}", f"start:ziele:{uid}"))}
+
+
+def test_startseite_kachel_je_rolle():
+    """Die Kachel „Materialablage“ je Rolle: ein Mitglied ohne Freigabe sieht sie leer (Name, Pfad, Beschreibung, keine
+    Zeile, nichts zu erledigen); Materialwart und Prüfer der Gliederung sehen nur sie – die drei neuen Artikel warten auf
+    die Eingangsprüfung, verlinkt auf „Prüfungen“, mit dem Fortschritt (3 im Bestand, 0 geprüft). Eine Person ohne
+    Modulzugang mit zugeordnetem Artikel bekommt „Meine PSA“ als eigene Kachel. „Zuletzt besucht“ merkt sich einen
+    Artikel mit Nummer und Produkt – einen fremden (404) gar nicht – und lässt ihn fallen, sobald die Freigabe weg ist."""
+    # Herkunft: test_module_startseite.py::test_rechte_je_rolle (Materialteil: Mitglied, Materialwart und Prüfer, Meine
+    # PSA, fremder Artikel), ::test_zuletzt_besucht (Artikel, Wegfall nach entzogener Freigabe).
+    from mat_welt import psa_zuordnen
+    with tempfile.TemporaryDirectory() as tmp:
+        t = psa_welt(tmp)
+        d = _start(t.mitglied)
+        assert [k["modul"] for k in d["kacheln"]] == ["material"], d["kacheln"]
+        assert _kachel(d, "material") == {"modul": "material", "name": "Materialablage", "pfad": "/materialablage",
+                                          "beschreibung": "Ausrüstungsbestand und Prüfnachweise", "zeilen": []}
+        assert d["zu_erledigen"] == []
+        for c in (t.w, t.k["pruefer"]):
+            d = _start(c)
+            assert [k["modul"] for k in d["kacheln"]] == ["material"] and d["abschnitte"] is not None, d["kacheln"]
+            assert _zahlen(d, "material") == {"neu": 3} and _kachel(d, "material")["zeilen"] == []
+            neu = _erledigen(d, "material")[0]
+            assert neu["href"] == "/materialablage/pruefungen?status=neu#zu-pruefen" and (neu["bestand"], neu["geprueft"]) == (3, 0), neu
+        # „Meine PSA“ ohne Modulzugang.
+        psa_zuordnen(t, t.art[0], t.person_id)
+        d = _start(t.person)
+        assert [k["modul"] for k in d["kacheln"]] == ["meine_psa"], d["kacheln"]
+        k = _kachel(d, "meine_psa")
+        assert (k["name"], k["pfad"]) == ("Meine PSA", "/materialablage/meine-psa"), k
+        assert _zahlen(d, "meine_psa") == {"psa": 1, "psa_dringend": 1}       # neu (ohne Prüfung) zählt als nicht einsatzbereit
+        assert {z["art"]: z["zahl"] for z in k["zeilen"]} == {"psa": 1} and _erledigen(d, "meine_psa")[0]["modulname"] == "Meine PSA"
+        # „Zuletzt besucht“: ein fremder Artikel (404) wird nicht gemerkt, ein sichtbarer mit Nummer und Produkt.
+        u, uid = neues_konto(t.app, "besucher@example.org", name="Besucher Platzhalter")
+        assert u.get(f"/materialablage/artikel/{t.art[1]}").status_code == 404
+        assert _merker(t.app, uid) == set()
+        from mat_welt import freigeben
+        freigeben(t.adm, t.gid, uid, "lesen")
+        assert u.get(f"/materialablage/artikel/{t.art[0]}").status_code == 200
+        z = {e["modul"]: e for e in _start(u)["zuletzt"]}
+        assert z["material"]["href"] == f"/materialablage/artikel/{t.art[0]}" and z["material"]["titel"].startswith("M-"), z
+        assert z["material"]["zusatz"] == "Testwerk HMS Beta" and z["material"]["modulname"], z
+        # Was nicht mehr sichtbar ist, fällt beim Zeigen weg.
+        sql(t.app, "DELETE FROM mat_folder_grant WHERE user_id = ?", (uid,))
+        from app.material.services import rechte as mat_rechte
+        with t.app.app_context():
+            mat_rechte.sicht_verwerfen()
+        assert _start(u)["zuletzt"] == []
+    print("Startseite: Kachel je Rolle bestanden.")
+
+
+def test_startseite_zahlen_wie_uebersicht():
+    """Die Zahlen der Kachel sind die der Übersicht (GET /api/material/start) – für Plattform-Verwaltung, Materialwart,
+    Prüfer, Führung und Katalogpflege; nur Arten mit Zahl. Was zu tun ist (gesperrt, überfällig, bald fällig, Mängel),
+    steht unter „Zu erledigen“ mit Modul „Materialablage“ und Sprung auf „Prüfungen“ bzw. die Übersicht – die Kachel bleibt
+    dann leer. Ohne Bestand (Mitglied ohne Freigabe) zeigt sie die eigene PSA; „Meine PSA“ allein steht als dringend unter
+    „Zu erledigen“, „zugeordnet“ bleibt in ihrer Kachel."""
+    # Herkunft: test_module_startseite.py::test_zahlen_materialablage_wie_uebersicht (ganz; die Quelltext-Stellen
+    # „ruft dieselben Dienste“ sind durch den Vergleich der Zahlen ersetzt), ::test_zu_erledigen (Materialteil: Modulname,
+    # leere Kachel, Meine PSA).
+    from datetime import datetime, timedelta, timezone
+
+    from mat_welt import psa_zuordnen, zustand
+    with tempfile.TemporaryDirectory() as tmp:
+        t = psa_welt(tmp)
+        heute = datetime.now(timezone.utc).date()
+        zustand(t.app, t.art[0], last_inspected_on=(heute - timedelta(days=400)).isoformat(),
+                next_due_on=(heute - timedelta(days=5)).isoformat())
+        zustand(t.app, t.art[1], last_inspected_on=(heute - timedelta(days=350)).isoformat(),
+                next_due_on=(heute + timedelta(days=10)).isoformat())
+        with post_mangel():
+            assert mangel_melden(t.k["fuehrung"], t.art[2]).status_code == 201
+        for c in (t.adm, t.w, t.k["pruefer"], t.k["fuehrung"], t.k["katalog"]):
+            u = c.get(f"{API}/start").json
+            d = _start(c)
+            soll = {"gesperrt": u["zaehlung"]["gesperrt"], "ueberfaellig": u["zaehlung"]["ueberfaellig"],
+                    "lebensdauer": u["zaehlung"]["lebensdauer"], "neu": u["zaehlung"]["neu"],
+                    "bald_faellig": u["zaehlung"]["bald_faellig"], "maengel": u["maengel_gesamt"], "antraege": u["antraege_offen"]}
+            z = _zahlen(d, "material")
+            assert z == {a: n for a, n in soll.items() if n}, (z, soll)
+            # Die Meldung sperrt – der gesperrte Artikel steht vorn (Maßnahmenplan 08.12.2026, Phase 3, F26).
+            assert (z["ueberfaellig"], z["bald_faellig"], z["maengel"], z["gesperrt"]) == (1, 1, 1, 1), z
+            e = {x["art"]: x for x in _erledigen(d, "material")}
+            for art in ("gesperrt", "ueberfaellig", "bald_faellig"):
+                assert e[art]["href"] == f"/materialablage/pruefungen?status={art}#zu-pruefen", e[art]
+            assert e["bald_faellig"]["tage"] == u["schwelle_tage"] and e["maengel"]["href"] == "/materialablage"
+            assert all(x["modulname"] == "Materialablage" for x in e.values()), e
+            assert _kachel(d, "material")["zeilen"] == [], _kachel(d, "material")
+        # Ohne Bestand (Mitglied ohne Freigabe): die eigene PSA in der Kachel der Materialablage.
+        psa_zuordnen(t, t.art[0], t.mitglied_id)
+        d = _start(t.mitglied)
+        assert _zahlen(d, "material") == {"psa": 1, "psa_dringend": 1}
+        assert _kachel(d, "material")["zeilen"][0]["href"] == "/materialablage/meine-psa"
+        # „Meine PSA“: „nicht einsatzbereit“ unter „Zu erledigen“, „zugeordnet“ bleibt in der Kachel.
+        psa_zuordnen(t, t.art[2], t.person_id)                             # gesperrt durch die Meldung
+        d = _start(t.person)
+        assert d["zu_erledigen"] == [{"art": "psa_dringend", "zahl": 1, "href": "/materialablage/meine-psa",
+                                      "modul": "meine_psa", "modulname": "Meine PSA", "dringend": True}], d["zu_erledigen"]
+        assert {z["art"]: z["zahl"] for z in _kachel(d, "meine_psa")["zeilen"]} == {"psa": 1}
+    print("Startseite: Zahlen wie die Übersicht bestanden.")
+
+
+def test_startseite_404_der_materialablage():
+    """„Seite nicht gefunden“ der Materialablage (eigene 404) ist dieselbe Vorlage wie die der Plattform: angemeldet mit
+    Suchfeld zur Strömipedia und den zuletzt besuchten Zielen – nach den Rechten von jetzt (eine beschränkte Seite fällt
+    weg, das Suchfeld bleibt)."""
+    # Herkunft: test_module_startseite.py::test_fehlerseite_404 (Materialteil); die Fehlerseite selbst prüft dort weiter.
+    with tempfile.TemporaryDirectory() as tmp:
+        t = psa_welt(tmp)
+        r = t.adm.post("/api/wiki/pages", json={"title": "Platzhalter Intern Fehler", "content": "Platzhalter"})
+        assert r.status_code == 201, r.get_json()
+        seite = r.json["page"]
+        u, _ = neues_konto(t.app, "fehler2@example.org", name="Fehler Zwei", rechte={"wiki": 1, "material": 1})
+        assert u.get(f"/api/wiki/pages/{seite['slug']}").status_code == 200
+
+        def teile(html):
+            return ('name="suche"' in html, "Zuletzt besucht" in html, re.findall(r'<span class="start-titel" title="([^"]*)">', html))
+        r = u.get("/materialablage/artikel/999999")
+        assert r.status_code == 404 and teile(r.get_data(as_text=True)) == (True, True, ["Platzhalter Intern Fehler"])
+        assert re.search(r'<form class="start-suche fehler-suche" action="/stroemipedia" method="get" role="search">', r.get_data(as_text=True))
+        assert t.adm.put(f"/api/wiki/pages/{seite['id']}/restrict", json={"read_restricted": True}).status_code == 200
+        assert teile(u.get("/materialablage/artikel/999999").get_data(as_text=True)) == (True, False, [])
+    print("Startseite: 404 der Materialablage bestanden.")
+
+
+# --- 11. Fuß auf den Seiten der Materialablage ---------------------------------------------------------------------------------
+
+FUSS = re.compile(r'<footer class="seitenfuss">(.*?)</footer>', re.S)
+
+
+def test_fuss_auf_den_seiten():
+    """Die Seiten der Materialablage (seite.html) und die öffentliche Prüfseite (pruefen.html) erben von base.html und
+    tragen den Fuß der Plattform genau einmal: Fragen und Fehler mit den Adressen aus den Einstellungen."""
+    # Herkunft: test_module_pwa_kontakt.py::test_fuss_auf_allen_seiten (Materialteil: /materialablage/pruefen,
+    # /materialablage, …/bestand, …/katalog und die Vorlagen pruefen.html, seite.html).
+    with tempfile.TemporaryDirectory() as tmp:
+        w = welt(tmp)
+        fuss = ('<span class="fuss-teil">Fragen: <a href="mailto:verwalter@stroemis.de">verwalter@stroemis.de</a></span>'
+                '<span class="fuss-punkt" aria-hidden="true">·</span>'
+                '<span class="fuss-teil">Fehler: <a href="mailto:bugs@stroemis.de">bugs@stroemis.de</a></span>')
+        with w.app.test_client() as gast:
+            html = gast.get("/materialablage/pruefen").get_data(as_text=True)
+            assert FUSS.findall(html) == [fuss], html[-600:]
+        for pfad in ("/materialablage", "/materialablage/bestand", "/materialablage/katalog", f"/materialablage/ordner/{w.gid}"):
+            html = w.k["adm"].get(pfad).get_data(as_text=True)
+            assert FUSS.findall(html) == [fuss], pfad
+    print("Fuß auf den Seiten bestanden.")
 
 
 if __name__ == "__main__":
