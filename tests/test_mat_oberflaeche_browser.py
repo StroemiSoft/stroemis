@@ -20,7 +20,7 @@ Markup je Ansicht, Seitentitel, Ordnerleiste), prüft test_mat_oberflaeche.py.
      Strömipedia; Häkchen und Rundknopf mit 24 px Trefffläche.
   3. Navigation und Suchzeile am Telefon (Wünsche vom 26./28.10.2026, Gerätetest T2, Runde 3 V4/V8/V9/V11, Liste nach dem
      Merge 11, A10 Ultrawide): „☰“ und die Nummernsuche in der klebenden Zeile, dasselbe Formular, Lupe aus, Esc klappt
-     nichts ein, Drehen hängt zurück (die Katalogsuche behält dabei den Fokus); Schublade schließt bei Tippen daneben ohne, bei Esc und „✕“ mit
+     nichts ein, Drehen hängt zurück (Katalog- und Nummernsuche behalten dabei den Fokus); Schublade schließt bei Tippen daneben ohne, bei Esc und „✕“ mit
      Fokus-Rückkehr; Katalog mit eigener Zeile, Prüfung und Produkt mit „☰“ allein; Reiter in eigener Zeile, bei 344 px
      enger; Reiter im Dialog kleben (quer nicht); Ultrawide als zentrierte Gruppe.
   4. Ordnerleiste und Bestandsbaum (Nachtrag Sammelstand 1, UI/UX B3/B14, Geräte-Nachbesserungen, Gerätetest B13).
@@ -494,7 +494,7 @@ def suchzeile_telefon(u, d, t):
     Formular (eines im Dokument, keines mehr in der Navigation), die Lupe aus, „Suchen“ verborgen, „☰“ 44 px mit „Ordner“
     nur zum Vorlesen; ein Wortlaut in Zeile und Navigation; der Bildlauf hält die Zeile frei (quer weniger). Esc im Feld
     klappt nichts ein. Die Schublade schließt beim Tippen daneben ohne Fokus-Rückkehr, bei Esc und „✕“ mit; Drehen hängt
-    Knopf und Formular zurück in die Navigation und schließt die Schublade."""
+    Knopf und Formular zurück in die Navigation und schließt die Schublade; der Fokus bleibt dabei im Suchfeld."""
     # Herkunft: test_material_suchzeile.py::test_skript_haengt_um, ::test_stil (Wünsche vom 28.10.2026),
     # test_material_geraetetest4.py::test_t2_ein_platzhalter, test_material_nachtrag_sammel.py::
     # test_changelog_fokus_und_readme_csv (Fokus nach Zurück, Esc, „✕“), test_material_l5.py::test_geraete_nachbesserung_zwei
@@ -543,13 +543,15 @@ def suchzeile_telefon(u, d, t):
     assert da(t, "document.querySelector('form.mat-suche').closest('.mat-nav') && document.querySelector('#mat-suchzeile').hidden", 5)
     z = zeile(t)
     assert z["formIn"] == "nav" and z["aufIn"] == "nav" and not z["offen"], z
+    # Den Fokus behält beim Drehen auch die Nummernsuche, wie die Katalogsuche (suchzeile_katalog_pruefung): Am Telefon
+    # wird ihre Zeile erst nach dem Umhängen sichtbar, der Fokus folgt danach (Befund 24).
+    t.js("document.querySelector('#mat-suche input').focus({ preventScroll: true }); true")
+    feld_aktiv = "document.activeElement === document.querySelector('#mat-suche input')"
     groesse(t, 360, 740)
-    assert da(t, "document.querySelector('form.mat-suche').closest('.mat-suchzeile')", 5)
+    assert da(t, f"document.querySelector('form.mat-suche').closest('.mat-suchzeile') && {feld_aktiv}", 5), zeile(t)
     assert not zeile(t)["offen"]                                               # zurück am Telefon: weiter zu
-    # (Den Fokus behält beim Drehen das Suchfeld des Katalogs – suchzeile_katalog_pruefung. Die Nummernsuche verliert ihn:
-    # beim Umhängen ist ihr Ziel noch verborgen – App-Befund im Bericht oberflaeche_a.)
     groesse(t, 1280, 900)
-    assert da(t, "document.querySelector('form.mat-suche').closest('.mat-nav')", 5)
+    assert da(t, f"document.querySelector('form.mat-suche').closest('.mat-nav') && {feld_aktiv}", 5), zeile(t)
     z = zeile(t)
     assert z["suche"]["ph"] == VOLL and z["suche"]["sicht"], z               # ein Wortlaut in Zeile und Navigation (T2)
     groesse(t, 740, 360)                                                      # quer: Zeile oben am Rand, weniger Abstand
@@ -2303,7 +2305,7 @@ def bilder_und_abschnittskoepfe(u, d, s):
     bilder_pruefen(s, "Ordner")
     als(u, s, "materialwart")
     laden(s, f"/materialablage/ordner/{d['gid']}/bericht", "#mat-inhalt .mat-bericht-wahl")
-    w = s.js("""(() => { const l = document.querySelector('label[for="be-pruefer"]'), k = l.querySelector('.info-knopf'), h = l.parentElement.querySelector('.help');
+    w = s.js("""(() => { const l = document.querySelector('label[for="be-pruefer-nennen"]'), k = l.querySelector('.info-knopf'), h = l.parentElement.querySelector('.help');
       const zeile = parseFloat(getComputedStyle(h).lineHeight);
       return [k && k.getAttribute('aria-label'), k && document.getElementById(k.getAttribute('aria-controls')).textContent, h.textContent,
               h.getClientRects().length > 0 && h.getBoundingClientRect().height < zeile * 1.5, document.body.textContent.includes('weder die Seite noch PDF oder CSV')]; })()""")

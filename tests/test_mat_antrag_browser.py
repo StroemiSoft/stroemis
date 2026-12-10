@@ -869,11 +869,19 @@ def export_bericht(u, d, s):
     _frisch(s, "#be-dateien > a[href$='.pdf']", f"/materialablage/ordner/{gid}/bericht-{J}.pdf",
             "contextmenu")
     # „Prüfer nennen“: die Dateien mit -mit-pruefern, der Block „Prüfer im Jahr“ und seine Sprungmarke.
-    tippe(s, "input#be-pruefer")
+    tippe(s, "input#be-pruefer-nennen")
     assert da(s, "document.querySelector('section#be-pruefer')", 10), "Block „Prüfer“"
     assert [x[0] for x in s.js("[...document.querySelectorAll('#be-dateien > a')].map((a) => [a.getAttribute('href')])")] == \
         [f"/materialablage/ordner/{gid}/bericht-{J}-mit-pruefern.pdf", f"/materialablage/export/{gid}-pruefungen-{J}-mit-pruefern.csv"]
     assert "#be-pruefer" in s.js("[...document.querySelectorAll('nav.mat-bericht-sprung a')].map((a) => a.getAttribute('href'))")
+    # Die id „be-pruefer“ trägt nur der Abschnitt: Die Sprungmarke „Prüfer“ führt zu „Prüfer im Jahr“, nicht zum Kästchen
+    # „Prüfer nennen“ (Befund 17).
+    assert s.js("[...document.querySelectorAll('[id=\"be-pruefer\"]')].map((e) => e.tagName)") == ["SECTION"]
+    assert text(s, "#be-pruefer > h2") == f"Prüfer im Jahr {J}", text(s, "#be-pruefer > h2")
+    s.js("scrollTo(0, 0)")
+    tippe(s, 'nav.mat-bericht-sprung a[href="#be-pruefer"]')
+    assert da(s, "location.hash === '#be-pruefer' && Math.abs(document.querySelector('#be-pruefer').getBoundingClientRect().top) < 120", 5), \
+        s.js("[location.hash, document.querySelector('#be-pruefer').getBoundingClientRect().top]")
     _frisch(s, "#be-dateien > a[href$='.csv']", f"/materialablage/export/{gid}-pruefungen-{J}-mit-pruefern.csv")
 
     # Ersetzt: test_material_uebersicht_aus.py::test_oberflaeche_statisch (Häkchen im Dialog, Zeile „Nicht gezeigt“, „i“
