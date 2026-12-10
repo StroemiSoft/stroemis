@@ -16669,3 +16669,40 @@ Einführung (Angebot, Übungsseiten, Übungsdatei, Katalogauswahl, Durchläufe).
   `test_regeln_quelltext.py`.
 - **Abdeckung:** keine Zeile von `app/` verloren; `einfuehrung.py`, `material/routes.py`, `rechte.py`, `katalog.py`,
   `lebensdauer.py` unverändert abgedeckt. Laufzeit der beteiligten Dateien 4,3 → 3,2 min (4 Jobs; Summe 707 → 620 s).
+
+## Tests der Oberfläche nach Funktion, Teil C1 – plattformweite Dateien (09.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion oberflaeche, Teil C1: der Material-Teil von
+`test_module_*`, `test_audit0712_rest.py` und `test_geraetetest_*`. Diese Dateien prüfen die Plattform; ihr Anteil an der
+Materialablage war fast nur Quelltext von material.js/.css. Kein Code der App geändert.
+
+- **`tests/test_mat_oberflaeche_browser.py`** um Abschnitt 17 „Bausteine der Plattform“ (4 Abläufe, rund 9 s) ergänzt:
+  Bilder mit width/height in ihren Maßen (Produktbild 180 × 180), Abschnittsköpfe gemessen (Protokoll, Sammelprotokoll,
+  Herstellerdokumente, „Gilt für“ – Aktion in derselben Zeile, Linie 1 px; „Prüfformular“ nur mit „i“), Rückfrage
+  „Rückruf anlegen“ und benutzte Formularversion mit ihren sichtbaren Sätzen, Jahresbericht mit dem Datenschutzsatz in
+  einer Zeile und dem Rest im „i“, Zurück schließt Großansicht, Rückfrage und „Unterschreiben“, „Artikel ausnehmen“ mit
+  Pflichtgrund am Feld, „Prüfung beginnen“ mit aria-describedby, „Ordner“ über der Leiste (14 px, fett, Anthrazit), die
+  Ordnerleiste am Telefon zu inert und aria-hidden, 44 px am Finger, die Abschlussleiste bei 360 ohne Überbreite.
+- **`tests/test_mat_oberflaeche.py`** um vier Tests (Abschnitte 10–11): die Kachel der Startseite je Rolle mit
+  „Meine PSA“ und Artikeln unter „Zuletzt besucht“ (fallen mit der Freigabe weg), die Zahlen der Kachel gleich denen der
+  Übersicht für fünf Rollen samt „Zu erledigen“ (ersetzt den Quelltext-Vergleich „ruft dieselben Dienste“), die 404 der
+  Materialablage mit Suchfeld und zuletzt besuchten Zielen, der Fuß auf ihren Seiten und der öffentlichen Prüfseite.
+- **`tests/test_regeln_quelltext.py`**: sechs neue Regeln – Bausteine der Plattform statt Nachbau (Dialogverlauf,
+  Fehler am Feld, Menüs, Leerzustand, S.info, Plural, „✕“, kurze Menüsätze), Tokens in material.css (Schriftgrößen, keine
+  freie Hex-Farbe, Radien), 44 px nur am Finger, die 29 Erklärsätze im „i“ (M1–M31), Wortlaut ohne „Nutzerverwaltung“
+  in den Diensten, Bilder und CSS-Kästen gleich groß; `:hover` auch in global.css nur mit Maus; Reste der alten
+  Oberfläche ergänzt.
+- **Kleinere Ergänzungen:** `test_mat_pruefung_browser.py` (Festschreiben ohne Mangel: Beschriftung „Grund (Pflicht –
+  ohne Mangel)“ und Fehler am Feld), `test_mat_bestand_browser.py` (Freigabe ohne Person: Fehler am Feld).
+- **Nicht Materialablage, bleibt:** die Startseite über alle Module, Fuß, PWA, Leitstelle, Strömipedia, Ankerplätze,
+  Riegenkarten, statische Auslieferung, Gerätetest-Regeln der Plattform – unverändert, die Schleifen nur ohne die
+  Dateien der Materialablage. `test_module_letzte_offene.py` und `test_module_info_i.py` ohne ihre Material-Tests
+  (Datenschutz, Abschnittsaktion, Nebenbefunde), `test_geraetetest_quer.py` ohne `test_mat_pruefung_ohne_ueberbreite`.
+- **Gelöscht:** keine Datei. Inventar: 913 Zeilen erledigt (übernommen 72, ersetzt 38, doppelt 7, entfällt 796 – nicht
+  Materialablage, Tests bleiben), 83 Quelltext-Vergleiche ersetzt (39 im Browser, 3 über den Test-Client, 41 als Regel).
+- **Abdeckung:** keine Zeile von `app/` verloren; `start.py` 228, `material/routes.py` 638 → 640, `mangel.py` 247 → 249,
+  `bestand.py`, `psa.py`, `rechte.py`, `statisch.py` unverändert. Die Abmeldung der Präsenz in der Strömipedia
+  (`api_wiki.py`, zwei Zeilen) lief vorher nur zufällig über das Beacon beim Schließen der Browserdatei; sie deckt
+  `test_plan_p6_editor.py`. Laufzeit der beteiligten Dateien 211 → 221 s (Summe, 4 Jobs; Wanduhr 2,2 → 2,3 min): +8 s für
+  Abschnitt 17 im Browser, +3 s für die Startseite über die Kopie der PSA-Welt – nach Entscheidung 10 für 83 ersetzte
+  Quelltext-Vergleiche.

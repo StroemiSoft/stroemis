@@ -4,16 +4,19 @@ python tests/test_geraetetest_quer.py  oder  pytest tests/test_geraetetest_quer.
   B4   Jede :hover-Regel aller Stylesheets steht in @media (hover: hover) and (pointer: fine); am Finger :active.
   B12  Hilfe-, Neben- und Meta-Texte 14 px (--fs-klein), Hauptnavigation 15 px in allen Breiten, Zwischentitel der Leisten.
   F1   Listen der Leitstelle und Riegenkarten ab 760 px Inhalt als Tabelle; Nutzertabelle im Rahmen, Menüs bleiben darin.
-  M    Abschlussleiste der Prüfung ohne negative Ränder (.mat-pruefung nicht breiter als ihr Kasten).
   Q3   Bewertungsmatrix bis 500 px Höhe kompakt, Zellen 44 px.
 Das Verhalten im Browser (Zustand nach dem Tipp, Umbrüche, Tippflächen, Lage der Leisten) ist gemessen
-(planung/geraetetest/bericht_teilx.md); hier steht, dass die Stellen im Code hängen."""
+(planung/geraetetest/bericht_teilx.md); hier steht, dass die Stellen im Code hängen. Die Materialablage (B4 für ihre
+Blätter, B12 „Ordner“, M Abschlussleiste ohne Überbreite) prüfen seit dem Umbau C1 (Dezember 2026)
+test_regeln_quelltext.py::test_hover_nur_mit_maus und test_mat_oberflaeche_browser.py (Abschnitt 17)."""
 import os
 import re
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APP, MAT, RK = "app/static/css/app.css", "app/material/static/material.css", "app/static/css/pruefungen.css"
-STYLESHEETS = [APP, MAT, RK, "app/material/static/freigaben.css", "app/material/static/global.css"]
+APP, RK = "app/static/css/app.css", "app/static/css/pruefungen.css"
+# Die Blätter der Materialablage (material.css, freigaben.css, global.css): test_regeln_quelltext.py::
+# test_hover_nur_mit_maus (Umbau C1).
+STYLESHEETS = [APP, RK]
 MAUS = "(hover: hover) and (pointer: fine)"
 
 
@@ -69,7 +72,6 @@ def test_b4_hover_nur_mit_maus():
     # Namen sind seit Plan Phase 5c (F23) überall durchgezogen unterstrichen, das Datum unter dem Häkchen am Finger.
     assert "@media (hover: none), (pointer: coarse) {\n  button.vk-stempel { text-decoration: underline; text-underline-offset: 3px; }" in lies(RK)
     assert "opacity: .65" not in lies(RK) and "opacity: .9" not in lies(RK)
-    assert "@media (hover: none) { table.list.mat-tabelle tr:hover td" not in lies(MAT)
 
 
 def test_b12_schriftgroessen():
@@ -82,8 +84,7 @@ def test_b12_schriftgroessen():
     assert "  font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }" in app
     zwischentitel = app[app.index(".rail-title, .panel-body h3, .side-title"):][:200]
     assert "font-size: var(--fs-klein);" in zwischentitel
-    mat = lies(MAT)
-    assert ".mat-side-kopf a { font-weight: 700; color: var(--anthrazit); text-decoration: none; font-size: var(--fs-klein);" in mat
+    # „Ordner“ über der Leiste der Materialablage: test_mat_oberflaeche_browser.py::zurueck_und_felder (Umbau C1).
     rk = lies(RK)
     assert ".vk-stempel { background: none; border: 0; padding: 0; font: inherit; font-size: var(--fs-klein);" in rk
     # Seit Plan Phase 5c (F12) rollen die Reiter als Wischzeile – mit Polster wie am Rechner statt 2 px und 14 px Schrift.
@@ -111,13 +112,6 @@ def test_f1_listen_ab_760_px_inhalt():
     assert 'if (cs.overflowX === "visible" && cs.overflowY === "visible") continue;' in common
     js = lies("app/static/js/pruefungen.js")
     assert '<th scope="col">Teil&shy;nehmende</th>' in js and '<col style="width:13%">' in js
-
-
-def test_mat_pruefung_ohne_ueberbreite():
-    mat = lies(MAT)
-    assert ".mat-abschluss { margin-left: -12px; margin-right: -12px;" not in mat
-    assert "border-image: linear-gradient(var(--anthrazit), var(--anthrazit)) 1 / 2px 0 0 / 0 12px;" in mat
-    assert "box-shadow: -12px 0 0 var(--weiss), 12px 0 0 var(--weiss), var(--schatten-leiste); }" in mat
 
 
 def test_q3_matrix_bei_wenig_hoehe():

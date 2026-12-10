@@ -303,6 +303,12 @@ def pruefseite(u, d, breite, hoehe, touch, zweite_sitzung):
         assert ruhig(s, "#pr-ok"), wo
         assert (befund := s.klick("#pr-ok")) is None, (wo, befund)
         assert da(s, "document.querySelector('dialog[open] #fs-grund')", 15), wo
+        # Pflicht in der Beschriftung; leer festgeschrieben meldet das Feld den Grund (aus test_module_uiux_verhalten.py::
+        # test_a2_fehler_am_feld, Umbau C1).
+        assert s.js("document.querySelector('dialog[open] label[for=\"fs-grund\"]').textContent") == "Grund (Pflicht – ohne Mangel)", wo
+        assert (befund := s.klick("dialog[open] #fs-ok")) is None, (wo, befund)
+        assert da(s, "document.getElementById('fs-grund').getAttribute('aria-invalid') === 'true'", 10), wo
+        assert s.js("document.querySelector('dialog[open] .feld-fehler').textContent") == "Ohne Mangel braucht „instandsetzen“ einen Grund.", wo
         assert s.tippen("dialog[open] #fs-grund", "Platzhalter Grund") is None
         assert server(u, sql, (pid,), ("instandsetzen", "Platzhalter Grund")) == ("instandsetzen", "Platzhalter Grund"), wo
         assert (befund := s.klick("dialog[open] [data-close]")) is None, (wo, befund)

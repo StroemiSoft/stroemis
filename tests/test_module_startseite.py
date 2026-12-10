@@ -6,7 +6,8 @@ python tests/test_module_startseite.py  oder  pytest tests/test_module_startseit
      Fehlerseiten führen „Zur Startseite“, die PWA startet auf „/“.
   2. Rechte je Rolle: kein Modul, Lesemodus, Mitglied, Redakteur, Verwaltung der Module, Plattform-Verwaltung,
      Materialwart, Prüfer – jede Kachel, jeder Titel und jeder Link nur aus dem, was das Konto sieht.
-  3. Die Zahlen der Materialablage sind die der Übersicht (GET /api/material/start).
+  3. (Die Zahlen der Materialablage – seit dem Umbau C1 in test_mat_oberflaeche.py, Abschnitt 10, mit allem, was die
+     Materialablage zur Startseite beiträgt: Kachel je Rolle, „Meine PSA“, Artikel unter „Zuletzt besucht“, ihre 404.)
   4. „Zuletzt besucht“: Alben, Lehrgänge, Artikel und Seiten; Gelöschtes und nicht mehr Sichtbares fällt weg; höchstens 20
      gemerkt; mit dem Konto gelöscht.
   5. „Neu seit deinem letzten Besuch“: Vergleich mit dem vorigen Besuch, stabil innerhalb eines Besuchs, eigene Änderungen
@@ -25,9 +26,8 @@ from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from test_material import H, freigeben, neues_konto  # noqa: E402
-from mat_welt import (mangel_melden as melden, post_mangel, psa_aufbau as aufbau,  # noqa: E402
-                      psa_zuordnen as zuordnen)
+from test_material import H, neues_konto  # noqa: E402
+from mat_welt import mangel_melden as melden, post_mangel, psa_aufbau as aufbau  # noqa: E402
 from mat_welt import sql, zeilen  # noqa: E402
 from mat_welt import zustand  # noqa: E402
 
@@ -56,16 +56,6 @@ def zahlen(k):
 def erledigen(d, modul):
     """Die Zeilen eines Moduls unter „Zu erledigen“ (Critique 04.12.2026, F2) – sie fehlen dafür in seiner Kachel."""
     return [z for z in d["zu_erledigen"] if z["modul"] == modul]
-
-
-def zahlen_modul(d, modul):
-    """Alle Zahlen eines Moduls: aus der Kachel und aus „Zu erledigen“."""
-    return dict(zahlen(kachel(d, modul)), **{z["art"]: z["zahl"] for z in erledigen(d, modul)})
-
-
-def zeilen_modul(d, modul):
-    """Alle Zeilen eines Moduls nach Art: aus der Kachel und aus „Zu erledigen“."""
-    return {z["art"]: z for z in kachel(d, modul)["zeilen"] + erledigen(d, modul)}
 
 
 def seite(adm, titel, parent=None, inhalt="Platzhalter"):
@@ -200,8 +190,7 @@ def test_rechte_je_rolle():
         assert sum(a["seiten"] for a in d["abschnitte"]) == 3 and "Platzhalter Geheim" not in json.dumps(d, ensure_ascii=False)
         assert kachel(d, "pruefungen")["zeilen"] == [] and not erledigen(d, "pruefungen")
         assert kachel(d, "pruefungen")["beschreibung"] == "Lehrgänge, Kataloge und Prüfungen abnehmen"
-        assert kachel(d, "material") == {"modul": "material", "name": "Materialablage", "pfad": "/materialablage",
-                                         "beschreibung": "Ausrüstungsbestand und Prüfnachweise", "zeilen": []}
+        # Die Kachel der Materialablage selbst: test_mat_oberflaeche.py::test_startseite_kachel_je_rolle (Umbau C1).
         assert d["zu_erledigen"] == []
         nichts_fremdes(d, geheim_titel + ("Platzhalter Lehrgang", "/leitstelle"))
         # Redakteur: der eigene Lehrgang, nicht der fremde.
@@ -227,70 +216,15 @@ def test_rechte_je_rolle():
         for c in (t.w, t.k["pruefer"]):
             mods, d = module_von(c)
             assert mods == ["material"] and d["abschnitte"] is not None, mods
-            # Drei neue Artikel warten auf die Eingangsprüfung – wie die Statuskachel „neu“ der Übersicht.
-            assert zahlen_modul(d, "material") == {"neu": 3} and kachel(d, "material")["zeilen"] == []
-            assert erledigen(d, "material")[0]["href"] == "/materialablage/pruefungen?status=neu#zu-pruefen"
-            # Mit dem Fortschritt der Eingangsprüfungen (Maßnahmenplan 08.12.2026, Phase 3, F26): noch keiner geprüft.
-            assert (erledigen(d, "material")[0]["bestand"], erledigen(d, "material")[0]["geprueft"]) == (3, 0)
             nichts_fremdes(d, geheim_titel + intern_titel + ("/riegenkarten", "/leitstelle"))
-        # „Meine PSA“ ohne Modulzugang: eine eigene Kachel, kein Bestand.
-        zuordnen(t, t.art[0], t.person_id)
-        mods, d = module_von(t.person)
-        assert mods == ["meine_psa"], mods
-        assert kachel(d, "meine_psa")["name"] == "Meine PSA" and kachel(d, "meine_psa")["pfad"] == "/materialablage/meine-psa"
-        assert zahlen_modul(d, "meine_psa") == {"psa": 1, "psa_dringend": 1}  # neu (ohne Prüfung) zählt als nicht einsatzbereit
-        assert zahlen(kachel(d, "meine_psa")) == {"psa": 1} and erledigen(d, "meine_psa")[0]["modulname"] == "Meine PSA"
         # Zuletzt besucht: Was ein Konto nicht sieht, wird gar nicht erst gemerkt – fremder Lehrgang (404), beschränkte
-        # Seite (403), fremder Artikel (404).
+        # Seite (403). „Meine PSA“ und der fremde Artikel: test_mat_oberflaeche.py::test_startseite_kachel_je_rolle.
         assert red.get(f"/riegenkarten/{fremd['id']}").status_code == 404
         assert mitglied.get(f"/api/wiki/pages/{geheim_unter['slug']}").status_code == 403
-        assert mitglied.get(f"/materialablage/artikel/{t.art[1]}").status_code == 404
         assert merker(app, red_id) == {} and merker(app, mitglied_id) == {}
         assert not zeilen(app, "SELECT 1 FROM wiki_views WHERE user_id = ?", (mitglied_id,))
         assert unter_offen and alb and intern and kein_id and lese_id and modv_id
     print("Rechte je Rolle bestanden.")
-
-
-# --- 3. Zahlen der Materialablage = Übersicht -------------------------------------------------------------------------
-
-def test_zahlen_materialablage_wie_uebersicht():
-    with tempfile.TemporaryDirectory() as tmp:
-        t = aufbau(tmp)
-        heute = datetime.now(timezone.utc).date()
-        # Ein Artikel überfällig, einer bald fällig, einer mit Mangel.
-        zustand(t.app, t.art[0], last_inspected_on=(heute - timedelta(days=400)).isoformat(),
-                next_due_on=(heute - timedelta(days=5)).isoformat())
-        zustand(t.app, t.art[1], last_inspected_on=(heute - timedelta(days=350)).isoformat(),
-                next_due_on=(heute + timedelta(days=10)).isoformat())
-        with post_mangel():
-            assert melden(t.k["fuehrung"], t.art[2]).status_code == 201
-        for c in (t.adm, t.w, t.k["pruefer"], t.k["fuehrung"], t.k["katalog"]):
-            u = c.get("/api/material/start").json
-            d = c.get("/api/start").json
-            soll = {"gesperrt": u["zaehlung"]["gesperrt"], "ueberfaellig": u["zaehlung"]["ueberfaellig"],
-                    "lebensdauer": u["zaehlung"]["lebensdauer"], "neu": u["zaehlung"]["neu"],
-                    "bald_faellig": u["zaehlung"]["bald_faellig"], "maengel": u["maengel_gesamt"],
-                    "antraege": u["antraege_offen"]}
-            z = zahlen_modul(d, "material")
-            assert z == {a: n for a, n in soll.items() if n}, (z, soll)
-            # Die Meldung sperrt – seit Phase 3 des Maßnahmenplans vom 08.12.2026 (F26) steht der gesperrte Artikel vorn.
-            assert z["ueberfaellig"] == 1 and z["bald_faellig"] == 1 and z["maengel"] == 1 and z["gesperrt"] == 1
-            z = zeilen_modul(d, "material")
-            assert z["ueberfaellig"]["href"] == "/materialablage/pruefungen?status=ueberfaellig#zu-pruefen"
-            assert z["gesperrt"]["href"] == "/materialablage/pruefungen?status=gesperrt#zu-pruefen"
-            assert z["bald_faellig"]["href"] == "/materialablage/pruefungen?status=bald_faellig#zu-pruefen"
-            assert z["bald_faellig"]["tage"] == u["schwelle_tage"] and z["maengel"]["href"] == "/materialablage"
-        # Die Kachel ruft dieselben Dienste wie die Übersicht – nichts ist neu gerechnet.
-        quelle = lies("app/start.py")
-        for aufruf in ("bestand.zaehlung()", "mangel.anzahl_offen()", "antrag.zu_entscheiden(user)", "psa.kurz(user)"):
-            assert aufruf in quelle, aufruf
-        assert "gesamt = anzahl_offen()" in lies("app/material/services/mangel.py")
-        # Ohne Bestand (Mitglied ohne Freigabe) die eigene PSA.
-        zuordnen(t, t.art[0], t.mitglied_id)
-        d = t.mitglied.get("/api/start").json
-        assert zahlen_modul(d, "material") == {"psa": 1, "psa_dringend": 1}
-        assert kachel(d, "material")["zeilen"][0]["href"] == "/materialablage/meine-psa"
-    print("Zahlen der Materialablage wie die Übersicht bestanden.")
 
 
 # --- 4. Zuletzt besucht ----------------------------------------------------------------------------------------------
@@ -301,20 +235,18 @@ def test_zuletzt_besucht():
         adm, app = t.adm, t.app
         u, uid = neues_konto(app, "besucher@example.org", name="Besucher Platzhalter",
                              rechte={"wiki": 1, "karte": 1, "pruefungen": 1, "material": 1})
-        freigeben(adm, t.gid, uid, "lesen")
         s = seite(adm, "Platzhalter Seite")
         a = album(adm, "Platzhalter Album Besuch")
         lg = lehrgang(adm, "Platzhalter Lehrgang Besuch", ausbilder=[uid])
         assert u.get(f"/api/wiki/pages/{s['slug']}").status_code == 200
         assert u.get(f"/api/albums/{a['id']}").status_code == 200
         assert u.get(f"/riegenkarten/{lg['id']}").status_code == 200
-        assert u.get(f"/materialablage/artikel/{t.art[0]}").status_code == 200
         d = u.get("/api/start").json
-        assert {e["modul"] for e in d["zuletzt"]} == {"wiki", "karte", "pruefungen", "material"}, d["zuletzt"]
+        # Artikel der Materialablage: test_mat_oberflaeche.py::test_startseite_kachel_je_rolle (Umbau C1).
+        assert {e["modul"] for e in d["zuletzt"]} == {"wiki", "karte", "pruefungen"}, d["zuletzt"]
         z = {e["modul"]: e for e in d["zuletzt"]}
         assert z["karte"]["href"] == f"/ankerplaetze#album={a['id']}" and z["pruefungen"]["href"] == f"/riegenkarten/{lg['id']}"
-        assert z["material"]["href"] == f"/materialablage/artikel/{t.art[0]}" and z["material"]["titel"].startswith("M-")
-        assert z["material"]["zusatz"] == "Testwerk HMS Beta" and z["wiki"]["titel"] == "Platzhalter Seite"
+        assert z["wiki"]["titel"] == "Platzhalter Seite"
         assert all(e["modulname"] for e in d["zuletzt"])
         # Leise Abrufe (Nachziehen) sind kein Besuch.
         s2 = seite(adm, "Platzhalter Leise")
@@ -323,10 +255,6 @@ def test_zuletzt_besucht():
         # Was nicht mehr sichtbar oder gelöscht ist, fällt weg – beim Zeigen neu gefiltert.
         assert adm.delete(f"/api/albums/{a['id']}", headers=H).status_code == 200
         sql(app, "DELETE FROM pruef_ausbilder WHERE lehrgang_id = ? AND user_id = ?", (lg["id"], uid))
-        sql(app, "DELETE FROM mat_folder_grant WHERE user_id = ?", (uid,))
-        from app.material.services import rechte as mat_rechte
-        with app.app_context():
-            mat_rechte.sicht_verwerfen()
         assert adm.put(f"/api/wiki/pages/{s['id']}/restrict", json={"read_restricted": True}).status_code == 200
         assert u.get("/api/start").json["zuletzt"] == []
         # Ohne Stufe in den Riegenkarten fällt auch ein Lehrgang weg, in dem das Konto (noch) steht.
@@ -502,25 +430,20 @@ def test_zu_erledigen():
         z = {x["art"]: x for x in offen}
         assert (z["lehrgang_maengel"]["zahl"], z["leistungen_offen"]["zahl"]) == (1, 1)
         assert z["lehrgang_maengel"]["href"] == f"/riegenkarten/{lg['id']}#maengel"
-        assert z["ueberfaellig"]["modul"] == "material" and z["ueberfaellig"]["modulname"] == "Materialablage"
         assert z["anfragen"]["modulname"] == "Leitstelle" and z["bald_faellig"]["tage"]
         # Keine Zeile doppelt: was unter „Zu erledigen“ steht, fehlt in der Kachel; Bestandszahlen bleiben dort.
         for k in d["kacheln"]:
             assert not {x["art"] for x in k["zeilen"]} & set(start.ZU_ERLEDIGEN), k
         assert len({(x["modul"], x["art"]) for x in offen}) == len(offen)
         assert zahlen(kachel(d, "pruefungen")) == {"laufend": 1} and "wiki" not in [k["modul"] for k in d["kacheln"]]
-        assert kachel(d, "material")["zeilen"] == [] and kachel(d, "verwaltung")["zeilen"] == []
+        assert kachel(d, "verwaltung")["zeilen"] == []
         # Beschreibung je Modul aus einer Stelle (module.BESCHREIBUNG), höchstens 60 Zeichen.
         for k in d["kacheln"]:
             assert k["beschreibung"] == module.BESCHREIBUNG[k["modul"]], k
         assert set(module.BESCHREIBUNG) == set(module.NAME) | {"meine_psa"}
         assert all(0 < len(b) <= 60 for b in module.BESCHREIBUNG.values()), module.BESCHREIBUNG
-        # „Meine PSA“: „nicht einsatzbereit“ unter „Zu erledigen“ mit dem Namen der Kachel, „zugeordnet“ bleibt dort.
-        zuordnen(t, t.art[0], t.person_id)
-        d = t.person.get("/api/start").json
-        assert d["zu_erledigen"] == [{"art": "psa_dringend", "zahl": 1, "href": "/materialablage/meine-psa",
-                                      "modul": "meine_psa", "modulname": "Meine PSA", "dringend": True}]
-        assert zahlen(kachel(d, "meine_psa")) == {"psa": 1}
+        # Modulname, leere Kachel und „Meine PSA“ der Materialablage: test_mat_oberflaeche.py::
+        # test_startseite_zahlen_wie_uebersicht (Umbau C1).
         # Nichts zu tun: leere Liste (die Seite zeigt den ruhigen Satz).
         _, d = module_von(neues_konto(app, "ruhig@example.org", name="Ruhig Platzhalter", rechte={"wiki": 1})[0])
         assert d["zu_erledigen"] == [] and "wiki" not in [k["modul"] for k in d["kacheln"]] and d["abschnitte"]
@@ -563,11 +486,7 @@ def test_fehlerseite_404():
         # Irgendein Album (nicht alben[0]): Reichen die sieben Besuche über eine Sekundengrenze, ist das älteste nicht mehr
         # unter den fünf neuesten – der Test scheiterte dann gelegentlich.
         assert any(f'href="/ankerplaetze#album={a["id"]}"' in html for a in alben) and '<a href="/">Zur Startseite</a>' in html
-        # Auch die 404 der Module (eigene Fehlerseite der Materialablage) – dieselbe Vorlage.
-        u2, uid2 = neues_konto(app, "fehler2@example.org", name="Fehler Zwei", rechte={"wiki": 1, "material": 1})
-        assert u2.get(f"/api/wiki/pages/{intern['slug']}").status_code == 200
-        r = u2.get("/materialablage/artikel/999999")
-        assert r.status_code == 404 and teile(r.get_data(as_text=True)) == (True, True, ["Platzhalter Intern Fehler"])
+        # Die 404 der Materialablage (dieselbe Vorlage): test_mat_oberflaeche.py::test_startseite_404_der_materialablage.
         # Nur 404: andere Fehler (403) bleiben schlicht; in einer Übung keine echten Daten.
         r = u.get("/leitstelle")
         assert r.status_code == 403 and teile(r.get_data(as_text=True))[:2] == (False, False)
@@ -581,11 +500,12 @@ def test_fehlerseite_404():
         assert suche and liste and titel == ["Platzhalter Offen Fehler"], titel
         # Rechte von jetzt: Wird die Seite beschränkt, fällt sie weg – ohne Ziele keine Liste, das Suchfeld bleibt.
         assert adm.put(f"/api/wiki/pages/{intern['id']}/restrict", json={"read_restricted": True}).status_code == 200
-        assert teile(u2.get("/materialablage/artikel/999999").get_data(as_text=True)) == (True, False, [])
+        suche, _, titel = teile(u.get("/gibt-es-nicht").get_data(as_text=True))
+        assert suche and "Platzhalter Intern Fehler" not in titel, titel
         # Ohne Bereich (Konto nicht mehr aktiv bei offener Sitzung): nichts.
         sql(app, "UPDATE users SET status = 'gesperrt' WHERE id = ?", (t.person2_id,))
         assert teile(t.person2.get("/gibt-es-nicht").get_data(as_text=True)) == (False, False, [])
-        assert uid and uid2
+        assert uid
     print("Seite nicht gefunden bestanden.")
 
 
@@ -636,7 +556,6 @@ def test_oberflaeche_texte_und_muster():
 if __name__ == "__main__":
     test_route_und_navigation()
     test_rechte_je_rolle()
-    test_zahlen_materialablage_wie_uebersicht()
     test_zuletzt_besucht()
     test_neu_seit_besuch()
     test_abschnitte_und_suche()

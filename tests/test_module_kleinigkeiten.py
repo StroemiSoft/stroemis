@@ -307,32 +307,25 @@ def test_11_anleitung_als_i_an_der_ueberschrift():
     teil = common[common.index("window.S.anleitung = (function () {"):]
     assert 'return window.S.info("Anleitung", `${window.S.esc((opt && opt.satz) || ANLEITUNG_SATZ)}<span class="info-absatz"><a' in teil
     assert ">Anleitung in der Strömipedia öffnen</a></span>`);" in teil and "nur-vorlesen" not in teil
-    mat = lesen("app/material/static/material.js")
-    assert 'infoKnopf("Anleitung", `${esc(satz || ANLEITUNG_SATZ)}<span' in mat
+    # Die Materialablage (Anleitung im „i“ der Überschriften, ohne Hinweiskasten) zeigt seit dem Umbau C1
+    # test_mat_antrag_browser.py::anleitung.
     # Überall IN der Überschrift: nirgends mehr hinter </h1>, und der Hinweiskasten ist weg (das Willkommen bleibt).
-    for pfad in ("app/material/static/material.js", "app/static/js/pruefungen.js", "app/static/js/wiki.js"):
+    for pfad in ("app/static/js/pruefungen.js", "app/static/js/wiki.js"):
         js = lesen(pfad)
         assert not re.search(r"</h1>\$\{(?:anleitungKopf|S\.anleitung\.kopf)\(", js), pfad
-    # 17 seit dem Formular-Pool (Schritt 38): Seite „Prüfformulare“; 18 seit Schritt 41: „Lebensdauer nach Nutzung“;
-    # wieder 17 seit Plan Phase 5c (F2): Der offene Prüfdurchgang hat an der Überschrift ein eigenes „i“ mit der
-    # Erklärung und „Mehr dazu“ (const ablauf), nur der beendete das „i“ der Anleitung.
-    assert mat.count("${anleitungKopf(") == 17 and "anleitungHinweis" not in mat
-    assert ': anleitungKopf("durchgang");' in mat and 'mehrDazu("durchgang")}`)' in mat
-    assert '<h1>Materialablage${anleitungKopf("uebersicht", ' in mat
     assert '<h1>Riegenkarten${anleitungKopf("uebersicht", ' in lesen("app/static/js/pruefungen.js")
     assert '<h1>Strömipedia${S.anleitung.kopf("uebersicht", { neuerTab: false,' in lesen("app/static/js/wiki.js")
     assert 'if (link) panelTitle.insertAdjacentHTML("beforeend", link);' in lesen("app/static/js/map.js")
-    assert "im „i“ an der Überschrift der Übersicht" in lesen("app/material/templates/material/seite.html")
     # Je Überschrift höchstens ein „i“: Keine Überschrift mit „i“ bekommt zusätzlich das der Anleitung.
-    for pfad in ("app/material/static/material.js", "app/static/js/pruefungen.js"):
+    for pfad in ("app/static/js/pruefungen.js",):
         for h1 in re.findall(r"<h1>.*?</h1>", lesen(pfad)):
             assert not ("anleitungKopf(" in h1 and re.search(r"\b(?:infoKnopf|info)\(", h1)), h1[:120]
     # „Anleitung zum Editor“ und „Mehr dazu“ bleiben; „Anleitung zur Strömipedia“ im „⋯“ einer Seite entfiel (Nutzer 02.11.2026).
     wiki = lesen("app/static/js/wiki.js")
     assert "Anleitung zur Strömipedia" not in wiki and "Anleitung zum Editor" in wiki
     assert 'target="_blank" rel="noopener">Mehr dazu in der Strömipedia</a></span>' in common
-    css = lesen("app/static/css/app.css") + lesen("app/static/css/pruefungen.css") + lesen("app/material/static/material.css")
-    assert "mat-anleitung-hinweis" not in css and "> .kopf-anleitung" not in css and ".mat-kopf-anleitung.lnk { display: inline-block; }" in css
+    css = lesen("app/static/css/app.css") + lesen("app/static/css/pruefungen.css")
+    assert "> .kopf-anleitung" not in css
 
 
 def test_12_karten_der_stroemipedia_mittig():

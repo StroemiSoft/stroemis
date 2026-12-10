@@ -271,8 +271,8 @@ def test_fuss_auf_allen_seiten():
         app = _app(tmp)
         anon = app.test_client()
         # /oeffentlich/… leitet seit dem 01.11.2026 ohne Anmeldung zur Anmeldung (folgen: dort steht der Fuß).
-        for pfad in ("/login", "/register", "/forgot", "/reset", "/oeffentlich/", "/oeffentlich/irgendwas", "/offline-gibt-es-nicht",
-                     "/materialablage/pruefen"):
+        # Die Seiten der Materialablage: test_mat_oberflaeche.py::test_fuss_auf_den_seiten (Umbau C1).
+        for pfad in ("/login", "/register", "/forgot", "/reset", "/oeffentlich/", "/oeffentlich/irgendwas", "/offline-gibt-es-nicht"):
             r = anon.get(pfad, follow_redirects=pfad.startswith("/oeffentlich"))
             html = r.get_data(as_text=True)
             if pfad == "/offline-gibt-es-nicht":
@@ -281,8 +281,7 @@ def test_fuss_auf_allen_seiten():
             assert html.count('class="seitenfuss"') == 1, pfad
         adm = app.test_client()
         _anmelden(adm)
-        for pfad in ("/", "/stroemipedia", "/ankerplaetze", "/riegenkarten", "/leitstelle", "/profil", "/materialablage",
-                     "/materialablage/bestand", "/materialablage/katalog", "/seite-gibt-es-nicht"):
+        for pfad in ("/", "/stroemipedia", "/ankerplaetze", "/riegenkarten", "/leitstelle", "/profil", "/seite-gibt-es-nicht"):
             r = adm.get(pfad)
             html = r.get_data(as_text=True)
             assert _fuss(html) == STANDARD, (pfad, r.status_code)
@@ -316,8 +315,6 @@ def test_fuss_auf_allen_seiten():
     assert lies("app/templates/base.html").count('{% include "_fuss.html" %}') == 1
     for v in ("admin", "error", "index", "login", "profil", "pruefungen", "wiki", "wiki_lesemodus"):
         assert lies(f"app/templates/{v}.html").startswith('{% extends "base.html" %}'), v
-    for v in ("pruefen", "seite"):
-        assert lies(f"app/material/templates/material/{v}.html").startswith('{% extends "base.html" %}'), v
     print("Fuß bestanden.")
 
 
@@ -368,16 +365,7 @@ def test_dev_hinweis_aus_einstellung():
 # --- 7. Bestandsimport, Profil ----------------------------------------------------------------------------------------
 
 def test_bestandsimport_satz_und_profil():
-    mj = lies("app/material/static/material.js")
-    assert "      ${importKontakt()}\n      <section class=\"section mat-import\" id=\"bi-neu\"" in mj
-    teil = mj[mj.index("function importKontakt() {"):mj.index("async function bestandsimport() {")]
-    assert 'const adresse = (window.STROEMIS && STROEMIS.kontakt) || "";' in teil
-    assert 'if (!adresse) return "";' in teil
-    assert "Übernimmst du einen bestehenden Bestand? Stimm dich vorher mit der\n      Plattform-Verwaltung ab:" in teil
-    assert '<span class="kurz">Übernahme abstimmen:</span> <a href="${esc(href)}">${esc(adresse)}</a>' in teil
-    assert "info" not in teil.lower().replace("infoknopf", "")       # kein „i“: sichtbarer Satz
-    mc = lies("app/material/static/material.css")
-    assert ".mat-import-kontakt .kurz { display: none; }\n@container mat-seite (max-width: 600px) {" in mc
+    # Der Satz im Bestandsimport: test_mat_bestand_browser.py (Umbau der Funktion bestand).
     # Profil: Abschnitt „App“, zunächst verborgen; common.js schaltet Knopf oder iOS-Anleitung.
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         app = _app(tmp)

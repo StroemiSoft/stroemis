@@ -4,12 +4,16 @@ Entscheidungen des Nutzers: „Alle 55 in einem Zug“, „Ja, app-weit“, „E
 planung/info-i/bestandsaufnahme.md). Geprüft wird hier:
   - S.info in common.js (Markup, aria, Verhalten einmal je Seite, Esc im Dialog, Fokus beim Öffnen eines Dialogs nicht
     aufs „i“), Aussehen in app.css (.info, 44 px nur unter pointer: coarse), das Jinja-Makro „info“ mit demselben Markup;
-  - jede der 55 Stellen (M1–M31, R1–R9, W1–W6, A1, L1–L6, P1–P2): das „i“ steht am Begriff, der Erklärsatz nicht mehr
-    darunter; was sichtbar bleiben muss (Datenschutz, Folge der Aktion), steht noch da;
-  - die Marken einer Liste mit einem „i“ an der Überschrift (title je Zeile bleibt), die zwei Nebenbefunde;
+  - jede der Stellen außerhalb der Materialablage (R1–R9, W1–W6, A1, L1–L6, P1–P2): das „i“ steht am Begriff, der
+    Erklärsatz nicht mehr darunter; was sichtbar bleiben muss (Folge der Aktion, Rechtsfolge), steht noch da;
+  - die Marken einer Liste mit einem „i“ an der Überschrift (title je Zeile bleibt);
   - die gerenderten Vorlagen (Leitstelle, Profil) mit einem Konto.
 Das Verhalten im Browser (Hover, Antippen, Esc, Tab in den Link, Tippflächen) ist gemessen (Bericht); hier hängen die
-Stellen im Code. Alle Konten und Inhalte sind Platzhalter."""
+Stellen im Code. Alle Konten und Inhalte sind Platzhalter.
+
+Die Materialablage (M1–M31, Sichtbares, Nebenbefunde, ihre Nutzung von S.info) prüfen seit dem Umbau C1 (Dezember
+2026) test_regeln_quelltext.py (test_erklaersaetze_im_i, test_bausteine_der_plattform) und test_mat_oberflaeche_browser.py
+(Abschnitt 17)."""
 import os
 import re
 import sys
@@ -27,46 +31,12 @@ def lies(pfad):
         return fh.read()
 
 
-MAT, FRG = "app/material/static/material.js", "app/material/static/freigaben.js"
 RK, WIKI, MAP, ADM = "app/static/js/pruefungen.js", "app/static/js/wiki.js", "app/static/js/map.js", "app/static/js/admin.js"
 ADMIN_HTML, PROFIL = "app/templates/admin.html", "app/templates/profil.html"
 
-# (Stelle, Datei, das „i“ am Begriff, der frühere Erklärsatz als Hilfezeile – darf nicht mehr vorkommen)
+# (Stelle, Datei, das „i“ am Begriff, der frühere Erklärsatz als Hilfezeile – darf nicht mehr vorkommen). Die Stellen der
+# Materialablage (M1–M31) prüft seit dem Umbau C1 test_regeln_quelltext.py::test_erklaersaetze_im_i.
 STELLEN = [
-    ("M1", MAT, '<h1>Bestand${infoKnopf("Bestand", info + mehrDazu("bestand"))}</h1>', "Oben stehen die Gliederungen"),
-    ("M2", MAT, '<span class="info-absatz">${ZAEHLER_LEGENDE}</span>', '!<p class="help mat-legende">'),
-    ("M3", MAT, '<h2>Fälligkeiten je Ordner${d.ordner_uebersicht.length || ausgeblendet.length ? infoKnopf("Fälligkeiten je Ordner", ordnerUebersichtInfo(',
-     "Die Zahlen gelten für den ganzen Zweig"),
-    ("M4", MAT, 'if (zuInfo) zuInfo.innerHTML = infoKnopf("Zu prüfen", `Überfällig, Lebensdauer erreicht', "Überfällig, Lebensdauer erreicht"),
-    ("M5", MAT, '<h2>Offene Prüfungen${infoKnopf("Offene Prüfungen", "Eine offene Prüfung reserviert', "Eine offene Prüfung reserviert"),
-    ("M6", MAT, 'Prüfintervall (Monate)${infoKnopf("Prüfintervall", "Nur zum Verschärfen', "Nur zum Verschärfen"),
-    ("M7", MAT, '<h2>Rückrufe${infoKnopf("Rückrufe", "Rückrufe, die im Jahr', "Rückrufe, die im Jahr"),
-    ("M8", MAT, 'Kalenderjahr${infoKnopf("Kalenderjahr", "Bestandszahlen gelten zum Stichtag heute', "!CSV. Bestandszahlen gelten"),
-    ("M9", MAT, '<h2>QR-Code und NFC${infoKnopf("QR-Code und NFC", "Diese Adresse öffnet', "Diese Adresse öffnet nach der Anmeldung"),
-    ("M10", MAT, '<h2>Journal${infoKnopf("Journal", "Änderungen am Artikel und an seinem Produkt', "Änderungen am Artikel und an seinem Produkt, neueste"),
-    ("M11", MAT, 'Seriennummer des Herstellers${infoKnopf("Seriennummer des Herstellers", "Ohne Herstellernummer', "Ohne Herstellernummer vergibt"),
-    ("M12", MAT, '<h1>Artikel anlegen${infoKnopf("Artikel anlegen", "Neu angelegte Artikel', '!<p class="notice">Neu angelegte Artikel'),
-    ("M13", MAT, '${infoKnopf("Dokumente für alle Produkte dieser Kategorie", "Pflegehinweise', "Pflegehinweise, allgemeine Anleitungen"),
-    ("M14", MAT, '${infoKnopf("Lebensdauer", "Nur ein Vorschlag beim Anlegen', "Nur ein Vorschlag beim Anlegen"),
-    ("M15", MAT, 'Artikel haben eine Länge${infoKnopf("Artikel haben eine Länge", "Seile und Meterware', "Seile und Meterware"),
-    ("M16", MAT, '<h2>Bestandteile${infoKnopf("Bestandteile", BESTANDTEILE_INFO + mehrDazu("bestandteile"))}</h2>', "Jede Prüfung fragt je Position ab"),
-    # M17 seit dem Formular-Pool (Schritt 38): nur noch Anzeige – das „i“ sagt, wo es festgelegt wird.
-    ("M17", MAT, '<h2>Prüfformular${pruefformularInfo(p.category_id)}</h2>', "Welches Formular gilt, legt die Material-Verwaltung unter"),
-    ("M18", MAT, '<h2>Herstellerdokumente${infoKnopf("Herstellerdokumente", `Gelten für alle Artikel', "Gelten für alle Artikel dieses Produkts"),
-    # M19 (Zeile „Prüfanleitung in der Strömipedia“) und M21 (Dialog „Prüfanleitung aus der Strömipedia“) entfielen am
-    # 04.11.2026 mit der Funktion (tests/test_mat_dokumente.py, Abschnitt 10).
-    ("M20", MAT, '<h2 class="mat-fp-punkte">Prüfpunkte${infoKnopf("Prüfpunkte", PRUEFPUNKTE_INFO + mehrDazu("pruefpunkte"))}</h2>', "Bei der Prüfung ist jeder Befund"),
-    ("M22", MAT, 'infoKnopf("Eingangsprüfung", "Die erste Prüfung eines Artikels', "Die erste Prüfung eines Artikels ist"),
-    ("M23", MAT, '<h2>Anhänge${bearbeitbar() ? infoKnopf("Anhänge", "Externe Prüfkarte', "Externe Prüfkarte, Bericht"),
-    ("M24", MAT, '<h1>Änderungsanträge${infoKnopf("Änderungsanträge", "Seit der ersten Prüfung', "Seit der ersten Prüfung stehen die Stammdaten eines Artikels"),
-    ("M25", MAT, 'Betroffene Seriennummern${infoKnopf("Betroffene Seriennummern", "Groß/klein', "Groß/klein und Leerzeichen"),
-    ("M26", MAT, 'Mail an Materialwarte und Prüfer${infoKnopf("Mail an Materialwarte und Prüfer", "An die Verwalter', "An die Verwalter der betroffenen"),
-    ("M27", MAT, '<h1>Bestandsliste importieren${infoKnopf("Bestandsliste importieren", "Importierte Artikel', "Importierte Artikel stehen auf"),
-    ("M28", MAT, 'zugeordnet${infoKnopf("Spalten", `Mehrere Spalten in der Bemerkung', "Mehrere Spalten in der Bemerkung"),
-    ("M29", MAT, '<th scope="col">geändert${b.version >= 2 ? infoKnopf("neu und geändert", "Eine geänderte Prüfliste', "Eine geänderte Prüfliste wird"),
-    ("M30", FRG, '<label for="mf-anker">Gilt für${info("Gilt für", `Freigaben für', "!gelten dort und in allen Unterordnern, bis\n"),
-    ("M31", FRG, '<summary>Geerbt von oben <span class="mf-zahl">${geerbt.length}</span>${info("Geerbt von oben", "Freigaben an Oberordnern',
-     "Freigaben an Oberordnern gelten"),
     ("R1", RK, '<label>Lehrgangsleitung und Referierende${info("Lehrgangsleitung und Referierende", `Mehrere Personen', "Mehrere Personen können"),
     ("R2", RK, 'aus Katalog übernehmen${ohneLeer ? "" : " (optional)"}${info("Prüfungsleistungen aus Katalog", `Die Leistungen werden einmalig', "Die Leistungen werden einmalig"),
     ("R3", RK, '<h1>Prüfungs&shy;leistungs&shy;kataloge${info("Prüfungsleistungskataloge", `Ein Katalog ist eine Vorlage', "Ein Katalog ist eine Vorlage"),
@@ -115,14 +85,11 @@ def test_app_weit_bereitgestellt():
                   ".info-absatz { display: block;",
                   "@media (pointer: coarse) {\n  .info-knopf { width: 44px; height: 44px; margin: -11px -8px -11px -6px; }"):
         assert regel in css, regel
-    # Die Materialablage nutzt dieselbe Umsetzung – keine eigenen Regeln, keine eigenen Listener mehr.
-    mat, mcss = lies(MAT), lies("app/material/static/material.css")
-    assert "const infoKnopf = S.info;" in mat and "mat-info" not in mat + mcss and "function infoZeigen" not in mat
-    assert ".mat-nur-touch" not in mcss and ".mat-bt-flach" not in mcss
-    # Jedes Modul holt sich S.info (Strömipedia, Riegenkarten, Freigaben) bzw. ruft es direkt (Leitstelle, Ankerplätze).
+    # Jedes Modul holt sich S.info (Strömipedia, Riegenkarten) bzw. ruft es direkt (Leitstelle, Ankerplätze). Die
+    # Materialablage (material.js, freigaben.js, material.css ohne eigene Umsetzung): seit dem Umbau C1
+    # test_regeln_quelltext.py::test_bausteine_der_plattform.
     for datei in (WIKI, RK):
         assert "const { esc, api, toast, dialog, fmtDate, info } = S;" in lies(datei), datei
-    assert "const { esc, api, toast, confirm, info } = S;" in lies(FRG)
     print("App-weit bereitgestellt bestanden.")
 
 
@@ -148,7 +115,7 @@ def test_alle_stellen():
     # R9 (ISC-Anleitung), W3 („Lesen einschränken“) und L5 (Herkunft der Einstellungen) stehen seit UI/UX vor dem Merge C8
     # wieder als sichtbarer Satz da – geprüft in test_module_uiux_u3.py. M19 und M21 entfielen am 04.11.2026 mit der
     # Prüfanleitung aus der Strömipedia, W5 („Abschnitt einbinden“) am 13.11.2026 mit den synchronisierten Abschnitten.
-    assert len(STELLEN) == 49
+    assert len(STELLEN) == 20
     # Der alte Satz steht nicht mehr als Hilfezeile da (class="help"/"notice" mit dem Satz) – er ist ins „i“ gewandert;
     # mit „!“ davor: dieses Stück (Markup oder Satzfolge von früher) darf gar nicht mehr vorkommen.
     for nr, datei, neu, alt in STELLEN:
@@ -158,27 +125,23 @@ def test_alle_stellen():
         else:
             assert alt in texte[datei], (nr, "Satz fehlt in der Info", alt)
             assert not re.search(r'class="(?:help|notice)[^"]*">[^<]{0,40}?' + re.escape(alt[:50]), texte[datei]), (nr, alt)
-    print("Alle 50 Stellen bestanden.")
+    print("Alle Stellen außerhalb der Materialablage bestanden.")
 
 
 def test_sichtbar_geblieben():
     """Was nach der Regel sichtbar bleibt: Datenschutz, Folge der Aktion, Rechtsfolge, Sperrgrund."""
-    mat, adm, karte = lies(MAT), lies(ADM), lies(MAP)
-    # Datenschutz sichtbar, aber eine Zeile; die Einzelheiten im „i“ (Auftrag „letzte offene Punkte“, test_module_letzte_offene).
-    assert '<span class="help">Ohne Haken nennt keine Ausgabe einen Prüfer.</span>' in mat
-    assert "Diese Version wurde schon für Prüfungen benutzt und bleibt unverändert" in mat
-    # „Verknüpfen kann, wer in der Strömipedia mindestens Mitglied ist.“ entfiel am 04.11.2026 mit der Prüfanleitung.
-    assert '`<p class="help">${esc(IMPORT_PERSONEN)}</p>`' in mat
-    assert "Für „${esc(produktName(p))}“. Der Hinweis steht danach am Produkt" in mat          # Dialogeinleitung Rückruf
+    adm, karte = lies(ADM), lies(MAP)
+    # Die Materialablage (Datenschutz im Jahresbericht, benutzte Formularversion, Rückruf, Anleitung in der Prüfung,
+    # Personen im Bestandsimport) zeigt seit dem Umbau C1 test_mat_oberflaeche_browser.py (Abschnitt 17) bzw.
+    # test_mat_bestand_browser.py am Bildschirm.
     assert '<p class="help">Alle mit Zugang zu den Ankerplätzen können es sehen.</p>' in karte   # berichtigt 01.11.2026
     assert '<p class="help">Verschickt eine Probemail über den eingerichteten Mailserver und zeigt, was er\n        dazu sagt.' in adm
-    assert "Vorbelegt mit dem Sollwert – ändere nur, was abweicht." in mat                      # Anleitung in der Prüfung
     assert "Name und Kontaktdaten sind für alle anderen Angemeldeten sichtbar" in lies(PROFIL)   # neutral seit 08.12.2026
     print("Sichtbar geblieben bestanden.")
 
 
 def test_marken_je_liste():
-    rk, mat, html = lies(RK), lies(MAT), lies(ADMIN_HTML)
+    rk, html = lies(RK), lies(ADMIN_HTML)
     # Riegenkarten: „eingefroren“ – title je Zeile bleibt, ein „i“ an „Teilnehmende“ und „Bewertung“. Seit Plan Phase 5d
     # eine graue Plakette „eingefroren“ statt des Schlosses 🔒; an „Bewertung“ steht die Legende (bewertungInfo) mit NP,
     # „Vorauss. offen“ und „eingefroren“.
@@ -187,9 +150,8 @@ def test_marken_je_liste():
     assert 'const eingefrorenInfo = (tns) => (tns.some((t) => t.eingefroren) ? info("eingefroren", `${EINGEFROREN_INFO}${mehrDazu("eingefroren")}`) : "");' in rk   # ohne Emoji (UI/UX D14)
     assert '<h2>Teilnehmende${eingefrorenInfo(tns)}</h2>' in rk and '<h2>Bewertung${bewertungInfo(tns)}</h2>' in rk
     assert 'title="Lehrgangsleitung: darf' not in rk                                           # R1: das title je Zeile entfällt
-    # Prüfung: Das „i“ „kritisch“ an den Befunden ist mit der Funktion am 03.11.2026 entfallen (keine Marke, kein title).
-    assert '<h2>Befunde</h2>' in mat and 'infoKnopf("kritisch"' not in mat and 'mehrDazu("kritisch")' not in mat
-    assert ">kritisch</span>" not in mat
+    # Prüfung: Das „i“ „kritisch“ an den Befunden ist mit der Funktion am 03.11.2026 entfallen – test_regeln_quelltext.py::
+    # test_kein_rest_von_kritisch.
     # Leitstelle: Marken der Nutzerliste seit dem Auftrag „letzte offene Punkte“ (Nutzer: „i“ und Box redundant) in der
     # Box „Hilfe: Rechte je Modul“ statt im „i“ am Seitentitel; das title je Marke bleibt.
     assert 'data-titel-info="nutzer"' not in html and 'info("nutzerliste"' not in html
@@ -199,19 +161,6 @@ def test_marken_je_liste():
     assert "titelInfo" not in lies(ADM)                        # die Überschrift heißt immer „Leitstelle“ (UI/UX C5)
     assert 'title="Ohne Stufe Mitglied oder Verwaltung in der Materialablage wirken Häkchen und Freigaben nicht."' in lies(ADM)
     print("Marken je Liste bestanden.")
-
-
-def test_nebenbefunde():
-    mat = lies(MAT)
-    # „Mit dem Beginn reservierst du …“ steht ÜBER der Knopfzeile und beschreibt „Prüfung beginnen“.
-    teil = mat[mat.index('<fieldset class="mat-arten"><legend>Art der Prüfung</legend>'):]
-    assert teil.index('<p class="help" id="pa-folge">Mit dem Beginn reservierst du') < teil.index('<div class="btn-row mat-knoepfe">')
-    assert '<button class="btn" data-act="beginnen" aria-describedby="pa-folge">Prüfung beginnen</button>' in teil
-    # „Anlegen und nächsten Artikel“ (seit UI/UX vor dem Merge, B13): keine Zeile am Telefon mehr unter den Knöpfen,
-    # das title bleibt.
-    assert "„Anlegen und nächsten“: Produkt und Ordner" not in mat
-    assert 'title="Produkt und Ordner bleiben für den nächsten Artikel stehen">Anlegen und nächsten Artikel</button>' in mat
-    print("Nebenbefunde bestanden.")
 
 
 def test_vorlagen_gerendert():
@@ -254,5 +203,4 @@ if __name__ == "__main__":
     test_alle_stellen()
     test_sichtbar_geblieben()
     test_marken_je_liste()
-    test_nebenbefunde()
     test_vorlagen_gerendert()

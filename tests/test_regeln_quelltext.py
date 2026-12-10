@@ -403,7 +403,7 @@ def test_kein_rest_von_kritisch():
                 'infoKnopf("kritisch"', 'mehrDazu("kritisch")', "kritischer Mangel – nicht einsatzbereit",
                 "ein kritischer schließt"):
         assert alt not in js, alt
-    assert "mat-kritisch" not in css and "mat-krit-spalte" not in css
+    assert "mat-kritisch" not in css and "mat-krit-spalte" not in css and ">kritisch</span>" not in js
     assert "<h2>Befunde</h2>" in js and "Ein Mangel braucht ein Foto und eine Bemerkung." in js
     # Die Sperre von „einsatzbereit“ in der Oberfläche: nur noch das Lebensende (wie auf dem Server).
     assert "einsatzSperre: !!ldErreicht" in js
@@ -485,8 +485,10 @@ def test_hover_nur_mit_maus():
     @media (hover: hover) – am Finger bliebe sie sonst nach dem Tippen hängen (Plan Phase 4, Gerätetest B4)."""
     # Herkunft: test_plan_p4_material.py::test_statisch („kein :hover im neuen Teil“); test_material_uiux_u2.py::
     # test_b1_ausgegraute_hauptknoepfe (Überfahren ausgegrauter Knöpfe – das Verhalten misst
-    # test_mat_oberflaeche_browser.py::pruefen_und_formular).
-    for pfad in ("app/material/static/material.css", "app/static/css/app.css", "app/material/static/freigaben.css"):
+    # test_mat_oberflaeche_browser.py::pruefen_und_formular); test_geraetetest_quer.py::test_b4_hover_nur_mit_maus
+    # (material.css, freigaben.css, global.css – Umbau C1).
+    for pfad in ("app/material/static/material.css", "app/static/css/app.css", "app/material/static/freigaben.css",
+                 "app/material/static/global.css"):
         rest = re.sub(r"/\*.*?\*/", "", _ohne_hover_medien(lies(pfad)), flags=re.S)
         assert ":hover" not in rest, (pfad, rest[max(0, rest.find(":hover") - 120):rest.find(":hover") + 40])
     print("Hover nur mit Maus bestanden.")
@@ -501,14 +503,22 @@ def test_kein_rest_der_alten_oberflaeche():
     # test_material_plan_p2.py::test_statisch (F3 nicht 240 px); test_material_nach_merge.py::test_oberflaeche_statisch
     # (alter Satz zur Prüffreigabe, Schatten und .85rem); test_material_vor_merge.py::test_oberflaeche_statisch (Tokens);
     # test_material_uiux_u2.py::test_b2_abschlussleiste, ::test_b13_kleinigkeiten (alte Sätze);
-    # test_material_vor_merge_3.py::test_materialablage_statisch (V4 feste Liste).
+    # test_material_vor_merge_3.py::test_materialablage_statisch (V4 feste Liste); test_module_letzte_offene.py und
+    # test_geraetetest_quer.py (Umbau C1).
     css, js = lies("app/material/static/material.css"), lies("app/material/static/material.js")
     for alt in (".mat-nav.umbruch", "grid-template-columns: 240px", ".mat-side .lnk,", ".mv-inv mark", "--mat-gesperrt",
-                "--mat-lebensdauer", "rgba(0, 0, 0, .16)", "rgba(0, 0, 0, .18)", "font-size: .85rem"):
+                "--mat-lebensdauer", "rgba(0, 0, 0, .16)", "rgba(0, 0, 0, .18)", "font-size: .85rem",
+                # Gerätetest B4 (test_geraetetest_quer.py, Umbau C1): keine Ausnahme mehr für Tabellenzeilen am Finger.
+                "@media (hover: none) { table.list.mat-tabelle tr:hover td",
+                # Leiste am Telefon über den Rand (Gerätetest, test_geraetetest_quer.py::test_mat_pruefung_ohne_ueberbreite).
+                ".mat-abschluss { margin-left: -12px; margin-right: -12px;"):
         assert alt not in css, alt
     for alt in ("Prüfen dürfen Prüfer mit Urkundennummer und Prüffreigabe (Häkchen", "Ihre Befunde",
                 "Den Zugang zur Strömipedia vergibt die Plattform-Verwaltung in der Leitstelle.", "„Mehr → Als CSV herunterladen“",
-                '["dashboard", "bestand", "suche"].includes(ANSICHT)'):
+                '["dashboard", "bestand", "suche"].includes(ANSICHT)',
+                # test_module_letzte_offene.py (Umbau C1): die Prüfanleitung aus der Strömipedia (04.11.2026), das Menü
+                # am Prüfformular vor dem Formular-Pool (Schritt 38).
+                "das sind alle neuen Konten", "NEUE_KONTEN", "formularMenue", "Spezifisches Formular bearbeiten"):
         assert alt not in js, alt
     print("Kein Rest der alten Oberfläche bestanden.")
 
@@ -570,6 +580,201 @@ def test_uebungsdatei_material_nur_platzhalter():
     # prüft test_mat_oberflaeche.py::test_uebungsdatei_teile_und_bestand an dem, was die Datei liefert).
     assert "Übungsperson A" in js and "Übungsperson B" in js and "data:image/png;base64," in js
     print("Übungsdatei nur mit Platzhaltern bestanden.")
+
+
+# --- Seit Teil C1 des Umbaus „oberflaeche“ (plattformweite Dateien, Dezember 2026) -----------------------------------------
+# Was test_module_uiux_verhalten.py, test_module_uiux_u1b.py, test_module_info_i.py, test_module_uiux_u3.py und
+# test_audit0712_rest.py für die Materialablage als Quelltext prüften: die Abwesenheit eigener Bausteine. Wie die Bausteine
+# am Bildschirm wirken, misst test_mat_oberflaeche_browser.py (Abschnitt 17 und die Abschnitte davor).
+
+MAT_SKRIPTE = ("app/material/static/material.js", "app/material/static/freigaben.js", "app/material/static/unterschrift.js",
+               "app/material/static/global.js", "app/material/static/profil_unterschrift.js", "app/material/static/suche.js")
+MAT_CSS = "app/material/static/material.css"
+
+
+def _ohne_kommentare(css):
+    return re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), css, flags=re.S)
+
+
+def _bloecke(css, kopf):
+    """(Text der Blöcke, die mit kopf (Regex bis zur Klammer) beginnen, CSS ohne sie) – Klammern gezählt."""
+    innen, rest, i = [], [], 0
+    for m in re.finditer(kopf, css):
+        if m.start() < i:
+            continue
+        tiefe, k = 1, m.end()
+        while tiefe:
+            tiefe += {"{": 1, "}": -1}.get(css[k], 0)
+            k += 1
+        rest.append(css[i:m.start()])
+        innen.append(css[m.end():k - 1])
+        i = k
+    return "\n".join(innen), "".join(rest) + css[i:]
+
+
+def test_bausteine_der_plattform():
+    """Die Skripte der Materialablage bauen Dialoge, Fehler, Menüs, Leerzustand, Info und Zahlwörter mit den Bausteinen
+    aus common.js (S.dialogVerlauf, S.feldFehler, S.menue, .leerzustand, S.info, S.plural) – kein eigener Nachbau, kein
+    eigenes CSS dafür. Jedes <dialog>, das ein Skript selbst öffnet, meldet sich beim Verlauf an (Zurück schließt es); die
+    kurzen Sätze unter Menüeinträgen haben höchstens 45 Zeichen (am 390er zwei Zeilen)."""
+    # Herkunft: test_module_uiux_verhalten.py::test_a1_zurueck_schliesst_overlays (showModal), ::test_a2_fehler_am_feld
+    # (altes Toast-Muster), ::test_a3_ein_menuebaustein (Nachbau, Satzlänge), ::test_a11_plural_a15_bewegung,
+    # ::test_a16_beschriftungen_d2_d3 („×“, „OK“); test_module_uiux_u1b.py::test_a5_text_auf_hellen_flaechen (Fokus im
+    # Menü), ::test_d4_ein_menue, ::test_d5_abschnittskopf, ::test_d6_leerzustand, ::test_d9_textknopf;
+    # test_module_info_i.py::test_app_weit_bereitgestellt (Materialteil) – jeweils der Materialteil, Umbau C1.
+    toast_alt = re.compile(r"toast\((\w+)\.message, true\);\s*\w+\.disabled = false|\w+\.disabled = false; (S\.)?toast\(\w+\.message, true\)")
+    for pfad in MAT_SKRIPTE:
+        js = lies(pfad)
+        for m in re.finditer(r"(\w+)\.showModal\(\)", js):
+            assert f"S.dialogVerlauf({m.group(1)})" in js[m.end():m.end() + 200], (pfad, js[m.start() - 80:m.end() + 80])
+        assert not toast_alt.search(js), (pfad, toast_alt.search(js).group(0))
+        for alt in ('<details class="mat-menue">', '<details class="zeilenmenue">', "wireMenuKeys", "details.mat-menue[open]",
+                    "details.zeilenmenue[open]", "=> `${n} ${n === 1 ? eins : viele}`", 'behavior: "smooth"', ">×</button>",
+                    'class="empty"', 'class="mat-leer"', '<div class="leer">', "mat-kastenkopf", "function infoZeigen", "mat-info"):
+            assert alt not in js, (pfad, alt)
+    mat, frg = lies("app/material/static/material.js"), lies("app/material/static/freigaben.js")
+    assert "leerzustand" in mat and "leerzustand" in frg
+    assert "const infoKnopf = S.info;" in mat and "const { esc, api, toast, confirm, info } = S;" in frg
+    # Die dritte Aktion eines Dialogs steht links außen (.dlg-neben), Bestätigen heißt nach der Handlung, nie „OK“.
+    assert 'class="btn secondary dlg-neben" id="nz-weg"' in mat and ">OK</button>" not in mat
+    saetze = re.findall(r'satz: "([^"]+)"', mat)
+    assert len(saetze) >= 15 and all(len(x) <= 45 for x in saetze), [x for x in saetze if len(x) > 45]
+    css = _ohne_kommentare(lies(MAT_CSS))
+    for alt in (".mat-menue-liste {", ".mat-menue-liste a {", ".mat-kastenkopf {", ".mat-leer {", "mat-info", ".mat-nur-touch",
+                ".mat-bt-flach", ".lnk { min-height"):
+        assert alt not in css, alt
+    # Fokus in Menüeinträgen: der Rahmen bleibt.
+    assert not re.search(r"\.mat-menue-liste[^{]*\{[^}]*outline: none", css)
+    print("Bausteine der Plattform bestanden.")
+
+
+def test_tokens_im_materialblatt():
+    """material.css nimmt Schriftgrößen unter 1rem, Farben und Radien nur als Token: keine Schriftgröße von .7 bis
+    .93rem, keine freie Hex-Farbe (außer #000 der Masken und dem DEMO-Streifen #fff8a6; die Blöcke des dunklen Schemas
+    zählen nicht), kein Radius in px, kein Hausrot als Schrift auf Rot-hell."""
+    # Herkunft: test_module_uiux_u1b.py::test_d11_tokens, ::test_d7_statusmarken („border-radius: 9px“),
+    # ::test_a5_text_auf_hellen_flaechen („kein Rot auf Rot-hell“) – jeweils der Materialteil, Umbau C1.
+    css = _ohne_kommentare(lies(MAT_CSS))
+    assert not re.search(r"background: var\(--rot-hell\); color: var\(--rot\);", css)
+    assert not re.search(r"font-size: *\.(7|7\d|8\d?|9[0-3]?)rem", css)
+    _, hell = _bloecke(css, r"@supports \(color: light-dark\(#fff, #000\)\) \{")
+    hex_ = [h for h in re.findall(r"#[0-9a-fA-F]{3,6}\b", hell) if h.lower() not in ("#fff8a6", "#000")]
+    assert not hex_, hex_
+    assert not re.search(r"border-radius: *[0-9]+px", hell.replace("50%", ""))
+    print("Tokens im Materialblatt bestanden.")
+
+
+# Bewusst 44/48 px auch mit Maus: Knöpfe, die immer groß sind (Gerätetest A15).
+A15_BEWUSST_MAT = (".mat-suchzeile > .mat-side-auf", ".mat-abschluss-zeile .btn", ".mat-us-feld .btn", ".mat-lb-pfeil",
+                   ".mat-nav.eng .mat-side-auf", ".mat-side-zu", ".mat-ergebnis button", "td.mat-k-wahl .mat-wahl-feld",
+                   # Phase 6, F18: „☰“ und der Pfad daneben, solange die Leiste eine Schublade ist (eine Zeile, 44 px hoch).
+                   ".mat-suchzeile.ohne-feld > .mat-side-auf", ".mat-pfad-oben #mat-inhalt .mat-pfad")
+
+
+def test_44px_nur_am_finger():
+    """44 bzw. 48 px Höhe oder Breite setzt material.css nur unter @media (pointer: coarse) – außer bei den Knöpfen, die
+    bewusst immer so groß sind. Dass die Tippflächen am Finger stimmen, misst der Browser."""
+    # Herkunft: test_module_uiux_u1b.py::test_a15_touchregeln (A15_BEWUSST für material.css), Umbau C1.
+    _, rest = _bloecke(_ohne_kommentare(lies(MAT_CSS)), r"@media[^{]*pointer: coarse[^{]*\{")
+    for kopf, rumpf in re.findall(r"([^{}]+)\{([^{}]*)\}", rest):
+        if re.search(r"(min-)?(height|width):\s*4[48]px", rumpf):
+            assert any(e in kopf for e in A15_BEWUSST_MAT), kopf.strip()[-80:]
+    print("44 px nur am Finger bestanden.")
+
+
+# (Stelle, Datei, das „i“ am Begriff, der frühere Erklärsatz als Hilfezeile; mit „!“ davor darf das Stück gar nicht mehr
+# vorkommen.) Die Nummern sind die der Bestandsaufnahme planung/info-i/bestandsaufnahme.md.
+_MAT, _FRG = "app/material/static/material.js", "app/material/static/freigaben.js"
+ERKLAERSAETZE = [
+    ("M1", _MAT, '<h1>Bestand${infoKnopf("Bestand", info + mehrDazu("bestand"))}</h1>', "Oben stehen die Gliederungen"),
+    ("M2", _MAT, '<span class="info-absatz">${ZAEHLER_LEGENDE}</span>', '!<p class="help mat-legende">'),
+    ("M3", _MAT, '<h2>Fälligkeiten je Ordner${d.ordner_uebersicht.length || ausgeblendet.length ? infoKnopf("Fälligkeiten je Ordner", ordnerUebersichtInfo(',
+     "Die Zahlen gelten für den ganzen Zweig"),
+    ("M4", _MAT, 'if (zuInfo) zuInfo.innerHTML = infoKnopf("Zu prüfen", `Überfällig, Lebensdauer erreicht', "Überfällig, Lebensdauer erreicht"),
+    ("M5", _MAT, '<h2>Offene Prüfungen${infoKnopf("Offene Prüfungen", "Eine offene Prüfung reserviert', "Eine offene Prüfung reserviert"),
+    ("M6", _MAT, 'Prüfintervall (Monate)${infoKnopf("Prüfintervall", "Nur zum Verschärfen', "Nur zum Verschärfen"),
+    ("M7", _MAT, '<h2>Rückrufe${infoKnopf("Rückrufe", "Rückrufe, die im Jahr', "Rückrufe, die im Jahr"),
+    ("M8", _MAT, 'Kalenderjahr${infoKnopf("Kalenderjahr", "Bestandszahlen gelten zum Stichtag heute', "!CSV. Bestandszahlen gelten"),
+    ("M9", _MAT, '<h2>QR-Code und NFC${infoKnopf("QR-Code und NFC", "Diese Adresse öffnet', "Diese Adresse öffnet nach der Anmeldung"),
+    ("M10", _MAT, '<h2>Journal${infoKnopf("Journal", "Änderungen am Artikel und an seinem Produkt', "Änderungen am Artikel und an seinem Produkt, neueste"),
+    ("M11", _MAT, 'Seriennummer des Herstellers${infoKnopf("Seriennummer des Herstellers", "Ohne Herstellernummer', "Ohne Herstellernummer vergibt"),
+    ("M12", _MAT, '<h1>Artikel anlegen${infoKnopf("Artikel anlegen", "Neu angelegte Artikel', '!<p class="notice">Neu angelegte Artikel'),
+    ("M13", _MAT, '${infoKnopf("Dokumente für alle Produkte dieser Kategorie", "Pflegehinweise', "Pflegehinweise, allgemeine Anleitungen"),
+    ("M14", _MAT, '${infoKnopf("Lebensdauer", "Nur ein Vorschlag beim Anlegen', "Nur ein Vorschlag beim Anlegen"),
+    ("M15", _MAT, 'Artikel haben eine Länge${infoKnopf("Artikel haben eine Länge", "Seile und Meterware', "Seile und Meterware"),
+    ("M16", _MAT, '<h2>Bestandteile${infoKnopf("Bestandteile", BESTANDTEILE_INFO + mehrDazu("bestandteile"))}</h2>', "Jede Prüfung fragt je Position ab"),
+    # M17 seit dem Formular-Pool (Schritt 38): nur noch Anzeige – das „i“ sagt, wo es festgelegt wird.
+    ("M17", _MAT, '<h2>Prüfformular${pruefformularInfo(p.category_id)}</h2>', "Welches Formular gilt, legt die Material-Verwaltung unter"),
+    ("M18", _MAT, '<h2>Herstellerdokumente${infoKnopf("Herstellerdokumente", `Gelten für alle Artikel', "Gelten für alle Artikel dieses Produkts"),
+    # M19 und M21 (Prüfanleitung aus der Strömipedia) entfielen am 04.11.2026 mit der Funktion.
+    ("M20", _MAT, '<h2 class="mat-fp-punkte">Prüfpunkte${infoKnopf("Prüfpunkte", PRUEFPUNKTE_INFO + mehrDazu("pruefpunkte"))}</h2>', "Bei der Prüfung ist jeder Befund"),
+    ("M22", _MAT, 'infoKnopf("Eingangsprüfung", "Die erste Prüfung eines Artikels', "Die erste Prüfung eines Artikels ist"),
+    ("M23", _MAT, '<h2>Anhänge${bearbeitbar() ? infoKnopf("Anhänge", "Externe Prüfkarte', "Externe Prüfkarte, Bericht"),
+    ("M24", _MAT, '<h1>Änderungsanträge${infoKnopf("Änderungsanträge", "Seit der ersten Prüfung', "Seit der ersten Prüfung stehen die Stammdaten eines Artikels"),
+    ("M25", _MAT, 'Betroffene Seriennummern${infoKnopf("Betroffene Seriennummern", "Groß/klein', "Groß/klein und Leerzeichen"),
+    ("M26", _MAT, 'Mail an Materialwarte und Prüfer${infoKnopf("Mail an Materialwarte und Prüfer", "An die Verwalter', "An die Verwalter der betroffenen"),
+    ("M27", _MAT, '<h1>Bestandsliste importieren${infoKnopf("Bestandsliste importieren", "Importierte Artikel', "Importierte Artikel stehen auf"),
+    ("M28", _MAT, 'zugeordnet${infoKnopf("Spalten", `Mehrere Spalten in der Bemerkung', "Mehrere Spalten in der Bemerkung"),
+    ("M29", _MAT, '<th scope="col">geändert${b.version >= 2 ? infoKnopf("neu und geändert", "Eine geänderte Prüfliste', "Eine geänderte Prüfliste wird"),
+    ("M30", _FRG, '<label for="mf-anker">Gilt für${info("Gilt für", `Freigaben für', "!gelten dort und in allen Unterordnern, bis\n"),
+    ("M31", _FRG, '<summary>Geerbt von oben <span class="mf-zahl">${geerbt.length}</span>${info("Geerbt von oben", "Freigaben an Oberordnern',
+     "Freigaben an Oberordnern gelten"),
+]
+
+
+def test_erklaersaetze_im_i():
+    """Die Erklärsätze der Materialablage stehen im „i“ am Begriff, nicht mehr als Hilfezeile darunter (Entscheidung „Alle
+    55 in einem Zug“, Info-„i“ app-weit vom 27.10.2026) – 29 Stellen. Wie das „i“ sich bedient, misst der Browser."""
+    # Herkunft: test_module_info_i.py::test_alle_stellen (M1–M31), Umbau C1; die übrigen Module prüft die Datei weiter.
+    assert len(ERKLAERSAETZE) == 29
+    texte = {d: lies(d) for d in {s[1] for s in ERKLAERSAETZE}}
+    for nr, datei, neu, alt in ERKLAERSAETZE:
+        assert neu in texte[datei], (nr, neu)
+        if alt.startswith("!"):
+            assert alt[1:] not in texte[datei], (nr, "Erklärsatz steht noch da", alt)
+        else:
+            assert alt in texte[datei], (nr, "Satz fehlt in der Info", alt)
+            assert not re.search(r'class="(?:help|notice)[^"]*">[^<]{0,40}?' + re.escape(alt[:50]), texte[datei]), (nr, alt)
+    print("Erklärsätze im „i“ bestanden.")
+
+
+def test_wortlaut_ohne_nutzerverwaltung():
+    """Die Dienste der Materialablage nennen die Leitstelle nicht mehr „Nutzerverwaltung“ (UI/UX vor dem Merge C5)."""
+    # Herkunft: test_module_uiux_u3.py::test_c1_c5_anmeldung_und_texte (Materialteil), Umbau C1.
+    for pfad, alt in (("app/material/services/rechte.py", "„Prüfer“ in der Nutzerverwaltung"),
+                      ("app/material/services/zuruecksetzen.py", "über die Nutzerverwaltung löschen")):
+        assert alt not in lies(pfad), (pfad, alt)
+    print("Wortlaut ohne Nutzerverwaltung bestanden.")
+
+
+# Bilder ohne eigenen Kasten im CSS: die Vorschau im Hochladedialog (die Attribute sind ihre Größe).
+BILD_OHNE_KASTEN = ('alt="Vorschau: ', 'alt="Bisheriges ')
+
+
+def test_bilder_mit_massen():
+    """Jedes Bild mit width/height in den Skripten der Materialablage hat im CSS einen Kasten derselben Größe (über seine
+    Klasse bzw. als „… img“ seines Rahmens) – ändert sich eine Größe, ändern sich beide. So springt beim Laden nichts."""
+    # Herkunft: test_audit0712_rest.py::test_bilder_statisch (A3, Materialteil: material.js, suche.js, global.js und die
+    # Kästen in material.css, global.css), Umbau C1. Gemessen in test_mat_oberflaeche_browser.py::bilder_und_abschnittskoepfe.
+    css = _ohne_kommentare(lies(MAT_CSS) + lies("app/material/static/global.css"))
+    kaesten = []
+    for kopf, rumpf in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        w, h = re.search(r"(?<![-\w])width:\s*(\d+)px", rumpf), re.search(r"(?<![-\w])height:\s*(\d+)px", rumpf)
+        if w and h:
+            kaesten += [(s.strip(), int(w.group(1)), int(h.group(1))) for s in kopf.split(",")]
+    bilder = [i for p in ("app/material/static/material.js", "app/material/static/suche.js", "app/material/static/global.js")
+              for i in re.findall(r"<img\b[^>]*>", lies(p))]
+    gezaehlt = 0
+    for img in bilder:
+        w, h = re.search(r'width="(\d+)"', img), re.search(r'height="(\d+)"', img)
+        if not (w and h) or any(x in img for x in BILD_OHNE_KASTEN):
+            continue
+        mass, k = (int(w.group(1)), int(h.group(1))), re.search(r'class="([\w-]+)"', img)
+        muster = re.compile(r"\." + re.escape(k.group(1)) + "$" if k else r"\simg$")
+        assert any(muster.search(s) and (bw, bh) == mass for s, bw, bh in kaesten), img
+        gezaehlt += 1
+    assert gezaehlt >= 19, gezaehlt
+    print("Bilder mit Maßen bestanden.")
 
 
 if __name__ == "__main__":
