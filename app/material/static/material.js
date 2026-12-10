@@ -1193,12 +1193,16 @@
      seite.html und wandern mit dem Feld; der Platzhalter passt ab dem 360-px-Telefon (219 px), am zugeklappten Fold
      (344 px) steht die kürzere Fassung aus data-kurz (platzhalterAnpassen, Plan Phase 5d). */
   function sucheInZeile() { return Boolean(sucheForm && sucheForm.closest(".mat-suchzeile")); }
-  // el nach ziel umhängen (vorn oder hinten), ohne den Fokus zu verlieren – auch nicht aus dem Suchfeld.
+  /* el nach ziel umhängen (vorn oder hinten), ohne den Fokus zu verlieren – auch nicht aus dem Suchfeld. Ist das Ziel
+     noch verborgen (die Suchzeile vor dem Aufdecken), nimmt das Element den Fokus nicht: Dann liefert umhaengen es, und
+     der Rufer setzt den Fokus, sobald das Ziel sichtbar ist (Befund 24: am Telefon verlor die Nummernsuche ihn beim
+     Drehen). */
   function umhaengen(el, ziel, vorn) {
-    if (!el || el.parentNode === ziel) return;
+    if (!el || el.parentNode === ziel) return null;
     const fokus = el.contains(document.activeElement) ? document.activeElement : null;
     if (vorn) ziel.prepend(el); else ziel.append(el);
     if (fokus) fokus.focus({ preventScroll: true });
+    return fokus && document.activeElement !== fokus ? fokus : null;
   }
   /* Eine Stelle für die Suche (Plan Phase 4, F19, 04.12.2026): Am Rechner steht jede Suche rechts in der Reiterzeile –
      die Nummernsuche wie bisher, seitdem auch die Suche des Katalogs und der Prüfformulare (vorher eine eigene Zeile
@@ -1223,15 +1227,18 @@
     const schmal = alsSchublade();
     const eigene = ANSICHT === "katalog" || ANSICHT === "formulare" ? eigeneSucheSetzen(schmal) : null;
     const zeile = !schmal ? null : eigene || sucheZeileOben;
-    if (leiste) umhaengen(leisteAuf, zeile || matNav, true);
+    let fokus = leiste ? umhaengen(leisteAuf, zeile || matNav, true) : null;
     if (sucheZeileOben) {
-      if (ANSICHT !== "pruefung") umhaengen(sucheForm, zeile || matNav, false);
+      if (ANSICHT !== "pruefung") fokus = umhaengen(sucheForm, zeile || matNav, false) || fokus;
       const mitFeld = Boolean(sucheForm && sucheZeileOben.contains(sucheForm));
       sucheZeileOben.hidden = !zeile || (!mitFeld && !leisteDa());
       sucheZeileOben.classList.toggle("ohne-feld", !mitFeld);
     }
     navAnordnen();                     // ohne Knopf und Feld hat die Navigation mehr Platz
     pfadOben();
+    // Erst jetzt ist das Ziel sichtbar: die Suchzeile aufgedeckt bzw. die Navigation breit (mit „eng“ steht das Feld
+    // dort hinter der Lupe).
+    if (fokus && fokus.isConnected && fokus.getClientRects().length) fokus.focus({ preventScroll: true });
   }
   /* „☰“ allein in einer Zeile (Phase 6, F18): Auf Seiten ohne Nummernsuche (Prüfung, Produkt, Prüfformular,
      Produktmeldungen) stand unter den Reitern eine Zeile, in der nur „☰“ stand – rund 60 px am Telefon. „☰“ bleibt an
@@ -3674,11 +3681,11 @@
           <div class="btn-row" id="be-dateien">${dateien(b)}</div></div>
         <div class="mat-bericht-wahl">
           <label for="be-jahr">Kalenderjahr${infoKnopf("Kalenderjahr", "Bestandszahlen gelten zum Stichtag heute, Ereignisse für das Kalenderjahr.")} <select id="be-jahr">${jahre.map((j) => `<option value="${Number(j)}"${j === k.jahr ? " selected" : ""}>${Number(j)}</option>`).join("")}</select></label>
-          <label class="inline" for="be-pruefer"><input type="checkbox" id="be-pruefer"${k.pruefer_nennen ? " checked" : ""}> Prüfer nennen${infoKnopf("Prüfer nennen", PRUEFER_NENNEN_INFO)}</label>
+          <label class="inline" for="be-pruefer-nennen"><input type="checkbox" id="be-pruefer-nennen"${k.pruefer_nennen ? " checked" : ""}> Prüfer nennen${infoKnopf("Prüfer nennen", PRUEFER_NENNEN_INFO)}</label>
           <span class="help">Ohne Haken nennt keine Ausgabe einen Prüfer.</span></div>
         <div id="be-inhalt">${inhaltHtml(b)}</div>`;
       $("#be-jahr").addEventListener("change", (e) => { jahr = +e.target.value; laden(true); });
-      $("#be-pruefer").addEventListener("change", (e) => { pruefer = e.target.checked; laden(true); });
+      $("#be-pruefer-nennen").addEventListener("change", (e) => { pruefer = e.target.checked; laden(true); });
       titelSetzen(k);
     }
 
@@ -4154,7 +4161,8 @@
   /* Dieselbe Seriennummer an zwei Stück eines Artikels (auch in anderer Schreibung): nur ein Hinweis am zweiten Feld –
      gespeichert wird trotzdem, eindeutig müssen die Nummern der Bestandteile nicht sein (Prüfung Browser, Verbesserung
      2). Eine Gruppe ist ein Artikel: der Satz im Dialog (.mat-teilnr-satz) bzw. die Prüfpunkte (.mat-punkte); jedes Feld
-     nennt sein Stück in data-name. Beim Zeichnen (doppelteZeigen) und bei jeder Eingabe. */
+     nennt sein Stück in data-name. Beim Zeichnen (doppelteZeigen) und bei jeder Eingabe. Steht der Hinweis, verweist das
+     Feld darauf (aria-describedby) – auch ein neu gezeichnetes Feld neben einem Hinweis, der schon steht (Befund 15). */
   const NUMMERFELD = ".mat-teilnr, .mat-pnummer";
   const nummerSchluessel = (v) => v.trim().replace(/\s+/g, " ").toLocaleLowerCase("de");
   function doppeltePruefen(gruppe) {
@@ -4163,19 +4171,23 @@
       const k = nummerSchluessel(f.value);
       const vorher = k ? erste.get(k) : null;
       if (k && !vorher) erste.set(k, f);
-      let h = document.getElementById(`${f.id}-doppelt`);
+      const hid = `${f.id}-doppelt`;
+      let h = document.getElementById(hid);
+      const beschr = (f.getAttribute("aria-describedby") || "").split(/\s+/).filter((x) => x && x !== hid);
       if (!vorher) {
-        if (h) { h.remove(); f.removeAttribute("aria-describedby"); }
-        return;
+        if (h) h.remove();
+      } else {
+        if (!h) {
+          h = document.createElement("div");
+          h.className = "help mat-doppelt";
+          h.id = hid;
+          f.insertAdjacentElement("afterend", h);
+        }
+        h.textContent = `Diese Nummer steht schon an „${vorher.dataset.name}“.`;
+        beschr.push(hid);
       }
-      if (!h) {
-        h = document.createElement("div");
-        h.className = "help mat-doppelt";
-        h.id = `${f.id}-doppelt`;
-        f.insertAdjacentElement("afterend", h);
-        f.setAttribute("aria-describedby", h.id);
-      }
-      h.textContent = `Diese Nummer steht schon an „${vorher.dataset.name}“.`;
+      if (beschr.length) f.setAttribute("aria-describedby", beschr.join(" "));
+      else f.removeAttribute("aria-describedby");
     });
   }
   const doppelteZeigen = (wurzel) => $$(".mat-teilnr-satz, .mat-punkte", wurzel).forEach(doppeltePruefen);
@@ -8210,7 +8222,6 @@
       ersetzt = true;
       try { el.outerHTML = punktHtml(neu); } finally { ersetzt = false; }
       const karte = $(`#pp-${neu.id}`);
-      doppeltePruefen(karte.closest(".mat-punkte"));
       const notiz = $(".mat-pnotiz", karte);
       if (notiz && notizOffen && notiz.hidden) { notiz.hidden = false; const plus = $('[data-act="pnotiz-auf"]', karte); if (plus) plus.remove(); }
       // Noch nicht Bestätigtes aus einem anderen Feld der Karte (die Antwort einer anderen Anfrage kennt es nicht).
@@ -8234,6 +8245,8 @@
           // Gesetzter Text löst beim Verlassen kein „change“ aus – Gerettetes speichert das Verlassen (focusout in binden).
         }
       }
+      // Erst mit dem geretteten Text im Feld: der Hinweis auf dieselbe Nummer samt Verweis des Feldes darauf.
+      doppeltePruefen(karte.closest(".mat-punkte"));
       abschlussAktualisieren();
     }
 

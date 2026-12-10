@@ -28,7 +28,7 @@ test_mat_bestand.py.
      und Steckbrief, Kategorie über dem Hersteller (900–979 px), Kontrast im Rückruf-Kasten; Produktdialog mit dem Feld
      „Bemerkung“ (Höchstlänge, „Bitte kürzen“, Meldung ohne Anfrage), „Schon vergeben“, Menü „Mehr“, Produkt aus Meldung;
      „Bestandteile bearbeiten“ mit den Pfeilen der Reihenfolge, Seriennummern der Bestandteile in der Prüfung mit
-     Hinweis bei doppelter Nummer; Produktwechsel im Dialog „Bearbeiten“. Ersetzt die Quelltext-Vergleiche aus
+     Hinweis bei doppelter Nummer (samt aria-describedby auch nach dem Speichern und bei langsamem Netz); Produktwechsel im Dialog „Bearbeiten“. Ersetzt die Quelltext-Vergleiche aus
      test_material_beschreibung, test_material_bestandteile und test_material_produktwechsel; die Schnittstelle prüft
      test_mat_katalog.py.
   7. Katalogimport (Funktion „katalog“, Teil B, im selben Lauf wie 6): Dialog „Katalog importieren“ – erst fragen, ob ein
@@ -1416,7 +1416,45 @@ def katalog_bestandteile(u, d, s):
     assert hinweis == "Diese Nummer steht schon an „Platzhalter Teil A (2×), Stück 1“.", hinweis
     assert s.js(f"document.querySelector('{felder[1]}').getAttribute('aria-describedby')") == f"{felder[1][1:]}-doppelt"
     gespeichert(2)
-    assert s.js(f"(document.getElementById('{felder[1][1:]}-doppelt') || {{}}).textContent") == hinweis
+    # Nach dem Speichern ist die Karte neu gezeichnet: Hinweis und Verweis des Feldes darauf stehen weiter (Befund 15).
+    hid = f"{felder[1][1:]}-doppelt"
+    assert s.js(f"(document.getElementById('{hid}') || {{}}).textContent") == hinweis
+    assert s.js(f"document.querySelector('{felder[1]}').getAttribute('aria-describedby')") == hid
+    # Langsames Netz: Wer vom ersten Feld ins zweite wechselt und dort tippt, bevor die Antwort zum ersten da ist, behält
+    # beim Neuzeichnen Text, Hinweis und Verweis – die Antwort kennt das zweite Feld noch mit der alten Nummer.
+    s.js(f"document.querySelector('{felder[0]}').focus(); document.querySelector('{felder[0]}').select()")
+    s.b.rufen("Input.insertText", text="PH-NEU")
+    assert s.js(f"!document.getElementById('{hid}')")             # an Stück 1 geändert: kein Doppel mehr
+    # Der Stand gleich nach dem Neuzeichnen der Karte (die alte trägt eine Marke; das Tippen selbst zählt nicht).
+    s.js(f"""window.__neu = []; document.querySelector('{felder[1]}').closest('.mat-punkt').dataset.alt = '1';
+      new MutationObserver(() => {{ const f = document.querySelector('{felder[1]}'), h = document.getElementById('{hid}');
+        if (!f.closest('.mat-punkt').dataset.alt && !window.__neu.length) window.__neu.push([f.value,
+          f.getAttribute('aria-describedby'), h && h.textContent, document.activeElement === f]); }})
+        .observe(document.querySelector('.mat-punkte'), {{ childList: true, subtree: true }})""")
+    s.b.rufen("Network.emulateNetworkConditions", offline=False, latency=1500, downloadThroughput=-1, uploadThroughput=-1)
+    try:
+        von = len(u.protokoll)
+        s.js(f"document.querySelector('{felder[1]}').focus(); document.querySelector('{felder[1]}').select()")
+        s.b.rufen("Input.insertText", text="PH-NEU")                # Stück 1 speichert beim Verlassen („change“)
+        assert s.js(f"document.querySelector('{felder[1]}').getAttribute('aria-describedby')") == hid
+        assert s.warte("window.__neu.length > 0", 15), "Karte nach der Antwort nicht neu gezeichnet"
+        neu = s.js("window.__neu[0]")
+        assert neu == ["PH-NEU", hid, "Diese Nummer steht schon an „Platzhalter Teil A (2×), Stück 1“.", True], neu
+    finally:
+        s.b.rufen("Network.emulateNetworkConditions", offline=False, latency=0, downloadThroughput=-1, uploadThroughput=-1)
+    s.js("document.activeElement.blur()")
+    rid = int(felder[1].split("-")[1])
+
+    def gespeicherte_nummern():
+        z = u.sql("SELECT component_serials FROM mat_inspection_result WHERE id = ?", (rid,))
+        return [x.get("neu") for x in json.loads(z[0]["component_serials"])]
+    for _ in range(100):                               # beide Stück gespeichert, bevor die Rolle wechselt
+        if gespeicherte_nummern() == ["PH-NEU", "PH-NEU"]:
+            break
+        s.b.warten(0.1)
+    assert gespeicherte_nummern() == ["PH-NEU", "PH-NEU"], gespeicherte_nummern()
+    s.b.warten(0.5)                                    # die Karte ist danach neu gezeichnet
+    assert anfragen_seit(u, von, "PUT", punkte)
     als(u, s, "materialwart")
     # Im Dialog „Bearbeiten“ des Artikels: die Gruppe „Seriennummern der Bestandteile“, je Stück ein Feld.
     bearbeiten_oeffnen(s, d["kat_teile"])

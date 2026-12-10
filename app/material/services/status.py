@@ -2,7 +2,7 @@
 
 Eine Wahrheit über die Einsatzbereitschaft: status() für einen einzelnen Artikel, status_sql() für
 Listen, Zählungen und Filter in der Datenbank. Beide folgen derselben Rangfolge; ein Test hält sie
-gegeneinander (tests/test_material.py).
+gegeneinander (tests/test_mat_pruefung.py, test_status).
 
 Rangfolge (das Schwerste gewinnt):
   ausgesondert        lock_state = ausgesondert

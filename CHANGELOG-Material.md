@@ -16773,3 +16773,30 @@ Prüfungen des Inventars vom 08.12.2026 einen Status. Kein Code der App geänder
   1 772 Zeilen ohne Test).
 - **Laufzeit:** der volle Lauf mit Abdeckung (4 Kerne) 39,3 → 28,2 min, die Summe der Dateilaufzeiten 9 364 → 6 717 s.
   In GitHub Actions (#82, ohne Abdeckung) brauchen die vier Teile 3,7–5,0 min.
+
+## Befunde aus dem Tests-Umbau (10.12.2026)
+
+Die Liste für den nächsten App-PR aus dem Bericht zu Phase 4 des Plans „Tests der Materialablage nach Funktion
+umbauen“. Kein Schemaschritt (Schema bleibt 42), keine Änderung an der Schnittstelle.
+
+- **Prüfung, Seriennummern der Bestandteile (Befund 15):** Steht unter einem Feld der Hinweis „Diese Nummer steht schon
+  an …“, verweist das Feld für Vorleser darauf (`aria-describedby`) – jetzt auch nach dem Speichern, wenn die Karte neu
+  gezeichnet ist. Wer bei langsamem Netz ins nächste Feld wechselt und dort tippt, bevor die Antwort zum vorigen da ist,
+  behält beim Neuzeichnen Text, Hinweis und Verweis (vorher fehlte der Hinweis, bis zum nächsten Tastendruck oder
+  Speichern). Andere Verweise des Feldes bleiben stehen.
+- **Jahresbericht (Befund 17):** Das Kästchen „Prüfer nennen“ heißt intern `be-pruefer-nennen`; die id `be-pruefer` trägt
+  nur noch der Abschnitt „Prüfer im Jahr“. Die Sprungmarke „Prüfer“ führt so zum Abschnitt statt zum Kästchen.
+- **Nummernsuche am Telefon (Befund 24):** Beim Drehen (oder wenn das Fenster schmaler wird) behält das Suchfeld den
+  Fokus, wie die Katalogsuche. Vorher hing es in die Suchzeile um, solange die noch verborgen war, und verlor ihn; jetzt
+  setzt `umhaengen` den Fokus erst, wenn das Ziel sichtbar ist (ebenso für „☰ Ordner“).
+- **Unverändert, geprüft:** Der Verweis „Aussonderung“ an einer festgeschriebenen Prüfung (Befund 25a) bleibt – heutiger
+  Code erzeugt den Zustand nicht mehr (seit Schritt 28 sondert keine Prüfung aus, keine Migration und kein Import legt
+  Prüfungen an), aber Datenbanken mit Prüfungen von vor dem 25.10.2026 und Sicherungen daraus zeigen ihn weiter, wie
+  Protokoll, Lebenslauf und Jahresbericht auf dem Server. Die klebende Abschlussleiste der Prüfung (Befund 25b) ist
+  beim Bildlauf gewollt eingeklappt (Gerätetest M1): Nur die erste Zeile mit „Zum Abschluss“ schaut heraus und ist ganz
+  zu sehen und zu treffen; „Zum Abschluss“, der Fokus auf Ergebnis oder „Festschreiben“ und das Formularende zeigen sie
+  ganz (gemessen bei 1280 × 900 und 360 × 740 Touch).
+- **Kommentare:** acht Verweise auf gelöschte Testdateien in `app/` zeigen auf die Tests nach Funktion.
+- **Tests:** `test_mat_bestand_browser` (Hinweis und Verweis nach dem Speichern und bei 1,5 s Netzverzögerung),
+  `test_mat_antrag_browser` (id einmal, Sprungmarke „Prüfer“ führt zum Abschnitt), `test_mat_oberflaeche_browser`
+  (Fokus der Nummernsuche beim Drehen in beide Richtungen).

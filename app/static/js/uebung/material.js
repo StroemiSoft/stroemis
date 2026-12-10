@@ -1,6 +1,7 @@
 /* Übungsdatei der Einführung: Materialablage (Bauvorlage planung/tutorial/entwurf.md, Abschnitt 3.1; Schnittstelle
    S.einfuehrung.modul in app/static/js/einfuehrung.js; Teile und Titel der Abläufe stehen auch in app/einfuehrung.py,
-   TEILE – tests/test_einfuehrung.py vergleicht beide; Durchläufe in tests/test_einfuehrung_material.py).
+   TEILE – tests/test_einfuehrung.py vergleicht beide; Durchläufe in tests/test_mat_oberflaeche_uebung_browser.py und
+   tests/test_mat_oberflaeche_uebung_katalog_browser.py).
 
    Übungsbestand: die Gliederung „Übung – Gliederung“ mit den Ordnern „Übung – Lager“ und „Übung – Fahrzeug 1“ (dazu
    ihre Systemordner „Gesperrt“ und „Ausgesondert“), drei Produkte – ein Gurt, ein Seil und ein Helm –, drei Artikel
