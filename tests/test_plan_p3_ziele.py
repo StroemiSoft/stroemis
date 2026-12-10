@@ -118,7 +118,7 @@ def test_statisch():
 
 def test_leitstelle_scope():
     """Die Nutzerverwaltung (Vorlage admin.html) liefert ihre Spaltenköpfe mit scope."""
-    from test_material import make_app
+    from mat_welt import make_app
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         app = make_app(tmp)
@@ -325,7 +325,7 @@ def ankerplatz_alben(u):
     """Als Redakteur: zwei Alben „Seiltechnik“ (eins mit zwei Bildern mit Position), eins „Gewässer“ mit Position, eins
     „Gewässer“ ohne Position (zählt nicht – es steht nicht auf der Karte)."""
     # Herkunft: test_material_plan_p2.py::alben (bis Dezember 2026; die Datei ist mit dem Umbau „oberflaeche“ fort).
-    from test_material import jpeg
+    from mat_welt import jpeg
     c = u._anmelden("uebung-redakteur@example.invalid", "passwort1")
 
     def album(titel, art, orte):
@@ -388,7 +388,7 @@ def chips(u, breite, hoehe, touch):
 def alben(u):
     """Zu den Alben aus ankerplatz_alben (drei mit Position um Bonn) zwei Bilder eines weiteren Albums auf genau einem
     Punkt weit weg – das ergibt einen Stapel zum Heranzoomen und einen zum Auffächern."""
-    from test_material import jpeg
+    from mat_welt import jpeg
     c = u._anmelden("uebung-redakteur@example.invalid", "passwort1")
     r = c.post("/api/albums", json={"title": "Platzhalter-Ein Punkt", "category": "seil"})
     assert r.status_code == 201, r.get_json()

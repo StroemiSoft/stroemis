@@ -1096,7 +1096,7 @@ MESSUNG = "Platzhalter Messung\nmit zweiter Zeile"
 # Herkunft: test_material_pruefpunkt_absatz::test_punkt_text
 def test_pruefpunkt_absatz_text():
     with tempfile.TemporaryDirectory() as tmp:
-        from test_material import make_app
+        from mat_welt import make_app
         app = make_app(tmp)
         with app.app_context():
             from app.material.services import Abgelehnt, text
@@ -1576,7 +1576,7 @@ def test_laenge_katalogformat():
         assert _kat(daten, "PSA gegen Absturz", "Gurte")["artikel_laenge"] is False
         # Instanz B: der Export von A kommt an – mit dem Häkchen.
         app_b = make_app(tmp_b)
-        from test_material import anmelden
+        from mat_welt import anmelden
         b = anmelden(app_b, "admin@example.org", "geheim123")
         roh = exportieren(t.kp)
         ber = importieren(b, roh, False)

@@ -14,7 +14,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from test_material import H, _konten, anmelden, make_app, neues_konto  # noqa: E402
+from mat_welt import H, _konten, anmelden, make_app, neues_konto  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ARTIKEL = {"wiki": "/home/harness/wiki-stroemipedia/artikel", "karte": "/home/harness/wiki-ankerplaetze/artikel",

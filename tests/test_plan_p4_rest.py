@@ -118,7 +118,7 @@ def test_ursprungsname():
 def test_upload_ohne_1970():
     """Hochladen ins Album: Dateiname ohne 1970-Präfix, ein EXIF-Datum am 01.01.1970 gilt als unbekannt."""
     import tempfile
-    from test_material import make_app
+    from mat_welt import make_app
     with tempfile.TemporaryDirectory() as tmp:
         app = make_app(tmp)
         c = app.test_client()
@@ -184,7 +184,7 @@ def daten(u):
     """Lehrgang (Leitung: redakteur) mit Beschreibung und zwei Leistungen mit langer Beschreibung, ein zweiter ohne
     Teilnehmende, ein Katalog mit Beschreibung und Leistung, ein Album mit zwei Bildern (eins mit Titel), ein Konto mit
     Zugang zur Leitstelle."""
-    from test_material import jpeg
+    from mat_welt import jpeg
     r = u.adm.post("/api/admin/users", json={"email": "uebung-admin@example.invalid", "password": "passwort1", "name": "Übungskonto admin",
                                               "rechte": {"verwaltung": 3, "material": 3, "wiki": 3, "karte": 3, "pruefungen": 3}})
     assert r.status_code == 201, r.get_json()

@@ -32,7 +32,7 @@ import threading
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from test_material import H, neues_konto  # noqa: E402
+from mat_welt import H, neues_konto  # noqa: E402
 from mat_welt import mangel_melden as melden, post_mangel, psa_welt as aufbau  # noqa: E402
 from mat_welt import material_anleitung, sql, zeilen  # noqa: E402
 
@@ -160,7 +160,7 @@ def test_sperre():
         with post_mangel():
             assert melden(t.w, t.art[0]).status_code == 201
         # Abmelden aus der Übung (Befund 1 der Sicherheitsprüfung): geht – mit Referer wie mit Kopfzeile; die Sitzung ist weg.
-        from test_material import anmelden
+        from mat_welt import anmelden
         for kopf in (UEBUNG_REF, {"X-Uebung": "1", **UEBUNG_REF}, {"X-Uebung": "1"}):
             c = anmelden(t.app, "mitglied@example.org", "passwort1")
             assert c.get("/api/me").status_code == 200
@@ -359,7 +359,7 @@ def test_merker():
         fehler = []
 
         def lauf(modul, teil):
-            from test_material import anmelden
+            from mat_welt import anmelden
             c = anmelden(t.app, "mitglied@example.org", "passwort1")
             for _ in range(3):
                 r = put(c, modul, teil, zustand="unterbrochen", ablauf=0)

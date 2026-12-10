@@ -117,7 +117,7 @@ class Umgebung:
         self._name_vorher = os.environ.get("STROEMIS_NAME")
         os.environ["STROEMIS_NAME"] = "stroemis-dev" if self.dev else "stroemis-test"
         os.environ.pop("SMTP_HOST", None)
-        from test_material import make_app
+        from mat_welt import make_app
         from werkzeug.serving import make_server
         self.app = make_app(self._tmp.name)
         self.port = frei()

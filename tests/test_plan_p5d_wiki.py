@@ -112,7 +112,7 @@ def test_statisch():
 # --- 2. Schnittstelle --------------------------------------------------------------------------------------------------
 
 def test_schnittstelle():
-    from test_material import make_app
+    from mat_welt import make_app
     with tempfile.TemporaryDirectory() as tmp:
         app = make_app(tmp)
         adm = app.test_client()

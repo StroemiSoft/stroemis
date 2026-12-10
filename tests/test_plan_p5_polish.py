@@ -93,7 +93,7 @@ def test_kopie_inhalt():
 
 
 def test_duplizieren():
-    from test_material import make_app
+    from mat_welt import make_app
     with tempfile.TemporaryDirectory() as tmp:
         app = make_app(tmp)
         c = app.test_client()
@@ -136,7 +136,7 @@ def waagerecht(s):
 
 def riegen_medien(u):
     """Ein Versuch mit zwei Bildern; im Bewertungsdialog und in der Großansicht „Bild n von 2“, nie der Dateiname."""
-    from test_material import jpeg
+    from mat_welt import jpeg
     lid = u.sql("SELECT id FROM pruef_lehrgaenge WHERE titel = 'Übung Platzhalter'")[0]["id"]
     r = u.adm.post(f"/api/pruefungen/lehrgaenge/{lid}/teilnehmer", json={"name": "Platzhalter", "vorname": "Person"})
     assert r.status_code == 201, r.get_json()

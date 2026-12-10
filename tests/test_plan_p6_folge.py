@@ -154,7 +154,7 @@ def test_konto_statisch():
 def test_konto_meldungen():
     """Die Leitstelle meldet ein fehlendes Konto als „Konto nicht gefunden“."""
     import tempfile
-    from test_material import make_app
+    from mat_welt import make_app
     with tempfile.TemporaryDirectory() as tmp:
         app = make_app(tmp)
         c = app.test_client()
