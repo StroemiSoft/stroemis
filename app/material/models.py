@@ -2216,7 +2216,8 @@ TRIGGER_21 = [
 
 def spalten_nachruesten(conn, spalten):
     """Fehlende Spalten anlegen (ADD COLUMN) – nur an vorhandenen Tabellen. Für _schritt_21 und für Tests, die einen
-    älteren Stand nachstellen und dabei Dienste rufen, die die neuen Spalten schreiben (test_material_trennung.bis_schritt)."""
+    älteren Stand nachstellen und dabei Dienste rufen, die die neuen Spalten schreiben (bis_schritt in
+    tests/mat_stand.py)."""
     for tabelle, spalte, art in spalten:
         if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (tabelle,)).fetchone() \
                 and spalte not in _spalten(conn, tabelle):
@@ -3044,7 +3045,7 @@ _NACH_DEM_FESTSCHREIBEN = []
 
 # --- Schritt 35: Prüfformular eines anderen Produkts übernehmen (Wunsch vom 04.11.2026) ---------------------------------
 # Die Spalte aus Schritt 35 – auch für Tests, die einen älteren Stand nachstellen und dabei Produkte lesen
-# (test_material_trennung.bis_schritt; produkt_json fragt, wer das Formular übernimmt).
+# (tests/mat_stand.py, bis_schritt; produkt_json fragt, wer das Formular übernimmt).
 SPALTEN_35 = (("mat_product", "formular_von", "INTEGER REFERENCES mat_product(id) ON DELETE SET NULL"),)
 FORMULAR_KETTE = ("'Ein Produkt übernimmt das Prüfformular nur von einem Produkt mit eigenem Formular – keine Ketten, "
                   "nicht von sich selbst, DEMO nur von DEMO.'")

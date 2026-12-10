@@ -58,7 +58,7 @@ Aussonderungs- und Sammelprotokolle (DATA_DIR/pdf), Durchgänge mit Geprüftem, 
 Protokoll nennt. Es gibt keine Löschfrist und keine Löschroutine. In der Datenbank lehnen Trigger und Fremdschlüssel
 (models.py) jedes Löschen ab; die Dienste prüfen vorher selbst (Artikel, Ordner, Durchgang, Kategorie) und entfernen
 Dateien nur zu offenen Entwürfen – die dürfen verworfen werden, sie sind kein Nachweis
-(test_material_zuordnung.test_pruefnachweise_bleiben)."""
+(tests/test_mat_lebensdauer.py, test_pruefnachweise_bleiben)."""
 from ... import db
 from . import anleitung, bestand, erinnerung, journal, mailprotokoll
 

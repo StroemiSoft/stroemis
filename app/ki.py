@@ -566,7 +566,7 @@ class Lauf:
         self.grenze_sek = ARTEN[self.art]["gesamt_sek"]
         self._start = time.monotonic()
         # Gelesen mit wait(0): „is_set“ meint seit dem Rückbau der Sets im Code der Anwendung den
-        # früheren Set-Schlüssel und ist dort gesperrt (tests/test_material_set_rueckbau.py).
+        # früheren Set-Schlüssel und ist dort gesperrt (tests/test_regeln_quelltext.py, test_kein_set_rest).
         self._abbruch = threading.Event()
         self._grund = ""
         self._stream = None

@@ -58,7 +58,8 @@ THEMEN = {
     "produkt": ("Katalog", "produktseite"),
     "formular": ("Prüfformulare", ""),
     # Formular-Pool (Schritt 38): bis der Artikel nachgezogen ist, an den Anfang – danach „seite-pruefformulare“ bzw.
-    # „formular-pool-standard-und-zuweisung“ (test_material_anleitung prüft die Anker gegen den Artikel)
+    # „formular-pool-standard-und-zuweisung“ (test_themen_stehen_im_artikel in tests/test_mat_dokumente.py prüft die
+    # Anker gegen den Artikel)
     "formulare": ("Prüfformulare", "seite-pruefformulare"),
     "meldungen": ("Produktmeldungen", ""),
     "suche": ("Suche, QR-Code und globale Suche", "nummernsuche"),

@@ -5,7 +5,8 @@ Die Excel-Seite kommt aus app/pruefungen_import.py (pi: Arbeitsblatt öffnen, Ze
 genutzt, nicht kopiert (dort ergänzt nur die Vorprüfung vor dem Laden, für beide Importe). pi lädt openpyxl beim Import des Moduls; geholt wird es deshalb erst hier
 in der Funktion (_pi), wie api_pruefungen._import_modul: Kein Arbeitsprozess lädt openpyxl beim Start. Auch private
 Namen aus pi werden genutzt (_arbeitsblatt, _beginnt_mit, _leer, _ist_textzelle) – eine bewusste Abwägung; der Test
-test_material_import.test_migration_12 ruft jeden genutzten Namen einmal auf, damit ein Umbau von pi sofort auffällt.
+test_migration_12 in tests/test_mat_bestandsimport.py ruft jeden genutzten Namen einmal auf, damit ein Umbau von pi
+sofort auffällt.
 
 Grenzen VOR dem Laden: openpyxl legt beim Laden für jede Zelle ein Objekt an – auch für jedes Feld eines Bereichs
 verbundener Zellen, eines Links oder Kommentars (ein paar Bytes „A3:KN20000“ sind 6 Mio. Felder, gemessen 1,8–2,8 GB),
