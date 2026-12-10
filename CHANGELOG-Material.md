@@ -16742,3 +16742,34 @@ eigenes Chromium je Seite, Größe und Rolle, oder sie verglich material.js/.css
   `test_plan_p5_polish.py` (dauerhafte Prüffreigabe am Grundrecht, Metall in der Vorschau der Lebensdauer); die neue Welt
   hat beides, die Vorschau ist jetzt geprüft. Laufzeit der beteiligten Dateien 696 → 580 s (Summe, 4 Jobs; ohne
   `test_mat_formular.py`, das einen Test von rund 1 s dazubekommt), Wanduhr 3,0 → 2,9 min.
+
+## Tests nach Funktion – Abschluss des Umbaus (Phase 4, 10.12.2026)
+
+Phase 4 des Plans „Tests der Materialablage nach Funktion umbauen“: Aufräumen nach den 16 Funktionen. Jede Funktion der
+Materialablage hat ihre Datei `tests/test_mat_<funktion>.py` (Browser-Abläufe in `…_browser.py`), jede der 13 338
+Prüfungen des Inventars vom 08.12.2026 einen Status. Kein Code der App geändert.
+
+- **Neu `tests/test_mat_migration.py`** (2 Tests, rund 3 s): neue Installation, Wiederanlauf und eine Datenbank aus der
+  Zeit vor dem Modul; ein Stand der Lieferung 1 mit Zeilen kommt auf die Endversion, die Regeln späterer Schritte gelten
+  für die übernommenen Zeilen. **Gelöscht:** `tests/test_material.py` – die letzte alte Material-Testdatei; 17 Dateien,
+  die Hilfen noch von dort holten, importieren sie aus `mat_welt`.
+- **`tests/mat_welt.py` aufgeteilt** (4 254 → 3 298 Zeilen): Hilfen für ältere Datenbankstände in `tests/mat_stand.py`,
+  die Pflege-Welt in `tests/mat_pflege.py`; `mat_welt` reicht beide weiter, jeder Import bleibt. `antrag_welt` und
+  `psa_welt` bauen auf `welt_kopie`; `CSP_PDF`, `nur_verweis`, `ref_von`, `zugeordnet` gibt es nur noch dort;
+  `freigeben(…, ohne_ende=True)` für eine Prüffreigabe ohne Ende.
+- **Browser-Helfer:** `Seite.dialoge_zu()` meldet, wenn nach dem Schließen ein Menü oder eine Schublade ihren
+  Verlaufseintrag behält, statt still bis zur Frist zu warten. Ein Wackler in „Echtheit prüfen“ (Klick vor dem Laden von
+  pruefen.js) ist behoben.
+- **Zwei feste Tests für Zeilen, die vorher nur zufällig liefen:** „Ordner in den eigenen Zweig verschieben“
+  (`test_mat_bestand.py`) – die Zeile des Dienstes, die das Verschieben in den eigenen Unterordner ablehnt, lief nur im
+  Wettlauf zweier Verschiebungen; `importauftrag.warten` nach einem beendeten Lauf (`test_mat_katalogimport.py`).
+- **`test_module_pwa_kontakt.py`:** `test_bestandsimport_satz_und_profil` heißt `test_app_im_profil`.
+- **`tests/laufzeiten.json`** aus dem grünen Lauf auf `main` (#82) erneuert; keine Browserdatei liegt dort über 200 s
+  (längste: `test_mat_formular_gruppen_browser` 191 s). README nennt die neue Gliederung (Testlisten ohne
+  `test_material.py`, mit `test_mat_migration`, `test_mat_durchgang`, `test_regeln_quelltext` und den Welt-Dateien;
+  `test_module_info_i`, `…_letzte_offene`, `…_uiux_*` ohne ihre früheren Material-Inhalte).
+- **Abdeckung (voller Lauf, 122 Dateien):** keine der 17 825 Zeilen von `app/material/` aus der Ausgangslage
+  (08.12.2026, 178 Dateien) fehlt; abgedeckt sind jetzt 17 832 von 18 860 (94,5 %), `app/` gesamt 93 % (1 765 statt
+  1 772 Zeilen ohne Test).
+- **Laufzeit:** der volle Lauf mit Abdeckung (4 Kerne) 39,3 → 28,2 min, die Summe der Dateilaufzeiten 9 364 → 6 717 s.
+  In GitHub Actions (#82, ohne Abdeckung) brauchen die vier Teile 3,7–5,0 min.
