@@ -137,7 +137,8 @@ def _seiten(w):
 
 
 def test_modulnavigation_je_ansicht():
-    """Jede Ansicht liefert die Modulnavigation mit „☰“ (#mat-side-auf, Text „ Ordner“ bzw. „ Kategorien“) und den Reitern
+    """Jede Ansicht liefert die Modulnavigation mit „☰“ (#mat-side-auf, Text „ Ordner“ bzw. „ Kategorien“, der einzige
+    Knopf mit „☰“, aria-controls auf die Leiste) und den Reitern
     (vier, für die Material-Verwaltung dazu „Prüfformulare“) aus. Mit Nummernsuche: Lupe (verborgen, aria-controls) und
     genau EIN Formular mit dem einen Platzhalter „Inventar-, Serien-, Herstellernr.“ und dem langen Namen als
     aria-label, in der Folge ☰ – Reiter – Lupe – Suche. Die leere, verborgene Suchzeile steht zwischen Navigation und
@@ -145,7 +146,8 @@ def test_modulnavigation_je_ansicht():
     Nummernsuche; das „✕“ der Leiste heißt dort „Kategorien schließen“, sonst „Ordnerleiste schließen“."""
     # Herkunft: test_material_suchzeile.py::test_markup_je_ansicht, ::test_katalog_unveraendert (Vorlage seite.html);
     # test_material_l5.py::test_shell_geruest (Modulnavigation), ::test_katalog_ohne_nummernsuche_knopf_in_suchzeile;
-    # test_material_geraetetest4.py::test_t2_ein_platzhalter; test_material_vor_merge_3.py::test_materialablage_statisch (✕).
+    # test_material_geraetetest4.py::test_t2_ein_platzhalter; test_material_vor_merge_3.py::test_materialablage_statisch (✕);
+    # test_plan_p5c_navi.py::test_statisch (F11, „☰“ öffnet die Ordnerleiste).
     with tempfile.TemporaryDirectory() as tmp:
         w = welt(tmp)
         gesehen = set()
@@ -163,7 +165,10 @@ def test_modulnavigation_je_ansicht():
                 assert mnav, (konto, pfad)
                 mnav = mnav.group(1)
                 assert ('id="mat-lupe"' in mnav) is mit_suche and ('name="q"' in mnav) is mit_suche, (konto, pfad)
-                assert '<div class="mat-reiter">' in mnav and 'id="mat-side-auf"' in mnav, (konto, pfad)
+                assert '<div class="mat-reiter">' in mnav and 'id="mat-side-auf" aria-controls="mat-side"' in mnav, (konto, pfad)
+                # „☰“ steht an genau einem Knopf, und der öffnet die Ordnerleiste (test_plan_p5c_navi.py::test_statisch, F11).
+                striche = re.findall(r"<button\b[^>]*>(?:(?!</button>).)*☰(?:(?!</button>).)*</button>", html, re.S)
+                assert len(striche) == 1 and 'aria-controls="mat-side"' in striche[0], (konto, pfad, striche)
                 verwaltung = konto in ("adm", "katalog")
                 assert mnav.count('data-nav="') == (5 if verwaltung else 4) and ('data-nav="formulare"' in mnav) is verwaltung, (konto, pfad)
                 katalog = pfad.startswith("/materialablage/katalog")

@@ -5,10 +5,13 @@ F16  Ein Auswahlstil für Umschalter und Filter-Kästen in allen Modulen (design
      fett“): weiße Fläche, kräftiger Rand in Anthrazit – wo die Wahl einen Status trägt, in dessen Farbe –, „✓“ und fette
      Schrift. EINE Regel in app.css, gebunden an aria-pressed / aria-checked / aria-selected; nicht gewählt ohne „✓“ und
      in normaler Schrift. Gemessen an: Filter der Ankerplätze, Ansicht der Bewertung, Ergebnisknöpfe und
-     Bewertungsdialog der Riegenkarten, Filter der Prüfungen, Antworten und Ergebnis der Prüfung in der Materialablage,
-     Umschalter „Bearbeiten / Lesen“ und Kommentarfilter der Strömipedia – bei 1280 px (Maus) und 360 px (Touch, Fläche
-     ≥ 44 px). Auswahl und Tastaturfokus bleiben unterscheidbar (Ring der App kommt zum Rand der Auswahl dazu).
-     Ausnahme: Ergebnisknöpfe der Riegenkarten tragen schon ✓ bzw. ✗ als Zeichen ihres Ergebnisses – kein zweites „✓“.
+     Bewertungsdialog der Riegenkarten, Umschalter „Bearbeiten / Lesen“ und Kommentarfilter der Strömipedia – bei
+     1280 px (Maus) und 360 px (Touch, Fläche ≥ 44 px). Auswahl und Tastaturfokus bleiben unterscheidbar (Ring der App
+     kommt zum Rand der Auswahl dazu). Ausnahme: Ergebnisknöpfe der Riegenkarten tragen schon ✓ bzw. ✗ als Zeichen ihres
+     Ergebnisses – kein zweites „✓“. Filter der Prüfungen, Antworten und Ergebnis der Prüfung in der Materialablage
+     (samt der grauen Ränder und Statusfarben aus material.css) misst seit Dezember 2026
+     test_mat_oberflaeche_listen_browser.py::auswahlstil; aria-pressed an den Umschaltern von material.js prüft
+     test_regeln_quelltext.py::test_umschalter_mit_zustand.
 
 1. Statisch: CSS, Vorlage, Skripte. 2. Browser (Chromium über tests/einfuehrung_browser.Umgebung). Gewartet wird auf
 Zustände, nicht auf feste Zeiten. Ohne Chromium „übersprungen“ mit rc 0. Alle Inhalte sind Platzhalter."""
@@ -40,7 +43,6 @@ def ohne_kommentare(css):
 
 def test_statisch():
     css = ohne_kommentare(lies("app/static/css/app.css"))
-    mat = ohne_kommentare(lies("app/material/static/material.css"))
     rk = ohne_kommentare(lies("app/static/css/pruefungen.css"))
     # Eine Regel: Aussehen, „✓“ und Fokus – je einmal, mit derselben Liste.
     assert css.count(LISTE + ",\n") == 1 and css.count(LISTE + "::before,\n") == 1 and css.count(LISTE + ":focus-visible,\n") == 1
@@ -56,21 +58,13 @@ def test_statisch():
     # Die alten Einzelregeln sind weg – keine zweite Stelle, die „gewählt“ malt.
     for alt in (".chip.active", ".c-tabs button.sel {", ".mode-toggle button.on", '.callout-art .btn[aria-pressed="true"]'):
         assert alt not in css, alt
-    for alt in ('.mat-wahl3 button[aria-checked="true"] {', '.mat-ergebnis button[aria-checked="true"]', '.mat-nz-knopf[aria-pressed="true"]',
-                "--co-success-fl", "--co-warning-fl"):
-        assert alt not in mat[mat.index(".mat-wahl3 {"):mat.index(".mat-abschluss-zeile {")] + "".join(
-            z for z in mat.splitlines() if "mat-nz-knopf" in z), alt
     for alt in (".erg-knopf.sel", ".erg-knopf.ja.sel", ".erg-knopf.nein.sel", ".bew-wahl button.sel", "].sel {"):
         assert alt not in rk, alt
     # Seitenreiter bleiben Linien.
     assert ".c-tabs.reiter-linie button.sel { background: none; border-bottom-color: var(--rot); color: var(--schwarz); }" in css   # Schrift seit 08.12.2026 nicht rot
     # Nicht gewählt: grau umrandet, Schrift Anthrazit.
     assert ".c-tabs:not(.reiter-linie) > button { background: var(--weiss); border-color: var(--grau); color: var(--anthrazit); }" in css
-    assert re.search(r"\.mat-wahl3 button \{[^}]*border: 1px solid var\(--grau\);", mat) and re.search(r"\.mat-ergebnis button \{[^}]*border: 2px solid var\(--grau\);", mat)
     # Statusfarben nur als Rand (und Schrift), über die Stellschrauben.
-    assert ".mat-wahl3 button.soll { --auswahl-farbe: var(--status-ok); --auswahl-schrift: var(--status-ok-text); }" in mat
-    assert ".mat-ergebnis button.e-einsatzbereit { --auswahl-farbe: var(--status-ok); }" in mat
-    assert ".mat-ergebnis button.e-instandsetzen { --auswahl-grund: inset 0 0 0 4px var(--status-warnung); }" in mat
     assert ".erg-knopf.ja, .bew-wahl button[data-erg=bestanden] { --auswahl-farbe: var(--status-ok); }" in rk
     # Ankerplätze: Farbe der Art als Punkt; der Zustand steht von Anfang an in der Vorlage.
     assert ".chip.seil .chip-punkt { background: var(--co-flieder-ka); }" in css and ".chip.wasser .chip-punkt { background: var(--wasser); }" in css
@@ -82,12 +76,9 @@ def test_statisch():
     wiki = lies("app/static/js/wiki.js")
     assert '<div class="c-tabs" role="group" aria-label="Kommentare nach Stand">' in wiki
     assert 'data-tab="open" aria-pressed="${state.commentFilter !== "done"}"' in wiki and 'data-tab="done" aria-pressed="${state.commentFilter === "done"}"' in wiki
-    for datei in ("app/static/js/wiki.js", "app/static/js/pruefungen.js", "app/material/static/material.js"):
+    for datei in ("app/static/js/wiki.js", "app/static/js/pruefungen.js"):
         js = lies(datei)
         for m in re.finditer(r'<div class="c-tabs(?! reiter)[^"]*"[^>]*>(.{0,600})', js, flags=re.S):
-            if m.group(1).startswith("${filter}</div>"):      # Nacharbeit: die Knöpfe stehen in der Zeile davor
-                assert 'class="${g === naGruppe ? "sel" : ""}" aria-pressed="${g === naGruppe}"' in js
-                continue
             assert "aria-pressed=" in m.group(1) or "aria-selected=" in m.group(1), (datei, m.group(0)[:120])
     print("F16 statisch bestanden.")
 
@@ -211,49 +202,6 @@ def riegen(u, lid, breite, hoehe, touch):
         s.schliessen()
 
 
-def material(u, ids, breite, hoehe, touch):
-    from einfuehrung_browser import PASSWORT, mail
-    from test_material import neuer_artikel, starten
-    a = neuer_artikel(u.adm, ids["hms"], ids["lager"], serial_no=f"PLATZH-STIL-{breite}")
-    r = starten(u._anmelden(mail("pruefer"), PASSWORT), a["id"])
-    assert r.status_code == 201, r.get_json()
-    pid = r.json["pruefung"]["id"]
-    s = u.seite("pruefer", breite, hoehe, touch, angebot=False)
-    try:
-        s.oeffnen("/materialablage/pruefungen", warten=0.5)
-        angebot_weg(s)
-        assert da(s, "document.querySelector('#pr-filter [aria-pressed=true]')", 15)
-        # Am Telefon stehen die Filter zugeklappt hinter „Filter (n)“.
-        if s.js("(() => { const k = document.querySelector('.mat-filterklappe-knopf[aria-expanded=false]'); return !!k && k.getClientRects().length > 0; })()"):
-            s.js("document.querySelector('.mat-filterklappe-knopf').click(); true")
-        assert da(s, "document.querySelector('#pr-filter button').getClientRects().length > 0", 5), "Filter der Prüfungen nicht sichtbar"
-        g = pruefe(s, ("Filter Prüfungen", breite), "#pr-filter button")
-        assert g["rand"] == ANTHRAZIT, g
-        s.oeffnen(f"/materialablage/pruefung/{pid}", warten=0.5)
-        assert da(s, "document.querySelector('.mat-wahl3 [role=radio]')", 15)
-        # Antwort wie das Soll: Rand und Schrift grün; Abweichung: rot; je mit „✓“.
-        rid = s.js("document.querySelector('.mat-wahl3 button.abw').dataset.rid")
-        gruppe = f".mat-wahl3:has(button[data-rid='{rid}'])"
-        for klasse, farbe in (("abw", ROT_DUNKEL), ("soll", OK)):
-            s.js(f"document.querySelector(\"{gruppe} button.{klasse}\").click(); true")
-            assert da(s, f"document.querySelector(\"{gruppe} button.{klasse}[aria-checked=true]\") && !document.querySelector('.mat-punkt.laedt')", 10), klasse
-            g = pruefe(s, ("Antwort", klasse, breite), f"{gruppe} button", farbe)
-            assert g["schrift"] == farbe, g
-        fokus(s, ("Antwort", breite), f"{gruppe} button[aria-checked=true]", innen=True)
-        # Ergebnis: einsatzbereit grün, „aussondern empfohlen“ rot; „instand setzen“ Rand Anthrazit mit gelbem Band innen.
-        ergebnisse = s.js("[...document.querySelectorAll('.mat-ergebnis button')].map((b) => [b.dataset.e, b.disabled])")
-        assert ergebnisse == [["einsatzbereit", False], ["instandsetzen", False], ["aussondern_empfohlen", False]], ergebnisse
-        for e, farbe in (("einsatzbereit", OK), ("instandsetzen", ANTHRAZIT), ("aussondern_empfohlen", ROT_DUNKEL)):
-            s.js(f"document.querySelector('.mat-ergebnis button.e-{e}').click(); true")
-            assert da(s, f"document.querySelector('.mat-ergebnis button.e-{e}[aria-checked=true]')", 10), e
-            g = pruefe(s, ("Ergebnis", e, breite), ".mat-ergebnis button", farbe)
-            assert g["rand"] == farbe and ("255, 237, 0" in g["schatten"]) == (e == "instandsetzen"), g
-        s.sammeln()
-        assert not s.fehler, s.fehler
-    finally:
-        s.schliessen()
-
-
 def wiki(u, seite, breite, hoehe, touch):
     s = u.seite("redakteur", breite, hoehe, touch, angebot=False)
     try:
@@ -293,14 +241,8 @@ def test_browser():
     if uebersprungen():
         print("Browser übersprungen – kein Chromium")
         return
-    from test_material import formular_neu
-    from test_plan_p5d_seiten import aufbauen
     from test_plan_p6_riegen import lehrgang
     with Umgebung() as u:
-        ids = aufbauen(u)
-        formular_neu(u.adm, {"kategorie_id": ids["karabiner"]}, "Platzhalter-Formular", [
-            {"gruppe": "Platzhalter Gruppe", "text": "Platzhalter Punkt 1", "art": "yesno", "soll": "ja"},
-            {"gruppe": "Platzhalter Gruppe", "text": "Platzhalter Punkt 2", "art": "yesno", "soll": "ja"}])
         c = u._anmelden("uebung-redakteur@example.invalid", "passwort1")
         lid = lehrgang(u, c, "Platzhalter Auswahl", 3, 2)[0]
         # Die Seite gehört dem Redakteur – nur wer bearbeiten darf, hat den Umschalter „Bearbeiten / Lesen“.
@@ -312,7 +254,6 @@ def test_browser():
         for breite, hoehe, touch in ((1280, 900, False), (360, 740, True)):
             karte(u, breite, hoehe, touch)
             riegen(u, lid, breite, hoehe, touch)
-            material(u, ids, breite, hoehe, touch)
             wiki(u, seite, breite, hoehe, touch)
             print(f"F16 Auswahlstil bei {breite} px bestanden.")
 

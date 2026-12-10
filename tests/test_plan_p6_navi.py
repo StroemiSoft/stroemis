@@ -2,7 +2,8 @@
 Auslieferung“:  python tests/test_plan_p6_navi.py  oder  pytest tests/test_plan_p6_navi.py
 
 P2
-C6  Der aktive Punkt der Hauptnavigation und der markierte Reiter der Materialablage tragen aria-current="page".
+C6  Der aktive Punkt der Hauptnavigation und der markierte Reiter der Materialablage tragen aria-current="page"
+    (die Reiter seit Dezember 2026 in test_mat_oberflaeche_listen_browser.py).
 B2  Ankerplätze: Die zugeklappte Leiste ist inert, aria-hidden und unsichtbar – kein Tab-Stopp darin, der Kartenrahmen
     rollt nicht zur Seite; offen ist sie bedienbar, der Fokus steht auf ihrer Überschrift.
 BN2 Marken, deren Mitte unter der offenen Leiste liegt, sind inert; nach dem Schließen wieder bedienbar.
@@ -61,8 +62,6 @@ def test_statisch():
     assert [a for a, _ in aktiv] == ["wiki", "map", "pruefungen", "material", "meine_psa", "admin", "profile"], aktiv
     for name, rest in aktiv:
         assert rest == "{%% if active == '%s' %%} aria-current=\"page\"{%% endif %%}" % name, (name, rest)
-    mat = lies("app/material/static/material.js")
-    assert 'if (an) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");' in mat
     # B2: Die Leiste steht zugeklappt im HTML; nur panelAuf klappt sie auf und zu.
     assert '<aside class="panel" id="panel" inert aria-hidden="true">' in lies("app/templates/index.html")
     karte = ohne_kommentare(lies("app/static/js/map.js"))
@@ -180,11 +179,11 @@ def aufbauen(u):
 
 AKTIV = ("[...document.querySelectorAll('header.bauchbinde .nav a[aria-current], header.bauchbinde .nav button[aria-current]')]"
          ".map((e) => [e.textContent.trim(), e.getAttribute('aria-current'), e.classList.contains('active')])")
-REITER = "[...document.querySelectorAll('.mat-nav a')].filter((a) => a.classList.contains('aktiv') || a.hasAttribute('aria-current')).map((a) => [a.textContent.trim(), a.getAttribute('aria-current'), a.classList.contains('aktiv')])"
 
 
 def aktive_seite(u):
-    """C6: Hauptnavigation (Plattform-Verwaltung sieht alle Module) und Reiter der Materialablage."""
+    """C6: Hauptnavigation (Plattform-Verwaltung sieht alle Module). Die Reiter der Materialablage prüft seit Dezember 2026
+    test_mat_oberflaeche_listen_browser.py::reiter_aktuell."""
     s = u.seite_admin(1280, 900)
     try:
         for pfad, name in (("/stroemipedia", "Strömipedia"), ("/ankerplaetze", "Ankerplätze"), ("/riegenkarten", "Riegenkarten"),
@@ -195,15 +194,6 @@ def aktive_seite(u):
         # Startseite: kein Punkt aktiv (hierher führt das Logo).
         s.oeffnen("/", warten=0.5)
         assert da(s, "document.querySelector('header.bauchbinde .nav')") and s.js(AKTIV) == [], s.js(AKTIV)
-        # Reiter der Materialablage: genau der markierte; die Lebensdauer markiert keinen (F54).
-        for pfad, name in (("/materialablage", "Übersicht"), ("/materialablage/pruefungen", "Prüfungen"),
-                           ("/materialablage/bestand", "Bestand"), ("/materialablage/katalog", "Katalog"),
-                           ("/materialablage/katalog/formulare", "Prüfformulare")):
-            s.oeffnen(pfad, warten=0.5)
-            assert da(s, "document.querySelector('.mat-nav a.aktiv')", 15), pfad
-            assert s.js(REITER) == [[name, "page", True]], (pfad, s.js(REITER))
-        s.oeffnen("/materialablage/lebensdauer", warten=0.5)
-        assert da(s, "document.querySelector('#mat-inhalt h1')", 15) and s.js(REITER) == [], s.js(REITER)
         fehlerfrei(s, "aktive Seite")
     finally:
         s.schliessen()

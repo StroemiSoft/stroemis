@@ -6,7 +6,7 @@ python tests/test_mat_formular.py  oder  pytest tests/test_mat_formular.py
 
 Schnittstelle, Dienst und Datenbank über den Test-Client, nach Verhalten gegliedert:
   1. Formular-Pool: Auflösung und Zuweisen, Titel, Kopie und Vorlage, Verschieben und Löschen, Trigger, Rechte und
-     Routen (mit dem Reiter „Prüfformulare“ in der gerenderten Seite), Zähler katalog_stand
+     Routen (mit dem Reiter „Prüfformulare“ in der gerenderten Seite), Zähler katalog_stand, standard_n je Kategorie
   2. Das Formular in der Prüfung und im Protokoll
   3. Speichern ohne Knopf: Journal-Regel, kein „kritisch“ mehr
   4. Untergruppen: Regel, Schnittstelle, Export/Import, Prüfung und Protokoll
@@ -383,6 +383,28 @@ def test_katalog_stand():
         with app.app_context():
             assert schluessel() != s3
     print("Katalog-Stand bestanden.")
+
+
+def test_standard_n_je_kategorie():
+    """Die Formularliste zählt je Kategorie die Produkte, für die ihr eigener Standard gilt („Standard für alle Produkte
+    der Kategorie ohne eigenes Formular (n)“) – ein produkteigenes Formular nimmt sein Produkt heraus. Dieselbe Angabe in
+    der Übung prüft test_mat_oberflaeche_listen_browser.py::uebung_standard_n."""
+    # Herkunft: test_plan_p5d_seiten.py::test_standard_n (Plan Phase 5d, F16/F36).
+    with tempfile.TemporaryDirectory() as tmp:
+        _app, k = umgebung(tmp)
+        adm = k["adm"]
+        ids = katalog_grund(adm)
+        ok(adm.post(f"{API}/produkte", json={"category_id": ids["gurte"], "manufacturer": "Testwerk", "model": "Gurt Gamma",
+                                             "article_no": "GG-1", "material_kind": "textil", "lifetime_years": 10}), 201)
+        formular_neu(adm, {"kategorie_id": ids["gurte"]}, "Platzhalter Standard", [{"text": "Platzhalter", "art": "yesno", "soll": "ja"}])
+
+        def standard_n():
+            return {x["id"]: x["standard_n"] for x in ok(adm.get(f"{API}/formular-pool"))["kategorien"]}
+        n = standard_n()
+        assert n[ids["gurte"]] == 2 and all(v == 0 for kid, v in n.items() if kid != ids["gurte"]), n
+        formular_neu(adm, {"produkt_id": ids["gurt"]}, "Platzhalter eigen", [{"text": "Platzhalter", "art": "yesno", "soll": "ja"}])
+        assert standard_n()[ids["gurte"]] == 1
+    print("standard_n je Kategorie bestanden.")
 
 
 # --- 2. Das Formular in der Prüfung ---------------------------------------------------------------------------------------
