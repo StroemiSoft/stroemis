@@ -44,6 +44,7 @@ from mat_welt import (H, PDF, WURZEL, _flach, _heute, abgewiesen, befund_zeile, 
                       schema_unterschied, sets_abgeschlossen, sets_welt, sperren, starten, umgebung, versuch, zeilen,
                       zeilen_je_tabelle)
 from mat_welt import durchgang  # noqa: E402
+from mat_welt import CSP_PDF  # noqa: E402  (seit Phase 4 nur noch dort, Entscheidung 17)
 
 API = "/api/material"
 
@@ -714,8 +715,6 @@ def test_pruefseite_texte():
 
 
 # --- 4. Lebenslauf ------------------------------------------------------------------------------------------------------
-
-CSP_PDF = "default-src 'none'; object-src 'self'; img-src 'self' data:"
 
 
 # Herkunft: test_material_export::test_lebenslauf

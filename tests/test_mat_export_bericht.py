@@ -542,7 +542,7 @@ def test_bericht_pdf_und_csv():
         nachher = set(os.listdir(os.path.join(tmp, "pdf"))) if os.path.isdir(os.path.join(tmp, "pdf")) else set()
         assert nachher == vorher
         assert journal_zahl(app) == journal_vorher
-        # PDF/A-3b mit veraPDF (st-vera oder VERAPDF, siehe test_material.pdfa_pruefer), wenn es da ist.
+        # PDF/A-3b mit veraPDF (st-vera oder VERAPDF, siehe mat_welt.pdfa_pruefer), wenn es da ist.
         if pruefer := pdfa_pruefer():
             lauf = subprocess.run(pruefer + [pfad], capture_output=True, text=True, timeout=300)
             assert lauf.returncode == 0 and "PASS" in lauf.stdout, (lauf.returncode, lauf.stdout[-800:], lauf.stderr[-800:])

@@ -480,7 +480,7 @@ das Leerzeichen vor Satzzeichen setzt); ins Image gehört beides nicht. Die Brow
 Google Chrome des Runners – fehlt es, scheitert der Lauf, statt sie still zu überspringen. Seit dem 21.11.2026 prüft
 veraPDF die PDFs der Materialablage auch dort als PDF/A (auf dem Entwicklungsrechner `st-vera`): Version und Bezug
 stehen in `tests/verapdf/pom.xml` (Maven Central), den Aufruf bekommen die Tests in `VERAPDF`
-(`test_material.pdfa_pruefer`). Geholt wird es einmal je Lauf im Job „veraPDF holen“; die Teile bekommen es als
+(`mat_welt.pdfa_pruefer`). Geholt wird es einmal je Lauf im Job „veraPDF holen“; die Teile bekommen es als
 Artefakt von GitHub (Maven Central drosselt Runner mit HTTP 429 – dann den Lauf mit „Re-run failed jobs“ neu starten). Weiter nur auf dem Entwicklungsrechner laufen die Migrationen aus der Kopie einer
 Datenbank auf Stand 7 (`MATERIAL_KOPIE_STAND_7`) und die Abgleiche mit den Wiki-Artikeln unter `/home/harness` – sie
 melden „übersprungen“ bzw. entfallen still. Rote Dateien stehen am Ende des Logs mit ihrem Protokoll zum Aufklappen. Die
@@ -1873,14 +1873,16 @@ python tests/test_module_vor_merge.py   # Nachbesserung vor dem Merge (übrige M
                                         # Runde 3 (Titel, Vorlagen und Stellen der übrigen Module), Kontoanfragen der Leitstelle im HTML
 python tests/test_module_nach_merge.py  # Lieferung nach dem Merge (übrige Module): Wiki-Export (Namen bis frei, Titelzeile), Seitentitel ohne Namen,
                                         # Knopfsprache, Sprunglink, Tippflächen und Leitstelle (statisch), Reset-Mail
-python tests/test_module_info_i.py      # Info-„i“ app-weit: S.info und Jinja-Makro (Markup, aria, Verhalten, Esc im Dialog), alle 52
-                                        # umgestellten Stellen je Modul, was sichtbar bleibt, Marken je Liste, Vorlagen gerendert
-python tests/test_module_letzte_offene.py  # Letzte offene Punkte: Datenschutzsätze am „i“ eine Zeile, Baumknöpfe der Strömipedia,
-                                        # Blatt-Symbol „Angaben zur Seite“, Abschnittsaktion neben der Überschrift
+python tests/test_module_info_i.py      # Info-„i“ app-weit: S.info und Jinja-Makro (Markup, aria, Verhalten, Esc im Dialog), die
+                                        # umgestellten Stellen der übrigen Module, was sichtbar bleibt, Marken je Liste, Vorlagen
+                                        # gerendert (Materialablage: test_regeln_quelltext, test_mat_oberflaeche_browser)
+python tests/test_module_letzte_offene.py  # Letzte offene Punkte: Baumknöpfe der Strömipedia einzeilig, Blatt-Symbol „Angaben zur
+                                        # Seite“ (Datenschutzsätze und Abschnittsaktion der Materialablage: test_mat_oberflaeche_browser)
 python tests/test_geraetetest_teil1.py  # Gerätetest Teil 1: Slideshow als WebP, Anmeldeseiten (H1, Meldung, Passwort anzeigen,
                                         # location.replace), Menüs und Zurück, Schubladen inert, Kopfleiste bei wenig Höhe, Toast
 python tests/test_module_uiux_verhalten.py  # UI/UX vor dem Merge, Teil U1a: Zurück schließt Overlays, Fehler am Feld, ein
-                                        # Menübaustein, Rückfragen, Mehrzahl, Export mit Uhrzeit, Fehlerseiten, Bedienzeichen
+                                        # Menübaustein, Rückfragen, Mehrzahl, Export mit Uhrzeit, Fehlerseiten, Bedienzeichen – in
+                                        # den übrigen Modulen (Materialablage: test_mat_*_browser, test_regeln_quelltext)
 python tests/test_wiki_fehlerart.py     # Fehlerart beim Ablegen von Dateien der Strömipedia (Import, Hochladen, Drehen, Zuschneiden)
 python tests/test_wiki_leerzeile.py     # Editor: Leerzeilen mit Rücktaste/Entf löschen – zwischen Boxen, neben Tabelle und Hinweis,
                                         # zwischen Absätzen, vor Überschriften, auch von der Nachbarzeile aus, leere Überschrift; Boxen bleiben zu,
@@ -1898,9 +1900,11 @@ python tests/test_wiki_sync_ausbau.py  # Ausbau der synchronisierten Abschnitte:
 python tests/test_wiki_geraetetest.py   # Gerätetest 01.11.2026, Teil 2: Speicherstand, „/“-Menü, Artikel-Leiste, Inhaltsverzeichnis in „⋯“,
                                         # Kommentar als Blatt, Aufgabenlisten, Dateinamen, Erfolgsmeldungen (statisch)
 python tests/test_module_uiux_u1b.py    # UI/UX vor dem Merge, Teil Aussehen: Kontrast auf hellen Flächen, Tippflächen, Menü, Abschnittskopf,
-                                        # Leerzustand, Statusmarken, Reiter, Textknopf, Namen, Tokens, CSS-Hygiene (statisch)
+                                        # Leerzustand, Statusmarken, Reiter, Textknopf, Namen, Tokens, CSS-Hygiene (statisch; ohne
+                                        # material.css – die Materialablage misst test_mat_oberflaeche_browser)
 python tests/test_module_uiux_u3.py     # UI/UX vor dem Merge, Teil U3: Hinweis „Entwicklungsserver“ (nur dev, einmal je Anmeldung),
-                                        # Anmeldung, Leitstelle, 403-Weg, Strömipedia, Ankerplätze, Riegenkarten (statisch)
+                                        # Anmeldung, Leitstelle, 403-Weg, Strömipedia, Ankerplätze, Riegenkarten (statisch; ohne
+                                        # Wortlaute der Materialablage – die stehen in test_regeln_quelltext)
 python tests/test_dev_kopf.py           # Kopfleiste auf dev: „Entwicklungsserver“, „dev.strömis.de“, Maskottchen mit
                                         # Leitkegel (Anmeldung, Kopfleiste, Hinweisseite); Produktion unverändert
 python tests/test_statisch.py           # Statische Dateien mit Stempel ?v=… (auch /static/material/): ein Jahr im Browser nur mit
@@ -1918,8 +1922,15 @@ python tests/test_pruefungen_tn_bild_gross.py  # Profilbild groß (04.12.2026): 
                                         # scharf (05.12.2026): Verkleinern in Stufen (Streifentest), ältere Bilder in eigener Größe mit Hinweis
 python tests/test_geraetetest_quer.py  # Gerätetest 01.11.2026, Teil X: :hover nur mit Maus (:active am Finger), Schrift 14/15 px,
                                         # Listen ab 760 px Inhalt als Tabelle, Abschlussleiste ohne Überbreite, Matrix quer (statisch)
-python tests/test_material.py           # Materialablage (Migrationen der Lieferungen 1 und 2; der Katalog: test_mat_katalog, der
-                                        # Katalogimport: test_mat_katalogimport, Sperre und Aussonderung: test_mat_lebensdauer)
+python tests/test_mat_migration.py      # Materialablage, Migration: neue Installation, Wiederanlauf, Datenbank vor dem Modul,
+                                        # Stand der Lieferung 1 mit Zeilen → Endversion (bis Dezember 2026 test_material.py; die
+                                        # Migrationen späterer Schritte stehen bei ihrer Funktion, Hilfen für alte Stände: mat_stand)
+python tests/test_mat_durchgang.py      # Prüfdurchgänge: Eröffnen, Reservieren, Ausnehmen, Abschließen, Löschen, Artikel aufnehmen,
+                                        # Abbrechen, Sammel- und Set-Protokolle, Verschieben und Gliederungstrennung, Archiv
+python tests/test_mat_durchgang_browser.py  # Prüfdurchgänge im Browser: Liste und Aufnehmen, Kasten und Menü auf „Prüfungen“,
+                                        # Durchgang am Telefon und am Rechner, Set-Protokolle, Rückfragen, Archiv
+python tests/test_regeln_quelltext.py   # Regeln, die der Quelltext selbst ist (Tokens nur in :root, keine festen Farben, CSP ohne
+                                        # Inline-Handler, keine Reste alter Funktionen, Wortlaute in beiden Sprachen) – Umbau der Tests
 python tests/test_mat_export_bericht.py  # Export, Jahresbericht und Überblick: Artikelliste (CSV), Protokoll-ZIP, ASCII-Ersatzname,
                                         # jeder Abruf frisch, Rechte; Jahresbericht (Zahlen, Rechte, Eingaben, PDF/A, CSV, Kappung,
                                         # Rückrufe, Ausblick, ohne „kritisch“); Zählung je Ordner, Führungskraft nur lesend (alle
@@ -2295,8 +2306,23 @@ tests/
   test_plan0812_p3.py  Maßnahmenplan 08.12.2026, Phase 3: Reihenfolge „Als Nächstes zu prüfen“, Lebensdauer „verbraucht“ mit Balken, Artikelkopf, Startseite „Zu erledigen“
   test_pruefungen.py  Prüfungsbereich: Rechte, Kataloge, Import, Kopieren, Pflichtkommentar, Nachprüfung, Medien, Mängel
   test_pruefungen_import.py  Excel-Erkennung mit synthetischen Dateien
-  test_material.py Materialablage: Migrationen der Lieferungen 1 und 2 (Katalog: test_mat_katalog.py, Katalogimport:
-                   test_mat_katalogimport.py, Sperre und Aussonderung: test_mat_lebensdauer.py)
+  mat_welt.py      Gemeinsame Welt der Materialtests (kein Test): Konten, Gliederungen, Katalog, Artikel, Prüfungen und die
+                   Welten je Funktion, je Prozess einmal gebaut und je Test kopiert (welt_kopie); reicht weiter aus
+  mat_stand.py     Hilfen für ältere Datenbankstände (bis_schritt, Nachrüsten, Schema-Vergleich) und
+  mat_pflege.py    der Pflege-Welt (dev zurücksetzen, Bestand leeren, Beispielbestand; nur_tmp)
+  test_mat_migration.py
+                   Materialablage, Migration: neue Installation, Wiederanlauf, Stand der Lieferung 1 mit Zeilen
+                   (bis Dezember 2026 test_material.py)
+  test_mat_durchgang.py, test_mat_durchgang_browser.py
+                   Materialablage, Prüfdurchgänge: Eröffnen bis Löschen, Aufnehmen, Abbrechen, Sammel- und
+                   Set-Protokolle, Verschieben, Archiv; Liste, Kasten und Durchgang im Browser
+  test_mat_bestand.py, test_mat_bestand_browser.py
+                   Materialablage, Bestand: Ordner, Artikel, Nummern, Stammdaten fest, Systemnummer, Länge, Teilnummern,
+                   Ordnerseite, Suche (auch außerhalb des eigenen Bereichs), Personenzuordnung; im Browser dazu
+                   Freigaben, Nutzerverwaltung, Katalog, Katalogimport und Bestandsimport (Abschnitte 1–8)
+  test_mat_recherche.py, test_mat_recherche_browser.py
+                   Materialablage, Produktrecherche per Claude API: Downloads, Ergebnis, Lauf an der Meldung, Reiter
+                   „Recherche“ (ohne echte Aufrufe, lokaler HTTPS-Server); Karte und Dialoge im Browser
   test_mat_freigaben.py (Abläufe im Browser: test_mat_bestand_browser.py)
                    Materialablage, Freigaben: Modulstufe, Rollen, Freigaben je Ordner und je Person, Gültigkeit,
                    Personensuche, Nutzerverwaltung (einziger Materialwart, Verlauf des Kontos)
@@ -2340,8 +2366,8 @@ tests/
                    (Empfänger, Hintergrund, „still“), Zustand je Artikel nach Sperre, Prüfung, Antrag und Entwurf, Beenden,
                    Löschen, Lebenslauf; im Browser test_mat_antrag_browser.py (Abschnitt 9), Sperrdialog
                    test_mat_pruefung_browser.py (Katalogaustausch: test_mat_katalogimport.py)
-  test_mat_oberflaeche.py, test_mat_oberflaeche_browser.py, test_mat_oberflaeche_uebung_browser.py,
-  test_mat_oberflaeche_uebung_katalog_browser.py
+  test_mat_oberflaeche.py, test_mat_oberflaeche_browser.py, test_mat_oberflaeche_listen_browser.py,
+  test_mat_oberflaeche_uebung_browser.py, test_mat_oberflaeche_uebung_katalog_browser.py
                    Materialablage, Oberfläche über die Funktionen hinweg: Seitengerüst, Modulnavigation und Suchzeile je
                    Ansicht, Seitentitel, Übung der Materialablage (Angebot, Übungsseiten, Übungsdatei, Katalogauswahl)
                    (Server); im Browser die Übung (Willkommen, Angebot, Seiten ohne Übungszweig, Durchläufe ohne und mit
@@ -2351,7 +2377,11 @@ tests/
                    Zeilenbreite, Übersicht als Kacheln oder Liste, Sortieren und Filter, „Mehr“ und Suche je Rolle,
                    Kontrast, Häkchen, Layoutsprünge beim Laden, Tippflächen, Text 200 %, Seitentitel (Plan-Phasen 2–5c);
                    Regeln zu CSS-Klammern, Knopftexten, Zeilenbreite, alten Wortlauten, „kritisch“ und :hover nur mit
-                   Maus: test_regeln_quelltext.py
+                   Maus: test_regeln_quelltext.py; Listen und Bedienung (Tippflächen, Fokusring, Sortieren, Zahlmarken,
+                   Platzhalter, Reiter, Auswahlstil): test_mat_oberflaeche_listen_browser.py
+  test_regeln_quelltext.py
+                   Regeln, die der Quelltext selbst ist: Tokens nur in :root, keine festen Farben, CSP ohne
+                   Inline-Handler, keine Reste entfernter Funktionen, Wortlaute in beiden Sprachen
   test_mat_lebensdauer.py
                    Materialablage, Lebensdauer und Aussonderung: Rechnung nach Nutzung, Nutzung im Prüfformular,
                    Nachziehen, Sperre, Empfehlung und Aussonderung, Aussonderungsdatum und -protokoll, Löschkonzept,

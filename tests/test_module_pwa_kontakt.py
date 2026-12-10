@@ -364,8 +364,9 @@ def test_dev_hinweis_aus_einstellung():
 
 # --- 7. Bestandsimport, Profil ----------------------------------------------------------------------------------------
 
-def test_bestandsimport_satz_und_profil():
-    # Der Satz im Bestandsimport: test_mat_bestand_browser.py (Umbau der Funktion bestand).
+def test_app_im_profil():
+    # Bis Phase 4 (Dezember 2026) test_bestandsimport_satz_und_profil – den Satz im Bestandsimport prüft
+    # test_mat_bestand_browser.py (Umbau der Funktion bestand), hier bleibt das Profil (Entscheidung 26 des Plans).
     # Profil: Abschnitt „App“, zunächst verborgen; common.js schaltet Knopf oder iOS-Anleitung.
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         app = _app(tmp)
@@ -378,7 +379,7 @@ def test_bestandsimport_satz_und_profil():
     co = lies("app/static/js/common.js")
     assert 'window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); angebot = e; zeigen(); });' in co
     assert 'window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true' in co
-    print("Bestandsimport und Profil bestanden.")
+    print("App im Profil bestanden.")
 
 
 if __name__ == "__main__":

@@ -25,7 +25,7 @@ WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, WURZEL)
 sys.path.insert(0, os.path.join(WURZEL, "tests"))
 
-from test_material import _heute, gliederung, katalog_grund, neuer_artikel, umgebung  # noqa: E402
+from mat_welt import _heute, gliederung, katalog_grund, neuer_artikel, umgebung  # noqa: E402
 from mat_welt import ordner as ordner_neu  # noqa: E402
 from mat_welt import sperren, zustand  # noqa: E402
 
@@ -246,7 +246,7 @@ def test_browser():
     if uebersprungen():
         print("übersprungen – kein Chromium")
         return
-    from test_material import freigeben, unterschreiben
+    from mat_welt import freigeben, unterschreiben
     with Umgebung() as u:
         ids = katalog_grund(u.adm)
         gid = u.sql("SELECT id FROM mat_folder WHERE name = 'Übung Gliederung'")[0]["id"]

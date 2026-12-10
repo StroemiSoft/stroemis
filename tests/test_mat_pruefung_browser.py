@@ -1079,7 +1079,10 @@ def echtheit_pruefen(u, d):
         assert "Protokoll prüfen" not in links and "Protokoll oder Lebenslauf prüfen" not in links, links
         assert "Prüfseite" not in s.js("document.body.innerText"), "„Prüfseite“ auf „Prüfungen“"
         _klick(s, sel)
-        assert da(s, "location.pathname === '/materialablage/pruefen' && document.getElementById('pr-los')", 15)
+        # Bis pruefen.js läuft (readyState „complete“): Ein Klick auf „Prüfen“ davor schickte das Formular selbst ab
+        # (GET …/pruefen?datei=) – unter Last rot, Phase 4 des Plans (10.12.2026).
+        assert da(s, "location.pathname === '/materialablage/pruefen' && document.getElementById('pr-los') "
+                     "&& document.readyState === 'complete'", 15)
         assert s.js("document.title") == "Echtheit prüfen – Materialablage – strömis.de"
         assert s.js("[...document.querySelectorAll('.mat-pfad a')].map((a) => a.textContent)") == ["Materialablage", "Prüfungen"]
         assert s.js(MITSCHNITT)

@@ -107,7 +107,7 @@ def test_statisch():
 
 
 def test_anmeldeseite():
-    from test_material import make_app
+    from mat_welt import make_app
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         app = make_app(tmp)

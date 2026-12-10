@@ -115,7 +115,7 @@ def test_hsts():
     """Zusatz 4: Der Kopf steht nur auf Antworten zu HTTPS-Anfragen (direkt oder hinter dem Proxy mit X-Forwarded-Proto),
     genau einmal, ein Jahr, ohne includeSubDomains und preload – auf Seiten, Schnittstelle und statischen Dateien."""
     import tempfile
-    from test_material import make_app
+    from mat_welt import make_app
     with tempfile.TemporaryDirectory() as tmp:
         c = make_app(tmp).test_client()
         for pfad in ("/login", "/api/me", "/static/css/app.css", "/gibt-es-nicht"):

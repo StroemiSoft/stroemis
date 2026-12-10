@@ -2,8 +2,12 @@
 
 Kleine Bausteine statt eines eigenen Aufbaus je Testdatei (Plan „Tests der Materialablage nach Funktion umbauen“,
 Grundsatz 2). Die Grundbausteine standen bis Dezember 2026 in test_material.py, test_material_trennung.py,
-test_material_ueberblick.py, test_material_set_rueckbau.py und test_material_bericht.py; die noch vorhandenen importieren
-sie von hier und reichen sie weiter, damit ältere Testdateien unverändert laufen.
+test_material_ueberblick.py, test_material_set_rueckbau.py und test_material_bericht.py; diese Dateien sind mit dem
+Umbau fort (Phase 4, 10.12.2026), jede Testdatei importiert von hier.
+
+Seit Phase 4 in zwei Nachbardateien, beide hier weitergereicht („from mat_welt import …“ bleibt für jeden Namen):
+  - tests/mat_stand.py: Hilfen für ältere Datenbankstände (bis_schritt, *_nachruesten, schema_objekte …),
+  - tests/mat_pflege.py: die Pflege-Welt (dev zurücksetzen, Bestand leeren, Beispielbestand, Aufräumen; nur_tmp).
 
     app, k = umgebung(tmp)              # Admin plus je Rolle ein Konto (k["wart"], k["pruefer"], k["fuehrung"] …)
     t = welt(tmp)                       # dazu Katalog, Prüfformulare und eine Gliederung mit den Standardfreigaben
@@ -13,12 +17,9 @@ sie von hier und reichen sie weiter, damit ältere Testdateien unverändert lauf
     pid = pruefung_festschreiben(t.p, iid, rid)
 
 Alle Namen, Hersteller, Nummern und Prüfpunkte sind erfunden und nur für den Test da."""
-import contextlib
 import hashlib
-import importlib.util
 import io
 import json
-import logging
 import os
 import re
 import sqlite3
@@ -120,7 +121,7 @@ def mails(dienst):
 
 @contextmanager
 def ohne_post():
-    """Mails der Produktmeldungen nicht verschicken, sondern verwerfen (wie in test_material.test_produktmeldung)."""
+    """Mails der Produktmeldungen nicht verschicken, sondern verwerfen (wie früher test_material.test_produktmeldung)."""
     from app.material.services import meldung
     alt = mails_abfangen(meldung, lambda an, betreff, inhalt: True)
     try:
@@ -194,12 +195,14 @@ def unterschrift_hinterlegen(app, uid):
         unterschrift.setzen(g.user, unterschrift_daten())
 
 
-def freigeben(adm, fid, uid, recht, bis=None):
+def freigeben(adm, fid, uid, recht, bis=None, ohne_ende=False):
     """Eine Freigabe direkt in die Datenbank schreiben (Vergeben über die Oberfläche ist Sache des Reiters „Freigaben“
     in „Ordner bearbeiten“). Ein Grundrecht (lesen, verwalten) ersetzt ein vorhandenes am selben Ordner, eine
     Prüffreigabe die vorhandene; ohne bis läuft eine Prüffreigabe bis heute + 365 Tage, ein Grundrecht unbefristet.
-    bis: date oder 'JJJJ-MM-TT'. Liefert die Kennung der Zeile."""
-    if recht == "pruefen" and bis is None:
+    ohne_ende=True: eine Prüffreigabe ohne Ende – sie hängt dann am Grundrecht (seit Phase 4 statt eines UPDATE
+    hinterher, Entscheidung 27 des Plans). bis: date oder 'JJJJ-MM-TT'. Liefert die Kennung der Zeile."""
+    assert not (ohne_ende and bis is not None), "freigeben: bis und ohne_ende schließen sich aus"
+    if recht == "pruefen" and bis is None and not ohne_ende:
         bis = _heute() + timedelta(days=365)
     bis = bis.isoformat() if hasattr(bis, "isoformat") else bis
     with adm.application.app_context():
@@ -256,7 +259,9 @@ def zweiter_pruefer(app, adm):
 # --- Katalog, Ordner, Artikel -----------------------------------------------------------------------------------------
 
 def katalog_grund(adm):
-    """Zwei Kategorien und drei Produkte (textil, Metall, sonstiges) für die Tests."""
+    """Drei Kategorien – „PSA gegen Absturz“ mit „Gurte“ (EN 361, textil) und „Karabiner“ (EN 362, Metall) – und zwei
+    Produkte: „Gurt Alpha“ (textil, 10 Jahre Lebensdauer) und „HMS Beta“ (Metall, alle 12 Monate). Liefert die Kennungen
+    {psa, gurte, karabiner, gurt, hms}. (Ein drittes Produkt „sonstiges“ legen antrag_aufbau und andere selbst an.)"""
     r = adm.post("/api/material/kategorien", json={"name": "PSA gegen Absturz"})
     assert r.status_code == 201, r.get_json()
     psa = r.json["kategorie"]["id"]
@@ -743,262 +748,14 @@ def protokoll_zeile(app, pid=None, rid=None):
         return db.query("SELECT * FROM mat_inspection WHERE id = ?", (pid,), one=True)
 
 
-# --- Ältere Datenbank-Stände (Migrationstests) --------------------------------------------------------------------------
-# Bis Dezember 2026 in test_material_trennung.py (Freigaben Teil B); viele Migrationstests anderer Dateien importieren
-# sie von hier.
+# --- Ältere Datenbank-Stände (Migrationstests) – seit Phase 4 in tests/mat_stand.py ----------------------------------
+# Hier weitergereicht, damit „from mat_welt import bis_schritt“ bleibt (Plan, Entscheidungen 11 und 22).
 
-def endversion():
-    """Die Schemaversion, auf die jeder Start migriert – als Text wie in mat_meta."""
-    from app.material import models
-    return str(models.SCHEMA_VERSION)
-
-
-PRUEF_CHECK = re.compile(r"permission\s*<>\s*'pruefen'\s+or\s+valid_until\s+is\s+not\s+null", re.IGNORECASE)
-
-
-def bis_schritt(version, nachruesten=True):
-    """Eine Funktion, die f(*a) aufruft, während die Migration des Moduls nur bis zu dieser Version läuft – so lässt
-    sich ein früherer Stand nachstellen (Schritt 8 liest recht_material als Stufe aus Phase 1, nur bis Schritt 10 sie
-    umdeutet).
-
-    nachruesten: Seit Schritt 20 schreibt der Dienst zwei Spalten, die ältere Stände nicht haben
-    (mat_category.items_have_length, mat_item.length_m) – über die Schnittstelle ließe sich auf einem älteren Stand sonst
-    keine Kategorie und kein Artikel mehr anlegen. Deshalb bekommt die Datenbank während des Laufs direkt nach jeder
-    Migration nur diese beiden Spalten, wenn sie fehlen (auch wenn f die App selbst baut und gleich benutzt);
-    Schemaversion und der CHECK der Prüfpunktarten bleiben auf dem alten Stand, Schritt 20 findet die Spalten vor und
-    lässt sie (Spalten nur, wenn sie fehlen). Seit Schritt 21 ebenso dessen Spalten (models.SPALTEN_21: is_set,
-    parent_item_id, lock_cause, set_lock_origin, set_pruefen, set_lauf_id) und Tabellen (models.TABELLEN_21, ohne
-    Trigger) – die Dienste lesen und schreiben sie (Kritik S26); seit Schritt 22 dessen Spalten (models.SPALTEN_22);
-    seit Schritt 23 mat_item_change.group_id (SPALTEN_23 – Schritt 23 baut die Tabelle danach trotzdem um, der CHECK
-    kennt die neuen Felder erst dann); seit Schritt 25 die Tabelle der Seriennummern der Bestandteile (models.TABELLEN_25,
-    ohne Trigger) und die beiden Spalten an mat_inspection_result (models.SPALTEN_25) – Artikelansicht und Prüfung lesen
-    sie; seit Schritt 35 die Spalte mat_product.formular_von (models.SPALTEN_35); seit Schritt 38 die (leeren) Tabellen
-    des Formular-Pools (models.FORMULAR_38) – jede Produkt- und Artikelansicht fragt nach Zuweisungen; seit Schritt 39 die
-    Spalten untergruppe (models.SPALTEN_39) – die Dienste schreiben sie mit jedem Prüfpunkt und jeder Befundzeile; seit
-    Schritt 40 mat_folder.overview_off (models.SPALTEN_40) – jeder neue Ordner und die Übersicht; seit Schritt 41 die
-    Wertetabelle der Nutzungsklassen mit Startwerten und die Spalten der Lebensdauer (models.SCHRITT_41_TABELLE,
-    NUTZUNGSKLASSEN, SPALTEN_41, ohne Trigger) – jeder Ordner, jeder Artikel und jede Prüfung rechnet damit; das einmalige
-    Nachrechnen (lebensdauer.beim_start) wartet bis zu Schritt 41 selbst; seit Schritt 42 die Entwurfsspalten der Prüfung
-    (models.SPALTEN_42, ohne Trigger) – jede Prüfung liest sie. nachruesten=False lässt den Stand ganz, wie er war (für Tests, die genau das prüfen); nachruesten="schritt_25" rüstet
-    nur Tabelle und Spalten aus Schritt 25 nach (für Tests, die einen älteren Stand ohne die übrigen Nachrüstungen prüfen,
-    aber Artikel anlegen)."""
-    def lauf(f, *a):
-        from app import db
-        from app.material import models
-        alt = models.SCHEMA_VERSION
-        models.SCHEMA_VERSION = version
-        # Die Startschritte der Module stehen in db.SCHEMA_MODULE (init_db ruft sie der Reihe nach mit der Verbindung):
-        # hinten angehängt, läuft das Nachrüsten nach der Modulmigration jedes Starts in f.
-        mit = nachruesten and version < 42
-        schritt = schritt_25_nachruesten if nachruesten == "schritt_25" else spalten_20_nachruesten
-        if mit:
-            from app.material import schema_anmelden
-            schema_anmelden()                    # die Schritte des Moduls zuerst – auch vor der ersten App im Prozess
-            db.SCHEMA_MODULE.append(schritt)
-        try:
-            return f(*a)
-        finally:
-            models.SCHEMA_VERSION = alt
-            if mit:
-                db.SCHEMA_MODULE.remove(schritt)
-    return lauf
-
-
-def objekte_weg_37():
-    """Namen der Objekte, die Schritt 37 entfernt (idx_mat_form_wiki, mat_item_kein_teil*) – für Tests, die Trigger und
-    Indizes eines älteren Stands mit dem Endstand vergleichen."""
-    from app.material import models
-    return {befehl.split()[-1] for befehl in models.OBJEKTE_WEG_37}
-
-
-def trigger_38():
-    """(neu, weg): die Trigger, die Schritt 38 anlegt (Teilbaum der Zuweisungen, Zähler katalog_stand, uid des
-    Formulars), und die aus Schritt 35/36, die er entfernt – für Tests, die Trigger eines älteren Stands mit dem Endstand
-    vergleichen."""
-    from app.material import models
-    neu = {models._trigger_name(x) for x in models.TRIGGER_38 + models.STAND_TRIGGER_38} | {"trg_mat_formular_uid"}
-    return neu, set(models.TRIGGER_WEG_38)
-
-
-def trigger_39():
-    """Die Trigger, die Schritt 39 anlegt (mat_result_untergruppe) – für Tests, die Trigger eines älteren Stands mit dem
-    Endstand vergleichen."""
-    from app.material import models
-    return {models._trigger_name(x) for x in models.TRIGGER_39}
-
-
-def trigger_41():
-    """Die Trigger, die Schritt 41 anlegt (mat_inspection_nutzung_fest, mat_usage_class_fest, mat_usage_class_bleibt) – für
-    Tests, die Trigger eines älteren Stands mit dem Endstand vergleichen."""
-    from app.material import models
-    return {models._trigger_name(x) for x in models.TRIGGER_41}
-
-
-def trigger_42():
-    """Der Trigger, den Schritt 42 anlegt (mat_inspection_entwurf_fest) – für Tests, die Trigger eines älteren Stands mit
-    dem Endstand vergleichen."""
-    from app.material import models
-    return {models._trigger_name(x) for x in models.TRIGGER_42}
-
-
-def spalten_vor_37(conn):
-    """Die Set-Spalten, die Schritt 37 entfernt, leer wieder anlegen (ohne Commit) – für Tests, die Schritt 26 auf dem
-    Endstand noch einmal laufen lassen (er liest sie); models._schritt_37 räumt sie danach wieder ab, wie in der Kette."""
-    from app.material import models
-    models.spalten_nachruesten(conn, models.SPALTEN_21)
-    models.spalten_nachruesten(conn, models.SPALTEN_22)
-
-
-# Schritt 23: die Kopfspalte der Sammelanträge – die Dienste lesen sie (Artikelansicht) und schreiben sie (Antrag).
-SPALTEN_23 = (("mat_item_change", "group_id", "INTEGER REFERENCES mat_item_change(id)"),)
-
-
-def schritt_25_nachruesten(conn):
-    """Nur Tabelle und Spalten aus Schritt 25 (ohne Trigger) – siehe bis_schritt(…, nachruesten="schritt_25")."""
-    from app.material import models
-    for befehl in models.TABELLEN_25:
-        conn.execute(befehl)
-    models.spalten_nachruesten(conn, models.SPALTEN_25)
-    models.spalten_nachruesten(conn, models.SPALTEN_35)
-    formular_pool_nachruesten(conn)
-    models.spalten_nachruesten(conn, models.SPALTEN_39)
-    models.spalten_nachruesten(conn, models.SPALTEN_40)
-    nutzung_41_nachruesten(conn)
-    conn.commit()
-
-
-def spalten_20_nachruesten(conn):
-    """Nur die Spalten aus Schritt 20 bis 25 und 35 und die Tabellen aus Schritt 21, 25 und 38 (ohne Trigger) an eine Datenbank
-    älteren Stands (siehe bis_schritt) – mit Commit. Schritt 22: is_set und set_teile an mat_product_request (die Meldung
-    schreibt sie); Schritt 23: group_id an mat_item_change; Schritt 25: mat_item_component_serial und component_id,
-    component_serials an mat_inspection_result."""
-    from app.material import models
-    version = int((conn.execute("SELECT wert FROM mat_meta WHERE schluessel = 'schema_version'").fetchone() or [0])[0])
-    if version < 20:
-        models.spalten_nachruesten(conn, models.SPALTEN_20)
-    if version < 21:
-        for befehl in models.TABELLEN_21:
-            conn.execute(befehl)
-        models.spalten_nachruesten(conn, models.SPALTEN_21)
-    if version < 22:
-        models.spalten_nachruesten(conn, models.SPALTEN_22)
-    if version < 23:
-        models.spalten_nachruesten(conn, SPALTEN_23)
-    if version < 25:
-        for befehl in models.TABELLEN_25:
-            conn.execute(befehl)
-        models.spalten_nachruesten(conn, models.SPALTEN_25)
-    if version < 35:
-        models.spalten_nachruesten(conn, models.SPALTEN_35)
-    if version < 38:
-        formular_pool_nachruesten(conn)
-    if version < 39:
-        models.spalten_nachruesten(conn, models.SPALTEN_39)
-    if version < 40:
-        models.spalten_nachruesten(conn, models.SPALTEN_40)
-    if version < 41:
-        nutzung_41_nachruesten(conn)
-    if version < 42:
-        models.spalten_nachruesten(conn, models.SPALTEN_42)
-    conn.commit()
-
-
-def nutzung_41_nachruesten(conn):
-    """Wertetabelle der Nutzungsklassen mit Startwerten und die Spalten aus Schritt 41 (ohne Trigger) – siehe bis_schritt.
-    Schritt 41 findet sie später vor (INSERT OR IGNORE, Spalten nur, wenn sie fehlen) und legt nur die Trigger an."""
-    from app.material import models
-    for befehl in models.SCHRITT_41_TABELLE:
-        conn.execute(befehl)
-    for code, label, jahre, position in models.NUTZUNGSKLASSEN:
-        conn.execute("INSERT OR IGNORE INTO mat_usage_class (code, label, lifetime_years, position, active, updated_at) "
-                     "VALUES (?,?,?,?,1,'2026-11-30T00:00:00+00:00')", (code, label, jahre, position))
-    models.spalten_nachruesten(conn, models.SPALTEN_41)
-
-
-_FORM_38_SPALTEN = ("id", "formular_id", "version", "title", "valid_from", "active", "demo", "created_by", "created_at",
-                    "updated_at")
-
-
-def formular_pool_nachruesten(conn):
-    """Die Tabellen des Formular-Pools (Schritt 38, models.FORMULAR_38) und – solange sie leer ist – mat_form in seiner
-    Form (Version eines Formulars, ohne Ziel): Die Dienste schreiben seit Schritt 38 nur noch so, und ein Test auf einem
-    älteren Stand legt seine Formulare über sie an. Der spätere Schritt 38 findet dann nichts zu übertragen (mat_form hat
-    kein category_id mehr) und legt nur Trigger und Indizes an. Die Trigger aus Schritt 35/36 (TRIGGER_WEG_38) gehen
-    dabei weg – sie nennen das Ziel an mat_form, und Schritt 38 entfernt sie ohnehin. Ohne Commit."""
-    from app.material import models
-    for befehl in models.FORMULAR_38:
-        conn.execute(befehl)
-    # Immer (auch wenn ein späterer Lauf von Schritt 35/36 sie wieder angelegt hat): Ihre Fassung nennt das Ziel an mat_form.
-    for name in models.TRIGGER_WEG_38:
-        conn.execute(f"DROP TRIGGER IF EXISTS {name}")
-    if "category_id" in models._spalten(conn, "mat_form") and not conn.execute("SELECT 1 FROM mat_form").fetchone():
-        # Spalten und Indizes späterer Schritte bleiben (mat_form.wiki_page_id aus Schritt 12 bis Schritt 37).
-        weitere = [(r[1], r[2]) for r in conn.execute("PRAGMA table_info(mat_form)")
-                   if r[1] not in _FORM_38_SPALTEN and r[1] not in ("category_id", "product_id")]
-        indizes = [r[0] for r in conn.execute("SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = "
-                                              "'mat_form' AND sql IS NOT NULL")
-                   if "category_id" not in r[0] and "product_id" not in r[0]]
-        # Wie in Schritt 38 über mat_form_neu und Umbenennen – so steht dieselbe Fassung im Schema wie nach dem Schritt.
-        conn.execute(models.FORM_38.format(name="mat_form_neu"))
-        conn.execute("DROP TABLE mat_form")
-        conn.execute("ALTER TABLE mat_form_neu RENAME TO mat_form")
-        for spalte, art in weitere:
-            conn.execute(f"ALTER TABLE mat_form ADD COLUMN {spalte} {art}")
-        for befehl in models.FORM_INDIZES_38 + indizes:
-            conn.execute(befehl)
-
-
-def grant_tabelle_wie_schritt_8(pfad):
-    """mat_folder_grant so, wie sie eine Datenbank bis Schritt 8 hat: das CREATE TABLE aus Schritt 1 (mit dem CHECK
-    „Prüfrechte nur befristet“), note und updated_at per ALTER TABLE wie Schritt 8, dazu die Indizes und Trigger aus
-    Schritt 1 und 8. Die Zeilen bleiben (eine dauerhafte Prüffreigabe darf es dafür nicht geben)."""
-    from app.material import models
-    conn = sqlite3.connect(pfad)
-    conn.execute("PRAGMA foreign_keys = OFF")
-    with conn:
-        conn.execute("CREATE TABLE grant_rette AS SELECT * FROM mat_folder_grant")
-        conn.execute("DROP TABLE mat_folder_grant")
-        for befehl in models.SCHRITT_1:
-            if "mat_folder_grant" in befehl:
-                conn.execute(befehl)
-        conn.execute("ALTER TABLE mat_folder_grant ADD COLUMN note TEXT NOT NULL DEFAULT ''")
-        conn.execute("ALTER TABLE mat_folder_grant ADD COLUMN updated_at TEXT")
-        for befehl in models.GRANT_8:
-            conn.execute(befehl)
-        conn.execute("INSERT INTO mat_folder_grant SELECT * FROM grant_rette")
-        conn.execute("DROP TABLE grant_rette")
-    assert PRUEF_CHECK.search(conn.execute("SELECT sql FROM sqlite_master WHERE name = 'mat_folder_grant'").fetchone()[0])
-    conn.close()
-
-
-def erinnerungslog_wie_schritt_1(pfad, ohne_schalter=True):
-    """mat_reminder_log so, wie Schritt 1 sie anlegt (Adresse sent_to, due_on nullbar, vier Stufen, kein UNIQUE) – wie in
-    jeder Datenbank vor Schritt 11; ohne_schalter: dazu mat_folder.reminders_off wieder weg."""
-    from app.material import models
-    conn = sqlite3.connect(pfad)
-    with conn:
-        conn.execute("DROP TABLE mat_reminder_log")
-        for befehl in models.SCHRITT_1:
-            if "mat_reminder_log" in befehl:
-                conn.execute(befehl)
-        if ohne_schalter:
-            conn.execute("ALTER TABLE mat_folder DROP COLUMN reminders_off")
-    conn.close()
-
-
-def erinnerungslog_wie_schritt_11(app):
-    """Hat das Log die Form aus Schritt 11 (Kontoverweis, Artikel oder Freigabe, UNIQUE) und mat_folder den Schalter?"""
-    spalten = [r["name"] for r in zeilen(app, "SELECT name FROM pragma_table_info('mat_reminder_log')")]
-    indizes = {r["name"] for r in zeilen(app, "SELECT name FROM sqlite_master WHERE type = 'index' "
-                                              "AND tbl_name = 'mat_reminder_log'")}
-    ordner = [r["name"] for r in zeilen(app, "SELECT name FROM pragma_table_info('mat_folder')")]
-    return (spalten == ["id", "item_id", "grant_id", "kind", "due_on", "konto_ref", "sent_at"]
-            and {"ux_mat_reminder_artikel", "ux_mat_reminder_freigabe"} <= indizes and "reminders_off" in ordner)
-
-
-def ohne_check_noch_da(app):
-    """Steht das CHECK „Prüfrechte nur befristet“ noch an mat_folder_grant? (Name: „ohne“ ist das Ziel.)"""
-    return bool(PRUEF_CHECK.search(zeilen(app, "SELECT sql FROM sqlite_master WHERE name = 'mat_folder_grant'")[0]["sql"]))
+from mat_stand import (  # noqa: E402,F401
+    PRUEF_CHECK, SPALTEN_23, bis_schritt, endversion, erinnerungslog_wie_schritt_1, erinnerungslog_wie_schritt_11,
+    formular_pool_nachruesten, grant_tabelle_wie_schritt_8, nutzung_41_nachruesten, objekte_weg_37,
+    ohne_check_noch_da, schema_objekte, schema_unterschied, schritt_25_nachruesten, spalten_20_nachruesten,
+    spalten_vor_37, trigger_38, trigger_39, trigger_41, trigger_42)
 
 
 # --- Gliederungstrennung: B mit allem, was durchsickern könnte ----------------------------------------------------------
@@ -1273,21 +1030,6 @@ def antrag_aufbau(tmp):
     return t
 
 
-def schema_objekte(pfad):
-    """{(Art, Name): SQL ohne überzähligen Leerraum} aller Objekte der Datenbank (ohne sqlite_* und Volltext) – zum
-    Vergleich eines migrierten Stands mit einem frischen. (Wie test_material_set_rueckbau._schema.)"""
-    conn = sqlite3.connect(pfad)
-    try:
-        return {(r[0], r[1]): " ".join((r[2] or "").split()) for r in conn.execute(
-            "SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND name NOT LIKE '%_fts%'")}
-    finally:
-        conn.close()
-
-
-def schema_unterschied(a, b):
-    return {k: (a.get(k), b.get(k)) for k in set(a) | set(b) if a.get(k) != b.get(k)}
-
-
 @contextmanager
 def umwelt(**werte):
     """Umgebungsvariablen für die Dauer des Blocks (None entfernt sie). (Bis Dezember 2026 auch als test_material_erinnerung.umwelt.)"""
@@ -1307,41 +1049,11 @@ def umwelt(**werte):
                 os.environ[k] = v
 
 
-_ANTRAG_VORLAGE = {}
-
-
 def antrag_welt(tmp):
-    """Dieselbe Welt wie antrag_aufbau(tmp), aber schnell: Der Aufbau läuft je Prozess einmal in einen eigenen Ordner;
-    jeder Aufruf kopiert dessen Datenordner nach tmp (die Datenbank per SQLite-Backup), startet darauf eine App und meldet
-    die Konten neu an – die Kennungen sind dieselben. Nur für Tests auf dem neuesten Stand, nicht unter bis_schritt
-    (dort antrag_aufbau)."""
-    import atexit
-    import shutil
-    import tempfile
-    if "t" not in _ANTRAG_VORLAGE:
-        ordner = tempfile.mkdtemp(prefix="antrag-welt-")
-        atexit.register(shutil.rmtree, ordner, True)
-        _ANTRAG_VORLAGE["t"] = antrag_aufbau(ordner)
-        _ANTRAG_VORLAGE["konten"] = {k: dict(v) for k, v in _konten(_ANTRAG_VORLAGE["t"].app).items() if k != "adm"}
-    v = _ANTRAG_VORLAGE["t"]
-    shutil.copytree(v.app.config["DATA_DIR"], tmp, dirs_exist_ok=True, ignore=shutil.ignore_patterns("stroemis.db*"))
-    quelle, ziel = sqlite3.connect(v.app.config["DB_PATH"]), sqlite3.connect(os.path.join(tmp, "stroemis.db"))
-    try:
-        quelle.backup(ziel)
-    finally:
-        ziel.close()
-        quelle.close()
-    app = make_app(tmp)
-    adm = anmelden(app, "admin@example.org", "geheim123")
-    _KONTEN.pop(app, None)
-    _konten(app).update(adm=adm, **{k: dict(w) for k, w in _ANTRAG_VORLAGE["konten"].items()})
-    k = {"adm": adm}
-    for rolle in ("katalog", "wart", "fuehrung", "pruefer", "nutzer"):
-        k[rolle], k[f"{rolle}_id"] = anmelden(app, f"{rolle}@example.org", "passwort1"), v.k[f"{rolle}_id"]
-    t = SimpleNamespace(**{n: w for n, w in vars(v).items() if n not in ("app", "k", "w", "p", "f", "mv", "adm")})
-    t.app, t.k = app, k
-    t.w, t.p, t.f, t.mv, t.adm = k["wart"], k["pruefer"], k["fuehrung"], k["katalog"], adm
-    return t
+    """Dieselbe Welt wie antrag_aufbau(tmp), aber schnell: je Prozess einmal gebaut, je Aufruf kopiert (welt_kopie;
+    die Kennungen sind dieselben). Nur für Tests auf dem neuesten Stand, nicht unter bis_schritt (dort antrag_aufbau).
+    (Bis Phase 4 mit eigener Kopierlogik – Entscheidung 14 des Plans.)"""
+    return welt_kopie(antrag_aufbau, tmp)
 
 
 # --- Mängel, Meine PSA, Produktmeldungen ----------------------------------------------------------------------------------
@@ -1380,42 +1092,14 @@ def psa_aufbau(tmp):
                            mitglied=mitglied, mitglied_id=mitglied_id)
 
 
-_PSA_VORLAGE = {}
 _PSA_KONTEN = {"person": "person@example.org", "person2": "person2@example.org", "mitglied": "mitglied@example.org"}
 
 
 def psa_welt(tmp):
-    """Dieselbe Welt wie psa_aufbau(tmp), aber schnell (wie antrag_welt): Der Aufbau läuft je Prozess einmal in einen
-    eigenen Ordner; jeder Aufruf kopiert dessen Datenordner nach tmp (die Datenbank per SQLite-Backup), startet darauf eine
-    App und meldet die Konten neu an – die Kennungen sind dieselben. Nur für Tests auf dem neuesten Stand."""
-    import atexit
-    import shutil
-    import tempfile
-    if "t" not in _PSA_VORLAGE:
-        vorlage = tempfile.mkdtemp(prefix="psa-welt-")
-        atexit.register(shutil.rmtree, vorlage, True)
-        _PSA_VORLAGE["t"] = psa_aufbau(vorlage)
-        _PSA_VORLAGE["konten"] = {k: dict(v) for k, v in _konten(_PSA_VORLAGE["t"].app).items() if k != "adm"}
-    v = _PSA_VORLAGE["t"]
-    shutil.copytree(v.app.config["DATA_DIR"], tmp, dirs_exist_ok=True, ignore=shutil.ignore_patterns("stroemis.db*"))
-    quelle, ziel = sqlite3.connect(v.app.config["DB_PATH"]), sqlite3.connect(os.path.join(tmp, "stroemis.db"))
-    try:
-        quelle.backup(ziel)
-    finally:
-        ziel.close()
-        quelle.close()
-    app = make_app(tmp)
-    adm = anmelden(app, "admin@example.org", "geheim123")
-    _KONTEN.pop(app, None)
-    _konten(app).update(adm=adm, **{k: dict(w) for k, w in _PSA_VORLAGE["konten"].items()})
-    k = {"adm": adm}
-    for rolle in ("katalog", "wart", "fuehrung", "pruefer", "nutzer"):
-        k[rolle], k[f"{rolle}_id"] = anmelden(app, f"{rolle}@example.org", "passwort1"), v.k[f"{rolle}_id"]
-    t = SimpleNamespace(**{n: w for n, w in vars(v).items() if n not in ("app", "k", "adm", "w", *_PSA_KONTEN)})
-    t.app, t.k, t.adm, t.w = app, k, adm, k["wart"]
-    for name, adresse in _PSA_KONTEN.items():
-        setattr(t, name, anmelden(app, adresse, "passwort1"))
-    return t
+    """Dieselbe Welt wie psa_aufbau(tmp), aber schnell: je Prozess einmal gebaut, je Aufruf kopiert (welt_kopie, samt
+    der Konten person, person2 und mitglied außerhalb von umgebung()). Nur für Tests auf dem neuesten Stand. (Bis
+    Phase 4 mit eigener Kopierlogik – Entscheidung 14 des Plans.)"""
+    return welt_kopie(psa_aufbau, tmp, weitere=_PSA_KONTEN)
 
 
 def psa_zuordnen(t, iid, uid):
@@ -1463,14 +1147,14 @@ def neue_sekunde():
     time.sleep(1.05)
 
 
-PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"      # ein kleinstes PDF (wie test_material.PDF)
+PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"      # ein kleinstes PDF
 ST_VERA = "/home/harness/devtools/bin/st-vera"
 
 
 def pdfa_pruefer():
     """Der Aufruf, mit dem die Tests ein PDF als PDF/A prüfen (Datei als letztes Argument; bestanden: Rückgabewert 0 und
     „PASS“ in der Ausgabe) – st-vera auf dem Entwicklungsrechner, sonst veraPDF selbst, wenn VERAPDF den Aufruf nennt;
-    sonst None. (Wie test_material.pdfa_pruefer.)"""
+    sonst None. (Bis Dezember 2026 auch in test_material.)"""
     import shlex
     if os.path.exists(ST_VERA):
         return [ST_VERA]
@@ -1540,13 +1224,14 @@ def export_aufbau(tmp):
 _WELT_VORLAGEN = {}
 
 
-def welt_kopie(aufbau, tmp):
-    """Dieselbe Welt wie aufbau(tmp), aber schnell (Entscheidung 12 des Plans, wie antrag_welt und psa_welt – hier für jeden
-    Aufbau auf umgebung()): aufbau läuft je Prozess einmal in einen eigenen Ordner; jeder Aufruf kopiert dessen
+def welt_kopie(aufbau, tmp, weitere=None):
+    """Dieselbe Welt wie aufbau(tmp), aber schnell (Entscheidung 12 des Plans; seit Phase 4 bauen auch antrag_welt und
+    psa_welt darauf): aufbau läuft je Prozess einmal in einen eigenen Ordner; jeder Aufruf kopiert dessen
     Datenordner nach tmp (die Datenbank per SQLite-Backup), startet darauf eine App, meldet die Konten aus umgebung() neu
     an und liefert das Ergebnis von aufbau mit der neuen App und den neuen Clients (Listen, Wörterbücher und
-    SimpleNamespace kopiert, alles andere wie in der Vorlage). Nur für Tests auf dem neuesten Stand, nicht unter
-    bis_schritt."""
+    SimpleNamespace kopiert, alles andere wie in der Vorlage). weitere: {Name: Adresse} für Konten, die aufbau selbst
+    anlegt (neues_konto, Passwort „passwort1“) und als Attribut Name ins Ergebnis (SimpleNamespace) legt – sie werden
+    ebenso neu angemeldet. Nur für Tests auf dem neuesten Stand, nicht unter bis_schritt."""
     import atexit
     import shutil
     import tempfile
@@ -1574,6 +1259,8 @@ def welt_kopie(aufbau, tmp):
         if isinstance(c, FlaskClient):
             adresse, pw = ("admin@example.org", "geheim123") if rolle == "adm" else (f"{rolle}@example.org", "passwort1")
             neu[id(c)] = anmelden(app, adresse, pw)
+    for name, adresse in (weitere or {}).items():
+        neu[id(getattr(ergebnis, name))] = anmelden(app, adresse, "passwort1")
     _konten(app).update(adm=neu[id(v_k["adm"])], **{k: dict(w) for k, w in konten.items()})
 
     def tauschen(x):
@@ -1653,13 +1340,13 @@ def mailfehler_einfuegen(app, konto_ref, folder_id=None, art="mangel", rolle="ve
 # --- Katalog: Austausch, Bestandsliste, Produkt mit allen Feldern ---------------------------------------------------------
 # Kopien für tests/test_mat_katalog.py (Plan „Tests nach Funktion“, katalog Teil A). Das Original
 # test_material_export.csv_lesen ist mit dem Umbau export_bericht fort, csv_lesen gilt nur noch hier. Seit katalog Teil B
-# (test_mat_katalogimport.py) sind test_material_katalog.py und test_material_importauftrag.py fort; test_material.py reicht
-# import_abwarten von hier weiter. Seit bestandsimport (test_mat_bestandsimport.py) ist test_material_import.py fort – die
+# (test_mat_katalogimport.py) sind test_material_katalog.py und test_material_importauftrag.py fort, seit Phase 4 auch
+# test_material.py. Seit bestandsimport (test_mat_bestandsimport.py) ist test_material_import.py fort – die
 # Bestandsliste-Hilfen hier und im Abschnitt „Bestandsimport“ unten sind die einzigen Fassungen.
 
 def import_abwarten(c, r, sekunden=120):
     """Katalogimport im Hintergrund (seit 24.10.2026): r ist die Antwort auf POST …/katalog/import (202 mit dem
-    Auftrag). Wartet auf den Thread des Laufs und liefert den Auftrag samt Bericht. (test_material.py reicht es weiter.)"""
+    Auftrag). Wartet auf den Thread des Laufs und liefert den Auftrag samt Bericht."""
     from app.material.services import importauftrag
     assert r.status_code == 202, (r.status_code, r.get_json())
     kennung = r.json["auftrag"]["id"]
@@ -3353,7 +3040,7 @@ def _alle_werte(daten):
 def nur_verweis(eintrag, ref, namen=(), uid=None, **sonst):
     """Ein Journaleintrag am Artikel nennt die Person nur über ihren Verweis: genau {"konto": {"ref"}} (und, wo
     angegeben, die übrigen Felder) – kein Name, keine E-Mail, keine Kontokennung. (Bis Dezember 2026
-    test_material_zuordnung.nur_verweis; test_mat_bestand.py hat eine eigene Kopie.)"""
+    test_material_zuordnung.nur_verweis; bis Phase 4 auch als Kopie in test_mat_bestand.py.)"""
     import json
     daten = json.loads(eintrag)
     assert daten == dict({"konto": {"ref": ref}}, **sonst), daten
@@ -3381,670 +3068,27 @@ def datei_summe(pfad):
         return hashlib.sha256(fh.read()).hexdigest()
 
 
-# --- Pflege: dev zurücksetzen, Bestand leeren, Beispielbestand, Aufräumen (Schritt 37) -------------------------------
-# Diese Befehle löschen und überschreiben Daten. Die Hilfen, die sie aufrufen, prüfen vorher, dass der Datenordner in
-# einem temporären Verzeichnis liegt (nur_tmp) – nie ./data eines Klons. (Bis Dezember 2026 in
-# test_material_dev_zuruecksetzen.py, test_material_bestand_leeren.py, test_material_beispielbestand.py und
-# test_material_aufraeumen.py.)
-
-
-def nur_tmp(pfad):
-    """Schutz der Pflege-Tests: dev-zuruecksetzen, dev-bestand-leeren und der Beispielbestand laufen nur auf einem
-    Datenordner unter dem temporären Verzeichnis (tempfile.gettempdir()), nie auf ./data oder einem echten Bestand."""
-    import tempfile
-    wurzel = os.path.realpath(tempfile.gettempdir())
-    echt = os.path.realpath(pfad or "")
-    assert pfad and echt != wurzel and os.path.commonpath([wurzel, echt]) == wurzel, \
-        f"Pflege-Test ohne temporären Datenordner: {pfad!r}"
-    return pfad
-
-
-# Bis Dezember 2026 test_material_dev_zuruecksetzen.DEV.
-DEV = {"STROEMIS_NAME": "stroemis-dev", "BASE_URL": "https://dev.strömis.de"}
-
-
-# Bis Dezember 2026 test_material_dev_zuruecksetzen.MODUL.
-MODUL_SQL = "(tbl_name LIKE 'mat\\_%' ESCAPE '\\' OR name LIKE 'mat\\_%' ESCAPE '\\')"
-
-
-# Bis Dezember 2026 test_material_dev_zuruecksetzen.MEDIEN.
-MODUL_MEDIEN = (os.path.join("media", "material"), "pdf")
-
-
-# Bis Dezember 2026 test_material_dev_zuruecksetzen.umwelt.
-@contextmanager
-def dev_umwelt(app=None, **werte):
-    """Umgebungsvariablen (None entfernt) und – mit app – BASE_URL der Anwendung für die Dauer des Blocks (umwelt ohne
-    app)."""
-    alt = {k: os.environ.get(k) for k in werte}
-    alt_cfg = app.config.get("BASE_URL") if app else None
-    try:
-        for k, v in werte.items():
-            if v is None:
-                os.environ.pop(k, None)
-            else:
-                os.environ[k] = v
-        if app and werte.get("BASE_URL"):
-            app.config["BASE_URL"] = werte["BASE_URL"]
-        yield
-    finally:
-        for k, v in alt.items():
-            if v is None:
-                os.environ.pop(k, None)
-            else:
-                os.environ[k] = v
-        if app:
-            app.config["BASE_URL"] = alt_cfg
-
-
-# Bis Dezember 2026 test_material_dev_zuruecksetzen.aufrufen.
-def zuruecksetzen_aufrufen(app, *schalter):
-    """Der Befehl wie auf der Kommandozeile – (Ausgabe samt Fehlerausgabe, Rückgabewert)."""
-    nur_tmp(app.config["DATA_DIR"])
-    r = app.test_cli_runner().invoke(args=["material", "dev-zuruecksetzen", *schalter])
-    if r.exception and not isinstance(r.exception, SystemExit):
-        raise r.exception
-    return r.output, r.exit_code
-
-
-# Bis Dezember 2026 test_material_dev_zuruecksetzen.dateien.
-def datei_summen(wurzel, ohne=()):
-    """{relativer Pfad: SHA-256} aller Dateien unter wurzel – ohne die Pfade, die mit einem aus ohne beginnen."""
-    out = {}
-    for w, _, namen in os.walk(wurzel):
-        for n in namen:
-            rel = os.path.relpath(os.path.join(w, n), wurzel)
-            if not rel.startswith(ohne):
-                out[rel] = datei_summe(os.path.join(w, n))
-    return out
-
-
-# Bis Dezember 2026 test_material_dev_zuruecksetzen.tabellen.
-def modul_tabellen(conn, modul):
-    """Die Tabellen des Moduls (modul=True) oder alle übrigen – ohne Volltext-Schattentabellen und sqlite_*."""
-    return sorted(r[1] for r in conn.execute("PRAGMA main.table_list")
-                  if r[2] == "table" and not r[1].startswith("sqlite_") and r[1].startswith("mat_") == modul)
-
-
-# Bis Dezember 2026 test_material_dev_zuruecksetzen.inhalt.
-def tabellen_inhalt(db_pfad, modul):
-    """Jede Zeile jeder Tabelle (des Moduls oder der übrigen) und – für die übrigen – ihr Schema samt sqlite_sequence."""
-    conn = sqlite3.connect(db_pfad)
-    try:
-        out = {t: conn.execute(f'SELECT * FROM "{t}" ORDER BY rowid').fetchall() for t in modul_tabellen(conn, modul)}
-        if not modul:
-            out["#schema"] = conn.execute(f"SELECT type, name, tbl_name, sql FROM sqlite_master WHERE NOT {MODUL_SQL} "
-                                          "ORDER BY type, name").fetchall()
-            out["#sequenz"] = conn.execute("SELECT * FROM sqlite_sequence WHERE name NOT LIKE 'mat\\_%' ESCAPE '\\' "
-                                           "ORDER BY name").fetchall()
-        return out
-    finally:
-        conn.close()
-
-
-# Bis Dezember 2026 test_material_dev_zuruecksetzen.schema_modul.
-def schema_modul(db_pfad):
-    conn = sqlite3.connect(db_pfad)
-    try:
-        return (sorted(conn.execute(f"SELECT type, name, tbl_name, sql FROM sqlite_master WHERE {MODUL_SQL}")
-                       .fetchall()),
-                conn.execute("SELECT * FROM mat_meta ORDER BY schluessel").fetchall())
-    finally:
-        conn.close()
-
-
-# Bis Dezember 2026 test_material_dev_zuruecksetzen.stand.
-def zuruecksetzen_stand(app):
-    """Alles: jede Zeile der ganzen Datenbank und jede Datei im Datenordner außer der Datenbank selbst und der (leeren)
-    Sperrdatei des Katalogimports – die legt der Befehl an, um während des Laufs jeden Import fernzuhalten."""
-    db = app.config["DB_PATH"]
-    return {"modul": tabellen_inhalt(db, True), "aussen": tabellen_inhalt(db, False),
-            "dateien": datei_summen(app.config["DATA_DIR"],
-                                    ohne=("stroemis.db", os.path.join("katalog-import", "sperre")))}
-
-
-# Bis Dezember 2026 test_material_dev_zuruecksetzen.rechte.
-def dateirechte(pfad):
-    return os.stat(pfad).st_mode & 0o777
-
-
-# Bis Dezember 2026 test_material_dev_zuruecksetzen.sicherungen.
-def zuruecksetzen_sicherungen(app):
-    return sorted(n for n in os.listdir(app.config["DATA_DIR"]) if n.startswith("sicherung-material-"))
-
-
-# Bis Dezember 2026 test_material_dev_zuruecksetzen.bestand_aufbauen.
-def pflege_bestand_aufbauen(tmp):
-    """Ein Bestand, der jede Art Modulinhalt hat, und daneben Konten, Wiki, Spots und Prüfungen-Modul."""
-    app, k = umgebung(tmp)
-    adm, kp, w = k["adm"], k["katalog"], k["wart"]
-    ids = katalog_grund(adm)
-    pruef_formulare(kp, ids)
-    antwort_ok(kp.post(f"/api/material/produkte/{ids['gurt']}/bild", data={"file": (jpeg(), "gurt.jpg")}, headers=H,
-                       content_type="multipart/form-data"))
-    antwort_ok(kp.post(f"/api/material/produkte/{ids['hms']}/dokumente", headers=H, content_type="multipart/form-data",
-                       data={"file": (io.BytesIO(PDF + b"%platzhalter"), "anleitung.pdf"), "kind": "gebrauchsanleitung",
-                             "title": "Anleitung (Platzhalter)", "valid_from": "2024-01-01"}), 201)
-    gid, _ = gliederung(adm)
-    lager = ordner(w, gid, "Lager Platzhalter")
-    for n in range(1, 3):
-        artikel = neuer_artikel(w, ids["hms"], lager, serial_no=f"PH-000{n}")
-    # Ein ausgegebener Lebenslauf (Schritt 31): Zeile in mat_lebenslauf, Zähler in mat_meta.
-    r = w.get(f"/materialablage/artikel/{artikel['id']}/lebenslauf.pdf")
-    assert r.status_code == 200 and r.data[:4] == b"%PDF", r.status_code
-    antwort_ok(w.post("/api/material/durchgaenge", json={"folder_id": gid, "titel": "Platzhalter-Durchgang"}), 201)
-    kopf = ["Hersteller", "Modell", "Seriennummer"]
-    antwort_ok(bestandsimport_uebernehmen(w, lager, bestandsliste_csv([kopf, ["Testwerk", "HMS Beta", "PH-IMP-1"],
-                                                                     ["Testwerk", "Unbekannt", "PH-IMP-2"]])), 201)
-    aus, code = beispiel_laufen("--beispielbestand", "--artikel", "8")
-    assert code == 0 and "festgeschrieben mit Protokoll" in aus, (code, aus)
-    # Daneben: Wiki-Seite (mit Datei), Spot mit Bild, Lehrgang im Prüfungen-Modul.
-    antwort_ok(adm.post("/api/wiki/pages", json={"title": "Platzhalter-Seite", "content": "Platzhaltertext"}), 201)
-    antwort_ok(adm.post("/api/wiki/files", data={"file": (jpeg(), "wiki.jpg")}, headers=H,
-                        content_type="multipart/form-data"))
-    album = antwort_ok(adm.post("/api/albums", json={"title": "Platzhalter-Spot", "category": "wasser"}),
-                       201)["album"]["id"]
-    antwort_ok(adm.post(f"/api/albums/{album}/photos", data={"files": [(jpeg(), "spot.jpg")]}, headers=H,
-                        content_type="multipart/form-data"), 201)
-    antwort_ok(adm.post("/api/pruefungen/lehrgaenge", json={"titel": "Platzhalter-Lehrgang"}), 201)
-    return app, k
-
-
-def pflege_bestand_welt(tmp):
-    """pflege_bestand_aufbauen(tmp), schnell kopiert (welt_kopie) – liefert (app, k)."""
-    return welt_kopie(pflege_bestand_aufbauen, tmp)
-
-
-# Bis Dezember 2026 test_material_dev_zuruecksetzen.KIND.
-ZURUECKSETZEN_KIND = r"""
-import os, sys, time
-from app import create_app
-app = create_app()
-from app.material.services import zuruecksetzen as z
-echt = z._leeren
-def halt(conn):
-    os.write(1, b"BEREIT\n")
-    time.sleep(120)
-    return echt(conn)
-z._leeren = halt
-r = app.test_cli_runner().invoke(args=["material", "dev-zuruecksetzen", "--ja-alles-loeschen"])
-sys.stdout.write(r.output)
-sys.stdout.flush()
-sys.exit(r.exit_code)
-"""
-
-
-# Bis Dezember 2026 test_material_dev_zuruecksetzen._kind_abbrechen.
-def zuruecksetzen_kind_abbrechen(tmp, signum):
-    """Den Befehl in einem eigenen Prozess starten, ihn nach dem Verschieben der Medien (in _leeren) anhalten und ihm
-    signum schicken – wie docker compose restart/stop oder ein Deploy während des Laufs (Probe kill.py der Prüfung).
-    Liefert (Rückgabewert, Ausgabe)."""
-    import select
-    import subprocess
-    nur_tmp(tmp)
-    # -S lässt site weg: Ohne PYTHONPATH fände das Kind in einer venv (.venv) weder Flask noch Pillow.
-    env = dict(os.environ, DATA_DIR=tmp, PYTHONPATH=os.pathsep.join(sys.path), **DEV)
-    kind = subprocess.Popen([sys.executable, "-S", "-c", ZURUECKSETZEN_KIND], stdout=subprocess.PIPE,
-                            stderr=subprocess.DEVNULL, env=env, cwd=WURZEL)
-    try:
-        bereit, _, _ = select.select([kind.stdout], [], [], 120)
-        assert bereit and kind.stdout.readline().strip() == b"BEREIT", "Kind meldet sich nicht"
-        kind.send_signal(signum)
-        aus, _ = kind.communicate(timeout=60)
-    finally:
-        if kind.poll() is None:
-            kind.kill()
-            kind.wait(timeout=30)
-    return kind.returncode, aus.decode("utf-8", "replace")
-
-
-# Bis Dezember 2026 test_material_bestand_leeren.BEFEHL.
-LEEREN_BEFEHL = "dev-bestand-leeren"
-
-
-# Bis Dezember 2026 test_material_bestand_leeren.SCHALTER.
-LEEREN_SCHALTER = "--ja-bestand-loeschen"
-
-
-# Bis Dezember 2026 test_material_bestand_leeren.aufrufen.
-def leeren_aufrufen(app, *schalter):
-    nur_tmp(app.config["DATA_DIR"])
-    r = app.test_cli_runner().invoke(args=["material", LEEREN_BEFEHL, *schalter])
-    if r.exception and not isinstance(r.exception, SystemExit):
-        raise r.exception
-    return r.output, r.exit_code
-
-
-# Bis Dezember 2026 test_material_bestand_leeren.sicherungen.
-def leeren_sicherungen(app):
-    return sorted(n for n in os.listdir(app.config["DATA_DIR"]) if n.startswith("sicherung-"))
-
-
-# Bis Dezember 2026 test_material_bestand_leeren.datenbank.
-def datenbank_inhalt(db_pfad):
-    """Jede Zeile jeder Tabelle (ohne Schattentabellen des Volltexts), das ganze Schema und sqlite_sequence."""
-    conn = sqlite3.connect(db_pfad)
-    try:
-        namen = sorted(r[1] for r in conn.execute("PRAGMA main.table_list")
-                       if r[2] == "table" and not r[1].startswith("sqlite_"))
-        out = {t: conn.execute(f'SELECT * FROM "{t}" ORDER BY rowid').fetchall() for t in namen}
-        out["#schema"] = conn.execute("SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name").fetchall()
-        out["#sequenz"] = conn.execute("SELECT * FROM sqlite_sequence ORDER BY name").fetchall()
-        out["#spalten"] = {t: [r[1] for r in conn.execute(f'PRAGMA table_info("{t}")')] for t in namen}
-        out["#volltext"] = conn.execute("SELECT COUNT(*) FROM mat_item_fts").fetchone()[0]
-        return out
-    finally:
-        conn.close()
-
-
-# Bis Dezember 2026 test_material_bestand_leeren.stand.
-def leeren_stand(app):
-    return {"db": datenbank_inhalt(app.config["DB_PATH"]),
-            "dateien": datei_summen(app.config["DATA_DIR"],
-                                    ohne=("stroemis.db", os.path.join("katalog-import", "sperre")))}
-
-
-# Bis Dezember 2026 test_material_bestand_leeren.bestand_voll.
-def leeren_bestand_voll(tmp):
-    """pflege_bestand_aufbauen (Katalog mit Bild und Dokument, Gliederung, Artikel, Lebenslauf, Durchgang,
-    Bestandsimport, Beispielbestand mit 8 Artikeln, Wiki, Spot, Lehrgang) und dazu: Ordnerfoto, Befundfoto, Prüfanhang,
-    Mangelfoto, Produktmeldung mit Ordner und Foto, Rückruf, „Zuletzt besucht“ mit Artikel und Album, ein fremdes Konto
-    mit @example.invalid und ein Probelauf-Verzeichnis des Katalogimports. Der Grundbestand ist kopiert
-    (pflege_bestand_welt)."""
-    app, k = pflege_bestand_welt(tmp)
-    w, p = k["wart"], k["pruefer"]
-    with app.app_context():
-        from app import db
-        gid = db.query("SELECT id FROM mat_folder WHERE parent_id IS NULL AND demo = 0", one=True)["id"]
-        hms = db.query("SELECT id FROM mat_product WHERE model = 'HMS Beta' AND manufacturer = 'Testwerk'", one=True)["id"]
-    lager = ordner(w, gid, "Lager Foto Platzhalter")
-    antwort_ok(w.post(f"/api/material/ordner/{lager}/foto", data={"file": (jpeg(), "lager.jpg")}, headers=H,
-                      content_type="multipart/form-data"))
-    a = neuer_artikel(w, hms, lager, serial_no="PH-FOTO-1")
-    pr = antwort_ok(starten(p, a["id"]), 201)["pruefung"]
-    antwort_ok(p.post(f"/api/material/pruefungen/{pr['id']}/punkte/{pr['punkte'][0]['id']}/foto", headers=H,
-                      content_type="multipart/form-data", data={"file": (jpeg(), "befund.jpg")}))
-    antwort_ok(p.post(f"/api/material/pruefungen/{pr['id']}/anhaenge", headers=H, content_type="multipart/form-data",
-                      data={"file": [(jpeg(), "scan.jpg")], "art": "foto", "titel": "Platzhalter-Scan"}), 201)
-    antwort_ok(k["fuehrung"].post(f"/api/material/artikel/{a['id']}/mangel", headers=H,
-                                  content_type="multipart/form-data",
-                                  data={"beschreibung": "Platzhalter-Mangel", "fotos": [(jpeg(), "m.jpg")]}), 201)
-    antwort_ok(w.post("/api/material/meldungen", headers=H, content_type="multipart/form-data",
-                      data={"manufacturer": "Meldewerk", "model": "Platzhalter", "folder_id": str(lager),
-                            "fotos": (jpeg(), "etikett.jpg")}), 201)
-    antwort_ok(k["katalog"].post(f"/api/material/produkte/{hms}/rueckrufe", headers=H,
-                                 json={"title": "Platzhalter-Rückruf", "serials": "", "mail": False}), 201)
-    # Eine globale Suche (Protokoll in mat_global_search) – der Materialwart sucht eine Seriennummer außerhalb seines Bereichs.
-    antwort_ok(w.post("/api/material/globalsuche", json={"q": "DEMO-NS-4711", "bestaetigt": True}))
-    neues_konto(app, "andere@example.invalid", stufe=0)
-    with app.app_context():
-        from app import db, start
-        uid = db.query("SELECT id FROM users WHERE email = 'admin@example.org'", one=True)["id"]
-        db.execute("INSERT INTO mat_meta (schluessel, wert) VALUES (?, ?)",
-                   (start.ZIELE.format(uid=uid), f'[["material", {a["id"]}, "2026-11-08 10:00:00"], '
-                                                 '["karte", 1, "2026-11-08 09:00:00"]]'))
-    return app, k
-
-
-# Bis Dezember 2026 test_material_bestand_leeren._ohne.
-def zeilen_ohne(zeilen, spalten, weg):
-    """Zeilen ohne die Spalten in weg (Vergleich der Produktmeldungen ohne folder_id)."""
-    idx = [i for i, s in enumerate(spalten) if s not in weg]
-    return [tuple(z[i] for i in idx) for z in zeilen]
-
-
-# Bis Dezember 2026 test_material_beispielbestand.KATALOG_TABELLEN.
-BEISPIEL_KATALOG_TABELLEN = ("mat_category", "mat_product", "mat_product_document", "mat_form", "mat_checklist_item",
-                             "mat_recall", "mat_product_request", "mat_formular", "mat_formular_zuweisung")
-
-
-# Bis Dezember 2026 test_material_beispielbestand.DEMO_TITEL.
-BEISPIEL_DEMO_TITEL = ("DEMO-Prüfformular (Platzhalter) – ", "DEMO – Prüfformular nach Petzl-Prüfbericht")
-
-
-# Bis Dezember 2026 test_material_beispielbestand.BESTAND_TABELLEN.
-BEISPIEL_BESTAND_TABELLEN = ("mat_folder", "mat_item", "mat_inspection", "mat_inspection_result", "mat_round",
-                             "mat_round_item", "mat_folder_grant", "mat_audit", "users")
-
-
-# Bis Dezember 2026 test_material_beispielbestand.EIGENE_DATEIEN.
-BEISPIEL_EIGENE_DATEIEN = ("stroemis.db", "media/material/", "pdf/")
-
-
-# Bis Dezember 2026 test_material_beispielbestand.laufen.
-def beispiel_laufen(*schalter, adresse="https://dev.strömis.de", name="stroemis-dev", anpassen=None):
-    """Das Skript wie von der Kommandozeile – (Ausgabe, Rückgabewert). adresse: BASE_URL für den Lauf (make_app setzt die
-    der Produktion, dort legt das Skript nichts an; None: nicht gesetzt), name: STROEMIS_NAME (die dev-Kennung; None:
-    nicht gesetzt). anpassen(modul) darf das Skript vorher ändern – vor dem Laden der Umgebung (es belegt dabei nur
-    DATA_DIR vor, das make_app schon gesetzt hat); ein Lauf, der mit KeyboardInterrupt endet, liefert den Rückgabewert
-    „unterbrochen“."""
-    nur_tmp(os.environ.get("DATA_DIR"))
-    alt = {v: os.environ.get(v) for v in ("BASE_URL", "STROEMIS_NAME")}
-    for v, wert in (("BASE_URL", adresse), ("STROEMIS_NAME", name)):
-        if wert is None:
-            os.environ.pop(v, None)
-        else:
-            os.environ[v] = wert
-    puffer, code = io.StringIO(), 0
-    try:
-        spec = importlib.util.spec_from_file_location("material_beispielbestand_test",
-                                                      os.path.join(WURZEL, "scripts", "material_beispielbestand.py"))
-        modul = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(modul)
-        if anpassen:
-            anpassen(modul)
-        with contextlib.redirect_stdout(puffer):
-            modul.main(list(schalter))
-    except SystemExit as exc:
-        code = exc.code
-    except KeyboardInterrupt:
-        code = "unterbrochen"
-    finally:
-        for v, wert in alt.items():
-            if wert is None:
-                os.environ.pop(v, None)
-            else:
-                os.environ[v] = wert
-    return puffer.getvalue(), code
-
-
-# Bis Dezember 2026 test_material_beispielbestand.lauf_merken.
-def beispiel_lauf_merken(ablage):
-    """Für laufen(anpassen=…): legt die Instanz des Laufs (Beispielbestand) unter ablage["lauf"] ab – für Prüfungen, die
-    den Plan brauchen (wer wann ausschied)."""
-    def anpassen(modul):
-        init = modul.Beispielbestand.__init__
-
-        def merken(self, *a, **kw):
-            init(self, *a, **kw)
-            ablage["lauf"] = self
-        modul.Beispielbestand.__init__ = merken
-    return anpassen
-
-
-# Bis Dezember 2026 test_material_beispielbestand.skript.
-def beispiel_skript():
-    spec = importlib.util.spec_from_file_location("material_beispielbestand_einzeln",
-                                                  os.path.join(WURZEL, "scripts", "material_beispielbestand.py"))
-    modul = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modul)
-    return modul
-
-
-# Bis Dezember 2026 test_material_beispielbestand.katalog_stand.
-def katalog_stand(app, ohne_demo_formulare=False):
-    """Alles, was zum Katalog gehört: jede Zeile jeder Katalogtabelle, der Export im Format 3 (katalog.json ohne
-    Zeitstempel, Prüfsummen der Dateien im Archiv) und die Dateien hinter Produktbildern und Dokumenten.
-    ohne_demo_formulare: die DEMO-Formulare des Beispielbestands samt Prüfpunkten, Formular im Pool und Zuweisung nicht
-    mitzählen – auch nicht im Export (er nimmt aktive Formulare seit dem 04.11.2026 mit, auch DEMO)."""
-    with app.app_context():
-        from app import db
-        from app.material.services import katalog, katalog_export
-        tabellen = {t: db.query(f"SELECT * FROM {t} ORDER BY id") for t in BEISPIEL_KATALOG_TABELLEN}
-        daten, dateien, _ = katalog_export.sammeln()
-        daten.pop("erstellt")
-        if ohne_demo_formulare:
-            demo = {f["id"] for f in tabellen["mat_form"] if f["demo"] and f["title"].startswith(BEISPIEL_DEMO_TITEL)}
-            pool = {f["formular_id"] for f in tabellen["mat_form"] if f["id"] in demo}
-            tabellen["mat_form"] = [f for f in tabellen["mat_form"] if f["id"] not in demo]
-            tabellen["mat_checklist_item"] = [c for c in tabellen["mat_checklist_item"] if c["form_id"] not in demo]
-            tabellen["mat_formular"] = [f for f in tabellen["mat_formular"] if f["id"] not in pool]
-            tabellen["mat_formular_zuweisung"] = [z for z in tabellen["mat_formular_zuweisung"]
-                                                  if z["formular_id"] not in pool]
-            daten["formulare"] = [f for f in daten["formulare"] if not f["titel"].startswith(BEISPIEL_DEMO_TITEL)]
-        medien = katalog.medien_dir()
-        files = {}
-        for p in tabellen["mat_product"]:
-            if p["image"]:
-                stamm = os.path.splitext(p["image"])[0]
-                for art, name in (("orig", p["image"]), ("web", stamm + ".jpg"), ("thumb", stamm + ".jpg")):
-                    files[f"{art}/{name}"] = datei_summe(os.path.join(medien, art, name))
-        for d in tabellen["mat_product_document"]:
-            if d["file_path"]:
-                files[f"dok/{d['file_path']}"] = datei_summe(os.path.join(medien, "dok", d["file_path"]))
-        return {"tabellen": tabellen, "export": json.dumps(daten, ensure_ascii=False, sort_keys=True),
-                "export_dateien": {k: datei_summe(v) for k, v in dateien.items()}, "dateien": files}
-
-
-# Bis Dezember 2026 test_material_beispielbestand.bestand_stand.
-def bestand_stand(app):
-    with app.app_context():
-        from app import db
-        return {t: db.query(f"SELECT * FROM {t} ORDER BY rowid") for t in BEISPIEL_BESTAND_TABELLEN}
-
-
-# Bis Dezember 2026 test_material_beispielbestand.fremd_stand.
-def fremd_stand(app):
-    """Alles außerhalb der Materialablage: jede Zeile jeder Tabelle, die nicht mat_* heißt (die Konten extra, ohne
-    sqlite_sequence – die zählt auch die Tabellen des Moduls), und jede Datei im Datenordner außer Datenbank, Medien
-    und Protokollen des Moduls (mit Prüfsumme)."""
-    with app.app_context():
-        from flask import current_app
-
-        from app import db
-        tabellen = [r["name"] for r in db.query("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
-                    if not r["name"].startswith(("mat_", "sqlite_")) and r["name"] != "users"]
-        daten = current_app.config["DATA_DIR"]
-        stand = {t: db.query(f"SELECT * FROM {t} ORDER BY rowid") for t in tabellen}
-    dateien = {}
-    for wurzel, _, namen in os.walk(daten):
-        for name in namen:
-            rel = os.path.relpath(os.path.join(wurzel, name), daten).replace(os.sep, "/")
-            if not rel.startswith(BEISPIEL_EIGENE_DATEIEN):
-                dateien[rel] = datei_summe(os.path.join(wurzel, name))
-    return {"tabellen": stand, "dateien": dateien}
-
-
-# Bis Dezember 2026 test_material_beispielbestand.platzhalterkatalog.
-def platzhalterkatalog(k):
-    """Echte Produkte (ohne DEMO-Kennzeichen, Platzhalter): Gurt Alpha (textil, 10 Jahre, zugewiesenes Formular mit
-    Ja/Nein, Zahl ohne Soll und freiem Text), HMS Beta (Metall, Standard der Kategorie), Helm Gamma (ohne Formular). Dazu
-    ein Produktbild, ein Dokument als Datei und eins als Link, ein inaktiver Formularentwurf und ein DEMO-Teil."""
-    kp = k["katalog"]
-    ids = katalog_grund(k["adm"])
-    ids["formulare"] = pruef_formulare(kp, ids)
-    r = kp.post("/api/material/kategorien", json={"name": "Helme (Test)", "parent_id": ids["psa"],
-                                                  "default_material_kind": "sonstiges", "default_interval_months": 12})
-    assert r.status_code == 201, r.get_json()
-    r = kp.post("/api/material/produkte", json={"category_id": r.json["kategorie"]["id"], "manufacturer": "Testwerk",
-                                                "model": "Helm Gamma", "article_no": "HG-3", "material_kind": "sonstiges"})
-    assert r.status_code == 201, r.get_json()
-    ids["helm"] = r.json["produkt"]["id"]
-    r = kp.post(f"/api/material/produkte/{ids['gurt']}/bild", data={"file": (jpeg(), "gurt.jpg")}, headers=H,
-                content_type="multipart/form-data")
-    assert r.status_code == 200, r.get_json()
-    r = kp.post(f"/api/material/produkte/{ids['hms']}/dokumente", headers=H, content_type="multipart/form-data",
-                data={"file": (io.BytesIO(PDF + b"%test"), "anleitung.pdf"), "kind": "gebrauchsanleitung",
-                      "title": "Anleitung HMS Beta (Test)", "valid_from": "2024-01-01"})
-    assert r.status_code == 201, r.get_json()
-    r = kp.post(f"/api/material/kategorien/{ids['gurte']}/dokumente",
-                json={"kind": "pflegehinweis", "title": "Pflege (Test)", "url": "https://hersteller.example/pflege"})
-    assert r.status_code == 201, r.get_json()
-    r = kp.post("/api/material/formular-pool", json={"kategorie_id": ids["karabiner"], "titel": "HMS Beta (Entwurf)",
-                                                      "punkte": [{"text": "Testpunkt Entwurf", "art": "yesno", "soll": "ja"}]})
-    assert r.status_code == 201, r.get_json()
-    # DEMO-Teil über die Dienste (der Katalogimport übernimmt seit dem 04.11.2026 kein DEMO-Kennzeichen mehr).
-    with k["adm"].application.test_request_context():
-        from flask import g
-
-        from app.material.services import katalog
-        g.mat_akteur = "Test"
-        baum = katalog.kategorie_anlegen({"name": "DEMO Testbaum", "default_material_kind": "metall_hardware",
-                                          "default_interval_months": 12}, demo=True)
-        ids["demo"] = katalog.produkt_anlegen({"category_id": baum, "manufacturer": "DEMO-Testwerk", "model": "DEMO Teil",
-                                               "article_no": "DEMO-T-1", "material_kind": "metall_hardware"}, demo=True)
-        pf, vid = katalog.pool_anlegen({"kategorie_id": baum, "titel": "DEMO-Formular", "punkte": [
-            {"text": "DEMO-Prüfpunkt", "art": "yesno", "soll": "ja"}]}, demo=True)
-        katalog.formular_aktivieren(vid)
-        katalog.zuweisung_setzen(pf, {"kategorien": [baum]})
-    return ids
-
-
-# Bis Dezember 2026 test_material_beispielbestand.protokoll_text.
-def protokoll_text(app, rel):
-    with app.app_context():
-        from flask import current_app
-        return _flach(" ".join(pdf_seiten(os.path.join(current_app.config["DATA_DIR"], rel))))
-
-
-# Bis Dezember 2026 test_material_beispielbestand.antworten.
-def beispiel_antworten(*liste):
-    """Ersatz für input() im Skript: liefert die Antworten der Reihe nach (eine Ausnahmeklasse wird geworfen) und merkt
-    sich die Fragen."""
-    fragen, rest = [], list(liste)
-
-    def eingabe(frage=""):
-        fragen.append(frage)
-        a = rest.pop(0)
-        if isinstance(a, type) and issubclass(a, BaseException):
-            raise a
-        return a
-    return eingabe, fragen
-
-
-# Bis Dezember 2026 test_material_beispielbestand.am_terminal.
-def beispiel_am_terminal(*liste, vorgabe=None, ablage=None):
-    """Für laufen(anpassen=…): als säße jemand am Terminal und tippte liste (ohne liste: kein Terminal); vorgabe ersetzt
-    die Vorgabe der Artikelzahl, ablage merkt sich den Lauf (lauf_merken) und die Fragen (ablage["fragen"])."""
-    ablage = {} if ablage is None else ablage
-    merken = beispiel_lauf_merken(ablage)
-
-    def anpassen(modul):
-        merken(modul)
-        if vorgabe:
-            modul.VORGABE_ARTIKEL = vorgabe
-        if liste:
-            modul.interaktiv = lambda: True
-            modul.input, ablage["fragen"] = beispiel_antworten(*liste)
-        else:
-            modul.interaktiv = lambda: False
-            modul.input, ablage["fragen"] = beispiel_antworten()
-    return anpassen
-
-
-# Bis Dezember 2026 test_material_beispielbestand.erstbestand.
-def beispiel_erstbestand(app):
-    """Zahl der Artikel des Beispielbestands ohne Nachkäufe (Seriennummer „DEMO-…“ ohne -E/-N am Ende)."""
-    with app.app_context():
-        from app import db
-        return len([i for i in db.query("SELECT serial_no FROM mat_item WHERE serial_no LIKE 'DEMO-%'")
-                    if not re.search(r"-[EN]$", i["serial_no"])])
-
-
-# Bis Dezember 2026 test_material_aufraeumen._spalten.
-def spalten_von(conn, tabelle):
-    return [r[1] for r in conn.execute(f"PRAGMA table_info({tabelle})")]
-
-
-# Bis Dezember 2026 test_material_aufraeumen._schema.
-def schema_alle(pfad):
-    conn = sqlite3.connect(pfad)
-    try:
-        return {(r[0], r[1]): " ".join((r[2] or "").split()) for r in conn.execute(
-            "SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'")}
-    finally:
-        conn.close()
-
-
-# Bis Dezember 2026 test_material_aufraeumen._tabellen.
-def tabellen_von(conn):
-    return [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' "
-                                       "ORDER BY name")]
-
-
-# Bis Dezember 2026 test_material_aufraeumen._hash.
-def tabelle_summe(conn, tabelle, spalten):
-    """Prüfsumme über alle Zeilen einer Tabelle (Kennung und die genannten Spalten)."""
-    liste = ", ".join(f'"{s}"' for s in spalten)
-    try:
-        zeilen_ = conn.execute(f"SELECT rowid, {liste} FROM {tabelle} ORDER BY rowid").fetchall()
-    except sqlite3.OperationalError:                     # ohne rowid (WITHOUT ROWID, manche virtuellen Tabellen)
-        zeilen_ = sorted(conn.execute(f"SELECT {liste} FROM {tabelle}").fetchall(), key=repr)
-    return hashlib.sha256(repr(zeilen_).encode()).hexdigest(), len(zeilen_)
-
-
-# Bis Dezember 2026 test_material_aufraeumen._bestand.
-def tabellen_summen(conn, spalten_je_tabelle):
-    """Prüfsumme und Zeilenzahl je Tabelle; mat_meta ohne die Schemaversion (sie zählt der Schritt hoch)."""
-    out = {t: tabelle_summe(conn, t, s) for t, s in spalten_je_tabelle.items() if t != "mat_meta"}
-    out["mat_meta"] = conn.execute("SELECT schluessel, wert FROM mat_meta WHERE schluessel <> 'schema_version' "
-                                   "ORDER BY schluessel").fetchall()
-    return out
-
-
-# Bis Dezember 2026 test_material_aufraeumen.ohne_mails.
-@contextmanager
-def ohne_mails():
-    """Mails von Antrag, Mangel und Meldung abfangen (verworfen) – echte Mails gehen ohnehin nie hinaus."""
-    from app.material.services import antrag, mangel, meldung
-    alt = [mails_abfangen(d, lambda an, betreff, text: True) for d in (antrag, mangel, meldung)]
-    try:
-        yield
-    finally:
-        for a in reversed(alt):
-            mails_zurueck(a)
-
-
-# Bis Dezember 2026 test_material_aufraeumen.startprotokoll.
-@contextmanager
-def startprotokoll():
-    """Die Warnungen der Migration (models._NACH_DEM_FESTSCHREIBEN) mitschreiben."""
-    out = []
-    h = logging.Handler()
-    h.emit = lambda r: out.append(r.getMessage())
-    log = logging.getLogger("app.material.models")
-    log.addHandler(h)
-    try:
-        yield out
-    finally:
-        log.removeHandler(h)
-
-
-# Bis Dezember 2026 test_material_aufraeumen._altbestand.
-def aufraeumen_altbestand(tmp):
-    """Auf Stand 36: Katalog, Gliederung mit Lager, Artikel A (festgeschrieben geprüft, mit Protokoll), B und C, eine
-    Wiki-Seite, eine Produktmeldung, ein offener Antrag an A, eine Mangelmeldung an C. Danach Werte in allen elf
-    Spalten, die Schritt 37 entfernt – an B (nicht geprüft) und am Formular, wie sie ein älterer Stand hinterließ;
-    parent_item_id unter Umgehung des Wächters aus Schritt 26 (sonst gäbe es keinen Wert zu verlieren), mat_katalog wie
-    die Zeile, die db.MIGRATIONS bis Schritt 37 anlegte."""
-    app, k = umgebung(tmp)
-    ids = katalog_grund(k["adm"])
-    formulare = pruef_formulare(k["katalog"], ids)
-    gid, _ = gliederung(k["wart"])
-    a = neuer_artikel(k["wart"], ids["hms"], gid, serial_no="AUF-0001")["id"]
-    b = neuer_artikel(k["wart"], ids["hms"], gid, serial_no="AUF-0002")["id"]
-    c = neuer_artikel(k["wart"], ids["hms"], gid, serial_no="AUF-0003")["id"]
-    r = starten(k["pruefer"], a)
-    assert r.status_code == 201, r.get_json()
-    pid = r.json["pruefung"]["id"]
-    r = festschreiben(k["pruefer"], pid, ergebnis="einsatzbereit")
-    assert r.status_code == 200, r.get_json()
-    seite = k["adm"].post("/api/wiki/pages", json={"title": "Platzhalter Seite", "content": "Platzhalter"})
-    assert seite.status_code == 201, seite.get_json()
-    seite = seite.json["page"]["id"]
-    r = k["wart"].post(f"{API}/meldungen", json={"manufacturer": "Testwerk", "model": "Platzhalter gemeldet",
-                                                  "folder_id": gid})
-    assert r.status_code == 201, r.get_json()
-    mid = r.json["meldung"]["id"]
-    r = k["wart"].post(f"{API}/artikel/{a}/antrag", headers=H, json={"serial_no": "AUF-0001-NEU",
-                                                                      "begruendung": "Platzhalter Begründung"})
-    assert r.status_code == 201, r.get_json()
-    r = k["fuehrung"].post(f"{API}/artikel/{c}/mangel", headers=H, content_type="multipart/form-data",
-                           data={"beschreibung": "Platzhalter Mangel", "fotos": [(jpeg(), "m.jpg")]})
-    assert r.status_code == 201, r.get_json()
-    # Werte in den Spalten, die Schritt 37 entfernt.
-    sql(app, "UPDATE mat_form SET wiki_page_id = ? WHERE id = ?", (seite, formulare["karabiner"]))
-    sql(app, "UPDATE mat_product SET wiki_page_id = ? WHERE id = ?", (seite, ids["hms"]))
-    sql(app, "UPDATE mat_folder SET owner_user_id = ? WHERE id = ?", (k["wart_id"], gid))
-    sql(app, "DROP TRIGGER mat_item_kein_teil_aendern")
-    sql(app, "UPDATE mat_item SET parent_item_id = ?, lock_cause = 'eigen', set_lock_origin = 'teil', set_pruefen = 1 "
-             "WHERE id = ?", (c, b))
-    sql(app, "UPDATE mat_product_request SET is_set = 1, set_teile = 'Platzhalter Teil 1' WHERE id = ?", (mid,))
-    sql(app, "UPDATE mat_checklist_item SET is_critical = 1 WHERE form_id = ?", (formulare["karabiner"],))
-    sql(app, "ALTER TABLE users ADD COLUMN mat_katalog INTEGER NOT NULL DEFAULT 0")
-    sql(app, "UPDATE users SET mat_katalog = 1 WHERE id = ?", (k["katalog_id"],))
-    punkte = zeilen(app, "SELECT COUNT(*) AS n FROM mat_checklist_item WHERE form_id = ?", (formulare["karabiner"],))[0]["n"]
-    return SimpleNamespace(app=app, k=k, ids=ids, gid=gid, a=a, b=b, c=c, pid=pid, seite=seite, mid=mid, punkte=punkte)
+# --- Pflege: dev zurücksetzen, Bestand leeren, Beispielbestand, Aufräumen – seit Phase 4 in tests/mat_pflege.py -------
+# mat_pflege baut auf dieser Datei auf; ein Import hier oben wäre ein Kreis. Deshalb reicht __getattr__ (PEP 562) ihre
+# Namen beim ersten Zugriff weiter – „from mat_welt import nur_tmp“ bleibt (Plan, Entscheidung 22).
+
+_PFLEGE = frozenset("""
+    BEISPIEL_BESTAND_TABELLEN BEISPIEL_DEMO_TITEL BEISPIEL_EIGENE_DATEIEN BEISPIEL_KATALOG_TABELLEN DEV LEEREN_BEFEHL
+    LEEREN_SCHALTER MODUL_MEDIEN MODUL_SQL ZURUECKSETZEN_KIND aufraeumen_altbestand beispiel_am_terminal
+    beispiel_antworten beispiel_erstbestand beispiel_lauf_merken beispiel_laufen beispiel_skript bestand_stand
+    datei_summen dateirechte datenbank_inhalt dev_umwelt fremd_stand katalog_stand leeren_aufrufen
+    leeren_bestand_voll leeren_sicherungen leeren_stand modul_tabellen nur_tmp ohne_mails pflege_bestand_aufbauen
+    pflege_bestand_welt platzhalterkatalog protokoll_text schema_alle schema_modul spalten_von startprotokoll
+    tabelle_summe tabellen_inhalt tabellen_summen tabellen_von zeilen_ohne zuruecksetzen_aufrufen
+    zuruecksetzen_kind_abbrechen zuruecksetzen_sicherungen zuruecksetzen_stand
+""".split())
+
+
+def __getattr__(name):
+    if name in _PFLEGE:
+        import mat_pflege
+        return getattr(mat_pflege, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 # --- Welten der Browserprüfungen anderer Module über die Übungsumgebung (einfuehrung_browser.Umgebung) ------------------------

@@ -1557,8 +1557,7 @@ def test_kopfleiste():
         k = t.k
         nur_pruef, nur_pruef_id = neues_konto(t.app, "nurpruef@example.org", name="Nur Prüffreigabe", stufe=1,
                                               mat_pruefer=True, urkundennummer="1012-0002")
-        fid = freigeben(t.adm, t.gid, nur_pruef_id, "pruefen")
-        sql(t.app, "UPDATE mat_folder_grant SET valid_until = NULL WHERE id = ?", (fid,))
+        freigeben(t.adm, t.gid, nur_pruef_id, "pruefen", ohne_ende=True)
         mehr = [neuer_artikel(t.w, t.ids["hms"], t.lager, serial_no=f"KOPF-{n}")["id"] for n in range(5)]
         ja = [(t.person, t.person_id), (t.mitglied, t.mitglied_id), (nur_pruef, nur_pruef_id)]
         nein = [(k["fuehrung"], k["fuehrung_id"]), (k["wart"], k["wart_id"]), (k["pruefer"], k["pruefer_id"]),

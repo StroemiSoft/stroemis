@@ -26,7 +26,7 @@ from types import SimpleNamespace
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from test_material import H, make_app  # noqa: E402
+from mat_welt import H, make_app  # noqa: E402
 
 SCHLUESSEL = "sk-ant-test-0000-geheim-nie-zeigen"
 
@@ -259,7 +259,7 @@ def test_schluessel_leitstelle():
     gespeichert = "sk-ant-api03-leitstelle-0000-geheim"
     with tempfile.TemporaryDirectory() as tmp:
         app = app_mit_schluessel(tmp, schluessel=None)
-        from test_material import anmelden
+        from mat_welt import anmelden
         adm = anmelden(app, "admin@example.org", "geheim123")
 
         def felder():

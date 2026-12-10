@@ -1908,6 +1908,10 @@ def test_ablauf_und_bericht():
         assert r.status_code == 202, r.get_json()
         echt = import_abwarten(c, r)
         assert echt["zustand"] == "fertig" and not echt["trocken"] and echt["aus"] == probe["id"], echt
+        # Ein beendeter Lauf steht nicht mehr unter den Läufern des Prozesses: warten() kehrt sofort mit „fertig“ zurück
+        # (Phase 4 des Plans, 10.12.2026 – vorher nur zufällig erreicht, wenn ein Lauf vor dem ersten warten() endete).
+        from app.material.services import importauftrag
+        assert importauftrag.warten(echt["id"], 0) is True and importauftrag.warten(probe["id"], 0) is True
         assert echt["bericht"] == sync_echt, (echt["bericht"], sync_echt)
         assert echt["bericht"]["gespeichert"] and echt["bericht"]["produkte"]["neu"] == 3
         assert zahl(app, "SELECT COUNT(*) AS n FROM mat_product") == 3

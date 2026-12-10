@@ -60,8 +60,8 @@ def geaenderte_pfade(basis):
 
 
 def importierer(module):
-    """Testdateien, die eines der Module aus tests/ (Helfer wie mat_welt oder test_material) importieren – auch über
-    Zwischenstufen (test_x importiert test_material, das aus mat_welt weiterreicht)."""
+    """Testdateien, die eines der Module aus tests/ (Helfer wie mat_welt oder mat_stand) importieren – auch über
+    Zwischenstufen (test_x importiert mat_welt, das aus mat_stand und mat_pflege weiterreicht)."""
     eigene = {n[:-3] for n in os.listdir(TESTS) if n.endswith(".py")}
     graph = {}
     for m in eigene:
@@ -78,7 +78,7 @@ def importierer(module):
 def betroffene(pfade, dateien):
     """Testdateien zu geänderten Pfaden: geänderte Tests selbst, jeder Test, der eine geänderte Datei beim Namen
     nennt (app.css, material.js, pruefungen_import …), und jeder Test, der eine geänderte Datei aus tests/ importiert
-    (Helfer wie mat_welt, einfuehrung_browser, test_material – auch über Zwischenstufen). Ändert sich etwas, das alle
+    (Helfer wie mat_welt, einfuehrung_browser, mat_stand – auch über Zwischenstufen). Ändert sich etwas, das alle
     trifft (Abhängigkeiten, Dockerfile, Dateien in Unterordnern von tests/, dieses Skript), läuft alles."""
     alles = ("requirements.txt", "Dockerfile", "run.py", "app/__init__.py", "app/db.py", "app/auth.py",
              "app/templates/base.html", "app/static/js/common.js", "scripts/tests.py")

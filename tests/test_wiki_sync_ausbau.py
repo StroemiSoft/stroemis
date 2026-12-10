@@ -16,7 +16,7 @@ WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, WURZEL)
 sys.path.insert(0, os.path.join(WURZEL, "tests"))
 
-from test_material import make_app  # noqa: E402
+from mat_welt import make_app  # noqa: E402
 
 H = {"X-Requested-With": "XMLHttpRequest"}
 

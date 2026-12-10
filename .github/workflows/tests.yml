@@ -94,7 +94,7 @@ jobs:
 
       # Was das Dockerfile neben den Python-Paketen mitbringt: Pango und HarfBuzz für WeasyPrint, DejaVu als
       # Ersatzschrift, ffmpeg für Videos (dort statisch aus mwader/static-ffmpeg, hier aus Ubuntu). Dazu für die
-      # Tests allein poppler-utils: test_material.pdf_seiten liest Protokolle mit pdftotext wie auf dem
+      # Tests allein poppler-utils: mat_welt.pdf_seiten liest Protokolle mit pdftotext wie auf dem
       # Entwicklungsrechner; ohne fiele es auf pypdf zurück, das „Titel“, als „Titel“ , liest.
       - name: Systempakete
         run: |
@@ -111,7 +111,7 @@ jobs:
         run: |
           echo "CHROMIUM=$(command -v google-chrome)" >> "$GITHUB_ENV"
           google-chrome --version
-      # veraPDF aus dem Job „veraPDF holen“. VERAPDF nennt den Tests den Aufruf (tests/test_material.py, pdfa_pruefer);
+      # veraPDF aus dem Job „veraPDF holen“. VERAPDF nennt den Tests den Aufruf (tests/mat_welt.py, pdfa_pruefer);
       # startet veraPDF nicht, scheitert schon dieser Schritt.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
