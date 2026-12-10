@@ -53,18 +53,19 @@ KNOPF_MIT_STRICH = re.compile(r"<button\b[^>]*>(?:(?!</button>).)*☰(?:(?!</but
 
 
 def test_statisch():
-    # F11: Jeder Knopf mit „☰“ öffnet eine Schublade (aria-controls auf den Seitenbaum bzw. die Ordnerleiste).
-    quellen = {rel: lies(rel) for rel in ("app/templates/wiki.html", "app/templates/wiki_lesemodus.html",
-                                          "app/material/templates/material/seite.html")}
+    # F11: Jeder Knopf mit „☰“ öffnet eine Schublade (aria-controls auf den Seitenbaum). Die Ordnerleiste der
+    # Materialablage prüfen seit Dezember 2026 test_mat_oberflaeche.py::test_modulnavigation_je_ansicht (gerendert) und
+    # test_regeln_quelltext.py::test_strich_knopf_nur_an_der_schublade (material.js).
+    quellen = {rel: lies(rel) for rel in ("app/templates/wiki.html", "app/templates/wiki_lesemodus.html")}
     quellen.update({rel: ohne_kommentare(lies(rel)) for rel in ("app/static/js/wiki.js", "app/static/js/public.js",
-                                                                 "app/static/js/markdown.js", "app/material/static/material.js")})
+                                                                 "app/static/js/markdown.js")})
     knoepfe = []
     for rel, text in quellen.items():
         for m in KNOPF_MIT_STRICH.finditer(re.sub(r"(?s)\{#.*?#\}", "", text)):
             ziel = re.search(r'aria-controls="([^"]+)"', m.group(0))
             knoepfe.append((rel, ziel and ziel.group(1)))
-    assert sorted({z for _, z in knoepfe}) == ["mat-side", "wiki-side"], knoepfe
-    assert len(knoepfe) == 4, knoepfe          # zwei Suchzeilen (public.html ist seit Plan Phase 6, C17, entfernt), Editor-Leiste, Materialablage
+    assert sorted({z for _, z in knoepfe}) == ["wiki-side"], knoepfe
+    assert len(knoepfe) == 3, knoepfe          # zwei Suchzeilen (public.html ist seit Plan Phase 6, C17, entfernt), Editor-Leiste
     wiki = lies("app/static/js/wiki.js")
     assert ("'<button class=\"btn secondary small kopfknopf kopfknopf-wort\" id=\"pg-toc\" type=\"button\" "
             "title=\"Inhaltsverzeichnis ein- oder ausblenden\">Inhalt</button>'") in wiki

@@ -14,6 +14,8 @@ python tests/test_plan_p5_polish.py  oder  pytest tests/test_plan_p5_polish.py
 5  Führung (einfuehrung.js, leisteBei): Eine klebende Tabellenzelle (erste Spalte) zählt nicht als Leiste; eine echte
    klebende Leiste weiter.
 6  Übung Materialablage: Am Telefon nennt der Schritt „Prüfdurchgang anlegen“ das Menü „Mehr“ statt „Prüfdurchgänge“.
+Die Punkte 3, 4 und 6 (Materialablage) stehen seit Dezember 2026 in test_mat_oberflaeche_listen_browser.py (zeilenbreite,
+kartenkopf, uebung_text), die Regeln zu 3 in test_regeln_quelltext.py::test_eine_zeilenbreite_fuer_hilfetexte.
 Aus dem Durchgang: Startseite „Zu erledigen“ mit rechtsbündiger Zahlenspalte wie die Kacheln (--ziffern); im Prüfdurchgang am
    Telefon trennt ein zu langes Wort der Zahlenkacheln (hyphens); im Panel der Karte steht kein „·“ allein am Zeilenende.
 
@@ -31,7 +33,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WURZEL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 H = {"X-Requested-With": "XMLHttpRequest"}
 API = "/api/material"
-GRENZE = 78                      # wie tests/test_plan_p4_rest.py: 55ch ergeben gemessen höchstens rund 70–75 Zeichen
 
 
 def lies(rel):
@@ -52,36 +53,14 @@ def test_statisch():
     gross = gross[:gross.index("lb.tabIndex")]
     assert 'alt="${esc(medienName(m, i, medien.length))}"' in gross and 'alt="${esc(m.original_name' not in gross
     assert not re.search(r'(alt|title)="\$\{esc\(m\.original_name', rk)
-    # 3: eine Breite für Fließtext in der Materialablage; das Journal (Liste mit Tabelle) bleibt.
-    css = lies("app/material/static/material.css")
-    ohne = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
-    for regel in (":where(#mat-inhalt, #mat-side) :is(.help, p.small, p.muted, .mat-bericht-fuss):not(.notice, .notice *) { max-width: var(--zeilenbreite); }",
-                  ".mat-knopfgrund { margin: 0 0 6px; font-size: var(--fs-klein); color: var(--anthrazit); max-width: var(--zeilenbreite); }",
-                  ".mat-recherche-zeile > span { max-width: var(--zeilenbreite); }",
-                  ".mat-journal > li { max-width: 90ch; }"):
-        assert regel in ohne, regel
-    assert "100ch" not in ohne
-    # 4: „Sortieren nach“ und Auswahl als Gruppe; die Regeln für die Zeile über den Karten gelten für Ordner und Prüfungen.
-    js = lies("app/material/static/material.js")
-    assert ('<div class="mat-sortwahl"><span class="mat-sortwahl-feld"><label for="mat-sortwahl">Sortieren nach</label>' in js
-            and "</select></span>${richtung}</div>" in js)
-    for regel in (".mat-kartenkopf { align-items: flex-start; column-gap: 10px; }",
-                  ".mat-kartenkopf > :is(.mat-filterklappe-knopf, .mat-alle-feld) { flex: none; }",
-                  ".mat-kartenkopf .mat-sortwahl select { flex: 1 1 auto; min-width: 6.5em; }",
-                  ".mat-kartenkopf:has(> .mat-alle-feld):has(.mat-sortrichtung) .mat-sortwahl { flex-basis: auto; }"):
-        assert regel in css, regel
-    assert ".mat-kartenkopf:has(> .mat-filterklappe-knopf) .mat-sortwahl select { flex: 0 1 auto; min-width: 0; }" not in css
+    # 3, 4 und 6 (Materialablage) prüft seit Dezember 2026 test_mat_oberflaeche_listen_browser.py im Browser.
     # 5: Tabellenzellen sind keine Leisten.
     ef = lies("app/static/js/einfuehrung.js")
     assert 'if (klebt(n) && !n.matches("th, td")) return n.getBoundingClientRect().height <= window.innerHeight / 2 ? n : null;' in ef
-    # 6: die Übung nennt das Menü, das dasteht.
-    ue = lies("app/static/js/uebung/material.js")
-    assert 'steht dasselbe im Menü ${sichtbar(".page-head .mat-kopf-mehr") ? "„Mehr“" : "„Prüfdurchgänge“"}.' in ue
     # Durchgang: „Zu erledigen“ mit derselben Zahlenspalte wie die Kacheln. Die Zahlkacheln im Prüfdurchgang (hier
     # getrennt) gibt es seit Plan Phase 5c (F3) nicht mehr – die Zahlen stehen nur an den Filtern.
     st = lies("app/static/js/start.js")
     assert st.count("${ziffernStil(") == 2 and '<ul class="start-zeilen">' not in st, "Zahlenspalte"
-    assert ".mat-rundenzahlen" not in css
     app_css = lies("app/static/css/app.css")
     assert ".seitenfuss.im-panel .fuss-punkt { display: none; }" in app_css
     print("Statisch bestanden.")
@@ -197,104 +176,6 @@ def riegen_medien(u):
 
 
 # Zeichen je Zeile (wie tests/test_plan_p4_rest.py) und die alten Regeln der Materialablage als Stilblatt.
-ALT = """:where(#mat-inhalt, #mat-side) :is(.help, p.small, p.muted, .mat-bericht-fuss):not(.notice, .notice *), .mat-knopfgrund,
-.mat-recherche-zeile > span { max-width: 100ch !important; }"""
-TEXTE = ["#mat-inhalt .help", "#mat-inhalt p.small", "#mat-inhalt p.muted", "#mat-inhalt .mat-knopfgrund"]
-
-
-def zeilenbreite(u, ids):
-    from test_plan_p4_rest import ZEILEN
-    seiten = [("materialwart", "/materialablage/pruefungen", "document.querySelector('#pr-liste table, #pr-liste .leerzustand')"),
-              ("materialwart", "/materialablage/meine-psa", "document.querySelector('#mat-inhalt h1')"),
-              ("matverwaltung", "/materialablage/lebensdauer", "document.querySelector('#mat-inhalt h1')"),
-              ("matverwaltung", "/materialablage/katalog/formulare", "document.querySelector('#mat-inhalt h1')")]
-    bericht = []
-    for rolle, pfad, warten in seiten:
-        s = u.seite(rolle, 1280, 900, False, angebot=False)
-        try:
-            s.oeffnen(pfad, warten=1.0)
-            s.ruhe(1.0)
-            ohne_angebot(s)
-            assert da(s, warten), pfad
-            s.b.warten(0.4)
-            nachher = s.js(f"({ZEILEN})({json.dumps(TEXTE)})")
-            s.js(f"(() => {{ const st = document.createElement('style'); st.textContent = {json.dumps(ALT)}; document.head.append(st); return true; }})()")
-            vorher = s.js(f"({ZEILEN})({json.dumps(TEXTE)})")
-            assert nachher, (pfad, "nichts gemessen")
-            for sel, n in nachher.items():
-                bericht.append((pfad, sel, vorher.get(sel), n))
-                assert n <= GRENZE, (pfad, sel, n)
-            assert not waagerecht(s), pfad
-            s.sammeln()
-            assert not s.fehler, (pfad, s.fehler)
-        finally:
-            s.schliessen()
-    for pfad, sel, v, n in bericht:
-        print(f"  {pfad}: {sel} vorher {v}, nachher {n} Zeichen")
-    # Wenigstens ein langer Hilfetext stand vorher über 100 Zeichen breit.
-    assert max(v or 0 for _p, _s, v, _n in bericht) > 100, bericht
-    return bericht
-
-
-KOPF = r"""(() => { const k = document.querySelector('#mat-inhalt .mat-kartenkopf');
-  if (!k || !k.getClientRects().length) return null;
-  k.scrollIntoView({ block: 'center' });
-  const r = (sel) => { const e = k.querySelector(sel); if (!e || !e.getClientRects().length) return null;
-    const q = e.getBoundingClientRect(); return { o: q.top, u: q.bottom, l: q.left, r: q.right, w: q.width, h: q.height }; };
-  return { vorn: r(':scope > .mat-alle-feld') || r(':scope > .mat-filterklappe-knopf'), wahl: r('.mat-sortwahl select'),
-           richtung: r('.mat-sortrichtung'), kopf: r(':scope > .mat-sortwahl'), wert: k.querySelector('select').value,
-           breite: k.getBoundingClientRect().right }; })()"""
-
-
-def kartenkopf(u, ids):
-    """360 × 780 Touch: Ordner – „alle auswählen“ und „Sortieren nach“ in einer Zeile, Auswahl ≥ 100 px; sortiert rücken
-    Auswahl und Richtung darunter. Prüfungen – „Filter“ und Auswahl in einer Zeile, auch sortiert (Auswahl lesbar breit,
-    vorher 24 px), die Richtung darunter. Tippflächen 44 px."""
-    s = u.seite("materialwart", 360, 780, True, angebot=False)
-    try:
-        s.oeffnen(f"/materialablage/ordner/{ids['gid']}", warten=1.0)
-        s.ruhe(1.0)
-        ohne_angebot(s)
-        assert da(s, "document.querySelector('#mat-inhalt .mat-kartenkopf .mat-alle-feld')"), "Ordner"
-        k = s.js(KOPF)
-        assert k and k["vorn"] and k["wahl"], k
-        # eine Zeile: Auswahl und „alle auswählen“ überlappen senkrecht; die Auswahl rechts daneben
-        assert k["wahl"]["o"] < k["vorn"]["u"] and k["vorn"]["o"] < k["wahl"]["u"] and k["wahl"]["l"] >= k["vorn"]["r"], k
-        assert k["wahl"]["w"] >= 100 and k["wahl"]["h"] >= 44 and k["vorn"]["h"] >= 44 and k["wahl"]["r"] <= k["breite"] + 0.5, k
-        assert s.waehlen("#mat-sortwahl", "faellig") is None
-        assert da(s, "document.querySelector('#mat-sortwahl') && document.querySelector('#mat-sortwahl').value === 'faellig' && document.querySelector('.mat-kartenkopf .mat-sortrichtung')"), "sortiert"
-        k = s.js(KOPF)
-        assert k["kopf"]["o"] >= k["vorn"]["u"] - 0.5 and k["wahl"]["w"] >= 140 and k["richtung"]["h"] >= 44, k
-        assert not waagerecht(s)
-        s.oeffnen("/materialablage/pruefungen", warten=1.0)
-        s.ruhe(1.0)
-        ohne_angebot(s)
-        assert da(s, "document.querySelector('#mat-inhalt .mat-kartenkopf .mat-filterklappe-knopf')"), "Prüfungen"
-        for wert in ("", "faellig"):
-            if wert:
-                assert s.waehlen("#mat-sortwahl", wert) is None
-                assert da(s, "document.querySelector('#mat-sortwahl').value === 'faellig' && document.querySelector('.mat-kartenkopf .mat-sortrichtung')"), "sortiert"
-            k = s.js(KOPF)
-            assert k["wahl"]["o"] < k["vorn"]["u"] and k["vorn"]["o"] < k["wahl"]["u"], (wert, k)
-            assert k["wahl"]["w"] >= 140 and k["wahl"]["r"] <= k["breite"] + 0.5, (wert, k)
-            if wert:
-                assert k["richtung"]["o"] >= k["wahl"]["u"] - 0.5 and k["richtung"]["h"] >= 44, k
-        assert not waagerecht(s)
-        s.sammeln()
-        assert not s.fehler, s.fehler
-    finally:
-        s.schliessen()
-    # Am Rechner steht „alle auswählen“ im Tabellenkopf, nicht über der Tabelle.
-    s = u.seite("materialwart", 1280, 900, False, angebot=False)
-    try:
-        s.oeffnen(f"/materialablage/ordner/{ids['gid']}", warten=1.0)
-        assert da(s, "document.querySelector('#mat-inhalt table.mat-artikel')"), "Ordner 1280"
-        k = s.js(KOPF)
-        assert k is None or k["vorn"] is None, k
-    finally:
-        s.schliessen()
-
-
 # Ein Rahmen mit Tabelle, deren erste Spalte klebt (wie die Riegenkarten), darüber eine klebende Leiste; das Ziel steht in
 # der ersten Spalte einer Zeile weiter unten.
 AUFBAU = r"""(() => {
@@ -332,40 +213,16 @@ def leiste(u):
         s.schliessen()
 
 
-def uebung_text(u):
-    """Übung Materialwart, Ablauf „Prüfdurchgang“: am Telefon „Mehr“, am Rechner „Prüfdurchgänge“."""
-    for breite, hoehe, touch, menue in ((360, 780, True, "„Mehr“"), (1280, 900, False, "„Prüfdurchgänge“")):
-        s = u.seite("materialwart", breite, hoehe, touch, angebot=False)
-        try:
-            s.oeffnen(u.adresse("material", "materialwart", 0), warten=1.0)
-            ablauf = s.warte("window.S && S.einfuehrung && S.einfuehrung.teile('material').materialwart"
-                             " && S.einfuehrung.teile('material').materialwart.ablaeufe.findIndex((a) => a.titel === 'Prüfdurchgang') + 1", 15)
-            assert ablauf, "Ablauf „Prüfdurchgang“"
-            s.oeffnen(u.adresse("material", "materialwart", ablauf - 1), warten=1.0)
-            text = s.warte("document.querySelector('.fuehrung-blase:not([hidden])') && /Prüfdurchgang/.test(document.querySelector('.fuehrung-blase').textContent) && document.querySelector('.fuehrung-blase').textContent", 15)
-            assert text and f"steht dasselbe im Menü {menue}." in text, (breite, text)
-        finally:
-            s.schliessen()
-
-
 def test_browser():
     from einfuehrung_browser import Umgebung, uebersprungen
     if uebersprungen():
         print("übersprungen – kein Chromium")
         return
-    from mat_welt import plan_aufbau as aufbauen
     with Umgebung() as u:
         riegen_medien(u)
         print("2 Riegenkarten-Medien bestanden.")
-        ids = aufbauen(u)
-        zeilenbreite(u, ids)
-        print("3 Zeilenbreite bestanden.")
-        kartenkopf(u, ids)
-        print("4 Zeile über den Karten bestanden.")
         leiste(u)
         print("5 Leiste der Führung bestanden.")
-        uebung_text(u)
-        print("6 Übungstext bestanden.")
 
 
 if __name__ == "__main__":

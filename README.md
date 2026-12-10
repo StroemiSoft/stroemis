@@ -1949,6 +1949,12 @@ python tests/test_mat_oberflaeche_browser.py  # Oberfläche im Browser (Chromium
                                         # Übersicht, Artikelseite, Prüfung, Produktfoto, Katalog, Dialoge, Toast, Fehlerkasten, Zeilenbreite;
                                         # Kacheln/Liste der Übersicht, Sortieren und Filter, „Mehr“ und Suche je Rolle, Variante,
                                         # Kontrast, Häkchen, Layoutsprünge (CLS, gedrosselt), Tippflächen, Text 200 %, Seitentitel
+python tests/test_mat_oberflaeche_listen_browser.py  # Listen und Bedienung im Browser (eine Maus, ein Finger): Tippflächen
+                                        # 24/44 px und Kopfzellen, Fokusring der Bausteine, Sortieren per Tastatur und „Sortieren
+                                        # nach“, Zeile über den Karten, enge Tabelle mit „Ablage“, Zahlmarken, Rollrahmen,
+                                        # Prüfformulare, Platzhalter nach Feldbreite, „☰“ an einem Platz, „Freigaben vergeben“ mit
+                                        # Rollenkarten und klebender Knopfzeile, Artikelseite, Reiter mit aria-current, Auswahlstil
+                                        # der Prüfung, Übung (bis Dezember 2026 in den Plan-Dateien p3/p5/p6)
 python tests/test_ki.py                  # Läufe über die Claude API (app/ki.py): Tabelle, Kosten, Kontingent, Gesprächsschleife,
                                         # Abbruch, tote Läufe, Fehlerkette – Attrappe und echter SDK-Client gegen MockTransport, kein Netz
 python tests/test_mat_recherche.py      # Produktrecherche: Downloads (lokaler HTTPS-Server, tröpfelnd, SSRF, Adressen), Ergebnis und
@@ -2087,11 +2093,6 @@ python tests/test_plan_p5c_riegen.py        # Plan Phase 5c, Riegenkarten: Rot n
                                              # (alle Spalten im Bild, gemerkte Ansicht vor Vorgabe), kein 👍/👎/📎/⬜/✅/❌/✎ mehr, Titel und
                                              # Namen im Linkstil, „zurück“ am Datum, Initialen bei 32 px im Kreis, kein Seitwärtsrollen,
                                              # Voraussetzungsköpfe waagerecht/senkrecht nach Platz, Auswahl hell mit Rand (Kontrast) (Chromium)
-python tests/test_plan_p5d_seiten.py        # Plan Phase 5d, Materialablage: Platzhalter nach Feldbreite, Prüfformulare mit
-                                             # „Standard für alle Produkte … (n)“ (standard_n), „☰“ an einem Platz, „Freigaben
-                                             # vergeben“, Durchgang „Prüfen“/„Ausnehmen“, „in Prüfung bei dir – weiter“, Sortierung
-                                             # ohne „Vorgabe“, Brotkrume „← Elternordner“, Nummern ohne Umbruch, H1 zuerst, ein
-                                             # Linkstil, Lebensdauer/Meine PSA ohne Reiter (Chromium)
 python tests/test_plan_p5d_wiki.py          # Plan Phase 5d, Strömipedia/Startseite: Zoom im Leuchtkasten, Kopf mit Wörtern, kein „＋“,
                                              # Umschalter ohne Rot, zweites Gerät, Lesemodus-Inhalt, Startseite ohne Wiki-Kachel
 python tests/test_plan_p5d_navi.py          # Plan Phase 5d, navi: Ankerplätze – vier Filter wie die Marke („Übungsgewässer“,
@@ -2266,7 +2267,7 @@ tests/
   test_plan_p3_profilmenue.py  Profilmenü der Kopfleiste (statisch und Chromium): Öffnen/Schließen, Abmelden, „Mehr“, 44 px
   test_plan_p4_rest.py  Zeilenlänge, „Löschen“ der Leistung im „Mehr“, Alt-Texte, 1970-Präfix, deutsche Kartenknöpfe (F15, F16, A10, A14)
   test_pruefungen_tn_bild_gross.py  Profilbild der Teilnehmenden groß: große Fassung, Leuchtkasten, „je TN“ 200 px
-  test_plan_p5_polish.py  Feinschliff: Kopie mit Titelzeile, Medien-Namen, Zeilenbreite der Materialablage, Zeile über den Karten, Führung
+  test_plan_p5_polish.py  Feinschliff: Kopie mit Titelzeile, Medien-Namen, Führung (Zeilenbreite und Zeile über den Karten der Materialablage: test_mat_oberflaeche_listen_browser)
   test_plan_p5a_reiter.py  Riegenkarten: Reiter und Ansichtsumschalter mit aria-selected, tabpanel und Pfeiltasten (F1)
   test_plan_p5a_wiki.py  Strömipedia ohne Ziehen: „Verschieben“ als Dialog, Zuschneiden mit Tasten, Eckenflächen (Audit B2)
   test_plan_p5a_suche.py  Suchausschnitte der Strömipedia als Klartext ohne Markdown (F5): Klartext, Ausschnitt, Schnittstellen, Browser
@@ -2274,18 +2275,17 @@ tests/
   test_plan_p5b_riegen.py  Riegenkarten/Ankerplätze: Profilbild 44 px am Finger, Stempel, Druck-h2, Text 200 %, Ergebnisknöpfe, Leistenansage
   test_plan_p5c_navi.py  „☰“ nur an Schubladen, „Inhalt“, Schreiber und Globus ohne Emoji, Ankerplätze-Leiste am Telefon, Kategoriefarben, Fuß (F10, F11, F42, F43, B11)
   test_plan_p5c_riegen.py  Riegenkarten: Rot nur im laufenden Lehrgang, Wischzeile, Tablet quer/hochkant, ✓/✗ statt Emoji, Linkstil, Initialen, Köpfe
-  test_plan_p5d_seiten.py  Materialablage: Klartext und feste Plätze (Platzhalter, F16, F21, F32–F38, F40, F46, F53–F56; F58 in test_mat_oberflaeche_uebung_browser)
   test_plan_p5d_wiki.py  Leuchtkasten-Zoom, Artikelkopf mit Wörtern, Symbol, Umschalter, zweites Gerät, Lesemodus, Übersicht, Startseite (F17–F20, F39, F48–F52, F59)
   test_plan_p5d_navi.py  Ankerplätze-Filter und Zahlen, Leitstelle (Rückfrage, Rückgängig, Tastatur, Testmail), Toast unten, „/“, Riegenkarten-Begriffe und Plakette (F7, F15, F26, F27, F44, F47, F57, F60, F61)
   test_plan_p5d_formulare.py  Beispielbestand: Petzl-Prüfpunkte als Frage ohne Anrede, Struktur gleich, Herstellerwortlaut im Feld „wortlaut“
   test_audit0712_rest.py  Leitstelle-Reiter, width/height an Bildern, schmalere Fassungen der Artikelbilder, /static gepackt und CSS ohne Kommentare (CSSOM gleich), Diashow der Anmeldeseite (A1, A3, A18, A19, A21)
   test_audit0712_wiki.py  Inhaltsverzeichnis in jeder Breite, Randhinweis, lange Links, Links auf Flächen, Bildbeschreibung und Liste (A16, A12, A22, A9, A17)
-  test_plan_p6_tabellen.py  Materialablage-Listen nach der Neubewertung: Fokusring, Sortieren per Tastatur, enge Tabelle bei 1280 px, Zahlmarken, Kopfzellen, Randhinweis, Kachelreihenfolge (C1, C4, F1, B6, C12, C15, B12, F17, F29, B13, B16)
+  test_plan_p6_tabellen.py  Fokusring: kein gelber Ring in einer CSS-Datei, Lehrgang und Import der Strömipedia (C1; die Listen der Materialablage: test_mat_oberflaeche_listen_browser)
   test_plan_p6_riegen.py   Phase 6: Matrix (Fokus, dichte Zellen), Listenzelle, Dialoge, Lehrgangskarten, Kleinigkeiten der Riegenkarten
   test_plan_p6_editor.py  Editor per Tastatur verlassen, Fokus am Umschalter, Rückfragen als Dialog, Rundknopf im Editor, Bildbeschreibung in der Liste, eine h1 je Seite (B1, B15, F11, B11, Zusatz 1, Zusatz 2)
   test_plan_p6_lesen.py   Rot auf Grau, aria-current im Seitenbaum, Menü „Mehr“ in Gruppen, gelber Text, Ansage der Suchvorschläge, Lesemodus-Hinweis, Callout-Farben, ohne public.html (C5, B8, C6, F7, Zusatz 3, C10, F23, C16, C17)
   test_plan_p6_navi.py  Navigation (aria-current), Ankerplätze (Leiste inert, Marken, Filter, Großansicht), Startseite (Listen am Telefon, Kacheln), Leitstelle (Konto, kein Zugriff, Zeilen), Kopfleiste, Menüfarbe, Mausziele, Fuß, Info, Taste „/“, HSTS (C6, B2, BN2, F8, F6, C9, B10, C11, C12, C13, F10, F12, F13, F25, F27, F28, F31, B17)
-  test_plan_p6_stil.py  Auswahlstil der Umschalter: Filter der Ankerplätze (Farbpunkt der Art), Ansicht und Ergebnis in den Riegenkarten, Filter, Antworten und Ergebnis der Prüfung, „Bearbeiten / Lesen“, Kommentarfilter – eine Regel an aria-pressed/-checked/-selected (F16)
+  test_plan_p6_stil.py  Auswahlstil der Umschalter: Filter der Ankerplätze (Farbpunkt der Art), Ansicht und Ergebnis in den Riegenkarten, „Bearbeiten / Lesen“, Kommentarfilter – eine Regel an aria-pressed/-checked/-selected (F16; die Prüfung: test_mat_oberflaeche_listen_browser)
   test_plan_p6_kopf.py    Artikelkopf am Telefon: Suchzeile mit „⋯“ statt Artikel-Leiste, Menü, Schreiber, Fokus, Sprungziele, Übung (F24)
   test_plan_p6_folge.py   Folgerunde zu Phase 6: Pflichtkennzeichen, klebende Knopfzeile mit der Maus, Bild zur Kartenmarke, Name der Schreibfläche, Auswahlstil in Freigaben und Editor, „Konto“
   test_plan_p6_folge2.py  Zweite Folgerunde zu Phase 6: „(Pflicht)“ an jedem Pflichtfeld, „Angemeldete“, Speicherstand im Seitenkopf, Tablet quer (Seitenbaum, Leitstelle), Menüs über der Leiste der Einführung

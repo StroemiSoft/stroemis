@@ -16706,3 +16706,39 @@ Materialablage war fast nur Quelltext von material.js/.css. Kein Code der App ge
   `test_plan_p6_editor.py`. Laufzeit der beteiligten Dateien 211 → 221 s (Summe, 4 Jobs; Wanduhr 2,2 → 2,3 min): +8 s für
   Abschnitt 17 im Browser, +3 s für die Startseite über die Kopie der PSA-Welt – nach Entscheidung 10 für 83 ersetzte
   Quelltext-Vergleiche.
+
+## Tests der Oberfläche nach Funktion, Teil C2 – Plan-Dateien p3/p5/p6 (10.12.2026)
+
+Phase 3 des Plans „Tests der Materialablage nach Funktion umbauen“, Funktion oberflaeche, Teil C2: der Material-Teil der
+plattformweiten Plan-Dateien `test_plan_p3_*`, `test_plan_p5*` und `test_plan_p6*`. Dort startete jede Prüfung ein
+eigenes Chromium je Seite, Größe und Rolle, oder sie verglich material.js/.css. Kein Code der App geändert.
+
+- **Neu: `tests/test_mat_oberflaeche_listen_browser.py`** (ein Test, rund 55 s): ein Server, ein Chromium für die Maus und
+  eins für den Finger, die Größe per Emulation, die Rolle über `mat_welt.als`. Sechs Abschnitte: Tippflächen 24/44 px mit
+  Trefferprobe und Kopfzellen mit scope (Übersicht, Prüfungen, Ordner), Fokusring der Bausteine, Sortieren per Tastatur
+  und „Sortieren nach“ (Ordner, Prüfungen, Suche, Katalog, Prüfdurchgang), die Zeile über den Karten, enge Tabelle mit
+  „Ablage“, Zahlmarken, leere Kopfzellen, Jahresbericht, Leerzustand, Rollrahmen; Prüfformulare („gilt für …“ nur am
+  Formular eines Produkts), Platzhalter nach Feldbreite, „☰“ an einem Platz, „Freigaben vergeben“ bis in den Reiter mit
+  Rollenkarte und klebender Knopfzeile, Artikelseite, Ordner, Lebensdauer (Metall zählt nicht mit) und Meine PSA,
+  „in Prüfung bei dir – weiter“, Zeilenbreite; Reiter mit aria-current, Marke „ist Pflicht“, Auswahlstil der Prüfung,
+  „Standard … (n)“ und der Text der Übung.
+- **`tests/test_mat_formular.py`**: `test_standard_n_je_kategorie` (aus `test_plan_p5d_seiten.py`).
+  **`tests/test_mat_oberflaeche.py`**: Die Modulnavigation prüft gerendert, dass „☰“ an genau einem Knopf steht und die
+  Ordnerleiste öffnet.
+- **`tests/test_regeln_quelltext.py`**: vier neue Regeln – „(Pflicht)“ in den Beschriftungen der Materialablage und der
+  Freigaben, „☰“ nur an der Schublade, Umschalter mit Zustand (aria-pressed/-selected), weiche Trennzeichen nur als
+  Escape; `.mat-rundenzahlen` bei den Resten der alten Oberfläche.
+- **Gelöscht:** `tests/test_plan_p5d_seiten.py` (ganz Materialablage). Aus den übrigen Plan-Dateien ist der Material-Teil
+  weg, ihre Schleifen laufen ohne die Dateien der Materialablage: `test_plan_p6_tabellen.py` behält nur die Regel über alle
+  CSS-Dateien und den Ring in Riegenkarten und Strömipedia, `test_plan_p5_polish.py` ohne Zeilenbreite, Kartenkopf und
+  Übungstext, `test_plan_p3_ziele.py`, `test_plan_p6_stil.py`, `test_plan_p6_navi.py`, `test_plan_p6_folge.py`,
+  `test_plan_p6_folge2.py` und `test_plan_p5c_navi.py` ohne ihre Seiten und Zeilen der Materialablage;
+  `test_plan_p3_profilmenue.py` hatte keinen Material-Teil.
+- **Inventar:** 903 Zeilen erledigt (übernommen 230, ersetzt 75, doppelt 20, entfällt 578 – nicht Materialablage, Tests
+  bleiben); 95 Quelltext-Vergleiche ersetzt (75 im Browser, 5 als Regel, 15 doppelt zu Abläufen und Regeln, die es schon
+  gab).
+- **Abdeckung:** keine Zeile von `app/` verloren (16 619 vorher wie nachher; `material/routes.py` 704, `katalog.py` 984,
+  `freigaben.py` 261, `lebensdauer.py` 392 unverändert). Zwei Stellen liefen vorher nur nebenbei über die Welt von
+  `test_plan_p5_polish.py` (dauerhafte Prüffreigabe am Grundrecht, Metall in der Vorschau der Lebensdauer); die neue Welt
+  hat beides, die Vorschau ist jetzt geprüft. Laufzeit der beteiligten Dateien 696 → 580 s (Summe, 4 Jobs; ohne
+  `test_mat_formular.py`, das einen Test von rund 1 s dazubekommt), Wanduhr 3,0 → 2,9 min.

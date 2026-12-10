@@ -36,20 +36,13 @@ def lies(rel):
 
 # --- 1. „(Pflicht)“ ------------------------------------------------------------------------------------------------------
 
+# Die Beschriftungen der Materialablage und der Freigaben stehen seit Dezember 2026 in
+# test_regeln_quelltext.py::test_pflicht_in_der_beschriftung.
 PFLICHT = {
     "app/static/js/map.js": ('<label for="al-title">Titel (Pflicht)</label>', '<label for="ew-title">Titel (Pflicht)</label>'),
     "app/static/js/admin.js": ('<label for="u-email">E-Mail-Adresse (Pflicht)</label>',),
     "app/static/js/pruefungen.js": ('<label for="lk-url">Adresse (Pflicht)</label>',),
-    "app/material/static/freigaben.js": ('<label for="mf-person">Person (Pflicht)</label>',),
     "app/templates/profil.html": ('<label for="name">Name (Pflicht)</label>',),
-    "app/material/static/material.js": (
-        '<label for="fp-titel">Titel (Pflicht)</label>', '<label for="nv-titel">Titel (Pflicht)</label>',
-        '<label for="rd-titel">Titel (Pflicht)</label>', '<label for="od-name">Name (Pflicht)</label>',
-        '<label for="kd-name">Name (Pflicht)</label>', '<label for="pd-her">Hersteller (Pflicht)</label>',
-        '<label for="pd-mod">Modell (Pflicht)</label>', '<label for="bt-${i}-bez">Bezeichnung (Pflicht)</label>',
-        '<label for="fa-kat">Kategorie (Pool, Pflicht)</label>', '<label for="fa-titel">Titel (Pflicht)</label>',
-        '<label for="me-her">Hersteller (Pflicht)</label>', '<label for="me-mod">Modell (Pflicht)</label>',
-        '<label for="rr-titel">Titel (Pflicht)</label>'),
 }
 
 

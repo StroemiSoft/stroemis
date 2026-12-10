@@ -511,7 +511,9 @@ def test_kein_rest_der_alten_oberflaeche():
                 # Gerätetest B4 (test_geraetetest_quer.py, Umbau C1): keine Ausnahme mehr für Tabellenzeilen am Finger.
                 "@media (hover: none) { table.list.mat-tabelle tr:hover td",
                 # Leiste am Telefon über den Rand (Gerätetest, test_geraetetest_quer.py::test_mat_pruefung_ohne_ueberbreite).
-                ".mat-abschluss { margin-left: -12px; margin-right: -12px;"):
+                ".mat-abschluss { margin-left: -12px; margin-right: -12px;",
+                # Zahlkacheln im Prüfdurchgang (bis Plan Phase 5c, F3; test_plan_p5_polish.py::test_statisch, Umbau C2).
+                ".mat-rundenzahlen"):
         assert alt not in css, alt
     for alt in ("Prüfen dürfen Prüfer mit Urkundennummer und Prüffreigabe (Häkchen", "Ihre Befunde",
                 "Den Zugang zur Strömipedia vergibt die Plattform-Verwaltung in der Leitstelle.", "„Mehr → Als CSV herunterladen“",
@@ -775,6 +777,72 @@ def test_bilder_mit_massen():
         gezaehlt += 1
     assert gezaehlt >= 19, gezaehlt
     print("Bilder mit Maßen bestanden.")
+
+
+# Pflichtfelder der Materialablage und der Freigaben: die Beschriftung sagt „(Pflicht)“ (ohne Sternchen).
+PFLICHT_MATERIAL = {
+    "app/material/static/freigaben.js": ('<label for="mf-person">Person (Pflicht)</label>',),
+    "app/material/static/material.js": (
+        '<label for="fp-titel">Titel (Pflicht)</label>', '<label for="nv-titel">Titel (Pflicht)</label>',
+        '<label for="rd-titel">Titel (Pflicht)</label>', '<label for="od-name">Name (Pflicht)</label>',
+        '<label for="kd-name">Name (Pflicht)</label>', '<label for="pd-her">Hersteller (Pflicht)</label>',
+        '<label for="pd-mod">Modell (Pflicht)</label>', '<label for="bt-${i}-bez">Bezeichnung (Pflicht)</label>',
+        '<label for="fa-kat">Kategorie (Pool, Pflicht)</label>', '<label for="fa-titel">Titel (Pflicht)</label>',
+        '<label for="me-her">Hersteller (Pflicht)</label>', '<label for="me-mod">Modell (Pflicht)</label>',
+        '<label for="rr-titel">Titel (Pflicht)</label>', '<label for="mg-text">Was ist dir aufgefallen? (Pflicht)</label>'),
+}
+
+
+def test_pflicht_in_der_beschriftung():
+    """Ein Feld, das die Materialablage verlangt, sagt es in seiner Beschriftung: „… (Pflicht)“. Die Felder tragen kein
+    required (der Server prüft) – die plattformweite Regel „required heißt (Pflicht)“ (test_plan_p6_folge2.py) greift hier
+    nicht, und jeden der 15 Dialoge im Browser zu öffnen wäre ein eigener Aufbau je Dialog."""
+    # Herkunft: test_plan_p6_folge2.py::test_pflicht_beschriftungen (PFLICHT, Materialteil) und test_plan_p6_folge.py::
+    # test_pflicht („Mangel melden“), Umbau C2.
+    for datei, zeilen in PFLICHT_MATERIAL.items():
+        text = lies(datei)
+        for zeile in zeilen:
+            assert zeile in text, (datei, zeile)
+    print("Pflicht in der Beschriftung bestanden.")
+
+
+STRICH_KNOPF = re.compile(r"<button\b[^>]*>(?:(?!</button>).)*☰(?:(?!</button>).)*</button>", re.S)
+
+
+def test_strich_knopf_nur_an_der_schublade():
+    """„☰“ bedeutet Schublade: Ein Knopf mit „☰“ in den Skripten der Materialablage öffnet die Ordnerleiste
+    (aria-controls="mat-side"). Heute steht der einzige in der Vorlage (geprüft gerendert in
+    test_mat_oberflaeche.py::test_modulnavigation_je_ansicht); ein neuer im Skript muss dasselbe tun."""
+    # Herkunft: test_plan_p5c_navi.py::test_statisch (F11, Materialteil: material.js), Umbau C2.
+    for pfad in MAT_SKRIPTE:
+        for m in STRICH_KNOPF.finditer(_ohne_kommentare(lies(pfad))):
+            assert 'aria-controls="mat-side"' in m.group(0), (pfad, m.group(0)[:120])
+    print("„☰“ nur an der Schublade bestanden.")
+
+
+def test_umschalter_mit_zustand():
+    """Jeder Umschalter (.c-tabs ohne Reiterlinie), den material.js schreibt, sagt Vorlesehilfen seinen Zustand
+    (aria-pressed bzw. aria-selected) – daran hängt der gemeinsame Auswahlstil der App (Rand, „✓“, fett)."""
+    # Herkunft: test_plan_p6_stil.py::test_statisch (F16, Schleife über die Skripte, Materialteil), Umbau C2. Den Stil
+    # misst test_mat_oberflaeche_listen_browser.py::auswahlstil.
+    js = lies("app/material/static/material.js")
+    umschalter = list(re.finditer(r'<div class="c-tabs(?! reiter)[^"]*"[^>]*>(.{0,600})', js, flags=re.S))
+    assert umschalter, "keine Umschalter gefunden"
+    for m in umschalter:
+        if m.group(1).startswith("${filter}</div>"):      # Nacharbeit: die Knöpfe stehen in der Zeile davor
+            assert 'class="${g === naGruppe ? "sel" : ""}" aria-pressed="${g === naGruppe}"' in js
+            continue
+        assert "aria-pressed=" in m.group(1) or "aria-selected=" in m.group(1), m.group(0)[:120]
+    print("Umschalter mit Zustand bestanden.")
+
+
+def test_weiche_trennzeichen_als_escape():
+    """Weiche Trennzeichen stehen in den Skripten der Materialablage nur als Escape („\\u00ad“ bzw. „&shy;“), nie
+    unsichtbar im Quelltext – sonst sieht niemand, wo ein Wort umbrechen darf."""
+    # Herkunft: test_plan_p6_tabellen.py::test_statisch (C4), Umbau C2.
+    for pfad in MAT_SKRIPTE:
+        assert "\u00ad" not in lies(pfad), pfad
+    print("Weiche Trennzeichen als Escape bestanden.")
 
 
 if __name__ == "__main__":

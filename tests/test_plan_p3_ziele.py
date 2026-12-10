@@ -13,6 +13,9 @@ A6  Jede Kopfzelle hat scope: Spaltenköpfe „col“, Zeilenköpfe „row“ (b
     ohne scope) und gerendert in Chromium auf einer Wiki-Seite mit Tabelle (auch rohem HTML ohne <thead>), in Listen der
     Materialablage, in der Leitstelle und in den Tabellen der Riegenkarten.
 
+Die Seiten der Materialablage (Übersicht, Prüfungen, Ordner: Klappzeichen, Sortierknöpfe, Ordnerbaum, „i“, Kopfzellen)
+misst seit Dezember 2026 test_mat_oberflaeche_listen_browser.py (Abschnitt 1).
+
 1. Statisch: Quelltext und CSS. 2. Browser (Chromium über tests/einfuehrung_browser.Umgebung): 1280 × 900 Maus, 1024 × 768
 und 360 × 780 Touch; keine Konsolenfehler, kein waagerechter Bildlauf. Ohne Chromium „übersprungen“ mit rc 0. Alle
 Inhalte sind Platzhalter."""
@@ -78,13 +81,12 @@ def kopfzellen_ohne_scope():
 
 
 def test_statisch():
-    app_css, mat_css, rk_css = lies("app/static/css/app.css"), lies("app/material/static/material.css"), lies("app/static/css/pruefungen.css")
-    karte, md, mat = lies("app/static/js/map.js"), lies("app/static/js/markdown.js"), lies("app/material/static/material.js")
+    app_css, rk_css = lies("app/static/css/app.css"), lies("app/static/css/pruefungen.css")
+    karte, md = lies("app/static/js/map.js"), lies("app/static/js/markdown.js")
     # A6: keine Kopfzelle ohne scope in den Quellen; Zeilenköpfe als „row“; Markdown-Tabellen über den Hook.
     fehlt = kopfzellen_ohne_scope()
     assert not fehlt, "\n".join(fehlt)
-    assert 'felder.map((f) => `<tr><th scope="row">${esc(feldName(f, j))}</th>' in mat
-    assert '<th scope="row">${t}</th><td>${n}</td>' in mat and '<th colspan="4" scope="rowgroup">' in mat
+    # (Die Ziele und Kopfzellen der Materialablage misst seit Dezember 2026 test_mat_oberflaeche_listen_browser.py.)
     assert 'const SCOPE = ["col", "row", "colgroup", "rowgroup"];' in md
     assert 'DOMPurify.addHook("afterSanitizeAttributes", (node) => {' in md
     assert 'node.setAttribute("scope", kopf ? "col" : "row");' in md
@@ -97,9 +99,6 @@ def test_statisch():
     assert ".info-knopf { position: relative; width: 24px; height: 24px; margin: -3px -1px -1px 3px; }" in maus
     assert '.info-knopf::before { content: ""; position: absolute; inset: 0; }' in maus
     assert '.rundknopf::before { content: ""; position: absolute; inset: -2px; }' in maus
-    assert ".mat-sort { padding: 2px 0; margin: -2px 0; }" in maus_bloecke(mat_css)
-    assert ".mat-ue-klapp { width: 24px; height: 24px; margin: -1px 1px -1px -1px; }" in maus_bloecke(mat_css)
-    assert "  .mat-ue-klapp { width: 32px; height: 32px; margin: 0 2px 0 0; }" in mat_css
     assert ".vk .vk-stempel:not(:empty) { display: inline-flex; align-items: flex-start; justify-content: center; min-width: 24px; min-height: 24px;\n    padding-top: 2px; margin: -2px 0 -4.5px; }" in maus_bloecke(rk_css)
     for regel in (".tree .tg { width: 44px; height: 36px; margin: 0 -10px; position: relative; z-index: 1; }",
                   ".tree .row-add, .tree .row-menu { width: 44px; height: 36px; margin-left: 0; }",
@@ -107,8 +106,6 @@ def test_statisch():
                   ".th-sort { right: 0; width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }",
                   ".rundknopf { width: 44px; height: 44px; }"):
         assert regel in app_css, regel
-    assert "#mat-inhalt table.list th[aria-sort] .mat-sort { display: flex; width: 100%; min-height: 44px; }" in mat_css
-    assert ".mat-ue-klapp { width: 44px; height: 44px; margin: -6px 0 -6px -6px; }" in mat_css
     assert ".vk .vk-stempel { min-width: 44px; justify-content: center; }" in rk_css
     # A5: Name am Knopf des Stapels, Leertaste wie Enter.
     assert "const StapelSymbol = L.DivIcon.extend({" in karte and 'div.setAttribute("aria-label", this.options.name);' in karte
@@ -135,8 +132,7 @@ def test_leitstelle_scope():
 
 # --- 2. Browser --------------------------------------------------------------------------------------------------------
 
-ZIELE = [".tree .tg", ".tree .row-add", ".tree .row-menu", ".th-sort", ".info-knopf", ".rundknopf", ".mat-sort",
-         ".mat-ue-klapp", "button.vk-stempel"]
+ZIELE = [".tree .tg", ".tree .row-add", ".tree .row-menu", ".th-sort", ".info-knopf", ".rundknopf", "button.vk-stempel"]
 # Nur der Stempel als Knopf: ohne Stempel steht seit Plan Phase 5b (B10) ein leeres span da – kein Ziel.
 # Nur mit unsichtbar vergrößerter Fläche (::before) – gemessen über elementFromPoint, nicht über das Rechteck.
 NUR_FLAECHE = {".rundknopf"}
@@ -171,17 +167,15 @@ FINGERABDRUCK = r"""(() => {
   const text = (e) => { const t = [...e.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim()); if (!t) return null;
     const g = document.createRange(); g.selectNodeContents(t); const b = g.getBoundingClientRect(); return [Math.round(b.left * 2) / 2, Math.round((b.top + scrollY) * 2) / 2]; };
   const alle = (sel, f) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length).slice(0, 25).map(f);
-  return { titel: alle('.tree .baum-titel, .mat-tree .row > a, .mat-ue-name a', r), koepfe: alle('thead th', r), zeilen: alle('tbody tr', r),
+  return { titel: alle('.tree .baum-titel', r), koepfe: alle('thead th', r), zeilen: alle('tbody tr', r),
            info: alle('.info', r), ueberschrift: alle('h1, h2', r), kasten: alle('.vk input', r),
-           zeichen: alle('.tree .tg svg, .info-knopf svg, .th-sort, .tree .row-add, .tree .row-menu, .vk-stempel, .mat-sort', (e) => e.tagName === 'svg' ? r(e) : text(e)) };
+           zeichen: alle('.tree .tg svg, .info-knopf svg, .th-sort, .tree .row-add, .tree .row-menu, .vk-stempel', (e) => e.tagName === 'svg' ? r(e) : text(e)) };
 })()"""
 ALT = """.tree .tg { width: var(--baum-spalte) !important; margin: 0 !important; position: static !important; }
 .tree .row-add, .tree .row-menu { width: 20px !important; height: 20px !important; margin: 0 0 0 2px !important; }
 .tree .row { margin-right: 0 !important; }
 .th-sort { display: inline-block !important; width: auto !important; height: auto !important; }
 .info-knopf { width: 22px !important; height: 22px !important; margin: -2px 0 0 4px !important; }
-.mat-sort { padding: 0 !important; margin: 0 !important; }
-.mat-ue-klapp { width: 22px !important; height: 22px !important; margin: 0 2px 0 0 !important; }
 .vk .vk-stempel { display: inline-block !important; min-width: 0 !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; }"""
 
 SCOPE = r"""(() => [...document.querySelectorAll('th')].map((th) => {
@@ -218,9 +212,7 @@ def wiki(u):
 def seiten(u):
     """Alle Seiten der Probe: (Rolle, Adresse, Bezeichnung, worauf warten, Reiter/Ansicht anklicken)."""
     import test_pruefungen_matrix as mx
-    from mat_welt import plan_grundbestand
     seite = wiki(u)
-    gid = plan_grundbestand(u)
     lid, _vids, tids = mx._aufbauen(u)
     r = u.adm.post(f"/api/pruefungen/lehrgaenge/{lid}/leistungen", json={"bezeichnung": "Platzhalter-Leistung"})
     assert r.status_code == 201, r.get_json()
@@ -230,9 +222,6 @@ def seiten(u):
         assert r.status_code == 201, r.get_json()
     return [
         ("wikiverwaltung", f"/stroemipedia/{seite['slug']}", "Strömipedia", "document.querySelector('.wiki-content table .th-sort')", None),
-        ("matverwaltung", "/materialablage", "Übersicht", "document.querySelector('#mat-ue .mat-ue-klapp')", None),
-        ("matverwaltung", "/materialablage/pruefungen", "Prüfungen", "document.querySelector('#pr-liste .mat-sort')", None),
-        ("matverwaltung", f"/materialablage/ordner/{gid}", "Ordner", "document.querySelector('#mat-inhalt .mat-sort')", None),
         ("redakteur", f"/riegenkarten/{lid}#teilnehmer", "Riegenkarten", "document.querySelector('.tn-matrix .vk-stempel.ja')", None),
         ("redakteur", f"/riegenkarten/{lid}#bewertung", "Bewertung", "document.querySelector('[data-act=\"bew-ansicht\"]')", "matrix"),
     ]
@@ -290,7 +279,7 @@ def maus(u, liste):
             assert s.js("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), (titel, "waagerecht")
             # Kein Knopf ragt aus seiner Zeile im Baum, keine Leiste rollt seitwärts (Geräteprüfung, Befund U).
             assert s.js("[...document.querySelectorAll('.tree .row')].every((r) => r.scrollWidth <= r.clientWidth + 1)"), titel
-            assert s.js("[...document.querySelectorAll('.wiki-side, .mat-side')].every((r) => r.scrollWidth <= r.clientWidth + 1)"), titel
+            assert s.js("[...document.querySelectorAll('.wiki-side')].every((r) => r.scrollWidth <= r.clientWidth + 1)"), titel
             s.sammeln()
             assert not s.fehler, (titel, s.fehler)
         finally:
@@ -301,13 +290,13 @@ def maus(u, liste):
 # Am Finger: (Selektor, Mindestbreite, Mindesthöhe) – der Seitenbaum der Strömipedia hat 36 px hohe Zeilen (Ausnahme der
 # Designsprache), sonst 44 × 44 px.
 FINGER = {".tree .tg": (44, 36), ".tree .row-add": (44, 36), ".tree .row-menu": (44, 36), ".th-sort": (44, 44),
-          ".info-knopf": (44, 44), ".rundknopf": (44, 44), ".mat-sort": (44, 44), ".mat-ue-klapp": (44, 44), "button.vk-stempel": (44, 44),
+          ".info-knopf": (44, 44), ".rundknopf": (44, 44), "button.vk-stempel": (44, 44),
           ".vk-verlauf": (44, 44)}
 
 
 def finger(u, liste, breite, hoehe):
     for rolle, pfad, titel, warten, ansicht in liste:
-        if breite < 760 and titel in ("Riegenkarten", "Bewertung", "Ordner"):
+        if breite < 760 and titel in ("Riegenkarten", "Bewertung"):
             warten = "document.body"
         s = u.seite(rolle, breite, hoehe, True, angebot=False)
         try:
@@ -315,8 +304,6 @@ def finger(u, liste, breite, hoehe):
             m = s.js(f"({MESSEN})({json.dumps(list(FINGER))}, 44, 0)")
             for sel, ziele in m.items():
                 bmin, hmin = FINGER[sel]
-                if sel == ".tree .tg" and "/materialablage" in pfad:
-                    hmin = 44
                 # Ab 1024 px steht der Seitenbaum fest in der Leiste: 44 px (zweite Folgerunde zu Phase 6).
                 if sel.startswith(".tree") and breite >= 1024:
                     hmin = 44

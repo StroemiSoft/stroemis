@@ -14,6 +14,9 @@ pytest tests/test_plan_p6_folge.py
    Seite; aria-describedby bleibt); in den Riegenkarten „Beschreibung – Ablauf“.
 5. F16 an zwei weiteren Stellen: Rollenkarten der Freigaben (Rand Anthrazit, „✓“, fett); Werkzeugleisten des Editors,
    Emoji-Raster, Farbfelder, „Angaben zur Seite“ geöffnet: Rand Anthrazit ohne „✓“, Zustand für Vorlesehilfen.
+
+Der Materialteil (Marke „ist Pflicht“, „Mangel melden“, „Ordner bearbeiten“ mit klebender Knopfzeile und Rollenkarten)
+steht seit Dezember 2026 in test_mat_oberflaeche_listen_browser.py bzw. test_regeln_quelltext.py.
 6. F12: „Konto“ statt „Nutzer“ in den Meldungen der Leitstelle und der Strömipedia.
 
 Alles Platzhalter. Ohne Chromium wird der Browserteil übersprungen (rc 0)."""
@@ -51,12 +54,12 @@ def kontrast(farbe, grund=WEISS):
 # --- 1. Statisch -------------------------------------------------------------------------------------------------------
 
 def test_pflicht():
-    rk, mat = lies("app/static/js/pruefungen.js"), lies("app/material/static/material.js")
+    rk = lies("app/static/js/pruefungen.js")
     for zeile in ('<label for="kat-titel">Titel (Pflicht)</label>', '<label for="kl-bez">Bezeichnung (Pflicht)</label>',
                   '<label for="pl-bez">Bezeichnung (Pflicht)</label>', '<label for="tn-name">Nachname (Pflicht)</label>',
                   '<label for="lg-titel">Titel / Lehrgangsbezeichnung (Pflicht)</label>'):
         assert zeile in rk, zeile
-    assert '<label for="mg-text">Was ist dir aufgefallen? (Pflicht)</label>' in mat
+    # „Mangel melden“ (mg-text) prüft seit Dezember 2026 test_regeln_quelltext.py::test_pflicht_in_der_beschriftung.
     # Kein Sternchen als Pflichtzeichen mehr – weder in einer Beschriftung noch als eigene Marke.
     for datei in glob.glob(os.path.join(WURZEL, "app", "**", "*.html"), recursive=True) + \
             glob.glob(os.path.join(WURZEL, "app", "**", "static", "**", "*.js"), recursive=True):
@@ -64,9 +67,8 @@ def test_pflicht():
             continue
         text = open(datei, encoding="utf-8").read()
         assert not re.search(r"<label[^>]*>[^<]*\*\s*(<|$)|aria-hidden=\"true\">\*</span>", text), datei
-    # Die Regel für das Sternchen ist mit ihm gegangen; die für „Foto ist Pflicht“ und „Bemerkung ist Pflicht“ bleibt.
-    css = ohne_kommentare(lies("app/material/static/material.css"))
-    assert css.count(".mat-pflicht {") == 1 and ".mat-pflicht { color: var(--rot); font-weight: 700;" in css
+    # Die Marke „Foto ist Pflicht“ / „Bemerkung ist Pflicht“ (.mat-pflicht, rot und fett) misst seit Dezember 2026
+    # test_mat_oberflaeche_listen_browser.py::pflichtmarke.
 
 
 def test_knopfzeile_statisch():
@@ -80,10 +82,8 @@ def test_knopfzeile_statisch():
     assert vor.count("{") == vor.count("}"), "klebende Knopfzeile in einem Block"
     # Bei wenig Höhe weniger Polster darunter (bleibt).
     assert "@media (max-height: 500px) { dialog .dlg-body > .dlg-actions:last-child { padding-bottom: 14px; } }" in app
-    # Keine Leichen: die Sonderregeln der Riegenkarten und der Materialablage.
+    # Keine Leichen: die Sonderregel der Riegenkarten; keine andere CSS-Datei (auch material.css) macht die Zeile klebend.
     assert ":where(#dlg)" not in lies("app/static/css/pruefungen.css")
-    mat = lies("app/material/static/material.css")
-    assert "#pd-teil-recherche:not([hidden])) > .dlg-actions" not in mat and ".mat-vorschlag) > .dlg-actions" not in mat
     for datei in glob.glob(os.path.join(WURZEL, "app", "**", "*.css"), recursive=True):
         if os.path.basename(datei) == "app.css":
             continue
@@ -113,11 +113,10 @@ def test_schreibflaeche_statisch():
 
 
 def test_auswahl_statisch():
-    app, frei = ohne_kommentare(lies("app/static/css/app.css")), ohne_kommentare(lies("app/material/static/freigaben.css"))
-    # Rollenkarten: über die gemeinsame Liste, „✓“ vor dem Namen der Rolle; kein roter Rand mehr.
+    app = ohne_kommentare(lies("app/static/css/app.css"))
+    # Rollenkarten: über die gemeinsame Liste (Aussehen, „✓“ und Rand misst test_mat_oberflaeche_listen_browser.py::
+    # freigaben_vergeben).
     assert ':is(.mat-nz-knopf, .erg-knopf)[aria-pressed="true"], .mf-vorlage:has(> input:checked) {' in app
-    assert '.mf-vorlage:has(> input:checked) strong::before { content: "✓ "; content: "✓ " / ""; }' in frei
-    assert ".mf-vorlage:has(input:checked) { border-color: var(--rot)" not in frei
     # Editor: „an“ als Rand in Anthrazit, kein Rot und keine Tönung mehr; der Hof des Fokus bleibt.
     for regel in (".ed-bubble button.on, .ed-ctx button.on { color: var(--schwarz); box-shadow: inset 0 0 0 2px var(--anthrazit); }",
                   ".em-grid .em.sel { border-color: var(--anthrazit); box-shadow: inset 0 0 0 1px var(--anthrazit); }",
@@ -216,8 +215,9 @@ def knopfzeile_pruefen(s, wo, knoepfe):
     assert f["ende"], (wo, "Tab erreicht die Knopfzeile nicht", f)
 
 
-def dialoge_mit_maus(u, ids, lid, seite):
-    """F15: je Modul ein langer Dialog bei 1280 × 720 mit der Maus."""
+def dialoge_mit_maus(u, lid, seite):
+    """F15: je Modul ein langer Dialog bei 1280 × 720 mit der Maus (die Materialablage – „Ordner bearbeiten“ mit den
+    Rollenkarten – seit Dezember 2026 in test_mat_oberflaeche_listen_browser.py::freigaben_vergeben)."""
     s = u.seite_admin(1280, 720)
     try:
         # Leitstelle: „Konto anlegen“
@@ -237,16 +237,6 @@ def dialoge_mit_maus(u, ids, lid, seite):
         s.js("document.querySelector('[data-act=lg-neu]').click(); true")
         assert da(s, "document.querySelector('dialog[open] #lg-save')", 10)
         knopfzeile_pruefen(s, "Lehrgang anlegen", ["Abbrechen", "Lehrgang anlegen"])
-        s.taste()
-        assert da(s, "!document.querySelector('dialog[open]')", 5)
-        # Materialablage: „Ordner bearbeiten“, Reiter „Freigaben“ (Rollenkarten – Punkt 5)
-        # (?freigaben öffnet „Ordner bearbeiten“ im Reiter „Freigaben“ – wie „Dort öffnen“ aus der Leitstelle.)
-        s.oeffnen(f"/materialablage/ordner/{ids['gid']}?freigaben", warten=0.5)
-        angebot_weg(s)
-        assert da(s, "document.querySelector('dialog[open] #od-reiter-freigaben[aria-selected=true]') && document.querySelector('dialog[open] .mf-vorlage input')", 20), \
-            s.js("location.href + ' | ' + [...document.querySelectorAll('dialog[open]')].map((d) => d.id + ': ' + d.innerText.slice(0, 200)).join(' / ')")
-        rollenkarte(s)
-        knopfzeile_pruefen(s, "Ordner – Freigaben", ["Schließen"])
         s.taste()
         assert da(s, "!document.querySelector('dialog[open]')", 5)
         # Strömipedia: „Teilen“
@@ -271,27 +261,6 @@ def dialoge_mit_maus(u, ids, lid, seite):
         assert not s.fehler, s.fehler
     finally:
         s.schliessen()
-
-
-ROLLENKARTEN = """JSON.stringify([...document.querySelectorAll('dialog[open] .mf-vorlage')].map((k) => {
-  const st = getComputedStyle(k), titel = k.querySelector('strong'), vor = getComputedStyle(titel, '::before');
-  return { an: k.querySelector('input').checked, rand: st.borderTopColor, schatten: st.boxShadow, fett: +st.fontWeight,
-    flaeche: st.backgroundColor, vor: vor.content, klein: +getComputedStyle(k.querySelector('.small') || titel).fontWeight }; }))"""
-
-
-def rollenkarte(s):
-    """Punkt 5a: gewählte Rollenkarte mit Rand in Anthrazit, „✓“ vor dem Namen, fett; die übrigen ohne."""
-    s.js("document.querySelector('dialog[open] .mf-vorlage input:not(:disabled)').click(); true")
-    assert da(s, "document.querySelector('dialog[open] .mf-vorlage input:checked')", 5)
-    karten = json.loads(s.js(ROLLENKARTEN))
-    an = [k for k in karten if k["an"]]
-    assert len(an) == 1, karten
-    k = an[0]
-    assert k["rand"] == ANTHRAZIT and ANTHRAZIT in k["schatten"] and k["fett"] == 700 and k["flaeche"] == WEISS, k
-    assert "✓" in k["vor"] and k["klein"] == 400, k
-    for k in karten:
-        if not k["an"]:
-            assert "✓" not in k["vor"] and k["rand"] != ANTHRAZIT, k
 
 
 def kartenmarke(u, alben):
@@ -398,7 +367,6 @@ def test_browser():
     if uebersprungen():
         print("Browser übersprungen – kein Chromium")
         return
-    from test_plan_p5d_seiten import aufbauen
     from test_plan_p6_navi import aufbauen as alben_aufbauen
     from test_plan_p6_riegen import lehrgang
 
@@ -419,7 +387,6 @@ def test_browser():
             u.seiten.append(s)
             return s
         u.seite_admin = seite_admin
-        ids = aufbauen(u)
         alben = alben_aufbauen(u)["alben"]
         c = u._anmelden("uebung-redakteur@example.invalid", "passwort1")
         lid = lehrgang(u, c, "Platzhalter Folgerunde", 3, 2)[0]
@@ -427,8 +394,8 @@ def test_browser():
                                             "content": "# Platzhalter Folgerunde\n\nPlatzhaltertext."})
         assert r.status_code == 201, r.get_json()
         seite = r.json["page"]
-        dialoge_mit_maus(u, ids, lid, seite)
-        print("F15 Knopfzeile mit der Maus und Rollenkarte bestanden.")
+        dialoge_mit_maus(u, lid, seite)
+        print("F15 Knopfzeile mit der Maus bestanden.")
         kartenmarke(u, alben)
         print("Bild zur Kartenmarke bestanden.")
         editor(u, seite)
