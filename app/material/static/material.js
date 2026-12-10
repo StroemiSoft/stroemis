@@ -1234,9 +1234,11 @@
       sucheZeileOben.hidden = !zeile || (!mitFeld && !leisteDa());
       sucheZeileOben.classList.toggle("ohne-feld", !mitFeld);
     }
-    if (fokus && fokus.getClientRects().length) fokus.focus({ preventScroll: true });   // jetzt sichtbar
     navAnordnen();                     // ohne Knopf und Feld hat die Navigation mehr Platz
     pfadOben();
+    // Erst jetzt ist das Ziel sichtbar: die Suchzeile aufgedeckt bzw. die Navigation breit (mit „eng“ steht das Feld
+    // dort hinter der Lupe).
+    if (fokus && fokus.isConnected && fokus.getClientRects().length) fokus.focus({ preventScroll: true });
   }
   /* „☰“ allein in einer Zeile (Phase 6, F18): Auf Seiten ohne Nummernsuche (Prüfung, Produkt, Prüfformular,
      Produktmeldungen) stand unter den Reitern eine Zeile, in der nur „☰“ stand – rund 60 px am Telefon. „☰“ bleibt an
