@@ -62,13 +62,13 @@ def _dokument(art, pid):
 def _sammel(n):
     artikel = [{"nr": i, "inventarnummer": f"M-{i:06d}", "seriennummer": f"SN-PLATZHALTER-{i:04d}",
                 "produkt_name": "Platzhalter-Produkt", "produkt_zusatz": "Platzhalter-Beschreibung",
-                "ordner": "Platzhalter-Gliederung › Platzhalter-Lager", "zustand": "erledigt",
+                "ordner": "Platzhalter-Gliederung / Platzhalter-Lager", "zustand": "erledigt",
                 "ergebnis": "einsatzbereit", "ergebnis_text": "einsatzbereit", "datum": "24.10.2026",
                 "pruefer": "Platzhalter-Prüfer", "urkunde": "0000-0000", "protokoll_id": f"P-2026-9{i:05d}",
                 "datei_sha256": SHA, "zwischen": [], "im_set": False}
                for i in range(1, n + 1)]
     return {"dokument": _dokument("Sammelprotokoll", "S-2026-900001"),
-            "durchgang": {"titel": "Platzhalter-Durchgang", "ordner": "Platzhalter-Gliederung › Platzhalter-Lager",
+            "durchgang": {"titel": "Platzhalter-Durchgang", "ordner": "Platzhalter-Gliederung / Platzhalter-Lager",
                           "gliederung": "Platzhalter-Gliederung", "eroeffnet": "01.10.2026 von Platzhalter",
                           "abgeschlossen": "27.10.2026, 08:00 Uhr von Platzhalter", "abgebrochen": False},
             "set_info": None, "zaehlung": [{"text": "Artikel im Durchgang", "anzahl": n}, {"text": "geprüft", "anzahl": n}],
@@ -500,25 +500,25 @@ def test_zwischenzeilen():
         assert set(t) == {rr, rb, a, y, kk, ee}
         G = "OG Zeilen"
         erwartet = [
-            ("r1", [f"Set {G} › Fahrzeug 1 › Rucksack R · 1 Artikel, im ganzen Set 2 · Set-Protokoll {t[rr]}"], True),
-            ("rb1", [f"Set {G} › Fahrzeug 1 › Rucksack R › Beutel RB · 1 Artikel · Set-Protokoll {t[rb]}"], True),
+            ("r1", [f"Set {G} / Fahrzeug 1 / Rucksack R · 1 Artikel, im ganzen Set 2 · Set-Protokoll {t[rr]}"], True),
+            ("rb1", [f"Set {G} / Fahrzeug 1 / Rucksack R / Beutel RB · 1 Artikel · Set-Protokoll {t[rb]}"], True),
             # Browser S-2.png: der Artikel nach dem inneren Set steht nicht mehr unter dessen Zwischenzeile.
-            ("f2", [f"Außerhalb von Sets · {G} › Fahrzeug 2 · 1 Artikel"], False),
+            ("f2", [f"Außerhalb von Sets · {G} / Fahrzeug 2 · 1 Artikel"], False),
             # b4: Kiste K hat nur das innere Set – trotzdem eine Zeile mit ihrem Set-Protokoll, vor der inneren.
-            ("e1", [f"Set {G} › Kiste K · im ganzen Set 1 Artikel · Set-Protokoll {t[kk]}",
-                    f"Set {G} › Kiste K › Etui E · 1 Artikel · Set-Protokoll {t[ee]}"], True),
+            ("e1", [f"Set {G} / Kiste K · im ganzen Set 1 Artikel · Set-Protokoll {t[kk]}",
+                    f"Set {G} / Kiste K / Etui E · 1 Artikel · Set-Protokoll {t[ee]}"], True),
             # b3: der erste Artikel von A liegt über Tasche1 im inneren Set Y – A steht davor, nicht dahinter.
-            ("y1", [f"Set {G} › Rucksack A · im ganzen Set 2 Artikel · Set-Protokoll {t[a]}",
-                    f"Set {G} › Rucksack A › Tasche1 › Beutel Y · 1 Artikel · Set-Protokoll {t[y]}"], True),
-            ("t2", [f"Set {G} › Rucksack A (Fortsetzung) · 1 Artikel"], True),
+            ("y1", [f"Set {G} / Rucksack A · im ganzen Set 2 Artikel · Set-Protokoll {t[a]}",
+                    f"Set {G} / Rucksack A / Tasche1 / Beutel Y · 1 Artikel · Set-Protokoll {t[y]}"], True),
+            ("t2", [f"Set {G} / Rucksack A (Fortsetzung) · 1 Artikel"], True),
         ]
         assert [(nach_nr[x], z, i) for x, z, i in _zwischen(app, rid)] == erwartet
         # Set-Protokoll von A: A ist die äußerste Ebene – nach Y „Rucksack A (Fortsetzung)“, nicht unter Y.
         assert [(nach_nr[x], z, i) for x, z, i in _zwischen(app, rid, a)] == [
-            ("y1", [f"Set {G} › Rucksack A › Tasche1 › Beutel Y · 1 Artikel · Set-Protokoll {t[y]}"], True),
-            ("t2", [f"Set {G} › Rucksack A (Fortsetzung) · 1 Artikel"], False)]
+            ("y1", [f"Set {G} / Rucksack A / Tasche1 / Beutel Y · 1 Artikel · Set-Protokoll {t[y]}"], True),
+            ("t2", [f"Set {G} / Rucksack A (Fortsetzung) · 1 Artikel"], False)]
         assert [(nach_nr[x], z) for x, z, _ in _zwischen(app, rid, rr)] == [
-            ("r1", []), ("rb1", [f"Set {G} › Fahrzeug 1 › Rucksack R › Beutel RB · 1 Artikel · Set-Protokoll {t[rb]}"])]
+            ("r1", []), ("rb1", [f"Set {G} / Fahrzeug 1 / Rucksack R / Beutel RB · 1 Artikel · Set-Protokoll {t[rb]}"])]
         # So steht es auch im PDF.
         pfad = zeilen(app, "SELECT pdf_path FROM mat_round WHERE id = ?", (rid,))[0]["pdf_path"]
         with open(os.path.join(tmp, pfad), "rb") as fh:
@@ -526,7 +526,7 @@ def test_zwischenzeilen():
         for _, texte, _ in erwartet:
             for text in texte:
                 assert text in haupt, text
-        assert haupt.index(f"Set {G} › Kiste K · im ganzen") < haupt.index(f"Set {G} › Kiste K › Etui E")
+        assert haupt.index(f"Set {G} / Kiste K · im ganzen") < haupt.index(f"Set {G} / Kiste K / Etui E")
         # Ein Durchgang direkt auf dem Set A: A als äußerste Ebene, wie im Set-Protokoll.
         rid2 = w.post(f"{API}/durchgaenge", json={"folder_id": a, "titel": "Platzhalter A"}).json["durchgang"]["id"]
         for name in ("y1", "t2"):
@@ -534,7 +534,7 @@ def test_zwischenzeilen():
             pruefung_festschreiben(p, iid, rid2)
         assert w.post(f"{API}/durchgaenge/{rid2}/abschliessen", json={}).status_code == 200
         assert [(nach_nr[x], z) for x, z, _ in _zwischen(app, rid2)][1] == \
-            ("t2", [f"Set {G} › Rucksack A (Fortsetzung) · 1 Artikel"])
+            ("t2", [f"Set {G} / Rucksack A (Fortsetzung) · 1 Artikel"])
     print("Zwischenzeilen bestanden.")
 
 

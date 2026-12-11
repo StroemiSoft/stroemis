@@ -68,8 +68,13 @@ def datum_text(s):
         return s
 
 
+# Pfadtrenner der Protokolle: „ / “ wie Oberfläche, CSV und Import (UI/UX-Audit DP-07, Entscheidung „für alles a“, 12).
+# Bis zum 11.12.2026 stand hier „ › “ – festgeschriebene Protokolle behalten ihn, nur neu gesetzte schreiben „ / “.
+PFADTRENNER = " / "
+
+
 def _pfad_text(fid):
-    return " › ".join(o["name"] for o in bestand.pfad(fid)) if fid else ""
+    return PFADTRENNER.join(o["name"] for o in bestand.pfad(fid)) if fid else ""
 
 
 def protokoll_id(art, nummer, ts):
@@ -354,7 +359,7 @@ def _png(png):
 
 def _artikel(item, produkt, ordner_id):
     from . import pdf
-    kategorie = " › ".join(k["name"] for k in katalog.kategorie_pfad(produkt["category_id"]))
+    kategorie = PFADTRENNER.join(k["name"] for k in katalog.kategorie_pfad(produkt["category_id"]))
     gliederung = bestand.gliederung_von(ordner_id) if ordner_id else None
     url = qr.adresse(item["qr_token"])
     # Der Name mit der Beschreibung als Zusatz dahinter, ohne Strich und grau wie in der Oberfläche (basis.html, Makro
@@ -730,7 +735,7 @@ def set_ordner_von(eintraege, wurzel):
 
 def _ordnung(e, wurzel):
     """Sortierschlüssel der Artikelliste: der Weg unter wurzel als Folge von Ordnern (nicht als Text – „Rucksack 1-B“
-    stünde sonst zwischen „Rucksack 1“ und „Rucksack 1 › Tasche“), auf jeder Ebene erst die Artikel direkt im Ordner,
+    stünde sonst zwischen „Rucksack 1“ und „Rucksack 1 / Tasche“), auf jeder Ebene erst die Artikel direkt im Ordner,
     dann Unterordner, die kein Set sind, dann die Sets – so stehen die Artikel eines Sets sicher zusammen. Artikel, die
     den Bereich verlassen haben, stehen am Ende."""
     unter = _unter(e, wurzel)

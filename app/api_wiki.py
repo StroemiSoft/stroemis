@@ -2041,11 +2041,21 @@ def _export_name(title):
 def _download_name(title, endung):
     """Name der heruntergeladenen Datei: Titel, Datum und Uhrzeit („DEMO-Start_2026-10-27_1546.md“) – wie die Dateien
     der Materialablage (zeitstempel, designsprache „Dateien auf Abruf“). Ohne Uhrzeit bot Chrome auf Android beim
-    zweiten Abruf die alte Datei an (UI/UX vor dem Merge, A12). Die Namen IM ZIP bleiben die Seitentitel – der Import
-    liest den Titel daraus."""
-    from .material.services import zeitstempel
+    zweiten Abruf die alte Datei an (UI/UX vor dem Merge, A12). Seit DP-14 (UI/UX-Audit) mit demselben Helfer für den
+    Titel: „Platzhalter – Grundlagenartikel“ wird „Platzhalter-Grundlagenartikel“, Leerzeichen „_“. Die Namen IM ZIP
+    bleiben die Seitentitel (_export_name) – der Import liest den Titel daraus."""
+    from .material.services import dateiname, zeitstempel
 
-    return f"{_export_name(title)}_{zeitstempel()}.{endung}"
+    return f"{dateiname(title, 'seite')}_{zeitstempel()}.{endung}"
+
+
+def _herunterladen(daten, mimetype, name):
+    """Antwort zum Speichern mit der gemeinsamen Kopfzeile der Downloads (filename* und ASCII-Ersatz, DP-14)."""
+    from flask import send_file
+
+    from .material.services import mit_dateiname
+
+    return mit_dateiname(send_file(daten, mimetype=mimetype, as_attachment=True, download_name=name), name)
 
 
 def _export_inhalt(p):
@@ -2080,8 +2090,6 @@ def _descendants(pid):
 @wiki_required
 def export_page(pid):
     """Seite als Markdown-Datei oder – mit children=1 – als ZIP samt Unterseiten und Anhängen."""
-    from flask import send_file
-
     p = _get_page(pid)
     if not p:
         return jsonify(error="Seite nicht gefunden"), 404
@@ -2090,11 +2098,11 @@ def export_page(pid):
     with_children = request.args.get("children") == "1"
 
     if not with_children:
-        # send_file schreibt den Namen RFC-5987-kodiert – eine rohe Kopfzeile mit „α“ oder
+        # Der Name steht RFC-5987-kodiert in der Kopfzeile (mit_dateiname) – eine rohe Kopfzeile mit „α“ oder
         # kyrillischen Buchstaben ließ gunicorn (latin-1) die Antwort abbrechen.
         body = _export_inhalt(p).encode("utf-8")
-        return send_file(io.BytesIO(body), mimetype="text/markdown; charset=utf-8", as_attachment=True,
-                         download_name=_download_name(p["title"], "md"))
+        # text/markdown ohne eigenes charset: Flask hängt „charset=utf-8“ selbst an (vorher stand es doppelt, DP-14).
+        return _herunterladen(io.BytesIO(body), "text/markdown", _download_name(p["title"], "md"))
 
     # Beschränkte Unterseiten gehören nicht in den Export.
     pages = [p, *[k for k in _descendants(pid) if can_read(_get_page(int(k["id"])) or k)]]
@@ -2154,8 +2162,7 @@ def export_page(pid):
         return jsonify(error=f"Der Export wäre größer als {EXPORT_MAX_BYTES // 1024 ** 3} GB. Bitte "
                              "Unterseiten einzeln exportieren."), 413
     buf.seek(0)
-    return send_file(buf, mimetype="application/zip", as_attachment=True,
-                     download_name=_download_name(p["title"], "zip"))
+    return _herunterladen(buf, "application/zip", _download_name(p["title"], "zip"))
 
 
 # --- Import (Wunsch vom 25.10.2026) -------------------------------------------------------

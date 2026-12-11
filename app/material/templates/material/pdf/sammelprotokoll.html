@@ -24,6 +24,8 @@ table.artikel-liste td { padding: 1mm 1.3mm; }
 table.artikel-liste .klein { font-size: 7pt; color: var(--grau); }
 .erg-instandsetzen { font-weight: 700; color: var(--schwarz); }
 .erg-aussondern, .erg-aussondern_empfohlen { font-weight: 700; color: var(--rot-dunkel); }
+/* Grün wie im Prüfprotokoll, im Lebenslauf und in der Oberfläche (UI/UX-Audit DP-09) – das Wort steht immer dabei. */
+.erg-einsatzbereit { color: var(--ok); }
 .zustand-nicht_geprueft { font-weight: 700; color: var(--rot-dunkel); }
 .zustand-ausgenommen { color: var(--schwarz); }
 tr.offen .nr-marke { background: var(--rot); color: #ffffff; font-weight: 700; }
@@ -33,7 +35,7 @@ tr.set-kopf td { padding: 2.5mm 1.3mm .8mm; border-bottom: .8pt solid var(--lini
 tr.set-kopf { break-after: avoid; }
 /* Eine Zwischenzeile bleibt mit den ersten zwei Artikeln ihres Sets zusammen (der erste über break-after oben). */
 table.artikel-liste tr.set-kopf + tr:not(.set-kopf) + tr:not(.set-kopf) { break-before: avoid; }
-/* Der Pfad bricht an › und Leerzeichen um, nicht mitten im Ordnernamen („Flaschenzugta-sche“). */
+/* Der Pfad bricht an „ / “ und Leerzeichen um, nicht mitten im Ordnernamen („Flaschenzugta-sche“). */
 tr.set-kopf td { hyphens: manual; overflow-wrap: normal; }
 tr.im-set td.nr { border-left: 1.2mm solid var(--linie); }
 table.verzeichnis td { padding: .9mm 1.3mm; }
@@ -84,7 +86,7 @@ table.verzeichnis .hash { font-size: 7pt; }
         <thead><tr><th scope="col">Name</th><th scope="col">Urkunde</th><th scope="col" class="zahl">Prüfungen</th><th scope="col">Unterschrift</th></tr></thead>
         <tbody>
         {%- for p in pruefer %}
-          <tr><td class="wert">{{ p.name }}</td><td class="mono">{{ p.urkunde }}</td><td class="zahl">{{ p.anzahl }}</td>
+          <tr><td class="wert name">{{ p.name }}</td><td class="mono">{{ p.urkunde }}</td><td class="zahl">{{ p.anzahl }}</td>
             <td class="u">{% if p.unterschrift %}<img src="{{ p.unterschrift }}" alt="Unterschrift">{% else %}<span class="hinweis">keine hinterlegt</span>{% endif %}</td></tr>
         {%- endfor %}
         </tbody>
@@ -115,14 +117,14 @@ table.verzeichnis .hash { font-size: 7pt; }
       <tr class="{{ 'offen' if a.zustand == 'nicht_geprueft' }}{{ ' im-set' if a.im_set }}">
         <td class="nr zahl"><span class="nr-marke">{{ a.nr }}</span></td>
         <td><div class="mono">{{ a.inventarnummer }}</div><div class="klein mono">{{ a.seriennummer }}</div>{% if a.seriennummer_vormals %}<div class="berichtigung">{{ a.seriennummer_vormals }}</div>{% endif %}</td>
-        <td><div class="wert">{{ produkt_mit_zusatz(a) }}</div>{% if a.produkt_vormals %}<div class="berichtigung">{{ a.produkt_vormals }}</div>{% endif %}<div class="klein">{{ a.ordner }}</div></td>
+        <td><div class="wert name">{{ produkt_mit_zusatz(a) }}</div>{% if a.produkt_vormals %}<div class="berichtigung">{{ a.produkt_vormals }}</div>{% endif %}<div class="klein name">{{ a.ordner }}</div></td>
         <td>
           {%- if a.zustand == "erledigt" %}<span class="erg-{{ a.ergebnis }}">{{ a.ergebnis_text }}</span>
           {%- elif a.zustand == "ausgenommen" %}<span class="zustand-ausgenommen">ausgenommen</span>
             {%- if a.ausnahme %}<div class="klein">{{ a.ausnahme }}</div>{% endif %}
           {%- else %}<span class="zustand-nicht_geprueft">nicht geprüft</span>{% endif -%}
         </td>
-        <td>{% if a.datum %}{{ a.datum }}{% endif %}{% if a.pruefer %}<div class="klein">{{ a.pruefer }}{% if a.urkunde %}, {{ a.urkunde }}{% endif %}</div>{% endif %}</td>
+        <td>{% if a.datum %}{{ a.datum }}{% endif %}{% if a.pruefer %}<div class="klein name">{{ a.pruefer }}{% if a.urkunde %}, {{ a.urkunde }}{% endif %}</div>{% endif %}</td>
         <td>{% if a.protokoll_id %}<span class="mono">{{ a.protokoll_id }}</span>{% if a.berichtigung %}<div class="berichtigung">Berichtigung</div>{% endif %}{% endif %}</td>
       </tr>
     {%- endfor %}
@@ -161,7 +163,7 @@ table.verzeichnis .hash { font-size: 7pt; }
     <thead><tr><th scope="col">Protokoll-ID</th><th scope="col">Set</th><th scope="col" class="zahl">Artikel</th><th scope="col">SHA-256 der Datei</th></tr></thead>
     <tbody>
     {%- for t in set_protokolle %}
-      <tr><td class="mono">{{ t.protokoll_id }}</td><td>{{ t.ordner }}</td><td class="zahl">{{ t.artikel }}</td>
+      <tr><td class="mono">{{ t.protokoll_id }}</td><td class="name">{{ t.ordner }}</td><td class="zahl">{{ t.artikel }}</td>
         <td><span class="hash">{{ t.file_sha256 }}</span></td></tr>
     {%- endfor %}
     </tbody>

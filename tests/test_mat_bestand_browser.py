@@ -170,7 +170,7 @@ def zweig(u, d, s, breite, touch):
     vorbereiten(s, f"/materialablage/ordner/{d['gid']}")
     # Überschriften: Pfad relativ zur Gliederung, Baumreihenfolge, leere Ordner fehlen, Gesperrt dabei.
     koepfe = s.js("[...document.querySelectorAll('tr.mat-zweig-kopf th a')].map((a) => a.textContent.trim())")
-    assert koepfe == ["Platzhalter Fahrzeug", "Platzhalter Lager › Platzhalter Regal", "Gesperrt"], koepfe
+    assert koepfe == ["Platzhalter Fahrzeug", "Platzhalter Lager / Platzhalter Regal", "Gesperrt"], koepfe
     gruppen = s.js("[...document.querySelectorAll('tbody.mat-zweig-gruppe')].map((t) => +t.dataset.gruppe)")
     assert gruppen[:3] == [d["gid"], d["fahrzeug"], d["regal"]] and len(gruppen) == 4, gruppen
     assert s.js("[...document.querySelectorAll('tr.mat-zweig-kopf th')].every((th) => th.getAttribute('scope') === 'rowgroup')")

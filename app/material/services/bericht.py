@@ -583,4 +583,4 @@ def csv(fid, jahr, sicht=None, pruefer_nennen=False):
             "" if aus else x["maengel"],
             x["inspector_name"] if pruefer_nennen else "", (x["inspector_certificate"] or "") if pruefer_nennen else "",
             x["remarks"] or "", "ja" if x["demo"] else "nein"])
-    return export.csv_bytes(CSV_SPALTEN, zeilen), _name(o, jahr, demo, pruefer_nennen, "Pruefungen", ".csv")
+    return export.csv_bytes(CSV_SPALTEN, zeilen), _name(o, jahr, demo, pruefer_nennen, "Prüfungen", ".csv")

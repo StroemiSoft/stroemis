@@ -206,7 +206,7 @@ table.liste td.artversion { hyphens: manual; overflow-wrap: break-word; }
     <tbody>
     {%- for d in dokumente %}
       <tr>
-        <td><div class="wert">{{ d.titel }}</div><div class="hinweis">aus {{ d.herkunft }}</div>
+        <td><div class="wert name">{{ d.titel }}</div><div class="hinweis name">aus {{ d.herkunft }}</div>
           {%- if d.sha256 %}<div class="pruefsumme"><span class="lbl">SHA-256</span> <span class="hash">{{ d.sha256 }}</span></div>{% endif %}</td>
         <td class="artversion">{{ d.art }}{% if d.version %}<div class="hinweis">{{ d.version }}</div>{% endif %}</td>
         <td class="datum">{{ d.gueltig_ab }}</td>
@@ -229,7 +229,7 @@ table.liste td.artversion { hyphens: manual; overflow-wrap: break-word; }
     {%- for a in anhaenge %}
       <tr>
         <td class="nr zahl">{{ a.nr }}</td>
-        <td><div class="wert">{{ a.titel }}</div><div class="hinweis">{{ a.art }} · hochgeladen {{ a.hochgeladen }}</div>
+        <td><div class="wert name">{{ a.titel }}</div><div class="hinweis">{{ a.art }} · hochgeladen {{ a.hochgeladen }}</div>
           {%- if a.sha256 %}<div class="pruefsumme"><span class="lbl">SHA-256</span> <span class="hash">{{ a.sha256 }}</span></div>{% endif %}</td>
         <td class="zahl">{{ a.seiten }}</td>
         <td>{{ "ja" if a.angefuegt else "nein" }}</td>

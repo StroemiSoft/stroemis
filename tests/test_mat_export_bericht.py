@@ -66,7 +66,7 @@ def test_csv():
         assert r.status_code == 200 and r.mimetype == "text/csv", (r.status_code, r.mimetype)
         heute = _heute()
         cd = r.headers["Content-Disposition"]
-        assert cd.startswith("attachment") and re.search(rf"Artikel_Fahrzeug GW-Wasserrettung_{heute.isoformat()}_\d{{4}}\.csv", cd), cd
+        assert cd.startswith("attachment") and re.search(rf"Artikel_Fahrzeug_GW-Wasserrettung_{heute.isoformat()}_\d{{4}}\.csv", cd), cd
         assert "no-store" in r.headers["Cache-Control"], r.headers["Cache-Control"]
         kopf, zeilen = csv_lesen(r.data)
         assert kopf == list(export.ARTIKEL_SPALTEN), kopf
@@ -111,7 +111,7 @@ def test_csv():
         assert {x["Inventarnummer"]: x["in Prüfung bei"] for x in zeilen}[a["textil"]["inventory_no"]] == "pruefer"
         # Die Gliederung: alle fünf, auch der ausgesonderte (in „Ausgesondert“) und das Lager; Umlaute im Dateinamen.
         r = f.get(f"/materialablage/export/{o['gid']}.csv")
-        assert r.status_code == 200 and "filename*=UTF-8''Artikel_OG%20%C3%9Cbungsstadt_" in r.headers["Content-Disposition"]
+        assert r.status_code == 200 and "filename*=UTF-8''Artikel_OG_%C3%9Cbungsstadt_" in r.headers["Content-Disposition"]
         _, zeilen = csv_lesen(r.data)
         assert {x["Inventarnummer"] for x in zeilen} == {v["inventory_no"] for v in a.values()}
         w = {x["Inventarnummer"]: x for x in zeilen}[a["weg"]["inventory_no"]]
@@ -125,7 +125,7 @@ def test_csv():
         # Formel-Schutz und Dateiname auch einzeln.
         assert [export._zelle(v) for v in ("=A1", "+1", "-1", "@x", "\tx", "\rx", "a=b", "", None, 12)] == \
             ["'=A1", "'+1", "'-1", "'@x", "'\tx", "'\rx", "a=b", "", "", "12"]
-        assert export.dateiname("OG › Wache/Süd 🚒") == "OG _ Wache_Süd _" and export.dateiname("...") == "Export"
+        assert export.dateiname("OG › Wache/Süd 🚒") == "OG_Wache_Süd" and export.dateiname("...") == "Export"
     print("CSV-Exporttest bestanden.")
 
 
@@ -171,7 +171,7 @@ def test_zip():
                            protokoll_zeile(app, rid=o["rid"]), protokoll_zeile(app, o["aus"]))
         r = f.get(f"/materialablage/export/{o['fz']}-protokolle.zip")
         assert r.status_code == 200 and r.mimetype == "application/zip", r.status_code
-        assert re.search(rf"Protokolle_Fahrzeug GW-Wasserrettung_{_heute().isoformat()}_\d{{4}}\.zip", r.headers["Content-Disposition"])
+        assert re.search(rf"Protokolle_Fahrzeug_GW-Wasserrettung_{_heute().isoformat()}_\d{{4}}\.zip", r.headers["Content-Disposition"])
         assert "no-store" in r.headers["Cache-Control"]
         z, kopf, verz = zip_lesen(r.data)
         assert kopf == list(export.VERZEICHNIS_SPALTEN), kopf
@@ -252,9 +252,9 @@ def test_zip():
 def test_dateiname_ascii():
     """Der ASCII-Ersatzname eines Downloads schreibt „ue“ statt das „ü“ zu verlieren; filename* trägt den echten Namen."""
     from app.material.services import export
-    kopf = export.anhang_kopf("Protokolle_Jahresprüfung 2026_S-2026-000001.zip")
-    assert kopf == ('attachment; filename="Protokolle_Jahrespruefung 2026_S-2026-000001.zip"; '
-                    "filename*=UTF-8''Protokolle_Jahrespr%C3%BCfung%202026_S-2026-000001.zip"), kopf
+    kopf = export.anhang_kopf("Protokolle_Jahresprüfung_2026_S-2026-000001.zip")
+    assert kopf == ('attachment; filename="Protokolle_Jahrespruefung_2026_S-2026-000001.zip"; '
+                    "filename*=UTF-8''Protokolle_Jahrespr%C3%BCfung_2026_S-2026-000001.zip"), kopf
     assert 'filename="Grosse_Oefen_Uebung.csv"' in export.anhang_kopf("Große_Öfen_Übung.csv")
     print("Dateiname bestanden.")
 
@@ -487,7 +487,7 @@ def test_bericht_rechte_und_eingaben():
         text = _flach(" ".join(seiten))
         assert "<img src=x onerror=alert(1)>" in text, text[:600]
         cd = r.headers["Content-Disposition"]
-        assert cd.startswith("inline") and re.search(rf"Jahresbericht_OG _img src_x onerror_alert_1__{J}_\d{{4}}-\d{{2}}-\d{{2}}_\d{{4}}\.pdf", cd), cd
+        assert cd.startswith("inline") and re.search(rf"Jahresbericht_OG_img_src_x_onerror_alert_1_{J}_\d{{4}}-\d{{2}}-\d{{2}}_\d{{4}}\.pdf", cd), cd
         # Protokollzeile ohne Namen: Ordner, Jahr, Konto, Haken.
         import logging
         aufgezeichnet = []
@@ -518,7 +518,7 @@ def test_bericht_pdf_und_csv():
         r, seiten = pdf_abruf(f, f"/materialablage/ordner/{gid}/bericht-{J}.pdf", pfad)
         cd = r.headers["Content-Disposition"]
         # DEMO enthalten: Präfix im Dateinamen, [DEMO] im Kopf, Zahl im Bericht; sonst Titel, Fuß, Blöcke.
-        assert cd.startswith("inline") and re.search(rf"DEMO-Jahresbericht_OG Berichtstadt_{J}_\d{{4}}-\d{{2}}-\d{{2}}_\d{{4}}\.pdf", cd), cd
+        assert cd.startswith("inline") and re.search(rf"DEMO-Jahresbericht_OG_Berichtstadt_{J}_\d{{4}}-\d{{2}}-\d{{2}}_\d{{4}}\.pdf", cd), cd
         assert r.headers["Content-Security-Policy"] == CSP_PDF and "no-store" in r.headers["Cache-Control"]
         text = _flach(" ".join(seiten))
         for wert in (f"[DEMO] Jahresbericht OG Berichtstadt {J}", "kein Prüfnachweis", "nicht festgeschrieben",
@@ -548,7 +548,7 @@ def test_bericht_pdf_und_csv():
             assert lauf.returncode == 0 and "PASS" in lauf.stdout, (lauf.returncode, lauf.stdout[-800:], lauf.stderr[-800:])
         # Mit Haken: Prüferliste und Aussonderer, eigener Dateiname.
         r, seiten = pdf_abruf(f, f"/materialablage/ordner/{gid}/bericht-{J}-mit-pruefern.pdf", pfad)
-        assert re.search(rf"DEMO-Jahresbericht_OG Berichtstadt_{J}-mit-pruefern_\d{{4}}-\d{{2}}-\d{{2}}_\d{{4}}\.pdf", r.headers["Content-Disposition"])
+        assert re.search(rf"DEMO-Jahresbericht_OG_Berichtstadt_{J}-mit-pruefern_\d{{4}}-\d{{2}}-\d{{2}}_\d{{4}}\.pdf", r.headers["Content-Disposition"])
         text = _flach(" ".join(seiten))
         assert "Prüfer im Jahr" in text and re.search(r"\bpruefer\b", text) and "1012-4711" in text and "durch wart" in text, text[-2500:]
         # Vorjahr als PDF: ein anderes Jahr im Titel.
@@ -560,7 +560,7 @@ def test_bericht_pdf_und_csv():
         r = f.get(f"/materialablage/export/{gid}-pruefungen-{J}.csv")
         assert r.status_code == 200 and r.mimetype == "text/csv", r.status_code
         cd = r.headers["Content-Disposition"]
-        assert cd.startswith("attachment") and re.search(rf"Pruefungen_OG Berichtstadt_{J}_\d{{4}}-\d{{2}}-\d{{2}}_\d{{4}}\.csv", cd), cd
+        assert cd.startswith("attachment") and re.search(rf"Pruefungen_OG_Berichtstadt_{J}_\d{{4}}-\d{{2}}-\d{{2}}_\d{{4}}\.csv", cd), cd
         kopf, zeilen = csv_lesen(r.data)
         assert kopf == list(dienst.CSV_SPALTEN) and "kritischer Mangel" not in kopf, kopf
         assert len(zeilen) == 7 and sum(1 for z in zeilen if z["Art"] == "Aussonderungsprotokoll") == 2, [z["Art"] for z in zeilen]
@@ -583,7 +583,7 @@ def test_bericht_pdf_und_csv():
         assert "1012-4711" not in roh and "pruefer" not in roh and ";wart;" not in roh
         # Mit Haken: beide Spalten gefüllt.
         r = f.get(f"/materialablage/export/{gid}-pruefungen-{J}-mit-pruefern.csv")
-        assert re.search(rf"Pruefungen_OG Berichtstadt_{J}-mit-pruefern_\d{{4}}-\d{{2}}-\d{{2}}_\d{{4}}\.csv", r.headers["Content-Disposition"])
+        assert re.search(rf"Pruefungen_OG_Berichtstadt_{J}-mit-pruefern_\d{{4}}-\d{{2}}-\d{{2}}_\d{{4}}\.csv", r.headers["Content-Disposition"])
         kopf, zeilen = csv_lesen(r.data)
         assert {(z["Prüfer"], z["Urkundennummer"]) for z in zeilen} == {("pruefer", "1012-4711"), ("wart", "")}, zeilen
         # Vorjahr: nur die Eingangsprüfung.

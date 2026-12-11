@@ -23,7 +23,6 @@ eine temporäre Datei unter TMP_DIR – wie beim Wiki-Export – und höchstens 
 import csv
 import io
 import os
-import re
 import tempfile
 import zipfile
 from datetime import datetime
@@ -32,7 +31,9 @@ from flask import current_app
 
 from ... import db
 from ..models import ERGEBNISSE, MATERIALARTEN
-from . import ZONE, Abgelehnt, bestand, heute, katalog, laenge_text, protokoll, zeitstempel
+# dateiname und anhang_kopf: der gemeinsame Helfer für Dateinamen (services, DP-14) – hier für die Aufrufer weiter
+# als export.dateiname bzw. export.anhang_kopf erreichbar.
+from . import ZONE, Abgelehnt, anhang_kopf, bestand, dateiname, heute, katalog, laenge_text, protokoll, zeitstempel  # noqa: F401
 from . import status as st
 from .faelligkeit import im_unterbaum
 from .interval import wirksam
@@ -78,26 +79,6 @@ PRUEFUNG_SQL = ("SELECT x.id, x.item_id, x.round_id, x.protocol_id, x.inspector_
                 f"{bestand.demo_sql('i', 'p')} AS artikel_demo, r.title AS durchgang "
                 "FROM mat_inspection x JOIN mat_item i ON i.id = x.item_id JOIN mat_product p ON p.id = i.product_id "
                 "LEFT JOIN mat_round r ON r.id = x.round_id ")
-
-
-def dateiname(text):
-    """Teil eines Dateinamens aus Ordnername oder Nummer – ohne Pfadtrenner und Sonderzeichen (wie _export_name im
-    Wiki). Umlaute bleiben; send_file(download_name=…) schreibt sie RFC-5987-kodiert in die Kopfzeile."""
-    name = re.sub(r"[^\w .\-]+", "_", text or "", flags=re.UNICODE).strip(" .") or "Export"
-    return name[:120]
-
-
-UMLAUTE = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss"})
-
-
-def anhang_kopf(name):
-    """Content-Disposition eines Downloads: der Name nach RFC 5987 (filename*) und als Ersatz für alte Programme in
-    ASCII mit „ue“ statt „ü“ – den Ersatz von send_file (Werkzeug) verlöre das „ü“ ganz („Jahresprufung“)."""
-    import unicodedata
-    from urllib.parse import quote
-    ersatz = unicodedata.normalize("NFKD", name.translate(UMLAUTE)).encode("ascii", "ignore").decode("ascii")
-    ersatz = re.sub(r"[^\w .\-]+", "_", ersatz) or "Export"
-    return f'attachment; filename="{ersatz}"; ' + "filename*=UTF-8''" + quote(name, safe="")
 
 
 def _zelle(wert):
@@ -266,10 +247,11 @@ def durchgang_zip(rid):
         if pfad:
             dateien.append((pfad, name))
         zeilen.append(_sammel_zeile(row, name, zustand) if art == "sammel" else _set_zeile(row, name, zustand))
-    # Mit Datum und Uhrzeit des Abrufs wie jede Datei auf Abruf, ohne Leerzeichen (UI/UX vor dem Merge, B13) – die
-    # Kennung des Sammelprotokolls bleibt im Namen, die Protokolle darin sind festgeschrieben.
-    titel = re.sub(r"\s+", "_", dateiname(r["title"]))
-    return _zip_schreiben(zeilen, dateien), f"Protokolle_{titel}_{r['protocol_id']}_{zeitstempel()}.zip"
+    # Mit Datum und Uhrzeit des Abrufs wie jede Datei auf Abruf, ohne Leerzeichen (UI/UX vor dem Merge, B13; seit DP-14
+    # für alle Downloads in dateiname) – die Kennung des Sammelprotokolls bleibt im Namen, die Protokolle darin sind
+    # festgeschrieben.
+    return (_zip_schreiben(zeilen, dateien),
+            f"Protokolle_{dateiname(r['title'])}_{r['protocol_id']}_{zeitstempel()}.zip")
 
 
 def protokolle_zip(fid):

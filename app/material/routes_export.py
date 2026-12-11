@@ -13,7 +13,7 @@ from flask import current_app, redirect, render_template, request, send_file, ur
 from .. import db
 from ..auth import attempts_exceeded, current_user, note_attempt
 from .routes import seiten
-from .services import Abgelehnt, antwort_privat, export, lebenslauf, zeitstempel
+from .services import Abgelehnt, antwort_privat, export, lebenslauf, mit_dateiname, zeitstempel
 from .services.rechte import NUR_GRUNDRECHT, _bezug, darf, zugang, zugang_meldung
 
 
@@ -55,9 +55,7 @@ _privat = antwort_privat
 
 def _download(daten, mimetype, name):
     """Datei zum Speichern – mit lesbarem ASCII-Ersatznamen („Jahrespruefung“ statt „Jahresprufung“)."""
-    resp = send_file(daten, mimetype=mimetype, as_attachment=True, download_name=name)
-    resp.headers["Content-Disposition"] = export.anhang_kopf(name)
-    return _privat(resp)
+    return _privat(mit_dateiname(send_file(daten, mimetype=mimetype, as_attachment=True, download_name=name), name))
 
 
 @seiten.get("/materialablage/export/<int:fid>.csv")
@@ -132,8 +130,8 @@ def lebenslauf_pdf(iid):
         return _fehler(exc)
     # Name mit Uhrzeit und Kennung, die Adresse trägt vom Knopf einen Zeitstempel (?stand=…, hier übergangen): Chrome auf
     # Android legt das PDF als Download ab und öffnete beim nächsten Tippen die alte Datei (Meldung vom 26.10.2026).
-    resp = send_file(io.BytesIO(daten), mimetype="application/pdf",
-                     download_name=f"Lebenslauf_{export.dateiname(inventarnummer)}_{zeitstempel()}_{kennung}.pdf")
+    name = f"Lebenslauf_{export.dateiname(inventarnummer)}_{zeitstempel()}_{kennung}.pdf"
+    resp = mit_dateiname(send_file(io.BytesIO(daten), mimetype="application/pdf", download_name=name), name, "inline")
     # Wie bei _protokoll_senden ohne „sandbox“ – sonst zeigt der PDF-Betrachter von Chrome die Datei nicht an.
     resp.headers["Content-Security-Policy"] = "default-src 'none'; object-src 'self'; img-src 'self' data:"
     return _privat(resp)

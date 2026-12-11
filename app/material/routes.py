@@ -29,7 +29,7 @@ from . import models
 from .services import (Abgelehnt, anhang, bestand, bestandsimport, durchgang, eingabe, globalprotokoll, globalsuche,
                        journal, katalog, kennung, medien as medien_dienst, meldung, protokoll, pruefung, search,
                        unterschrift)
-from .services import anleitung, antrag, erinnerung, mailprotokoll, mangel, psa, recherche, rueckruf, stueckliste
+from .services import anleitung, antrag, erinnerung, mailprotokoll, mangel, mit_dateiname, psa, recherche, rueckruf, stueckliste
 from .services import status as st
 from .services import ueberblick
 from .services.bestand import FremdeDublette
@@ -310,8 +310,9 @@ def _protokoll_senden(row, quelle, kennung_wert, inventarnummer=None, auch=()):
         pfad = protokoll.datei(row)
     except Abgelehnt as exc:
         return render_template("error.html", user=u, code=exc.code, message=str(exc)), exc.code
-    resp = send_file(pfad, mimetype="application/pdf", download_name=protokoll.dateiname(row, inventarnummer),
-                     max_age=60 * 60 * 24, conditional=True)
+    name = protokoll.dateiname(row, inventarnummer)
+    resp = mit_dateiname(send_file(pfad, mimetype="application/pdf", download_name=name, max_age=60 * 60 * 24,
+                                   conditional=True), name, "inline")
     resp.cache_control.public = None
     resp.cache_control.private = True
     # Kein „sandbox“ wie bei Anhängen: Damit zeigt der PDF-Betrachter von Chrome die Datei nicht an. Ein Protokoll

@@ -52,9 +52,11 @@
   <h2>Letzte Prüfung</h2>
   {%- set lp = aussonderung.letzte_pruefung %}
   {%- if lp %}
+  {#- Die Protokoll-ID in Monospace wie jede Kennung im PDF (UI/UX-Audit DP-10). #}
+  {%- set lp_id %}{% if lp.protokoll_id %}<span class="mono">{{ lp.protokoll_id }}</span>{% endif %}{% endset %}
   {{ felder([
       ("Prüftag", lp.datum), ("Art der Prüfung", lp.art), ("Ergebnis", lp.ergebnis_text),
-      ("Prüfer", lp.pruefer), ("Prüfprotokoll", lp.protokoll_id),
+      ("Prüfer", lp.pruefer), ("Prüfprotokoll", lp_id if lp.protokoll_id else ""),
     ]) }}
   {%- else %}
   <p class="hinweis">Für diesen Artikel ist keine abgeschlossene Prüfung verzeichnet.</p>

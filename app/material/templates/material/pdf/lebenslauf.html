@@ -4,7 +4,7 @@
    Weitergeben oder als Aussonderungsnachweis. Auf Abruf gesetzt, nie festgeschrieben; keine Unterschrift, keine
    Protokoll-ID, aber seit Schritt 31 eine Kennung L-<jahr>-<nr> (dokument.kennung) im Kopf und Fuß und unten der
    Prüfsummen-Stempel wie bei den Protokollen (deshalb dieselben 24 mm Rand unten). Jede Prüfung nennt ihr Protokoll mit
-   der Prüfsumme der Datei. Daten laut services/lebenslauf.py (dokument, artikel, zustand, hinweis, pruefungen,
+   der Prüfsumme der Datei. Daten laut services/lebenslauf.py (dokument, artikel, zustand, hinweise, pruefungen,
    durchgaenge, rueckrufe, ereignisse, ereignisse_gekuerzt). #}
 {% block titel %}Lebenslauf {{ artikel.inventarnummer }}{% endblock %}
 {% block keywords %}strömis-lebenslauf {{ artikel.inventarnummer }} {{ dokument.kennung }}{% endblock %}
@@ -75,13 +75,13 @@ table.ereignisse .aenderung .feld { color: var(--grau); }
     {% endblock %}
 
 {% block kopfzeile %}
-{%- if hinweis %}
-{#- „NEU – … Bis dahin nicht einsetzen.“ rot wie gesperrt (Maßnahmenplan 08.12.2026, Phase 1, F8; vorher grau). #}
-<div class="kasten{{ ' rot' if zustand.status in ('ausgesondert', 'gesperrt', 'lebensdauer', 'neu') }}">
+{#- Je Banner der Artikelansicht ein Kasten (lebenslauf._hinweise, UI/UX-Audit DP-08) – rot, wo das Banner rot ist. #}
+{%- for hinweis in hinweise %}
+<div class="kasten{{ ' rot' if hinweis.rot }}">
   <div class="titel">{{ hinweis.titel }}</div>
   <div class="text">{{ hinweis.text }}</div>
 </div>
-{%- endif %}
+{%- endfor %}
 {% endblock %}
 
 {% block inhalt %}
@@ -94,7 +94,7 @@ table.ereignisse .aenderung .feld { color: var(--grau); }
     <thead><tr><th scope="col">Bestandteil</th><th scope="col">Seriennummern</th></tr></thead>
     <tbody>
     {%- for b in bestandteile %}
-      <tr><td><span class="text">{{ b.text }}</span></td><td><span class="text">{{ b.nummern or "–" }}</span></td></tr>
+      <tr><td class="name"><span class="text">{{ b.text }}</span></td><td><span class="text">{{ b.nummern or "–" }}</span></td></tr>
     {%- endfor %}
     </tbody>
   </table>
@@ -125,10 +125,10 @@ table.ereignisse .aenderung .feld { color: var(--grau); }
       <tr class="haupt">
         <td class="nr">{{ x.nr }}</td>
         <td class="datum">{{ x.datum }}</td>
-        <td>{{ x.art }}
+        <td class="name">{{ x.art }}
           {%- if x.berichtigung_von %}<br><span class="marke rot">BERICHTIGUNG</span>{% endif %}
           {%- if x.berichtigt_durch %}<br><span class="marke">BERICHTIGT</span>{% endif %}</td>
-        <td>{{ x.pruefer }}{% if x.urkunde %}<div class="hinweis">Urkunde {{ x.urkunde }}</div>{% endif %}</td>
+        <td class="name">{{ x.pruefer }}{% if x.urkunde %}<div class="hinweis">Urkunde {{ x.urkunde }}</div>{% endif %}</td>
         <td class="erg-{{ x.ergebnis }}">{{ x.ergebnis_text }}</td>
         <td class="zahl">{{ "–" if x.maengel is none else x.maengel }}</td>
         <td class="datum">{{ x.naechste }}</td>
@@ -166,7 +166,7 @@ table.ereignisse .aenderung .feld { color: var(--grau); }
     <thead><tr><th scope="col">Durchgang</th><th scope="col">Ordner</th><th scope="col">Zeitraum</th><th scope="col">Dieser Artikel</th></tr></thead>
     {%- for r in durchgaenge %}
     <tbody class="runde">
-      <tr class="haupt"><td>{{ r.titel }}</td><td>{{ r.ordner }}</td><td>{{ r.zeitraum }}</td><td>{{ r.darin }}</td></tr>
+      <tr class="haupt"><td class="name">{{ r.titel }}</td><td class="name">{{ r.ordner }}</td><td>{{ r.zeitraum }}</td><td>{{ r.darin }}</td></tr>
       <tr class="detail"><td colspan="4">
         {%- if r.protokoll_id %}<div class="pruefsumme"><span class="lbl">Sammelprotokoll</span><span class="mono">{{ r.protokoll_id }}</span>
           <span class="lbl">SHA-256 der Datei</span><span class="hash">{{ r.datei_sha256 }}</span></div>
@@ -192,7 +192,7 @@ table.ereignisse .aenderung .feld { color: var(--grau); }
     <tbody>
     {%- for r in rueckrufe %}
       <tr class="{{ hoch([r.beschreibung, r.vermerk]) | trim }}">
-        <td class="zeit">{{ r.angelegt }}<br><span class="hinweis">von {{ r.von }}</span></td>
+        <td class="zeit">{{ r.angelegt }}<br><span class="hinweis name">von {{ r.von }}</span></td>
         <td><strong>{{ r.titel }}</strong> <span class="hinweis">({{ r.betrifft }})</span>
           {%- if r.beschreibung %}<div class="text">{{ r.beschreibung }}</div>{% endif %}
           {%- if r.link %}<div class="text">Meldung des Herstellers: <span class="mono">{{ r.link }}</span></div>{% endif %}
@@ -227,12 +227,13 @@ table.ereignisse .aenderung .feld { color: var(--grau); }
     {%- for e in ereignisse %}
       <tr class="{{ hoch((e.felder | map(attribute='vorher') | list) + (e.felder | map(attribute='nachher') | list)) | trim }}">
         <td class="zeit">{{ e.zeit }}</td>
-        <td>{{ e.aktion }}</td>
-        <td>{{ e.von }}</td>
+        <td class="name">{{ e.aktion }}</td>
+        <td class="name">{{ e.von }}</td>
         <td>
           {%- for f in e.felder %}
           <div class="aenderung"><span class="feld">{{ f.feld }}:</span>
-            {% if f.nur_nachher %}<span class="text">{{ f.nachher }}</span>{% else %}<span class="text">{{ f.vorher }}</span> → <span class="text">{{ f.nachher }}</span>{% endif %}</div>
+            {%- set art = "text" ~ (" mono" if f.mono else "") ~ (" name" if f.name else "") %}
+            {% if f.nur_nachher %}<span class="{{ art }}">{{ f.nachher }}</span>{% else %}<span class="{{ art }}">{{ f.vorher }}</span> → <span class="{{ art }}">{{ f.nachher }}</span>{% endif %}</div>
           {%- endfor %}
         </td>
       </tr>

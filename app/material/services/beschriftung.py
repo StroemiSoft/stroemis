@@ -12,10 +12,11 @@ Meldung – nach derselben Regel wie die Oberfläche: für Prüfer und Materialw
 den Melder bei seiner eigenen Meldung (journal_zeilen, maengel). Für alle anderen bleibt es bei „(Person)“ ohne Text –
 der Melder kann die zugeordnete Person sein (Phase 3 · L1). Fotos stehen nie im PDF."""
 import json
+import re
 
 from ..models import ANHANGARTEN, ERGEBNISSE, MATERIALARTEN, NUTZUNGSKLASSEN, ORDNERARTEN, PRUEFARTEN
 from . import laenge_text
-from .protokoll import datum_text, zeit_text
+from .protokoll import PRUEFART_TEXT, datum_text, zeit_text
 
 FELD = {
     "manufacturer": "Hersteller", "model": "Modell", "article_no": "Artikelnummer", "norm": "Norm",
@@ -190,6 +191,13 @@ SET_WERTE = {"lock_cause": {"eigen": "eigener Grund", "set": "mit dem Set"},
 # Journal bleibt, wie es ist; nur die Beschriftung kennt beide Zahlen (ebenso material.js).
 STUFE_MATERIAL = {0: "kein Zugriff", 1: "Mitglied", 2: "Verwaltung", 3: "Verwaltung"}
 _VERWEISE = ("pruefung", "aussonderung", "basis", "empfehlung", "berichtigung", "berichtigt")
+# Im Lebenslauf-PDF (journal_zeilen mit pdf=True, UI/UX-Audit DP-10): Kennungen in Monospace wie überall im PDF, Namen
+# und Pfade ohne Silbentrennung (DP-11), Bild und Foto ohne den internen Dateinamen – die Aktion sagt „Bild geändert“.
+_KENNUNG_FELDER = _VERWEISE + ("protocol_id",)
+_KENNUNG = re.compile(r"[A-Z]-\d{4}-\d{6,}")
+_NAMEN_FELDER = ("ordner", "herkunft", "pfad", "produkt", "name", "kategorie", "heimat", "manufacturer", "model",
+                 "inspector_name", "pruefer")
+_DATEI_FELDER = ("image", "photo")
 # Nutzungsklassen (Schritt 41): Codes und Bezeichnungen stehen fest (Trigger mat_usage_class_fest) – wie NUTZUNG in
 # material.js.
 NUTZUNG = {code: label for code, label, _, _ in NUTZUNGSKLASSEN}
@@ -232,9 +240,10 @@ def _listen_wert(x):
     return json.dumps(x, ensure_ascii=False)
 
 
-def wert_text(v, feld, verweise=None):
+def wert_text(v, feld, verweise=None, pruefarten=PRUEFART_KURZ):
     """Ein Wert aus dem Journal als Text – wie wert() in material.js, nur ohne HTML. verweise: Kennung einer Prüfung →
-    Protokoll-ID; im PDF gibt es keinen Link, die Protokoll-ID findet man dafür im Verzeichnis wieder."""
+    Protokoll-ID; im PDF gibt es keinen Link, die Protokoll-ID findet man dafür im Verzeichnis wieder. pruefarten: die
+    Wörter der Prüfarten – kurz wie in der Oberfläche, im Lebenslauf voll (PRUEFART_TEXT)."""
     if feld == "konto":
         return PERSON if v else "–"
     if v is None or v == "":
@@ -246,7 +255,7 @@ def wert_text(v, feld, verweise=None):
     if feld in ("material_kind", "default_material_kind"):
         return MATERIALARTEN.get(v, str(v))
     if feld in ("kind", "art"):
-        return PRUEFART_KURZ.get(v) or ORDNERARTEN.get(v) or ANHANGARTEN.get(v) or str(v)
+        return pruefarten.get(v) or ORDNERARTEN.get(v) or ANHANGARTEN.get(v) or str(v)
     if feld in ("result", "ergebnis"):
         return ERGEBNISSE.get(v, str(v))
     if feld in _VERWEISE and isinstance(v, int):
@@ -272,14 +281,16 @@ def wert_text(v, feld, verweise=None):
     return str(v)
 
 
-def journal_zeilen(eintraege, verweise=None, mit_entitaet=False, maengel=None):
+def journal_zeilen(eintraege, verweise=None, mit_entitaet=False, maengel=None, pdf=False):
     """Journaleinträge (journal.lesen) als fertige Zeilen fürs PDF: {zeit, aktion, von, felder: [(Feld, vorher,
     nachher)]}. Wie journalHtml(): Bei „angelegt“ und „gelöscht“ keine Felder – nur die Ablage, wenn bekannt –, und
     die technische Ordner- bzw. Produktkennung fällt weg, wo der Pfad bzw. der Produktname dabeisteht. mit_entitaet:
     True – vor jeder Aktion steht, woran sie geschah („Produkt geändert“); eine Menge von Entitäten – nur bei diesen
     (der Lebenslauf: nur bei den Einträgen des Produkts). maengel: {Kennung der Meldung: (Name des Melders,
     Beschreibung)} – nur die Meldungen, deren Inhalt der Leser sehen darf (lebenslauf._maengel); bei „Mangel gemeldet“
-    stehen dann der Name als Handelnder und die Beschreibung als Feld „Mangelbeschreibung“, sonst „(Person)“."""
+    stehen dann der Name als Handelnder und die Beschreibung als Feld „Mangelbeschreibung“, sonst „(Person)“.
+    pdf: für den Lebenslauf (UI/UX-Audit DP-10) – Prüfarten mit vollem Wort wie in seiner Prüfungstabelle, Bild und Foto
+    ohne Dateinamen, je Feld „mono“ (Kennungen) und „name“ (Namen und Pfade) für die Vorlage."""
     out = []
     for j in eintraege:
         vorher, nachher = j.get("vorher") or {}, j.get("nachher") or {}
@@ -293,9 +304,16 @@ def journal_zeilen(eintraege, verweise=None, mit_entitaet=False, maengel=None):
         aktion = AKTION.get(j["action"], j["action"])
         if mit_entitaet is True or (mit_entitaet and j["entity"] in mit_entitaet):
             aktion = f"{ENTITAET.get(j['entity'], j['entity'])} {aktion}"
-        zeilen = [{"feld": feld_name(f, j), "vorher": wert_text(vorher.get(f), f, verweise),
-                   "nachher": wert_text(nachher.get(f), f, verweise),
+        if pdf:
+            felder = [f for f in felder if f not in _DATEI_FELDER]
+        arten = PRUEFART_TEXT if pdf else PRUEFART_KURZ
+        zeilen = [{"feld": feld_name(f, j), "vorher": wert_text(vorher.get(f), f, verweise, arten),
+                   "nachher": wert_text(nachher.get(f), f, verweise, arten),
                    "nur_nachher": j["action"] in ("angelegt",) or f not in vorher} for f in felder]
+        if pdf:
+            for z, f in zip(zeilen, felder):
+                z["mono"] = f in _KENNUNG_FELDER and all(w == "–" or _KENNUNG.fullmatch(w) for w in (z["vorher"], z["nachher"]))
+                z["name"] = f in _NAMEN_FELDER
         von = j.get("user_name") or "–"
         if j["action"] == "mangel_gemeldet":
             # Wer einen Mangel meldet, kann die zugeordnete Person sein – Name und Text nur, wo der Leser sie sehen darf.
