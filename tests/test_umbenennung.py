@@ -196,7 +196,7 @@ def test_namen_in_der_oberflaeche():
         # Spaltenköpfe mit weichen Trennstellen (Gerätetest 01.11.2026, Q2: „Material&shy;ablage“) – der Name bleibt ganz.
         for spalte in ("Ankerplätze", "Strömipedia", "Riegenkarten", "Materialablage", "Leitstelle"):
             assert f'<th scope="col">{spalte}</th>' in html.replace("&shy;", ""), spalte
-        assert "Globale Suchen (Materialablage)" in html and '"module": {' not in html
+        assert "Protokoll der globalen Suche" in html and '"module": {' not in html
         assert '"name": {' in html or "module: {" in html                      # STROEMIS.module für admin.js
         # Frühere öffentliche Strömipedia: seit dem 01.11.2026 nur noch die Weiterleitung zur Anmeldung; die Anmeldeseite
         # verweist nicht mehr auf sie.

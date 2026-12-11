@@ -4,6 +4,69 @@ Erweiterung von strömis.de um Lehrgänge, Teilnehmende, Voraussetzungen, Prüfu
 Stoppuhr, Nachprüfungen, Medien und eine Mängelübersicht für Feedbackrunden – nur für Nutzer mit dem neuen
 Zusatzrecht „Prüfer“.
 
+## UI/UX-Audit – Grundlage Gestaltung (11.12.2026)
+
+Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md (alle Module); hier, was die Riegenkarten betrifft. Kein Schema.
+- Teilnehmerbild ohne Foto grau mit anthrazitfarbenen Initialen statt hellrot (DS-08) – in der Matrix stand der rote
+  Kreis neben roten Mängeln.
+- „in Arbeit“ in der Matrix ist das Zeichen `in-arbeit` aus dem gemeinsamen Satz (DS-04; vorher per CSS gezeichnet).
+- Zwischentitel der Dialoge (Bewertung, Import) als `.zwischentitel` (DS-03; vorher eigene Größe .95rem, Sperrung .04em).
+- Reiter des Lehrgangs mit dem gemeinsamen Randhinweis `.rollrand`/`S.rollrand` (DS-15; vorher eigene Maske).
+- Kästchen der Vorbereitung (`.vk-zeile`) immer 24 px (`--kaestchen`, LS-13); die Haken der Voraussetzungen bleiben 44 px.
+- Fokus des Teilnehmerbilds und der gewählten Ausbilder mit `--fokus-linie`; z-index und Schriftgrößen über die Tokens.
+
+## UI/UX-Audit, Paket P1 „Datenverlust und Fehlbedienung“ (11.12.2026)
+
+Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md (alle Module); hier, was die Riegenkarten betrifft. Kein Schema.
+- **Rollstand (L4-01):** Die Lehrgangsseite behält beim Neuzeichnen den senkrechten Rollstand – nach jedem Häkchen
+  „Voraussetzung“, jeder Bewertung, nach Speichern oder Löschen von Teilnehmenden und nach ↑/↓. Vorher stand man danach
+  wieder oben (Telefon 1399 → 0), das Kästchen mit dem Fokus außerhalb des Bildes. Das Gegenstück dessen, was man
+  angetippt hat (Name, Häkchen, Zelle – gleiche `data-`Angaben), bleibt im Bild, auch wenn sich darüber etwas verschoben
+  hat; bei offenem Dialog erst nach dem Schließen.
+- **Foto im Bewertungsdialog (L4-G01):** Vor dem Hochladen geht kein PUT ohne Änderung mehr hinaus. Vorher löschte er
+  einen leeren Versuch in Arbeit (Foto hochgeladen und im Leuchtkasten wieder gelöscht), und das nächste Foto wurde still
+  nicht hochgeladen. Jetzt: offene Eingaben speichern, ohne Versuch einen anlegen, dann hochladen; fehlt die Kennung
+  trotzdem, meldet es ein Fehler am Knopf (`S.fehlschlag`) statt still abzubrechen. „Alles entfernt – kein Versuch
+  gespeichert“ steht grau, nicht grün. Lehnt der Server die Dateien eines eben dafür angelegten Versuchs alle ab
+  (Dateityp) oder bricht das Hochladen ab, wird der leere Versuch gleich wieder entfernt (PUT ohne Felder, der Server
+  löscht nur einen ganz leeren Versuch in Arbeit) – vorher blieb die Zelle „in Arbeit“, ohne dass etwas erfasst war
+  (Prüfung P1-A02, bestand schon vor P1).
+- **Tab im Editor „Beschreibung“ (L4-03):** Tab und Umschalt+Tab verlassen den Editor außerhalb von Listen und Tabellen
+  (weiter zu Kriterien und „Anlegen“); Einrücken in Listen bleibt, Esc unverändert.
+- **„Änderungen verwerfen?“ im Leistungsdialog (Nachtrag, Frage 8a – Entscheidung des Nutzers vom 11.12.2026):** Im
+  Dialog „Prüfungsleistung anlegen/bearbeiten“ (Lehrgang und Katalog; nur dieser Dialog, alle anderen bleiben) fragen Esc
+  – auch aus der Beschreibung –, „Abbrechen“ und Zurück nach, wenn etwas geändert ist: „Änderungen verwerfen?“ mit
+  „Weiter bearbeiten“ (vorausgewählt, auch Esc) und „Verwerfen“ – wie die Rückfragen des Strömipedia-Editors (F11).
+  „Weiter bearbeiten“ behält alles und setzt den Fokus zurück, wo er vorher stand (auch in die Beschreibung, mit der
+  Schreibmarke); „Verwerfen“ schließt, ohne etwas zu speichern. Geändert heißt: Bezeichnung, Zeitansatz oder Beschreibung
+  weichen vom Stand beim Öffnen ab, beim Anlegen auch der Entwurf der Kriterien, dazu ein angefangenes „Neues Kriterium“;
+  auf den alten Wert zurückgetippt gilt als unverändert. Die Kriterien einer bestehenden Leistung zählen nicht – sie
+  werden beim Verlassen des Felds gespeichert, „Verwerfen“ nähme sie nicht zurück. Ohne Änderungen schließt Esc sofort
+  wie bisher; ✕ und Klick auf den Hintergrund hat dieser Dialog nicht. Esc fängt der Dialog (und die Rückfrage) schon
+  beim Tastendruck ab: Eine Rückfrage, die ohne Klick oder Tippen davor aufgeht, legen Chromium, Firefox und WebKit mit
+  dem Dialog darunter zusammen – das dritte Esc in Folge schloss sonst beide, samt Änderungen. Test:
+  `tests/test_ux_p1n_riegen.py`.
+- **Nachbesserung nach den Prüfungen des Nachtrags (P1N, 11.12.2026):**
+  - Die Rückfrage nennt die Folge: beim Anlegen „Die Prüfungsleistung ist noch nicht angelegt – deine Eingaben gehen
+    verloren.“, beim Bearbeiten „Deine Änderungen an dieser Prüfungsleistung gehen verloren. Bereits gespeicherte
+    Kriterien bleiben.“ (V01; vorher nur Überschrift und Knöpfe).
+  - Esc im Namen eines Kriteriums einer bestehenden Leistung nimmt eine Umbenennung erst zurück, ohne zu speichern; das
+    nächste Esc gilt dem Dialog (V02). Vorher schloss Esc den Dialog, das Feld verlor den Fokus und speicherte – Esc wirkte
+    dort wie „Speichern“.
+  - Während „Speichern“ läuft, fragen Esc, „Abbrechen“ und Zurück nicht und schließen nicht; ist das Speichern fertig,
+    schließt der Dialog von selbst, nach einem Fehler fragen sie wieder wie sonst (A01). Vorher kam „Änderungen
+    verwerfen?“ auch während des Speicherns: „Verwerfen“ schloss, gespeichert wurde trotzdem; blieb die Rückfrage stehen,
+    schloss das Ende des Speicherns den Dialog darunter, und die Rückfrage stand allein. Schließt der Dialog, geht eine
+    noch offene Rückfrage mit zu.
+  - Test ergänzt (A02): Esc aus der unveränderten Beschreibung schließt, nur der Zeitansatz geändert fragt, Esc im
+    Kriterium, verzögertes und gescheitertes Speichern. Die statische Prüfung N3 in `test_module_vor_merge` prüft wieder
+    nur den Esc-Weg im Editor (seit `verwerfenFragen` dahinter steht, war sie immer erfüllt).
+- **Knopfzeile über der Beschreibung (gefunden bei der Geräteprobe des Nachtrags, bestand schon vorher):** Der Text des
+  Editors trägt aus Toast UI `z-index: 20` und lag damit über der klebenden Knopfzeile des Dialogs (`z-index: 2`). Stand
+  die Beschreibung beim Rollen hinter der Knopfzeile – etwa auf dem aufgeklappten Fold (717 × 512) –, traf ein Tipp auf
+  „Abbrechen“ oder „Anlegen“ den Text (Chromium, Firefox, WebKit). Jetzt `z-index: auto` für `.md-editor
+  .toastui-editor-contents` (pruefungen.css).
+
 ## Nachtrag (02.11.2026): Kleinigkeiten aus dem Artikel-Nachzug
 
 Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md (alle Module); hier, was die Riegenkarten betrifft. Kein Schema.
@@ -809,6 +872,8 @@ Aus der Durchsicht vor dem Merge dev → main (bericht_pruefung_vor_merge_browse
   verschluckt jede Esc-Taste (`preventDefault`), der Dialog blieb deshalb offen, solange der Fokus im Editor stand.
   `mdEditorEinrichten` hört jetzt am Editor auf Esc und schließt den Dialog selbst – gilt für die Leistung im Lehrgang
   und im Katalog. Der Fokus geht danach wie bei jedem Dialog an den auslösenden Knopf zurück.
+  Seit dem 11.12.2026 (UI/UX-Audit, Frage 8a) gilt das nur noch ohne Änderungen; ist etwas geändert, fragt Esc – auch
+  aus der Beschreibung – erst „Änderungen verwerfen?“ (siehe „UI/UX-Audit, Paket P1“ oben).
 - **Fokus beim Öffnen auf „Bezeichnung“** – beim Anlegen wie beim Bearbeiten. Toast UI nahm sich beim Anlegen des
   Editors selbst den Fokus (`autofocus`, Vorgabe an); jetzt `autofocus: false`. Am Touchgerät gilt weiter die app-weite
   Regel: Fokus auf den Titel, die Bildschirmtastatur geht nicht von selbst auf.
@@ -1054,3 +1119,48 @@ Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md; hier, was die Riegen
   `--rot`, Stoppuhr-Banner über `--anthrazit`, Diktat „an“ über `--weiss` (gleiche Farben wie bisher im hellen Bild).
 - Der Beschreibungs-Editor (Toast UI) hat keine eigenen Regeln für das dunkle Schema mehr.
 - Test: `tests/test_dunkelmodus_entfernt.py`.
+
+## UI/UX-Audit – GL (11.12.2026)
+
+Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md; hier, was die Riegenkarten betrifft. Kein Schema.
+- **Rückweg (V-01):** Über Lehrgang, Katalogliste und Katalog steht der Pfad „Riegenkarten / …“ (Baustein `.pfad`,
+  ohne Unterstrich, aktuelle Seite ohne Link); bis 600 px wie bisher „← Alle Lehrgänge“ bzw. „← Alle Kataloge“, jetzt
+  mit 44 px Trefferfläche am Finger. Die alte Zeile `a.zurueck` ist fort.
+- **Druckansicht (DP-12, DP-06):** Am Bildschirm „Schließen“ (grau) neben „Drucken“ (rot) – schließt den Tab, den der
+  Lehrgang geöffnet hat, sonst zurück in den Lehrgang auf den Reiter „Mängel“ bzw. „Bewertung“. Auf Papier oben die
+  Kopfzeile „strömis.de · Riegenkarten“ mit Datum; Marken als Umriss in der Statusfarbe (DP-03).
+- **Seitenrand (V-02):** 20 px am Telefon statt 12 px. **Kopfknöpfe (V-03):** gestreckt nur bis 600 px Inhaltsbreite
+  (Container `liste`), vorher bis 760 px Fensterbreite.
+- **Großansicht (L4-13):** Medien und Profilbild mit ✕ in der Fensterecke und Startfokus auf ✕.
+- **Wenig Höhe:** die Regeln für flache Fenster (Stoppuhr, Bewertung, Textfelder) gelten bis 560 statt 500 px.
+- **Plakette „eingefroren“:** In „je Teilnehmende“ rückt sie unter den Namen, wenn beide nicht in die Zeile passen –
+  mit 20 px Seitenrand schob sie die Seite bei 360 px sonst 3 px seitwärts (Übung „Lehrgangsergebnis“).
+- Tests: `tests/test_ux_gl_rueckweg_browser.py`, `tests/test_ux_gl_layout_browser.py`, `tests/test_ux_gl_druck_browser.py`,
+  `tests/test_ux_gl_grossansicht_browser.py`.
+
+## UI/UX-Audit – GV Grundlage Verhalten (11.12.2026)
+
+Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md; hier, was die Riegenkarten betrifft. Kein Schema.
+- **Bewertung (RK-06):** Die klebende Knopfzeile des Bewertungsdialogs hält ihre gemessene Höhe frei (bis 126 px mit
+  dem Speicherstand) – Pflichtmeldung und fokussiertes Feld liegen nicht mehr darunter. „Gespeichert …“ steht nicht
+  grün, solange „mangelhaft“ auf den Kommentar wartet: „Gespeichert 13:02 – „mangelhaft“ wartet auf den Kommentar“.
+- **Fokus (L4-02, RK-03):** Nach Speichern, Löschen, Hochladen, ↑/↓, „Bewertung schließen“ und „Nachprüfung
+  durchführen“ steht der Fokus am Gegenstück im neu Gezeichneten bzw. an der Überschrift des Bereichs, nie auf BODY
+  (Fokuswächter in common.js).
+- **Fehler (DS-10):** Ein Fehlerstil – `aria-invalid` mit Meldung unter dem Feld (`S.feldFehler`); die zweite
+  Markierung `.pruef-dlg .fehler` ist entfernt.
+- **Rückfragen (LS-07):** Lehrgang, Katalog und Medium löschen fragen „Lehrgang „Name“ löschen?“ mit der Folge als Satz.
+- **Platzhalter (LS-G01):** „Funktion“ im Lehrgang zeigt auf schmalen Feldern die Kurzform, vorgelesen „Funktion
+  (optional)“.
+- **Zum Inhalt (SN-04, SN-10):** landet unter der Kopfleiste (vorher 24 px darunter verdeckt).
+
+## UI/UX-Audit – GT Texte und Begriffe (11.12.2026)
+
+Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md; hier, was die Riegenkarten betrifft. Kein Schema.
+- „Importieren“ im Kopf und im Menü „Mehr“ (statt „Import“), Dialog „Teilnehmerliste importieren“ (+ „– Vorschau“).
+- „Kopie anlegen“ im Menü eines Lehrgangs (statt „Kopieren“), Dialog „Kopie des Lehrgangs anlegen“ mit Fuß „Anlegen“;
+  auch „Lehrgang anlegen“ schließt mit „Anlegen“.
+- Funktionen in der Auswahlliste: „Referierende“ und „Helfende“; Platzhalter der Personensuche „Name oder E-Mail“, die
+  Mindestlänge im Hilfetext darüber („… (ab 2 Zeichen).“ – der längere Platzhalter wurde am Telefon abgeschnitten). Die Rollen „Ausbilder“ und „Prüfer“ bleiben.
+- Hochladegrenze mit Komma (`S.groesseMb`), Seitentitel der Mängelübersicht wie die h1.
+- Test: `tests/test_ux_gt_texte.py` (Riegenkarten).

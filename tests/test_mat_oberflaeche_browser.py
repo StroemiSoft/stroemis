@@ -471,7 +471,7 @@ ZEILE_JS = r"""(() => { const z = document.querySelector('#mat-suchzeile'), nav 
            formen: document.querySelectorAll('form.mat-suche').length, felder: document.querySelectorAll('input[name="q"]').length,
            formIn: f ? (f.closest('.mat-suchzeile') ? 'zeile' : f.closest('.mat-nav') ? 'nav' : '?') : null,
            aufIn: auf ? (auf.closest('.mat-suchzeile') ? 'zeile' : auf.closest('.mat-nav') ? 'nav' : '?') : null,
-           auf: auf ? { text: auf.textContent, h: Math.round(auf.getBoundingClientRect().height), w: Math.round(auf.getBoundingClientRect().width),
+           auf: auf ? { text: auf.textContent, sym: !!auf.querySelector('use[href="#sym-menue"]'), h: Math.round(auf.getBoundingClientRect().height), w: Math.round(auf.getBoundingClientRect().width),
                         textPos: getComputedStyle(auf.querySelector('.mat-side-auf-text')).position,
                         textB: Math.round(auf.querySelector('.mat-side-auf-text').getBoundingClientRect().width) } : null,
            lupe: lupe ? { hidden: lupe.hidden, sicht: sicht(lupe), expanded: lupe.getAttribute('aria-expanded') } : null,
@@ -510,7 +510,7 @@ def suchzeile_telefon(u, d, t):
                               "kinder": ["mat-side-auf", "mat-suche"]}, (pfad, z)
         assert z["formen"] == 1 and z["felder"] == 1 and z["formIn"] == "zeile" and z["aufIn"] == "zeile", (pfad, z)
         assert z["lupe"]["hidden"] and not z["lupe"]["sicht"] and z["suche"]["submit"] == "none", (pfad, z)
-        assert z["auf"]["h"] >= 44 and z["auf"]["w"] >= 44 and z["auf"]["text"] == "☰ Ordner", (pfad, z)
+        assert z["auf"]["h"] >= 44 and z["auf"]["w"] >= 44 and z["auf"]["text"] == " Ordner" and z["auf"]["sym"], (pfad, z)   # Zeichen „menue“ (DS-04)
         assert z["auf"]["textPos"] == "absolute" and z["auf"]["textB"] <= 1, (pfad, z)
         assert z["suche"]["ph"] == VOLL and z["suche"]["aria"] == ARIA, (pfad, z)
         assert z["scrollPadding"] == "126px", (pfad, z)          # Kopfleiste 52 + 74
@@ -591,7 +591,7 @@ def suchzeile_katalog_pruefung(u, d, t):
                formen: document.querySelectorAll('form.mat-suche').length, lupe: Boolean(document.querySelector('#mat-lupe')),
                qh: Math.round(q.getBoundingClientRect().height), ph: q.placeholder, kurz: q.dataset.kurz, aria: q.getAttribute('aria-label'), lang: q.dataset.lang }; })()""")
     assert not k["zeile"] and k["imInhalt"] == "mat-inhalt" and k["vorH1"] and k["auf"] == 1 and k["aufIn"], k
-    assert k["aufText"] == "☰ Kategorien" and k["aufH"] >= 44 and k["textPos"] == "absolute", k
+    assert k["aufText"] == " Kategorien" and k["aufH"] >= 44 and k["textPos"] == "absolute", k
     assert k["formen"] == 0 and not k["lupe"] and k["qh"] >= 44, k
     assert k["aria"] == k["lang"] == "Produkte suchen: Hersteller, Modell, Bemerkung, Artikelnummer, Norm", k
     assert k["ph"] in [k["lang"]] + k["kurz"].split("|") and k["ph"] != k["lang"], k
@@ -872,7 +872,7 @@ def uebersicht(u, d, s, t):
                hash: location.hash, fokus: document.activeElement.id,
                gerollt: scrollY > 0 && (scrollY >= document.scrollingElement.scrollHeight - innerHeight - 1 || t.getBoundingClientRect().top < 150) }; })()""")
     assert f["rolle"] == "group" and f["name"] == "Status" and "c-tabs" in f["klasse"] and "mat-filter" in f["klasse"], f
-    assert f["gewaehlt"].startswith("überfällig") and all(p in ("true", "false") and g == "0" and w == "nowrap" for p, g, w in f["knoepfe"]), f
+    assert f["gewaehlt"].startswith("Überfällig") and all(p in ("true", "false") and g == "0" and w == "nowrap" for p, g, w in f["knoepfe"]), f
     # Die Marke rollt zu „Zu prüfen“ (so weit die Seite rollt), setzt den Fokus darauf und verschwindet aus der Adresse.
     assert f["tab"] == "-1" and f["abschnitt"] == "zu-pruefen" and f["hash"] == "" and f["fokus"] == "pr-zu-titel" and f["gerollt"], f
     # Am Finger: Zahlen der Fälligkeiten 44 px ohne höhere Zeile (Farbfläche bleibt: background-clip).
@@ -1472,7 +1472,7 @@ def mehr_und_filter(u, d, s, t):
     assert da(t, f"{klappe}.textContent.trim() === 'Filter (1)' && document.activeElement && document.activeElement.dataset.f === 'neu'")
     assert t.js("document.querySelector('#pr-filter').getClientRects().length > 0")
     assert t.js("document.querySelector('.mat-filterklappe-stand').textContent.replace(/\\s+/g, ' ').trim()") == \
-        "Gefiltert: Status „neu (Eingangsprüfung)“ – Filter zurücksetzen"
+        "Gefiltert: Status „Neu (Eingangsprüfung)“ – Filter zurücksetzen"
     z = t.js("(() => { const f = document.querySelector('.mat-filterklappe-knopf').getBoundingClientRect(), w = document.querySelector('.mat-sortwahl select').getBoundingClientRect(); return [f.top, f.bottom, w.top, w.bottom]; })()")
     assert z[2] < z[1] and z[0] < z[3], z
     tippe(t, ".mat-filterklappe-stand .lnk")
@@ -1999,7 +1999,7 @@ def farben_und_kopfleiste(u, d, s, t):
     laden(s, "/materialablage/bestand", "#mat-inhalt .mat-baum .mat-zahl.s-gesperrt")
     # Systemordner tragen das Schloss als eigenes Zeichen (nicht vorgelesen), nicht im Namen.
     sch = s.js("[...document.querySelectorAll('#mat-inhalt .mat-schloss')].map((e) => [e.textContent, e.getAttribute('aria-hidden'), (() => { const k = e.parentElement.cloneNode(true); k.querySelector('.mat-schloss').remove(); return k.textContent.includes('🔒'); })()])")
-    assert sch and all(x == ["🔒", "true", False] for x in sch), sch
+    assert sch and all(x == ["", "true", False] for x in sch), sch   # das Zeichen „schloss“ (DS-04) statt „🔒“
     z = s.js("(() => { const c = getComputedStyle(document.querySelector('#mat-inhalt .mat-baum .mat-zahl.s-gesperrt')); return [c.backgroundColor, c.color]; })()")
     assert z == [tok("--status-gesperrt-fl", "backgroundColor"), tok("--status-gesperrt-text")], z
     als(u, t, "materialwart")
@@ -2145,7 +2145,7 @@ def pruefen_und_formular(u, d, s, t):
     assert h[0].startswith("Aussonderung ") and h[1] == 0, h
     als(u, s, "matverwaltung")
     laden(s, f"/materialablage/katalog/formular/{d['formular']}", "select.fp-art")
-    assert da(s, "document.title.startsWith('Platzhalter-Formular Varianten v1 – ') && document.title.endsWith('Materialablage – strömis.de')", 5), s.js("document.title")
+    assert da(s, "document.title.startsWith('Platzhalter-Formular Varianten Version 1 – ') && document.title.endsWith('Materialablage – strömis.de')", 5), s.js("document.title")
     f = s.js("""(() => { const k = [...document.querySelectorAll('#mat-inhalt .page-head button[data-act]')].filter((b) => !b.closest('details')).map((b) => [b.dataset.act, b.className]);
       const m = [...document.querySelectorAll('#mat-inhalt .page-head details.mat-menue [role=menuitem]')].map((e) => e.dataset.act);
       return { k, m }; })()""")
@@ -2216,7 +2216,7 @@ def leerzustand(u, d, s, t):
     assert r.status_code == 200, r.get_json()
     als(u, s, "materialwart")
     groesse(s, 1280, 900)
-    laden(s, "/materialablage/pruefungen", "#pr-runden .leerzustand")
+    laden(s, "/materialablage/pruefungen", "#pr-teile:not([hidden]) #pr-runden .leerzustand")   # erst, wenn alle Teile stehen (sonst unter Last verborgen)
     m = s.js(LEER)
     assert m["leer"] == "Gerade läuft kein Prüfdurchgang." and m["rot"] == 0, m
     assert m["knopf"] == {"klasse": "btn secondary", "text": "+ Prüfdurchgang anlegen", "h": m["knopf"]["h"], "sicht": True}, m
@@ -2224,11 +2224,11 @@ def leerzustand(u, d, s, t):
     assert da(s, "document.querySelector('dialog[open] h2') && document.querySelector('dialog[open] h2').textContent === 'Prüfdurchgang anlegen'"), s.js(LEER)
     alle_zu(s)
     als(u, t, "materialwart")
-    laden(t, "/materialablage/pruefungen", "#pr-runden .leerzustand")
+    laden(t, "/materialablage/pruefungen", "#pr-teile:not([hidden]) #pr-runden .leerzustand")
     m = t.js(LEER)
     assert m["knopf"] and m["knopf"]["sicht"] and m["knopf"]["h"] >= 44, m
     als(u, s, "mitglied")
-    laden(s, "/materialablage/pruefungen", "#pr-runden .leerzustand")
+    laden(s, "/materialablage/pruefungen", "#pr-teile:not([hidden]) #pr-runden .leerzustand")
     m = s.js(LEER)
     assert m["leer"] == "Gerade läuft kein Prüfdurchgang." and m["knopf"] is None, m
 
@@ -2321,8 +2321,8 @@ FLAECHEN_JS = """(() => { const k = document.createElement('div');
 
 
 def zurueck_und_felder(u, d, s):
-    """Am Rechner: Die Ordnerleiste steht neben dem Inhalt und ist bedienbar (nicht inert), ihr Kopf „Ordner“ in der
-    kleinen Schrift (14 px, fett, Anthrazit); Hilfetexte auf dem roten Importhinweis und im Kasten „Gemeldete Mängel“ in
+    """Am Rechner: Die Ordnerleiste steht neben dem Inhalt und ist bedienbar (nicht inert), ihr Kopf „Ordner“ als
+    Zwischentitel (14 px, fett, grau, Versalien); Hilfetexte auf dem roten Importhinweis und im Kasten „Gemeldete Mängel“ in
     Anthrazit. Zurück schließt die Großansicht eines Produktfotos und den Dialog „Unterschreiben“. „Artikel ausnehmen“
     meldet den fehlenden Pflichtgrund am Feld; „Prüfung beginnen“ verweist auf den Satz darüber; „Anlegen und nächsten
     Artikel“ erklärt sich im title."""
@@ -2335,7 +2335,8 @@ def zurueck_und_felder(u, d, s):
     laden(s, f"/materialablage/ordner/{d['fach']}", "#mat-artikel-titel")
     tok = lambda name, eig="color": s.js(f"{TOKEN_JS}({json.dumps(name)}, {json.dumps(eig)})")  # noqa: E731
     assert s.js("[document.querySelector('#mat-side').inert, document.querySelector('#mat-side').hasAttribute('aria-hidden')]") == [False, False]
-    assert stil(s, "#mat-side .mat-side-kopf a", "fontSize", "fontWeight", "color") == [tok("--fs-klein", "fontSize"), "700", tok("--anthrazit")]
+    # Der Kopf ist ein Zwischentitel wie „Inhalt“ der Strömipedia (.zwischentitel, UI/UX-Audit DS-03): grau, Versalien.
+    assert stil(s, "#mat-side .mat-side-kopf a", "fontSize", "fontWeight", "color", "textTransform") == [tok("--fs-klein", "fontSize"), "700", tok("--grau"), "uppercase"]
     assert s.js(FLAECHEN_JS) == [tok("--anthrazit")] * 4, s.js(FLAECHEN_JS)
     # „Anlegen und nächsten Artikel“: der Satz im title, keine Zeile darunter.
     laden(s, f"/materialablage/artikel/neu?ordner={d['fach']}", "#an-q")

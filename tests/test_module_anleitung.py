@@ -218,7 +218,7 @@ def test_vorlagen_beim_anlegen():
     # Seit Plan Phase 6 (F11) fragt leaveEditor über S.confirm und ruft den Schritt nach „Verwerfen“ noch einmal.
     for stelle in ('api("/api/wiki/templates")', "const leer = () => { if (leaveEditor(leer)) openEditor({ parent_id: parentId }); };",
                    "if (!vorlagen.length) return leer();",
-                   '<h2>Neue Seite</h2>', 'zeile("", "Leer", true)', '<button class="btn" id="nv-los" type="button">Weiter</button>',
+                   '<h2>Seite anlegen</h2>', 'zeile("", "Leer", true)', '<button class="btn" id="nv-los" type="button">Weiter</button>',
                    '?leise=1`', "if (!v.is_template)", "if (!leaveEditor(weiter)) { los.disabled = false; return; }",
                    "openEditor({ parent_id: parentId, content: inhalt });"):
         assert stelle in teil, stelle
@@ -329,7 +329,7 @@ def test_css_der_riegenkarten():
     """C2: „mangelhaft Kriterien 2/3“ bleibt in der Zelle; C3: Abstand über „Spalten und Zuordnung“."""
     css = lesen("app/static/css/pruefungen.css")
     assert "/* Nachtrag 01.11.2026 (C2)" in css and ".zelle .txt > :is(.anhang, .krit-stand) { display: inline-block; }" in css
-    assert '<h3 class="abgesetzt">Spalten und Zuordnung</h3>' in lesen(JS["pruefungen"])
+    assert '<h3 class="zwischentitel abgesetzt">Spalten und Zuordnung</h3>' in lesen(JS["pruefungen"])   # Zwischentitel seit DS-03
     assert "h3.abgesetzt { margin-top: 18px; }" in lesen("app/static/css/app.css")
 
 

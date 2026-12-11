@@ -3,7 +3,7 @@ python tests/test_wiki_geraetetest.py  oder  pytest tests/test_wiki_geraetetest.
 
   W5/B10  Speicherstand sofort: „Ungespeichert“ nach der Eingabe, „Speichert …“, dann „Gespeichert HH:MM“; Live-Region.
   FT12    „/“-Menü im sichtbaren Bereich: höchstens 40 % hoch, über dem Cursor, wenn darunter der Platz fehlt.
-  Q4/Q1   Artikel-Leiste bis 500 px Höhe und mit Tastatur nicht klebend; der Cursor bleibt unter den Leisten sichtbar.
+  Q4/Q1   Artikel-Leiste bis 560 px Höhe (bis 11.12.2026 500 px) und mit Tastatur nicht klebend; der Cursor bleibt unter den Leisten sichtbar.
   T1      Artikel-Leiste einzeilig: Pfad nimmt nur den Rest und kürzt den Mittelteil, „Teilen“/„Inhaltsverzeichnis“
           weichen am Finger in „⋯“ aus.
   FT1     Inhaltsverzeichnis in „⋯“ (Lesen und Bearbeiten), als Dialog, wenn keine Gliederung neben dem Text steht.
@@ -64,7 +64,7 @@ def test_slash_menue():
 
 def test_leisten_und_cursor():
     css = lies("app/static/css/app.css")
-    hoehe = abschnitt(css, "@media (max-height: 500px) {\n  .wiki-head", "\n}")
+    hoehe = abschnitt(css, "@media (max-height: 560px) {\n  .wiki-head", "\n}")
     assert "position: static;" in hoehe
     assert "html.tastatur .wiki-head, html.tastatur .wiki-head.editing-head { position: static; }" in css
     js = lies("app/static/js/wiki.js")
@@ -114,7 +114,7 @@ def test_inhaltsverzeichnis_im_menue():
 
 def test_aufgabenlisten():
     css = lies("app/static/css/app.css")
-    assert ".wiki-content li > input[type=checkbox] { width: 24px; height: 24px;" in css
+    assert ".wiki-content li > input[type=checkbox] { width: var(--kaestchen); height: var(--kaestchen);" in css   # 24 px (LS-13)
     md = lies("app/static/js/markdown.js")
     block = abschnitt(md, 'wurzel.querySelectorAll("li > input[type=checkbox]")', "// Bilder und Videos")
     assert 'kaestchen.setAttribute("aria-label"' in block and 'querySelectorAll("ul, ol, input")' in block
@@ -126,7 +126,9 @@ def test_kommentar_blatt_und_meldungen():
     assert "function kommentarBlatt(c) {" in js
     assert "if (c && schmalesRaster.matches) return kommentarBlatt(c);" in js
     aktionen = abschnitt(js, "function kommentarAktionen(wurzel, zu) {", "function renderComments()")
-    assert 'toast(c.resolved ? "Kommentar wieder geöffnet" : "Kommentar erledigt");' in aktionen
+    # „Erledigt“ mit „Rückgängig“ in der Meldung (UI/UX-Audit L3-01; im Browser: tests/test_ux_p1_wiki.py).
+    assert 'toast("Kommentar wieder geöffnet")' in aktionen
+    assert 'toast("Kommentar erledigt", false, { aktion: "Rückgängig"' in aktionen
     assert 'toast("Kommentar gelöscht")' in aktionen
     assert "kommentarAktionen(commentsEl);" in js
 

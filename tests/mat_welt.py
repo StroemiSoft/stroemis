@@ -2365,7 +2365,7 @@ def start_daten(c):
 
 
 def uebersicht_schalten(c, fid, wert):
-    """Den Schalter „Nicht in „Fälligkeiten je Ordner“ zeigen“ (overview_off) eines Ordners setzen – liefert die Antwort.
+    """Den Schalter „Nicht in „Fälligkeiten je Ordner“ anzeigen“ (overview_off) eines Ordners setzen – liefert die Antwort.
     (Bis Dezember 2026 test_material_uebersicht_aus._aus.)"""
     return c.put(f"{API}/ordner/{fid}", json={"overview_off": wert})
 

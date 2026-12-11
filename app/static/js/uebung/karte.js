@@ -3,7 +3,7 @@
    TEILE – tests/test_einfuehrung.py vergleicht beide; Durchläufe in tests/test_einfuehrung_karte.py).
 
    Übungsbestand: drei Alben „Übungsalbum A“ (Seiltechnik), „Übungsalbum B“ (Gewässer), „Übungsalbum C“ (Sonstiges) mit je
-   zwei bis drei Übungsbildern, versetzt um den Kartenmittelpunkt (STROEMIS.mapCenter) – keine echten Orte. Ansprechpartner
+   zwei bis drei Übungsbildern, versetzt um den Kartenmittelpunkt (STROEMIS.mapCenter) – keine echten Orte. Ansprechperson
    „Übungsperson A“ (example.invalid). Die Adresssuche findet immer den „Übungsort“ am Kartenmittelpunkt. Bilder nur unter
    /static/uebung/karte/ (Vorschau, Großansicht und Original) – erzeugt mit scripts/uebungsdateien.py. Kennungen im
    Bereich 920000001–920000099: Alben ab 920000001, Bilder ab 920000011, Übungsperson A 920000090.

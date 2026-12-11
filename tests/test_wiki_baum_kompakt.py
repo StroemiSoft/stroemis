@@ -26,7 +26,7 @@ def test_regeln_im_finger_block():
     regeln = [
         ".tree .row { min-height: 36px; }",
         ".tree .row-add, .tree .row-menu { width: 44px; height: 36px; margin-left: 0; }",
-        ".tree .tg { width: 44px; height: 36px; margin: 0 -10px; position: relative; z-index: 1; }",
+        ".tree .tg { width: 44px; height: 36px; margin: 0 -10px; position: relative; z-index: var(--z-inhalt); }",
         ".tree a { padding-top: 6px; padding-bottom: 6px; padding-left: 8px; }",
         ".tree .baum-titel { white-space: normal; text-overflow: clip; overflow-wrap: break-word; hyphens: auto; flex-basis: 0; }",
         ".tree > ul a { min-height: 36px; line-height: 1.25; flex-wrap: wrap; align-content: center; }",
@@ -82,7 +82,7 @@ def test_menue_nur_an_der_offenen_seite():
     maus = "@media (hover: hover) and (pointer: fine)"
     assert umgebung(css, ".tree .row:hover .row-add, .tree .row:hover .row-menu { opacity: 1; }") == maus
     assert umgebung(css, ".tree .row:has(:focus-visible) :is(.row-add, .row-menu) { opacity: 1; }") == ""
-    assert umgebung(css, ".tree .row-add, .tree .row-menu, .code-copy { opacity: 1; }") == "@media (hover: none), (pointer: coarse)"
+    assert umgebung(css, ".tree .row-add, .tree .row-menu, .code-copy { opacity: 1; }") == "@media (pointer: coarse)"
 
 
 def test_maus_unveraendert():

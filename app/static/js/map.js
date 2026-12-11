@@ -47,11 +47,10 @@
       : null;
     /* Beschriftung über dem Luftbild: Ohne Straßen-, Orts- und Gewässernamen ist ein Luftbild
        zur Orientierung mühsam – man sieht die Kiesbank, weiß aber nicht, an welchem Fluss.
-       Die Ebenen liegen in einer eigenen Schicht über den Kacheln (350 steht zwischen
-       Kachel- und Markierungsebene), damit die Reihenfolge unabhängig davon stimmt, wann
-       welche Ebene dazukommt. Sie gehören zum Luftbild und gehen mit ihm. */
+       Die Ebenen liegen in einer eigenen Schicht über den Kacheln (--z-karte-beschriftung in
+       app.css, zwischen Kachel- und Markierungsebene), damit die Reihenfolge unabhängig davon
+       stimmt, wann welche Ebene dazukommt. Sie gehören zum Luftbild und gehen mit ihm. */
     state.map.createPane("beschriftung");
-    state.map.getPane("beschriftung").style.zIndex = 350;
     state.map.getPane("beschriftung").style.pointerEvents = "none";
     const beschriftung = L.layerGroup(
       (STROEMIS.satLabelsUrl || "").split(",").map((u) => u.trim()).filter(Boolean)
@@ -83,8 +82,8 @@
       onAdd() {
         const div = L.DomUtil.create("div", "leaflet-bar");
         const a = L.DomUtil.create("a", "locate-me", div);
-        a.href = "#"; a.title = "Meinen Standort anzeigen"; a.textContent = "◎"; a.setAttribute("role", "button");
-        // Das Zeichen allein wäre der Name fürs Vorlesen („◎“) – der Knopf heißt, was er tut (UI/UX vor dem Merge C3).
+        a.href = "#"; a.title = "Meinen Standort anzeigen"; a.innerHTML = S.symbol("ortung"); a.setAttribute("role", "button");
+        // Gezeichnetes Zeichen (DS-04; vorher „◎“ aus der Ersatzschrift); der Knopf heißt, was er tut (UI/UX vor dem Merge C3).
         a.setAttribute("aria-label", "Meinen Standort anzeigen");
         L.DomEvent.on(a, "click", (e) => {
           L.DomEvent.preventDefault(e);
@@ -99,7 +98,10 @@
       ortungEnde();
       state.standort = e.latlng;
       if (state.meMarker) state.map.removeLayer(state.meMarker);
-      state.meMarker = L.circleMarker(e.latlng, { radius: 7, color: "#fff", weight: 2, fillColor: "#0069b4", fillOpacity: .95 }).addTo(state.map);
+      // Der eigene Standort in der Wasserfarbe aus app.css (--wasser, Farbrollen) statt einer festen Zahl (DS-07).
+      const farbe = (n, sonst) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || sonst;
+      state.meMarker = L.circleMarker(e.latlng, { radius: 7, color: farbe("--weiss", "#fff"), weight: 2, fillColor: farbe("--wasser", "#0069b4"),
+        fillOpacity: .95 }).addTo(state.map);
       if (state.locating) onMapClick({ latlng: e.latlng });
       if (state.liste) listeZeichnen();          // „in der Nähe“ sortiert jetzt nach Entfernung
     });
@@ -232,18 +234,11 @@
   /* Am Telefon rollen die Filter in EINER Zeile seitlich (Plan Phase 5c, F42; app.css .karten-filter): Wie bei den Reitern
      der Materialablage zeigt ein ausgeblendeter Rand, dass in diese Richtung noch ein Filter kommt. Breiter passt alles,
      dann trägt die Zeile keine der beiden Klassen. Gemessen wird nach dem Zeichnen der Zahlen, beim Rollen und wenn
-     sich die Breite ändert (Drehen, Schriftgröße). */
+     sich die Breite ändert (Drehen, Schriftgröße) – der gemeinsame Baustein S.rollrand (common.js, app.css .rollrand). */
   function filterRand() {
-    if (!filterZeile) return;
-    const links = filterZeile.scrollLeft, rest = filterZeile.scrollWidth - filterZeile.clientWidth;
-    filterZeile.classList.toggle("rollt-links", links > 1);
-    filterZeile.classList.toggle("rollt-rechts", rest - links > 1);
+    if (filterZeile) S.rollrand(filterZeile);
   }
-  if (filterZeile) {
-    filterZeile.addEventListener("scroll", filterRand, { passive: true });
-    if (window.ResizeObserver) new ResizeObserver(filterRand).observe(filterZeile);
-    else window.addEventListener("resize", filterRand);
-  }
+  filterRand();
 
   chips.forEach((b) => b.addEventListener("click", () => {
     chips.forEach((x) => { x.classList.remove("active"); x.setAttribute("aria-pressed", "false"); });
@@ -332,7 +327,7 @@
     if (neu ? inhalt.fokus !== false : fokusDrin && !panel.contains(document.activeElement)) panelTitle.focus({ preventScroll: true });
   }
   function closePanel() {
-    const zurueck = panel.contains(document.activeElement) || document.activeElement === document.body;
+    const zurueck = panel.contains(document.activeElement) || S.fokusFrei();
     const ausloeser = panelAusloeser;
     panelAusloeser = null;
     panelInhalt = "";
@@ -351,12 +346,13 @@
     }
   }
   $("#panel-close").addEventListener("click", closePanel);
-  // Zurück schließt die Seitenleiste (Alben, Album) wie „✕“ (UI/UX vor dem Merge, A1).
-  S.klassenVerlauf(panel, "open", closePanel);
+  // Zurück (UI/UX vor dem Merge, A1) und Esc (UI/UX-Audit AP-18 – Esc schloss nur die Großansicht) schließen die
+  // Seitenleiste (Alben, Album) wie „✕“ – S.schublade; inert und Fokus regeln panelAuf und closePanel selbst.
+  S.schublade(panel, { schliessen: closePanel, gilt: () => true, inert: false, fokus: false });
 
   /* --- Suche und Liste „in der Nähe“ (Gerätetest 01.11.2026, B8) ----------------------------------------------------
      Ein bestimmtes Objekt fand man am Telefon nur durch Zoomen und Tippen. Das Suchfeld über der Karte sucht in den
-     Angaben der Alben (Titel, Beschreibung, Gliederung des Ansprechpartners – einen eigenen Ort hat ein Album nicht,
+     Angaben der Alben (Titel, Beschreibung, Gliederung der Ansprechperson – einen eigenen Ort hat ein Album nicht,
      er steht meist im Titel oder in der Beschreibung); die Karte zeigt dann nur die Bilder der Treffer. „Alben“ schaltet
      die Liste auf und zu: mit bekanntem Standort nach Entfernung sortiert, sonst alphabetisch mit dem Angebot, den
      Standort zu verwenden. Alle Alben bleiben in der Liste – kein seitenweises Laden. */
@@ -438,7 +434,7 @@
           <span class="t">${esc(a.title)}</span>
           <span class="small"><span class="cat ${esc(a.category)}">${CAT[a.category] || esc(a.category)}</span>
             ${S.plural(a.photo_count, "Bild", "Bilder")}${a.unlocated_count ? ` <span class="badge" title="Bilder ohne Position">${a.unlocated_count} ohne Position</span>` : ""}</span>
-          <span class="meta">${m != null ? `${abstandText(m)} entfernt · ` : a.lat == null ? "noch nicht auf der Karte · " : ""}${esc(a.owner_name || "")}${a.contact_name ? " · Ansprechpartner: " + esc(a.contact_name) : ""}</span>
+          <span class="meta">${m != null ? `${abstandText(m)} entfernt · ` : a.lat == null ? "noch nicht auf der Karte · " : ""}${esc(a.owner_name || "")}${a.contact_name ? " · Ansprechperson: " + esc(a.contact_name) : ""}</span>
         </span>
       </button></li>`).join("")
       : `<li class="leerzustand"><strong>Kein Album passt${state.suche ? ` zu „${esc(state.suche)}“` : ""}</strong>Ändere den Suchbegriff${state.filter ? " oder wähle oben „Alle“" : ""}.</li>`;
@@ -531,16 +527,16 @@
     openPanel(a.title, `
       <div class="btn-row">
         <span class="cat ${esc(a.category)}">${CAT[a.category] || esc(a.category)}</span>
-        ${a.photos.some((p) => p.lat != null) ? '<button class="btn secondary small" id="a-fit">Auf Karte zeigen</button>' : ""}
+        ${a.photos.some((p) => p.lat != null) ? '<button class="btn secondary small" id="a-fit">Auf Karte anzeigen</button>' : ""}
         ${a.can_edit ? '<button class="btn secondary small" id="a-edit">Bearbeiten</button>' : ""}
       </div>
       ${a.lat == null ? `<p class="help">${a.can_edit
         ? "Noch nicht auf der Karte – lade ein Bild mit Standort (GPS) hoch oder setze die Position eines Bildes mit „Auf Karte platzieren“."
         : "Noch nicht auf der Karte – das Album hat noch kein Bild mit Position."}</p>` : ""}
       ${a.description ? `<h3>Beschreibung</h3><div class="text-zeilen">${esc(a.description)}</div>` : ""}
-      <h3>Ansprechpartner</h3>
+      <h3>Ansprechperson</h3>
       ${contact.length ? `<dl class="contact">${contact.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`
-                       : `<div class="muted small">Kein Ansprechpartner eingetragen.${a.can_edit ? " Über „Bearbeiten“ nachtragen." : ""}</div>`}
+                       : `<div class="muted small">Keine Ansprechperson eingetragen.${a.can_edit ? " Über „Bearbeiten“ nachtragen." : ""}</div>`}
       <h3>Bilder (${a.photos.length})${a.unlocated_count ? ` <span class="badge">${a.unlocated_count} ohne Position</span>` : ""}</h3>
       ${a.can_edit ? `<div class="btn-row"><button class="btn secondary small" id="a-upload">Bilder / Videos hochladen</button>
         ${a.unlocated_count ? '<button class="btn secondary small" id="a-locate">Bilder ohne Position lokalisieren</button>' : ""}</div>` : ""}
@@ -568,7 +564,9 @@
      „Album bearbeiten“ (UI/UX vor dem Merge C7; Knopfsprache „seltene Funktionen in Dialog oder Untermenü“). */
   async function albumLoeschen(a, dlg) {
     const n = (a.photos || []).length;
-    if (!(await S.confirm(`Album „${a.title}“${n === 1 ? " mit seinem Bild" : n ? ` mit allen ${n} Bildern` : ""} endgültig löschen?`))) return;
+    // Rückfrage nach dem Muster (S.confirm, UI/UX-Audit LS-07): Frage im Titel, die Folge als Satz – ohne Bilder keiner.
+    if (!(await S.confirm({ was: `Album „${a.title}“`,
+                            folge: n ? `${n === 1 ? "Sein Bild wird" : `Alle ${n} Bilder werden`} mitgelöscht.` : "" }))) return;
     try {
       await api(`/api/albums/${a.id}`, { method: "DELETE" });
       if (dlg) dlg.close();
@@ -588,7 +586,7 @@
     // (Nachtrag vom 01.11.2026; neue Konten starten seit dem 18.10.2026 ohne Zugriff).
     dialog(`<h2>${isNew ? "Album anlegen" : "Album bearbeiten"}${S.info("Album", `Ein Album ist ein Übungsobjekt oder ein Übungsgewässer.${S.anleitung.mehrDazu(isNew ? "album_neu" : "album_bearbeiten")}`)}</h2>
       <p class="help">Alle mit Zugang zu den Ankerplätzen können es sehen.</p>
-      <label for="al-title">Titel (Pflicht)</label><input type="text" id="al-title" value="${esc(a.title)}" placeholder="z. B. Wehr Musterstadt, Brücke B12" required>
+      <label for="al-title">Titel (Pflicht)</label><input type="text" id="al-title" value="${esc(a.title)}" placeholder="z. B. Wehr Musterstadt, Brücke B12" data-kurz="z. B. Wehr Musterstadt|z. B. Wehr" required>
       <label for="al-cat">Art</label>
       <select id="al-cat">
         <option value="seil" ${a.category === "seil" ? "selected" : ""}>Übungsobjekt Seiltechnik</option>
@@ -597,7 +595,7 @@
       </select>
       <label for="al-desc">Allgemeine Infos</label>
       <textarea id="al-desc" placeholder="Zufahrt, Parken, Besonderheiten, Genehmigungen, Gefahren …">${esc(a.description)}</textarea>
-      <h3 class="abgesetzt">Ansprechpartner für das Objekt</h3>
+      <h3 class="abgesetzt">Ansprechperson für das Objekt</h3>
       <div class="field-row">
         <div><label for="al-cname">Name</label><input type="text" id="al-cname" value="${esc(a.contact_name)}"></div>
         <div><label for="al-corg">Gliederung / Organisation</label><input type="text" id="al-corg" value="${esc(a.contact_org)}"></div>
@@ -607,7 +605,7 @@
       <label for="al-cnotes">Hinweise zur Kontaktaufnahme</label>
       <textarea id="al-cnotes" style="min-height:60px" placeholder="z. B. Übungen bitte 2 Wochen vorher anmelden">${esc(a.contact_notes)}</textarea>
       ${isNew ? '<label class="inline abgesetzt"><input type="checkbox" id="al-upload" checked> Danach direkt Bilder hochladen</label>' : ""}
-      <div class="dlg-actions">${!isNew && a.can_edit ? '<button class="btn secondary dlg-neben" id="al-del" type="button">Album löschen</button>' : ""}<button class="btn secondary" data-close type="button">Abbrechen</button><button class="btn" id="al-save" type="button">${isNew ? "Album anlegen" : "Speichern"}</button></div>`,
+      <div class="dlg-actions">${!isNew && a.can_edit ? '<button class="btn secondary dlg-neben" id="al-del" type="button">Album löschen</button>' : ""}<button class="btn secondary" data-close type="button">Abbrechen</button><button class="btn" id="al-save" type="button">${isNew ? "Anlegen" : "Speichern"}</button></div>`,
       (dlg, body) => {
         const weg = body.querySelector("#al-del");
         if (weg) weg.onclick = () => albumLoeschen(a, dlg);
@@ -635,9 +633,14 @@
             if (wantUpload) {
               fileInput.value = "";
               // iOS öffnet den Dateidialog nur direkt aus einer Berührung – nach den Wartezeiten
-              // hier ist die Geste verbraucht. Dann zeigt ein Hinweis auf den Knopf.
-              if (window.matchMedia("(pointer: coarse)").matches) { const up = $("#a-upload"); if (up) up.focus(); toast("Jetzt über „Bilder / Videos hochladen“ Bilder hinzufügen."); }
-              else fileInput.click();
+              // hier ist die Geste verbraucht. Dann zeigt ein Hinweis auf den Knopf – im Leerzustand der Leiste direkt
+              // darunter statt als Meldung, die genau auf dem Knopf lag (UI/UX-Audit, AP-06).
+              if (window.matchMedia("(pointer: coarse)").matches) {
+                const up = $("#a-upload");
+                if (up) up.focus({ preventScroll: true });
+                const leer = panelBody.querySelector(".leerzustand");
+                if (leer) leer.innerHTML = "<strong>Noch keine Bilder</strong>Jetzt über „Bilder / Videos hochladen“ Bilder hinzufügen – Geotags werden automatisch ausgelesen.";
+              } else fileInput.click();
             }
           } catch (e) { S.fehlschlag(knopf, e, body); }
           finally { knopf.disabled = false; }
@@ -678,7 +681,7 @@
   }
   const isVideo = (f) => /^video\//.test(f.type) || /\.(mp4|m4v|mov|webm)$/i.test(f.name);
   // „bis 0 GB“ half niemandem: unter einem Gigabyte in Megabyte, sonst mit einer Stelle.
-  const groesse = (mb) => (mb >= 1024 ? `${(mb / 1024).toFixed(mb % 1024 ? 1 : 0).replace(".", ",")} GB` : `${mb} MB`);
+  const groesse = S.groesseMb;
 
   /* albumId: Ziel eines gewöhnlichen Hochladens. neu: {title, category} – dann entsteht aus den
      Dateien ein neues Album (Einwurf von der Karte), und der Server sagt dazu, ob in der Nähe
@@ -689,7 +692,7 @@
     const dlg = dialog(`<h2>${neu ? `Neues Album „${esc(neu.title)}“` : "Dateien hochladen"}</h2>
       <p id="up-step">${files.length} ${files.length === 1 ? "Datei" : "Dateien"} werden vorbereitet …</p>
       <progress id="up-prog" max="100" value="0"></progress>
-      <ul class="upload-list">${files.map((f) => `<li><span>${esc(f.name)}</span><span class="muted">${(f.size / 1048576).toFixed(1)} MB</span></li>`).join("")}</ul>
+      <ul class="upload-list">${files.map((f) => `<li><span>${esc(f.name)}</span><span class="muted">${S.groesse(f.size)}</span></li>`).join("")}</ul>
       <div class="help">Bilder und Videos (MP4, MOV, WebM) bis ${groesse(STROEMIS.maxUploadMb)} je Hochladevorgang. Geotags aus den EXIF-Daten werden automatisch ausgelesen. Bilder ohne Position kannst du gleich im Anschluss auf der Karte setzen.</div>
       <div class="dlg-actions"><button class="btn secondary" id="up-abbruch" type="button">Abbrechen</button></div>`);
     const prog = dlg.querySelector("#up-prog");
@@ -758,7 +761,7 @@
           (dl2, body) => { body.querySelector("#loc-start").onclick = () => { dl2.close(); startLocate(unl); }; });
       }
     };
-    xhr.onerror = () => { dlg.close(); toast("Upload fehlgeschlagen – Verbindung unterbrochen.", true); };
+    xhr.onerror = () => { dlg.close(); toast("Hochladen fehlgeschlagen – die Verbindung ist abgebrochen. Prüf dein Netz und versuch es noch einmal.", true); };
     xhr.send(fd);
   }
 
@@ -770,14 +773,14 @@
   const ENDUNGEN = new Set(fileInput.accept.split(",").map((x) => x.trim().toLowerCase()).filter((x) => x.startsWith(".")));
   const endung = (name) => { const m = /\.[^.]+$/.exec(String(name || "")); return m ? m[0].toLowerCase() : ""; };
   const ablage = (dateien) => Array.from(dateien).filter((f) => ENDUNGEN.has(endung(f.name)));
-  const abstandText = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`);
+  const abstandText = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${S.zahl(m / 1000, 1)} km`);
 
   function einwurfDialog(files) {
     dialog(`<h2>Neues Album aus ${files.length} ${files.length === 1 ? "Datei" : "Dateien"}</h2>
       <p class="help">Die Dateien werden hochgeladen und als neues Album abgelegt. Liegt in der Nähe
         (2 km) schon ein Album von dir, fragt die Anwendung danach, ob die Bilder dorthin gehören.</p>
-      <ul class="upload-list">${files.map((f) => `<li><span>${esc(f.name)}</span><span class="muted">${(f.size / 1048576).toFixed(1)} MB</span></li>`).join("")}</ul>
-      <label for="ew-title">Titel (Pflicht)</label><input type="text" id="ew-title" placeholder="z. B. Wehr Musterstadt, Brücke B12" required>
+      <ul class="upload-list">${files.map((f) => `<li><span>${esc(f.name)}</span><span class="muted">${S.groesse(f.size)}</span></li>`).join("")}</ul>
+      <label for="ew-title">Titel (Pflicht)</label><input type="text" id="ew-title" placeholder="z. B. Wehr Musterstadt, Brücke B12" data-kurz="z. B. Wehr Musterstadt|z. B. Wehr" required>
       <label for="ew-cat">Art</label>
       <select id="ew-cat">
         <option value="seil">Übungsobjekt Seiltechnik</option>
@@ -1043,6 +1046,9 @@
     state.lbIndex = i;
     renderLightbox();
     if (!lb.open) { lb.showModal(); S.dialogVerlauf(lb); }
+    // Startfokus auf ✕ wie in der Großansicht der Materialablage und der Strömipedia (UI/UX-Audit 11.12.2026, L4-13);
+    // die Pfeiltasten blättern weiter (keydown am Dialog).
+    $("#lb-close").focus();
   }
 
   function renderLightbox(editing) {
@@ -1072,7 +1078,7 @@
         <div class="btn-row">
           ${canEdit ? '<button class="btn secondary small" id="lb-edit">Bearbeiten</button>' : ""}
           ${canEdit ? `<button class="btn secondary small" id="lb-loc">${p.lat != null ? "Position ändern" : "Auf Karte platzieren"}</button>` : ""}
-          ${p.lat != null ? '<button class="btn secondary small" id="lb-fit">Auf Karte zeigen</button>' : ""}
+          ${p.lat != null ? '<button class="btn secondary small" id="lb-fit">Auf Karte anzeigen</button>' : ""}
           ${S.menue({ art: "zeilenmenue", eintraege: [
             canEdit && a.can_edit && { text: a.cover_photo_id === p.id ? "Ist das Deckblatt" : "Als Deckblatt",
                                       attrs: `id="lb-cover"${a.cover_photo_id === p.id ? " disabled" : ""}` },
@@ -1085,10 +1091,10 @@
       <label for="p-title">Titel</label><input type="text" id="p-title" value="${esc(p.title)}" placeholder="z. B. Ankerpunkt Nordseite">
       <label for="p-note">Notiz</label><textarea id="p-note" placeholder="Was ist hier zu sehen, worauf ist zu achten?">${esc(p.note)}</textarea>
       <div class="field-row">
-        <div><label for="p-height">Objekthöhe (m)</label><input type="text" id="p-height" inputmode="decimal" value="${p.height_m ?? ""}"></div>
-        <div><label for="p-alt">Höhe ü. NN (m)</label><input type="text" id="p-alt" inputmode="decimal" value="${p.altitude != null ? Math.round(p.altitude * 10) / 10 : ""}"></div>
-        <div><label for="p-lat">Breite (°)</label><input type="text" id="p-lat" inputmode="decimal" value="${p.lat ?? ""}"></div>
-        <div><label for="p-lon">Länge (°)</label><input type="text" id="p-lon" inputmode="decimal" value="${p.lon ?? ""}"></div>
+        <div><label for="p-height">Objekthöhe (m)</label><input type="text" id="p-height" data-feld="height_m" inputmode="decimal" value="${p.height_m ?? ""}"></div>
+        <div><label for="p-alt">Höhe ü. NN (m)</label><input type="text" id="p-alt" data-feld="altitude" inputmode="decimal" value="${p.altitude != null ? Math.round(p.altitude * 10) / 10 : ""}"></div>
+        <div><label for="p-lat">Breite (°)</label><input type="text" id="p-lat" data-feld="lat" inputmode="decimal" value="${p.lat ?? ""}"></div>
+        <div><label for="p-lon">Länge (°)</label><input type="text" id="p-lon" data-feld="lon" inputmode="decimal" value="${p.lon ?? ""}"></div>
       </div>
       <label for="p-taken">Aufnahmezeit</label><input type="datetime-local" id="p-taken" value="${p.taken_at ? p.taken_at.slice(0, 16) : ""}">
       <label for="p-details">Weitere Infos</label><textarea id="p-details" placeholder="Bruchlast, Zugang, Material, Genehmigung …">${esc(p.details)}</textarea>
@@ -1166,7 +1172,7 @@
       } catch (e) { toast(e.message, true); }
     };
     const del = $("#lb-del"); if (del) del.onclick = async () => {
-      if (!(await S.confirm(`${/^(Bild|Video) \d/.test(name) ? name : `Bild „${name}“`} endgültig löschen?`))) return;
+      if (!(await S.confirm({ was: /^(Bild|Video) \d/.test(name) ? name : `Bild „${name}“` }))) return;
       try {
         await api(`/api/photos/${p.id}`, { method: "DELETE" });
         // Erst die Großansicht schließen, dann melden: Sonst stand die Meldung an ihrem oberen Rand – nach dem Schließen
@@ -1189,7 +1195,7 @@
   });
   lb.addEventListener("click", (e) => { if (e.target === lb) lb.close(); });
   // Nach dem Schließen zeigt die Seitenleiste das Album wieder – außer der Leuchtkasten ging
-  // zu, um den Blick auf die Karte freizugeben (Position setzen, „Auf Karte zeigen“).
+  // zu, um den Blick auf die Karte freizugeben (Position setzen, „Auf Karte anzeigen“).
   lb.addEventListener("close", () => {
     const leise = state.leiseSchliessen;
     state.leiseSchliessen = false;
@@ -1200,7 +1206,7 @@
     openAlbum(state.album.id).then(() => {
       const bild = panelBody.querySelector(`.photo-grid button[data-i="${i}"]`);
       const ae = document.activeElement;
-      if (bild && (!ae || ae === document.body || panel.contains(ae))) bild.focus();
+      if (bild && (S.fokusFrei() || panel.contains(ae))) bild.focus();
     });
   });
 

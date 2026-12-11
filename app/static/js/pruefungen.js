@@ -101,9 +101,10 @@
     nachpruefung_mangelhaft: { sym: "✗", txt: "mangelhaft", np: true },
     // Versuch ohne Bewertung (14.11.2026): Kriterien, Zeit oder Kommentar stehen schon, bestanden/mangelhaft noch nicht.
     // Statt des Stifts „✎“ eine gezeichnete Form – ein halb gefüllter Kreis (Critique 04.12.2026, F10: keine Emoji und
-    // Bildzeichen als Bedien- und Zustandszeichen; pruefungen.css .form-arbeit).
-    in_arbeit: { sym: "", form: "form-arbeit", txt: "in Arbeit" },
-    nachpruefung_in_arbeit: { sym: "", form: "form-arbeit", txt: "in Arbeit", np: true },
+    // Bildzeichen als Bedien- und Zustandszeichen); seit dem UI/UX-Audit vom 11.12.2026 (DS-04) das Zeichen „in-arbeit“
+    // aus dem gemeinsamen Satz (vorher per CSS gezeichnet; pruefungen.css .form-arbeit).
+    in_arbeit: { sym: S.symbol("in-arbeit"), form: "form-arbeit", txt: "in Arbeit" },
+    nachpruefung_in_arbeit: { sym: S.symbol("in-arbeit"), form: "form-arbeit", txt: "in Arbeit", np: true },
   };
   const ERG_TEXT = { bestanden: "✓ bestanden", mangelhaft: "✗ mangelhaft", "": "in Arbeit" };
   // Der erste Versuch heißt „Versuch 1“, alles danach sind Nachprüfungen (so legt es der Server an).
@@ -229,6 +230,7 @@
         ${klein ? `<p class="help lb-hinweis">${esc(BILD_NUR_KLEIN)}</p>` : ""}</div>`;
     $("#lb-close").onclick = () => lb.close();
     if (!lb.open) { lb.showModal(); S.dialogVerlauf(lb); }
+    $("#lb-close").focus();          // Startfokus auf ✕ (UI/UX-Audit 11.12.2026, L4-13)
   }
   // Bilder in Dialogen liegen außerhalb der Seite (#pruef) – dort fängt der Seiten-Delegierer nicht.
   document.addEventListener("click", (e) => {
@@ -335,6 +337,9 @@
     state.lb = { medien: gruppe.medien, i, onDelete: gruppe.onDelete };
     renderLightbox();
     if (!lb.open) { lb.showModal(); S.dialogVerlauf(lb); }
+    // Startfokus auf ✕ wie in der Großansicht der Materialablage und der Strömipedia (UI/UX-Audit 11.12.2026, L4-13);
+    // die Pfeiltasten blättern weiter (keydown am Dialog).
+    $("#lb-close").focus();
   }
 
   function renderLightbox() {
@@ -364,7 +369,7 @@
     if (next) next.onclick = () => { state.lb.i = (i + 1) % medien.length; renderLightbox(); };
     const del = $("#lb-del");
     if (del) del.onclick = async () => {
-      if (!(await S.confirm(`„${m.original_name || "Medium"}“ endgültig löschen?`))) return;
+      if (!(await S.confirm({ was: `„${m.original_name || "Medium"}“` }))) return;
       try {
         await api(`${API}/medien/${m.id}`, { method: "DELETE" });
         toast("Medium gelöscht");
@@ -477,6 +482,8 @@
       return `<div class="ausb-gewaehlt" tabindex="-1">${kontoHtml(a)}</div>
         ${a.zugriff === false ? `<p class="help ausb-ohne">${esc(OHNE_ZUGRIFF[a.ohne_zugriff] || OHNE_ZUGRIFF.stufe)}</p>` : ""}`;
     }
+    // Platzhalter kurz (TX-14, Nachbesserung GT-B02): „– ab 2 Zeichen“ passte am Telefon nicht ins Feld und wurde
+    // abgeschnitten; die Mindestlänge steht im Hilfetext über der Liste und im aria-label.
     return `<input type="search" class="ausb-suche" placeholder="Name oder E-Mail" autocomplete="off" enterkeyhint="search"
         aria-label="Person suchen – Name oder vollständige E-Mail-Adresse, ab 2 Zeichen">
       <ul class="ausb-treffer" aria-label="Gefundene Konten" hidden></ul>`;
@@ -487,7 +494,7 @@
     const konto = a.user_id != null;
     return `<div class="ausb-zeile feld-gruppe"${konto ? ` data-uid="${a.user_id}"` : ""}>
       <div class="ausb-wer">${ausbilderPersonHtml(konto ? a : null)}</div>
-      <input type="text" class="ausb-funktion" list="ausb-funktionen" placeholder="Funktion (optional)" value="${esc(a.funktion || "")}" aria-label="Funktion">
+      <input type="text" class="ausb-funktion" list="ausb-funktionen" placeholder="Funktion (optional)" data-kurz="Funktion" value="${esc(a.funktion || "")}" aria-label="Funktion (optional)">
       <label class="inline ausb-leit"><input type="checkbox" class="ausb-leitung" ${a.ist_leitung ? "checked" : ""}> Leitung</label>
       ${S.entfernenKnopf("data-weg", "Zeile entfernen")}
     </div>`;
@@ -588,15 +595,15 @@
       </select>
       <label>Lehrgangsleitung und Referierende${info("Lehrgangsleitung und Referierende", `Mehrere Personen können Lehrgangsleitung sein – dafür den Haken „Leitung“ setzen. Die Leitung darf den Lehrgang
         bearbeiten, Stammdaten pflegen, Prüfungen löschen und das Lehrgangsergebnis vermerken; alle anderen prüfen und haken ab.${mehrDazu("ausbilder")}`)}</label>
-      <p class="help">Ausbilder ist nur, wer ein Konto mit Stufe in den Riegenkarten hat – suche die Person über Namen oder vollständige E-Mail-Adresse.</p>
+      <p class="help">Ausbilder ist nur, wer ein Konto mit Stufe in den Riegenkarten hat – suche die Person über Namen oder vollständige E-Mail-Adresse (ab 2 Zeichen).</p>
       <div class="ausb-liste" id="ausb-liste">${(lg.ausbilder || []).map((a) => ausbilderZeileHtml(a)).join("")}</div>
-      <datalist id="ausb-funktionen"><option value="Referierende:r"><option value="Seiltechnik"><option value="Wasser"><option value="Helfer:in"></datalist>
+      <datalist id="ausb-funktionen"><option value="Referierende"><option value="Seiltechnik"><option value="Wasser"><option value="Helfende"></datalist>
       <div class="btn-row"><button type="button" class="btn secondary small" id="ausb-plus"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Person<span class="k-anlegen"> anlegen</span></span></button></div>
       <div class="feld-kopf"><label for="lg-besch">Beschreibung / Bemerkungen</label>${diktatKnopf("lg-besch")}</div>
       <textarea id="lg-besch" placeholder="Ablauf, Treffpunkt, Besonderheiten …">${esc(lg.beschreibung)}</textarea>
       ${neu ? katalogAuswahlHtml(kataloge, "lg-katalog") : ""}
       <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button>
-        <button class="btn" id="lg-save" type="button">${neu ? "Lehrgang anlegen" : "Speichern"}</button></div>`,
+        <button class="btn" id="lg-save" type="button">${neu ? "Anlegen" : "Speichern"}</button></div>`,
       (dlg, body) => {
         const liste = $("#ausb-liste", body);
         // Ein neuer Lehrgang beginnt mit der anlegenden Person als Leitung – der Server trüge sie ohnehin
@@ -647,7 +654,7 @@
      Ergebnisse nicht. Titel und Datum fragt der Dialog ab – ein Lehrgang ohne Datum wäre in der
      Liste nicht zu finden. */
   function kopierenDialog(lg) {
-    dialogOeffnen(`<h2>Lehrgang kopieren</h2>
+    dialogOeffnen(`<h2>Kopie des Lehrgangs anlegen</h2>
       <p class="help">Übernommen werden Titel, Ort, Referierende mit Riegenkarten-Stufe, Beschreibung, Voraussetzungen und alle
         Prüfungsleistungen. Teilnehmende, Häkchen, Bewertungen und Medien bleiben beim Original.</p>
       <label for="kp-titel">Titel des neuen Lehrgangs</label>
@@ -657,7 +664,7 @@
         <div><label for="kp-bis">Datum bis</label><input type="date" id="kp-bis"></div>
       </div>
       <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button>
-        <button class="btn" id="kp-go" type="button">Kopie anlegen</button></div>`,
+        <button class="btn" id="kp-go" type="button">Anlegen</button></div>`,
       (dlg, body) => {
         $("#kp-go", body).onclick = async (ev) => {
           const knopf = ev.currentTarget;
@@ -678,8 +685,9 @@
   }
 
   async function lehrgangLoeschen(lg) {
-    const text = `Lehrgang „${lg.titel}“ endgültig löschen? Alle Teilnehmenden, Voraussetzungen, Bewertungen und Medien werden gelöscht.`;
-    if (!(await S.confirm(text, "Endgültig löschen"))) return;
+    // Eine Form für alle Lösch-Rückfragen (S.confirm, UI/UX-Audit LS-07/TX-08): Knopf „Löschen“, die Folge als Satz.
+    if (!(await S.confirm({ was: `Lehrgang „${lg.titel}“`,
+                            folge: "Alle Teilnehmenden, Voraussetzungen, Bewertungen und Medien werden mitgelöscht." }))) return;
     try {
       await api(`${API}/lehrgaenge/${lg.id}`, { method: "DELETE" });
       if (ANSICHT === "liste") { toast("Lehrgang gelöscht"); await listeLaden(); }
@@ -690,11 +698,19 @@
   /* ==========================================================================================
      Lehrgangsliste
      ========================================================================================== */
+  /* Pfad über dem Titel (S.pfad, Baustein .pfad in app.css; UI/UX-Audit vom 11.12.2026, V-01): am Rechner und Tablet
+     „Riegenkarten / Kataloge / Katalog“, am Telefon wie bisher eine Zeile „← Alle Lehrgänge“ bzw. „← Alle Kataloge“. */
+  const PFAD_LISTE = { text: "Riegenkarten", href: "/riegenkarten", zurueck: "Alle Lehrgänge" };
+  const pfadLehrgang = (titel) => S.pfad([PFAD_LISTE, { text: titel }]);
+  const pfadKataloge = () => S.pfad([PFAD_LISTE, { text: "Prüfungsleistungskataloge" }]);
+  const pfadKatalog = (titel) => S.pfad([PFAD_LISTE,
+    { text: "Prüfungsleistungskataloge", href: "/riegenkarten/kataloge", zurueck: "Alle Kataloge" }, { text: titel }]);
+
   function renderListe() {
     S.titel([], "pruefungen");
     root.innerHTML = `
       <div class="page-head"><h1>Riegenkarten${anleitungKopf("uebersicht", { satz: "Wie Lehrgänge, Bewertung und Kataloge in den Riegenkarten funktionieren, erklärt die Anleitung." })}</h1>
-        ${darfAnlegen() ? `<div class="btn-row"><button class="btn secondary" data-act="lg-import">Import</button>
+        ${darfAnlegen() ? `<div class="btn-row"><button class="btn secondary" data-act="lg-import">Importieren</button>
           <a class="btn secondary" href="/riegenkarten/kataloge">Kataloge</a>
           <button class="btn" data-act="lg-neu"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Lehrgang<span class="k-anlegen"> anlegen</span></span></button></div>` : ""}</div>
       <div class="su-banner hidden" id="su-banner"></div>
@@ -753,7 +769,7 @@
         <td data-l="Teilnehmende">${lg.tn_anzahl}</td>
         <td data-l="Fortschritt">${fortschrittHtml(lg, { ohneHinweise: true })}</td>
         ${menues ? `<td class="tabelle-aktionen">${lg.darf_leiten ? `<div class="btn-row">${zeilenMenue([["Bearbeiten", `data-act="lg-edit" data-id="${lg.id}"`],
-            ...(lg.darf_kopieren ? [["Kopieren", `data-act="lg-kopie" data-id="${lg.id}"`]] : []),
+            ...(lg.darf_kopieren ? [["Kopie anlegen", `data-act="lg-kopie" data-id="${lg.id}"`]] : []),
             ["Löschen", `data-act="lg-del" data-id="${lg.id}"`]])}</div>` : ""}</td>` : ""}</tr>`).join("")}</tbody></table>`;
   }
 
@@ -771,7 +787,7 @@
 
   async function renderKataloge() {
     S.titel("Prüfungsleistungskataloge", "pruefungen");
-    root.innerHTML = `<a class="zurueck" href="/riegenkarten">← Alle Lehrgänge</a>
+    root.innerHTML = `${pfadKataloge()}
       <div class="page-head"><h1>Prüfungs&shy;leistungs&shy;kataloge${info("Prüfungsleistungskataloge", `Ein Katalog ist eine Vorlage: Seine Prüfungsleistungen lassen sich beim Anlegen eines Lehrgangs
         einmalig übernehmen. Spätere Änderungen am Katalog wirken sich nicht mehr auf schon angelegte Lehrgänge aus.${mehrDazu("kataloge_info")}`)}</h1>
         ${darfAnlegen() ? '<div class="btn-row"><button class="btn" data-act="kat-neu"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Katalog<span class="k-anlegen"> anlegen</span></span></button></div>' : ""}</div>
@@ -830,8 +846,8 @@
   }
 
   async function katalogLoeschen(k) {
-    const text = `Katalog „${k.titel}“ löschen? Schon angelegte Lehrgänge behalten ihre Prüfungsleistungen – nur die Vorlage verschwindet.`;
-    if (!(await S.confirm(text, "Endgültig löschen"))) return;
+    if (!(await S.confirm({ was: `Katalog „${k.titel}“`,
+                            folge: "Schon angelegte Lehrgänge behalten ihre Prüfungsleistungen – nur die Vorlage verschwindet." }))) return;
     try {
       await api(`${API}/kataloge/${k.id}`, { method: "DELETE" });
       state.kataloge = null;
@@ -851,7 +867,7 @@
     const admin = !!k.darf_bearbeiten;      // eigener Katalog ab Redakteur, alle für die Verwaltung
     const ls = k.leistungen || [];
     S.titel(k.titel, "pruefungen");
-    root.innerHTML = `<a class="zurueck" href="/riegenkarten/kataloge">← Alle Kataloge</a>
+    root.innerHTML = `${pfadKatalog(k.titel)}
       <div class="page-head"><h1>${esc(k.titel)}${anleitungKopf("katalog")}</h1>
         ${admin ? `<div class="btn-row">${S.menue({ art: "zeilenmenue", klein: false, eintraege: [
           { text: "Bearbeiten", attrs: `data-act="kat-edit" data-id="${k.id}"` },
@@ -878,7 +894,7 @@
       <label>Kriterienliste (optional)${info("Kriterienliste", `${KRITERIEN_INFO} Wird beim Anlegen eines Lehrgangs aus diesem Katalog
         als Vorlage in die neue Prüfungsleistung kopiert.${mehrDazu("kriterienliste")}`)}</label>
       ${neu ? '<div id="krit-wrap"></div>' : kriterienListeHtml(l)}
-      <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button>
+      <div class="dlg-actions"><button class="btn secondary" id="kl-abbrechen" type="button">Abbrechen</button>
         <button class="btn" id="kl-save" type="button">${neu ? "Anlegen" : "Speichern"}</button></div>`,
       (dlg, body) => {
         const holen = mdEditorEinrichten(dlg, body, "#kl-editor", l.beschreibung_md, "kl-md");
@@ -886,6 +902,11 @@
         // Neu: die Kriterien sind nur ein lokaler Entwurf, bis die Leistung selbst existiert.
         // Bestehend: jede Änderung persistiert sofort über die eigenen Kriterien-Endpunkte.
         const kritEntwurf = neu ? kriterienEntwurfEinrichten(body) : null;
+        // Frage 8a: Esc, „Abbrechen“ und Zurück fragen nach, wenn etwas geändert ist. Die Kriterien einer bestehenden
+        // Leistung zählen nicht – sie sind schon gespeichert (beim Verlassen des Felds), „Verwerfen“ nähme sie nicht zurück.
+        const stand = () => JSON.stringify([$("#kl-bez", body).value.trim(), $("#kl-zeit", body).value.trim(), holen(),
+          kritEntwurf ? kritEntwurf.werte() : null, $("#krit-neu-text", body) ? $("#krit-neu-text", body).value.trim() : ""]);
+        $("#kl-abbrechen", body).onclick = verwerfenFragen(dlg, body, stand, neu, $("#kl-save", body));
         if (!neu) {
           const kritBinden = () => {
             const anlegen = async () => {
@@ -911,7 +932,7 @@
                 try { await api(`${API}/katalog-kriterien/${kritid}`, { method: "PUT", body: { bezeichnung: bez } }); await kritNachziehen(); toast("Umbenannt"); }
                 catch (e) { inp.value = alt; toast(e.message, true); }
               });
-              inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); inp.blur(); } });
+              inp.addEventListener("keydown", (e) => kritTaste(e, inp, alt));
             });
             // Am je Zeichnung neuen Rahmen gebunden, nicht am dauerhaften Dialogkörper – sonst
             // häuften sich die Handler bei jedem Neuzeichnen (wie bei den Voraussetzungen).
@@ -1045,7 +1066,7 @@
   }
   /* Die Reiter als Wischzeile (Critique 04.12.2026, F12; wie die Reiter der Materialablage, material.js navAnordnen und
      rollHinweis): eine Zeile, die seitlich rollt, statt am Telefon in eine zweite umzubrechen; der aktive Reiter wird ins
-     Bild gerollt, ein ausgeblendeter Rand (rollt-links/rollt-rechts, pruefungen.css) zeigt, dass noch einer kommt. */
+     Bild gerollt, ein ausgeblendeter Rand (.rollrand, app.css) zeigt, dass noch einer kommt. */
   function reiterRollen(aktivZeigen) {
     const leiste = $(".c-tabs.reiter", root);
     if (!leiste) return;
@@ -1055,8 +1076,7 @@
       if (a.right > r.right - 24) leiste.scrollLeft += a.right - r.right + 32;
       else if (a.left < r.left + 24) leiste.scrollLeft -= r.left - a.left + 32;
     }
-    leiste.classList.toggle("rollt-links", leiste.scrollLeft > 2);
-    leiste.classList.toggle("rollt-rechts", leiste.scrollWidth - leiste.clientWidth - leiste.scrollLeft > 2);
+    S.rollrand(leiste);                   // Randhinweis: gemeinsamer Baustein (common.js, app.css .rollrand)
   }
   /* Im Reiter „Bewertung“ bei kompaktem Kopf (Telefon, Tablet quer; F13): Die Seite rollt so weit, dass die Reiter oben
      kleben – Titel und Angaben rollen weg, die Matrix beginnt im oberen Drittel statt in der unteren Hälfte. Hochrollen
@@ -1130,9 +1150,43 @@
     new MutationObserver(reiterObenSetzen).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   }
 
+  /* Rollstand und Gegenstück beim Neuzeichnen (UI/UX-Audit L4-01): renderLehrgangSeite ersetzt die ganze Seite, und
+     reiterObenSetzen fragt das Layout ab, solange der Reiter noch leer ist – der Browser kappte den Rollstand dabei auf 0.
+     Nach jedem Häkchen, jeder Bewertung, nach Speichern oder Löschen von Teilnehmenden und nach ↑/↓ stand man wieder
+     oben (Telefon 1399 → 0), das Kästchen mit dem Fokus außerhalb des Bildes. Jetzt bleibt der Rollstand wie schon der
+     seitliche der Matrizen, und das Gegenstück dessen, was man zuletzt angetippt hat (Kästchen, Zelle, Zeile – gleiche
+     data-Angaben), bleibt im Bild, auch wenn sich darüber etwas verschoben hat. */
+  const GEGEN_ATTR = ["data-act", "data-vk", "data-tid", "data-lid", "data-vid"];
+  let gegenstueck = null;
+  const gegenstueckMerken = (e) => {
+    const el = e.target.closest && e.target.closest("[data-act], input[data-vk]");
+    if (!el || !root.contains(el)) return;
+    gegenstueck = GEGEN_ATTR.filter((a) => el.hasAttribute(a)).map((a) => `[${a}="${CSS.escape(el.getAttribute(a))}"]`).join("");
+  };
+  root.addEventListener("click", gegenstueckMerken, true);
+  root.addEventListener("change", gegenstueckMerken, true);
+  const verdecktOben = () => Math.max(0, ...[document.querySelector("header.bauchbinde"), $(".reiter-kleben", root)].map((el) => {
+    if (!el) return 0;
+    const st = getComputedStyle(el);
+    if (st.position !== "sticky" && st.position !== "fixed") return 0;
+    const r = el.getBoundingClientRect();
+    return r.top <= (parseFloat(st.top) || 0) + 1 ? r.bottom : 0;
+  }));
+  function gegenstueckZeigen() {
+    // Solange ein Dialog offen ist (Bewertung mit Medien zeichnet darunter neu), gilt es erst nach dem Schließen.
+    if (!gegenstueck || document.querySelector("dialog[open]")) return;
+    const el = $$(gegenstueck, root).find((x) => x.getClientRects().length);
+    gegenstueck = null;
+    if (!el) return;
+    const r = el.getBoundingClientRect(), oben = verdecktOben() + 8, unten = window.innerHeight - 8;
+    if (r.top < oben) window.scrollBy({ top: r.top - oben, behavior: "instant" });
+    else if (r.bottom > unten) window.scrollBy({ top: Math.min(r.bottom - unten, r.top - oben), behavior: "instant" });
+  }
+
   function renderLehrgangSeite() {
     const lg = state.lehrgang;
     if (!lg) return;
+    const rollY = $("#reiter-inhalt", root) ? window.scrollY : null;
     const ausb = ausbilderZeile(lg);
     const best = lg.ergebnis_bestanden || 0, nicht = lg.ergebnis_nicht_bestanden || 0;
     const ges = lg.zellen_gesamt || 0, ab = lg.zellen_abgenommen || 0;
@@ -1145,11 +1199,11 @@
     S.titel(lg.titel, "pruefungen");                  // Reiter des Browsers (Browserprüfung vor dem Merge, V2)
     const datum = lg.datum_von || lg.datum_bis ? esc(spanne(lg.datum_von, lg.datum_bis)) : "";
     root.innerHTML = `
-      <a class="zurueck" href="/riegenkarten">← Alle Lehrgänge</a>
+      ${pfadLehrgang(lg.titel)}
       <div class="page-head"><h1>${esc(lg.titel)}${anleitungKopf("lehrgang")}</h1>
         ${lg.darf_leiten ? `<div class="btn-row">${S.menue({ klein: false, eintraege: [
           { text: "Bearbeiten", attrs: `data-act="lg-edit" data-id="${lg.id}"` },
-          { text: "Import", attrs: `data-act="lg-import-in" data-id="${lg.id}"` }] })}</div>` : ""}</div>
+          { text: "Importieren", attrs: `data-act="lg-import-in" data-id="${lg.id}"` }] })}</div>` : ""}</div>
       <details class="lg-kopf"${kopfOffen() ? " open" : ""}>
         <summary><span class="lg-kopf-titel">Angaben zum Lehrgang</span>
           <span class="lg-kopf-kurz">${statusMarke(lg.status)}${datum ? `<span>${datum}</span>` : ""}<span>${ab}/${ges} abgenommen</span></span></summary>
@@ -1163,7 +1217,7 @@
       </details>
       <div class="reiter-kleben">
         <div class="su-banner hidden" id="su-banner"></div>
-        <div class="c-tabs reiter reiter-linie" role="tablist" aria-label="Bereiche des Lehrgangs">
+        <div class="c-tabs reiter reiter-linie rollrand" role="tablist" aria-label="Bereiche des Lehrgangs">
           <button type="button" role="tab" id="reiter-teilnehmer" aria-controls="reiter-inhalt" data-reiter="teilnehmer">Teilnehmende<span class="reiter-zahl">${lg.tn_anzahl}</span></button>
           <button type="button" role="tab" id="reiter-leistungen" aria-controls="reiter-inhalt" data-reiter="leistungen">Leistungen<span class="reiter-zahl">${lg.leistungen_anzahl}</span></button>
           <button type="button" role="tab" id="reiter-bewertung" aria-controls="reiter-inhalt" data-reiter="bewertung">Bewertung</button>
@@ -1177,6 +1231,8 @@
     bannerZeichnen();
     $$(".table-scroll", root).forEach((el, i) => { if (rollstaende[i]) el.scrollLeft = rollstaende[i]; });
     $$(AUFKLAPPER, root).forEach((d, i) => { if (aufgeklappt[i]) d.open = true; });
+    if (rollY !== null && Math.abs(window.scrollY - rollY) > 1) window.scrollTo({ top: rollY, behavior: "instant" });
+    gegenstueckZeigen();
   }
   // Wer die Angaben oder eine Karte „Voraussetzungen“ auf- oder zuklappt, behält das beim Neuzeichnen (nach jedem Häkchen).
   root.addEventListener("toggle", (e) => {
@@ -1769,10 +1825,17 @@
         pm.setAttribute("aria-label", "Beschreibung – Ablauf");
       });
       // ProseMirror verschluckt Esc (preventDefault für jede Esc-Taste) – der Dialog blieb offen, solange der Fokus in
-      // der Beschreibung stand. Hier also selbst schließen, wie es Esc in jedem anderen Feld tut.
+      // der Beschreibung stand. Hier also selbst schließen, wie es Esc in jedem anderen Feld tut – über „cancel“ wie
+      // der Browser, damit auch hier „Änderungen verwerfen?“ fragt (verwerfenFragen).
       el.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && e.defaultPrevented && dlg.open && !e.isComposing) dlg.close();
+        if (e.key === "Escape" && e.defaultPrevented && dlg.open && !e.isComposing) {
+          const ev = new Event("cancel", { cancelable: true });
+          dlg.dispatchEvent(ev);
+          if (!ev.defaultPrevented) dlg.close();
+        }
       });
+      // Tab führt außerhalb von Listen und Tabellen aus der Beschreibung weiter zu Kriterien und „Anlegen“ (L4-03).
+      S.tabDurchlassen(el);
     }
     if (!ed) {
       el.innerHTML = `<textarea class="pl-fallback" id="${fallbackId}" placeholder="Beschreibung (Markdown)">${esc(wert)}</textarea>`;
@@ -1787,6 +1850,95 @@
     state.dlgAufraeumen = aufraeumen;
     dlg.addEventListener("close", () => { if (state.dlgAufraeumen === aufraeumen) { aufraeumen(); state.dlgAufraeumen = null; } }, { once: true });
     return () => { try { return ed ? ed.getMarkdown() : fallback.value; } catch (e) { return fallback ? fallback.value : ""; } };
+  }
+
+  /* „Änderungen verwerfen?“ im Dialog „Prüfungsleistung anlegen/bearbeiten“ (Lehrgang und Katalog; UI/UX-Audit, Frage 8a –
+     Entscheidung des Nutzers vom 11.12.2026; nur dieser Dialog). Esc – auch aus der Beschreibung –, „Abbrechen“ und Zurück
+     fragen nach, wenn ein Feld vom Stand beim Öffnen abweicht (stand(): Bezeichnung, Zeitansatz, Beschreibung, Entwurf der
+     Kriterien, angefangenes „Neues Kriterium“; zurückgetippt zählt als unverändert). Vorausgewählt ist „Weiter bearbeiten“,
+     danach steht der Fokus wieder, wo er vor der Frage war. Ohne Änderung schließt alles sofort wie bisher.
+     Esc wird hier wie in der Rückfrage schon bei keydown abgefangen, nicht erst bei „cancel“: Eine Rückfrage, die ohne Klick
+     oder Tippen davor aufgeht (Esc gilt nicht als Bedienung), legt der Browser mit diesem Dialog zusammen – ein Esc darauf
+     schickte dann auch diesem Dialog ein nicht abbrechbares „cancel“, und er ginge trotz Änderungen zu (Chromium, Firefox
+     und WebKit, geprüft 11.12.2026 – nach dem dritten Esc in Folge). #dlg dient allen Dialogen der Seite: Die Handler gelten
+     nur, solange dieser Inhalt darin steht (kopf). Liefert die Aktion für „Abbrechen“.
+     Die Rückfrage nennt die Folge (Nachbesserung P1N-V01, wie „Neue Seite verwerfen?“ im Strömipedia-Editor). Solange
+     gespeichert wird (speichern ist disabled), fangen Esc, „Abbrechen“ und Zurück nur ab – keine Rückfrage, kein Schließen:
+     „Verwerfen“ nähme den laufenden PUT nicht mehr zurück, und das Ende des Speicherns schlösse den Dialog unter einer
+     stehenden Rückfrage (P1N-A01). Nach einem Fehler ist der Knopf wieder frei, dann wird wie sonst gefragt. Schließt der
+     Dialog, geht eine noch offene Rückfrage mit zu. */
+  function verwerfenFragen(dlg, body, stand, neu, speichern) {
+    const anfang = stand();
+    const kopf = $("h2", body);
+    const geaendert = () => dlg.open && kopf.isConnected && stand() !== anfang;
+    const speichert = () => !!(speichern && speichern.disabled);
+    const folge = neu ? "Die Prüfungsleistung ist noch nicht angelegt – deine Eingaben gehen verloren."
+      : "Deine Änderungen an dieser Prüfungsleistung gehen verloren. Bereits gespeicherte Kriterien bleiben.";
+    let fragt = false, frage = null;
+    // Das Element vor der Frage – hat sich die Kriterienliste derweil neu gezeichnet (Umbenennen beim Verlassen des
+    // Felds), das gleiche Feld der neuen Zeichnung.
+    const wiederfinden = (el) => {
+      if (!el || el.isConnected) return el;
+      if (el.id) return $(`#${el.id}`, body);
+      const li = el.closest && el.closest("li[data-kid]");
+      return li ? $(`li[data-kid="${li.dataset.kid}"] [data-krit-bez]`, body) : null;
+    };
+    const fragen = () => {
+      if (fragt) return;
+      fragt = true;
+      const vorher = document.activeElement;
+      S.confirm(folge, "Verwerfen", "Weiter bearbeiten", { titel: "Änderungen verwerfen?", fokus: "nein" }).then((ja) => {
+        fragt = false;
+        frage = null;
+        if (!dlg.open || !kopf.isConnected) return;
+        if (ja) { dlg.close(); return; }
+        const el = wiederfinden(vorher);
+        if (el && body.contains(el)) el.focus({ preventScroll: true });
+      });
+      // Esc in der Rückfrage heißt „Weiter bearbeiten“ – selbst ausgeführt, ohne Schließanfrage an den Browser (siehe oben).
+      const nein = [...document.querySelectorAll("dialog[open] #c-no")].pop();
+      if (nein) {
+        frage = nein.closest("dialog");
+        frage.addEventListener("keydown", (e) => {
+          if (e.key !== "Escape" || e.isComposing) return;
+          e.preventDefault();
+          nein.click();
+        });
+      }
+    };
+    const taste = (e) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
+      if (speichert()) { e.preventDefault(); return; }
+      if (!geaendert()) return;
+      e.preventDefault();
+      fragen();
+    };
+    const abbruch = (e) => {
+      if (speichert()) { e.preventDefault(); return; }
+      if (!geaendert()) return;
+      e.preventDefault();
+      fragen();
+    };
+    dlg.addEventListener("keydown", taste);
+    dlg.addEventListener("cancel", abbruch);
+    dlg.addEventListener("close", () => {
+      dlg.removeEventListener("keydown", taste);
+      dlg.removeEventListener("cancel", abbruch);
+      if (frage && frage.open) frage.close();
+    }, { once: true });
+    return () => {
+      if (speichert()) return;
+      if (geaendert()) fragen(); else dlg.close();
+    };
+  }
+
+  /* Tasten im Namen eines Kriteriums einer bestehenden Leistung (Lehrgang und Katalog): Enter übernimmt (beim Verlassen
+     des Felds wird gespeichert). Esc nimmt eine Umbenennung erst zurück, das nächste Esc gilt dem Dialog – sonst schloss
+     Esc den Dialog, das Feld verlor den Fokus und speicherte: Esc wirkte hier wie „Speichern“, bei Bezeichnung und
+     Zeitansatz wie „Abbrechen“ (Nachbesserung P1N-V02). */
+  function kritTaste(e, inp, alt) {
+    if (e.key === "Enter") { e.preventDefault(); inp.blur(); }
+    else if (e.key === "Escape" && !e.isComposing && inp.value !== alt) { e.preventDefault(); inp.value = alt; }
   }
 
   /* Ein rein lokaler Entwurf einer Kriterienliste, bevor die Leistung zum ersten Mal gespeichert
@@ -1885,7 +2037,7 @@
         nicht bewertet, erfüllt, nicht erfüllt.${mehrDazu("kriterienliste")}`)}</label>
       ${neu ? '<div id="krit-wrap"></div>' : kriterienListeHtml(l, fest)}
       ${fest ? `<p class="help knopfgrund" id="pl-grund" aria-live="polite">${esc(LEISTUNG_EINGEFROREN)}</p>` : ""}
-      <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button>
+      <div class="dlg-actions"><button class="btn secondary" id="pl-abbrechen" type="button">Abbrechen</button>
         <button class="btn" id="pl-save" type="button"${fest ? ' aria-disabled="true" aria-describedby="pl-grund"' : ""}>${neu ? "Anlegen" : "Speichern"}</button></div>`,
       (dlg, body) => {
         const holen = fest ? () => l.beschreibung_md : mdEditorEinrichten(dlg, body, "#pl-editor", l.beschreibung_md, "pl-md");
@@ -1893,6 +2045,11 @@
         // Neu: die Kriterien sind nur ein lokaler Entwurf, bis die Leistung selbst existiert.
         // Bestehend: jede Änderung persistiert sofort über die eigenen Kriterien-Endpunkte.
         const kritEntwurf = neu ? kriterienEntwurfEinrichten(body) : null;
+        // Frage 8a: Esc, „Abbrechen“ und Zurück fragen nach, wenn etwas geändert ist. Die Kriterien einer bestehenden
+        // Leistung zählen nicht – sie sind schon gespeichert (beim Verlassen des Felds), „Verwerfen“ nähme sie nicht zurück.
+        const stand = () => JSON.stringify([$("#pl-bez", body).value.trim(), $("#pl-zeit", body).value.trim(), holen(),
+          kritEntwurf ? kritEntwurf.werte() : null, $("#krit-neu-text", body) ? $("#krit-neu-text", body).value.trim() : ""]);
+        $("#pl-abbrechen", body).onclick = verwerfenFragen(dlg, body, stand, neu, $("#pl-save", body));
         if (!neu) {
           const kritBinden = () => {
             if (!$("#krit-neu-go", body)) return;          // eingefroren: nur zum Lesen
@@ -1921,7 +2078,7 @@
                 try { await api(`${API}/kriterien/${kid}`, { method: "PUT", body: { bezeichnung: bez } }); await kritNachziehen(); toast("Umbenannt"); }
                 catch (e) { inp.value = alt; toast(e.message, true); gesperrt(e); }
               });
-              inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); inp.blur(); } });
+              inp.addEventListener("keydown", (e) => kritTaste(e, inp, alt));
             });
             // Am je Zeichnung neuen Rahmen gebunden, nicht am dauerhaften Dialogkörper – sonst
             // häuften sich die Handler bei jedem Neuzeichnen (wie bei den Voraussetzungen).
@@ -2289,7 +2446,7 @@
     const v = modus.versuch || {};
     const titel = modus.art === "edit" ? (v.ergebnis ? `${versuchTitel(v)} bearbeiten` : `${versuchTitel(v)} – in Arbeit`)
       : modus.art === "np" ? "Nachprüfung durchführen" : "Neue Bewertung";
-    return `<h3 id="bw-form-titel">${titel}</h3>
+    return `<h3 class="zwischentitel" id="bw-form-titel">${titel}</h3>
       ${l.zeitansatz_sekunden != null ? `<div class="stoppuhr">
         <div class="su-zeile"><span class="su-anzeige" aria-live="off">00:00.0</span><span class="su-soll">Soll ${fmtZeit(l.zeitansatz_sekunden)}</span></div>
         <div class="su-knoepfe"><button type="button" class="btn secondary" data-su="start">Start</button>
@@ -2321,7 +2478,7 @@
       <button type="button" class="btn secondary medien-knopf" id="bw-medien-knopf">Foto/Video aufnehmen oder wählen</button>
       <input type="file" id="bw-dateien" class="hidden" accept="image/*,video/*,.heic,.heif,.mp4,.mov,.m4v,.webm" multiple>
       ${v.medien && v.medien.length && !v.ergebnis ? `<div id="bw-medien-da">${medienGridHtml(v.medien, { onDelete: modus.onMedienWeg })}</div>` : ""}
-      <div class="help">Bilder (auch HEIC) und Videos bis ${STROEMIS.maxUploadMb >= 1024 ? `${(STROEMIS.maxUploadMb / 1024).toFixed(STROEMIS.maxUploadMb % 1024 ? 1 : 0).replace(".", ",")} GB` : `${STROEMIS.maxUploadMb} MB`} je Hochladevorgang.</div>
+      <div class="help">Bilder (auch HEIC) und Videos bis ${S.groesseMb(STROEMIS.maxUploadMb)} je Hochladevorgang.</div>
       <div class="up-stand hidden" id="bw-up"><span class="up-text small muted"></span><progress max="100" value="0"></progress></div>`;
   }
   // Die Knopfzeile des Formulars: der Speicherstand links, „Schließen“ rechts. Sie steht hinter dem Formular als letztes
@@ -2435,7 +2592,7 @@
       halt();
       zeichne(ms);
       zeitfeld.value = fmtZeit(Math.round(ms / 1000));
-      zeitfeld.classList.remove("fehler");
+      S.feldOk(zeitfeld);
       bannerZeichnen();
       // Direkt weiter zur Bewertung: die beiden großen Knöpfe in die Mitte holen.
       const wahl = $("#bw-wahl", body);
@@ -2492,7 +2649,7 @@
     const html = `<div class="dlg-kopf"><h2 class="dlg-tn">${tnKopfHtml(tn)}</h2><p class="leistung">${esc(l.bezeichnung)}${l.zeitansatz_sekunden != null ? ` · Sollzeit ${fmtZeit(l.zeitansatz_sekunden)}` : ""}${tn.gliederung ? ` · ${esc(tn.gliederung)}` : ""}${tn.ergebnis ? ` · Lehrgang ${ERGEBNIS[tn.ergebnis][0]}` : ""}</p></div>
       ${gesperrt ? `<p class="notice">${esc(EINGEFROREN)}</p>` : ""}
       ${l.beschreibung_md ? `<details class="beschreibung"><summary>Prüfungsbeschreibung</summary><div class="md">${md(l.beschreibung_md)}</div></details>` : ""}
-      ${karten.length ? `<h3>Bisherige Versuche</h3>${karten.map((v) => versuchKarteHtml(v, v === letzter, { soll: l.zeitansatz_sekunden, knoepfe: !gesperrt, onMedienWeg })).join("")}` : ""}
+      ${karten.length ? `<h3 class="zwischentitel">Bisherige Versuche</h3>${karten.map((v) => versuchKarteHtml(v, v === letzter, { soll: l.zeitansatz_sekunden, knoepfe: !gesperrt, onMedienWeg })).join("")}` : ""}
       <div class="abschluss">
       ${modus ? formularHtml(modus, l)
         : gesperrt ? `<p class="help">${versuche.length ? "Die Bewertungen sind eingefroren." : "Diese Leistung wurde nicht abgenommen; neue Bewertungen sind eingefroren."}</p>`
@@ -2543,7 +2700,7 @@
       const form = $(".abschluss", body) || body;
       const wahl = $("#bw-wahl", form), komm = $("#bw-komm", form), kommLabel = $("#bw-komm-label", form), zeitfeld = $("#bw-zeit", form);
       const gewaehlt = () => { const s = wahl.querySelector(".sel"); return s ? s.dataset.erg : null; };
-      const pflichtZeigen = () => { kommLabel.textContent = gewaehlt() === "mangelhaft" ? "Kommentar (Pflicht bei mangelhaft)" : "Kommentar"; if (gewaehlt() !== "mangelhaft") komm.classList.remove("fehler"); };
+      const pflichtZeigen = () => { kommLabel.textContent = gewaehlt() === "mangelhaft" ? "Kommentar (Pflicht bei mangelhaft)" : "Kommentar"; if (gewaehlt() !== "mangelhaft") S.feldOk(komm); };
 
       /* Automatisch speichern (Wunsch des Nutzers vom 14.11.2026): Kriterien und Bewertung sofort, Zeit und Kommentar
          kurz nach dem Tippen bzw. beim Verlassen des Felds, Medien beim Auswählen. Ohne Bewertung entsteht ein Versuch
@@ -2571,10 +2728,9 @@
         // Unlesbare Zeit: Fehler am Feld, alles andere wird trotzdem gespeichert.
         const z = zeitLesen(zeitfeld.value);
         if (z.ok) body.zeit_sekunden = z.wert;
-        else { zeitfeld.classList.add("fehler"); S.feldFehler(zeitfeld, "Zeit bitte als mm:ss angeben, z. B. 02:30 – oder nur Ziffern: 230."); }
+        else { S.feldFehler(zeitfeld, "Zeit bitte als mm:ss angeben, z. B. 02:30 – oder nur Ziffern: 230."); }
         // „mangelhaft“ ohne Kommentar: Die Wahl wartet auf den Kommentar; ein gespeichertes „mangelhaft“ behält seinen.
         if (erg === "mangelhaft" && !kommentar) {
-          komm.classList.add("fehler");
           S.feldFehler(komm, "Bei „mangelhaft“ ist ein Kommentar Pflicht – die Bewertung wird gespeichert, sobald er dasteht.");
           if (gespeichertErg === "mangelhaft") delete body.kommentar;
         } else if (erg) body.ergebnis = erg;
@@ -2599,12 +2755,16 @@
             if (s && s.tid === tid && s.lid === lid) suLoeschen();
           }
           const uhr = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-          stand("ok", !versuch ? "Alles entfernt – kein Versuch gespeichert" : versuch.ergebnis ? `Gespeichert ${uhr}` : `Gespeichert ${uhr} – in Arbeit, noch ohne Bewertung`);
+          // Wartet „mangelhaft“ noch auf den Kommentar, ist nicht alles gespeichert – dann nicht grün (UI/UX-Audit, RK-06).
+          // „Alles entfernt“ ist keine Erfolgsmeldung (UI/UX-Audit L4-G01) – grau, nicht grün.
+          if (erg === "mangelhaft" && !kommentar) stand("", `Gespeichert ${uhr} – „mangelhaft“ wartet auf den Kommentar`);
+          else if (!versuch) stand("", "Alles entfernt – kein Versuch gespeichert");
+          else stand("ok", versuch.ergebnis ? `Gespeichert ${uhr}` : `Gespeichert ${uhr} – in Arbeit, noch ohne Bewertung`);
           return versuch;
         } catch (e) {
           // Ohne Netz bleibt alles Eingegebene im Dialog stehen; die nächste Änderung (oder Schließen) versucht es erneut.
           schmutzig = true;
-          if (/Kommentar/i.test(e.message)) { komm.classList.add("fehler"); S.feldFehler(komm, e.message); }
+          if (/Kommentar/i.test(e.message)) S.feldFehler(komm, e.message);
           stand("fehler", schreibFehler(e).message);
           throw e;
         }
@@ -2641,9 +2801,9 @@
         geaendert(true);
         if (b.dataset.erg === "mangelhaft" && !komm.value.trim()) komm.focus();
       });
-      komm.addEventListener("input", () => { if (komm.value.trim()) komm.classList.remove("fehler"); geaendert(); });
+      komm.addEventListener("input", () => geaendert());
       komm.addEventListener("blur", () => { if (schmutzig) speichern().catch(() => {}); });
-      zeitfeld.addEventListener("input", () => { zeitfeld.classList.remove("fehler"); geaendert(); });
+      zeitfeld.addEventListener("input", () => geaendert());
       zeitfeld.addEventListener("blur", () => { if (schmutzig) speichern().catch(() => {}); });
       // „Stopp“ trägt die gemessene Zeit ein (stoppuhrEinrichten) – sie gilt sofort.
       const stopp = $('[data-su="stopp"]', form);
@@ -2664,24 +2824,54 @@
         geaendert(true);
       });
 
-      // Medien: sofort hochladen – gibt es noch keinen Versuch, entsteht einer in Arbeit, zu dem sie gehören.
+      /* Medien: sofort hochladen – gibt es noch keinen Versuch, entsteht einer in Arbeit, zu dem sie gehören.
+         Für die Medien genügt die Kennung des vorhandenen Versuchs. Vorher ging vor jedem Hochladen ein PUT hinaus, auch
+         ohne Änderung: Lag ein leerer Versuch in Arbeit vor (Foto hochgeladen und im Leuchtkasten wieder gelöscht), löschte
+         der Server ihn (versuch: null), und das neue Foto wurde still nicht hochgeladen (UI/UX-Audit L4-G01). Jetzt:
+         offene Eingaben zuerst speichern, ohne Versuch (auch wenn das Speichern ihn eben entfernt hat) einen anlegen,
+         dann hochladen – und ohne Kennung nie still abbrechen.
+         Kam von einem eben dafür angelegten Versuch keine Datei an (Dateityp abgelehnt, Hochladen abgebrochen), blieb ein
+         ganz leerer Versuch „in Arbeit“ stehen (Prüfung P1-A02). Dann geht ein PUT ohne Felder hinaus – der Server entfernt
+         einen Versuch in Arbeit nur, wenn er ganz leer ist (_leer_entfernen); wer inzwischen etwas eingetragen hat, behält ihn. */
       const inp = $("#bw-dateien", form), medienKnopf = $("#bw-medien-knopf", form);
+      const leerenVersuchEntfernen = () => {
+        const lauf = kette.then(async () => {
+          if (!versuchId || schmutzig) return;
+          const r = await api(`${API}/versuche/${versuchId}`, { method: "PUT", body: { sitzung } });
+          if (r.versuch) return;
+          versuchId = null; gespeichertErg = "";
+          stand("", "Wird beim Eintragen gespeichert");
+        });
+        kette = lauf.catch(() => {});
+        return lauf.catch(() => {});
+      };
       medienKnopf.onclick = () => { inp.value = ""; inp.click(); };
       inp.onchange = async () => {
         const dateien = Array.from(inp.files || []);
         if (!dateien.length) return;
         medienKnopf.disabled = true;
+        let angelegt = false;
         try {
-          schmutzig = true;
-          const v = await speichern(!versuchId);
-          const vid = (v && v.id) || versuchId;
-          if (!vid) return;
-          const r = await medienHochladen(vid, dateien, $("#bw-up", form));
+          if (schmutzig) await speichern();
+          if (!versuchId) { await speichern(true); angelegt = true; }
+          const vid = versuchId;
+          if (!vid) throw new Error("Der Versuch ließ sich nicht anlegen – die Dateien sind nicht hochgeladen. Bitte noch einmal wählen.");
+          let r;
+          try { r = await medienHochladen(vid, dateien, $("#bw-up", form)); }
+          catch (e) { if (angelegt) await leerenVersuchEntfernen(); throw e; }
           if (r.errors.length) toast(r.errors.join(" "), true);
           else toast(`${plural(r.medien.length, "Datei", "Dateien")} hochgeladen`);
+          if (angelegt && !r.medien.length) {
+            await leerenVersuchEntfernen();
+            $("#bw-up", form).classList.add("hidden");
+            if (!versuchId) return;
+          }
           veraendert = true;
           neuZeichnen({ edit: vid, sitzung });
-        } catch (e) { S.fehlschlag(medienKnopf, schreibFehler(e)); }
+        } catch (e) {
+          $("#bw-up", form).classList.add("hidden");
+          S.fehlschlag(medienKnopf, schreibFehler(e));
+        }
         finally { medienKnopf.disabled = false; }
       };
 
@@ -2805,6 +2995,24 @@
   // Wer den Lehrgang leitet und prüft, steht auch auf dem Ausdruck – mit den Namen der Konten.
   const druckAusbilder = (lg) => { const z = ausbilderZeile(lg); return z ? `<div class="druck-filter ausbilder-zeile">${z}</div>` : ""; };
 
+  /* Am Bildschirm „Schließen“ neben „Drucken“ (UI/UX-Audit vom 11.12.2026, DP-06/DP-12): Die Druckansicht öffnet als
+     eigener Tab ohne Kopfleiste – am Telefon ging es bisher nur über den Tab-Umschalter zurück. „Schließen“ schließt den
+     Tab, den der Lehrgang geöffnet hat; wurde die Ansicht anders geöffnet (Lesezeichen, Link), lässt der Browser das
+     nicht zu – dann führt der Link zurück in den Lehrgang, auf den Reiter, von dem sie kam. */
+  const druckKnoepfe = (reiter) => `<div class="btn-row no-print druck-knoepfe">
+        <a class="btn secondary" id="druck-zu" href="${esc(S.ziel(`/riegenkarten/${LEHRGANG_ID}#${reiter}`))}">Schließen</a>
+        <button class="btn" id="druck-los" type="button">Drucken</button></div>`;
+  function druckKnoepfeVerdrahten() {
+    $("#druck-los").onclick = () => window.print();
+    $("#druck-zu").onclick = (e) => {
+      if (history.length > 1) return;           // im selben Tab geöffnet: der Link führt zurück
+      e.preventDefault();
+      const ziel = e.currentTarget.href;
+      window.close();
+      setTimeout(() => { location.href = ziel; }, 300);   // nicht schließbar: doch der Link
+    };
+  }
+
   async function renderDruck() {
     const p = new URLSearchParams(location.search);
     if (p.get("ansicht") === "tn") return renderDruckTn(+p.get("teilnehmer"));
@@ -2817,13 +3025,13 @@
     const tn = mf.teilnehmer ? (d.teilnehmer || []).find((t) => String(t.id) === mf.teilnehmer) : null;
     const l = mf.leistung ? (d.leistungen || []).find((x) => String(x.id) === mf.leistung) : null;
     const filter = [tn ? `Teilnehmende: ${tnName(tn)}` : "alle Teilnehmenden", l ? `Leistung: ${l.bezeichnung}` : "alle Leistungen", mf.nur_offen ? "nur offene Mängel" : "alle mangelhaften Bewertungen"];
-    S.titel(`Mängelübersicht ${lg.titel}`, "pruefungen");
+    S.titel(["Mängelübersicht", lg.titel], "pruefungen");          // wie die h1 (TX-20)
     root.innerHTML = `<div class="druck-kopf"><h1>Mängelübersicht – ${esc(lg.titel)}</h1>
-        <button class="btn no-print" id="druck-los" type="button">Drucken</button>
+        ${druckKnoepfe("maengel")}
         <div class="druck-filter">${esc([spanne(lg.datum_von, lg.datum_bis), lg.ort, lg.nummer ? `Nr. ${lg.nummer}` : ""].filter(Boolean).join(" · "))}<br>${esc(filter.join(" · "))} · Stand ${esc(fmtDate(new Date().toISOString(), true))}</div>
         ${druckAusbilder(lg)}</div>
       ${maengelGruppenHtml(d.maengel || [], { druck: true, nurOffen: mf.nur_offen })}`;
-    $("#druck-los").onclick = () => window.print();
+    druckKnoepfeVerdrahten();
   }
 
   /* Druckansicht „je TN“: Profilbild, Kommentar und jede Leistung mit Zeit, Kommentar und Bildern –
@@ -2846,13 +3054,13 @@
     // Punkt 17) – er nennt Ansicht und Lehrgang, die Person steht nur auf der Seite.
     S.titel(["Prüfungsleistungen", lg.titel], "pruefungen");
     root.innerHTML = `<div class="druck-kopf"><h1>Prüfungsleistungen – ${esc(tnName(tn))}</h1>
-        <button class="btn no-print" id="druck-los" type="button">Drucken</button>
+        ${druckKnoepfe("bewertung")}
         <div class="druck-filter">${esc([lg.titel, spanne(lg.datum_von, lg.datum_bis), lg.ort].filter(Boolean).join(" · "))}<br>
           ${esc(tn.gliederung || "")}${tn.gliederung ? " · " : ""}${plural(versuche.length, "Bewertung", "Bewertungen")}${tn.ergebnis ? ` · Lehrgang ${ERGEBNIS[tn.ergebnis][0]}` : ""} · Stand ${esc(fmtDate(new Date().toISOString(), true))}</div>
         ${druckAusbilder(lg)}</div>
       <div class="tn-block-kopf">${tnBildHtml(tn, "gross")}<div class="tn-block-text"><span class="tn-name-zeile">${tnNameHtml(tn)}${frostMarke(tn)}</span>${tn.gliederung ? `<span class="muted tn-gliederung">${esc(tn.gliederung)}</span>` : ""}</div></div>
       ${bewertungenListeHtml(tn, versuche, soll)}`;
-    $("#druck-los").onclick = () => window.print();
+    druckKnoepfeVerdrahten();
   }
 
   /* ==========================================================================================
@@ -2889,7 +3097,7 @@
     // Die Anleitung für den ISC steht als Satz da – man braucht sie zum Handeln, sie gehört nicht hinter ein „i“ (UI/UX vor
     // dem Merge C8).
     const schrittDatei = () => {
-      dialogOeffnen(`<h2>Import</h2>
+      dialogOeffnen(`<h2>Teilnehmerliste importieren</h2>
         <p class="help">${lehrgang ? `Teilnehmende und Voraussetzungen in „${esc(lehrgang.titel)}“ übernehmen. Bestehende Teilnehmende (gleicher Name, ggf. Geburtsdatum) werden aktualisiert, nicht doppelt angelegt.`
           : "Aus einer Excel-Teilnehmerliste (.xlsx) wird ein neuer Lehrgang mit Teilnehmenden und Voraussetzungen angelegt. Vorher gibt es eine Vorschau."}</p>
         <p class="help import-isc">Aus dem ISC: unter <strong>Dokumente → Checkliste Voraussetzungen (Excel)</strong> die Option
@@ -2910,7 +3118,7 @@
 
     const vorschauLaden = async () => {
       const body = $("#dlg-body");
-      body.innerHTML = `<h2>Import</h2><div class="import-arbeit">Datei „${esc(datei.name)}“ wird gelesen …<progress></progress></div>`;
+      body.innerHTML = `<h2>Teilnehmerliste importieren</h2><div class="import-arbeit">Datei „${esc(datei.name)}“ wird gelesen …<progress></progress></div>`;
       const fd = new FormData();
       fd.append("file", datei, datei.name);
       if (lehrgang) fd.append("lehrgang_id", String(lehrgang.id));
@@ -2936,10 +3144,10 @@
       // Welche leeren Felder des bestehenden Lehrgangs die Datei füllen würde.
       const fuellt = lehrgang ? [["titel", "Titel"], ["nummer", "Nummer"], ["datum_von", "Datum von"], ["datum_bis", "Datum bis"], ["ort", "Ort"]]
         .filter(([k]) => !lehrgang[k] && lgd[k]).map(([k, t]) => `${t}: ${k.startsWith("datum") ? fmtTag(lgd[k]) : lgd[k]}`) : [];
-      dialogOeffnen(`<h2>Import – Vorschau</h2>
+      dialogOeffnen(`<h2>Teilnehmerliste importieren – Vorschau</h2>
         <p class="help">Datei „${esc(datei.name)}“ · Kopfzeile in Zeile ${v.kopfzeile}. <button type="button" class="linkbtn" id="imp-andere">Andere Datei wählen</button></p>
         ${lehrgang ? `<div class="import-fuellen">${fuellt.length ? `<div class="notice">Aus der Datei werden diese leeren Lehrgangsfelder gefüllt: ${esc(fuellt.join(" · "))}</div>` : ""}</div>`
-          : `<div class="import-lehrgang"><h3>Lehrgang</h3>
+          : `<div class="import-lehrgang"><h3 class="zwischentitel">Lehrgang</h3>
             <label for="imp-titel">Titel</label><input type="text" id="imp-titel" value="${esc(lgd.titel || "")}" placeholder="${esc(datei.name.replace(/\.xlsx$/i, ""))}">
             <div class="field-row">
               <div><label for="imp-nummer">Nummer</label><input type="text" id="imp-nummer" value="${esc(lgd.nummer || "")}"></div>
@@ -2948,7 +3156,7 @@
               <div><label for="imp-bis">Datum bis</label><input type="date" id="imp-bis" value="${esc(lgd.datum_bis || "")}"></div>
             </div>
             ${katalogAuswahlHtml(kataloge, "imp-katalog", katalogWahl)}</div>`}
-        <h3 class="abgesetzt">Spalten und Zuordnung</h3>
+        <h3 class="zwischentitel abgesetzt">Spalten und Zuordnung</h3>
         <p class="help">Die Zuordnung wurde aus den Spaltentiteln erkannt und lässt sich hier korrigieren – die Vorschau rechnet dann neu.</p>
         <table class="import-spalten"><thead><tr><th scope="col">Spalte</th><th scope="col">Beispiele</th><th scope="col">Zuordnung</th></tr></thead>
           <tbody>${(v.spalten || []).map((s) => `<tr>
@@ -2962,7 +3170,7 @@
           <span><b>${vor.length}</b> Voraussetzungen${vorAlt ? ` <span class="muted">(${vorAlt} schon vorhanden)</span>` : ""}</span>
         </div>
         ${(v.warnungen || []).length ? `<div class="notice import-warnungen"><strong>Hinweise</strong><ul>${v.warnungen.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></div>` : ""}
-        ${tn.length ? `<h3>Vorschau (${Math.min(8, tn.length)} von ${tn.length})</h3>
+        ${tn.length ? `<h3 class="zwischentitel">Vorschau (${Math.min(8, tn.length)} von ${tn.length})</h3>
           <div class="table-scroll"><table class="import-vorschau"><thead><tr><th scope="col">Name</th><th scope="col">Vorname</th><th scope="col">Geburtsdatum</th><th scope="col">Gliederung</th><th scope="col">Voraussetzungen erfüllt</th></tr></thead>
           <tbody>${tn.slice(0, 8).map((t) => `<tr class="${t.vorhanden ? "vorhanden" : ""}"><td>${esc(t.name)}${t.vorhanden ? ' <span class="badge grey">vorhanden</span>' : ""}</td><td>${esc(t.vorname)}</td>
             <td>${esc(fmtTag(t.geburtsdatum))}</td><td>${esc(t.gliederung)}</td><td>${Object.values(t.voraussetzungen || {}).filter(Boolean).length} / ${vor.length}</td></tr>`).join("")}</tbody></table></div>` : ""}
@@ -3147,7 +3355,7 @@
       if (!KATALOG_ID) { root.innerHTML = '<p class="notice">Kein Katalog angegeben.</p>'; return; }
       try { await loadKatalogDetail(); }
       catch (e) {
-        root.innerHTML = `<a class="zurueck" href="/riegenkarten/kataloge">← Alle Kataloge</a><p class="notice">${esc(e.status === 404 ? "Diesen Katalog gibt es nicht (mehr)." : "Der Katalog ließ sich nicht laden: " + e.message)}</p>`;
+        root.innerHTML = `${pfadKatalog("Katalog")}<p class="notice">${esc(e.status === 404 ? "Diesen Katalog gibt es nicht (mehr)." : "Der Katalog ließ sich nicht laden: " + e.message)}</p>`;
         return;
       }
       return renderKatalogSeite();
@@ -3157,7 +3365,7 @@
     state.reiter = reiterAusHash();
     try { await loadDetail(); }
     catch (e) {
-      root.innerHTML = `<a class="zurueck" href="/riegenkarten">← Alle Lehrgänge</a><p class="notice">${esc(e.status === 404 ? "Diesen Lehrgang gibt es nicht (mehr)." : "Der Lehrgang ließ sich nicht laden: " + e.message)}</p>`;
+      root.innerHTML = `${pfadLehrgang("Lehrgang")}<p class="notice">${esc(e.status === 404 ? "Diesen Lehrgang gibt es nicht (mehr)." : "Der Lehrgang ließ sich nicht laden: " + e.message)}</p>`;
       return;
     }
     renderLehrgangSeite();

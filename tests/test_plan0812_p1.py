@@ -78,9 +78,9 @@ def test_f55_tokens_und_kontrast():
     css = ohne_kommentare(roh)
     assert "a { color: var(--anthrazit); text-decoration: underline; text-underline-offset: .15em; }" in css
     assert "a:hover { color: var(--schwarz); text-decoration-thickness: 2px; }" in css
-    assert "h1 { font-size: 1.7rem; font-weight: 700; color: var(--anthrazit);" in css
-    assert ".wiki-editor .toastui-editor-contents h1 { font-size: 1.7rem; color: var(--anthrazit);" in css
-    assert "h1.seitentitel,\n.wiki-editor .toastui-editor-contents h1:first-child {\n  font-size: 1.7rem; line-height: 1.2; font-weight: 700; color: var(--anthrazit);" in css
+    assert "h1 { font-size: var(--fs-h1); font-weight: 700; color: var(--anthrazit);" in css          # 1,7rem (DS-12)
+    assert ".wiki-editor .toastui-editor-contents h1 { font-size: var(--fs-h1); color: var(--anthrazit);" in css
+    assert "h1.seitentitel,\n.wiki-editor .toastui-editor-contents h1:first-child {\n  font-size: var(--fs-h1); line-height: 1.2; font-weight: 700; color: var(--anthrazit);" in css
     assert ".lnk { background: none; border: 0; color: var(--anthrazit);" in css and "text-decoration: underline; text-underline-offset: .15em; }" in css
     for f in (APP_CSS, MAT_CSS, RK_CSS, "app/material/static/global.css", "app/material/static/freigaben.css"):
         c = ohne_kommentare(lies(f))

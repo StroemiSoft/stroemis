@@ -72,7 +72,7 @@ def test_statisch():
     # F15: Knopfzeile klebt in allen Dialogen, im Bewertungsdialog als letztes Kind des Dialogs. Seit der Folgerunde
     # zu Phase 6 gilt die allgemeine Regel in app.css auch mit der Maus – der eigene Block der Riegenkarten ist weg.
     assert ":where(#dlg)" not in css
-    assert "\ndialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-index: 2;" in lies("app/static/css/app.css")
+    assert "\ndialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-index: calc(var(--z-inhalt) + 1);" in lies("app/static/css/app.css")   # 2 (DS-11)
     assert ".pruef-dlg .abschluss .dlg-actions" not in css and "const formularFussHtml = (modus) =>" in js
     assert "padding-top: 12px; position: relative; }" in css and ".kriterien-ergebnis li { position: relative; }" in css
     # C12, F29
@@ -407,7 +407,7 @@ def test_dialoge(u, d):
         assert s.warte("!!document.querySelector('#dlg[open] #lg-save')", 10)
         k = json.loads(s.js(KNOPFZEILE))
         assert k["zeile"] and k["klebt"] == "sticky" and k["rollt"] > 20 and k["oben"] == 0 and k["imDialog"], k        # F15
-        assert k["knoepfe"] == ["Abbrechen", "Lehrgang anlegen"], k
+        assert k["knoepfe"] == ["Abbrechen", "Anlegen"], k
         f = json.loads(s.js("""JSON.stringify((() => { const f = document.querySelector('#lg-titel');
           return { label: document.querySelector('label[for=lg-titel]').textContent, pflicht: f.required, aria: f.getAttribute('aria-required') }; })())"""))
         assert f == {"label": "Titel / Lehrgangsbezeichnung (Pflicht)", "pflicht": True, "aria": "true"}, f              # C12

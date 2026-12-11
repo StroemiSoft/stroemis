@@ -73,15 +73,16 @@ def test_pflicht():
 
 def test_knopfzeile_statisch():
     app = ohne_kommentare(lies("app/static/css/app.css"))
-    regel = "\ndialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-index: 2; background: var(--weiss); padding: 10px 0 20px; }"
+    regel = ("\ndialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-index: calc(var(--z-inhalt) + 1); "   # 2 (DS-11)
+             "background: var(--weiss); padding: 10px 0 20px; }")
     assert regel in app and ("\ndialog .dlg-body:has(> .dlg-actions:last-child) { padding-bottom: 0; container-type: scroll-state; "
-                             "scroll-padding-bottom: 80px; }") in app
-    assert "@media (pointer: coarse), (max-height: 500px) {" not in app
+                             "scroll-padding-bottom: calc(var(--dlg-fuss, 68px) + 12px); }") in app   # gemessen seit UI/UX-Audit RK-06
+    assert "@media (pointer: coarse), (max-height: 560px) {" not in app
     # Die Regel steht auf oberster Ebene, nicht in einer Medienabfrage.
     vor = app[:app.index(regel)]
     assert vor.count("{") == vor.count("}"), "klebende Knopfzeile in einem Block"
     # Bei wenig Höhe weniger Polster darunter (bleibt).
-    assert "@media (max-height: 500px) { dialog .dlg-body > .dlg-actions:last-child { padding-bottom: 14px; } }" in app
+    assert "@media (max-height: 560px) { dialog .dlg-body > .dlg-actions:last-child { padding-bottom: 14px; } }" in app
     # Keine Leichen: die Sonderregel der Riegenkarten; keine andere CSS-Datei (auch material.css) macht die Zeile klebend.
     assert ":where(#dlg)" not in lies("app/static/css/pruefungen.css")
     for datei in glob.glob(os.path.join(WURZEL, "app", "**", "*.css"), recursive=True):
@@ -147,7 +148,8 @@ def test_konto_statisch():
     wiki = lies("app/static/js/wiki.js")
     for alt in ("Nutzer suchen", "Keine Nutzer gefunden", "einen Nutzer wählen", "freigegebene Nutzer", "Keine weiteren Nutzer"):
         assert alt not in wiki, alt
-    assert 'placeholder="Konto suchen …" aria-label="Konto suchen"' in wiki
+    # Seit dem UI/UX-Audit (TX-14) nennt der Platzhalter, wonach das Feld filtert; das Konto steht im Vorlesenamen.
+    assert 'placeholder="Name oder Gliederung" aria-label="Konto suchen – Name oder Gliederung"' in wiki
     assert "freigegebene Nutzer" not in lies("app/static/js/uebung/wiki.js")
 
 
@@ -236,7 +238,7 @@ def dialoge_mit_maus(u, lid, seite):
         assert da(s, "document.querySelector('[data-act=lg-neu]') && document.querySelector('#lg-tabelle')", 15)
         s.js("document.querySelector('[data-act=lg-neu]').click(); true")
         assert da(s, "document.querySelector('dialog[open] #lg-save')", 10)
-        knopfzeile_pruefen(s, "Lehrgang anlegen", ["Abbrechen", "Lehrgang anlegen"])
+        knopfzeile_pruefen(s, "Lehrgang anlegen", ["Abbrechen", "Anlegen"])
         s.taste()
         assert da(s, "!document.querySelector('dialog[open]')", 5)
         # Strömipedia: „Teilen“
@@ -245,7 +247,7 @@ def dialoge_mit_maus(u, lid, seite):
         assert da(s, "document.querySelector('#pg-share')", 15)
         s.js("document.querySelector('#pg-share').click(); true")
         assert da(s, "document.querySelector('dialog[open] #sh-filter')", 10)
-        assert s.js("document.querySelector('#sh-filter').placeholder") == "Konto suchen …"
+        assert s.js("document.querySelector('#sh-filter').placeholder") == "Name oder Gliederung"
         knopfzeile_pruefen(s, "Teilen", s.js("[...document.querySelectorAll('dialog[open] .dlg-actions button')].filter((b) => b.getClientRects().length).map((b) => b.textContent.trim())"))
         s.taste()
         assert da(s, "!document.querySelector('dialog[open]')", 5)

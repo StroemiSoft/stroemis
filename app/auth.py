@@ -306,6 +306,12 @@ def json_body():
     return data if isinstance(data, dict) else {}
 
 
+def feldfehler(meldung, feld, code=400):
+    """Fehlerantwort, die das Feld der Anfrage nennt („feld“) – die Oberfläche zeigt sie an diesem Feld statt als Meldung
+    oben (UI/UX-Audit 11.12.2026, S3; S.fehlschlag in common.js). „error“ bleibt wie bisher."""
+    return jsonify(error=meldung, feld=feld), code
+
+
 def sfield(d, key):
     """Feld aus dem JSON-Body als Zeichenkette – alles andere (Zahl, Liste, None) gilt als leer,
     sonst würde eine falsch getippte Eingabe später als 500 statt als 400 enden."""
@@ -439,7 +445,7 @@ def register():
     # Jede Anfrage zählt – eine Kontoanfrage hat keinen Erfolg, der umsonst sein dürfte.
     scopes = [f"reg-ip:{request.remote_addr or '?'}", f"reg-mail:{email}"]
     if attempts_exceeded(scopes, MAX_REGISTER_TRIES):
-        return jsonify(error="Zu viele Anfragen. Bitte in einer Viertelstunde noch einmal probieren."), 429
+        return jsonify(error="Zu viele Anfragen. Versuch es in einer Viertelstunde noch einmal."), 429
     with db.transaction():
         for scope in scopes:
             note_attempt(scope)
@@ -447,11 +453,11 @@ def register():
     name = _einzeilig(sfield(d, "name"))
     gliederung = _einzeilig(sfield(d, "gliederung"))
     if not EMAIL_RE.match(email):
-        return jsonify(error="Bitte eine gültige E-Mail-Adresse angeben."), 400
+        return feldfehler("Bitte eine gültige E-Mail-Adresse angeben.", "email")
     if not name or not gliederung:
-        return jsonify(error="Bitte Name und Gliederung angeben."), 400
+        return feldfehler("Bitte Name und Gliederung angeben.", "gliederung" if name else "name")
     if len(pw) < MIN_PW:
-        return jsonify(error=f"Das Passwort muss mindestens {MIN_PW} Zeichen lang sein."), 400
+        return feldfehler(f"Das Passwort muss mindestens {MIN_PW} Zeichen lang sein.", "password")
     # Hash immer berechnen, auch wenn die Adresse längst vergeben ist: sonst verrät die
     # Antwortzeit (scrypt), welche Adressen ein Konto haben.
     pw_hash = generate_password_hash(pw)
@@ -517,8 +523,8 @@ def login():
     email = sfield(d, "email").strip().lower()
     scopes = [f"ip:{request.remote_addr or '?'}", f"mail:{email}"]
     if attempts_exceeded(scopes, MAX_LOGIN_TRIES):
-        return jsonify(error="Zu viele Fehlversuche. Bitte in einer Viertelstunde noch einmal probieren "
-                             "oder das Passwort zurücksetzen."), 429
+        return jsonify(error="Zu viele Fehlversuche. Versuch es in einer Viertelstunde noch einmal "
+                             "oder setz das Passwort zurück."), 429
     u = db.query("SELECT * FROM users WHERE email = ?", (email,), one=True)
     stimmt = check_password_hash(u["password_hash"] if u else DUMMY_HASH, sfield(d, "password"))
     if not u or not stimmt:
@@ -555,7 +561,7 @@ def forgot():
     # Absenderadresse nicht festliegt (mehrere Rechner, gefälschte Weiterleitungskopfzeile).
     scopes = [f"forgot:{request.remote_addr or '?'}", f"forgot-mail:{email}"]
     if attempts_exceeded(scopes, MAX_FORGOT_TRIES):
-        return jsonify(error="Zu viele Anfragen. Bitte in einer Viertelstunde noch einmal probieren."), 429
+        return jsonify(error="Zu viele Anfragen. Versuch es in einer Viertelstunde noch einmal."), 429
     with db.transaction():
         for scope in scopes:
             note_attempt(scope)
@@ -611,7 +617,7 @@ def update_me():
     # nebenbei Name und Gliederung leeren. Der Name bleibt Pflicht.
     vals = {k: sfield(d, k).strip()[:120] for k in ("name", "gliederung", "phone") if k in d}
     if "name" in vals and not vals["name"]:
-        return jsonify(error="Der Name darf nicht leer sein."), 400
+        return feldfehler("Der Name darf nicht leer sein.", "name")
     if vals:
         sets = ", ".join(f"{k} = ?" for k in vals)
         db.execute(f"UPDATE users SET {sets} WHERE id = ?", (*vals.values(), u["id"]))
@@ -663,10 +669,10 @@ def change_password():
     d = json_body()
     u = current_user()
     if not check_password_hash(u["password_hash"], sfield(d, "current")):
-        return jsonify(error="Das aktuelle Passwort ist falsch."), 400
+        return feldfehler("Das aktuelle Passwort ist falsch.", "current")
     new = sfield(d, "password")
     if len(new) < MIN_PW:
-        return jsonify(error=f"Das neue Passwort muss mindestens {MIN_PW} Zeichen lang sein."), 400
+        return feldfehler(f"Das neue Passwort muss mindestens {MIN_PW} Zeichen lang sein.", "password")
     neu = generate_password_hash(new)
     db.execute("UPDATE users SET password_hash = ? WHERE id = ?", (neu, u["id"]))
     # Diese Sitzung bleibt, alle anderen verfallen (siehe sitzung_beginnen).

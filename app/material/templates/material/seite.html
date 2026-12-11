@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_makros.html" import symbol %}
 {# Ohne Modulzugang sieht das Konto nirgends „Materialablage“ – der Reiter heißt wie die einzige Ansicht. #}
 {# Je Ansicht ein festes Wort vorn (Browserprüfung vor dem Merge, V2) – „Übersicht – Materialablage – strömis.de“;
    material.js setzt den Namen dazu, sobald die Daten da sind (Artikelnummer, Ordner, Produkt …). #}
@@ -24,14 +25,14 @@
    Hauptspalte, sobald das Skript die Leiste einblendete); der Baum lädt darin nach. #}
 {# Ohne Modulzugang („Meine PSA“, nur_psa) gibt es weder Ordnerleiste noch Modulnavigation. #}
 {% if not nur_psa %}<aside class="mat-side" id="mat-side" aria-label="{{ 'Kategorien' if leiste_katalog else 'Ordner' }}"{% if not mit_leiste %} hidden{% endif %}>
-  <div class="mat-side-kopf">{% if leiste_katalog %}<a href="/materialablage/katalog">Kategorien</a>{% else %}<a href="/materialablage/bestand">Ordner</a>{% endif %}
-    <button class="lnk mat-side-zu" type="button" id="mat-side-zu" aria-label="{{ 'Kategorien schließen' if leiste_katalog else 'Ordnerleiste schließen' }}">✕</button></div>
+  <div class="mat-side-kopf">{% if leiste_katalog %}<a class="zwischentitel" href="/materialablage/katalog">Kategorien</a>{% else %}<a class="zwischentitel" href="/materialablage/bestand">Ordner</a>{% endif %}
+    <button class="lnk mat-side-zu" type="button" id="mat-side-zu" aria-label="{{ 'Kategorien schließen' if leiste_katalog else 'Ordnerleiste schließen' }}">{{ symbol("schliessen") }}</button></div>
   <div id="mat-baumnav"><p class="help">Wird geladen …</p></div>
   {# Filtermenü unter dem Baum (Wunsch vom 25.10.2026): nur die Artikelliste eines Ordners füllt und zeigt es. Sein Titel
      und die Titel der Gruppen sind keine Überschriften (Plan Phase 5d, F46): Die Leiste steht im Quelltext vor der Seite –
      die Überschriftennavigation begann sonst mit „Filter“ statt mit dem Ordnernamen. Den Bereich benennt der Titel. #}
   <section class="mat-side-filter" id="mat-side-filter" aria-labelledby="mat-filter-titel" hidden>
-    <div class="mat-side-kopf"><p class="mat-side-titel" id="mat-filter-titel" tabindex="-1">Filter</p></div>
+    <div class="mat-side-kopf"><p class="mat-side-titel zwischentitel" id="mat-filter-titel" tabindex="-1">Filter</p></div>
     <div id="mat-filter-inhalt"></div>
   </section>
 </aside>{% endif %}
@@ -43,8 +44,8 @@
   {% set katalog_gruppe = ("katalog", "produkt", "formular", "formulare", "meldungen") %}
   {% if not nur_psa %}<nav class="mat-nav" aria-label="Materialablage">
     <button class="btn secondary small mat-side-auf" type="button" id="mat-side-auf" aria-controls="mat-side"
-            aria-expanded="false"><span aria-hidden="true">☰</span><span class="mat-side-auf-text"> {{ 'Kategorien' if leiste_katalog else 'Ordner' }}</span></button>
-    <div class="mat-reiter">
+            aria-expanded="false">{{ symbol("menue") }}<span class="mat-side-auf-text"> {{ 'Kategorien' if leiste_katalog else 'Ordner' }}</span></button>
+    <div class="mat-reiter rollrand">
       <a href="/materialablage" data-nav="dashboard">Übersicht</a>
       <a href="/materialablage/pruefungen" data-nav="pruefungen">Prüfungen</a>
       <a href="/materialablage/bestand" data-nav="bestand">Bestand</a>
@@ -60,7 +61,7 @@
             focusable="false"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path
             d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
     <form class="mat-suche" id="mat-suche" action="/materialablage/suche" method="get" role="search">
-      <input type="search" name="q" placeholder="Inventar-, Serien-, Herstellernr." data-kurz="Inventar-, Seriennr. …" title="Inventar-, Serien- oder Herstellernummer – auch Teile davon" aria-label="Artikel suchen: Inventar-, Serien- oder Herstellernummer"
+      <input type="search" name="q" placeholder="Inventar-, Serien-, Herstellernr." data-kurz="Inventar-, Seriennr. …|Nummer suchen" title="Inventar-, Serien- oder Herstellernummer – auch Teile davon" aria-label="Artikel suchen: Inventar-, Serien- oder Herstellernummer"
              autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="search">
       <button class="btn secondary small" type="submit">Suchen</button>
     </form>{% endif %}

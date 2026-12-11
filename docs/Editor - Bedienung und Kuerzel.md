@@ -11,7 +11,7 @@ genügt ein Klick auf **Bearbeiten**.
 
 Oben links steht der Pfad zur Seite, oben rechts ein Umschalter **Bearbeiten / Lesen**, daneben
 Kommentare, Teilen, das Inhaltsverzeichnis und **⋯** für Verlauf, Merkliste, Beobachten, Export,
-Drucken, Vorlage, Duplizieren und Papierkorb. Im Editor steht hinter **⋯** dasselbe, was sonst nur
+Drucken, Vorlage, Kopie anlegen und Papierkorb. Im Editor steht hinter **⋯** dasselbe, was sonst nur
 die Tastenkürzel öffnen: Suchen und ersetzen, Formatierung entfernen, als Markdown kopieren und
 der Verlauf – auf einem Tablet ohne Tastatur der einzige Weg dorthin. Dort steht auch, wie man mit der Tastatur aus dem
 Text herauskommt: `Esc` (im Text fängt `Tab` Listen und Tabellen). Die Zeile bleibt beim Scrollen stehen. Beide Ansichten haben dieselbe
@@ -27,7 +27,11 @@ im Fenster stehen, zum Herauskopieren.
 
 Einen Speichern-Knopf gibt es nicht: **geschrieben wird von allein**, kurz nach jeder Änderung.
 In der Kopfzeile steht links neben dem Umschalter, woran man ist („Speichert …“, „Gespeichert“
-mit Uhrzeit). Im Verlauf entsteht
+mit Uhrzeit). Bis 420 Pixel Breite steht dort nur ein Zeichen rechts oben an „⋯“: ein grauer Punkt,
+solange etwas offen ist, ein grüner Haken, wenn gespeichert, ein rotes „!“ bei einem Fehler – den
+ganzen Satz nennt „⋯“ zuoberst. Klappt das Speichern nicht (etwa ohne Netz), sagt es zusätzlich
+einmal eine Meldung unten; der Text bleibt im Editor, beim nächsten Tippen wird es wieder versucht.
+Im Verlauf entsteht
 dabei nicht bei jedem Tastendruck eine Fassung: Der Editor gibt jeder Bearbeitung beim Öffnen ein
 Kennzeichen mit, und alle Zwischenstände dieser einen Bearbeitung landen in derselben Fassung.
 Wer den Editor schließt und kurz darauf wieder öffnet, beginnt damit eine neue Fassung – der Stand
@@ -35,7 +39,10 @@ davor bleibt im Verlauf stehen und lässt sich zurückholen.
 
 Einen **Verwerfen**-Knopf gibt es bei einer vorhandenen Seite nicht mehr – geschrieben ist
 ohnehin schon; einen früheren Stand holt der Verlauf zurück (⋯ › Verlauf). Nur eine neue,
-noch nicht angelegte Seite hat ihn weiterhin: dort ist er das Gegenstück zu **Anlegen**.
+noch nicht angelegte Seite hat ihn weiterhin: dort ist er das Gegenstück zu **Anlegen**. Ist
+schon etwas eingegeben, fragt er wie das Verlassen nach („Neue Seite verwerfen?“ – *Weiter
+bearbeiten* behält den Text). In einer sehr schmalen Kopfzeile (zugeklapptes Fold) steht er im
+Menü „⋯“.
 Hat inzwischen jemand anders gespeichert, hört das automatische Schreiben auf und sagt es in
 der Kopfzeile – dann hilft nur neu laden. Ebenso, wenn das Bearbeiten nicht mehr erlaubt ist (Stufe
 oder Freigabe entzogen): Eine Meldung sagt es, gespeichert wird nichts mehr, und der Text bleibt
@@ -176,7 +183,7 @@ einmal gewählt hebt die Ausrichtung wieder auf.
 | `Strg+Umschalt+F` | Suchen und Ersetzen |
 | `Strg+Umschalt+C` | Artikel als Markdown kopieren |
 | `Strg+Z` / `Strg+Umschalt+Z` | rückgängig / wiederholen |
-| `Tab` / `Umschalt+Tab` | in einer Liste ein- und ausrücken, in einer Tabelle zur nächsten Zelle |
+| `Tab` / `Umschalt+Tab` | in einer Liste ein- und ausrücken, in einer Tabelle zur nächsten Zelle; sonst aus dem Text zum nächsten bzw. vorigen Bedienelement (seit Dezember 2026) |
 | `Esc` | den Text verlassen: Der Fokus springt auf **Lesen** (bei einer neuen Seite auf **Anlegen**), von dort geht es mit `Tab` weiter. Steht noch ein Menü am Text – die Formatleiste, ein Blockmenü, das Einfügemenü –, schließt das erste `Esc` nur das |
 
 ## Callouts
@@ -295,7 +302,12 @@ Inhalt, der erst nach dem Aufklappen sichtbar ist.
 
 In Zellen wird unmittelbar geschrieben – hineinklicken und tippen. Ein Klick in eine Zelle öffnet
 zusätzlich das Tabellenmenü: Zeilen und Spalten einfügen oder löschen, Spalte links, mittig oder
-rechts ausrichten, Zellen verbinden und wieder teilen, Tabelle löschen.
+rechts ausrichten, Zellen verbinden und wieder teilen, Tabelle löschen. Die Zelle, auf die sich
+Zeile und Spalte des Menüs beziehen, trägt einen roten Rahmen; wandert die Schreibmarke mit den
+Pfeiltasten oder `Tab` in eine andere Zelle, gehen Rahmen und Menü mit, außerhalb der Tabelle
+schließt das Menü. Das Menü steht unter der Zelle, fehlt dort der Platz, darüber; am Telefon (bis
+640 Pixel Breite oder bei wenig Höhe) steht es unten im sichtbaren Bereich, auch über der
+Bildschirmtastatur, und die Zelle rollt darüber.
 
 | Verfahren | 20 kN | 30 kN |
 | --- | :---: | :---: |

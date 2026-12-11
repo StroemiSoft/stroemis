@@ -189,7 +189,7 @@ def test_statisch():
         assert text in js, text
     # Die Stammdaten behalten „Nächste Prüfung“ und „Lebensdauer“.
     assert '${zeile("Lebensdauer", ldText)}' in js and '${zeile("Nächste Prüfung", aus ?' in js
-    assert 'const NAECHSTE = `gesperrt,${FAELLIG}`;' in js and '"alles Fällige und gesperrte"' in js
+    assert 'const NAECHSTE = `gesperrt,${FAELLIG}`;' in js and '"Alles Fällige und gesperrte"' in js
     st = lies("app/static/js/start.js")
     for text in ('gesperrt: ["Artikel gesperrt", "Artikel gesperrt"]', 'lebensdauer: ["Artikel am Ende der Lebensdauer",',
                  'neu: ["Artikel ohne Eingangsprüfung", "Artikel ohne Eingangsprüfung"]',

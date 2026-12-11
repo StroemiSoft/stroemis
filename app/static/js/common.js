@@ -1,6 +1,17 @@
 /* Gemeinsame Hilfsfunktionen für alle Seiten */
 window.S = (function () {
+  // Wörterbuch (texte.js, vor diesem Skript geladen) – ohne es die Grundwörter.
+  const TEXTE = window.STROEMIS_TEXTE || { loeschen: "Löschen", abbrechen: "Abbrechen", frage: (was, tun = "löschen") => `${was} ${tun}?`,
+                                           anzahl: (n, eins, viele) => (n ? `${n} ${n === 1 ? eins : viele}` : "") };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  /* Meldungen ohne Text vom Server (UI/UX-Audit TX-21): sagen, was passiert ist und was zu tun ist – vorher stand nur
+     „Fehler 502“ da, etwa wenn beim Neustart der vorgeschaltete Webserver statt der App antwortet. Echte Fehler der App
+     bringen ihren eigenen Satz mit (FEHLER_TEXT in app/__init__.py). */
+  const KEIN_NETZ = "Keine Verbindung zum Server. Prüf dein Netz und versuch es noch einmal.";
+  const ersatzText = (status) => (status >= 500
+    ? `Der Server ist gerade nicht erreichbar (Fehler ${status}). Versuch es gleich noch einmal.`
+    : `Das hat nicht geklappt (Fehler ${status}). Lade die Seite neu und versuch es noch einmal.`);
 
   async function api(path, opts = {}) {
     const init = { method: opts.method || "GET", headers: { "X-Requested-With": "XMLHttpRequest" }, credentials: "same-origin" };
@@ -19,7 +30,7 @@ window.S = (function () {
       // Kein Serverstatus: Das Netz war weg, der Server nicht erreichbar oder die Anfrage
       // abgebrochen. Das ist etwas anderes als "gibt es nicht" – wer beides gleich behandelt,
       // behauptet bei jedem Wacklen, der Inhalt existiere nicht.
-      const netz = new Error("Keine Verbindung zum Server.");
+      const netz = new Error(KEIN_NETZ);
       netz.status = 0;
       throw netz;
     }
@@ -32,7 +43,7 @@ window.S = (function () {
     if (!res.ok) {
       // Der Status gehört an den Fehler: Nur damit lässt sich später "gibt es nicht" (404/403)
       // von "gerade nicht erreichbar" (0, 5xx) unterscheiden.
-      const err = new Error(data.error || ("Fehler " + res.status));
+      const err = new Error(data.error || ersatzText(res.status));
       err.status = res.status;
       // Die ganze Antwort für Felder neben „error“ (etwa „zeile“ der Riegenkarten: welche Ausbilderzeile gemeint ist).
       err.daten = data;
@@ -96,6 +107,52 @@ window.S = (function () {
       el.classList.add("bei-dialog-innen");
     }
   }
+  /* Nicht auf dem Ziel (UI/UX-Audit 11.12.2026, AP-06): Ohne Dialog meidet die Meldung das Element mit dem Fokus bzw.
+     opt.ziel – nach „Album anlegen“ lag „Album angelegt“ am Telefon genau auf „Bilder / Videos hochladen“, dem nächsten
+     Schritt. Deckt sie es, rückt sie darüber (8 px Abstand), ist dort kein Platz, darunter. Bei offener Tastatur steht sie
+     oben (app.css) – dann bleibt es dabei. */
+  function zielMeiden(el, ziel) {
+    const z = ziel || document.activeElement;
+    if (el.classList.contains("bei-dialog") || document.documentElement.classList.contains("tastatur")) return;
+    if (!z || z === document.body || z === document.documentElement || el.contains(z) || !z.getClientRects().length) return;
+    const t = el.getBoundingClientRect(), r = z.getBoundingClientRect();
+    if (!t.height || r.bottom <= t.top || r.top >= t.bottom || r.right <= t.left || r.left >= t.right) return;
+    const h = document.documentElement.clientHeight;
+    const jetzt = parseFloat(el.style.getPropertyValue("--toast-unten")) || 0;
+    const sockel = h - t.bottom - jetzt;                 // fester Abstand der Regel in app.css (24 px, am Finger 12 px + Rand)
+    const ueber = r.top - 8;                             // Unterkante der Meldung über dem Ziel
+    const neu = ueber - t.height >= 8 ? h - ueber - sockel : h - (r.bottom + 8 + t.height) - sockel;
+    el.style.setProperty("--toast-unten", Math.max(0, Math.round(neu)) + "px");
+  }
+  /* Solange die Meldung steht, gilt ihre Lage neu, wenn sich unten etwas ändert (EF-G01): Die Leiste der Führung wächst
+     nach einer Aktion mit dem Text des nächsten Schritts – vorher blieb die Meldung 2,8 s auf „Weiter“ liegen, weil ihre
+     Lage nur beim Erscheinen gemessen wurde. Beobachtet werden Klasse und Stil der Wurzel (--fuehrung-hoehe,
+     fuehrung-leiste), die Fenstergröße und ein neuer Fokus (er ist das Ziel) – dazu das Ende jeder Bewegung auf der Seite
+     (transitionend, animationend): Das Bottom-Sheet der Albumleiste fährt nach „Album anlegen“ 0,2 s lang herein, der
+     Fokus kam auf „Bilder / Videos hochladen“, solange der Knopf noch unter der Meldung durchfuhr – danach lag sie am
+     Telefon wieder 14 px darauf (Nachbesserung GV-B01). */
+  let toastWache = null, toastZiel = null;
+  const BEWEGUNG = ["transitionend", "animationend"];
+  function toastNachfuehren(el, an) {
+    if (toastWache) {
+      toastWache.disconnect(); toastWache = null;
+      window.removeEventListener("resize", toastNachfuehren.neu); document.removeEventListener("focusin", toastNachfuehren.neu);
+      BEWEGUNG.forEach((t) => document.removeEventListener(t, toastNachfuehren.bewegt, true));
+    }
+    if (!an || !window.MutationObserver) return;
+    let takt = 0;
+    toastNachfuehren.neu = () => {
+      cancelAnimationFrame(takt);
+      takt = requestAnimationFrame(() => { if (el.classList.contains("show")) { toastPositionieren(el); zielMeiden(el, toastZiel); } });
+    };
+    // Die eigene Einblendung (opacity) zählt nicht.
+    toastNachfuehren.bewegt = (e) => { if (e.target !== el) toastNachfuehren.neu(); };
+    toastWache = new MutationObserver(toastNachfuehren.neu);
+    toastWache.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style"] });
+    window.addEventListener("resize", toastNachfuehren.neu);
+    document.addEventListener("focusin", toastNachfuehren.neu);
+    BEWEGUNG.forEach((t) => document.addEventListener(t, toastNachfuehren.bewegt, true));
+  }
 
   /* Der Toast liegt als Popover in der obersten Ebene des Browsers – über dem Backdrop eines
      modalen Dialogs. Sonst stand „Bitte einen Nutzer wählen“ gedimmt HINTER dem Dialog, aus
@@ -107,7 +164,8 @@ window.S = (function () {
      jeder Meldung kommt er neu nach oben (über einen inzwischen geöffneten Dialog, sonst wäre er hinter dessen
      Abdunklung inert).
      opt.aktion/opt.tun (Plan Phase 5d, F15): ein Knopf in der Meldung, etwa „Rückgängig“ – die Meldung bleibt dann 10 s
-     (Maßnahmenplan 08.12.2026, F9 – vorher 8 s) stehen, nimmt Klicks an und bleibt, solange Maus oder Fokus auf ihr liegen; der Knopf schließt sie und ruft tun(). */
+     (Maßnahmenplan 08.12.2026, F9 – vorher 8 s) stehen, nimmt Klicks an und bleibt, solange Maus oder Fokus auf ihr liegen; der Knopf schließt sie und ruft tun().
+     opt.ziel: das Element, um das es geht – die Meldung liegt nie darauf (ohne Angabe: das Element mit dem Fokus). */
   function toast(msg, isError, opt = {}) {
     const el = document.getElementById("toast");
     if (!el) return;
@@ -126,6 +184,7 @@ window.S = (function () {
     } catch (e) { /* kein Popover */ }
     el.textContent = msg;
     const weg = () => {
+      toastNachfuehren(el, false);
       el.className = "";
       // Nach dem Ausblenden (Übergang 0,2 s) ohne Text – sonst fände man die alte Meldung beim Lesen der Seite.
       toastTimer = setTimeout(() => { el.textContent = ""; }, 250);
@@ -139,6 +198,9 @@ window.S = (function () {
       el.append(" ", knopf);
       el.classList.add("mit-aktion");
     }
+    toastZiel = opt.ziel || null;
+    zielMeiden(el, toastZiel);
+    toastNachfuehren(el, true);
     clearTimeout(toastTimer);
     const ablauf = () => {
       if (opt.aktion && (el.matches(":hover") || el.contains(document.activeElement))) { toastTimer = setTimeout(ablauf, 1000); return; }
@@ -200,17 +262,42 @@ window.S = (function () {
     ovStapel.push(o);
   }
   function ovNachtragen() { ovNachher.splice(0).forEach((o) => { if (o.offen) ovEintragen(o); }); }
+  /* Was erst nach dem eigenen Schritt zurück geschehen darf (UI/UX-Audit 11.12.2026, SN-02): Ein Link im Menü der
+     Kopfleiste öffnete seine Seite, während das Schließen des Menüs noch history.go(-1) plante – in Chromium gewann der
+     Seitenwechsel, der Eintrag des Menüs blieb stehen, und Zurück brauchte danach zwei Schritte. nachVerlauf(fn) ruft fn,
+     sobald kein solcher Schritt mehr aussteht (sofort, wenn keiner geplant ist; spätestens nach 800 ms). */
+  const ovDanach = [];
+  function ovFertig() { ovDanach.splice(0).forEach((f) => { try { f(); } catch (e) { /* der nächste trotzdem */ } }); }
+  function nachVerlauf(fn) {
+    ovDanach.push(fn);
+    if (!ovPlan && !ovWarten) ovFertig();
+    else setTimeout(ovFertig, 800);
+  }
   function ovZurueck() {
     if (ovPlan || ovVerborgen) return;
+    ovFokus = document.activeElement;
     ovPlan = setTimeout(() => {
       ovPlan = null;
       if (ovVerborgen || ovWarten || ovImZurueck) return;
-      if (ovSeiteGeht && Date.now() - ovSeiteGeht < 3000) return;
       const n = ovTiefe(history.state) - ovOben();
-      if (n <= 0) return;
+      if ((ovSeiteGeht && Date.now() - ovSeiteGeht < 3000) || n <= 0) { ovFokus = null; ovFertig(); return; }
       ovWarten = true;
       history.go(-n);
     }, 0);
+  }
+  /* Der Fokus vor dem eigenen Schritt zurück (L1-05): Steht in der Adresse eine Sprungmarke (…/import#bi-nacharbeit),
+     setzt der Browser beim Schritt den Fokus aufs Dokument – nach Esc im Dialog lag er dann auf BODY statt auf dem Knopf,
+     den der Dialog eben zurückbekommen hatte. Danach kommt er dorthin zurück. */
+  let ovFokus = null;
+  function ovFokusHalten() {
+    const el = ovFokus;
+    ovFokus = null;
+    const zurueck = () => {
+      const ae = document.activeElement;
+      if (el && el !== ae && (!ae || ae === document.body) && fokussierbar(el)) el.focus({ preventScroll: true });
+    };
+    zurueck();
+    setTimeout(zurueck, 0);
   }
   // Die Adresse, die die Seite während des Overlays gesetzt hat, gilt auch für den Eintrag darunter.
   function ovSeiteSetzen(d) {
@@ -226,6 +313,8 @@ window.S = (function () {
     if (ovWarten || ovImZurueck) ovNachher.push(o);
     else ovEintragen(o);
     return {
+      // Liegt dieses Overlay zuoberst? (Esc einer Schublade wirkt nur dann – darüber liegt sonst ein Menü oder Dialog.)
+      oben: () => o.offen && (ovStapel.length ? ovStapel[ovStapel.length - 1] === o : ovNachher.includes(o)),
       zu() {
         if (!o.offen) return;
         o.offen = false;
@@ -243,6 +332,7 @@ window.S = (function () {
      Eintrag; erst das endgültige Schließen nimmt ihn heraus. */
   const dlgVerlauf = new WeakMap();
   function dialogVerlauf(dlg) {
+    if (dlg && dlg.open) fussMessen(dlg);
     if (!dlg || dlgVerlauf.has(dlg)) return;
     const h = overlayVerlauf(() => {
       const ev = new Event("cancel", { cancelable: true });
@@ -280,6 +370,7 @@ window.S = (function () {
     };
     new MutationObserver(pruefen).observe(el, { attributes: true, attributeFilter: ["class"] });
     pruefen();
+    return { oben: () => Boolean(h && h.oben()) };
   }
 
   /* Eine Seitenleiste, die unter 1024 px zur Schublade wird (Seitenbaum der Strömipedia; Gerätetest 01.11.2026, B14):
@@ -301,6 +392,48 @@ window.S = (function () {
     pruefen();
   }
 
+  /* --- Schublade: ein Baustein (UI/UX-Audit 11.12.2026, S10) -------------------------------------------------------
+     Vorher hatte jede Schublade ihre eigene Logik; Esc schloss den Seitenbaum der Strömipedia und die Albumleiste der
+     Ankerplätze nicht (WI-07, AP-18), während Lesemodus, Inhalt-Schublade und Materialablage es taten (README, „Esc
+     schließt Menüs und Schubladen“). schublade(el, opt) gibt einer Leiste, die eine Klasse öffnet, alles zusammen:
+     Zurück schließt (klassenVerlauf), Esc schließt – nur, wenn sie zuoberst liegt (kein Menü, Dialog oder Großansicht
+     darüber) –, der Fokus kommt an den Auslöser zurück (das Element, das ihn beim Öffnen hatte, sonst der erste Knopf
+     aus opt.knoepfe), und zugeklappt ist sie inert und aria-hidden (schubladeZustand). opt: klasse (Vorgabe „open“),
+     knoepfe (Selektor der Knöpfe, die sie öffnen – sie tragen aria-expanded), schliessen (wie die Seite sie schließt,
+     Vorgabe: Klasse weg), gilt (ob sie gerade eine Schublade ist; Vorgabe: position fixed), inert: false und fokus: false,
+     wenn die Seite das selbst regelt (Albumleiste: panelAuf, closePanel). Seitenbaum von links und Inhalt von rechts
+     bleiben, wie sie sind (README) – der Baustein regelt nur das Verhalten. */
+  function schublade(el, opt = {}) {
+    if (!el) return null;
+    const klasse = opt.klasse || "open";
+    const gilt = opt.gilt || (() => getComputedStyle(el).position === "fixed");
+    const schliessen = opt.schliessen || (() => el.classList.remove(klasse));
+    const verlauf = klassenVerlauf(el, klasse, schliessen, gilt);
+    if (opt.inert !== false) schubladeZustand(el, opt.knoepfe);
+    let ausloeser = null, auf = el.classList.contains(klasse);
+    new MutationObserver(() => {
+      const jetzt = el.classList.contains(klasse);
+      if (jetzt === auf) return;
+      auf = jetzt;
+      if (opt.fokus === false) return;
+      if (jetzt) { const ae = document.activeElement; ausloeser = ae && ae !== document.body && !el.contains(ae) ? ae : null; return; }
+      const ae = document.activeElement;
+      if (ae && ae !== document.body && !el.contains(ae)) { ausloeser = null; return; }   // der Fokus steht schon woanders
+      const knopf = opt.knoepfe ? [...document.querySelectorAll(opt.knoepfe)].find(fokussierbar) : null;
+      const ziel = fokussierbar(ausloeser) ? ausloeser : knopf;
+      ausloeser = null;
+      if (ziel) ziel.focus({ preventScroll: true });
+    }).observe(el, { attributes: true, attributeFilter: ["class"] });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || e.defaultPrevented || !el.classList.contains(klasse) || !gilt() || !verlauf.oben()) return;
+      // Ein Dialog darüber (Großansicht aus der Albumleiste) schließt zuerst – sein Esc gehört ihm.
+      if ([...document.querySelectorAll("dialog[open]")].some((d) => !el.contains(d) && d.matches(":modal"))) return;
+      e.preventDefault();
+      schliessen();
+    });
+    return { schliessen };
+  }
+
   window.addEventListener("popstate", (e) => {
     const d = ovTiefe(e.state);
     const vorher = ovAktuell;
@@ -316,6 +449,8 @@ window.S = (function () {
       ovSeiteSetzen(d);
       durchlassen();
       ovNachtragen();
+      ovFokusHalten();
+      ovFertig();
       return;
     }
     const k = ovOben();
@@ -393,7 +528,11 @@ window.S = (function () {
   function dialog(html, onOpen) {
     const dlg = document.getElementById("dlg");
     const body = document.getElementById("dlg-body");
+    const folge = dlg.open;
     body.innerHTML = html;
+    // Ein Folgedialog im selben #dlg (Übernahme aus der Recherche, „Konto angelegt“, Antworten aus dem Kommentarblatt)
+    // beginnt oben – vorher erbte er die Rollposition des vorigen und öffnete mitten im Inhalt (UI/UX-Audit, L1-02).
+    body.scrollTop = 0;
     body.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => dlg.close()));
     // Der Titel benennt den Dialog – so sagt die Vorlesehilfe beim Öffnen, worum es geht.
     const titel = body.querySelector("h2");
@@ -409,20 +548,54 @@ window.S = (function () {
     }
     // Erst öffnen, dann onOpen: Ein geschlossener Dialog ist display:none – focus() und
     // scrollIntoView() darin liefen ins Leere, und der Fokus landete auf dem ersten Element.
-    if (!dlg.open) dlg.showModal();
+    if (!folge) dlg.showModal();
     dialogVerlauf(dlg);
+    fussMessen(dlg);
     // Rollt der Inhalt (lange Dialoge wie „Nutzer bearbeiten“), zählt Chromium den rollenden Körper selbst als erstes
     // Bedienelement und setzt den Fokus dorthin statt aufs erste Feld – dann eben von Hand aufs erste Feld.
     // Ebenso, wenn es das „i“ hinter dem Titel oder einem Feld traf: Der Fokus gehört aufs erste Bedienelement, und die
-    // Info soll nicht beim Öffnen von selbst aufgehen.
+    // Info soll nicht beim Öffnen von selbst aufgehen. Ein Folgedialog bekommt von showModal() gar keinen Fokus (er lag
+    // danach auf BODY – L3-04, LS-05): dieselbe Regel von Hand. Nie mit Rollen (S7): Der Dialog beginnt oben.
     const ae = document.activeElement;
-    if (ae === body || (ae && ae.closest && body.contains(ae) && ae.closest(".info"))) {
-      const erstes = [...body.querySelectorAll("input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], summary")]
-        .find((el) => !el.closest(".info"));
-      if (erstes) erstes.focus();
-    }
+    if (folge || ae === body || ae === dlg || !body.contains(ae) || (ae && ae.closest && ae.closest(".info"))) dialogFokus(dlg);
+    else body.scrollTop = 0;
     if (onOpen) onOpen(dlg, body);
     return dlg;
+  }
+  const BEDIENELEMENT = "input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], summary";
+  /* Fokus beim Öffnen eines Dialogs (UI/UX-Audit 11.12.2026, S7; „Schon entschieden“ 7): am Finger auf den Titel, mit
+     Maus und Tastatur aufs erste Bedienelement (erstes: ein bestimmtes, etwa „Übung starten“ im Willkommen der
+     Materialablage), ein Feld mit autofocus behält ihn. Immer ohne Rollen, und der Inhalt steht danach oben – das
+     Willkommen öffnete auf fold-zu und Telefon quer sonst ans Ende gerollt, der Titel verdeckt (SN-06). Für eigene
+     <dialog> der Module (nach showModal) wie für S.dialog. */
+  function dialogFokus(dlg, erstes) {
+    const body = dlg.querySelector(".dlg-body") || dlg;
+    const titel = body.querySelector("h2");
+    const auto = body.querySelector("[autofocus]:not(h2)");
+    let ziel = auto;
+    if (!ziel && titel && window.matchMedia("(pointer: coarse)").matches) { titel.tabIndex = -1; ziel = titel; }
+    if (!ziel) ziel = erstes || [...body.querySelectorAll(BEDIENELEMENT)].find((el) => !el.closest(".info") && el.getClientRects().length);
+    if (!ziel && titel) { titel.tabIndex = -1; ziel = titel; }
+    if (ziel) ziel.focus({ preventScroll: true });
+    body.scrollTop = 0;
+    dlg.scrollTop = 0;
+    // Ein Feld mit autofocus weiter unten kommt doch ins Bild (es ist der Zweck des Dialogs).
+    if (ziel === auto && auto && auto.scrollIntoView) auto.scrollIntoView({ block: "nearest" });
+  }
+  /* Platz über der klebenden Knopfzeile (UI/UX-Audit 11.12.2026, RK-06 und MP-02): scroll-padding-bottom des rollenden
+     Dialogkörpers kommt aus der gemessenen Höhe der Zeile (--dlg-fuss, app.css) – fest 80 px reichten nicht, die Zeile
+     mit dem Speicherstand der Bewertung ist bis 126 px hoch, und Pflichtmeldung bzw. fokussiertes Feld lagen darunter.
+     Gemessen bei jedem Öffnen und Inhaltswechsel und wenn die Zeile ihre Höhe ändert (Stand bricht um). */
+  const fussBeobachter = window.ResizeObserver ? new ResizeObserver((liste) => liste.forEach((e) => {
+    const b = e.target.parentElement;
+    if (b) b.style.setProperty("--dlg-fuss", `${Math.ceil(e.target.getBoundingClientRect().height)}px`);
+  })) : null;
+  function fussMessen(dlg) {
+    if (!dlg) return;
+    dlg.querySelectorAll(".dlg-body > .dlg-actions:last-child").forEach((fuss) => {
+      fuss.parentElement.style.setProperty("--dlg-fuss", `${Math.ceil(fuss.getBoundingClientRect().height)}px`);
+      if (fussBeobachter) fussBeobachter.observe(fuss);
+    });
   }
 
   /* Rückfrage in einem eigenen Dialog – so bleibt ein bereits offener Dialog (z. B. der Versionsverlauf) darunter stehen,
@@ -431,8 +604,8 @@ window.S = (function () {
      genommen, der Rest steht darunter; opt.titel setzt ihn ausdrücklich, opt.html ersetzt den Text darunter (fertiges
      HTML, Eingaben mit esc). Endgültiges (Vorgabe) bestätigt der rote Rahmenknopf „btn danger“; opt.endgueltig: false
      für Rückfragen, bei denen nichts verloren geht („Senden“, „Wiederherstellen“, „Zuordnen“, „Entziehen“) – dann ist
-     die Hauptaktion der gewöhnliche rote Knopf. opt.fokus: "nein" setzt den Fokus ausdrücklich auf „Abbrechen“ (sonst
-     nimmt der Browser das erste Bedienelement – ebenfalls „Abbrechen“). */
+     die Hauptaktion der gewöhnliche rote Knopf. Der Fokus steht beim Öffnen auf „Abbrechen“ (opt.fokus: "nein" sagt
+     dasselbe ausdrücklich; seit GV-B03 immer so, auch wenn die Rückfrage rollt). */
   function frageTeilen(text) {
     const t = String(text || "").trim();
     const ende = t.indexOf("?");
@@ -441,7 +614,27 @@ window.S = (function () {
     const anfang = satz < 0 ? 0 : satz + 2;
     return { titel: t.slice(anfang, ende + 1), rest: `${t.slice(0, anfang)}${t.slice(ende + 1)}`.trim() };
   }
+  /* Seit dem UI/UX-Audit (11.12.2026, S11, LS-07) die bevorzugte Form: confirm({ was, tun, folge, ok, nein, endgueltig,
+     fokus, html }) – der Titel nach dem Muster aus texte.js („Konto „Name“ löschen?“: was = Gegenstand mit Namen, tun =
+     Verb, Vorgabe „löschen“), darunter folge als Satz (ohne Nullposten – wer zählt, nimmt S.texte.anzahl), der Knopf
+     heißt nach dem Verb („Löschen“; ok setzt ihn ausdrücklich). Vorher gab es drei Formen nebeneinander (Titel ohne
+     Frage, „Endgültig löschen“ neben „Löschen“, „0 Artikel …“). Die Textform oben bleibt gültig.
+     Fokus (S9): Nach dem Schließen steht er wieder am Auslöser – auch wenn der in einem inzwischen geschlossenen Menü lag
+     („Mehr › Löschen“, AP-11): dann auf dessen Knopf. Zeichnet die Seite den Auslöser nach der Antwort neu, sucht
+     der Fokuswächter (unten) sein Gegenstück. */
   function confirm(text, okLabel, neinLabel, opt = {}) {
+    if (text && typeof text === "object") {
+      const o = text;
+      const tun = o.tun || "löschen";
+      const titel = o.frage || TEXTE.frage(o.was, tun);
+      const ok = o.ok || (tun === "löschen" ? TEXTE.loeschen : tun.charAt(0).toUpperCase() + tun.slice(1));
+      return confirm("", ok, o.nein || "", { titel, html: o.html !== undefined ? o.html : (o.folge ? `<p>${esc(o.folge)}</p>` : ""),
+                                            endgueltig: o.endgueltig, fokus: o.fokus });
+    }
+    // Der Auslöser, solange er noch dasteht – danach kann ihn die Seite neu zeichnen oder sein Menü geschlossen sein.
+    // Ohne Fokus (ein Menüeintrag, dessen Menü sich beim Klick schloss, verlor ihn schon): der zuletzt angeklickte Knopf.
+    const ae0 = document.activeElement;
+    const merk = ae0 && ae0.nodeType === 1 && ae0 !== document.body ? merken(ae0) : fokusMerk || zuletztGeklickt();
     return new Promise((resolve) => {
       const teile = frageTeilen(text);
       const titel = opt.titel || teile.titel;
@@ -449,16 +642,25 @@ window.S = (function () {
       const dlg = document.createElement("dialog");
       dlg.setAttribute("aria-labelledby", "c-titel");
       dlg.innerHTML = `<div class="dlg-body"><h2 id="c-titel">${esc(titel)}</h2>${unten}
-        <div class="dlg-actions"><button class="btn secondary" id="c-no" type="button">${esc(neinLabel || "Abbrechen")}</button>
-        <button class="${opt.endgueltig === false ? "btn" : "btn danger"}" id="c-ok" type="button">${esc(okLabel || "Löschen")}</button></div></div>`;
+        <div class="dlg-actions"><button class="btn secondary" id="c-no" type="button">${esc(neinLabel || TEXTE.abbrechen)}</button>
+        <button class="${opt.endgueltig === false ? "btn" : "btn danger"}" id="c-ok" type="button">${esc(okLabel || TEXTE.loeschen)}</button></div></div>`;
       document.body.appendChild(dlg);
       const done = (v) => { resolve(v); dlg.close(); };
       dlg.querySelector("#c-ok").onclick = () => done(true);
       dlg.querySelector("#c-no").onclick = () => done(false);
-      dlg.addEventListener("close", () => { resolve(false); dlg.remove(); });
+      dlg.addEventListener("close", () => {
+        resolve(false);
+        dlg.remove();
+        const ae = document.activeElement;
+        if ((!ae || ae === document.body || !ae.getClientRects().length) && merk) wiederfinden(merk, true);
+      });
       dlg.showModal();
       dialogVerlauf(dlg);
-      if (opt.fokus === "nein") dlg.querySelector("#c-no").focus();
+      // Der Fokus steht immer auf „Abbrechen“, der sicheren Wahl – am Finger wie mit der Tastatur, ohne zu rollen. Von
+      // selbst nahm der Browser bei einer Rückfrage, die höher ist als das Fenster, den rollenden Körper (fold-zu,
+      // Nachbesserung GV-B03); die Frage steht oben, die Knöpfe kleben unten im Bild.
+      dlg.querySelector("#c-no").focus({ preventScroll: true });
+      dlg.querySelector(".dlg-body").scrollTop = 0;
     });
   }
 
@@ -552,6 +754,39 @@ window.S = (function () {
     else location.reload();
   });
 
+  /* Ein Tipp neben ein offenes Menü schließt nur (UI/UX-Audit 11.12.2026, SN-09): Das Menü schloss schon beim Aufsetzen,
+     der Klick danach lief aber weiter – wer am Telefon neben das Menü tippte, um es zu schließen, öffnete zugleich den
+     Link darunter (etwa „gesperrt“ in der Übersicht der Materialablage). Jetzt schluckt ein solcher Klick sich selbst –
+     für die Menüs der Kopfleiste, jedes details.menue und die schwebenden Menüs gleich. Am Fenster in der
+     Erfassungsphase: vor allen anderen Handlern, solange das Menü noch offen ist. Ein Tipp auf den Menüknopf selbst oder
+     in die Liste wirkt wie bisher; Tasten lösen kein pointerdown aus und bleiben unberührt. */
+  const MENUE_OFFEN = "details.menue[open], .menue-schwebend, .nav-mehr-liste:not([hidden]), .nav-profil-liste:not([hidden])";
+  let menueSchlucken = 0;
+  window.addEventListener("pointerdown", (e) => {
+    menueSchlucken = 0;
+    const offen = [...document.querySelectorAll(MENUE_OFFEN)];
+    if (!offen.length || e.button > 0) return;
+    const drin = offen.some((m) => {
+      const huelle = m.matches(".nav-mehr-liste, .nav-profil-liste") ? m.parentElement : m;
+      return huelle.contains(e.target) || Boolean(m.menueAnker && m.menueAnker.contains(e.target));
+    });
+    if (drin) return;
+    // Der Knopf eines anderen Menüs wechselt in einem Tipp hinüber (Profilmenü offen, Tipp auf „Mehr“) – nur Links und
+    // Knöpfe darunter bleiben ungetroffen.
+    const anderer = e.target.closest && e.target.closest(".nav-mehr-knopf, .nav-profil-knopf, details.menue > summary");
+    if (!anderer) menueSchlucken = Date.now();
+    // details.menue schloss bisher erst beim Klick – der kommt jetzt nicht mehr an.
+    offen.forEach((m) => { if (m.matches("details.menue")) menueZu(m, false); });
+  }, true);
+  window.addEventListener("click", (e) => {
+    if (!menueSchlucken) return;
+    const frisch = Date.now() - menueSchlucken < 1500;
+    menueSchlucken = 0;
+    if (!frisch) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+
   /* Hauptnavigation, die nicht in die Bauchbinde passt (Telefon, Tablet hochkant, Konten mit allen Modulen): Vorher
      rollte die Leiste unsichtbar seitlich, und „Profil“ und „Abmelden“ lagen ohne jeden Hinweis hinter dem Rand.
      Jetzt weicht Schritt für Schritt, was entbehrlich ist – erst der eigene Name, dann der Schriftzug neben dem
@@ -585,7 +820,12 @@ window.S = (function () {
        Seitenwechsel lässt die Liste sonst stehen) und Esc schließen; Esc gibt den Fokus an den Knopf zurück und ist damit
        verbraucht (eine Übung fragt dann nicht nach dem Unterbrechen). Zurück-Taste/-Geste schließt, statt die Seite zu
        verlassen (Gerätetest 01.11.2026, B5) – derselbe Verlaufseintrag wie bei Dialogen und Schubladen (S.overlayVerlauf).
-       Die Liste hängt an der Bauchbinde (app.css), ausrichten() setzt sie unter den Knopf. */
+       Die Liste hängt an der Bauchbinde (app.css), ausrichten() setzt sie unter den Knopf.
+       UI/UX-Audit 11.12.2026: Ein Link im Menü öffnet seine Seite erst, wenn der Verlaufseintrag des Menüs heraus ist
+       (SN-02 – sonst brauchte Zurück danach zwei Schritte); derselbe Klick wird dafür nach dem Schritt zurück noch einmal
+       ausgelöst, damit Ziel, Referer-Regel und Übung (einfuehrung.js) gelten wie bei einem gewöhnlichen Klick. ↓/↑ auf
+       dem Knopf öffnen und setzen den Fokus auf den ersten bzw. letzten Eintrag, in der Liste wandern ↓/↑, Pos1/Ende
+       (SN-03 – vorher schloss ↓ das Menü und rollte die Seite). */
     function aufklapper(huelle, k, l, ausrichten) {
       let verlauf = null;
       const zu = () => {
@@ -607,7 +847,33 @@ window.S = (function () {
         verlauf = v;
       });
       document.addEventListener("click", (e) => { if (!l.hidden && !huelle.contains(e.target)) zu(); });
-      l.addEventListener("click", (e) => { if (e.target.closest("a, button")) zu(); });
+      const nochmal = new WeakSet();
+      l.addEventListener("click", (e) => {
+        const a = e.target.closest("a[href]");
+        if (a && nochmal.has(a)) { nochmal.delete(a); return; }
+        if (a && verlauf && !e.defaultPrevented && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey
+            && (!a.target || a.target === "_self") && !a.hasAttribute("download")) {
+          e.preventDefault();
+          zu();
+          nachVerlauf(() => { nochmal.add(a); a.click(); });
+          return;
+        }
+        if (e.target.closest("a, button")) zu();
+      });
+      const eintraege = () => [...l.querySelectorAll("a[href], button:not([disabled])")].filter((x) => x.getClientRects().length);
+      huelle.addEventListener("keydown", (e) => {
+        if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;
+        const amKnopf = document.activeElement === k;
+        if (!amKnopf && !l.contains(document.activeElement)) return;
+        if (amKnopf && (e.key === "Home" || e.key === "End")) return;
+        e.preventDefault();
+        if (l.hidden) k.click();
+        const liste = eintraege();
+        if (!liste.length) return;
+        const at = liste.indexOf(document.activeElement);
+        const ziel = amKnopf ? (e.key === "ArrowUp" ? liste.length - 1 : 0) : { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: liste.length - 1 }[e.key];
+        liste[(ziel + liste.length) % liste.length].focus();
+      });
       window.addEventListener("pagehide", () => { if (!l.hidden) zu(); });
       document.addEventListener("pointerdown", (e) => { if (!l.hidden && !huelle.contains(e.target)) zu(); }, true);
       window.addEventListener("scroll", () => { if (!l.hidden) zu(); }, { passive: true });
@@ -630,10 +896,14 @@ window.S = (function () {
       profilListe.style.right = `${Math.max(6, Math.round(rechts))}px`;
     }) : () => {};
 
+    // Ein Strich trennt im „Mehr“ die Module von „Profil“ und „Abmelden“, sobald beide dort stehen (SN-13).
+    const trenner = document.createElement("hr");
+    trenner.className = "menue-trenner";
     let breite = -1;
     function anordnen() {
       mehrZu();
       profilZu();
+      trenner.remove();
       punkte.forEach((p) => nav.insertBefore(p, mehr));
       if (profil) { profilEintraege.forEach((e) => profilListe.appendChild(e)); profil.hidden = false; }
       kopf.classList.remove("nav-eng", "nav-enger");
@@ -651,6 +921,8 @@ window.S = (function () {
         if (p === profil) { liste.prepend(...profilEintraege); profil.hidden = true; }
         else liste.prepend(p);
       }
+      const erster = profilEintraege[0];
+      if (erster && erster.parentElement === liste && erster.previousElementSibling) liste.insertBefore(trenner, erster);
     }
     // Nur die Breite zählt: Die Höhe ändert sich am Telefon schon beim Rollen (Adressleiste) und mit der Tastatur.
     const pruefen = () => { const b = kopf.clientWidth; if (b !== breite) { breite = b; anordnen(); } };
@@ -659,6 +931,38 @@ window.S = (function () {
     pruefen();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(anordnen);
   })();
+
+  /* --- „Zum Inhalt“ und klebende Leisten (UI/UX-Audit 11.12.2026, S2) ----------------------------------------------
+     Sprungziel (SN-10): Steht vor dem Hauptinhalt eine Seitenleiste (Seitenbaum der Strömipedia, Ordner der
+     Materialablage), kommt das Ziel von „Zum Inhalt“ an den Anfang von <main> – vorher führten danach noch 48 bzw. 41
+     Tabs durch die Leiste bis zum Artikel. Ohne Skript bleibt es hinter der Kopfleiste.
+     --kleb-oben (app.css: Kopfleiste + klebende Leiste des Moduls) ist der Platz, den oben Klebendes belegt; html hält ihn
+     mit scroll-padding-top frei (SN-04: „Zum Inhalt“ und jedes Sprung- oder Fokusziel landeten sonst unter der
+     Kopfleiste). Die Kopfleiste steckt in --topbar (0 bei wenig Höhe und offener Tastatur, dann rollt sie mit). Eine
+     klebende Leiste eines Moduls trägt data-kleb-oben: Ihre Höhe kommt hier gemessen als --kleb-leiste dazu, solange sie
+     zu sehen ist und klebt. */
+  (function sprungziel() {
+    const ziel = document.getElementById("inhalt");
+    const main = document.querySelector("main");
+    if (!ziel || !main || main.contains(ziel)) return;
+    for (let x = main.previousElementSibling; x; x = x.previousElementSibling) {
+      if (x.matches("aside")) { main.prepend(ziel); return; }
+    }
+  })();
+  const klebBeobachter = window.ResizeObserver ? new ResizeObserver(() => klebMessen()) : null;
+  const klebGesehen = new WeakSet();
+  function klebMessen() {
+    let h = 0;
+    document.querySelectorAll("[data-kleb-oben]").forEach((el) => {
+      if (klebBeobachter && !klebGesehen.has(el)) { klebGesehen.add(el); klebBeobachter.observe(el); }
+      const st = getComputedStyle(el);
+      if ((st.position === "sticky" || st.position === "fixed") && el.getClientRects().length) h += el.getBoundingClientRect().height;
+    });
+    const wert = `${Math.ceil(h)}px`;
+    if (document.documentElement.style.getPropertyValue("--kleb-leiste") !== wert) document.documentElement.style.setProperty("--kleb-leiste", wert);
+  }
+  klebMessen();
+  window.addEventListener("resize", klebMessen);
 
   /* Sichtbarer Ausschnitt: Auf dem iPhone nimmt die Tastatur die halbe Höhe, aber 100dvh weiß davon
      nichts. Ein Dialog blieb deshalb bildschirmhoch, sein Inhalt hatte nichts zu rollen, und iOS
@@ -753,6 +1057,61 @@ window.S = (function () {
   };
   document.addEventListener("pointerover", kuerzelHinweis);
   document.addEventListener("focusin", kuerzelHinweis);
+
+  /* --- Platzhalter in der Kurzform (UI/UX-Audit 11.12.2026, S6) ---------------------------------------------------
+     Lange Platzhalter endeten auf schmalen Feldern abgeschnitten („Name, E-Mail oder Gliederur“, „Strömipedia dur“) –
+     zehn Felder in sechs Modulen; nur die Startseite und die Materialablage hatten eine Kurzform, jede für sich. Jetzt
+     eine für alle: Ein Feld mit data-kurz (kürzere Fassungen, mit „|“ getrennt, die längere zuerst; data-platzhalter-kurz
+     gilt gleich) zeigt die längste Fassung, die in seine Breite passt – gemessen in der Schrift des Felds, sobald es
+     sichtbar wird und wenn sich seine Breite ändert (auch in Dialogen und später gezeichneten Ansichten). Auf breiten
+     Feldern bleibt der volle Text („Album suchen: Name oder Ort“, README). Den vollen Text tragen aria-label bzw. title.
+     Auswahllisten: Optionen mit data-kurz zeigen alle ihre Kurzform, sobald die gewählte nicht mehr ins Feld passt
+     („1–2x“ statt „1–2x seit der letzten Prüfung“ unter der Beschriftung, die es schon sagt). */
+  const KURZ_FELD = "input[data-kurz], input[data-platzhalter-kurz], textarea[data-kurz]";
+  const kurzMesser = document.createElement("canvas").getContext("2d");
+  function platzhalterAnpassen(f) {
+    if (!kurzMesser || !f.isConnected || !f.getClientRects().length) return;
+    const st = getComputedStyle(f);
+    kurzMesser.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+    const pfeil = f.tagName === "SELECT" && st.appearance !== "none" ? 24 : 0;
+    const platz = f.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight) - pfeil;
+    const passt = (t) => kurzMesser.measureText(t).width <= platz;
+    if (f.tagName === "SELECT") {
+      const opts = [...f.options].filter((o) => o.dataset.kurz);
+      opts.forEach((o) => { if (o.dataset.lang === undefined) o.dataset.lang = o.textContent; });
+      const g = f.selectedOptions[0];
+      const lang = g ? (g.dataset.lang !== undefined ? g.dataset.lang : g.textContent) : "";
+      const kurz = !passt(lang);
+      opts.forEach((o) => { const t = kurz ? o.dataset.kurz : o.dataset.lang; if (o.textContent !== t) o.textContent = t; });
+      return;
+    }
+    if (f.dataset.lang === undefined) f.dataset.lang = f.placeholder;
+    const fassungen = [f.dataset.lang, ...String(f.dataset.kurz || f.dataset.platzhalterKurz || "").split("|").filter(Boolean)];
+    const text = fassungen.find(passt) || fassungen[fassungen.length - 1];
+    if (f.placeholder !== text) f.placeholder = text;
+  }
+  const kurzGesehen = new WeakSet();
+  const kurzBeobachter = window.ResizeObserver ? new ResizeObserver((liste) => liste.forEach((e) => platzhalterAnpassen(e.target))) : null;
+  let kurzTakt = 0;
+  function platzhalterSuchen() {
+    kurzTakt = 0;
+    const felder = [...document.querySelectorAll(KURZ_FELD)];
+    document.querySelectorAll("option[data-kurz]").forEach((o) => { const sel = o.closest("select"); if (sel && !felder.includes(sel)) felder.push(sel); });
+    felder.forEach((f) => {
+      if (kurzGesehen.has(f)) return;
+      kurzGesehen.add(f);
+      if (f.tagName === "SELECT") f.addEventListener("change", () => platzhalterAnpassen(f));
+      if (kurzBeobachter) kurzBeobachter.observe(f); else platzhalterAnpassen(f);
+    });
+  }
+  platzhalterSuchen();
+  if (window.MutationObserver) {
+    new MutationObserver(() => { if (!kurzTakt) kurzTakt = requestAnimationFrame(() => { platzhalterSuchen(); klebMessen(); }); })
+      .observe(document.documentElement, { childList: true, subtree: true });
+  }
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => document.querySelectorAll(`${KURZ_FELD}, select`).forEach((f) => { if (kurzGesehen.has(f)) platzhalterAnpassen(f); }));
+  }
 
   /* --- Menüs: ein Baustein für alle Module (UI/UX vor dem Merge, A3/D1) --------------------------------------------
      Vorher gab es drei Bauarten mit je eigener Logik (details.mat-menue der Materialablage, details.zeilenmenue der
@@ -949,7 +1308,9 @@ window.S = (function () {
       return x.href || opt.links ? `<a href="${esc(x.href || "#")}" role="menuitem"${attrs(x)}>${inhalt}</a>`
         : `<button type="button" role="menuitem"${attrs(x)}>${inhalt}</button>`;
     };
-    return `<details class="menue${art}"><summary class="btn secondary${klein}" aria-haspopup="menu">${esc(opt.text || "Mehr")}</summary>`
+    // symbol: ein gezeichnetes Zeichen statt des Worts (etwa „mehr“ an Tabellenzeilen) – opt.text ist dann der Name.
+    const knopf = opt.symbol ? ` aria-label="${esc(opt.text || "Mehr")}" title="${esc(opt.text || "Mehr")}">${symbol(opt.symbol)}` : `>${esc(opt.text || "Mehr")}`;
+    return `<details class="menue${art}"><summary class="btn secondary${klein}" aria-haspopup="menu"${knopf}</summary>`
       + `<div class="menue-liste${opt.art ? ` ${opt.art}-liste` : ""}" role="menu">${alle.map(eintrag).join("")}</div></details>`;
   }
 
@@ -1093,6 +1454,168 @@ window.S = (function () {
     }
   }, true);
 
+  /* --- Fokus nach dem Neuzeichnen (UI/UX-Audit 11.12.2026, S9) -----------------------------------------------------
+     Nach Speichern, Löschen, Anlegen oder einer Rückfrage zeichneten die Module ihre Ansicht per innerHTML neu – den
+     Auslöser gab es danach nicht mehr, und der Fokus fiel auf BODY (L4-02 und sieben weitere Stellen in sechs Modulen):
+     Tastatur und Vorlesehilfe fingen wieder oben an. Zwei Teile:
+     fokusNachRender(schluessel, opt) – nach dem Neuzeichnen ausdrücklich: schluessel ist ein Element, ein Selektor oder
+     eine Liste davon (das erste, das da und sichtbar ist, gewinnt); opt.bereich grenzt die Suche ein, opt.ersatz ist der
+     Rückfall (Nachbarzeile, Überschrift). Eine Überschrift o. ä. ohne eigenen Tab-Stopp bekommt tabindex="-1". Am Finger
+     ohne Rollen (die Seite bleibt stehen), mit Maus und Tastatur rollt der Browser es nur ins Bild, wenn nötig. Liefert das
+     fokussierte Element oder null.
+     Der Fokuswächter – die Regel „nie auf BODY“ für alle: Er merkt sich das Element mit dem Fokus (Kennung, data-*,
+     Text, Vorfahren; beim Öffnen eines Dialogs auch den Auslöser davor). Verschwindet es, wird es unsichtbar oder
+     schließt sein Dialog, und der Fokus liegt danach auf BODY, setzt er ihn auf das Gegenstück im neu Gezeichneten
+     (gleiche Kennung bzw. gleiche data-*-Merkmale, sonst gleicher Text am gleichen Ort), sonst auf die nächste Überschrift
+     des Bereichs, in dem es stand. Ein Tipp oder Klick daneben (der Fokus geht dann gewollt auf die Seite) beendet das
+     Merken. Was ein Modul selbst fokussiert, bleibt unberührt – der Wächter greift nur, wenn der Fokus auf BODY liegt. */
+  const grobZeiger = () => window.matchMedia("(pointer: coarse)").matches;
+  // checkVisibility: auch der Inhalt eines zugeklappten details (Menüeintrag) hat noch Rechtecke, nimmt aber keinen Fokus.
+  const fokussierbar = (el) => Boolean(el && el.nodeType === 1 && el !== document.body && el.isConnected
+    && el.getClientRects().length && (!el.checkVisibility || el.checkVisibility({ visibilityProperty: true }))
+    && !el.disabled && !el.closest("[inert], [hidden]") && getComputedStyle(el).visibility !== "hidden"
+    && (!el.closest("dialog") || el.closest("dialog").open));
+  // ohneRollen: der Wächter rollt nie (die Module halten ihren Rollstand selbst, P1); ausdrücklich nur am Finger nicht.
+  function fokusSetzen(el, ohneRollen) {
+    if (!el) return null;
+    if (!el.matches(`${BEDIENELEMENT}, [tabindex]`)) el.tabIndex = -1;
+    el.focus({ preventScroll: Boolean(ohneRollen) || grobZeiger() });
+    return document.activeElement === el ? el : null;
+  }
+  function fokusNachRender(schluessel, opt = {}) {
+    const bereich = opt.bereich || document;
+    const kandidaten = [].concat(schluessel, opt.ersatz || []).filter(Boolean);
+    for (const k of kandidaten) {
+      const el = typeof k === "string" ? [...bereich.querySelectorAll(k)].find(fokussierbar) : (fokussierbar(k) ? k : null);
+      if (el) { fokusMerk = null; return fokusSetzen(el); }
+    }
+    return null;
+  }
+  // Merkmale, an denen sich das Gegenstück erkennen lässt – ohne die Merker der Bausteine selbst.
+  const MERK_OHNE = new Set(["data-fehler-weg", "data-esc", "data-lang", "data-stand", "data-probe"]);
+  const textVon = (el) => (el.getAttribute("aria-label") || el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 80);
+  function merkmale(el) {
+    const daten = [...el.attributes].filter((a) => a.name.startsWith("data-") && !MERK_OHNE.has(a.name)).map((a) => [a.name, a.value]);
+    return { tag: el.tagName.toLowerCase(), id: el.id, daten, name: el.getAttribute("name") || "", text: textVon(el) };
+  }
+  function gegenstueck(m, bereich) {
+    if (m.id && !/^(feld|info|dlg-titel)-?\d*$/.test(m.id)) {
+      const el = document.getElementById(m.id);
+      if (fokussierbar(el) && bereich.contains(el)) return el;
+    }
+    const finde = (sel, auch = () => true) => [...bereich.querySelectorAll(sel)].find((el) => fokussierbar(el) && auch(el)) || null;
+    if (m.daten.length) {
+      const el = finde(m.tag + m.daten.map(([k, v]) => `[${k}="${CSS.escape(v)}"]`).join(""));
+      if (el) return el;
+    }
+    if (m.name) { const el = finde(`${m.tag}[name="${CSS.escape(m.name)}"]`); if (el) return el; }
+    return m.text && !m.daten.length ? finde(m.tag, (el) => textVon(el) === m.text) : null;
+  }
+  const UEBERSCHRIFT = "h1, h2, h3, [data-fokus-ersatz]";
+  function ueberschriftIn(start) {
+    for (let x = start; x && x !== document.documentElement; x = x.parentElement) {
+      const h = x.matches(UEBERSCHRIFT) ? x : [...x.querySelectorAll(UEBERSCHRIFT)].find(fokussierbar);
+      if (fokussierbar(h)) return h;
+    }
+    return null;
+  }
+  // Ein Eintrag in einem geschlossenen Menü: dessen Knopf („Mehr › Löschen“ → „Mehr“, AP-11).
+  function menueKnopfVon(el) {
+    if (!el || !el.closest) return null;
+    const m = el.closest("details.menue");
+    if (m) return m.querySelector(":scope > summary");
+    const schwebend = el.closest(".menue-schwebend");
+    if (schwebend) return schwebend.menueAnker || null;
+    const kopf = el.closest(".nav-mehr, .nav-profil");
+    return kopf ? kopf.querySelector(".nav-mehr-knopf, .nav-profil-knopf") : null;
+  }
+  let fokusMerk = null;
+  function merken(el) {
+    const vorfahren = [];
+    for (let x = el.parentElement; x && x !== document.body; x = x.parentElement) vorfahren.push(x);
+    const dlg = el.closest("dialog");
+    // Beim Schritt in einen Dialog bleibt der Auslöser davor gemerkt: Schließt der Dialog und ist der Auslöser neu
+    // gezeichnet (oder in einem geschlossenen Menü), ist er bzw. sein Gegenstück das Ziel.
+    let vorher = null;
+    if (fokusMerk && fokusMerk.el !== el) vorher = dlg && fokusMerk.dlg !== dlg ? fokusMerk : fokusMerk.dlg === dlg ? fokusMerk.vorher : null;
+    return { el, m: merkmale(el), vorfahren, dlg, vorher, menue: menueKnopfVon(el) };
+  }
+  /* Das Ziel für ein gemerktes Element, das selbst nicht mehr fokussierbar ist; erst ist der Merker selbst dran, dann
+     sein Auslöser vor dem Dialog (vorher). erstes: auch das Element selbst, wenn es noch geht (ohne: dann nichts). Gewollt
+     genommenen Fokus (blur() für die Bildschirmtastatur) fasst der Wächter nicht an – dort ist der Merker schon leer. */
+  function wiederfinden(merk, erstes) {
+    for (let m = merk, i = 0; m; m = m.vorher, i++) {
+      if ((i || erstes) && fokussierbar(m.el)) return fokusSetzen(m.el, true);
+      if (i === 0 && fokussierbar(m.el)) return null;
+      if (m.dlg && (!m.dlg.open || !m.dlg.isConnected)) continue;     // sein Dialog ist zu: der Auslöser davor
+      if (fokussierbar(m.menue)) return fokusSetzen(m.menue, true);
+      const bleibt = m.vorfahren.find((x) => x.isConnected && x.getClientRects().length);
+      if (!bleibt) continue;
+      const el = gegenstueck(m.m, bleibt);
+      if (el) return fokusSetzen(el, true);
+      const h = ueberschriftIn(bleibt);
+      if (h) return fokusSetzen(h, true);
+    }
+    const dlg = [...document.querySelectorAll("dialog[open]")].pop();
+    const h = ueberschriftIn(dlg ? (dlg.querySelector("h2") || dlg) : document.querySelector("main"));
+    return h ? fokusSetzen(h, true) : null;
+  }
+  /* Liegt der Fokus nirgends – oder dort, wohin der Wächter ihn ersatzweise gesetzt hat? Module mit eigenem Ziel nach dem
+     Neuzeichnen fragen so statt „activeElement === document.body“: Der Wächter ist nach 30 ms schon da, ihr Ziel steht
+     oft erst nach einer Anfrage (Strömipedia: zurück aus dem Editor auf „⋯“). */
+  let waechterFokus = null;
+  function fokusFrei() {
+    const ae = document.activeElement;
+    return !ae || ae === document.body || ae === document.documentElement || ae === waechterFokus;
+  }
+  let fokusTakt = 0;
+  function fokusPruefen() {
+    fokusTakt = 0;
+    const ae = document.activeElement;
+    if (!fokusMerk || (ae && ae !== document.body && ae !== document.documentElement)) return;
+    const merk = fokusMerk;
+    // Gesperrt, solange die Anfrage läuft – kommt wieder. Nur, solange er dasteht: Ein gesperrter Knopf, der danach
+    // verschwindet („Verlängern“ nach dem Erfolg), kommt nie wieder, der Fokus blieb sonst für immer auf BODY (GV-A02).
+    if (merk.el.isConnected && merk.el.disabled && merk.el.getClientRects().length && !merk.el.closest("[inert]")) return;
+    fokusMerk = null;
+    // Steht das Element wieder bereit (Knopf nach der Anfrage entsperrt), bekommt es ihn zurück; gewollt genommen
+    // (blur(), Klick daneben) ist der Merker schon leer.
+    waechterFokus = wiederfinden(merk, true);
+  }
+  const fokusPlanen = () => { if (fokusMerk && !fokusTakt) fokusTakt = setTimeout(fokusPruefen, 30); };
+  document.addEventListener("focusin", (e) => {
+    const el = e.target;
+    if (!el || el.nodeType !== 1 || el === document.body || el === document.documentElement || el.closest("#toast")) return;
+    if (el !== waechterFokus) waechterFokus = null;
+    fokusMerk = merken(el);
+  }, true);
+  // Fokus gewollt weg (blur() für die Bildschirmtastatur, ein Klick auf freie Fläche): Das Element steht noch da.
+  document.addEventListener("focusout", (e) => {
+    const el = e.target;
+    if (!fokusMerk || fokusMerk.el !== el || e.relatedTarget) return;
+    queueMicrotask(() => {
+      const ae = document.activeElement;
+      if (fokusMerk && fokusMerk.el === el && fokussierbar(el) && (!ae || ae === document.body)) fokusMerk = null;
+    });
+  }, true);
+  // Der zuletzt angeklickte Bedienknopf außerhalb von Dialogen (höchstens 30 s alt) – für Rückfragen, deren Auslöser den
+  // Fokus beim Klick schon verlor (confirm).
+  let letzterKlick = null;
+  document.addEventListener("click", (e) => {
+    const el = e.target && e.target.closest && e.target.closest(BEDIENELEMENT);
+    if (el && !el.closest("dialog")) letzterKlick = { el, m: merken(el), zeit: Date.now() };
+  }, true);
+  const zuletztGeklickt = () => (letzterKlick && Date.now() - letzterKlick.zeit < 30000 ? letzterKlick.m : null);
+  window.addEventListener("pointerdown", (e) => {
+    // Ein Tipp oder Klick, der nicht dem Gemerkten gilt: Ab jetzt zählt, was er fokussiert (oder gewollt nichts).
+    if (fokusMerk && !(fokusMerk.el.contains && fokusMerk.el.contains(e.target))) fokusMerk = null;
+  }, true);
+  if (window.MutationObserver) {
+    new MutationObserver(fokusPlanen).observe(document.documentElement, { childList: true, subtree: true, attributes: true,
+                                                                          attributeFilter: ["hidden", "disabled", "inert", "open", "class"] });
+  }
+  document.addEventListener("close", fokusPlanen, true);
+
   /* --- Fehler am Feld (UI/UX vor dem Merge, A2) ----------------------------------------------------------------
      Vorher meldete fast jeder Dialog einen Fehler nur als Toast; der Fokus fiel dabei auf die Seite (BODY), weil der
      ausgegraute Knopf ihn verlor, und das Feld blieb unmarkiert. Wie „Mangel melden“ jetzt überall:
@@ -1103,7 +1626,12 @@ window.S = (function () {
      fehlschlag(knopf, fehler, feld) – für das catch nach einer Anfrage: gibt den Knopf frei und meldet am Feld, wenn
      eins betroffen ist. feld ist das Feld selbst oder ein Bereich (Dialog): Dann sucht die Hilfe das Feld, das die
      Meldung des Servers nennt („„Titel“ fehlt.“ → das Feld mit der Beschriftung „Titel“). Ohne Feld: Toast und der Fokus
-     zurück auf den Knopf (nie auf BODY). */
+     zurück auf den Knopf (nie auf BODY).
+     Seit dem UI/UX-Audit (11.12.2026, S3, MK-05) nennt der Server das Feld ausdrücklich: Fehlerantworten tragen neben
+     „error“ den Schlüssel „feld“ (der Name des Felds in der Anfrage, etwa „name“, „title“, „height_m“; README,
+     Schnittstelle). fehlschlag sucht es im Bereich über data-feld bzw. name, hat der Bereich nur ein einziges Feld,
+     ist es dieses; erst ohne „feld“ zählt der Wortlaut wie bisher (alte Antworten, Stellen ohne Angabe). Steht das Feld in
+     einem zugeklappten Abschnitt (details), geht der auf. Ein Fehlerstil am Feld: aria-invalid (app.css). */
   let fehlerZahl = 0;
   const beschriftung = (l) => {
     const k = l.cloneNode(true);
@@ -1153,29 +1681,50 @@ window.S = (function () {
       feld.addEventListener("input", weg);
       feld.addEventListener("change", weg);
     }
-    if (opt.fokus !== false) feld.focus();
+    if (opt.fokus !== false) {
+      feld.focus();
+      // Auch der Satz darunter ins Bild – über einer klebenden Knopfzeile (scroll-padding, UI/UX-Audit RK-06).
+      if (p.scrollIntoView) p.scrollIntoView({ block: "nearest" });
+    }
     return false;
+  }
+  const FELDER = "input:not([type=hidden]):not([type=button]):not([type=submit]), select, textarea";
+  // Das Feld zum Schlüssel „feld“ der Antwort (S3).
+  function feldZuSchluessel(bereich, schluessel) {
+    if (!bereich || !schluessel) return null;
+    const k = CSS.escape(String(schluessel));
+    const genannt = bereich.querySelector(`[data-feld="${k}"], [name="${k}"]`);
+    if (genannt) return genannt.matches(FELDER) ? genannt : genannt.querySelector(FELDER);
+    const alle = [...bereich.querySelectorAll(FELDER)].filter((f) => f.type !== "checkbox" && f.type !== "radio" && !f.disabled);
+    return alle.length === 1 ? alle[0] : null;
   }
   function fehlschlag(knopf, fehler, feld) {
     const text = fehler && typeof fehler === "object" ? fehler.message : String(fehler || "");
     if (knopf) knopf.disabled = false;
     const el = feld instanceof Element ? feld : null;
     let ziel = el && el.matches("input, select, textarea") ? el : null;
+    const schluessel = fehler && fehler.daten && fehler.daten.feld;
+    if (!ziel && el && schluessel) ziel = feldZuSchluessel(el, schluessel);
     if (!ziel && el) {
       const m = text.match(/^„([^“]+)“/);
       ziel = m ? feldZuName(el, m[1]) : null;
     }
-    if (ziel) { feldFehler(ziel, text); return; }
+    if (ziel) {
+      for (let d = ziel.closest("details:not([open])"); d; d = d.parentElement && d.parentElement.closest("details:not([open])")) d.open = true;
+      feldFehler(ziel, text);
+      return;
+    }
     toast(text, true);
     const ae = document.activeElement;
-    if (knopf && knopf.isConnected && (!ae || ae === document.body || ae.tagName === "DIALOG" || ae === knopf)) knopf.focus();
+    if (knopf && knopf.isConnected && (fokusFrei() || ae.tagName === "DIALOG" || ae === knopf)) knopf.focus();
   }
 
   /* --- Kleinere gemeinsame Hilfen ---------------------------------------------------------------------------------
      plural: „1 Bild“, „3 Bilder“ (A11; vorher eigene Kopien in Materialablage, Riegenkarten, Freigaben, Leitstelle).
      rollen: weiches Rollen nur, wenn „Bewegung reduzieren“ nicht gewählt ist (A15) – sonst springt die Ansicht.
      schliessenKnopf, reihenfolgeKnoepfe, entfernenKnopf: dieselben Bedienzeichen in allen Modulen (D3, Zeichen der
-     Materialablage, Nutzer V13) – ✕ zum Schließen und Entfernen, ↑/↓ für die Reihenfolge, jeweils mit Namen fürs Vorlesen.
+     Materialablage, Nutzer V13) – „schliessen“ zum Schließen und Entfernen, „pfeil-hoch“/„pfeil-runter“ für die Reihenfolge
+     (gezeichnet seit dem UI/UX-Audit vom 11.12.2026, DS-04; vorher ✕ ↑ ↓), jeweils mit Namen fürs Vorlesen.
      attrs ist fertiges Attribut-HTML, klasse die Knopfklasse. */
   const plural = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
   /* webMasse: width und height für das <img> einer Web-Fassung (längste Kante höchstens 1800 px, images.WEB_MAX) aus
@@ -1192,15 +1741,61 @@ window.S = (function () {
     el.scrollIntoView(Object.assign({}, opt, { behavior: bewegungAus() ? "auto" : "smooth" }));
   }
   const weich = () => (bewegungAus() ? "auto" : "smooth");
+  /* Tab aus dem Toast-UI-Editor (UI/UX-Audit L4-03): Toast UI fängt Tab und Umschalt+Tab überall – im Absatz rückte Tab vier
+     Leerzeichen ein, und mit der Tastatur kam man nicht mehr heraus (WCAG 2.1.2; im Dialog „Prüfungsleistung anlegen“
+     waren Kriterien und „Anlegen“ unerreichbar). Außerhalb von Listen und Tabellen kommt die Taste nicht mehr bei ihm an
+     (Abfangen auf dem Hinweg, vor ProseMirror) und der Browser setzt den Fokus weiter bzw. zurück wie in jedem Feld. In einer
+     Liste rückt Tab weiter ein, in einer Tabelle springt es zur nächsten Zelle. Esc bleibt, wie es ist. ausnahme(): gilt
+     die Taste gerade etwas anderem (das Einfügemenü „/“ der Strömipedia nimmt mit Tab einen Eintrag). */
+  function tabDurchlassen(wurzel, ausnahme) {
+    wurzel.addEventListener("keydown", (e) => {
+      if (e.key !== "Tab" || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+      const text = e.target.closest && e.target.closest(".ProseMirror");
+      if (!text || (ausnahme && ausnahme())) return;
+      const sel = document.getSelection();
+      const n = sel && sel.anchorNode;
+      const el = n && (n.nodeType === 1 ? n : n.parentElement);
+      if (el && text.contains(el) && el.closest("li, td, th")) return;
+      e.stopPropagation();
+    }, true);
+  }
+  /* Gezeichnetes Bedienzeichen aus dem Satz in base.html (_symbole.html; UI/UX-Audit 11.12.2026, DS-04): menue, mehr,
+     schliessen, pfeil-links/-rechts/-hoch/-runter, sortieren, ziehgriff, aufklappen, zuklappen, ortung, schloss,
+     kommentar, ausrichtung-links/-mitte/-rechts, in-arbeit, sanduhr. Wird nicht vorgelesen – den Namen trägt der Knopf. */
+  const symbol = (name, klasse = "") =>
+    `<svg class="sym${klasse ? ` ${klasse}` : ""}" aria-hidden="true" focusable="false"><use href="#sym-${name}"></use></svg>`;
   const schliessenKnopf = (attrs = "", klasse = "schliessen") =>
-    `<button type="button" class="${klasse}" aria-label="Schließen" title="Schließen"${attrs ? ` ${attrs}` : ""}>✕</button>`;
+    `<button type="button" class="${klasse}" aria-label="Schließen" title="Schließen"${attrs ? ` ${attrs}` : ""}>${symbol("schliessen")}</button>`;
   // name: der ganze Name fürs Vorlesen („Kriterium entfernen“, „Voraussetzung löschen“).
   const entfernenKnopf = (attrs = "", name = "Entfernen", klasse = "btn secondary small") =>
-    `<button type="button" class="${klasse} zeichenknopf" aria-label="${esc(name)}" title="${esc(name)}"${attrs ? ` ${attrs}` : ""}>✕</button>`;
+    `<button type="button" class="${klasse} zeichenknopf" aria-label="${esc(name)}" title="${esc(name)}"${attrs ? ` ${attrs}` : ""}>${symbol("schliessen")}</button>`;
   // i: Platz (ab 0), n: Anzahl; hoch/runter: Attribut-HTML der beiden Knöpfe; name: was verschoben wird („Position 2“).
   const reihenfolgeKnoepfe = (i, n, hoch, runter, name = "", klasse = "btn secondary small") =>
-    `<button type="button" class="${klasse} zeichenknopf" ${hoch} aria-label="${esc(name ? `${name} nach oben` : "Nach oben")}" title="Nach oben"${i <= 0 ? " disabled" : ""}>↑</button>`
-    + `<button type="button" class="${klasse} zeichenknopf" ${runter} aria-label="${esc(name ? `${name} nach unten` : "Nach unten")}" title="Nach unten"${i >= n - 1 ? " disabled" : ""}>↓</button>`;
+    `<button type="button" class="${klasse} zeichenknopf" ${hoch} aria-label="${esc(name ? `${name} nach oben` : "Nach oben")}" title="Nach oben"${i <= 0 ? " disabled" : ""}>${symbol("pfeil-hoch")}</button>`
+    + `<button type="button" class="${klasse} zeichenknopf" ${runter} aria-label="${esc(name ? `${name} nach unten` : "Nach unten")}" title="Nach unten"${i >= n - 1 ? " disabled" : ""}>${symbol("pfeil-runter")}</button>`;
+
+  /* Randhinweis einer seitwärts rollenden Zeile oder Tabelle – EIN Baustein für alle Module (UI/UX-Audit 11.12.2026,
+     DS-15; vorher je Modul eigener Code und eigene Masken). Setzt rollt-links bzw. rollt-rechts an ziel (sonst am Element
+     selbst), solange in diese Richtung noch etwas verborgen ist (2 px Spiel gegen Rundungen beim Zoomen). Beim ersten
+     Aufruf beobachtet es das Element (Rollen, Größe – Drehen, Schrift, nachgeladene Inhalte); jeder weitere Aufruf misst
+     nur neu (nach dem Einrollen des aktiven Reiters). Aussehen in app.css: .rollrand blendet den Rand aus (Reiter,
+     Filter), .tabelle-rand zeigt einen Schatten (Tabellen). */
+  const rollrandGesehen = new WeakSet();
+  function rollrand(el, ziel = el) {
+    if (!el) return;
+    const messen = () => {
+      const rest = el.scrollWidth - el.clientWidth - el.scrollLeft;
+      ziel.classList.toggle("rollt-links", el.scrollLeft > 2);
+      ziel.classList.toggle("rollt-rechts", rest > 2);
+    };
+    if (!rollrandGesehen.has(el)) {
+      rollrandGesehen.add(el);
+      el.addEventListener("scroll", messen, { passive: true });
+      if (window.ResizeObserver) new ResizeObserver(messen).observe(el);
+      else window.addEventListener("resize", messen);
+    }
+    messen();
+  }
 
   /* Passwort anzeigen (Gerätetest 01.11.2026, B9): Ein Häkchen <input type="checkbox" data-pw-zeigen> in einem Formular
      zeigt dessen Passwortfelder (autocomplete current-/new-password) im Klartext – mit nassen Händen oder Handschuhen
@@ -1343,9 +1938,10 @@ window.S = (function () {
   }
 
   return { esc, api, toast, dialog, confirm, fmtDate, fmtCoord, CAT, titel, info, overlayVerlauf, dialogVerlauf, klassenVerlauf,
-           schubladeZustand,
+           schubladeZustand, schublade, dialogFokus, fokusNachRender, fokusFrei, texte: TEXTE,
+           tabDurchlassen,
            feldFehler, feldOk, fehlschlag, menue, menueSchwebend, plural, wann, rollen, weich, webMasse, schliessenKnopf, entfernenKnopf,
-           reihenfolgeKnoepfe, ziel, bildVerkleinern };
+           reihenfolgeKnoepfe, ziel, bildVerkleinern, symbol, rollrand };
 })();
 
 /* Stufen der Rechte-Matrix (Stufe Redakteur, 01.11.2026) – dieselben Zahlen wie app/auth.py (KEIN_ZUGRIFF … VERWALTUNG;
@@ -1357,6 +1953,30 @@ window.S.stufe = (modul) => {
   const u = window.STROEMIS && window.STROEMIS.user;
   return (u && u.rechte && u.rechte[modul]) | 0;
 };
+
+/* Zahlen und Dateigrößen auf Deutsch (UI/UX-Audit TX-03, 11.12.2026): Dezimalkomma statt Punkt („2,8 MB“ statt
+   „2.8 MB“), Tausenderpunkt ab 1 000 – eine Stelle für alle Module statt toFixed(…).replace(".", ",") je Datei.
+   S.zahl(wert, stellen) schreibt genau so viele Nachkommastellen; { gruppen: false } ohne Tausenderpunkt (für Felder,
+   die die Zahl wieder lesen). S.groesse(bytes) nennt eine Dateigröße mit 1 024 Byte je kB: unter 10 kB mit einer Stelle
+   (mindestens „0,1 kB“ – der Verlauf der Strömipedia unterscheidet so „2,4 kB“ von „2,0 kB“), bis 999 kB ganze kB, darüber
+   MB bzw. ab 1 000 MB GB mit einer Stelle – nie vierstellig, denn ein Tausenderpunkt („1.022 kB“) läse sich wie der
+   Dezimalpunkt, den TX-03 abschafft; die Grenzen runden wie die Anzeige („1,0 MB“, „1,0 GB“). 0 Byte heißt „leer“ (vorher
+   „0.0 kB“ bzw. „0.0 MB“ für jedes kleine Bild).
+   S.groesseMb(mb) dasselbe für Grenzen in MB (Hochladegrenze): ganze MB ohne Tausenderpunkt, ab 1 024 MB GB („2 GB“,
+   „1,5 GB“). */
+window.S.zahl = (wert, stellen = 0, opt) => new Intl.NumberFormat("de-DE", {
+  minimumFractionDigits: stellen, maximumFractionDigits: stellen, useGrouping: !(opt && opt.gruppen === false),
+}).format(Number(wert) || 0);
+window.S.groesse = (bytes) => {
+  const b = Math.max(0, Number(bytes) || 0);
+  if (!b) return "leer";
+  const kb = b / 1024;
+  if (kb < 9.95) return `${window.S.zahl(Math.max(0.1, kb), 1)} kB`;
+  if (Math.round(kb) < 1000) return `${window.S.zahl(kb)} kB`;
+  const mb = kb / 1024;
+  return mb < 999.95 ? `${window.S.zahl(mb, 1)} MB` : `${window.S.zahl(mb / 1024, 1)} GB`;
+};
+window.S.groesseMb = (mb) => (mb >= 1024 ? `${window.S.zahl(mb / 1024, mb % 1024 ? 1 : 0)} GB` : `${window.S.zahl(mb, 0, { gruppen: false })} MB`);
 
 /* Anleitung in der Strömipedia für Strömipedia, Ankerplätze und Riegenkarten (Nachtrag vom 01.11.2026, wie in der
    Materialablage): Der Server gibt der Seite die Adressen mit, die das Konto lesen darf (app/anleitung.py, data-anleitung
@@ -1393,4 +2013,46 @@ window.S.anleitung = (function () {
       class="kopf-anleitung" href="${window.S.esc(u)}"${tab}>Anleitung in der Strömipedia öffnen</a></span>`);
   };
   return { url, mehrDazu, kopf };
+})();
+
+/* Pfad und Rückweg (UI/UX-Audit vom 11.12.2026, S16/V-01; Baustein .pfad in app.css): S.pfad(glieder) baut aus den
+   Ebenen über der Seite und der Seite selbst eine Zeile – ab 601 px der ganze Pfad, bis 600 px „← Elternseite“.
+   glieder: [{ text, href, zurueck }] von oben nach unten; das letzte ist die Seite (ohne href). zurueck: was die Zeile
+   „← …“ statt des Namens der Elternseite sagt („Alle Lehrgänge“). Texte werden hier maskiert. */
+window.S.pfad = function (glieder) {
+  const esc = window.S.esc;
+  const liste = (glieder || []).filter(Boolean);
+  const eltern = liste.slice(0, -1).reverse().find((g) => g.href);
+  const teile = liste.map((g, i) => {
+    const trenner = i ? '<span class="pfad-trenner" aria-hidden="true">/</span>' : "";
+    const inhalt = g.href ? `<a href="${esc(g.href)}">${esc(g.text)}</a>` : `<span aria-current="page">${esc(g.text)}</span>`;
+    return `<span class="pfad-glied">${trenner}${inhalt}</span>`;
+  });
+  const zurueck = eltern ? `<span class="pfad-zurueck"><a href="${esc(eltern.href)}"><span class="pfad-zurueck-text"><span
+    aria-hidden="true">←&nbsp;</span>${esc(eltern.zurueck || eltern.text)}</span></a></span>` : "";
+  return `<nav class="pfad" aria-label="Pfad">${teile.join("")}${zurueck}</nav>`;
+};
+
+/* Browserdruck (UI/UX-Audit vom 11.12.2026, S14; app.css „Druck-Grundbaustein“): Vor dem Druck stehen alle Aufklapper
+   offen – zugeklappt fehlte ihr Inhalt auf dem Papier (DP-01) –, danach sind die vorher geschlossenen wieder zu. Menüs
+   (details.menue) und was nicht gedruckt wird, bleiben, wie sie sind. Ebenso Aufklapper, die ihren Inhalt erst beim
+   Aufklappen laden (data-nachladen: Globale Suchen der Leitstelle, Verlauf im Kontodialog, Jahre der Prüfdurchgänge,
+   „gilt für n Produkte“) – geöffnet stand auf dem Papier nur „Wird geladen …“, und jeder Druck schickte Abfragen ab
+   (GL-A03). Die Kopfzeile des Papiers trägt das Datum. */
+(function () {
+  const datum = () => document.querySelectorAll(".druck-kopfzeile .druck-datum").forEach((el) => {
+    el.textContent = new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+  });
+  let geoeffnet = [];
+  window.addEventListener("beforeprint", () => {
+    datum();
+    geoeffnet = [...document.querySelectorAll("details:not([open], [data-nachladen], .menue, .no-print, .leitstelle-hilfe)")]
+      .filter((d) => !d.closest(".no-print, [hidden], .menue, dialog:not([open])"));   // nichts in geschlossenen Dialogen
+    geoeffnet.forEach((d) => { d.open = true; });
+  });
+  window.addEventListener("afterprint", () => {
+    geoeffnet.forEach((d) => { if (d.isConnected) d.open = false; });
+    geoeffnet = [];
+  });
+  datum();
 })();

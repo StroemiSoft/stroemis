@@ -73,7 +73,7 @@
   {# Suche und Filter (Gerätetest 01.11.2026, B6): Die Liste blieb ohne beides 24 000 px lang. Gefiltert wird im Browser –
      alle Konten bleiben geladen, nichts wird seitenweise nachgeladen. Am Telefon sind die Karten zugeklappt (admin.js). #}
   <div class="nutzer-filter" role="search">
-    <input type="search" id="u-suche" placeholder="Name, E-Mail oder Gliederung" aria-label="Konten suchen: Name, E-Mail oder Gliederung"
+    <input type="search" id="u-suche" placeholder="Name, E-Mail oder Gliederung" data-kurz="Name, E-Mail …|Konto suchen" aria-label="Konten suchen: Name, E-Mail oder Gliederung"
            autocomplete="off" enterkeyhint="search">
     <select id="u-rolle" aria-label="Nach Rolle filtern"><option value="">Alle Rollen</option></select>
   </div>
@@ -99,8 +99,8 @@
   <p class="leerzustand hidden" id="u-leer"><strong>Kein Konto passt</strong>Ändere den Suchbegriff oder wähle „Alle Rollen“.</p>
   {# Protokoll der Blicke über den eigenen Bereich hinaus (Materialablage, Phase 2): selten gebraucht, daher
      zugeklappt; admin_globalsuche.js lädt es erst beim Aufklappen. #}
-  <details class="accordion" id="mat-globalsuche">
-    <summary>Globale Suchen (Materialablage)</summary>
+  <details class="accordion" id="mat-globalsuche" data-nachladen>
+    <summary>Protokoll der globalen Suche</summary>
     <div class="accordion-body">
       <p class="help">Wer in der Materialablage über den eigenen Bereich hinaus nach einer Seriennummer gesucht, nach einem
         QR-Scan den Steckbrief eines fremden Artikels geöffnet oder beim Anlegen eine Seriennummer aus einer fremden

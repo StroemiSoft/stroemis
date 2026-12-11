@@ -9,7 +9,11 @@
   <meta name="theme-color" content="#e30613">
   <title>{% if uebung_teil %}Übung · {% endif %}{% block title %}strömis.de{% endblock %}</title>
   <meta name="robots" content="noindex">
-  <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+  {# Favicon aus der Vorlage des App-Symbols – Maskottchen auf Rot, auf dev mit der Marke „dev“ (UI/UX-Audit 11.12.2026,
+     DS-14; scripts/pwa_symbole.py). Die ICO-Datei trägt 16/32/48 px für Browser ohne PNG im Reiter. #}
+  {% set fz = '-dev' if dev_umgebung else '' %}
+  <link rel="icon" href="{{ url_for('static', filename='img/pwa/favicon' ~ fz ~ '.ico') }}" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="{{ url_for('static', filename='img/pwa/favicon-32' ~ fz ~ '.png') }}" type="image/png" sizes="32x32">
   {% include "_pwa_kopf.html" %}
   {# Schrift gleich mit dem HTML holen (Plan Phase 5b, B3): Sonst fragt der Browser sie erst, wenn ein Skript den ersten Text
      in dieser Schnitt zeichnet – der Tausch danach ließ Überschriften neu umbrechen und den Inhalt rücken. Dieselbe Adresse
@@ -22,6 +26,7 @@
 <body>
 {# Sprunglink für die Tastatur (nach_merge_liste Punkt 13): erster Tab-Stopp, springt hinter die Kopfleiste. #}
 <a class="sprunglink" href="#inhalt">Zum Inhalt</a>
+{% include "_symbole.html" %}
 <header class="bauchbinde">
   <a class="brand" href="/">
     {% if cfg.MASKOTTCHEN %}<span class="maskottchen"><img src="{{ url_for('static', filename=cfg.MASKOTTCHEN) }}" alt="strömis.de"{% if cfg.MASKOTTCHEN_MASSE %} width="{{ cfg.MASKOTTCHEN_MASSE[0] }}" height="{{ cfg.MASKOTTCHEN_MASSE[1] }}"{% endif %}></span>{% else %}<span class="wortmarke">{% if cfg.WORTMARKE %}<img src="{{ url_for('static', filename='img/dlrg-wortmarke.svg') }}" alt="DLRG">{% else %}DLRG{% endif %}</span>{% endif %}
@@ -64,6 +69,12 @@
   </nav>
   {% endif %}
 </header>
+{# Nur auf dem Papier (app.css, Druck-Grundbaustein; UI/UX-Audit 11.12.2026, DP-06): eine schmale Kopfzeile wie im PDF – rote
+   Linie, „strömis.de · Modul“ und das Datum des Drucks (common.js trägt es ein). Am Bildschirm unsichtbar. #}
+{% set druck_modul = {"wiki": modul.name.wiki, "map": modul.name.karte, "pruefungen": modul.name.pruefungen,
+                      "material": modul.name.material, "meine_psa": "Meine PSA", "admin": modul.name.verwaltung,
+                      "profile": "Profil"}.get(active) if active is defined else none %}
+<div class="druck-kopfzeile" aria-hidden="true"><span>strömis.de{% if druck_modul %} · {{ druck_modul }}{% endif %}</span><span class="druck-datum"></span></div>
 <span id="inhalt" class="sprungziel" tabindex="-1"></span>
 {% block body %}{% endblock %}
 {% include "_fuss.html" %}
@@ -86,6 +97,8 @@
 {% endif %}
 <div id="toast" role="status" aria-live="polite"></div>
 <script nonce="{{ csp_nonce }}">window.STROEMIS = { user: {{ (user and {'id': user.id, 'name': user.name, 'email': user.email, 'rechte': rechte}) | tojson }}, mapCenter: {{ cfg.MAP_CENTER | tojson }}, mapZoom: {{ cfg.MAP_ZOOM }}, tileUrl: {{ cfg.TILE_URL | tojson }}, tileAttribution: {{ cfg.TILE_ATTRIBUTION | tojson }}, topoUrl: {{ cfg.TOPO_URL | tojson }}, topoAttribution: {{ cfg.TOPO_ATTRIBUTION | tojson }}, satUrl: {{ cfg.SAT_URL | tojson }}, satAttribution: {{ cfg.SAT_ATTRIBUTION | tojson }}, satLabelsUrl: {{ cfg.SAT_LABELS_URL | tojson }}, publicUrl: {{ cfg.PUBLIC_URL | tojson }}, maxUploadMb: {{ cfg.MAX_CONTENT_LENGTH // 1048576 }}, spracheingabe: {{ cfg.SPRACHEINGABE | tojson }}, module: {{ modul | tojson }}, einfuehrung: {{ einfuehrung | tojson }}, kontakt: {{ cfg.KONTAKT_EMAIL | tojson }} };</script>
+{# Wörterbuch der Oberfläche (UI/UX-Audit 11.12.2026, S11) – vor common.js, dort als S.texte. #}
+<script src="{{ url_for('static', filename='js/texte.js') }}"></script>
 <script src="{{ url_for('static', filename='js/common.js') }}"></script>
 {# Einführung: auf jeder Seite mit Konto (räumt Übungsreste weg, zeigt auf Modulseiten das Angebot), im Übungsmodus dazu
    die Übungsdatei des Moduls – beide vor den Skripten der Seite, damit die Schicht jede ihrer Anfragen beantwortet. #}

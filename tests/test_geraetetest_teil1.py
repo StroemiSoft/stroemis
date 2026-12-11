@@ -117,14 +117,17 @@ def test_b5_menues_zurueck():
 
 def test_b14_schubladen():
     co = lies("app/static/js/common.js")
-    assert "function schubladeZustand(el, knoepfe) {" in co and "           schubladeZustand,\n" in co
-    assert 'S.schubladeZustand(side, "#wiki-menu, #pg-baum");' in lies("app/static/js/wiki.js")
-    assert 'S.schubladeZustand(side, "#wiki-menu");' in lies("app/static/js/public.js")
+    assert "function schubladeZustand(el, knoepfe) {" in co and re.search(r"\n\s+schubladeZustand, schublade,", co)
+    # Seit dem UI/UX-Audit (11.12.2026, WI-07) über den Baustein S.schublade, der schubladeZustand aufruft.
+    assert "if (opt.inert !== false) schubladeZustand(el, opt.knoepfe);" in co
+    assert 'S.schublade(side, { knoepfe: "#wiki-menu, #pg-baum" });' in lies("app/static/js/wiki.js")
+    assert 'S.schublade(side, { knoepfe: "#wiki-menu" });' in lies("app/static/js/public.js")
     # Seit der Suchzeile (02.11.2026, test_wiki_suchzeile.py) trägt nur noch die Leiste des Editors ein eigenes „☰“; in der
     # Strömipedia steht „☰“ in der Suchzeile („Seiten“ nur zum Vorlesen) – seit dem 02.11.2026 auch im Lesemodus.
     assert lies("app/static/js/wiki.js").count('aria-controls="wiki-side" aria-expanded="${side.classList.contains("open")}"') == 1
     for vorlage in ("app/templates/wiki.html", "app/templates/wiki_lesemodus.html"):
-        assert ('aria-controls="wiki-side" aria-expanded="false" id="wiki-menu"><span aria-hidden="true">☰</span><span '
+        # Zeichen „menue“ aus dem gemeinsamen Satz (UI/UX-Audit 11.12.2026, DS-04; vorher „☰“ in einem <span aria-hidden>).
+        assert ('aria-controls="wiki-side" aria-expanded="false" id="wiki-menu">{{ symbol("menue") }}<span '
                 'class="nur-vorlesen">Seiten</span></button>') in lies(vorlage), vorlage
     # Die Ordnerleiste der Materialablage (inert und aria-hidden, solange zu): test_mat_oberflaeche_browser.py::
     # schublade_und_pruefung_am_finger (Umbau C1).
@@ -135,8 +138,9 @@ def test_q1_wenig_hoehe():
     wurzel = css[css.index(":root {"):css.index("}", css.index(":root {"))]
     assert "--topbar: 52px;" in wurzel and "--kopf-hoehe: 52px;" in wurzel
     assert "  height: var(--kopf-hoehe);" in css
-    assert ("@media (max-height: 500px) {\n  :root { --topbar: 0px; }\n  .bauchbinde { position: relative; z-index: 1080; }\n}\n"
-            "html.tastatur { --topbar: 0px; }\nhtml.tastatur .bauchbinde { position: relative; z-index: 1080; }") in css
+    # z-index 1080 als Wert der Skala (UI/UX-Audit 11.12.2026, DS-11): --z-schublade (1100) − 20.
+    assert ("@media (max-height: 560px) {\n  :root { --topbar: 0px; }\n  .bauchbinde { position: relative; z-index: calc(var(--z-schublade) - 20); }\n}\n"
+            "html.tastatur { --topbar: 0px; }\nhtml.tastatur .bauchbinde { position: relative; z-index: calc(var(--z-schublade) - 20); }") in css
     # Was die Leiste selbst misst, rechnet weiter mit ihrer Höhe – die Karte füllt das Fenster ohne Bildlauf.
     assert ".map-shell { position: relative; height: calc(100vh - var(--kopf-hoehe)); height: calc(100dvh - var(--kopf-hoehe));" in css
     co = lies("app/static/js/common.js")

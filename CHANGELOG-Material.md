@@ -16801,6 +16801,332 @@ umbauen“. Kein Schemaschritt (Schema bleibt 42), keine Änderung an der Schnit
   `test_mat_antrag_browser` (id einmal, Sprungmarke „Prüfer“ führt zum Abschnitt), `test_mat_oberflaeche_browser`
   (Fokus der Nummernsuche beim Drehen in beide Richtungen).
 
+## UI/UX-Audit – GL (11.12.2026)
+
+Abschnitt GL „Grundlage Layout“ der Umsetzung des UI/UX-Audits (Welle 1): gemeinsame Layout-Regeln, auf denen die Module
+in Welle 2 aufsetzen. Kein Schemaschritt (Schema bleibt 42), keine Änderung an der Schnittstelle. Der Anteil der
+Riegenkarten steht zusätzlich in CHANGELOG-Pruefungen.md.
+
+- **Skala (V-03, DS-13):** Am Kopf von `app.css` eine Tabelle der Umschaltbreiten – Telefon bis 600 px, Tablet
+  601–1023 px, Rechner ab 1024 px, flach bis 560 px Höhe, Touch über `(pointer: coarse)` – mit den begründeten
+  Ausnahmen (760 px Riegenkarten-Listen/Bewertung, Großansicht und Anmeldung; 1024–1180 px Strömipedia; 640 px ältere
+  Telefonregeln; Kopfleiste; 860 px `table.list`; 480 px Formularzeilen). Touch-Abfragen in allen CSS-Dateien und in
+  `material.js` nur noch über `(pointer: coarse)` (vorher teils `(hover: none)`). Der Seitenbaum der Strömipedia ist
+  von 1024 bis 1180 px höchstens 260 px breit (vorher nur bei genau 1024 px; bei 1100 px stand er 340 px breit).
+  Kopfknöpfe stehen nur bis 600 px Inhaltsbreite gestreckt (Riegenkarten vorher bis 760 px Fensterbreite).
+- **Seitenrand (V-02):** Token `--seitenrand` (20 px) für alle Module: Startseite, Profil, Leitstelle, Materialablage
+  (`.page`), Riegenkarten (vorher 12 px) und Strömipedia am Telefon (vorher 16 px). Kerbe und Wischleiste gehen vor.
+- **280 px (S4):** Die Kinder der Layout-Bausteine (`.page-head`, `.abschnittskopf`, `.seitentitel-zeile`,
+  `.field-row`, `.kv`, `.contact`, `.dateiwahl`, `.btn-row`, `.leerzustand`) dürfen schrumpfen; Angaben in `.kv` und
+  `.contact`, Pfade und Adressen brechen notfalls im Wort um; Raster `minmax(min(X, 100%), 1fr)` (Bilder der Alben,
+  Kacheln der Materialablage, Medien der Riegenkarten, Startseite, Blöcke im Editor, Knöpfe der Großansicht). Gemessen bei
+  280 px: die Startseite rollte mit langen Titeln 295 px breit, jetzt 280 px.
+- **Wenig Höhe (S8, Frage 5a):** eine Grenze `max-height: 560px` statt 500 px (Kopfleiste, Dialoge, Strömipedia,
+  Materialablage, Riegenkarten) bzw. 520 px (Leiste der Einführung, auch in `einfuehrung.js` und der Übung der
+  Strömipedia). Das offene Fold (717 × 512) bekommt so die mitrollende Kopfleiste. Token `--flach-leiste` (25dvh) für
+  Banner und Leisten bei wenig Höhe; die Module richten ihre Banner in Welle 2 danach.
+- **Druck (V-06 + DP-12, DP-03, DP-06):** Druck-Grundbaustein in `app.css`: keine Bedienung auf Papier (Knöpfe,
+  Suchfelder, Reiter, Menüs, Kartensteuerung, Einführung, `.no-print`), Pfad ungekürzt, breite Tabellen 9 pt, Status-
+  Marken als Umriss in der Statusfarbe (ohne Hintergrundgrafik lesbar; ebenso die Marken der Materialablage, deren Banner
+  mit Rahmen statt Fläche), schmale Kopfzeile nur auf Papier („strömis.de · Modul“, Datum, rote Linie; `base.html`,
+  Datum aus `common.js`), `@page`-Rand 14/12 mm. `common.js` öffnet vor dem Druck alle Aufklapper und schließt sie danach.
+  Die Tabelle der Leitstelle passt auf die Seite (Rechte als Wort, ohne Knopfspalte; vorher 1 100 px, rechts
+  abgeschnitten). Das Album der Ankerplätze druckt seine Angaben einspaltig über den Bildern, ohne Karte. Die
+  Materialablage druckt ohne Ordnerleiste, Suchzeile und Sammelleiste.
+- **Rückweg (V-01):** Baustein `.pfad` und `S.pfad(glieder)` in `common.js`: ab 601 px der ganze Pfad ohne Unterstrich,
+  bis 600 px eine Zeile „← Elternseite“ mit 44 px Trefferfläche am Finger. Die Materialablage behält ihr Markup, der
+  Pfad steht ohne Unterstrich (vorher unterstrichen). Strömipedia: am Telefon über dem Titel einer Unterseite
+  „← Titel der Oberseite“ (vorher kein Weg nach oben, der Pfad war ausgeblendet).
+- **Großansicht (L4-04 + AP-13, L4-13):** `dialog.lightbox` (Album, Medien und Profilbild der Riegenkarten) wie
+  Materialablage und Strömipedia: ✕ ohne Kreis oben rechts in der Fensterecke, Startfokus auf ✕, dunkle Fläche
+  dahinter; die Angabenspalte bleibt. Telefon quer und offenes Fold: zwei Spalten (vorher eine, das Bild 55vh); Tablet
+  hochkant: Bild oben in voller Breite (vorher zwei Spalten mit schmalem Bild); Telefon: Bild so hoch, dass der Anfang
+  der Angaben im Bild bleibt.
+- **Kopfleiste ohne Navigation (SN-17):** Die Regeln, nach denen der Schriftzug weicht, gelten nur neben der Navigation;
+  Anmeldung, Registrierung, Fehlerseiten und `/materialablage/pruefen` zeigen auf jeder Breite die volle Marke.
+- **Tests:** `test_ux_gl_layout_browser`, `test_ux_gl_rueckweg_browser`, `test_ux_gl_druck_browser`,
+  `test_ux_gl_grossansicht_browser` (Hilfe `ux_gl_hilfe.py`); angepasst: Höhenabfragen 560 px und Touch-Abfragen in den
+  statischen Tests der Geräte- und Strömipedia-Pläne, der Rückweg in `test_einfuehrung_riegen`, die Zeile „← Titel der Oberseite“
+  in `test_plan_p4_wiki` und `test_plan_p6_kopf`, die Höhengrenze der Großansicht in `test_audit0712_rest`.
+- **Nachträge aus der Testsuite:** Der Druck öffnet keine Aufklapper in geschlossenen Dialogen (`common.js`). Die
+  Großansicht hält ihre Höhe über der Leiste der Einführung frei (`--lb-hoehe` mit `--fuehrung-hoehe`), die Blase der
+  Einführung hält 2 px Abstand zu Dialogknöpfen (`einfuehrung.js`; vorher deckte sie bei 1280 px „Auf Karte zeigen“
+  um 1 px). Der Pfeil „←“ der Zeile „← Elternseite“ bricht nicht vom Namen weg.
+- **Nachbesserung nach der Prüfung (GL-A01–A04, GL-B01–B03):**
+  - Druck der Materialablage: „Mangel“, „Rückruf“ und die Zähler („überfällig“, „Lebensdauer erreicht“ …) drucken als
+    Umriss in der Statusfarbe (vorher weiße Schrift auf einer Fläche, die ohne Hintergrundgrafik wegfällt – hellgrau,
+    2,3 : 1, wie im Audit zu DP-03 gemessen); ein beendeter Rückruf grau. Auswahlspalte, „Sortieren nach“ und die Wahl
+    von Jahr und „Prüfer nennen“ im Jahresbericht fehlen auf Papier. Das Verbotszeichen der Banner entfällt im Druck
+    (sein Schrägstrich ist Hintergrund; es blieb ein leerer Ring, der wie ein Auswahlfeld aussah).
+  - Druck der Leitstelle: Auf A4 bleiben nach dem Seitenrand rund 700 px – die Containerregel machte daraus Karten mit
+    Aufklapp-Pfeil (5 statt 4 Seiten). Auf Papier gilt sie nicht mehr: Die Konten drucken als Tabelle, „Zuletzt da“,
+    „Inhalte“ und „n Freigaben“ in 8 pt wie die Rechte.
+  - Aufklapper, die ihren Inhalt erst beim Aufklappen laden (`data-nachladen`: Globale Suchen der Leitstelle, Verlauf
+    im Kontodialog, Jahre der Prüfdurchgänge, „gilt für n Produkte“), öffnet der Druck nicht mehr – vorher stand auf
+    Papier „Wird geladen …“, und jeder Druck schickte Abfragen ab.
+  - Seitenrand: Die Strömipedia nimmt 20 px bis 600 px (Telefon nach der Skala), vorher nur bis 480 px – zwischen 481
+    und 600 px sprang die Kante beim Wechsel des Moduls um 4 px. Ab Tablet bleibt ihr Lesepolster.
+  - Doku: Die Zeile über dem Titel einer Unterseite heißt „← Titel der Oberseite“; zwei Kommentare in `wiki.js` nennen
+    560 px.
+  - Tests: `test_ux_gl_druck_browser` prüft Übersicht, Ordner, Artikel und Jahresbericht der Materialablage mit Mangel,
+    Rückruf und überfälligem Artikel (keine weiße Schrift, keine Auswahl und Kästchen, Banner ohne Zeichen), die
+    Leitstelle bei 703 px als Tabelle und „Globale Suchen“ ohne Abfrage; `test_ux_gl_layout_browser` den Seitenrand bei
+    560, 600 und 700 px.
+
+## UI/UX-Audit – Grundlage Gestaltung (11.12.2026)
+
+Abschnitt GG des UI/UX-Audits vom 10.12.2026 (Entscheidungen des Nutzers: „für alles a“). Gemeinsame Gestaltung in
+`app.css` für alle Module, auf der die übrigen Abschnitte aufsetzen. Kein Schemaschritt.
+
+- **Tokens** (eigener Block „Grundlage Gestaltung“ am Ende von `:root`): `--fokus-linie`, `--fokus-ring`,
+  `--fokus-ring-knopf` (DS-06: der Ring der Knöpfe stand nur in `material.css`, jetzt `.btn:focus-visible` in `app.css`
+  für alle Module; gemessen: Knopf in Strömipedia, Riegenkarten und Leitstelle vorher ohne den weißen Innenring),
+  `--kaestchen: 24px` (LS-13 +DS-09: Kästchen und Auswahlpunkte am Finger in allen Modulen 24 × 24 px – vorher 13/24/26/
+  30 px; die Haken der Riegenkarten bleiben 44 px; mit der Maus die Größe des Browsers), `--ziel-min: 44px` mit einer
+  Regel unter `pointer: coarse` für `[role=button]`, `.schalter`, Kästchenzeilen und die Knöpfe der Editor-Blasen (S15;
+  unsichtbare Fläche per `::after`; der Baustein `.listenkarte` für Links in Listenkarten ist bereitgestellt, aber noch
+  an keiner Stelle gesetzt – das tun die Abschnitte der Welle 2), die z-Skala `--z-unter` … `--z-lightbox` (DS-11: alle
+  68 Zahlen in `app.css`, `pruefungen.css` und `material.css` durch Tokens ersetzt, Werte unverändert; die Ebene der
+  Kartenbeschriftung `--z-karte-beschriftung` statt einer Zahl in `map.js`) und die Schriftgrößen `--fs-grund`,
+  `--fs-feld`, `--fs-betont`, `--fs-titel`, `--fs-h2`, `--fs-h1` (DS-12: nur wertgleiche Größen umgestellt).
+- **Farbrollen** (DS-07): Kopf von `app.css` als Tabelle (Marke, Aktion, Gefahr, Status, Hinweis, Wasser, Fokus,
+  Markierung, Text/Fläche); der eigene Standort auf der Karte nimmt `--wasser`/`--weiss` aus den Tokens, die Ablagefläche
+  beim Ziehen `color-mix` statt eines festen Blaus. DS-08: Personenkreise (Autorzeile, Mitwirkende, Profilbild,
+  Teilnehmerbild der Riegenkarten) grau mit anthrazitfarbenen Initialen statt hellrot, Zierkanten von Inhaltsverzeichnis
+  und Katalogkopf grau (F55). MB-09: Treffer der Nummernsuche in `--markierung` wie die globale Suche. MP-06: „Pflicht“ am
+  Mangel im dunklen Rot (vorher 4,2 : 1 auf der hellroten Fläche).
+- **„wirkt nicht – kein Zugang“** (L2-03, L2-G01): gemeinsame Marke `.marke-gesperrt` (rot umrandet, Schrift im dunklen
+  Rot, keine Fläche) in Leitstelle und Freigaben – vorher in der Leitstelle eine gelbe Pille wie „läuft bald ab“. Die
+  eingeklappte Kontokarte der Leitstelle zeigt dieselben Marken wie die Spalte Material (`materialMarken` in `admin.js`).
+- **Formen** (DS-05 +V-05): alles Bedienbare und Schwebende mit `--radius` (2 px) – Kopfmenü, Panel, Blasen und Menüs
+  des Editors, Info-Text, Hinweiskästen der Einführung; `--radius-gross` nur noch für Marken, die umbrechen (D7). Die
+  Albumleiste am Telefon oben 2 px, unten 0.
+- **Symbole** (DS-04): ein Satz gezeichneter Zeichen (`app/templates/_symbole.html`, einmal in `base.html`; Makro
+  `symbol()` in `_makros.html`, `S.symbol()` in `common.js`; Strich 1,5 im 16er-Raster, `currentColor`, `aria-hidden`):
+  menue, mehr, schliessen, pfeil-links/-rechts/-hoch/-runter, sortieren, ziehgriff, aufklappen, zuklappen, ortung,
+  schloss, kommentar, ausrichtung-links/-mitte/-rechts, in-arbeit, sanduhr. Ersetzt ☰, ⋯, ✕, ◎, 🔒, 💬, ▲▼↕, ⠿, ▾▸,
+  ↑↓ und die Pfeile „→“ an Links „alle …“; „in Arbeit“ der Riegenkarten ist das Zeichen `in-arbeit`. ✓/✗ mit Wort und
+  Emoji in Strömipedia-Inhalten bleiben.
+- **Randhinweis** (DS-15): eine Maske `.rollrand` mit `S.rollrand(el)` statt vier Kopien (Filter der Ankerplätze, Reiter
+  der Riegenkarten, Reiter und Filter der Materialablage); `.tabelle-rand` kennt auch `rollt-links/-rechts`. Veraltete
+  Kommentare über rote Links und Titel angeglichen.
+- **Bausteine**: `.nur-maus` (OK-13 +MB-11, MK-14; vorher `.mat-nur-maus`): „hierher ziehen“ steht nur mit der Maus –
+  Echtheit prüfen, Katalogimport, Dokument-Ablage und Bestandsimport; gesperrte und nur lesbare Felder grau mit hellem
+  Rahmen (MK-04, etwa „Lebensdauer (Jahre)“); `.zwischentitel` als einziger Zwischentitel in Versalien (DS-03: Ordner-
+  und Filterleiste, Abschnitte und Prüfpunktgruppen der Materialablage, Dialoge der Riegenkarten, „Außerhalb deines
+  Bereichs“ der Suche in Blau als Abwandlung); Untergruppen so groß wie der Gruppentitel.
+- **Favicon** (DS-14): aus der Vorlage des App-Symbols (`scripts/pwa_symbole.py favicon`): `img/pwa/favicon-16/32/48.png`
+  und `favicon.ico` (16/32/48), auf dev mit der Marke „dev“; `img/favicon.svg` (Wellen-Kreis) entfällt. Die Hinweisseite
+  ohne Netz trägt das PNG als `data:`-Bild, der Versionsstempel des Workers rechnet es mit.
+- **Kleineres**: OK-12 Info-Text in einer Überschrift im Systemschnitt; OK-05 Anmeldeseite am Telefon (bis 760 px und
+  quer) oben 75 % dunkles Rot über der Diashow – weiß auf einem ganz hellen Foto 5,0 : 1 (vorher 1,6 : 1); SN-08 README
+  zu den kompakten Modulen der Startseite angeglichen.
+- **Tests**: `tests/test_ux_gg_grundlage.py` (Browser, Maus und Finger: Fokusring je Modul, Kästchen, Trefferflächen,
+  z-Skala, Radius, Symbole, Randhinweis, Farben, gesperrte Felder, Info-Text, Zwischentitel, „hierher ziehen“,
+  Anmeldeseite, „wirkt nicht“ in der Leitstelle bei 1280 und 360 px) und `tests/test_ux_gg_favicon.py` (Verweise,
+  Größen, dev, Hinweisseite, Stand des Workers); Alt-Tests auf die Zeichen, Tokens und Bausteine umgestellt.
+- **Nachbesserung nach der Prüfung** (Runde 1): DS-06 jetzt auch auf der Karte der Ankerplätze (GG-B01, GG-A04) – „Alben“,
+  „Album anlegen“ und die Filter-Chips trugen per Tastatur nur die dunkle Linie (1,14 : 1 gegen die Karte), weil der
+  Kartenschatten den Ring ersetzte; jetzt der Ring aller Module mit dem Schatten dahinter, das Suchfeld mit dem Hof wie
+  jedes Feld. Das gezeichnete Schloss der lesebeschränkten Seite heißt für Vorlesehilfen wieder „Nur für freigegebene
+  Konten lesbar“ (GG-A01: `role="img"`; vorher las sie „🔒“, nach dem Tausch gegen das Zeichen nichts). In umbrechenden
+  Editor-Leisten griff die Trefferfläche eines Knopfs auf den Rand des Knopfs darüber (GG-A02): die Fläche liegt jetzt
+  hinter den Knöpfen und greift nur in Lücken und Polsterung. `.listenkarte` als Baustein für Welle 2 ausgewiesen
+  (GG-A03) und ebenso abgesichert. Test: `tests/test_ux_gg_nachbesserung.py`.
+
+## UI/UX-Audit, Paket P1 „Datenverlust und Fehlbedienung“ (11.12.2026)
+
+Neun Befunde aus dem UI/UX-Audit (Gegenprüfungen) in allen Modulen, minimal-invasiv. Kein Schemaschritt (Schema bleibt 42),
+keine Änderung an der Schnittstelle, keine neue Journal-Aktion. Riegenkarten auch in CHANGELOG-Pruefungen.md.
+
+- **Materialablage, „Zuordnung lösen“ (L2-05):** „Lösen“ am Artikel läuft weiter sofort; die Meldung nennt jetzt die
+  Person („Zuordnung zu … gelöst“) und bietet „Rückgängig“ (ordnet wieder derselben Person zu, „Wieder zugeordnet an …“).
+  Nicht an einem ausgesonderten Artikel und nicht für ein deaktiviertes Konto – dort lehnt der Server das Zuordnen ab.
+  „Zuordnung lösen“ für gewählte Artikel (bis 500) fragt vorher nach: „Zuordnung von n Artikel lösen?“ mit der Folge
+  (niemandem mehr zugeordnet, die bisherige Person steht im Journal, neu zuordnen geht jederzeit); n zählt nur die
+  gewählten Artikel, die jemandem zugeordnet sind; bei einem Artikel in der Einzahl („Danach ist er niemandem mehr
+  zugeordnet …“). Knopf „Zuordnung lösen“, nicht endgültig (rot gefüllt).
+- **Einführung, „Übung unterbrechen“ (EF-08):** Nach dem Unterbrechen (Rückfrage nach Esc oder Knopf in der Blase) zeigt
+  die echte Seite denselben Hinweis wie „Nicht jetzt“: „Die Übung findest du jederzeit im Profil unter „Einführungen“.“
+  – einmal, über die echte Ablage des Reiters (`stroemis-uebung-hinweis`).
+- **Strömipedia, Kommentare (L3-01):** Am Finger brachen die Aktionen eines Kommentars („Antworten“, „Bearbeiten“,
+  „Erledigt“, „Löschen“) bei 280 px um, und die 44-px-Tippflächen der Zeilen überlappten sich – ein Tipp auf „Antworten“
+  traf „Löschen“. Der Zeilenabstand folgt jetzt der Höhe der Trefferfläche (`.c-actions { gap: 28px 4px }` unter
+  `pointer: coarse`). „Erledigt“ meldet sich mit „Rückgängig“, das den Kommentar wieder öffnet.
+- **Strömipedia, „Verwerfen“ einer neuen Seite (WI-02):** fragt wie das Verlassen des Editors („Neue Seite verwerfen?“,
+  „Weiter bearbeiten“ / „Verwerfen“) – nur, wenn schon etwas eingegeben ist; vorher war der Text ohne Rückfrage weg. Bei
+  einem Kopf bis 280 px (Fold zugeklappt) lief die Knopfreihe über „☰“; dort steht „Verwerfen“ jetzt im Menü „⋯“.
+- **Strömipedia, Speicherstand (WI-03):** Bis 420 px Breite steht der Speicherstand als Zeichen an „⋯“ (grauer Punkt,
+  ✓ grün, ! rot), der volle Text im zugänglichen Namen, im `title` und oben im Menü „⋯“. Die Grenze lag zuerst bei 360 px –
+  bei 375 und 390 px blieb „Nicht gespeichert“ abgeschnitten (88 bzw. 103 von 117 px; Prüfung P1-B01); ganz passt er ab
+  412 px. Scheitert das Speichern (auch ohne Netz), sagt es einmal ein Fehler-Toast („Nicht gespeichert: … Dein Text steht
+  noch im Editor“), bis es wieder klappt; eine Meldung ohne Satzzeichen („Fehler 502“) bekommt davor einen Punkt.
+- **Strömipedia, Kontextleiste der Tabelle und Blöcke (WI-01):** steht an der angetippten Zelle bzw. am sichtbaren Teil
+  des Blocks (darunter, sonst darüber, sonst am unteren Rand), nicht mehr an der ganzen Tabelle – bei langen Tabellen
+  lag sie vorher außerhalb des Bildes. Am Finger bis 640 px Breite oder bis 500 px Höhe dockt sie unten im sichtbaren
+  Bereich an (`visualViewport`, auch über der Bildschirmtastatur) und rollt die Zelle darüber. Ein roter Rahmen markiert
+  die angetippte Zelle. Er folgt der Schreibmarke: Wandert sie mit Pfeil oder Tab in eine andere Zelle, gehen Rahmen und
+  Leiste mit, verlässt sie die Tabelle, schließt die Leiste, wächst die Zelle beim Tippen, wächst er mit (Prüfung P1-A01 –
+  vorher blieb er an der angetippten Zelle, und „Zeile löschen“ traf die Zeile der Schreibmarke). Unter der klebenden
+  Kopfzeile wird er beschnitten (P1-B02).
+- **Strömipedia und Riegenkarten, Tab im Editor (L4-03):** In beiden Toast-UI-Editoren (Strömipedia, „Beschreibung“ im
+  Leistungsdialog) führen Tab und Umschalt+Tab außerhalb von Listen und Tabellen aus dem Text zum nächsten bzw. vorigen
+  Bedienelement (vorher schluckte der Editor sie, wer nur die Tastatur hat, kam nicht heraus). In Listen rückt Tab weiter
+  ein, in Tabellen springt es weiter von Zelle zu Zelle; im „/“-Menü bleibt es beim Menü. Esc unverändert. Gemeinsam in
+  `S.tabDurchlassen` (common.js); Doku „Editor - Bedienung und Kuerzel“.
+- **Riegenkarten (L4-01, L4-G01):** siehe CHANGELOG-Pruefungen.md.
+- **Riegenkarten, Nachtrag Frage 8a (Entscheidung des Nutzers vom 11.12.2026):** Im Dialog „Prüfungsleistung
+  anlegen/bearbeiten“ (Lehrgang und Katalog, nur dieser Dialog) fragen Esc – auch aus der Beschreibung –, „Abbrechen“
+  und Zurück „Änderungen verwerfen?“, wenn ein Feld vom Stand beim Öffnen abweicht; vorausgewählt „Weiter bearbeiten“.
+  Ohne Änderungen schließt alles sofort wie bisher. Dazu liegt die klebende Knopfzeile wieder über der Beschreibung
+  (Toast UI gab dem Text `z-index: 20`; ein Tipp auf „Abbrechen“ traf sonst bei 717 × 512 den Text). Einzelheiten in
+  CHANGELOG-Pruefungen.md. Nachbesserung nach den Prüfungen: Die Rückfrage nennt die Folge; Esc in einem umbenannten
+  Kriterium nimmt die Umbenennung erst zurück, statt sie beim Schließen zu speichern; während „Speichern“ läuft, fragen
+  und schließen Esc, „Abbrechen“ und Zurück nicht.
+- **Tests:** `test_ux_p1_wiki` (L3-01, WI-02, WI-03, WI-01), `test_ux_p1_riegen` (L4-01, L4-G01, L4-03),
+  `test_ux_p1_material` (L2-05, EF-08) – Browser, 280/360/740 px Touch und 1280 px Maus; gegen den alten Stand rot.
+  Angepasst: `test_plan_p6_editor` (B1: Tab verlässt den Text, Umschalt+Tab führt zurück – vorher blieb der Fokus darin),
+  `test_wiki_geraetetest` (Meldung nach „Erledigt“ mit „Rückgängig“). Nachbesserung nach den Prüfungen: WI-01 Tastatur
+  (Pfeil, Tab, Wachsen, „Zeile löschen“, Rahmen unter der Kopfzeile), WI-03 bei 375–430 px und mit „Fehler 502“,
+  L4-G01 mit abgelehnter Datei. Nachtrag: `test_ux_p1n_riegen` (Frage 8a, Lehrgang und Katalog, 1280 px Maus und
+  360 px Touch).
+- **Doku:** README (Speicherstand als Zeichen, Rückfrage bei „Verwerfen“) und „Editor - Bedienung und Kuerzel“
+  (Speicherstand, „Verwerfen“, Tabellenmenü mit Rahmen und Platz) nachgezogen.
+- **Entscheidungen zu den Fragen aus Bau und Nachbesserung (11.12.2026):** vom Hauptagenten im Sinne des Nutzers
+  getroffen, der dazu keine Rückfragen will – keine Codeänderung. Tab verlässt auch einen Codeblock (L4-03, Einrücken dort
+  mit Leerzeichen) – bleibt. „Verwerfen“ einer neuen Seite steht bei 280 px im Menü „⋯“ (WI-02) – bleibt. Speicherstand
+  als Zeichen bis 420 px (WI-03) – bleibt. Die Kontextleiste der Tabelle ist am Finger weiter 36 px hoch (P1-B03,
+  Altbefund) – nicht hier, sondern im Abschnitt WI (WI-08, Editor-Leisten am Finger) auf 44 px.
+
+## UI/UX-Audit – GV Grundlage Verhalten (11.12.2026)
+
+Abschnitt GV der Umsetzung des UI/UX-Audits vom 10.12.2026 (Themen S2, S3, S6, S7, S9, S10, S11, S17 des Berichts):
+gemeinsames Verhalten in `common.js` und kleine Server-Helfer, auf denen die Modulabschnitte aufsetzen. Kein
+Schemaschritt (Schema bleibt 42); die Schnittstelle ist nur ergänzt (Feld `feld` in Fehlerantworten).
+
+- **Fokus nach dem Neuzeichnen (L4-02 mit RK-03, LS-05, L2-02, OK-14, AP-11, L3-04, L1-05):** Ein Fokuswächter in
+  `common.js` merkt sich das Element mit dem Fokus (Kennung, `data-*`, `name`, Text) und seine Vorfahren. Zeichnet eine
+  Ansicht es neu (Speichern, Löschen, ↑/↓, Bewertung schließen, Abschlussaktionen der Materialablage), bekommt das
+  Gegenstück den Fokus, sonst die Überschrift des Bereichs, zuletzt die der Seite – nie BODY; ein während der Anfrage
+  gesperrter Knopf bekommt ihn danach zurück (Testmail). Ein Eintrag eines geschlossenen Menüs gibt ihn an dessen
+  Knopf („Mehr › Löschen“ → „Mehr“). Gewollt genommener Fokus (`blur()` für die Bildschirmtastatur, Klick daneben)
+  bleibt weg. Gerollt wird dabei nie. Für Stellen mit eigenem Ziel: `S.fokusNachRender(schluessel, { ersatz })`;
+  wer nach einer Anfrage selbst fokussiert, fragt `S.fokusFrei()` (BODY oder nur vom Wächter ersatzweise gesetzt) –
+  Strömipedia zurück aus dem Editor auf „⋯“, Leitstelle, Anmeldung, Albumleiste, Festschreiben.
+  Kontoanfrage und „Passwort vergessen“: Die Erfolgsmeldung nimmt den Fokus.
+- **Dialoge (SN-06 mit MB-02, EF-04; L1-02):** Jeder Inhaltswechsel beginnt oben (`scrollTop = 0`, auch im Folgedialog
+  desselben `#dlg`); Fokus nach `S.dialogFokus`: am Finger der Titel, mit der Maus das erste Bedienelement, ohne Rollen.
+  Der Willkommen-Dialog der Materialablage nutzt ihn (vorher ans Ende gerollt).
+- **Klebende Knopfzeile im Dialog (RK-06 mit MP-02):** `scroll-padding-bottom` aus der gemessenen Höhe der Zeile
+  (`--dlg-fuss`); die Meldung am Feld rollt mit ins Bild. In der Bewertung der Riegenkarten steht „Gespeichert …“ nicht
+  grün, solange „mangelhaft“ auf den Kommentar wartet („– „mangelhaft“ wartet auf den Kommentar“).
+- **Toast (AP-06 mit EF-G01):** Die Meldung liegt nie auf dem Element mit dem Fokus (oder `opt.ziel`) und wird neu
+  gelegt, solange sie steht. „Album anlegen“ am Telefon: der Hinweis auf „Bilder / Videos hochladen“ steht im
+  Leerzustand der Leiste statt als Meldung auf dem Knopf.
+- **Rückfragen (LS-07 mit TX-08):** `S.confirm({ was, folge })` – Titel „Konto „Name“ löschen?“, darunter die Folge als
+  Satz, Knopf „Löschen“; Wörterbuch `static/js/texte.js` (`S.texte`). Umgestellt: Konto löschen in der Leitstelle (ohne
+  Nullposten), Album, Bild, Lehrgang, Katalog, Medium, Papierkorb der Strömipedia, Ordner der Materialablage.
+- **Fehler am Feld (MK-05 mit AP-08, LS-04, L2-04, OK-04; DS-10):** Fehlerantworten nennen das Feld (`feld`, der
+  Schlüssel in der Anfrage) – `Abgelehnt(…, feld=…)` und `services.text` der Materialablage, Bildformular,
+  Einstellungen (`einstellungen.Feldfehler`, ohne doppelte Anführungszeichen bei „„Bald fällig“ …“), Profil und
+  Kontoanfrage (`auth.feldfehler`). `S.fehlschlag` findet das Feld über `data-feld` bzw. `name` (öffnet einen
+  zugeklappten Abschnitt) und meldet dort; Toast nur ohne Feld. Kategorie-Dialog, „Dokumente hinzufügen“ ohne Datei,
+  „Dokument umbenennen“ (Feld heißt jetzt „Titel“ wie der Fehler), Profil und Kontoanfrage melden am Feld. Ein
+  Fehlerstil: `aria-invalid` – die zweite Markierung `.pruef-dlg .fehler` ist entfernt.
+- **Platzhalter (LS-G01 mit TX-24, MB-08, MK-11, MP-09, TX-G01, TX-25, OK-06):** Die Kurzform der Startseite gilt
+  jetzt überall (`common.js`: `data-kurz` bzw. `data-platzhalter-kurz`, Fassungen mit „|“, sichtbar nur bei
+  Platzmangel; Auswahllisten mit `option[data-kurz]`). Kurzformen an Kontensuche, Albumsuche, Gliederung (Profil,
+  Kontoanfrage), Suche der 404-Seite, Nummernsuche, Produktsuche, Katalogsuche, Anhangstitel, „Funktion“ im
+  Lehrgang (aria-label „Funktion (optional)“) und „Nutzung seit der letzten Prüfung“; Erklärungen als Hilfetext statt
+  Platzhalter: Seriennummer („Leer lassen, wenn der Hersteller keine vergibt.“), neue Gruppe im Prüfformular.
+- **Schubladen (WI-07 mit AP-18):** Baustein `S.schublade()` – Zurück und Esc schließen (Esc nicht, solange ein modaler
+  Dialog wie die Großansicht darüber liegt), der Fokus geht an den Auslöser zurück, zugeklappt inert. Seitenbaum der Strömipedia (auch Lesemodus) und Albumleiste der Ankerplätze nutzen ihn.
+- **Leerzustand (SN-07 mit V-04):** Startseite („Gerade ist nichts zu erledigen.“) und „Meine Freigaben“ der
+  Materialablage stehen als `.leerzustand` mit Kernsatz und Handlungshinweis.
+- **Kopfleiste (SN-02, SN-03, SN-04, SN-09, SN-10, SN-13):** Navigation über „Mehr“ bzw. das Profilmenü ohne doppeltes
+  Zurück (erst der Schritt des Menüs, dann der Klick); ↑/↓/Pos1/Ende in den Menüs (die Seite rollt nicht); ein Tipp neben
+  ein offenes Menü schließt es nur (ein Tipp auf den Knopf eines anderen Menüs wechselt hinüber); „Zum Inhalt“ landet
+  unter der Kopfleiste (`--kleb-oben`, `html { scroll-padding-top }`) und auf Seiten mit Seitenleiste am Anfang des
+  Hauptinhalts; Trenner vor „Profil“ im „Mehr“.
+- **Doku:** README, Abschnitt „Oberflächenbausteine und Zustände“ (Bausteine, Feld `feld` der Fehlerantworten,
+  Zustandskatalog leer – lädt – Fehler – Erfolg – kein Zugriff mit dem Muster „Was ist passiert – was tun“).
+- **Tests:** `test_ux_gv_feld` (Schnittstelle), `test_ux_gv_kopf_browser`, `test_ux_gv_fokus_browser`,
+  `test_ux_gv_felder_browser`; angepasst, was den alten Stand festschrieb (Platzhalter der Startseite in common.js,
+  Willkommen am Finger mit Fokus auf dem Titel, Rückfrage „Konto löschen“ über `S.confirm`, Messung der Tippfläche
+  am Profilbild nur für das erste Bild, Warten auf die neue Statusmarke nach „Verlust melden“).
+- **Nachbesserung nach der Prüfung (GV-A01 bis GV-A04, GV-B01 bis GV-B03):**
+  - Leitstelle „Konto löschen“: Die Rückfrage öffnet wieder sofort (modal) mit „Folgen in der Materialablage werden
+    ermittelt …“ und füllt die Folgen nach, sobald `…/material-folgen` antwortet. Vorher wartete sie auf die Antwort –
+    wer bei langsamer Leitung noch einmal „Mehr › Löschen“ wählte, bekam zwei Rückfragen und nach dem zweiten
+    Bestätigen „Konto nicht gefunden“.
+  - „Alle Prüffreigaben verlängern“ (L2-02): Nach dem Erfolg steht der Fokus auf dem Ergebnis (`role="status"`), nicht
+    auf BODY. Der Fokuswächter wartet auf einen gesperrten Knopf nur, solange er zu sehen ist – ein gesperrter und
+    danach ausgeblendeter Knopf hielt den Merker sonst für immer fest.
+  - Feldfehler auch für Zahlen: `ganzzahl`/`dezimal` nehmen `feld=`; Kategorie (Prüfintervall, Lebensdauer) und
+    Produkt (Prüfintervall, Lebensdauer) nennen das Feld, das Formular trägt `data-feld`. Bildformular der Ankerplätze:
+    „Ungültige Koordinaten.“ steht an Breite bzw. Länge (`feld` `lat`/`lon`).
+  - Toast: Er misst seine Lage auch am Ende jeder Bewegung neu (`transitionend`, `animationend`) – nach „Album anlegen“
+    lag „Album angelegt“ am Telefon sonst 14 px auf „Bilder / Videos hochladen“, weil die Albumleiste erst danach
+    hereinfuhr.
+  - Platzhalter „Titel“ im Dialog „Album anlegen“ mit Kurzform („z. B. Wehr Musterstadt“, „z. B. Wehr“) – auf fold-zu
+    abgeschnitten.
+  - Rückfrage: Der Fokus steht beim Öffnen immer auf „Abbrechen“, ohne Rollen – bei einer Rückfrage, die höher ist als
+    das Fenster, nahm der Browser sonst den rollenden Körper.
+  - Tests: `test_ux_gv_fokus_stellen_browser` (neu: Verlängern, Esc bei Sprungmarke, Kontoanfrage und „Passwort
+    vergessen“, Antworten aus dem Kommentarblatt, Großansicht „Mehr › Löschen“ → „Abbrechen“), `test_ux_gv_fokus_browser`
+    (Rückfrage mit langsamen Folgen, lange Rückfrage, hereinfahrendes Ziel des Toasts), `test_ux_gv_felder_browser`
+    (Prüfintervall am Feld, Albumtitel auf 280 px), `test_ux_gv_feld` (Zahlen der Kategorie, Koordinaten).
+
+## UI/UX-Audit – GT Texte und Begriffe (11.12.2026)
+
+Abschnitt GT des UI/UX-Audits vom 10.12.2026 (Welle 1), Entscheidungen des Nutzers vom 11.12.2026 („für alles a“). Ein
+Wort je Sache in allen Modulen; kein Schemaschritt (Schema bleibt 42), keine Änderung an der Schnittstelle. PDF, CSV und
+Journal-Export behalten ihren Wortlaut (die Wertelisten in `models.py` bleiben).
+
+- **Zahlen mit Komma (TX-03):** neue Helfer in `common.js` – `S.zahl(wert, stellen, { gruppen })` (Intl.NumberFormat
+  de-DE), `S.groesse(bytes)` (1 024 Byte je kB; unter 10 kB eine Stelle, bis 999 kB ganze kB, darüber MB bzw. ab 1 000 MB GB mit
+  einer Stelle – nie „1.022 kB“, die Grenzen runden wie die Anzeige; 0 Byte „leer“) und
+  `S.groesseMb(mb)`. Sie ersetzen die eigenen Formatierer in Materialablage (Länge, Prozent, je Jahr, Dateigrößen),
+  Strömipedia (Verlauf „2,7 kB“ statt „2.8 kB“, Anhänge, ZIP-Import), Ankerplätze (Hochladen, Entfernung) und Riegenkarten
+  (Hochladegrenze). Server-Meldungen schreiben „kB“ statt „KB“, die Größengrenze des Katalogimports mit Komma.
+- **Prüfformular-Version (TX-04):** Eine nie aktivierte Version heißt auch im Detail „Entwurf“ (vorher „inaktiv“), der
+  Reiter nennt „Version 1“ wie die h1 (vorher „v1“). Eine Version, die einmal galt („Gültig ab …“) und abgelöst ist, heißt
+  in Liste und Detail „inaktiv“, auch wenn nie mit ihr geprüft wurde (`neueste_version.entwurf` der Formularliste nur
+  noch ohne `valid_from`).
+- **Filter wie Reiter (TX-09):** Statusfilter der Prüfungen, des Bestands, des Prüfdurchgangs, der Meldungen und Anträge,
+  der Importnacharbeit und die Kommentarfilter der Strömipedia: Wort groß, Zahl ohne Klammer als graue Marke
+  („Offen 17“ statt „offen (17)“). Bei den Anträgen zählt die Zahl nur, was das Konto entscheidet, die Liste zeigt auch
+  die eigenen offenen – die Marke sagt das sichtbar („Offen 5 zu entscheiden“). Der Satz „Gefiltert: Status „…““ über dem
+  Bestand schreibt den Status wie der Filter („Überfällig“).
+- **Groß- und Kleinschreibung (TX-10, TX-11):** Auswahlwerte beginnen groß – Prüfart in h1, Reiter und Listen
+  („Periodische Prüfung“, „Außerplanmäßige Prüfung“), Ordnerart („Persönlich“, „Sonstiges“), Material („Textil“),
+  Anhangart, Aussonderungsgrund (Dialog und Detail der Aussonderung – im Nachweis, PDF und CSV bleibt „irreparabel“), Freigaben („Lesen“, „Verwalten“), Optionen („Alle“, „Ja“, „Nein“, „Bitte wählen“).
+  Statusmarken bleiben klein („überfällig“, „einsatzbereit“).
+- **Begriffe (TX-12, TX-13, TX-15, TX-19, TX-22, TX-26):** „Prüfdurchgang beenden“ (statt „Durchgang beenden“), die
+  Rückfrage nennt „Journal“; „Kopie anlegen“ statt „Duplizieren“/„Kopieren“ (Strömipedia, Riegenkarten); „… anzeigen“
+  statt „… zeigen“ (u. a. „Nicht in „Fälligkeiten je Ordner“ anzeigen“, „Auf Karte anzeigen“, „Alle Treffer anzeigen“);
+  „Ansprechperson“ statt „Ansprechpartner“ (Ankerplätze, Profil), „Referierende“ und „Helfende“ in den Riegenkarten;
+  Leitstelle „Protokoll der globalen Suche“ (statt „Globale Suchen (Materialablage)“).
+- **Blättern und Platzhalter (TX-14, TX-16):** „‹ Zurück“ / „Weiter ›“ überall (Prüfungen, Bestand, Leitstelle statt
+  „Neuere“/„Ältere“), „Weitere anzeigen“; die Personensuche nennt Gegenstand und Mindestlänge, wo sie ins Feld passt
+  („Name – ab 3 Zeichen“; Riegenkarten „Name oder E-Mail“, „ab 2 Zeichen“ im Hilfetext darüber – am Telefon schnitt das
+  Feld den längeren Platzhalter ab; Strömipedia „Name oder Gliederung“).
+- **Titel = h1 (TX-20):** „Passwort zurücksetzen“ (Seite /forgot), „Profil“ (h1 vorher „Mein Profil“), Mängelübersicht
+  der Riegenkarten im Druck; Prüfdurchgänge heißen in Titeln „Prüfdurchgang“.
+- **Meldungen (TX-21):** Ohne Text vom Server sagt `S.api` (und `public.js`), was passiert ist und was zu tun ist
+  („Keine Verbindung zum Server. Prüf dein Netz und versuch es noch einmal.“, „Der Server ist gerade nicht erreichbar (Fehler
+  502). Versuch es gleich noch einmal.“, „Das hat nicht geklappt (Fehler 404). Lade die Seite neu und versuch es noch
+  einmal.“). Bitte-Formeln der Server in du-Form („Versuch es gleich noch einmal.“) in Anmeldung, KI-Recherche,
+  Katalogimport, Importauftrag, Bildern und Alben; der abgebrochene Upload der Ankerplätze nennt den nächsten Schritt.
+- **Anlegen (RK-11, TX-07):** „Seite anlegen“ nach der Knopfregel (am Telefon „+ Seite“, Tippfläche 44 px), Dialog
+  „Seite anlegen“; im Dialog zum Anlegen heißt der Fuß „Anlegen“ (Lehrgang, Kopie des Lehrgangs, Album, Dokumente,
+  Prüfdurchgang, Rückruf). Riegenkarten „Importieren“ (statt „Import“), Dialog „Teilnehmerliste importieren“.
+- **Mitgezogen:** README (Absatz „Wortlaut, app-weit“), `docs/Editor - Bedienung und Kuerzel.md`, die Übungen der
+  Strömipedia und Riegenkarten, Tests mit den alten Wörtern.
+- **Test:** `tests/test_ux_gt_texte.py` (Helfer, Ersatztext, Titel, du-Form, Strömipedia, Riegenkarten, Ankerplätze,
+  Materialablage bei 390 Touch und 1280; Grenzen von `S.groesse`, Platzhalter am Telefon, Satz „Gefiltert“, Grund der
+  Aussonderung, abgelöste Formularversion), `test_mat_antrag_browser` (sichtbares „zu entscheiden“).
+
 ## UI/UX-Audit – PDF (11.12.2026)
 
 Abschnitt „PDF-Protokolle und Downloads“ des UI/UX-Audits vom 10.12.2026 (DP-05, DP-07, DP-08, DP-09, DP-10, DP-11,

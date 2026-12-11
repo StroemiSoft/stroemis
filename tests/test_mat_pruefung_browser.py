@@ -897,7 +897,9 @@ def verlust_und_rueckruf(u, d, x, s):
     assert da(s, "document.querySelector('.mat-artikeltitel h1 .mat-status.gross')", 15)
     z = u.sql("SELECT lock_state, lock_reason FROM mat_item WHERE id = ?", (iid,))[0]
     assert (z["lock_state"], z["lock_reason"]) == ("verloren", "Verlust: nach der Übung nicht mehr da"), dict(z)
-    assert _text(s, ".mat-artikeltitel h1 .mat-status.gross") == "verloren"
+    # Der Toast kommt vor dem Neuzeichnen (zeigen lädt den Artikel neu) – auf die neue Marke warten, nicht die alte lesen.
+    assert da(s, "(document.querySelector('.mat-artikeltitel h1 .mat-status.gross') || {}).textContent === 'verloren'", 15), \
+        _text(s, ".mat-artikeltitel h1 .mat-status.gross")
     assert _text(s, ".mat-banner.s-gesperrt") == ("GESPERRT – als verloren gemeldet (nach der Übung nicht mehr da). Taucht er "
                                                  "wieder auf: nicht verwenden, bis eine Freiprüfung ihn freigibt.")
     # Rückruf: der Knopf im Banner.

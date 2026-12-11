@@ -144,7 +144,7 @@ def test_c10_hinweis_entwicklungsserver():
 def test_c1_c5_anmeldung_und_texte():
     css = lies(APP_CSS)
     assert "  .login-form { order: -1; padding: 20px 22px 28px; }" in css
-    assert "@media (max-height: 500px) {\n  .login-form { padding-top: 14px;" in css
+    assert "@media (max-height: 560px) {\n  .login-form { padding-top: 14px;" in css
     login = lies("app/templates/login.html")
     # „Passwort vergessen“: der Spam-Satz steht nur noch in der Antwort; Kontoanfrage: Spam-Satz unter dem Formular.
     vergessen = login[login.index("{% elif mode == 'forgot' %}"):login.index("{% else %}", login.index("{% elif mode == 'forgot' %}"))]
@@ -242,7 +242,7 @@ def test_stroemipedia_c2_c3_c9_c12_d13_d14_d15():
     # D14: „öffentlich“ ohne Emoji.  D15: Emoji-Raster der Callout-Dialoge erst auf Wunsch.
     # Seit dem 01.11.2026 (kein Wiki ohne Anmeldung) heißt die Marke „für alle Angemeldeten“.
     assert '>für alle Angemeldeten</span>' in wiki and "🌐 öffentlich</span>" not in wiki
-    assert wiki.count("{ spaeter: true }") == 2 and "Emoji-Auswahl zeigen" in wiki
+    assert wiki.count("{ spaeter: true }") == 2 and "Emoji-Auswahl anzeigen" in wiki
     lese = lies("app/static/js/public.js")
     assert '<div class="wiki-head"><nav class="krumen" aria-label="Pfad"><span class="krume" aria-current="page">${titel}</span>' not in lese
     print("Strömipedia bestanden.")

@@ -71,8 +71,10 @@ def test_statisch():
     m = re.search(r"(?m)^\.panel \{([^}]*)\}", css)
     assert m and "visibility: hidden;" in m.group(1) and "transition: transform .2s ease-out, visibility 0s .2s;" in m.group(1)
     assert ".panel.open { transform: translateX(0); visibility: visible; transition: transform .2s ease-out; }" in css
-    # F8: Die Randhinweise der Filterzeile gelten in jeder Breite (einmal, nicht mehr nur in der Telefon-Regel).
-    assert css.count(".karten-filter.rollt-rechts {") == 1 and css.count(".karten-filter.rollt-links.rollt-rechts {") == 1
+    # F8: Die Randhinweise der Filterzeile gelten in jeder Breite (einmal, nicht mehr nur in der Telefon-Regel) – seit
+    # dem UI/UX-Audit (DS-15) über den gemeinsamen Baustein .rollrand, den die Filterzeile trägt.
+    assert css.count(".rollrand.rollt-rechts {") == 1 and css.count(".rollrand.rollt-links.rollt-rechts {") == 1
+    assert '<div class="karten-filter rollrand" id="karten-filter"' in lies("app/templates/index.html")
     assert ".map-shell:has(.panel.open) .map-tools .chip { flex: none; white-space: nowrap; }" in css
     # F6: zweizeilig nur im schmalen Container der Startseite.
     assert re.search(r"@container start \(max-width: 480px\) \{\s*\.start-liste li > a \{ flex-direction: column;", css)
@@ -157,7 +159,7 @@ def jpeg(farbe=(30, 120, 200)):
 
 
 def aufbauen(u):
-    """Drei Platzhalter-Alben (je Art eins) mit je einem Bild mit Position – das erste mit Ansprechpartner (Telefon und
+    """Drei Platzhalter-Alben (je Art eins) mit je einem Bild mit Position – das erste mit Ansprechperson (Telefon und
     E-Mail als Links in der Leiste); eine Seite der Strömipedia mit langem Titel."""
     ids = []
     for i, art in enumerate(("seil", "wasser", "sonstiges")):
@@ -295,7 +297,7 @@ def filter_neben_leiste(u, daten):
                 assert f["werkzeuge"] <= 150 and f["albenFrei"] >= 6 and f["albenTrifft"], (breite, was, f)
                 # Ans Ende gerollt: Randhinweis links.
                 s.js("const z = document.getElementById('karten-filter'); z.scrollLeft = z.scrollWidth; true")
-                assert da(s, "document.getElementById('karten-filter').className === 'karten-filter rollt-links'", 5), s.js(FILTER)
+                assert da(s, "document.getElementById('karten-filter').className === 'karten-filter rollrand rollt-links'", 5), s.js(FILTER)
                 s.js("document.getElementById('panel-close').click(); true")
                 assert da(s, LEISTE_ZU, 5)
             fehlerfrei(s, f"Filter {breite}")
@@ -309,7 +311,7 @@ def filter_neben_leiste(u, daten):
         s.js("document.getElementById('btn-albums').click(); true")
         assert da(s, LEISTE_RUHT, 10)
         f = s.js(FILTER)
-        assert f["zeilen"] == 1 and not f["ueberlauf"] and f["klasse"] == "karten-filter", f
+        assert f["zeilen"] == 1 and not f["ueberlauf"] and f["klasse"] == "karten-filter rollrand", f   # Baustein .rollrand (DS-15), ohne Randhinweis
         fehlerfrei(s, "Filter 1280")
     finally:
         s.schliessen()

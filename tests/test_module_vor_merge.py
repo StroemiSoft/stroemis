@@ -45,7 +45,7 @@ def test_titel_der_anmeldeseiten():
         app = make_app(tmp)
         c = app.test_client()
         for pfad, titel in (("/login", "Anmelden"), ("/register", "Konto anfragen"),
-                            ("/forgot", "Passwort vergessen"), ("/reset", "Neues Passwort setzen")):
+                            ("/forgot", "Passwort zurücksetzen"), ("/reset", "Neues Passwort setzen")):
             r = c.get(pfad)
             assert r.status_code == 200, (pfad, r.status_code)
             assert f"<title>{titel} – strömis.de</title>" in r.text, (pfad, re.findall(r"<title>.*?</title>", r.text))
@@ -126,17 +126,20 @@ def test_oberflaeche_statisch():
     s = s[:s.index("state.current = d.page;")]
     assert 'e.status === 404 ? "Diese Seite gibt es nicht (mehr)' in s
     # N3: Editor nimmt sich den Fokus nicht, Esc aus dem Editor schließt, Fokus auf „Bezeichnung“ auch beim Bearbeiten.
+    # Nur der Editor selbst – seit Frage 8a steht verwerfenFragen (mit eigenem dlg.close()) dahinter (P1N-A02); das
+    # Verhalten (unverändert schließt, geändert fragt) prüft test_ux_p1n_riegen im Browser.
     pr = lies("app/static/js/pruefungen.js")
-    m = pr[pr.index("function mdEditorEinrichten("):pr.index("function kriterienEntwurfEinrichten(")]
+    m = pr[pr.index("function mdEditorEinrichten("):pr.index("function verwerfenFragen(")]
     assert "autofocus: false," in m
-    assert 'e.key === "Escape" && e.defaultPrevented && dlg.open' in m and "dlg.close()" in m
+    assert 'e.key === "Escape" && e.defaultPrevented && dlg.open' in m and "if (!ev.defaultPrevented) dlg.close();" in m
     assert 'fokus($("#pl-bez", body));' in pr and 'fokus($("#kl-bez", body));' in pr
     assert 'if (neu) fokus($("#pl-bez"' not in pr
     # N3: Fokus nicht auf dem rollenden Dialogkörper.
     co = lies("app/static/js/common.js")
     d = co[co.index("function dialog(html, onOpen)"):co.index("function confirm(")]
     # Seit 27.10.2026 auch, wenn der Fokus auf einem „i“ im Titel landete (Info-„i“ app-weit).
-    assert d.index("dlg.showModal()") < d.index("if (ae === body || (ae && ae.closest && body.contains(ae) && ae.closest(\".info\")))") < d.index("onOpen(dlg, body)")
+    # Seit dem UI/UX-Audit (11.12.2026, SN-06, L1-02) über dialogFokus, auch im Folgedialog desselben #dlg.
+    assert d.index("dlg.showModal()") < d.index('if (folge || ae === body || ae === dlg || !body.contains(ae) || (ae && ae.closest && ae.closest(".info"))) dialogFokus(dlg);') < d.index("onOpen(dlg, body)")
     print("Oberfläche (statisch) bestanden.")
 
 
@@ -169,7 +172,7 @@ def test_titel_und_vorlagen_runde_3():
         assert '<div class="c-tabs reiter-linie" role="tablist" aria-label="Bereiche der Leitstelle">' in leit
         assert "ghost" not in leit
         wiki = adm.get("/stroemipedia").text
-        assert '<span aria-hidden="true">☰</span><span class="nur-vorlesen">Seiten</span>' in wiki and ">☰ Seiten<" not in wiki
+        assert '<svg class="sym" aria-hidden="true" focusable="false"><use href="#sym-menue"></use></svg><span class="nur-vorlesen">Seiten</span>' in wiki and ">☰ Seiten<" not in wiki   # DS-04
     print("Titel und Vorlagen (Runde 3) bestanden.")
 
 
@@ -219,7 +222,7 @@ def test_uebrige_module_runde_3():
     # Strömipedia und Lesemodus seit der Suchzeile (02.11.2026): nur „☰“ zu sehen, „Seiten“ zum Vorlesen (public.html
     # gibt es seit Plan Phase 6, C17, nicht mehr).
     for vorlage in ("app/templates/wiki.html", "app/templates/wiki_lesemodus.html"):
-        assert 'id="wiki-menu"><span aria-hidden="true">☰</span><span class="nur-vorlesen">Seiten</span></button>' in lies(
+        assert 'id="wiki-menu">{{ symbol("menue") }}<span class="nur-vorlesen">Seiten</span></button>' in lies(   # DS-04
             vorlage), vorlage
     print("Übrige Module (statisch) bestanden.")
 

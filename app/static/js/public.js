@@ -6,10 +6,9 @@
   const esc = MD.esc;
   const $ = (s) => document.querySelector(s);
   const shell = $(".wiki-shell"), treeEl = $("#tree"), content = $("#wiki-content"), tocEl = $("#toc"), side = $("#wiki-side");
-  // Zurück schließt die offene Schublade (UI/UX vor dem Merge, A1).
-  S.klassenVerlauf(side, "open", () => side.classList.remove("open"), () => getComputedStyle(side).position === "fixed");
-  // Zugeklappt inert und aria-hidden, „☰“ mit aria-expanded (Gerätetest B14).
-  S.schubladeZustand(side, "#wiki-menu");
+  // Der Seitenbaum als Schublade (S.schublade, wie im angemeldeten Wiki): Zurück und Esc schließen, Fokus zurück an „☰“,
+  // zugeklappt inert und aria-hidden, „☰“ mit aria-expanded (Gerätetest B14).
+  S.schublade(side, { knoepfe: "#wiki-menu" });
   /* Seiten liegen unter prefix + slug, die Übersicht unter start (wiki_lesemodus.html: /stroemipedia/… und
      /stroemipedia – eine Adresse /stroemipedia/ gibt es nicht, ein Neuladen der Übersicht endete sonst auf der 404-Seite). */
   const prefix = shell.dataset.prefix;
@@ -32,9 +31,15 @@
     let r;
     // Der Status gehört an den Fehler – sonst ist "gibt es nicht" von "gerade nicht erreichbar" nicht zu unterscheiden.
     try { r = await fetch(path, { credentials: "same-origin" }); }
-    catch (e) { const netz = new Error("Keine Verbindung zum Server."); netz.status = 0; throw netz; }
+    catch (e) { const netz = new Error("Keine Verbindung zum Server. Prüf dein Netz und versuch es noch einmal."); netz.status = 0; throw netz; }
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) { const err = new Error(d.error || "Fehler " + r.status); err.status = r.status; throw err; }
+    if (!r.ok) {
+      // Ohne Text vom Server wie S.api (common.js, TX-21): was passiert ist und was zu tun ist.
+      const err = new Error(d.error || (r.status >= 500 ? `Der Server ist gerade nicht erreichbar (Fehler ${r.status}). Versuch es gleich noch einmal.`
+        : `Das hat nicht geklappt (Fehler ${r.status}). Lade die Seite neu und versuch es noch einmal.`));
+      err.status = r.status;
+      throw err;
+    }
     return d;
   }
 
@@ -213,7 +218,7 @@
   }
 
   /* Trefferseite der Suche im Inhalt (Befund F1 der Critique vom 04.12.2026, Entscheidung „Trefferseite im Inhalt“) – wie
-     in wiki.js (zeigeTreffer): start?suche=<Begriff>, Enter und „Alle Treffer zeigen“ mit pushState, Neuladen und Teilen
+     in wiki.js (zeigeTreffer): start?suche=<Begriff>, Enter und „Alle Treffer anzeigen“ mit pushState, Neuladen und Teilen
      zeigen sie wieder. Aufbau in markdown.js (MD.trefferseite); gesucht wird über /api/public/search (nur freigegebene
      Seiten), der Pfad kommt aus dem Baum des Lesers (/api/public/tree – nur freigegebene Seiten, darüber endet er). */
   const suchAdresse = (q) => `${start}?suche=${encodeURIComponent(q)}`;
@@ -290,11 +295,10 @@
   MD.inhaltEinrichten(shell, ["#wiki-inhalt-knopf", ".lese-inhalt-knopf"], tocEl);
 
   $("#wiki-menu").addEventListener("click", () => side.classList.toggle("open"));
-  // Tippen daneben oder Escape schließt die Schublade – wie im angemeldeten Wiki.
+  // Tippen daneben schließt die Schublade (Esc: S.schublade oben) – wie im angemeldeten Wiki.
   document.addEventListener("pointerdown", (e) => {
     if (side.classList.contains("open") && !side.contains(e.target) && !e.target.closest("#wiki-menu")) side.classList.remove("open");
   }, true);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") side.classList.remove("open"); });
   /* Suchfeld der Startseite und der 404-Seite: /stroemipedia?suche=<Begriff> zeigt gleich die Trefferseite
      (ansichtAusAdresse, seit dem 04.12.2026 wie in wiki.js) – der Parameter bleibt in der Adresse stehen. */
   Promise.resolve(shell.dataset.slug ? show(shell.dataset.slug) : ansichtAusAdresse());

@@ -39,13 +39,13 @@ def test_a1_zurueck_schliesst_overlays():
     # Eintrag heraus – aber nicht, solange die Seite geht (Chromium bräche den Seitenwechsel sonst ab).
     for teil in ("function overlayVerlauf(schliessen)", "function dialogVerlauf(dlg)", "function klassenVerlauf(el, klasse, schliessen, gilt)",
                  'window.addEventListener("popstate", (e) => {', "history.go(-n);", 'window.addEventListener("beforeunload", () => { ovSeiteGeht = Date.now(); });',
-                 "if (ovSeiteGeht && Date.now() - ovSeiteGeht < 3000) return;", "history.pushState = function (state, titel, url) {",
+                 "if ((ovSeiteGeht && Date.now() - ovSeiteGeht < 3000) || n <= 0) {", "history.pushState = function (state, titel, url) {",
                  "history.replaceState = function (state, titel, url) {", 'const ev = new Event("cancel", { cancelable: true });',
                  "e.stopImmediatePropagation();"):
         assert teil in co, teil
     # S.dialog und S.confirm melden ihren Dialog an; alle eigenen <dialog> der Module ebenso.
     dlg = co[co.index("  function dialog(html, onOpen) {"):co.index("  function frageTeilen(text) {")]
-    assert "if (!dlg.open) dlg.showModal();\n    dialogVerlauf(dlg);" in dlg
+    assert "if (!folge) dlg.showModal();\n    dialogVerlauf(dlg);" in dlg          # folge: Folgedialog im offenen #dlg (UI/UX-Audit L1-02)
     conf = co[co.index("  function confirm(text, okLabel, neinLabel, opt = {}) {"):co.index("  function fmtDate(")]
     assert "dlg.showModal();\n      dialogVerlauf(dlg);" in conf
     for pfad, anzahl in (("app/static/js/map.js", 1), ("app/static/js/pruefungen.js", 3)):
@@ -59,10 +59,14 @@ def test_a1_zurueck_schliesst_overlays():
                 continue
             assert f"S.dialogVerlauf({m.group(1)})" in danach, (pfad, js[m.start() - 80:m.end() + 80])
     # Schubladen und die Seitenleiste der Karte; die Bildergroßansicht der Strömipedia.
-    assert 'S.klassenVerlauf(side, "open", () => side.classList.remove("open"), () => getComputedStyle(side).position === "fixed");' \
-        in lies("app/static/js/wiki.js")
-    assert "S.klassenVerlauf(side, \"open\"" in lies("app/static/js/public.js")
-    assert 'S.klassenVerlauf(panel, "open", closePanel);' in lies("app/static/js/map.js")
+    # Seit dem UI/UX-Audit (11.12.2026, WI-07) über den Baustein S.schublade (klassenVerlauf darin; Vorgabe für gilt:
+    # nur als feste Schublade).
+    co = lies(COMMON)
+    assert "const verlauf = klassenVerlauf(el, klasse, schliessen, gilt);" in co
+    assert 'const gilt = opt.gilt || (() => getComputedStyle(el).position === "fixed");' in co
+    assert 'S.schublade(side, { knoepfe: "#wiki-menu, #pg-baum" });' in lies("app/static/js/wiki.js")
+    assert 'S.schublade(side, { knoepfe: "#wiki-menu" });' in lies("app/static/js/public.js")
+    assert "S.schublade(panel, { schliessen: closePanel, gilt: () => true, inert: false, fokus: false });" in lies("app/static/js/map.js")
     assert "verlauf = S.overlayVerlauf(() => { verlauf = null; close(); });" in lies("app/static/js/markdown.js")
     # Die Leitstelle hat keine eigene Rückfrage mehr (A4) – also auch kein eigenes <dialog> ohne Verlauf.
     assert 'document.createElement("dialog")' not in lies("app/static/js/admin.js")
@@ -74,9 +78,9 @@ def test_a2_fehler_am_feld():
     # Seit dem 06.11.2026 mit { fokus: false } für Fehler, die von selbst auftauchen (automatisches Speichern im
     # Prüfformular-Editor) – sonst geht der Fokus wie bisher aufs Feld.
     for teil in ("function feldFehler(feld, text, opt = {}) {", "function fehlschlag(knopf, fehler, feld) {", 'feld.setAttribute("aria-invalid", "true");',
-                 "feld.setAttribute(\"aria-describedby\", [...beschr, p.id].join(\" \"));", "if (opt.fokus !== false) feld.focus();",
+                 "feld.setAttribute(\"aria-describedby\", [...beschr, p.id].join(\" \"));", "if (opt.fokus !== false) {\n      feld.focus();",
                  "const m = text.match(/^„([^“]+)“/);",
-                 '(!ae || ae === document.body || ae.tagName === "DIALOG" || ae === knopf)) knopf.focus();'):
+                 '(fokusFrei() || ae.tagName === "DIALOG" || ae === knopf)) knopf.focus();'):
         assert teil in co, teil
     # Das alte Muster (Toast, Knopf frei, Fokus verloren) gibt es nirgends mehr.
     alt = re.compile(r"toast\((\w+)\.message, true\);\s*\w+\.disabled = false|\w+\.disabled = false; (S\.)?toast\(\w+\.message, true\)")
@@ -151,7 +155,7 @@ def test_a16_beschriftungen_d2_d3():
     for fid in ("u-name", "u-gl", "u-email", "u-phone", "u-pw"):
         assert f'<label for="{fid}">' in a, fid
     w = lies("app/static/js/wiki.js")
-    assert 'aria-label="Konto suchen"' in w and '<label for="be-body">' in w and '<label for="be-col-${i}">' in w
+    assert 'aria-label="Konto suchen – Name oder Gliederung"' in w and '<label for="be-body">' in w and '<label for="be-col-${i}">' in w
     # D2: dritte Aktion links außen, Infodialog mit grauem „Schließen“, „Teilen“ mit „Abbrechen“.
     assert '<button class="btn secondary dlg-neben" id="ic-clear" type="button">Entfernen</button>' in w
     assert 'data-close type="button">Abbrechen</button><button class="btn" id="sh-save"' in w
@@ -159,7 +163,7 @@ def test_a16_beschriftungen_d2_d3():
     # D3: ein Schließen-Zeichen (✕) mit Namen, Reihenfolge ↑/↓ und Entfernen ✕ über die Hilfen.
     for pfad in JS:
         assert ">×</button>" not in lies(pfad), pfad
-    assert '>✕</button>' in lies("app/templates/index.html")
+    assert '>{{ symbol("schliessen") }}</button>' in lies("app/templates/index.html")   # gezeichnetes ✕ (DS-04)
     pr = lies("app/static/js/pruefungen.js")
     assert "S.reihenfolgeKnoepfe(i, n, hoch, runter)" in pr and ">Hoch</button>" not in pr and ">Nach oben</button>" not in pr
     # Seit Plan Phase 5d (F26) ohne das ✕ auf den Medienkacheln (gelöscht wird im Leuchtkasten).

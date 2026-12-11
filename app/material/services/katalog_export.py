@@ -109,8 +109,8 @@ def sammeln(mit_dateien=True):
             return None
         groesse = os.path.getsize(echt)
         if groesse > grenze:
-            bericht["zu_gross"].append(f"{was}: {groesse / (1024 * 1024):.1f} MB – der Import nimmt höchstens "
-                                       f"{grenze // (1024 * 1024)} MB")
+            mb = f"{groesse / (1024 * 1024):.1f}".replace(".", ",")      # Dezimalkomma (TX-03)
+            bericht["zu_gross"].append(f"{was}: {mb} MB – der Import nimmt höchstens {grenze // (1024 * 1024)} MB")
             return None
         if not mit_dateien and not sha:
             schluessel = f"{unter}:{name}"            # Vorschau: Platzhalter, nur für Zahl und Größe
@@ -325,5 +325,5 @@ def zip_bauen(fh):
             z.writestr("bericht.txt", bericht_text(bericht))
     except OSError as exc:
         current_app.logger.warning("Katalog-Export: Datei nicht lesbar: %s", exc)
-        raise Abgelehnt("Eine Datei des Katalogs ließ sich nicht lesen. Bitte erneut versuchen.", 500)
+        raise Abgelehnt("Eine Datei des Katalogs ließ sich nicht lesen. Versuch es noch einmal.", 500)
     return bericht

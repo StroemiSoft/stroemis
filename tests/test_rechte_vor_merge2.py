@@ -162,8 +162,8 @@ def test_anlegen_im_freigegebenen_abschnitt():
         js = lies("app/static/js/wiki.js")
         assert "${p.can_create ? `<button class=\"row-add\"" in js
         assert "${page.can_create ? '<button type=\"button\" data-a=\"child\">Unterseite anlegen</button>' : \"\"}" in js
-        assert "${darfDuplizieren(page) ? '<button type=\"button\" data-a=\"dup\">Duplizieren</button>' : \"\"}" in js
-        assert "${p.can_duplicate ? '<button type=\"button\" data-a=\"dup\">Duplizieren</button>' : \"\"}" in js
+        assert "${darfDuplizieren(page) ? '<button type=\"button\" data-a=\"dup\">Kopie anlegen</button>' : \"\"}" in js
+        assert "${p.can_duplicate ? '<button type=\"button\" data-a=\"dup\">Kopie anlegen</button>' : \"\"}" in js
         # B5: der Satz im Teilen-Dialog.
         assert "Normalerweise liest jeder mit Stufe in der Strömipedia jede Seite." in js
         assert "Normalerweise darf jeder Angemeldete jede Seite lesen." not in js

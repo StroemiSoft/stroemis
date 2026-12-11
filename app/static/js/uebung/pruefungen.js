@@ -572,7 +572,7 @@
         { ziel: "#tn-save", text: "Leg die Person an.", warten: { anfrage: `POST ${API}/lehrgaenge/${LG}/teilnehmer` },
           probe: { klick: "#tn-save" } },
         { ziel: neuePerson,
-          text: "Die Person steht jetzt in der Liste. Viele auf einmal übernimmst du über „Mehr“ → „Import“ aus der Excel-Teilnehmerliste." },
+          text: "Die Person steht jetzt in der Liste. Viele auf einmal übernimmst du über „Mehr“ → „Importieren“ aus der Excel-Teilnehmerliste." },
       ] },
       { titel: "Lehrgangsergebnis", start: `/riegenkarten/${LG}#bewertung`, schritte: [
         { ziel: "[data-reiter=bewertung]", text: "Das Lehrgangsergebnis vermerkst du in der Bewertung. Tippe auf den Reiter „Bewertung“.",

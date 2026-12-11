@@ -50,7 +50,7 @@ def test_statisch():
     assert '`<span class="vk-stempel vk-stand" data-tid="${tn.id}" data-vid="${v.id}"></span>`' in js and 'aria-label="${esc(stempelName(st))}"` : "disabled"' not in js
     assert "span.vk-stempel { cursor: default; text-decoration: none; }" in css and ".vk-stempel:disabled" not in css
     assert 'const h = opts.druck ? "h2" : "h3";' in js
-    assert ".tn-gruppe h2 { font-size: 1.05rem; }" in css
+    assert ".tn-gruppe h2 { font-size: var(--fs-titel); }" in css   # 1.05rem als Token (DS-12)
     # 4. Ergebnisknöpfe und eingefrorene Zellen ohne Deckkraft.
     assert "opacity: .65" not in css and "opacity: .55" not in css and ".zelle.gesperrt { filter: grayscale(1); }" in css
     # Seit Plan Phase 5c (F10): Zeichen ✓/✗ statt 👍/👎, gesetzt helle Fläche, kräftiger Rand, fett – ohne eigenen Haken
@@ -199,7 +199,9 @@ def test_profilbild_am_finger(u, lid, tids):
             s.oeffnen(f"/riegenkarten/{lid}#teilnehmer", warten=0.5)
             angebot_weg(s)
             assert s.warte("!!document.querySelector('#pruef .tn-bild.klick')", 10)
-            b = json.loads(s.js(TIPP))[0]
+            # Nur das erste Bild messen: TIPP holt jedes Bild in die Mitte, die Lage des ersten wäre danach veraltet (seit
+            # html scroll-padding-top unter der Kopfleiste trägt – UI/UX-Audit 11.12.2026, SN-04 – rollt die Seite dabei).
+            b = json.loads(s.js(TIPP.replace(".filter((b) => b.getClientRects().length).map(", ".filter((b) => b.getClientRects().length).slice(0, 1).map(")))[0]
             links = s.js("[...document.querySelectorAll('#pruef .tn-bild.klick')].find((e) => e.getClientRects().length).getBoundingClientRect().left")
             assert b["x"] < links - 5, (b, links)
             s.b.rufen("Input.dispatchTouchEvent", type="touchStart", touchPoints=[{"x": b["x"], "y": b["y"]}])

@@ -165,16 +165,17 @@ def test_modulnavigation_je_ansicht():
                 assert mnav, (konto, pfad)
                 mnav = mnav.group(1)
                 assert ('id="mat-lupe"' in mnav) is mit_suche and ('name="q"' in mnav) is mit_suche, (konto, pfad)
-                assert '<div class="mat-reiter">' in mnav and 'id="mat-side-auf" aria-controls="mat-side"' in mnav, (konto, pfad)
-                # „☰“ steht an genau einem Knopf, und der öffnet die Ordnerleiste (test_plan_p5c_navi.py::test_statisch, F11).
-                striche = re.findall(r"<button\b[^>]*>(?:(?!</button>).)*☰(?:(?!</button>).)*</button>", html, re.S)
+                assert '<div class="mat-reiter rollrand">' in mnav and 'id="mat-side-auf" aria-controls="mat-side"' in mnav, (konto, pfad)
+                # „☰“ (seit DS-04 das Zeichen „menue“) steht an genau einem Knopf, und der öffnet die Ordnerleiste
+                # (test_plan_p5c_navi.py::test_statisch, F11).
+                striche = re.findall(r"<button\b[^>]*>(?:(?!</button>).)*#sym-menue(?:(?!</button>).)*</button>", html, re.S)
                 assert len(striche) == 1 and 'aria-controls="mat-side"' in striche[0], (konto, pfad, striche)
                 verwaltung = konto in ("adm", "katalog")
                 assert mnav.count('data-nav="') == (5 if verwaltung else 4) and ('data-nav="formulare"' in mnav) is verwaltung, (konto, pfad)
                 katalog = pfad.startswith("/materialablage/katalog")
                 assert f'<span class="mat-side-auf-text"> {"Kategorien" if katalog else "Ordner"}</span>' in mnav, (konto, pfad)
                 zu = "Kategorien schließen" if katalog else "Ordnerleiste schließen"
-                assert f'id="mat-side-zu" aria-label="{zu}">✕</button>' in html, (konto, pfad)
+                assert f'id="mat-side-zu" aria-label="{zu}"><svg class="sym" aria-hidden="true" focusable="false"><use href="#sym-schliessen"></use></svg></button>' in html, (konto, pfad)
                 if mit_suche:
                     assert 'id="mat-lupe" aria-controls="mat-suche" aria-expanded="false"' in mnav and " hidden>" in mnav, (konto, pfad)
                     assert '<form class="mat-suche" id="mat-suche" action="/materialablage/suche"' in mnav, (konto, pfad)
@@ -208,7 +209,7 @@ def test_seitentitel_und_pruefseite():
                             (f"/materialablage/ordner/{w.gid}/bericht", "Jahresbericht"), ("/materialablage/bestand/antraege", "Änderungsanträge")):
             r = c.get(pfad)
             assert r.status_code == 200 and _titel(r.text) == f"{titel} – Materialablage – strömis.de", (pfad, r.status_code, _titel(r.text))
-        assert '<span aria-hidden="true">☰</span><span class="mat-side-auf-text"> Kategorien</span>' in c.get("/materialablage/katalog").text
+        assert '<svg class="sym" aria-hidden="true" focusable="false"><use href="#sym-menue"></use></svg><span class="mat-side-auf-text"> Kategorien</span>' in c.get("/materialablage/katalog").text
         html = w.k["wart"].get("/materialablage/pruefen").text
         pfad = re.search(r'<div class="mat-pfad">(.*?)</div>', html, re.S)
         assert pfad, html[:400]
@@ -263,7 +264,7 @@ def test_leiste_und_ladeplatz_vom_server():
             assert _schale(html) == erwartet, (pfad, _schale(html))
             assert '<p class="help mat-laedt">Wird geladen …</p>' in html, pfad
         kat = wart.get("/materialablage/katalog").get_data(as_text=True)
-        assert '<a href="/materialablage/katalog">Kategorien</a>' in kat and 'aria-label="Kategorien schließen"' in kat
+        assert '<a class="zwischentitel" href="/materialablage/katalog">Kategorien</a>' in kat and 'aria-label="Kategorien schließen"' in kat
         assert '<span class="mat-side-auf-text"> Kategorien</span>' in kat
     print("Leiste und Ladeplatz bestanden.")
 

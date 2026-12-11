@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {# Der Titel nennt die Seite, auf der man ist (Lesezeichen, Reiter, Vorlesehilfe) – nicht für alle vier „Anmelden“. #}
-{% block title %}{{ {'register': 'Konto anfragen', 'forgot': 'Passwort vergessen', 'reset': 'Neues Passwort setzen'}.get(mode, 'Anmelden') }} – strömis.de{% endblock %}
+{% block title %}{{ {'register': 'Konto anfragen', 'forgot': 'Passwort zurücksetzen', 'reset': 'Neues Passwort setzen'}.get(mode, 'Anmelden') }} – strömis.de{% endblock %}
 {% block body %}
 <main class="login-shell">
   <section class="login-side">
@@ -47,7 +47,7 @@
         <label for="name">Name</label>
         <input id="name" name="name" type="text" autocomplete="name" required>
         <label for="gliederung">Gliederung</label>
-        <input id="gliederung" name="gliederung" type="text" placeholder="z. B. OG Musterstadt, LV Bayern" required>
+        <input id="gliederung" name="gliederung" type="text" placeholder="z. B. OG Musterstadt, LV Bayern" data-kurz="z. B. OG Musterstadt" required>
         <label for="email">E-Mail-Adresse</label>
         <input id="email" name="email" type="email" autocomplete="username" required aria-describedby="err">
         <label for="password">Passwort</label>

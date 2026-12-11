@@ -442,7 +442,7 @@ def store_upload(file_storage, media_dir, poster=None, vorschau_ganz=False):
         # Der Grund (volle Platte, fehlende Rechte) nennt den Pfad auf dem Server – der gehört
         # ins Protokoll, nicht in die Antwort.
         logging.getLogger(__name__).warning("Upload „%s“ konnte nicht abgelegt werden: %s", name, exc)
-        raise ValueError(f"Die Datei „{name}“ konnte nicht gespeichert werden. Bitte später erneut versuchen.")
+        raise ValueError(f"Die Datei „{name}“ konnte nicht gespeichert werden. Versuch es später noch einmal.")
 
     if ext in VIDEO_EXT:
         meta = {"lat": None, "lon": None, "altitude": None, "taken_at": None}
@@ -587,7 +587,7 @@ def store_avatar(file_storage, media_dir, gross=False):
     except OSError as exc:
         _rm(ziel, *([ziel_gross] if ziel_gross else []))
         logging.getLogger(__name__).warning("Profilbild konnte nicht abgelegt werden: %s", exc)
-        raise BildFehler(f"„{name}“ konnte nicht gespeichert werden. Bitte später erneut versuchen.")
+        raise BildFehler(f"„{name}“ konnte nicht gespeichert werden. Versuch es später noch einmal.")
     return os.path.basename(ziel)
 
 

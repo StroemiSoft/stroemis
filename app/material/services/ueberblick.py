@@ -18,7 +18,7 @@ Form der Tabelle:
     Pfad-Knoten als Zeile ohne Zahlen („nur_pfad“). Sieht das Konto seine Gliederung nicht, aber eigene gesperrte
     Artikel in deren „Gesperrt“, bekommt dieser Systemordner eine eigene Zeile „Gesperrt (deine Artikel)“ unter der
     Gliederung – sonst fehlten sie in der Tabelle.
-  - Eine Gliederung der obersten Ebene mit „Nicht in „Fälligkeiten je Ordner“ zeigen“ (mat_folder.overview_off, Schritt
+  - Eine Gliederung der obersten Ebene mit „Nicht in „Fälligkeiten je Ordner“ anzeigen“ (mat_folder.overview_off, Schritt
     40) fehlt samt ihrem Zweig in der Tabelle; nicht_gezeigt() nennt sie für die Zeile darunter – sonst gingen etwa
     Artikel mit erreichter Lebensdauer dort unbemerkt verloren. Die Ordnerleiste und alle übrigen Zahlen zählen sie mit.
 """

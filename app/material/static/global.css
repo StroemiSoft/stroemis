@@ -19,8 +19,8 @@
 
 /* Wo die fremden Treffer beginnen: Überschrift mit gestrichelter Linie bis zum Rand */
 .mg-fremde { margin: 26px 0 0; }
-.mg-trenner { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: var(--fs-marke);
-  font-weight: 700; line-height: 1.3; letter-spacing: .04em; text-transform: uppercase; color: var(--wasser); }
+/* Schrift: .zwischentitel (app.css, DS-03); blau als Abwandlung „fremd“ – das Blau der Treffer außerhalb des Bereichs. */
+.mg-trenner { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; line-height: 1.3; color: var(--wasser); }
 .mg-trenner::after { content: ""; flex: 1 1 auto; min-width: 24px; border-top: 1px dashed var(--co-himmel-ka); }
 .mg-trenner:focus:not(:focus-visible) { outline: none; }
 

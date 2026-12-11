@@ -227,7 +227,7 @@ def zweig(u, d, s, breite, touch):
     klick(s, '#mat-side-filter [data-act="filter"][data-f="gesperrt"]')
     assert s.warte("document.querySelectorAll('tr.mat-zweig-kopf').length === 1")
     assert s.js("document.querySelector('tr.mat-zweig-kopf th a').textContent.trim()") == "Gesperrt"
-    assert s.js("document.querySelector('.mat-gefiltert').textContent").startswith("Gefiltert: Status „gesperrt“")
+    assert s.js("document.querySelector('.mat-gefiltert').textContent").startswith("Gefiltert: Status „Gesperrt“")
     assert s.js("document.querySelector('#mat-side-filter [data-f=\"\"] .mat-side-anzahl').textContent") == "59"
     klick(s, '[data-act="filter-weg"]')
     assert s.warte("document.querySelectorAll('tr.mat-zweig-kopf').length === 3")
@@ -1052,7 +1052,7 @@ def freigaben_leitstelle(u, d, s):
         assert da(s, "document.querySelector('dialog[open] #u-folgen .notice')", 10), "Folgen"
         folgen = text(s, "dialog[open] #u-folgen")
         assert "ist der einzige Materialwart" in folgen and "nur noch die Material-Verwaltung" in folgen, folgen
-        tippe(s, "dialog[open] [data-close]")
+        tippe(s, "dialog[open] #c-no")              # Rückfrage nach S.confirm (UI/UX-Audit 11.12.2026, LS-07)
         alle_zu(s)
 
         # Häkchen „Prüfer“ bei Material „kein Zugriff“: Material springt auf „Mitglied“, mit Hinweis; die Zeile zur

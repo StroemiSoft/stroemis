@@ -47,10 +47,9 @@
 
   const shell = $(".wiki-shell");
   const side = $("#wiki-side");
-  // Zurück schließt die offene Schublade (UI/UX vor dem Merge, A1) – nur, solange der Baum eine Schublade ist.
-  S.klassenVerlauf(side, "open", () => side.classList.remove("open"), () => getComputedStyle(side).position === "fixed");
-  // Zugeklappt inert und aria-hidden, die Knöpfe sagen mit aria-expanded, ob der Baum offen ist (Gerätetest B14).
-  S.schubladeZustand(side, "#wiki-menu, #pg-baum");
+  // Der Seitenbaum unter 1024 px als Schublade (S.schublade, UI/UX-Audit WI-07): Zurück und Esc schließen, der Fokus geht
+  // an „☰“ zurück, zugeklappt inert und aria-hidden, die Knöpfe sagen mit aria-expanded, ob der Baum offen ist (B14).
+  S.schublade(side, { knoepfe: "#wiki-menu, #pg-baum" });
   /* Unter 1180 px hat das Raster keine dritte Spalte mehr. Die rechte Spur (Kommentare, Angaben
      zur Seite) wandert dann in die Textspalte unter den Artikel, statt zu verschwinden – auf
      Telefon und Tablet waren Kommentare sonst gar nicht zu lesen. Das Element bleibt dasselbe
@@ -176,7 +175,7 @@
   };
 
   /* Unterkante der Leisten, die beim Rollen oben kleben (Bauchbinde, Suchzeile, Artikel-Leiste) – 0, wenn keine klebt (Höhe bis
-     500 px, offene Tastatur: dann rollen sie mit, siehe app.css). Was darunter liegt, ist verdeckt: Der Cursor des Editors
+     560 px, offene Tastatur: dann rollen sie mit, siehe app.css). Was darunter liegt, ist verdeckt: Der Cursor des Editors
      und das „/“-Menü halten sich davon fern (Gerätetest 01.11.2026, Q1/S1, FT12). */
   const verdeckteHoehe = () => {
     let unten = 0;
@@ -302,7 +301,7 @@
           <button class="tg" type="button" ${tg}>${sub ? KLAPPZEICHEN : ""}</button>
           <a href="/stroemipedia/${esc(p.slug)}" title="${esc(p.title)}${entwurf ? " – Entwurf" : ""}" class="${state.current && state.current.id === p.id ? "active" : ""}"${state.current && state.current.id === p.id ? ' aria-current="page"' : ""}>${p.icon ? `<span class="tree-icon" aria-hidden="true">${esc(p.icon)}</span>` : ""}<span class="baum-titel${entwurf ? " entwurf" : ""}">${esc(p.title)}${entwurf ? '<span class="nur-vorlesen"> (Entwurf)</span>' : ""}${p.is_public ? ` <span class="pub" title="für alle Angemeldeten freigegeben">${GLOBUS}<span class="nur-vorlesen"> (für alle Angemeldeten freigegeben)</span></span>` : ""}${ueber ? ` <span class="pub geerbt" title="über „${esc(ueber.title)}“ für alle Angemeldeten freigegeben">${GLOBUS}<span class="nur-vorlesen"> (über „${esc(ueber.title)}“ freigegeben)</span></span>` : ""}${p.favorite ? ' <span class="fav" title="auf der Merkliste">★</span>' : ""}</span></a>
           ${p.can_create ? `<button class="row-add" type="button" title="Unterseite anlegen" aria-label="Unterseite zu ${esc(p.title)} anlegen">+</button>` : ""}
-          <button class="row-menu" type="button" title="Mehr" aria-haspopup="menu" aria-label="Weitere Aktionen zu ${esc(p.title)}">⋯</button>
+          <button class="row-menu" type="button" title="Mehr" aria-haspopup="menu" aria-label="Weitere Aktionen zu ${esc(p.title)}">${S.symbol("mehr")}</button>
         </div>${sub}</li>`;
     }).join("")}</ul>`;
   }
@@ -328,7 +327,7 @@
     }));
     treeEl.querySelectorAll(".row-add").forEach((b) => b.addEventListener("click", (e) => {
       e.stopPropagation();
-      // Wie „Neue Seite“ und „Unterseite anlegen“: leer oder aus einer Vorlage (Kleinigkeiten 02.11.2026).
+      // Wie „Seite anlegen“ und „Unterseite anlegen“: leer oder aus einer Vorlage (Kleinigkeiten 02.11.2026).
       side.classList.remove("open");
       neueSeite(+b.closest("li").dataset.id);
     }));
@@ -340,7 +339,7 @@
     renderFavorites();
   }
 
-  /* Menü „⋯“ neben „Neue Seite“ über dem Seitenbaum: Papierkorb und – nur mit Wiki-Verwaltung – der Import (der Dialog
+  /* Menü „⋯“ neben „Seite anlegen“ über dem Seitenbaum: Papierkorb und – nur mit Wiki-Verwaltung – der Import (der Dialog
      beginnt mit „– oberste Ebene –“, unter „Einsortieren unter“ steht jede Seite zur Wahl). Seit dem 28.10.2026 der einzige
      Weg zum Import – im „⋯“ jeder Baumzeile stand er doppelt (Wunsch des Nutzers). Seltene Aktionen gehören ins Menü; als
      drei Knöpfe brach die Zeile am Telefon und in der 260 px schmalen Seitenleiste des Tablets um (Auftrag „letzte offene
@@ -367,7 +366,7 @@
   }
 
   /* Kontextmenü an der Baumzeile – dieselben Aktionen wie im Seitenkopf. „Seiten aus ZIP importieren“ steht seit dem
-     28.10.2026 nicht mehr hier, sondern nur im Menü „⋯“ neben „Neue Seite“ über dem Baum (baumMenu; Wunsch des Nutzers:
+     28.10.2026 nicht mehr hier, sondern nur im Menü „⋯“ neben „Seite anlegen“ über dem Baum (baumMenu; Wunsch des Nutzers:
      „reicht am oberen zentralen ⋯ aus“) – die Zielseite wählt der Dialog unter „Einsortieren unter“. Was nicht geht, steht
      nicht da (Stufe Redakteur, 01.11.2026): Anlegen nach can_create der Baumzeile, Duplizieren nach can_create der
      Elternzeile (in einem für alle Angemeldeten freigegebenen Abschnitt nur die Wiki-Verwaltung – Rechte-Befund B1 der
@@ -384,7 +383,7 @@
       <button type="button" data-a="fav">${page.favorite ? "Von der Merkliste nehmen" : "Zur Merkliste"}</button>
       ${page.can_edit ? '<button type="button" data-a="icon">Symbol ändern</button>' : ""}
       ${page.can_delete ? '<button type="button" data-a="move">Verschieben</button>' : ""}
-      ${darfDuplizieren(page) ? '<button type="button" data-a="dup">Duplizieren</button>' : ""}
+      ${darfDuplizieren(page) ? '<button type="button" data-a="dup">Kopie anlegen</button>' : ""}
       <button type="button" data-a="export">Als Markdown herunterladen</button>`, `
       ${page.can_delete ? '<button type="button" data-a="del" class="danger">In den Papierkorb</button>' : ""}`]);
     // Verhalten wie jedes Menü (common.js: Esc, Pfeiltasten, daneben tippen, Fokus zurück auf „⋯“).
@@ -401,7 +400,7 @@
       if (a === "export") { window.location.href = S.ziel(`/api/wiki/pages/${page.id}/export?stand=${Date.now()}`); return; }
       if (a === "dup") {
         try { const r2 = await api(`/api/wiki/pages/${page.id}/duplicate`, { method: "POST", body: {} });
-          toast("Seite dupliziert"); await loadTree(); navigate(r2.page.slug); }
+          toast("Kopie angelegt"); await loadTree(); navigate(r2.page.slug); }
         catch (err) { toast(err.message, true); }
         return;
       }
@@ -882,6 +881,29 @@
     else ed.removeAttribute("aria-label");
   }
 
+  /* Der Speicherstand im Editorkopf als Zeichen (UI/UX-Audit WI-03): Bis 420 px bekam #ed-status nur den Rest der Zeile –
+     am Fold 0 px, am Telefon bis 390 px „Nicht ge…“ bzw. „Nicht gespei…“ (Prüfung P1-B01). Dort steht er als Marke an
+     „⋯“ (app.css): ein grauer Punkt, solange etwas offen ist oder läuft, ein Haken, wenn gespeichert, ein „!“ auf Rot
+     bei jedem Fehler. Den vollen Text tragen zugänglicher Name und Tooltip, und „⋯“ nennt ihn zuoberst. Welche Marke,
+     sagt data-stand – gesetzt von hier aus, weil viele Stellen den Text schreiben (Speichern, Hochladen, Entwurf,
+     Schreibplatz). */
+  const standAlsZeichen = window.matchMedia("(max-width: 420px)");   // wie app.css
+  function standZeichenBeobachten() {
+    const st = $("#ed-status");
+    if (!st) return;
+    const setzen = () => {
+      const text = st.textContent.trim();
+      st.dataset.stand = !text ? "" : st.classList.contains("warn") ? "fehler" : /^Gespeichert\b/.test(text) ? "gespeichert" : "offen";
+      if (text) { st.setAttribute("aria-label", text); st.title = text; }
+      else { st.removeAttribute("aria-label"); st.removeAttribute("title"); }
+    };
+    // Nur Text und Klasse beobachten – die Attribute, die setzen() schreibt, lösen es nicht wieder aus.
+    const beobachter = new MutationObserver(setzen);
+    beobachter.observe(st, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    setzen();
+    editorCleanup.push(() => beobachter.disconnect());
+  }
+
   /* Den Schreibplatz verliert nur, wessen Reiter sich lange genug nicht gemeldet hat – Rechner
      im Schlaf, Netz weg, Reiter eingefroren. Dann gilt er als fort, und der Nächste rückt nach. */
   function schreibrechtVerloren(d) {
@@ -1104,7 +1126,7 @@
   }
 
   /* Trefferseite der Suche im Inhalt (Befund F1 der Critique vom 04.12.2026, Entscheidung „Trefferseite im Inhalt“):
-     Adresse /stroemipedia?suche=<Begriff> – Enter im Suchfeld und „Alle Treffer zeigen“ legen sie mit pushState an
+     Adresse /stroemipedia?suche=<Begriff> – Enter im Suchfeld und „Alle Treffer anzeigen“ legen sie mit pushState an
      (Zurück führt zur vorigen Seite), Neuladen und geteilte Links zeigen sie wieder; dorthin führen auch die Startseite
      und die 404-Seite. Wie die Übersicht ohne Seite: kein Herzschlag, keine rechte Spur. Aufbau, Treffer und
      Leerzustand zeichnet MD.trefferseite (markdown.js, gemeinsam mit dem Lesemodus); hier nur, woher die Treffer
@@ -1117,7 +1139,7 @@
     const q = new URLSearchParams(location.search).get("suche");
     return q === null ? null : q.trim();
   }
-  // Enter oder „Alle Treffer zeigen“: Ein offener Editor wird verlassen wie beim Seitenwechsel (leaveEditor fragt, wo
+  // Enter oder „Alle Treffer anzeigen“: Ein offener Editor wird verlassen wie beim Seitenwechsel (leaveEditor fragt, wo
   // sonst etwas verloren ginge). Derselbe Begriff noch einmal legt keinen zweiten Verlaufseintrag an.
   function sucheOeffnen(q) {
     side.classList.remove("open");
@@ -1191,7 +1213,7 @@
     try { d = await api("/api/wiki/bilder-ohne-beschreibung?zahl=1"); } catch (e) { return; }   // der Hinweis ist Beiwerk
     if (!d.bilder || !box.isConnected) return;
     box.innerHTML = `<p class="notice">${esc(bilderZahl(d.bilder, d.seiten))}, die du bearbeiten darfst,
-      ${d.bilder === 1 ? "hat" : "haben"} noch keine Beschreibung für Vorleseprogramme. <a href="${BILDERLISTE}">Bilder ohne Beschreibung zeigen</a></p>`;
+      ${d.bilder === 1 ? "hat" : "haben"} noch keine Beschreibung für Vorleseprogramme. <a href="${BILDERLISTE}">Bilder ohne Beschreibung anzeigen</a></p>`;
     box.querySelector("a").onclick = (e) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
       e.preventDefault();
@@ -1329,7 +1351,7 @@
     wireLinks(box);
   }
 
-  /* „Neue Seite“ (Knopf über dem Baum, „Unterseite anlegen“, seit 02.11.2026 auch „+“ im Baum und „Erste Seite
+  /* „Seite anlegen“ (Knopf über dem Baum, „Unterseite anlegen“, seit 02.11.2026 auch „+“ im Baum und „Erste Seite
      anlegen“): leer oder aus einer Vorlage (Entscheidung des Nutzers vom 01.11.2026). Vorlagen sind Seiten mit „Als Vorlage anbieten“ im „⋯“, die das Konto lesen darf (/api/wiki/templates).
      Gibt es keine (oder antwortet der Server nicht), öffnet der Editor gleich leer – wie bisher. Gewählt wird im Dialog;
      erst „Weiter“ verlässt einen offenen Editor. Der Inhalt der Vorlage wird in den Editor der neuen Seite KOPIERT (ohne
@@ -1342,7 +1364,7 @@
     const leer = () => { if (leaveEditor(leer)) openEditor({ parent_id: parentId }); };
     if (!vorlagen.length) return leer();
     const zeile = (wert, text, an) => `<label class="inline"><input type="radio" name="nv-wahl" value="${esc(wert)}"${an ? " checked" : ""}> ${text}</label>`;
-    dialog(`<h2>Neue Seite</h2>
+    dialog(`<h2>Seite anlegen</h2>
       <p>Leer beginnen oder den Inhalt einer Vorlage übernehmen. Die neue Seite hängt danach nicht an der Vorlage.</p>
       <fieldset class="vorlagen-wahl"><legend>Beginnen mit</legend>
         ${zeile("", "Leer", true)}
@@ -1399,8 +1421,7 @@
               await api(`/api/wiki/pages/${id}/restore`, { method: "POST", body: {} });
               toast("Wiederhergestellt");
             } else {
-              if (!(await S.confirm(`„${title}“ und alle Unterseiten endgültig löschen? Das lässt sich nicht rückgängig machen.`,
-                                    "Endgültig löschen"))) return;
+              if (!(await S.confirm({ was: `„${title}“ und alle Unterseiten`, folge: "Das lässt sich nicht rückgängig machen." }))) return;
               await api(`/api/wiki/trash/${id}`, { method: "DELETE" });
               toast("Endgültig gelöscht");
             }
@@ -1578,7 +1599,7 @@
     dialog(`<h2>Ersteller ändern</h2>
       <p class="help">Der Name steht als „Von …“ unter dem Titel. Mit ihm wechseln auch seine Rechte an
         dieser Seite: löschen und Bearbeiter freigeben.${bisher ? ` Bisher: <strong>${esc(bisher.name || "unbekannt")}</strong>.` : ""}</p>
-      <input type="search" id="au-filter" placeholder="Konto suchen …" aria-label="Konto suchen">
+      <input type="search" id="au-filter" placeholder="Name oder Gliederung" aria-label="Konto suchen – Name oder Gliederung">
       <div class="user-pick" id="au-users">${liste || '<div class="muted small">Keine Konten gefunden.</div>'}</div>
       <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button><button class="btn" id="au-ok" type="button">Übernehmen</button></div>`,
       (dlg, body) => {
@@ -1610,9 +1631,19 @@
         <span class="autorname">Von ${esc(p.created_by_name || "unbekannt")}</span>
       </button>
       <button type="button" class="rundknopf" id="pg-info" title="Angaben zur Seite" aria-label="Angaben zur Seite" aria-expanded="false">${I.seite}</button>
-      ${p.read_restricted ? '<span class="rundknopf still" title="Nur für freigegebene Konten lesbar" aria-label="Nur für freigegebene Konten lesbar">🔒</span>' : ""}
+      ${p.read_restricted ? `<span class="rundknopf still" role="img" title="Nur für freigegebene Konten lesbar" aria-label="Nur für freigegebene Konten lesbar">${S.symbol("schloss")}</span>` : ""}
     </div>`;
   }
+
+  /* Weg nach oben am Telefon (UI/UX-Audit vom 11.12.2026, V-01, Frage 7a): Bis 640 px steht über einem Artikel kein Pfad
+     (die Artikel-Leiste entfällt, F24) – eine Unterseite zeigt dort über dem Titel eine schmale Zeile „← Elternseite“,
+     die mit dem Text rollt (Baustein .pfad-zurueck-zeile in app.css). Ab 641 px und auf Seiten der obersten Ebene steht
+     sie nicht; den ganzen Weg zeigen der Pfad in der Artikel-Leiste und der Seitenbaum. */
+  const elternZeile = (crumbs) => {
+    const e = crumbs[crumbs.length - 1];
+    return e ? `<nav class="pfad-zurueck-zeile" aria-label="Elternseite"><a href="/stroemipedia/${esc(e.slug)}"><span
+      class="pfad-zurueck-text"><span aria-hidden="true">←&nbsp;</span>${esc(anzeigeTitel(e))}</span></a></nav>` : "";
+  };
 
   /* Titelzeile: Symbol und Titel. Ein gewähltes Symbol öffnet für Bearbeitende den Dialog „Symbol der Seite“; ohne Symbol
      steht nichts vor dem Titel (Plan Phase 5d, F19 – vorher ein großes „＋“, das sich wie „Seite hinzufügen“ las). Ein
@@ -1646,9 +1677,10 @@
           <button class="btn secondary small kopfknopf" id="pg-comment" title="Kommentieren – Text markieren oder allgemein zur Seite" aria-label="Kommentieren">${kopfInhalt(I.kommentar, "Kommentieren")}</button>
           ${p.can_share || p.can_publish ? `<button class="btn secondary small kopfknopf" id="pg-share" title="Teilen" aria-label="Teilen">${kopfInhalt(I.teilen, "Teilen")}</button>` : ""}
           ${tocKnopf()}${inhaltKnopf()}
-          <button class="btn secondary small kopfknopf" id="pg-more" title="Weitere Aktionen" aria-label="Mehr: weitere Aktionen">${kopfInhalt("⋯", "Mehr")}</button>
+          <button class="btn secondary small kopfknopf" id="pg-more" title="Weitere Aktionen" aria-label="Mehr: weitere Aktionen">${kopfInhalt(S.symbol("mehr"), "Mehr")}</button>
         </div>
       </div>
+      ${elternZeile(crumbs)}
       ${titelZeileHtml(p, pubBadge)}
       ${autorZeile(p)}
       <article class="wiki-content" id="article"></article>
@@ -1777,7 +1809,7 @@
       ${p.can_edit ? `<button type="button" data-a="icon">Symbol ändern</button>` : ""}
       ${p.can_edit ? `<button type="button" data-a="template">${p.is_template ? "Nicht mehr als Vorlage" : "Als Vorlage anbieten"}</button>` : ""}
       ${p.can_delete && state.byId.has(p.id) ? '<button type="button" data-a="move">Verschieben</button>' : ""}
-      ${p.can_duplicate ? '<button type="button" data-a="dup">Duplizieren</button>' : ""}`, `
+      ${p.can_duplicate ? '<button type="button" data-a="dup">Kopie anlegen</button>' : ""}`, `
       ${p.can_delete ? '<button type="button" data-a="del" class="danger">In den Papierkorb</button>' : ""}`]);
     // Verhalten wie jedes Menü (common.js: Esc, Pfeiltasten, daneben tippen, Fokus zurück auf „⋯“).
     const close = S.menueSchwebend(anchor, box);
@@ -1821,7 +1853,7 @@
           await renderPage();
         } else if (a === "dup") {
           const r2 = await api(`/api/wiki/pages/${p.id}/duplicate`, { method: "POST", body: {} });
-          toast("Seite dupliziert");
+          toast("Kopie angelegt");
           await loadTree();
           navigate(r2.page.slug);
         }
@@ -1830,7 +1862,7 @@
   }
 
   /* Seiten aus einem ZIP importieren (Wunsch vom 25.10.2026, nur die Wiki-Verwaltung): ein Export dieses Wikis oder ein
-     Archiv mit Markdown-Dateien. Aufgerufen aus dem Menü „⋯“ neben „Neue Seite“ über dem Baum; vorgewählt ist die oberste
+     Archiv mit Markdown-Dateien. Aufgerufen aus dem Menü „⋯“ neben „Seite anlegen“ über dem Baum; vorgewählt ist die oberste
      Ebene, im Auswahlfeld lässt sich jede Seite wählen (bis 28.10.2026 auch aus dem „⋯“ jeder Baumzeile); die neuen Seiten
      erben Freigabe und Lesebeschränkung des Ziels – der Satz unter der Auswahl sagt das vorher. Das Ergebnis steht im
      selben Dialog. */
@@ -1853,7 +1885,7 @@
       datei.addEventListener("change", () => {
         const f = datei.files[0];
         const name = $("#im-datei-name", body);
-        name.textContent = f ? `${f.name} (${Math.max(1, Math.round(f.size / 1024))} KB)` : "keine Datei gewählt";
+        name.textContent = f ? `${f.name} (${S.groesse(f.size)})` : "keine Datei gewählt";
         name.classList.toggle("gewaehlt", Boolean(f));
       });
       const satz = () => {
@@ -1923,7 +1955,7 @@
       const DOC = /\.(pdf|docx?|odt|rtf|xlsx?|ods|csv|pptx?|odp|txt|zip|gpx|kmz?)$/i;
       const files = d.files.filter((f) => f.kind === "file" || DOC.test(f.file));
       if (!files.length || state.current !== p) return;     // inzwischen weitergeblättert
-      const kb = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " kB");
+      const kb = S.groesse;
       box.innerHTML = `<div class="children-list"><strong>Anhänge dieser Seite</strong><ul>${files.map((f) =>
         `<li><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.original_name || f.file)}</a>`
         + `${f.size ? ` <span class="muted small">${kb(f.size)}</span>` : ""}</li>`).join("")}</ul></div>`;
@@ -2094,7 +2126,15 @@
         await api(`/api/wiki/comments/${c.id}`, { method: "PUT", body: { resolved: !c.resolved } });
         schliessen();
         await loadComments();
-        toast(c.resolved ? "Kommentar wieder geöffnet" : "Kommentar erledigt");
+        if (c.resolved) { toast("Kommentar wieder geöffnet"); return; }
+        // „Erledigt“ läuft ohne Rückfrage – ein Fehltipp lässt sich in der Meldung zurücknehmen (UI/UX-Audit L3-01).
+        toast("Kommentar erledigt", false, { aktion: "Rückgängig", tun: async () => {
+          try {
+            await api(`/api/wiki/comments/${c.id}`, { method: "PUT", body: { resolved: false } });
+            await loadComments();
+            toast("Kommentar wieder geöffnet");
+          } catch (e) { toast(e.message, true); }
+        } });
       } catch (e) { toast(e.message, true); }
     });
     wurzel.querySelectorAll(".c-quote").forEach((q) => q.onclick = () => {
@@ -2117,8 +2157,8 @@
     const shown = state.commentFilter === "done" ? doneList : open;
     commentsEl.innerHTML = `<div class="rail-title">Kommentare</div>
       <div class="c-tabs" role="group" aria-label="Kommentare nach Stand">
-        <button type="button" class="${state.commentFilter === "done" ? "" : "sel"}" data-tab="open" aria-pressed="${state.commentFilter !== "done"}">Offen (${open.length})</button>
-        <button type="button" class="${state.commentFilter === "done" ? "sel" : ""}" data-tab="done" aria-pressed="${state.commentFilter === "done"}">Erledigt (${doneList.length})</button>
+        <button type="button" class="${state.commentFilter === "done" ? "" : "sel"}" data-tab="open" aria-pressed="${state.commentFilter !== "done"}">Offen <span class="reiter-zahl">${open.length}</span></button>
+        <button type="button" class="${state.commentFilter === "done" ? "sel" : ""}" data-tab="done" aria-pressed="${state.commentFilter === "done"}">Erledigt <span class="reiter-zahl">${doneList.length}</span></button>
       </div>
       ${shown.length ? shown.map((c) => one(c, false)).join("")
         : `<div class="muted small">${state.commentFilter === "done" ? "Nichts erledigt." : "Noch keine offenen Kommentare. Text im Artikel markieren, um eine Stelle zu kommentieren."}</div>`}`;
@@ -2158,7 +2198,7 @@
       try { range.surroundContents(mark); }
       catch (e) { // Auswahl reicht über mehrere Elemente: nur ein Hinweis am Anfang
         const badge = document.createElement("span");
-        badge.className = "cbadge"; badge.dataset.cid = c.id; badge.textContent = "💬"; badge.title = mark.title;
+        badge.className = "cbadge"; badge.dataset.cid = c.id; badge.innerHTML = S.symbol("kommentar"); badge.title = mark.title;
         range.collapse(true); range.insertNode(badge);
       }
     }
@@ -2311,7 +2351,7 @@
     const publicLink = `${location.origin}/stroemipedia/${encodeURIComponent(p.slug)}`;
     dialog(`<h2>Teilen: ${esc(p.title)}</h2>
       ${p.can_share ? `<h3>Bearbeiten erlauben${info("Bearbeiten erlauben", `Freigegebene Redakteure und Mitglieder bearbeiten diese Seite und ihre Unterseiten. Löschen und verschieben darf keiner von beiden.${mehrDazu("bearbeiten_erlauben")}`)}</h3>
-      <input type="search" id="sh-filter" placeholder="Konto suchen …" aria-label="Konto suchen">
+      <input type="search" id="sh-filter" placeholder="Name oder Gliederung" aria-label="Konto suchen – Name oder Gliederung">
       <div class="user-pick" id="sh-users">${kandidaten.filter((u) => u.id !== p.created_by).map((u) => `
         <label class="inline"><input type="checkbox" value="${u.id}" ${editorIds.has(u.id) ? "checked" : ""}> ${esc(u.name || "Unbenannt")} <span class="muted small">${esc(u.gliederung || "")}${mitStufe.has(u.id) ? "" : " – ohne Stufe in der Strömipedia, die Freigabe wirkt nicht"}</span></label>`).join("") || '<div class="muted small">Keine weiteren Konten.</div>'}</div>` : ""}
       ${p.can_share ? `<h3 class="abgesetzt">Lesen einschränken</h3>
@@ -2659,7 +2699,7 @@
       `<button type="button" class="farbe${name === aktuell ? " on" : ""}" data-f="${esc(name)}" title="${esc(name)}"
         aria-label="${esc(name)}" aria-pressed="${name === aktuell}" style="background:${wert}"></button>`).join("");
     box.innerHTML = `${felder}<button type="button" class="farbe leer${aktuell ? "" : " on"}" data-f=""
-      title="Farbe der Hinweisart" aria-label="Farbe der Hinweisart" aria-pressed="${!aktuell}">✕</button>`;
+      title="Farbe der Hinweisart" aria-label="Farbe der Hinweisart" aria-pressed="${!aktuell}">${S.symbol("schliessen")}</button>`;
     document.body.appendChild(box);
     const r = anker.getBoundingClientRect();
     const w = box.offsetWidth, h = box.offsetHeight;
@@ -3180,10 +3220,12 @@
       state.dirty = true;
       const el = pm(); if (el) el.focus();
     };
+    // Tab und Umschalt+Tab verlassen den Text außerhalb von Listen und Tabellen (UI/UX-Audit L4-03) – außer im Einfügemenü.
+    S.tabDurchlassen(root, () => !!slash);
     root.addEventListener("keydown", (e) => {
       /* Esc führt aus dem Text hinaus (Plan Phase 6, B1): Tab rückt in Listen ein und springt in Tabellen zur nächsten
-         Zelle, außerhalb davon schluckt der Editor ihn – mit der Tastatur kam man aus der Schreibfläche nicht mehr heraus
-         (WCAG 2.1.2). Steht noch ein Menü am Text (Formatleiste, Blockmenü), schließt Esc erst das, das nächste Esc
+         Zelle, außerhalb davon schluckte der Editor ihn – mit der Tastatur kam man aus der Schreibfläche nicht mehr heraus
+         (WCAG 2.1.2; seit L4-03 lässt S.tabDurchlassen ihn dort durch, Esc bleibt der angesagte Weg). Steht noch ein Menü am Text (Formatleiste, Blockmenü), schließt Esc erst das, das nächste Esc
          setzt den Fokus auf „Lesen“ (neue Seite: „Anlegen“); von dort geht es mit Tab weiter. Wo das steht: Menü „Mehr“
          („Text verlassen – Esc“), als Beschreibung der Schreibfläche für Vorleseprogramme und in docs/Editor. */
       if (e.key === "Escape" && !slash && !e.isComposing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
@@ -3546,8 +3588,96 @@
     // Zwei weitere Griffe nur für HTML-Bausteine: unten die Höhe, in der Ecke beides.
     const handleUnten = document.createElement("div"); handleUnten.className = "ed-resize unten hidden"; handleUnten.title = "Ziehen für die Höhe"; handleUnten.setAttribute("role", "button"); handleUnten.setAttribute("aria-label", "Höhe des Bausteins ändern"); document.body.appendChild(handleUnten);
     const handleEcke = document.createElement("div"); handleEcke.className = "ed-resize ecke hidden"; handleEcke.title = "Ziehen für Breite und Höhe"; handleEcke.setAttribute("role", "button"); handleEcke.setAttribute("aria-label", "Breite und Höhe des Bausteins ändern"); document.body.appendChild(handleEcke);
+    /* Die angetippte Tabellenzelle sichtbar markieren (WI-01): Auf sie beziehen sich Zeile und Spalte der Leiste. Eine
+       Klasse an der Zelle hielte nicht – die gehört ProseMirror und wird bei jedem Neuzeichnen ersetzt. Darum ein Rahmen
+       darüber wie beim Bild (frame), nachgeführt nach jedem Tabellenbefehl und beim Rollen. */
+    const zellRahmen = document.createElement("div"); zellRahmen.className = "ed-zelle-rahmen hidden"; document.body.appendChild(zellRahmen);
     let ctxTarget = null;
-    const hideCtx = () => { if (emojiZu) emojiZu(); if (farbZu) farbZu(); ctx.classList.add("hidden"); [frame, handle, handleUnten, handleEcke].forEach((g) => g.classList.add("hidden")); if (ctxTarget && ctxTarget.classList) ctxTarget.classList.remove("ed-selected"); ctxTarget = null; };
+    let ctxAnker = null;
+    const hideCtx = () => { if (emojiZu) emojiZu(); if (farbZu) farbZu(); ctx.classList.add("hidden"); [frame, handle, handleUnten, handleEcke, zellRahmen].forEach((g) => g.classList.add("hidden")); if (ctxTarget && ctxTarget.classList) ctxTarget.classList.remove("ed-selected"); ctxTarget = null; ctxAnker = null; };
+    /* Wo die Leiste steht (UI/UX-Audit WI-01): Sie stand immer 8 px unter dem ganzen Block – bei einer hohen Tabelle oder
+       einem Querbild unter dem Fensterrand (am Fold bei y 1436 von 653 px, am Telefon quer jede mittlere Tabelle), und
+       Zeilen, Spalten, Bildgröße oder Löschen gab es nur dort. Jetzt richtet sie sich nach der angetippten Zelle bzw. dem
+       sichtbaren Teil des Blocks: darunter, wenn dort Platz ist, sonst darüber, sonst am unteren Rand des sichtbaren
+       Bereichs. Am Finger bis 640 px Breite und bei wenig Höhe (≤ 500 px) dockt sie unten im sichtbaren Bereich an
+       (visualViewport, wie das „/“-Menü – mit offener Tastatur auch über ihr) und folgt ihm; die angetippte Stelle rollt
+       bei Bedarf darüber. */
+    const ctxAndocken = window.matchMedia("(pointer: coarse) and (max-width: 640px), (pointer: coarse) and (max-height: 500px)");
+    const ctxLage = (rollen) => {
+      if (ctx.classList.contains("hidden") || !ctxAnker || !ctxAnker.isConnected) return;
+      const vv = window.visualViewport;
+      const sichtOben = vv ? vv.offsetTop : 0, sichtUnten = sichtOben + (vv ? vv.height : window.innerHeight);
+      const oben = Math.max(sichtOben, verdeckteHoehe()) + 8, unten = sichtUnten - 8;
+      const angedockt = ctxAndocken.matches;
+      ctx.classList.toggle("angedockt", angedockt);
+      const w = ctx.offsetWidth, h = ctx.offsetHeight;
+      const r = ctxAnker.getBoundingClientRect();
+      if (angedockt) {
+        // Fest im Fenster: Das Blättern verschiebt sie nicht, nur der sichtbare Bereich (Tastatur, Zoom).
+        ctx.style.left = `${Math.max(8, Math.round((window.innerWidth - w) / 2))}px`;
+        ctx.style.top = `${Math.round(unten - h)}px`;
+        const frei = unten - h - 8;
+        if (rollen && r.bottom > frei && r.height < frei - oben) window.scrollBy(0, Math.ceil(r.bottom - frei));
+        return zelleZeigen();
+      }
+      const rOben = Math.max(r.top, oben), rUnten = Math.min(r.bottom, unten);
+      const y = rUnten + 8 + h <= unten ? rUnten + 8 : rOben - 8 - h >= oben ? rOben - 8 - h : unten - h;
+      ctx.style.left = `${window.scrollX + Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
+      ctx.style.top = `${window.scrollY + Math.max(oben, y)}px`;
+      zelleZeigen();
+    };
+    const zelleZeigen = () => {
+      const c = ctxAnker && ctxAnker.isConnected && ctxAnker.matches("td, th") ? ctxAnker : null;
+      if (!c || ctx.classList.contains("hidden")) return zellRahmen.classList.add("hidden");
+      const r = c.getBoundingClientRect();
+      zellRahmen.classList.remove("hidden");
+      /* Rollt die Zelle unter die klebende Kopfzeile, zeichnete sich der Rahmen über „☰“ und dem Titel (Prüfung P1-B02) –
+         er wird auf den Teil darunter beschnitten. */
+      const verdeckt = Math.max(0, Math.min(r.height, verdeckteHoehe() - r.top));
+      Object.assign(zellRahmen.style, { left: `${window.scrollX + r.left}px`, top: `${window.scrollY + r.top}px`,
+        width: `${r.width}px`, height: `${r.height}px`, clipPath: verdeckt ? `inset(${Math.ceil(verdeckt)}px 0 0 0)` : "" });
+    };
+    // Nach einem Tabellenbefehl steht die Zelle woanders (oder ist neu gezeichnet) – die Auswahl sagt, welche es ist.
+    const zelleNachBefehl = () => requestAnimationFrame(() => {
+      const n = document.getSelection() && document.getSelection().anchorNode;
+      const el = n && (n.nodeType === 1 ? n : n.parentElement);
+      const c = el && pm() && pm().contains(el) ? el.closest("td, th") : null;
+      if (c) { ctxAnker = c; ctxTarget = c; }
+      zelleZeigen();
+    });
+    // Eine breite Tabelle rollt in sich – der Rahmen rollt mit.
+    const zelleBeimRollen = () => { if (!zellRahmen.classList.contains("hidden")) zelleZeigen(); };
+    document.addEventListener("scroll", zelleBeimRollen, true);
+    /* Rahmen und Leiste folgen der Schreibmarke (Prüfung P1-A01): Zeile und Spalte der Leiste bearbeiten, wo die Auswahl
+       von Toast UI steht. Wanderte die Marke mit Pfeil oder Tab in eine andere Zelle, zeigte der Rahmen weiter die
+       angetippte – „Zeile löschen“ traf eine andere Zeile als die markierte. Jetzt gehen Rahmen und Leiste mit; verlässt
+       die Marke die Tabelle, schließt die Leiste; wächst die Zelle beim Tippen, wächst der Rahmen mit. Eine markierte
+       Textstelle regelt onSelection (Textleiste), eine über mehrere Zellen gezogene Auswahl bleibt dem Verbinden. */
+    let zellLauf = 0;
+    const zelleBeiAuswahl = () => {
+      if (zellLauf || ctx.classList.contains("hidden") || !ctxAnker || !ctxAnker.matches("td, th")) return;
+      zellLauf = requestAnimationFrame(() => {
+        zellLauf = 0;
+        if (ctx.classList.contains("hidden") || !ctxAnker || !ctxAnker.matches("td, th")) return;
+        const el = pm(), sel = document.getSelection();
+        if (!el || !sel || !sel.rangeCount || !sel.isCollapsed || !el.contains(sel.focusNode)) return;
+        if (el.querySelector("td.toastui-editor-cell-selected, th.toastui-editor-cell-selected")) return;
+        const c = zelleUm(sel.focusNode);
+        if (!c) return hideCtx();
+        if (c === ctxAnker) return zelleZeigen();
+        // Eine andere Tabelle (oder die Zelle ist neu gezeichnet): die Leiste neu für sie, sonst nur ihr Ort.
+        if (!ctxAnker.isConnected || c.closest("table") !== ctxAnker.closest("table")) { hideCtx(); ctxTarget = c; return tableMenu(c); }
+        ctxAnker = c; ctxTarget = c;
+        ctxLage(true);
+      });
+    };
+    document.addEventListener("selectionchange", zelleBeiAuswahl);
+    const ctxNachfuehren = () => { if (ctxAndocken.matches) ctxLage(false); zelleZeigen(); };
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", ctxNachfuehren);
+      window.visualViewport.addEventListener("scroll", ctxNachfuehren);
+    }
+    window.addEventListener("resize", ctxNachfuehren);
     const placeCtx = (el, html, wire, name) => {
       hideBubble();                                  // Block- und Textleiste schließen sich aus
       ctx.innerHTML = html;
@@ -3560,10 +3690,8 @@
       });
       ctx.classList.remove("hidden");
       if (wire) wire(ctx);
-      const r = el.getBoundingClientRect();
-      const w = ctx.offsetWidth;
-      ctx.style.left = `${window.scrollX + Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
-      ctx.style.top = `${window.scrollY + r.bottom + 8}px`;
+      ctxAnker = el;
+      ctxLage(true);
     };
     /* Die Knöpfe tragen nur noch Symbole – der title ist damit zugleich ihr zugänglicher Name. */
     const btn = (attr, val, title, label, cls) =>
@@ -4129,7 +4257,7 @@
             + btn("data-act", "del", "Block löschen", I.papierkorb, "danger");
       // Ohne Maus gibt es keinen Ziehgriff – dann verschieben zwei Knöpfe den Block.
       if (window.matchMedia("(max-width: 760px), (pointer: coarse)").matches) {
-        html += `<span class="sep"></span>${btn("data-move", -1, "Nach oben", "↑", "num")}${btn("data-move", 1, "Nach unten", "↓", "num")}`;
+        html += `<span class="sep"></span>${btn("data-move", -1, "Nach oben", S.symbol("pfeil-hoch"))}${btn("data-move", 1, "Nach unten", S.symbol("pfeil-runter"))}`;
       }
       placeCtx(el, html, (box) => {
         box.querySelectorAll("[data-cols]").forEach((x) => x.onclick = () => {
@@ -4165,7 +4293,7 @@
         ${btn("data-align", "left", "Spalte linksbündig", I.linksb)}${btn("data-align", "center", "Spalte zentriert", I.mittig)}${btn("data-align", "right", "Spalte rechtsbündig", I.rechtsb)}<span class="sep"></span>
         ${btn("data-cmd", "mergeCells", "Zellen verbinden", I.verbinden)}${btn("data-cmd", "splitCells", "Zellen wieder teilen", I.teilen2)}<span class="sep"></span>
         ${btn("data-cmd", "removeTable", "Tabelle löschen", I.papierkorb, "danger")}`;
-      placeCtx(table, html, (box) => {
+      placeCtx(cell, html, (box) => {
         box.querySelectorAll("[data-cmd]").forEach((x) => x.onclick = () => {
           /* Verbinden braucht mehrere markierte Zellen, teilen eine verbundene. Ohne das täte
              der Befehl nichts – und ein Knopf, der wortlos nichts tut, sieht nach einem Fehler
@@ -4178,15 +4306,16 @@
           if (x.dataset.cmd === "splitCells") {
             const verbunden = (c) => c.colSpan > 1 || c.rowSpan > 1;
             const markiert = [...table.querySelectorAll("td.toastui-editor-cell-selected, th.toastui-editor-cell-selected")];
-            if (!(markiert.length ? markiert : [cell]).some(verbunden)) {
+            if (!(markiert.length ? markiert : [ctxAnker || cell]).some(verbunden)) {
               return toast("Diese Zelle ist nicht verbunden.", true);
             }
           }
           ed.exec(x.dataset.cmd);
           state.dirty = true;
           if (x.dataset.cmd === "removeTable") hideCtx();
+          else zelleNachBefehl();
         });
-        box.querySelectorAll("[data-align]").forEach((x) => x.onclick = () => { ed.exec("alignColumn", { align: x.dataset.align }); state.dirty = true; });
+        box.querySelectorAll("[data-align]").forEach((x) => x.onclick = () => { ed.exec("alignColumn", { align: x.dataset.align }); state.dirty = true; zelleNachBefehl(); });
       }, "Tabelle");
     };
 
@@ -4978,11 +5107,19 @@
       document.removeEventListener("keydown", onEscape);
       document.removeEventListener("edlayout:geschuetzt", onSchutz);
       window.removeEventListener("blur", onFensterBlur);
+      if (window.visualViewport) {
+        window.visualViewport.removeEventListener("resize", ctxNachfuehren);
+        window.visualViewport.removeEventListener("scroll", ctxNachfuehren);
+      }
+      window.removeEventListener("resize", ctxNachfuehren);
+      document.removeEventListener("scroll", zelleBeimRollen, true);
+      document.removeEventListener("selectionchange", zelleBeiAuswahl);
+      if (zellLauf) cancelAnimationFrame(zellLauf);
       if (breitenLauf) cancelAnimationFrame(breitenLauf);
       if (emojiZu) emojiZu();
       if (farbZu) farbZu();
       cropSchliessen();                              // sonst bliebe der Rahmen über der Seite liegen
-      bubble.remove(); menu.remove(); ctx.remove(); frame.remove(); handle.remove(); handleUnten.remove(); handleEcke.remove();
+      bubble.remove(); menu.remove(); ctx.remove(); zellRahmen.remove(); frame.remove(); handle.remove(); handleUnten.remove(); handleEcke.remove();
       origDestroy();
     };
   }
@@ -5015,7 +5152,7 @@
     };
     if (opt.spaeter) {
       grid.classList.add("em-zu");
-      grid.innerHTML = '<button type="button" class="btn secondary small em-zeigen">Emoji-Auswahl zeigen</button>';
+      grid.innerHTML = '<button type="button" class="btn secondary small em-zeigen">Emoji-Auswahl anzeigen</button>';
       grid.querySelector(".em-zeigen").addEventListener("click", () => { zeichnen(); if (grid.firstElementChild) grid.firstElementChild.focus(); });
     } else zeichnen();
     const knoepfe = grid.children;
@@ -5277,7 +5414,7 @@
       && document.activeElement.closest(".mode-toggle")) || document.activeElement === zeilenMehr));
     content.innerHTML = `
       <div class="wiki-head editing-head">
-        <button class="btn secondary small kopfknopf baum-knopf" id="pg-baum" type="button" title="Seiten" aria-label="Seiten" aria-controls="wiki-side" aria-expanded="${side.classList.contains("open")}">☰</button>
+        <button class="btn secondary small kopfknopf baum-knopf" id="pg-baum" type="button" title="Seiten" aria-label="Seiten" aria-controls="wiki-side" aria-expanded="${side.classList.contains("open")}">${S.symbol("menue")}</button>
         ${krumenPfad(crumbs, p, isNew)}
         <div class="btn-row">
           <span class="muted small" id="ed-status" role="status" aria-live="polite"></span>
@@ -5288,7 +5425,7 @@
           ${isNew ? '<button class="btn secondary small" id="ed-cancel">Verwerfen</button>'
                   + '<button class="btn small" id="ed-save">Anlegen</button>' : ""}
           ${tocKnopf()}
-          <button class="btn secondary small kopfknopf" id="ed-more" type="button" title="Weitere Werkzeuge" aria-label="Mehr: weitere Werkzeuge">${kopfInhalt("⋯", "Mehr")}</button>
+          <button class="btn secondary small kopfknopf" id="ed-more" type="button" title="Weitere Werkzeuge" aria-label="Mehr: weitere Werkzeuge">${kopfInhalt(S.symbol("mehr"), "Mehr")}</button>
         </div>
       </div>
       <div class="wiki-editor">
@@ -5298,6 +5435,7 @@
       </div>`;
     wireLinks(content);          // die Brotkrumen im Editorkopf bleiben Anwendungslinks
     kopfBeobachten();
+    standZeichenBeobachten();
     if (vomUmschalter) { const an = content.querySelector(".mode-toggle button.on"); if (an) an.focus({ preventScroll: true }); }
     // Die erste Überschrift IST der Seitentitel – wie in Docmost. Fehlt sie, wird sie ergänzt.
     const titelZeile = (md) => {
@@ -5407,7 +5545,7 @@
          Stelle beim Tippen ins Bild, kennt aber nur den Fensterrand – stand die Titelzeile unter Bauchbinde und
          Artikel-Leiste, tippte man blind. scrollThreshold und scrollMargin rechnen deren Höhe mit ein. Der Plugin kopiert
          seine Angaben beim Anlegen; ProseMirror liest sie aber bei jedem Rollen neu (someProp) – deshalb als Getter
-         nachträglich, damit Drehen, Tastatur und die nicht klebende Leiste bis 500 px Höhe gleich mitzählen. */
+         nachträglich, damit Drehen, Tastatur und die nicht klebende Leiste bis 560 px Höhe gleich mitzählen. */
       const leistenAbstand = ({ pmState }) => ({
         wysiwygPlugins: [() => {
           const plugin = new pmState.Plugin({ props: {} });
@@ -5699,6 +5837,7 @@
        Tastendruck neu. Der Text bleibt im Editor stehen, damit man ihn kopieren kann. */
     let verweigert = false;
     let leerGemeldet = false;          // der Hinweis kommt einmal je Bearbeitung, nicht je Lauf
+    let fehlerGemeldet = false;        // „Nicht gespeichert“ meldet sich einmal je Ausfall, bis wieder gespeichert ist
     // Der Stand, wie er in der Datenbank steht – nicht die Editorfassung mit den $$-Marken.
     const urText = String(p.content || "");
     let gesichert = urText;
@@ -5787,6 +5926,7 @@
         // zwar richtig, aber Statuszeile und Adresszeile gehören jetzt einer anderen Seite.
         if (!lebt || state.editor !== meinEditor) return true;
         state.dirty = false;
+        fehlerGemeldet = false;
         gespeichertAnzeige = `Gespeichert ${uhrzeit()}${EDMD.repariert() ? " – unvollständige Marken entfernt" : ""}`;
         // Während der Anfrage weitergeschrieben: Das Neue ist noch nicht gespeichert, der Nachschlag kommt.
         stand(editorStand() !== md ? "Ungespeichert" : gespeichertAnzeige, EDMD.repariert());
@@ -5811,6 +5951,14 @@
         }
         stand(konflikt ? "Nicht gespeichert – die Seite wurde zwischenzeitlich geändert" : "Nicht gespeichert", true);
         if (konflikt) toast(e.message, true);
+        /* Sonst (ohne Netz, Server nicht erreichbar) stand es nur in der Kopfzeile – die am Fold nicht zu sehen war
+           (UI/UX-Audit WI-03). Einmal je Ausfall eine Meldung; der nächste Tastendruck versucht es wieder. */
+        else if (!fehlerGemeldet) {
+          fehlerGemeldet = true;
+          // Nicht jede Meldung endet mit einem Satzzeichen („Fehler 502“) – sonst liefe sie in den nächsten Satz (P1-A03).
+          const grund = String(e.message || "Fehler").trim().replace(/([^.!?…])$/, "$1.");
+          toast(`Nicht gespeichert: ${grund} Dein Text steht noch im Editor – beim nächsten Tippen wird es wieder versucht.`, true);
+        }
         return false;
       } finally {
         sichertGerade = false;
@@ -5896,20 +6044,28 @@
     if (mehr) mehr.onclick = () => {
       const box = document.createElement("div");
       box.className = "tree-menu";
+      // Steht der Speicherstand nur als Marke an „⋯“, nennt das Menü ihn ausgeschrieben (WI-03). „Verwerfen“ weicht in
+      // einer schmalen Kopfzeile hierher aus (app.css, WI-02) – mit derselben Rückfrage wie der Knopf.
+      const st = $("#ed-status");
+      const standText = st && standAlsZeichen.matches ? st.textContent.trim() : "";
+      const verwerfenHier = !!abbrechen && !abbrechen.offsetWidth;
       box.innerHTML = `
+        ${standText ? `<p class="menue-stand${st.classList.contains("warn") ? " warn" : ""}">${esc(standText)}</p><hr class="menue-trenner">` : ""}
         <button type="button" data-a="suchen">Suchen und ersetzen <span class="muted small">Strg+Umschalt+F</span></button>
         <button type="button" data-a="klar">Formatierung entfernen <span class="muted small">Strg+\\</span></button>
         <button type="button" data-a="kopieren">Als Markdown kopieren <span class="muted small">Strg+Umschalt+C</span></button>
         <button type="button" data-a="hinaus">Text verlassen, weiter mit Tab <span class="muted small">Esc</span></button>
         ${tocMenueEintrag()}
         ${isNew ? "" : '<button type="button" data-a="verlauf">Verlauf</button>'}
-        ${anleitungUrl("editor") ? `<a href="${esc(anleitungUrl("editor"))}" target="_blank" rel="noopener">Anleitung zum Editor</a>` : ""}`;
+        ${anleitungUrl("editor") ? `<a href="${esc(anleitungUrl("editor"))}" target="_blank" rel="noopener">Anleitung zum Editor</a>` : ""}
+        ${verwerfenHier ? '<hr class="menue-trenner"><button type="button" data-a="verwerfen">Verwerfen</button>' : ""}`;
       const zu = S.menueSchwebend(mehr, box);
       box.addEventListener("click", (e) => {
         const b = e.target.closest("button[data-a]");
         if (!b) return;
         zu();
-        if (b.dataset.a === "suchen" && state.editorSuchen) state.editorSuchen();
+        if (b.dataset.a === "verwerfen") verwerfen();
+        else if (b.dataset.a === "suchen" && state.editorSuchen) state.editorSuchen();
         else if (b.dataset.a === "klar" && state.editorKlartext) state.editorKlartext();
         else if (b.dataset.a === "kopieren" && state.editorCopyMd) state.editorCopyMd();
         else if (b.dataset.a === "hinaus") editorHinaus();
@@ -5929,22 +6085,25 @@
         await show(p.slug);
         // Am Telefon steht der Umschalter der Leseansicht nicht (F24) – dort führt „⋯“ in der Suchzeile zurück zu „Bearbeiten“.
         const an = kopfImMenue() ? zeilenMehr : content.querySelector(".mode-toggle button.on");
-        if (vomUmschalter && an && document.activeElement === document.body) an.focus({ preventScroll: true });
+        if (vomUmschalter && an && S.fokusFrei()) an.focus({ preventScroll: true });
       };
       lesen();
     };
     /* "Verwerfen" gibt es nur bei einer neuen Seite: die steht noch nirgends und wird
        ausdrücklich angelegt. Eine vorhandene Seite schreibt der Editor von allein – dort
-       gäbe es nichts zu verwerfen; ältere Stände holt der Verlauf zurück. */
+       gäbe es nichts zu verwerfen; ältere Stände holt der Verlauf zurück.
+       Ist schon etwas eingegeben, fragt es wie jeder andere Weg aus der neuen Seite „Neue Seite verwerfen?“ (leaveEditor,
+       Standard „Weiter bearbeiten“) – vorher waren die Eingaben nach einem Fehltipp ohne Rückfrage fort (UI/UX-Audit
+       WI-02). Erst die Bestätigung ruft verwerfen noch einmal auf, dann ohne Frage. */
     const abbrechen = $("#ed-cancel");
-    if (abbrechen) abbrechen.onclick = () => {
+    const verwerfen = () => {
       clearTimeout(sicherLauf);
-      state.dirty = false;
-      if (!leaveEditor()) return;
+      if (!leaveEditor(verwerfen)) return;
       dropDraft();
       state.dropDraft = null;
       show(p.parent_id && state.byId.get(p.parent_id) ? state.byId.get(p.parent_id).slug : slugFromPath());
     };
+    if (abbrechen) abbrechen.onclick = verwerfen;
     // Nur noch für eine neue Seite: sie wird ausdrücklich angelegt, danach schreibt der
     // Editor von allein.
     let speichertGerade = false;
@@ -5996,7 +6155,7 @@
     try { revs = (await api(`/api/wiki/pages/${p.id}/revisions`)).revisions; } catch (e) { return toast(e.message, true); }
     dialog(`<h2>Verlauf: ${esc(p.title)}</h2>
       <ul class="rev-list" style="list-style:none;padding:0;margin:10px 0">${revs.map((r, i) => `
-        <li><span>${fmtDate(r.created_at, true)}</span><span class="muted small">${esc(r.user_name || "")} · ${(r.size / 1000).toFixed(1)} kB${i === 0 ? " · aktuell" : ""}</span>
+        <li><span>${fmtDate(r.created_at, true)}</span><span class="muted small">${esc(r.user_name || "")} · ${S.groesse(r.size)}${i === 0 ? " · aktuell" : ""}</span>
           <span class="btn-row" style="margin-left:auto"><button class="btn secondary small" data-view="${r.id}">Ansehen</button>${i < revs.length - 1 ? `<button class="btn secondary small" data-diff="${i}">Änderungen</button>` : ""}${i > 0 && p.can_edit ? `<button class="btn secondary small" data-restore="${r.id}">Wiederherstellen</button>` : ""}</span></li>`).join("")}</ul>
       <div id="rev-view"></div>
       <div class="dlg-actions"><button class="btn secondary" data-close type="button">Schließen</button></div>`,
@@ -6091,11 +6250,11 @@
   /* ======================================================================
      Start
      ====================================================================== */
-  // „Neue Seite“ steht nur ab Redakteur da (wiki.html). Unter der offenen Seite nur, wenn dort angelegt werden darf
+  // „Seite anlegen“ steht nur ab Redakteur da (wiki.html). Unter der offenen Seite nur, wenn dort angelegt werden darf
   // (can_create, z. B. nicht im freigegebenen Abschnitt) – sonst auf der obersten Ebene statt einer 403.
   const neueSeiteKnopf = $("#btn-new-page");
   if (neueSeiteKnopf) neueSeiteKnopf.addEventListener("click", () => { side.classList.remove("open"); neueSeite(state.current && state.current.can_create ? state.current.id : null); });
-  /* „Neue Seite“ ist rot, solange in der Textspalte keine andere Hauptaktion steht – je Ansicht ein roter Knopf (UI/UX vor
+  /* „Seite anlegen“ ist rot, solange in der Textspalte keine andere Hauptaktion steht – je Ansicht ein roter Knopf (UI/UX vor
      dem Merge C2). Grau wird er nur neben einem roten Knopf dort: „Anlegen“ im Editor einer neuen Seite, „Entwurf
      übernehmen“ bzw. „Entwurf anzeigen“ über dem Editor, „Erste Seite anlegen“ auf der leeren Übersicht. Seit Plan
      Phase 5d (F20) nicht mehr beim Bearbeiten an sich: Der Umschalter Lesen/Bearbeiten zeigt seinen Zustand mit Rand und

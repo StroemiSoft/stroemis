@@ -56,7 +56,8 @@ def test_statisch():
     css, common = lies("app/static/css/app.css"), lies("app/static/js/common.js")
     # Startseite: kurzer Platzhalter, keine Kachel der Strömipedia (samt ihrer Zeilenarten), Modul nur bei mehreren.
     assert 'placeholder="Strömipedia durchsuchen …" data-platzhalter-kurz="Strömipedia"' in start_html
-    assert "suchfeld.placeholder = mass.measureText(lang).width <= platz ? lang : kurz;" in start_js
+    # Seit dem UI/UX-Audit (11.12.2026, LS-G01) misst common.js für alle Felder mit Kurzform, start.js nicht mehr selbst.
+    assert "const passt = (t) => kurzMesser.measureText(t).width <= platz;" in common and "measureText" not in start_js
     assert "_wiki_kachel" not in start_py and "wiki_neu" not in start_js and "seiten_frei" not in start_js
     assert "updated_by" not in re.search(r'_ABSCHNITT_SPALTEN = \(([^)]*)\)', lies("app/api_wiki.py")).group(1)
     assert "const mehrereModule = new Set(zeilen.map((z) => z.modul)).size > 1;" in start_js
@@ -82,8 +83,9 @@ def test_statisch():
     # F18: Wort und Zeichen in den Kopfknöpfen, Name im aria-label beginnt mit dem Wort.
     assert 'aria-label="Kommentieren">${kopfInhalt(I.kommentar, "Kommentieren")}</button>' in wiki
     assert 'aria-label="Teilen">${kopfInhalt(I.teilen, "Teilen")}</button>' in wiki
-    assert 'aria-label="Mehr: weitere Aktionen">${kopfInhalt("⋯", "Mehr")}</button>' in wiki
-    assert 'aria-label="Mehr: weitere Werkzeuge">${kopfInhalt("⋯", "Mehr")}</button>' in wiki
+    # Zeichen „mehr“ aus dem gemeinsamen Satz statt „⋯“ (UI/UX-Audit 11.12.2026, DS-04).
+    assert 'aria-label="Mehr: weitere Aktionen">${kopfInhalt(S.symbol("mehr"), "Mehr")}</button>' in wiki
+    assert 'aria-label="Mehr: weitere Werkzeuge">${kopfInhalt(S.symbol("mehr"), "Mehr")}</button>' in wiki
     assert "@container wiki-kopf (min-width: 560px) {" in css
     # F19: kein „＋“, „Symbol ändern“ im Menü der Seite.
     code = re.sub(r"/\*.*?\*/", "", wiki, flags=re.S)
@@ -201,7 +203,8 @@ KOPF = """(() => { const h = document.querySelector('.wiki-head');
   const sicht = (e) => e.getClientRects().length && getComputedStyle(e).display !== 'none';
   return { knoepfe: [...h.querySelectorAll('.btn-row > *')].filter(sicht).map((e) => e.id || e.className),
     worte: [...h.querySelectorAll('.kopfknopf')].filter(sicht).map((k) => [k.id, k.innerText.trim(), k.getAttribute('aria-label')]),
-    mitten: [...h.querySelectorAll('.btn-row > *')].filter(sicht).map((e) => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2)),
+    mitten: [...h.querySelectorAll('.btn-row > *')].filter(sicht).filter((e) => getComputedStyle(e).position !== 'absolute')
+      .map((e) => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2)),
     hoehe: Math.round(h.getBoundingClientRect().height), pfad: h.querySelector('.krumen') ? h.querySelector('.krumen').innerText.replace(/\\s+/g, ' ').trim() : null,
     neu: document.getElementById('btn-new-page') && getComputedStyle(document.getElementById('btn-new-page')).backgroundColor }; })()"""
 UMSCHALTER = """(() => { const on = document.querySelector('.mode-toggle button.on'); const st = getComputedStyle(on);
@@ -281,7 +284,7 @@ def kopf_telefon(u, p):
         angebot_weg(s)
         assert da(s, "document.querySelector('#pg-more') && document.querySelector('#wiki-mehr').offsetWidth", 15)
         assert not s.js("document.querySelector('#wiki-content > .wiki-head').getClientRects().length"), "Artikel-Leiste steht"
-        assert s.js("document.getElementById('wiki-mehr').innerText.trim()") == "⋯"
+        assert s.js("!!document.querySelector('#wiki-mehr use[href=\"#sym-mehr\"]')")   # Zeichen „mehr“ statt „⋯“ (DS-04)
         t = s.js(f"({TREFFER})('#wiki-mehr')")
         assert t["b"] >= 44 and t["h"] >= 44 and t["trifft"], t
         fehlerfrei(s, "Kopf 360")
@@ -291,8 +294,11 @@ def kopf_telefon(u, p):
         s.js("document.querySelector('.menue-schwebend [data-a=\"edit\"]').click(); true")
         assert da(s, "document.body.classList.contains('editing') && document.querySelector('#ed-more')", 15)
         k = s.js(KOPF)
-        assert [w[:2] for w in k["worte"]] == [["pg-baum", "☰"], ["ed-more", "⋯"]], k
+        # Nur die gezeichneten Zeichen „menue“ und „mehr“ (DS-04, kein Text), der Name steht in aria-label.
+        assert k["worte"] == [["pg-baum", "", "Seiten"], ["ed-more", "", "Mehr: weitere Werkzeuge"]], k
         assert max(k["mitten"]) - min(k["mitten"]) <= 2, k
+        # Bis 360 px steht der Speicherstand als Zeichen an „⋯“ statt in der Zeile (UI/UX-Audit WI-03, Dezember 2026).
+        assert s.js("getComputedStyle(document.querySelector('#ed-status')).position") == "absolute"
         for sel in ("#ed-more", "#ed-read", ".mode-toggle button.on"):
             t = s.js(f"({TREFFER})({json.dumps(sel)})")
             assert t["b"] >= 44 and t["h"] >= 44 and t["trifft"], (sel, t)

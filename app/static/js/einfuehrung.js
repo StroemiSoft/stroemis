@@ -44,6 +44,8 @@
   const ZUSTAND = "stroemis-uebung";          // Übungszustand dieses Reiters: {modul, teil, ablauf, schritt, z}
   const RUHE = "stroemis-uebung-ruhe";        // Module, deren Angebot in diesem Reiter schweigt (nach Ende/Unterbrechen)
   const ABLAGE = "stroemis-uebung-ablage";    // Übungsablage dieses Reiters: {lokal: {…}, sitzung: {…}}
+  const HINWEIS = "stroemis-uebung-hinweis";  // Meldung für die nächste Seite dieses Reiters (nach „Übung unterbrechen“)
+  const IM_PROFIL = "Die Übung findest du jederzeit im Profil unter „Einführungen“.";
   const echtFetch = window.fetch.bind(window);
   const echtOpen = window.open.bind(window);
   const esc = S.esc;
@@ -852,7 +854,7 @@
   /* Leiste unten statt schwebender Blase: am Telefon hochkant (schmal) und bei geringer Höhe – Telefon quer (Befund B1
      der Browserprüfung vom 04.11.2026) –, dazu in einem Schritt, in dem die Blase neben dem Ziel keinen Platz fand
      (engLeiste, lage). Das Angebot folgt derselben Regel. */
-  const schmal = () => window.innerWidth < 600 || window.innerHeight < 520;
+  const schmal = () => window.innerWidth < 600 || window.innerHeight <= 560;   // „flach“ wie app.css (bis 560 px Höhe, S8)
   let engLeiste = false;
   // Offene Menüs: schwebende (am Ende der Seite, über allem außer Führung und Dialogen) und aufgeklappte.
   const MENUES = ".menue-schwebend, details[open] > :is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste)";
@@ -952,7 +954,9 @@
     const dialog = imDialog ? blase.parentElement.getBoundingClientRect() : null;
     const knoepfe = imDialog ? [...blase.parentElement.querySelectorAll(DIALOGKNOEPFE)]
       .filter((k) => k.getClientRects().length && !k.closest(".fuehrung-blase") && !(zielEl && (k === zielEl || k.contains(zielEl))))
-      .map((k) => k.getBoundingClientRect()) : [];
+      // 2 px Abstand: ueber() lässt 1 px Überlappung durchgehen – an einem Knopf ist das schon zu viel (Großansicht der
+      // Ankerplätze am Rechner, UI/UX-Audit 11.12.2026: die Blase lag 1 px auf „Auf Karte zeigen“).
+      .map((k) => { const q = k.getBoundingClientRect(); return kasten(q.left - 2, q.top - 2, q.width + 4, q.height + 4); }) : [];
     const zf = r ? zielFlaeche(zielEl) : null;
     const verboten = [zf && kasten(zf.left - 4, zf.top - 4, zf.width + 8, zf.height + 8), kopfR && kopfR.bottom > 0 && kopfR].filter(Boolean);
     const segs = segmente();
@@ -1306,6 +1310,9 @@
   function unterbrechen() {
     // Der Merker steht schon auf „unterbrochen“ beim laufenden Ablauf (gesetzt beim Start jedes Ablaufs).
     fuehrungWeg();
+    // Auf der Zielseite derselbe Hinweis wie nach „Nicht jetzt“ (UI/UX-Audit EF-08) – vorher endete die Übung ohne ein
+    // Wort, wo es weitergeht. Die Seite wechselt gleich, darum über die Ablage des Reiters.
+    sitzung.schreiben(HINWEIS, IM_PROFIL);
     verlassen(E.start);
   }
 
@@ -1452,7 +1459,7 @@
       e.currentTarget.disabled = true;
       await angebotAblehnen(an);
       weg();
-      S.toast("Die Übung findest du jederzeit im Profil unter „Einführungen“.");
+      S.toast(IM_PROFIL);
     });
     karte.querySelector("#einf-starten").addEventListener("click", async (e) => {
       const knopf = e.currentTarget;
@@ -1487,5 +1494,12 @@
   if (angebotDa()) {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", angebotPlanen, { once: true });
     else angebotPlanen();
+  }
+  // Die Meldung, die eine unterbrochene Übung dieser Seite mitgegeben hat (unterbrechen, EF-08) – einmal.
+  if (!UEBUNG && sitzung.lesen(HINWEIS)) {
+    const hinweis = sitzung.lesen(HINWEIS);
+    sitzung.weg(HINWEIS);
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => S.toast(hinweis), { once: true });
+    else S.toast(hinweis);
   }
 })();

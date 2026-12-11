@@ -331,7 +331,7 @@ def test_rechte_und_routen():
                 assert (REITER in nav) is mit, (konto, pfad)
                 assert nav.count('data-nav="formulare"') == (1 if mit else 0), (konto, pfad)
                 if mit:
-                    reiter = re.search(r'<div class="mat-reiter">(.*?)</div>', nav, re.S).group(1)
+                    reiter = re.search(r'<div class="mat-reiter rollrand">(.*?)</div>', nav, re.S).group(1)
                     assert re.findall(r'data-nav="(\w+)"', reiter) == ["dashboard", "pruefungen", "bestand", "katalog",
                                                                        "formulare"], (konto, pfad)
         for konto, pfad, mit in (("katalog", "/materialablage/katalog?uebung=verwaltung", True),

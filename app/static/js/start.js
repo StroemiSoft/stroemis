@@ -13,24 +13,8 @@
   const ziel = document.getElementById("start-inhalt");
   if (!ziel) return;
 
-  /* Platzhalter des Suchfelds (Plan Phase 5d, am 04.12.2026 entschieden): Passt „Strömipedia durchsuchen …“ nicht ganz
-     ins Feld (Telefon), steht dort der kurze aus data-platzhalter-kurz („Strömipedia“) – vorher endete er abgeschnitten.
-     Der Name des Felds für die Vorlesehilfe bleibt „Strömipedia durchsuchen“. Gemessen wird bei jeder Größenänderung
-     des Felds und noch einmal, wenn die Schrift geladen ist. */
-  const suchfeld = document.querySelector(".start-suche input[data-platzhalter-kurz]");
-  if (suchfeld && window.ResizeObserver) {
-    const lang = suchfeld.placeholder, kurz = suchfeld.dataset.platzhalterKurz;
-    const mass = document.createElement("canvas").getContext("2d");
-    const platzhalterAnpassen = () => {
-      const st = getComputedStyle(suchfeld);
-      if (!suchfeld.clientWidth || !mass) return;
-      mass.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
-      const platz = suchfeld.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight);
-      suchfeld.placeholder = mass.measureText(lang).width <= platz ? lang : kurz;
-    };
-    new ResizeObserver(platzhalterAnpassen).observe(suchfeld);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(platzhalterAnpassen);
-  }
+  /* Platzhalter des Suchfelds: Passt „Strömipedia durchsuchen …“ nicht ganz ins Feld (Telefon), steht dort der kurze aus
+     data-platzhalter-kurz („Strömipedia“) – seit dem UI/UX-Audit (11.12.2026, S6) der gemeinsame Baustein in common.js. */
 
   /* Die Wörter zu den Zeilen: [Einzahl, Mehrzahl] hinter der Zahl. Arten wie in app/start.py; was dort in ZU_ERLEDIGEN
      steht, erscheint nur unter „Zu erledigen“ (mit dem Modul darunter) – darum ohne „davon“ und mit „Artikel“, wo die Kachel
@@ -75,12 +59,13 @@
 
   /* „Zu erledigen“: eine Liste über alle Module in der Reihenfolge des Servers (dringendes zuerst). Unter jeder Zeile steht
      ihr Modul, sobald die Zeilen aus mehr als einem Modul kommen (Plan Phase 5d, F49 – vorher viermal „Materialablage“ beim
-     Materialwart). Nichts zu tun: ein ruhiger Satz statt des Abschnitts. Die Zahlen stehen rechtsbündig untereinander wie in den Kacheln (--ziffern,
+     Materialwart). Nichts zu tun: der Leerzustand (.leerzustand, ein Baustein für alle Module – UI/UX-Audit, SN-07;
+     vorher ein eigener kleiner Satz) statt des Abschnitts. Die Zahlen stehen rechtsbündig untereinander wie in den Kacheln (--ziffern,
      Feinschliff 04.12.2026 – vorher begann das Wort hinter „10“ weiter rechts als hinter „7“). */
   const ziffernStil = (zeilen) => (zeilen.length > 1
     ? ` style="--ziffern: ${Math.max(1, ...zeilen.map((z) => String(Number(z.zahl)).length))}"` : "");
   function erledigenHtml(zeilen) {
-    if (!zeilen.length) return `<p class="start-ruhig start-erledigt">Gerade ist nichts zu erledigen.</p>`;
+    if (!zeilen.length) return `<div class="leerzustand start-erledigt"><strong>Gerade ist nichts zu erledigen.</strong>Neue Aufgaben aus den Modulen erscheinen hier von selbst.</div>`;
     const mehrereModule = new Set(zeilen.map((z) => z.modul)).size > 1;
     return `<section class="start-erledigen" aria-labelledby="start-erledigen-titel"><h2 id="start-erledigen-titel">Zu erledigen</h2>
       <ul class="start-zeilen"${ziffernStil(zeilen)}>${zeilen.map((z) => zeileHtml(z, mehrereModule)).join("")}</ul></section>`;
@@ -124,7 +109,7 @@
     const leer = d.lesemodus ? ["Keine freigegebenen Seiten", "Derzeit sind keine Seiten für alle Angemeldeten freigegeben."]
       : ["Die Strömipedia ist noch leer", "Sobald jemand eine Seite anlegt, steht sie hier."];
     return `<section class="section start-wiki" aria-labelledby="start-wiki-titel">
-      <div class="abschnittskopf"><h2 id="start-wiki-titel">Strömipedia</h2><a class="start-alle" href="/stroemipedia">alle<span class="nur-vorlesen"> Abschnitte</span> →</a></div>
+      <div class="abschnittskopf"><h2 id="start-wiki-titel">Strömipedia</h2><a class="start-alle" href="/stroemipedia">alle<span class="nur-vorlesen"> Abschnitte</span> ${S.symbol("pfeil-rechts")}</a></div>
       ${d.abschnitte.length ? `<ul class="wiki-karten">${karten}</ul>` : `<div class="leerzustand"><strong>${leer[0]}</strong>${leer[1]}</div>`}</section>`;
   }
 

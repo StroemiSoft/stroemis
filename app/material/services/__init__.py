@@ -16,11 +16,14 @@ OHNE_NAMEN = "(Konto ohne Namen)"
 
 class Abgelehnt(Exception):
     """Eine Antwort mit Fehlertext und Statuscode. Bewusst KEIN ValueError: den fängt
-    auth.eingabefehler_abfangen und ersetzte den Klartext durch „Unbrauchbare Eingabe.“."""
+    auth.eingabefehler_abfangen und ersetzte den Klartext durch „Unbrauchbare Eingabe.“.
+    feld: der Schlüssel des Felds in der Anfrage, das der Fehler meint – die Antwort nennt ihn („feld“), die Oberfläche
+    zeigt den Fehler dann an diesem Feld statt als Meldung oben (UI/UX-Audit 11.12.2026, MK-05; S.fehlschlag)."""
 
-    def __init__(self, meldung, code=400):
+    def __init__(self, meldung, code=400, feld=None):
         super().__init__(meldung)
         self.code = code
+        self.feld = feld
 
 
 def jetzt():
@@ -99,7 +102,7 @@ def text(d, feld, name, n=200, pflicht=False, einzeilig=True):
     if v is None:
         v = ""
     if not isinstance(v, str):
-        raise Abgelehnt(f"„{name}“ muss Text sein.")
+        raise Abgelehnt(f"„{name}“ muss Text sein.", feld=feld)
     v = v.strip()
     if einzeilig:
         v = re.sub(r"[\x00-\x1f\x7f]+", " ", v)
@@ -110,61 +113,63 @@ def text(d, feld, name, n=200, pflicht=False, einzeilig=True):
     # abwiese – Prüfung Sicherheit, S1).
     v = v.strip()
     if pflicht and not v:
-        raise Abgelehnt(f"„{name}“ fehlt.")
+        raise Abgelehnt(f"„{name}“ fehlt.", feld=feld)
     if len(v) > n:
-        raise Abgelehnt(f"„{name}“ ist zu lang (höchstens {n} Zeichen).")
+        raise Abgelehnt(f"„{name}“ ist zu lang (höchstens {n} Zeichen).", feld=feld)
     return v
 
 
-def ganzzahl(wert, name, mini=None, maxi=None, leer_erlaubt=True):
-    """Ganze Zahl oder None (leer). Wahrheitswerte und Kommazahlen sind Tippfehler, keine Zahlen."""
+def ganzzahl(wert, name, mini=None, maxi=None, leer_erlaubt=True, feld=None):
+    """Ganze Zahl oder None (leer). Wahrheitswerte und Kommazahlen sind Tippfehler, keine Zahlen. feld: der Schlüssel in
+    der Anfrage – die Fehlerantwort nennt ihn, das Formular meldet am Feld (UI/UX-Audit GV, MK-05)."""
     if wert is None or wert == "":
         if leer_erlaubt:
             return None
-        raise Abgelehnt(f"„{name}“ fehlt.")
+        raise Abgelehnt(f"„{name}“ fehlt.", feld=feld)
     if isinstance(wert, bool):
-        raise Abgelehnt(f"„{name}“ ist keine ganze Zahl.")
+        raise Abgelehnt(f"„{name}“ ist keine ganze Zahl.", feld=feld)
     if isinstance(wert, str):
         if not re.fullmatch(r"\s*-?\d{1,9}\s*", wert):
-            raise Abgelehnt(f"„{name}“ ist keine ganze Zahl.")
+            raise Abgelehnt(f"„{name}“ ist keine ganze Zahl.", feld=feld)
         wert = int(wert)
     if isinstance(wert, float):
         if not wert.is_integer():
-            raise Abgelehnt(f"„{name}“ ist keine ganze Zahl.")
+            raise Abgelehnt(f"„{name}“ ist keine ganze Zahl.", feld=feld)
         wert = int(wert)
     if not isinstance(wert, int):
-        raise Abgelehnt(f"„{name}“ ist keine ganze Zahl.")
+        raise Abgelehnt(f"„{name}“ ist keine ganze Zahl.", feld=feld)
     if (mini is not None and wert < mini) or (maxi is not None and wert > maxi):
-        raise Abgelehnt(f"„{name}“ muss zwischen {mini} und {maxi} liegen.")
+        raise Abgelehnt(f"„{name}“ muss zwischen {mini} und {maxi} liegen.", feld=feld)
     return wert
 
 
-def dezimal(wert, name, mini=None, maxi=None, stellen=1, leer_erlaubt=True):
+def dezimal(wert, name, mini=None, maxi=None, stellen=1, leer_erlaubt=True, feld=None):
     """Kommazahl oder None (leer): „57,5“ wie „57.5“ (deutsches Komma oder Punkt, auch als Zahl), gerundet auf
     `stellen` Nachkommastellen; die Grenzen gelten nach dem Runden. Wahrheitswerte sind Tippfehler, keine Zahlen; NaN
-    und Unendlich (JSON lässt „NaN“ und „Infinity“ zu) ebenso – NaN bestünde jeden Grenzvergleich. Nur ASCII-Ziffern."""
+    und Unendlich (JSON lässt „NaN“ und „Infinity“ zu) ebenso – NaN bestünde jeden Grenzvergleich. Nur ASCII-Ziffern.
+    feld wie bei ganzzahl."""
     if wert is None or wert == "":
         if leer_erlaubt:
             return None
-        raise Abgelehnt(f"„{name}“ fehlt.")
+        raise Abgelehnt(f"„{name}“ fehlt.", feld=feld)
     if isinstance(wert, bool):
-        raise Abgelehnt(f"„{name}“ ist keine Zahl.")
+        raise Abgelehnt(f"„{name}“ ist keine Zahl.", feld=feld)
     if isinstance(wert, str):
         s = wert.strip().replace(" ", "").replace(",", ".")
         if not re.fullmatch(r"-?[0-9]{1,9}(\.[0-9]{1,6})?", s):
-            raise Abgelehnt(f"„{name}“ ist keine Zahl (etwa 57,5).")
+            raise Abgelehnt(f"„{name}“ ist keine Zahl (etwa 57,5).", feld=feld)
         wert = float(s)
     if not isinstance(wert, (int, float)):
-        raise Abgelehnt(f"„{name}“ ist keine Zahl.")
+        raise Abgelehnt(f"„{name}“ ist keine Zahl.", feld=feld)
     try:
         wert = float(wert)
     except OverflowError:
-        raise Abgelehnt(f"„{name}“ ist zu groß.")
+        raise Abgelehnt(f"„{name}“ ist zu groß.", feld=feld)
     if not math.isfinite(wert):
-        raise Abgelehnt(f"„{name}“ ist keine Zahl (etwa 57,5).")
+        raise Abgelehnt(f"„{name}“ ist keine Zahl (etwa 57,5).", feld=feld)
     wert = round(wert, stellen)
     if (mini is not None and wert < mini) or (maxi is not None and wert > maxi):
-        raise Abgelehnt(f"„{name}“ muss zwischen {dezimal_text(mini, stellen)} und {dezimal_text(maxi, stellen)} liegen.")
+        raise Abgelehnt(f"„{name}“ muss zwischen {dezimal_text(mini, stellen)} und {dezimal_text(maxi, stellen)} liegen.", feld=feld)
     return wert
 
 
