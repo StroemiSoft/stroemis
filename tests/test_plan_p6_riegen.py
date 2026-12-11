@@ -72,7 +72,7 @@ def test_statisch():
     # F15: Knopfzeile klebt in allen Dialogen, im Bewertungsdialog als letztes Kind des Dialogs. Seit der Folgerunde
     # zu Phase 6 gilt die allgemeine Regel in app.css auch mit der Maus – der eigene Block der Riegenkarten ist weg.
     assert ":where(#dlg)" not in css
-    assert "\ndialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-index: 2;" in lies("app/static/css/app.css")
+    assert "\ndialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-index: calc(var(--z-inhalt) + 1);" in lies("app/static/css/app.css")   # 2 (DS-11)
     assert ".pruef-dlg .abschluss .dlg-actions" not in css and "const formularFussHtml = (modus) =>" in js
     assert "padding-top: 12px; position: relative; }" in css and ".kriterien-ergebnis li { position: relative; }" in css
     # C12, F29

@@ -48,6 +48,12 @@ def _maskottchen_daten():
     return f"data:{art};base64," + base64.b64encode(_lesen(pfad, binaer=True)).decode()
 
 
+def _favicon_pfad(static_ordner):
+    """Das Favicon (32 px) aus der Vorlage des App-Symbols, auf dev das mit der Marke „dev“ (UI/UX-Audit 11.12.2026, DS-14;
+    vorher img/favicon.svg, ein eigener Wellen-Kreis)."""
+    return os.path.join(static_ordner, "img", "pwa", f"favicon-32{'-dev' if module.dev_umgebung() else ''}.png")
+
+
 def stand(app):
     """Versionsstempel des Workers: Prüfsumme über seine Quelle, die Hinweisseite und die Bilder darin. Ändert sich
     eins davon (Deploy), ist /sw.js ein anderes Byte-Muster – der Browser holt den neuen Worker, legt die neue
@@ -55,7 +61,7 @@ def stand(app):
     h = hashlib.sha256()
     h.update(_lesen(SW_QUELLE, binaer=True))
     h.update(_lesen(OFFLINE_VORLAGE, binaer=True))
-    h.update(_lesen(os.path.join(app.static_folder, "img", "favicon.svg"), binaer=True))
+    h.update(_lesen(_favicon_pfad(app.static_folder), binaer=True))
     datei = app.config.get("MASKOTTCHEN") or ""
     if datei:
         h.update(_lesen(os.path.join(app.static_folder, datei), binaer=True))
@@ -125,8 +131,7 @@ def offline():
     """Die Hinweisseite ohne Netz. Der Worker legt sie bei der Installation ab und zeigt sie, wenn eine Seite nicht
     geladen werden kann. Ohne Anmeldung, ohne Kopfleiste mit Konto – sie steht für jeden Ursprung gleich im Speicher."""
     # Das Favicon als data:-Adresse – sonst fragte der Browser ohne Netz vergeblich nach /favicon.ico.
-    favicon = "data:image/svg+xml;base64," + base64.b64encode(
-        _lesen(os.path.join(current_app.static_folder, "img", "favicon.svg"), binaer=True)).decode()
+    favicon = "data:image/png;base64," + base64.b64encode(_lesen(_favicon_pfad(current_app.static_folder), binaer=True)).decode()
     html = render_template("offline.html", maskottchen=_maskottchen_daten(), masse=current_app.config.get("MASKOTTCHEN_MASSE"),
                            favicon=favicon, dev=module.dev_umgebung())
     return _antwort(html, "text/html")

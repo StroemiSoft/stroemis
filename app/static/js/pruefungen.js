@@ -101,9 +101,10 @@
     nachpruefung_mangelhaft: { sym: "✗", txt: "mangelhaft", np: true },
     // Versuch ohne Bewertung (14.11.2026): Kriterien, Zeit oder Kommentar stehen schon, bestanden/mangelhaft noch nicht.
     // Statt des Stifts „✎“ eine gezeichnete Form – ein halb gefüllter Kreis (Critique 04.12.2026, F10: keine Emoji und
-    // Bildzeichen als Bedien- und Zustandszeichen; pruefungen.css .form-arbeit).
-    in_arbeit: { sym: "", form: "form-arbeit", txt: "in Arbeit" },
-    nachpruefung_in_arbeit: { sym: "", form: "form-arbeit", txt: "in Arbeit", np: true },
+    // Bildzeichen als Bedien- und Zustandszeichen); seit dem UI/UX-Audit vom 11.12.2026 (DS-04) das Zeichen „in-arbeit“
+    // aus dem gemeinsamen Satz (vorher per CSS gezeichnet; pruefungen.css .form-arbeit).
+    in_arbeit: { sym: S.symbol("in-arbeit"), form: "form-arbeit", txt: "in Arbeit" },
+    nachpruefung_in_arbeit: { sym: S.symbol("in-arbeit"), form: "form-arbeit", txt: "in Arbeit", np: true },
   };
   const ERG_TEXT = { bestanden: "✓ bestanden", mangelhaft: "✗ mangelhaft", "": "in Arbeit" };
   // Der erste Versuch heißt „Versuch 1“, alles danach sind Nachprüfungen (so legt es der Server an).
@@ -1057,7 +1058,7 @@
   }
   /* Die Reiter als Wischzeile (Critique 04.12.2026, F12; wie die Reiter der Materialablage, material.js navAnordnen und
      rollHinweis): eine Zeile, die seitlich rollt, statt am Telefon in eine zweite umzubrechen; der aktive Reiter wird ins
-     Bild gerollt, ein ausgeblendeter Rand (rollt-links/rollt-rechts, pruefungen.css) zeigt, dass noch einer kommt. */
+     Bild gerollt, ein ausgeblendeter Rand (.rollrand, app.css) zeigt, dass noch einer kommt. */
   function reiterRollen(aktivZeigen) {
     const leiste = $(".c-tabs.reiter", root);
     if (!leiste) return;
@@ -1067,8 +1068,7 @@
       if (a.right > r.right - 24) leiste.scrollLeft += a.right - r.right + 32;
       else if (a.left < r.left + 24) leiste.scrollLeft -= r.left - a.left + 32;
     }
-    leiste.classList.toggle("rollt-links", leiste.scrollLeft > 2);
-    leiste.classList.toggle("rollt-rechts", leiste.scrollWidth - leiste.clientWidth - leiste.scrollLeft > 2);
+    S.rollrand(leiste);                   // Randhinweis: gemeinsamer Baustein (common.js, app.css .rollrand)
   }
   /* Im Reiter „Bewertung“ bei kompaktem Kopf (Telefon, Tablet quer; F13): Die Seite rollt so weit, dass die Reiter oben
      kleben – Titel und Angaben rollen weg, die Matrix beginnt im oberen Drittel statt in der unteren Hälfte. Hochrollen
@@ -1175,7 +1175,7 @@
       </details>
       <div class="reiter-kleben">
         <div class="su-banner hidden" id="su-banner"></div>
-        <div class="c-tabs reiter reiter-linie" role="tablist" aria-label="Bereiche des Lehrgangs">
+        <div class="c-tabs reiter reiter-linie rollrand" role="tablist" aria-label="Bereiche des Lehrgangs">
           <button type="button" role="tab" id="reiter-teilnehmer" aria-controls="reiter-inhalt" data-reiter="teilnehmer">Teilnehmende<span class="reiter-zahl">${lg.tn_anzahl}</span></button>
           <button type="button" role="tab" id="reiter-leistungen" aria-controls="reiter-inhalt" data-reiter="leistungen">Leistungen<span class="reiter-zahl">${lg.leistungen_anzahl}</span></button>
           <button type="button" role="tab" id="reiter-bewertung" aria-controls="reiter-inhalt" data-reiter="bewertung">Bewertung</button>
@@ -2301,7 +2301,7 @@
     const v = modus.versuch || {};
     const titel = modus.art === "edit" ? (v.ergebnis ? `${versuchTitel(v)} bearbeiten` : `${versuchTitel(v)} – in Arbeit`)
       : modus.art === "np" ? "Nachprüfung durchführen" : "Neue Bewertung";
-    return `<h3 id="bw-form-titel">${titel}</h3>
+    return `<h3 class="zwischentitel" id="bw-form-titel">${titel}</h3>
       ${l.zeitansatz_sekunden != null ? `<div class="stoppuhr">
         <div class="su-zeile"><span class="su-anzeige" aria-live="off">00:00.0</span><span class="su-soll">Soll ${fmtZeit(l.zeitansatz_sekunden)}</span></div>
         <div class="su-knoepfe"><button type="button" class="btn secondary" data-su="start">Start</button>
@@ -2504,7 +2504,7 @@
     const html = `<div class="dlg-kopf"><h2 class="dlg-tn">${tnKopfHtml(tn)}</h2><p class="leistung">${esc(l.bezeichnung)}${l.zeitansatz_sekunden != null ? ` · Sollzeit ${fmtZeit(l.zeitansatz_sekunden)}` : ""}${tn.gliederung ? ` · ${esc(tn.gliederung)}` : ""}${tn.ergebnis ? ` · Lehrgang ${ERGEBNIS[tn.ergebnis][0]}` : ""}</p></div>
       ${gesperrt ? `<p class="notice">${esc(EINGEFROREN)}</p>` : ""}
       ${l.beschreibung_md ? `<details class="beschreibung"><summary>Prüfungsbeschreibung</summary><div class="md">${md(l.beschreibung_md)}</div></details>` : ""}
-      ${karten.length ? `<h3>Bisherige Versuche</h3>${karten.map((v) => versuchKarteHtml(v, v === letzter, { soll: l.zeitansatz_sekunden, knoepfe: !gesperrt, onMedienWeg })).join("")}` : ""}
+      ${karten.length ? `<h3 class="zwischentitel">Bisherige Versuche</h3>${karten.map((v) => versuchKarteHtml(v, v === letzter, { soll: l.zeitansatz_sekunden, knoepfe: !gesperrt, onMedienWeg })).join("")}` : ""}
       <div class="abschluss">
       ${modus ? formularHtml(modus, l)
         : gesperrt ? `<p class="help">${versuche.length ? "Die Bewertungen sind eingefroren." : "Diese Leistung wurde nicht abgenommen; neue Bewertungen sind eingefroren."}</p>`
@@ -2969,7 +2969,7 @@
       dialogOeffnen(`<h2>Import – Vorschau</h2>
         <p class="help">Datei „${esc(datei.name)}“ · Kopfzeile in Zeile ${v.kopfzeile}. <button type="button" class="linkbtn" id="imp-andere">Andere Datei wählen</button></p>
         ${lehrgang ? `<div class="import-fuellen">${fuellt.length ? `<div class="notice">Aus der Datei werden diese leeren Lehrgangsfelder gefüllt: ${esc(fuellt.join(" · "))}</div>` : ""}</div>`
-          : `<div class="import-lehrgang"><h3>Lehrgang</h3>
+          : `<div class="import-lehrgang"><h3 class="zwischentitel">Lehrgang</h3>
             <label for="imp-titel">Titel</label><input type="text" id="imp-titel" value="${esc(lgd.titel || "")}" placeholder="${esc(datei.name.replace(/\.xlsx$/i, ""))}">
             <div class="field-row">
               <div><label for="imp-nummer">Nummer</label><input type="text" id="imp-nummer" value="${esc(lgd.nummer || "")}"></div>
@@ -2978,7 +2978,7 @@
               <div><label for="imp-bis">Datum bis</label><input type="date" id="imp-bis" value="${esc(lgd.datum_bis || "")}"></div>
             </div>
             ${katalogAuswahlHtml(kataloge, "imp-katalog", katalogWahl)}</div>`}
-        <h3 class="abgesetzt">Spalten und Zuordnung</h3>
+        <h3 class="zwischentitel abgesetzt">Spalten und Zuordnung</h3>
         <p class="help">Die Zuordnung wurde aus den Spaltentiteln erkannt und lässt sich hier korrigieren – die Vorschau rechnet dann neu.</p>
         <table class="import-spalten"><thead><tr><th scope="col">Spalte</th><th scope="col">Beispiele</th><th scope="col">Zuordnung</th></tr></thead>
           <tbody>${(v.spalten || []).map((s) => `<tr>
@@ -2992,7 +2992,7 @@
           <span><b>${vor.length}</b> Voraussetzungen${vorAlt ? ` <span class="muted">(${vorAlt} schon vorhanden)</span>` : ""}</span>
         </div>
         ${(v.warnungen || []).length ? `<div class="notice import-warnungen"><strong>Hinweise</strong><ul>${v.warnungen.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></div>` : ""}
-        ${tn.length ? `<h3>Vorschau (${Math.min(8, tn.length)} von ${tn.length})</h3>
+        ${tn.length ? `<h3 class="zwischentitel">Vorschau (${Math.min(8, tn.length)} von ${tn.length})</h3>
           <div class="table-scroll"><table class="import-vorschau"><thead><tr><th scope="col">Name</th><th scope="col">Vorname</th><th scope="col">Geburtsdatum</th><th scope="col">Gliederung</th><th scope="col">Voraussetzungen erfüllt</th></tr></thead>
           <tbody>${tn.slice(0, 8).map((t) => `<tr class="${t.vorhanden ? "vorhanden" : ""}"><td>${esc(t.name)}${t.vorhanden ? ' <span class="badge grey">vorhanden</span>' : ""}</td><td>${esc(t.vorname)}</td>
             <td>${esc(fmtTag(t.geburtsdatum))}</td><td>${esc(t.gliederung)}</td><td>${Object.values(t.voraussetzungen || {}).filter(Boolean).length} / ${vor.length}</td></tr>`).join("")}</tbody></table></div>` : ""}

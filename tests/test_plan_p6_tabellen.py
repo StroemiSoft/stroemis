@@ -91,11 +91,12 @@ def test_kein_gelber_ring():
     # Fokus vom Skript bekommt, dazu die Dateiwahl am Label. Die Bausteine der Materialablage und der Freigaben (Sortierkopf,
     # Klappknopf, Prüfsumme, „Ja/Nein/n. z.“, Dateiwahl, Personen- und Rollenwahl) misst seit Dezember 2026
     # test_mat_oberflaeche_listen_browser.py::fokusring im Browser.
-    assert ":focus-visible { outline: 2px solid var(--anthrazit); outline-offset: 2px; box-shadow: 0 0 0 5px var(--fokus-hof); }" in app
+    # Seit dem UI/UX-Audit (DS-06) als Tokens: --fokus-linie (2px Anthrazit), --fokus-ring (Hof).
+    assert ":focus-visible { outline: var(--fokus-linie); outline-offset: 2px; box-shadow: var(--fokus-ring); }" in app
     assert ".ausb-konto:focus-visible { outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--fokus-hof); }" in pr
     ring = "outline: 2px solid var(--anthrazit); outline-offset: 2px; box-shadow: 0 0 0 5px var(--fokus-hof); }"
     assert ".dateiwahl > label:has(> .dateiwahl-feld:focus-visible) { " + ring in app
-    assert ".ausb-gewaehlt:focus { outline: 2px solid var(--anthrazit); outline-offset: 1px; box-shadow: 0 0 0 5px var(--fokus-hof); }" in pr
+    assert ".ausb-gewaehlt:focus { outline: var(--fokus-linie); outline-offset: 1px; box-shadow: var(--fokus-ring); }" in pr
 
 
 # --- 2. Browser --------------------------------------------------------------------------------------------------------

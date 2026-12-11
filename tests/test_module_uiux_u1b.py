@@ -89,10 +89,12 @@ def test_a5_text_auf_hellen_flaechen():
     # Anthrazit statt Rot auf Hellrot.
     assert ".ed-bubble button.on, .ed-ctx button.on { color: var(--schwarz); box-shadow: inset 0 0 0 2px var(--anthrazit); }" in css
     assert ".rundknopf.on { border-color: var(--anthrazit);" in css
-    assert css.count("background: var(--rot-hell); color: var(--rot-auf-flaeche); font-size") == 3   # Avatare, Profilbild
-    assert "background: var(--rot-hell); color: var(--rot-auf-flaeche); font-size: 1.7rem" in css      # Profilbild
+    # Personenkreise seit dem UI/UX-Audit grau statt hellrot (DS-08, F55).
+    grau = "background: var(--grau-hell); color: var(--anthrazit); box-shadow: inset 0 0 0 1px var(--linie); font-size"
+    assert css.count(grau) == 3 and "background: var(--rot-hell); color: var(--rot-auf-flaeche); font-size" not in css   # Avatare, Profilbild
+    assert grau + ": var(--fs-h1)" in css      # Profilbild
     assert ".zelle.st-mangelhaft .txt, .zelle.st-nachpruefung_mangelhaft .txt { color: var(--status-gesperrt-text); }" in rk
-    assert "background: var(--rot-hell); color: var(--rot-auf-flaeche); font-size: var(--fs-marke)" in rk     # .tn-bild
+    assert "background: var(--grau-hell); color: var(--anthrazit); box-shadow: inset 0 0 0 1px var(--linie); font-size: var(--fs-marke)" in rk     # .tn-bild (DS-08)
     # Kein Rot auf Rot-hell mehr als Schrift (material.css: test_regeln_quelltext.py::test_tokens_im_materialblatt).
     for datei in (css, rk):
         assert not re.search(r"background: var\(--rot-hell\); color: var\(--rot\);", ohne_kommentare(datei))
@@ -149,7 +151,7 @@ def test_a8_tippflaechen():
 
 def test_a9_grosse_schrift():
     css = lies(APP_CSS)
-    assert "h1 { font-size: 1.7rem; font-weight: 700; color: var(--anthrazit); overflow-wrap: anywhere; }" in css   # seit 08.12.2026
+    assert "h1 { font-size: var(--fs-h1); font-weight: 700; color: var(--anthrazit); overflow-wrap: anywhere; }" in css   # seit 08.12.2026 (1,7rem = --fs-h1, DS-12)
     assert ".c-tabs.reiter-linie { flex-wrap: wrap;" in css
     assert "color: var(--anthrazit); background: none; white-space: nowrap; }" in css
     print("A9 bestanden.")
@@ -188,8 +190,8 @@ def test_a15_touchregeln():
 def test_d4_ein_menue():
     css = lies(APP_CSS)
     assert "details:is(.menue, .mat-menue, .zeilenmenue) { position: relative; display: inline-block; }" in css
-    assert ":is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste) { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; }" in css
-    assert ":is(.menue-schwebend, .tree-menu) { position: absolute; z-index: 1400; }" in css
+    assert ":is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste) { position: absolute; right: 0; top: calc(100% + 6px); z-index: var(--z-menue); }" in css   # z-Skala (DS-11)
+    assert ":is(.menue-schwebend, .tree-menu) { position: absolute; z-index: var(--z-schwebend); }" in css
     # Seit Phase 6 (F10) eine Menüfarbe: Anthrazit und halbfett wie die Menüs der Kopfleiste (vorher rot und fett).
     assert "font-weight: 600;\n  color: var(--anthrazit); text-align: left;" in css
     # Die alten Einzelbausteine sind weg.
@@ -242,7 +244,7 @@ def test_d7_statusmarken():
 
 def test_d8_reiter():
     css, rk = lies(APP_CSS), lies("app/static/js/pruefungen.js")
-    assert '<div class="c-tabs reiter reiter-linie" role="tablist" aria-label="Bereiche des Lehrgangs">' in rk
+    assert '<div class="c-tabs reiter reiter-linie rollrand" role="tablist" aria-label="Bereiche des Lehrgangs">' in rk   # .rollrand (DS-15)
     assert 'Teilnehmende<span class="reiter-zahl">${lg.tn_anzahl}</span>' in rk
     # Rot nur im laufenden Lehrgang (Plan Phase 5c, F8).
     assert '<span class="reiter-zahl${handeln(lg) ? " offen" : ""}" title="offene Mängel">' in rk and "badge rot\">${lg.offene_maengel}" not in rk

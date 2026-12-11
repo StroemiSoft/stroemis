@@ -114,7 +114,7 @@ def test_inhaltsverzeichnis_im_menue():
 
 def test_aufgabenlisten():
     css = lies("app/static/css/app.css")
-    assert ".wiki-content li > input[type=checkbox] { width: 24px; height: 24px;" in css
+    assert ".wiki-content li > input[type=checkbox] { width: var(--kaestchen); height: var(--kaestchen);" in css   # 24 px (LS-13)
     md = lies("app/static/js/markdown.js")
     block = abschnitt(md, 'wurzel.querySelectorAll("li > input[type=checkbox]")', "// Bilder und Videos")
     assert 'kaestchen.setAttribute("aria-label"' in block and 'querySelectorAll("ul, ol, input")' in block

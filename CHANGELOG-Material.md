@@ -16872,3 +16872,64 @@ Riegenkarten steht zusätzlich in CHANGELOG-Pruefungen.md.
     Rückruf und überfälligem Artikel (keine weiße Schrift, keine Auswahl und Kästchen, Banner ohne Zeichen), die
     Leitstelle bei 703 px als Tabelle und „Globale Suchen“ ohne Abfrage; `test_ux_gl_layout_browser` den Seitenrand bei
     560, 600 und 700 px.
+
+## UI/UX-Audit – Grundlage Gestaltung (11.12.2026)
+
+Abschnitt GG des UI/UX-Audits vom 10.12.2026 (Entscheidungen des Nutzers: „für alles a“). Gemeinsame Gestaltung in
+`app.css` für alle Module, auf der die übrigen Abschnitte aufsetzen. Kein Schemaschritt.
+
+- **Tokens** (eigener Block „Grundlage Gestaltung“ am Ende von `:root`): `--fokus-linie`, `--fokus-ring`,
+  `--fokus-ring-knopf` (DS-06: der Ring der Knöpfe stand nur in `material.css`, jetzt `.btn:focus-visible` in `app.css`
+  für alle Module; gemessen: Knopf in Strömipedia, Riegenkarten und Leitstelle vorher ohne den weißen Innenring),
+  `--kaestchen: 24px` (LS-13 +DS-09: Kästchen und Auswahlpunkte am Finger in allen Modulen 24 × 24 px – vorher 13/24/26/
+  30 px; die Haken der Riegenkarten bleiben 44 px; mit der Maus die Größe des Browsers), `--ziel-min: 44px` mit einer
+  Regel unter `pointer: coarse` für `[role=button]`, `.schalter`, Kästchenzeilen und die Knöpfe der Editor-Blasen (S15;
+  unsichtbare Fläche per `::after`; der Baustein `.listenkarte` für Links in Listenkarten ist bereitgestellt, aber noch
+  an keiner Stelle gesetzt – das tun die Abschnitte der Welle 2), die z-Skala `--z-unter` … `--z-lightbox` (DS-11: alle
+  68 Zahlen in `app.css`, `pruefungen.css` und `material.css` durch Tokens ersetzt, Werte unverändert; die Ebene der
+  Kartenbeschriftung `--z-karte-beschriftung` statt einer Zahl in `map.js`) und die Schriftgrößen `--fs-grund`,
+  `--fs-feld`, `--fs-betont`, `--fs-titel`, `--fs-h2`, `--fs-h1` (DS-12: nur wertgleiche Größen umgestellt).
+- **Farbrollen** (DS-07): Kopf von `app.css` als Tabelle (Marke, Aktion, Gefahr, Status, Hinweis, Wasser, Fokus,
+  Markierung, Text/Fläche); der eigene Standort auf der Karte nimmt `--wasser`/`--weiss` aus den Tokens, die Ablagefläche
+  beim Ziehen `color-mix` statt eines festen Blaus. DS-08: Personenkreise (Autorzeile, Mitwirkende, Profilbild,
+  Teilnehmerbild der Riegenkarten) grau mit anthrazitfarbenen Initialen statt hellrot, Zierkanten von Inhaltsverzeichnis
+  und Katalogkopf grau (F55). MB-09: Treffer der Nummernsuche in `--markierung` wie die globale Suche. MP-06: „Pflicht“ am
+  Mangel im dunklen Rot (vorher 4,2 : 1 auf der hellroten Fläche).
+- **„wirkt nicht – kein Zugang“** (L2-03, L2-G01): gemeinsame Marke `.marke-gesperrt` (rot umrandet, Schrift im dunklen
+  Rot, keine Fläche) in Leitstelle und Freigaben – vorher in der Leitstelle eine gelbe Pille wie „läuft bald ab“. Die
+  eingeklappte Kontokarte der Leitstelle zeigt dieselben Marken wie die Spalte Material (`materialMarken` in `admin.js`).
+- **Formen** (DS-05 +V-05): alles Bedienbare und Schwebende mit `--radius` (2 px) – Kopfmenü, Panel, Blasen und Menüs
+  des Editors, Info-Text, Hinweiskästen der Einführung; `--radius-gross` nur noch für Marken, die umbrechen (D7). Die
+  Albumleiste am Telefon oben 2 px, unten 0.
+- **Symbole** (DS-04): ein Satz gezeichneter Zeichen (`app/templates/_symbole.html`, einmal in `base.html`; Makro
+  `symbol()` in `_makros.html`, `S.symbol()` in `common.js`; Strich 1,5 im 16er-Raster, `currentColor`, `aria-hidden`):
+  menue, mehr, schliessen, pfeil-links/-rechts/-hoch/-runter, sortieren, ziehgriff, aufklappen, zuklappen, ortung,
+  schloss, kommentar, ausrichtung-links/-mitte/-rechts, in-arbeit, sanduhr. Ersetzt ☰, ⋯, ✕, ◎, 🔒, 💬, ▲▼↕, ⠿, ▾▸,
+  ↑↓ und die Pfeile „→“ an Links „alle …“; „in Arbeit“ der Riegenkarten ist das Zeichen `in-arbeit`. ✓/✗ mit Wort und
+  Emoji in Strömipedia-Inhalten bleiben.
+- **Randhinweis** (DS-15): eine Maske `.rollrand` mit `S.rollrand(el)` statt vier Kopien (Filter der Ankerplätze, Reiter
+  der Riegenkarten, Reiter und Filter der Materialablage); `.tabelle-rand` kennt auch `rollt-links/-rechts`. Veraltete
+  Kommentare über rote Links und Titel angeglichen.
+- **Bausteine**: `.nur-maus` (OK-13 +MB-11, MK-14; vorher `.mat-nur-maus`): „hierher ziehen“ steht nur mit der Maus –
+  Echtheit prüfen, Katalogimport, Dokument-Ablage und Bestandsimport; gesperrte und nur lesbare Felder grau mit hellem
+  Rahmen (MK-04, etwa „Lebensdauer (Jahre)“); `.zwischentitel` als einziger Zwischentitel in Versalien (DS-03: Ordner-
+  und Filterleiste, Abschnitte und Prüfpunktgruppen der Materialablage, Dialoge der Riegenkarten, „Außerhalb deines
+  Bereichs“ der Suche in Blau als Abwandlung); Untergruppen so groß wie der Gruppentitel.
+- **Favicon** (DS-14): aus der Vorlage des App-Symbols (`scripts/pwa_symbole.py favicon`): `img/pwa/favicon-16/32/48.png`
+  und `favicon.ico` (16/32/48), auf dev mit der Marke „dev“; `img/favicon.svg` (Wellen-Kreis) entfällt. Die Hinweisseite
+  ohne Netz trägt das PNG als `data:`-Bild, der Versionsstempel des Workers rechnet es mit.
+- **Kleineres**: OK-12 Info-Text in einer Überschrift im Systemschnitt; OK-05 Anmeldeseite am Telefon (bis 760 px und
+  quer) oben 75 % dunkles Rot über der Diashow – weiß auf einem ganz hellen Foto 5,0 : 1 (vorher 1,6 : 1); SN-08 README
+  zu den kompakten Modulen der Startseite angeglichen.
+- **Tests**: `tests/test_ux_gg_grundlage.py` (Browser, Maus und Finger: Fokusring je Modul, Kästchen, Trefferflächen,
+  z-Skala, Radius, Symbole, Randhinweis, Farben, gesperrte Felder, Info-Text, Zwischentitel, „hierher ziehen“,
+  Anmeldeseite, „wirkt nicht“ in der Leitstelle bei 1280 und 360 px) und `tests/test_ux_gg_favicon.py` (Verweise,
+  Größen, dev, Hinweisseite, Stand des Workers); Alt-Tests auf die Zeichen, Tokens und Bausteine umgestellt.
+- **Nachbesserung nach der Prüfung** (Runde 1): DS-06 jetzt auch auf der Karte der Ankerplätze (GG-B01, GG-A04) – „Alben“,
+  „Album anlegen“ und die Filter-Chips trugen per Tastatur nur die dunkle Linie (1,14 : 1 gegen die Karte), weil der
+  Kartenschatten den Ring ersetzte; jetzt der Ring aller Module mit dem Schatten dahinter, das Suchfeld mit dem Hof wie
+  jedes Feld. Das gezeichnete Schloss der lesebeschränkten Seite heißt für Vorlesehilfen wieder „Nur für freigegebene
+  Konten lesbar“ (GG-A01: `role="img"`; vorher las sie „🔒“, nach dem Tausch gegen das Zeichen nichts). In umbrechenden
+  Editor-Leisten griff die Trefferfläche eines Knopfs auf den Rand des Knopfs darüber (GG-A02): die Fläche liegt jetzt
+  hinter den Knöpfen und greift nur in Lücken und Polsterung. `.listenkarte` als Baustein für Welle 2 ausgewiesen
+  (GG-A03) und ebenso abgesichert. Test: `tests/test_ux_gg_nachbesserung.py`.
