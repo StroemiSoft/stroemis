@@ -2904,13 +2904,27 @@ table.list.mat-runde thead th:first-child { white-space: nowrap; }
   :is(.s-einsatzbereit.mat-status, .mat-ergebnis-marke.e-einsatzbereit, .mat-befund.b-ok, .mat-mstatus.m-eingepflegt,
       .mat-rr-zustand.erledigt) { --druck-marke: var(--status-ok); --druck-schrift: var(--status-ok-text); }
   :is(.s-ueberfaellig, .s-lebensdauer, .s-gesperrt).mat-status,
-  :is(.mat-ergebnis-marke.e-aussondern, .mat-ergebnis-marke.e-aussondern_empfohlen, .mat-befund.b-mangel) {
+  :is(.mat-ergebnis-marke.e-aussondern, .mat-ergebnis-marke.e-aussondern_empfohlen, .mat-befund.b-mangel),
+  .mat-mangel-marke, .mat-rr-marke, .mat-zahl:is(.s-ueberfaellig, .s-lebensdauer, .s-gesperrt) {
     --druck-marke: var(--status-gesperrt); --druck-schrift: var(--status-gesperrt-text); }
   .mat-mstatus.m-offen { --druck-marke: var(--status-info); --druck-schrift: var(--status-info-text); }
-  .s-ausgesondert.mat-status { --druck-marke: var(--grau); --druck-schrift: var(--grau); }
+  :is(.s-ausgesondert.mat-status, .mat-rr-karte.beendet .mat-rr-marke) { --druck-marke: var(--grau); --druck-schrift: var(--grau); }
+  /* Am Finger trägt der Zähler der Übersicht einen durchsichtigen Rahmen als Tippfläche – auf dem Papier der Umriss. */
+  #mat-inhalt table.list.mat-ue td.mat-ue-zahl a.mat-zahl { min-width: 1.5em; min-height: 0; margin: 0;
+    border: 1px solid var(--druck-marke, var(--status-warnung-ka)); }
   /* Banner (gesperrt, Mangel, Rückruf …): weiße Schrift auf der Statusfläche – ohne Hintergrundgrafik bliebe Weiß auf
-     Weiß. Auf dem Papier Schrift in Anthrazit, Rahmen in der Statusfarbe. */
+     Weiß. Auf dem Papier Schrift in Anthrazit, Rahmen in der Statusfarbe. Das Verbotszeichen davor ist nur Schmuck (das
+     Wort sagt es); sein Schrägstrich ist eine Hintergrundgrafik – ohne sie bliebe ein leerer Ring, der wie ein nicht
+     gesetztes Auswahlfeld aussieht (GL-B02). Auf dem Papier entfällt es. */
   .mat-banner, .mat-banner * { color: var(--anthrazit) !important; }
   .mat-banner { background: none !important; border: 2px solid var(--status-gesperrt); }
   .mat-banner.s-ausgesondert { border-color: var(--grau); }
+  .mat-banner::before { content: none !important; }
+  .mat-banner:is(.s-gesperrt, .s-lebensdauer, .s-neu, .mat-mangel-banner, .mat-psa-ueberfaellig, .mat-rr-banner:not(.erledigt)) {
+    padding-left: 16px; }
+  .mat-psa-karte .mat-banner:is(.s-gesperrt, .s-lebensdauer, .s-neu, .mat-mangel-banner, .mat-psa-ueberfaellig,
+    .mat-rr-banner:not(.erledigt)) { padding-left: 12px; }
+  /* Bedienung der Listen und des Jahresberichts (GL-A02): Auswahlspalte mit „alle auswählen“, „Sortieren nach“ über den
+     Listen und die Wahl von Kalenderjahr und „Prüfer nennen“ – das Jahr steht im Titel, die Angaben darunter. */
+  .mat-wahlspalte, .mat-kartenkopf, .mat-bericht-wahl { display: none !important; }
 }

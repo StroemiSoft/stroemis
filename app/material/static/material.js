@@ -2534,7 +2534,7 @@
         ${rest > 0 ? `<p class="mat-dg-mehr"><button type="button" class="btn secondary small" data-act="dg-mehr" data-jahr="${j.jahr}">Weitere anzeigen (${rest})</button></p>` : ""}`;
     }
     // Die Überschrift ist zugleich der Klappknopf (summary) – die Zahl sagt, wie viele darin stehen, auch zugeklappt.
-    const jahrHtml = (j) => `<section class="section mat-dg-jahr"><details class="mat-dg-klapp" data-jahr="${j.jahr}"${stand[j.jahr] && stand[j.jahr].offen ? " open" : ""}>
+    const jahrHtml = (j) => `<section class="section mat-dg-jahr"><details class="mat-dg-klapp" data-nachladen data-jahr="${j.jahr}"${stand[j.jahr] && stand[j.jahr].offen ? " open" : ""}>
         <summary><h2>${j.jahr} <span class="mat-dg-anzahl">· ${plural(j.anzahl, "Prüfdurchgang", "Prüfdurchgänge")}</span></h2></summary>
         <div class="mat-dg-liste" id="dg-liste-${j.jahr}">${listeHtml(j)}</div></details></section>`;
     function leerText() {
@@ -6267,7 +6267,7 @@
       return `<section class="section mat-gilt-fuer"><div class="abschnittskopf"><h2>Gilt für${infoKnopf("Gilt für", GILT_FUER_INFO)}</h2>
           ${DARF.katalog ? zuweisenKnoepfe("fp-zw-grund", Boolean(pool.aktive_version)) : ""}</div>
         ${zeilen ? `<dl class="mat-daten">${zeilen}</dl>` : leer(pool.aktive_version ? "Nirgends zugewiesen – das Formular gilt für kein Produkt." : "Ohne aktive Version gilt das Formular für kein Produkt.")}
-        ${pool.wirksam_n ? `<details class="mat-auf mat-wirksam" data-version="${f.id}"><summary>Insgesamt für ${plural(pool.wirksam_n, "Produkt", "Produkte")}</summary><div class="mat-wirksam-liste"></div></details>` : ""}</section>`;
+        ${pool.wirksam_n ? `<details class="mat-auf mat-wirksam" data-nachladen data-version="${f.id}"><summary>Insgesamt für ${plural(pool.wirksam_n, "Produkt", "Produkte")}</summary><div class="mat-wirksam-liste"></div></details>` : ""}</section>`;
     }
     function zeichnen(ziel) {
       // Im Reiter auch, wozu das Formular gehört (B13) – „Prüfformular“ allein stand vorher in jedem Tab.
@@ -7070,7 +7070,7 @@
         teile.push(x.zugewiesen.length <= 3 ? `zugewiesen: ${x.zugewiesen.map((p) => `<a class="mat-produktname" href="/materialablage/katalog/produkt/${p.id}">${nameHtml(p)}</a>${zusatzHtml(p)}`).join(", ")}`
           : `${plural(x.zugewiesen.length, "Produkt", "Produkten")} zugewiesen`);
       }
-      const gilt = x.zugewiesen.length && x.wirksam_n && x.link ? `<details class="mat-wirksam" data-version="${x.link}"><summary>gilt für ${plural(x.wirksam_n, "Produkt", "Produkte")}</summary><div class="mat-wirksam-liste"></div></details>` : "";
+      const gilt = x.zugewiesen.length && x.wirksam_n && x.link ? `<details class="mat-wirksam" data-nachladen data-version="${x.link}"><summary>gilt für ${plural(x.wirksam_n, "Produkt", "Produkte")}</summary><div class="mat-wirksam-liste"></div></details>` : "";
       return `${teile.map((t) => `<div>${t}</div>`).join("")}${gilt}${teile.length ? "" : '<div class="muted">nicht zugewiesen</div>'}`;
     };
     const zeile = (x, k) => `<li class="mat-pool-zeile" data-such="${esc([x.titel, x.herkunft, ...x.standard_fuer.map((s) => s.name),

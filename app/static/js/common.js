@@ -1415,7 +1415,10 @@ window.S.pfad = function (glieder) {
 
 /* Browserdruck (UI/UX-Audit vom 11.12.2026, S14; app.css „Druck-Grundbaustein“): Vor dem Druck stehen alle Aufklapper
    offen – zugeklappt fehlte ihr Inhalt auf dem Papier (DP-01) –, danach sind die vorher geschlossenen wieder zu. Menüs
-   (details.menue) und was nicht gedruckt wird, bleiben, wie sie sind. Die Kopfzeile des Papiers trägt das Datum. */
+   (details.menue) und was nicht gedruckt wird, bleiben, wie sie sind. Ebenso Aufklapper, die ihren Inhalt erst beim
+   Aufklappen laden (data-nachladen: Globale Suchen der Leitstelle, Verlauf im Kontodialog, Jahre der Prüfdurchgänge,
+   „gilt für n Produkte“) – geöffnet stand auf dem Papier nur „Wird geladen …“, und jeder Druck schickte Abfragen ab
+   (GL-A03). Die Kopfzeile des Papiers trägt das Datum. */
 (function () {
   const datum = () => document.querySelectorAll(".druck-kopfzeile .druck-datum").forEach((el) => {
     el.textContent = new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -1423,7 +1426,7 @@ window.S.pfad = function (glieder) {
   let geoeffnet = [];
   window.addEventListener("beforeprint", () => {
     datum();
-    geoeffnet = [...document.querySelectorAll("details:not([open], .menue, .no-print, .leitstelle-hilfe)")]
+    geoeffnet = [...document.querySelectorAll("details:not([open], [data-nachladen], .menue, .no-print, .leitstelle-hilfe)")]
       .filter((d) => !d.closest(".no-print, [hidden], .menue, dialog:not([open])"));   // nichts in geschlossenen Dialogen
     geoeffnet.forEach((d) => { d.open = true; });
   });
