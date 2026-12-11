@@ -369,7 +369,7 @@
     if (next) next.onclick = () => { state.lb.i = (i + 1) % medien.length; renderLightbox(); };
     const del = $("#lb-del");
     if (del) del.onclick = async () => {
-      if (!(await S.confirm(`„${m.original_name || "Medium"}“ endgültig löschen?`))) return;
+      if (!(await S.confirm({ was: `„${m.original_name || "Medium"}“` }))) return;
       try {
         await api(`${API}/medien/${m.id}`, { method: "DELETE" });
         toast("Medium gelöscht");
@@ -492,7 +492,7 @@
     const konto = a.user_id != null;
     return `<div class="ausb-zeile feld-gruppe"${konto ? ` data-uid="${a.user_id}"` : ""}>
       <div class="ausb-wer">${ausbilderPersonHtml(konto ? a : null)}</div>
-      <input type="text" class="ausb-funktion" list="ausb-funktionen" placeholder="Funktion (optional)" value="${esc(a.funktion || "")}" aria-label="Funktion">
+      <input type="text" class="ausb-funktion" list="ausb-funktionen" placeholder="Funktion (optional)" data-kurz="Funktion" value="${esc(a.funktion || "")}" aria-label="Funktion (optional)">
       <label class="inline ausb-leit"><input type="checkbox" class="ausb-leitung" ${a.ist_leitung ? "checked" : ""}> Leitung</label>
       ${S.entfernenKnopf("data-weg", "Zeile entfernen")}
     </div>`;
@@ -683,8 +683,9 @@
   }
 
   async function lehrgangLoeschen(lg) {
-    const text = `Lehrgang „${lg.titel}“ endgültig löschen? Alle Teilnehmenden, Voraussetzungen, Bewertungen und Medien werden gelöscht.`;
-    if (!(await S.confirm(text, "Endgültig löschen"))) return;
+    // Eine Form für alle Lösch-Rückfragen (S.confirm, UI/UX-Audit LS-07/TX-08): Knopf „Löschen“, die Folge als Satz.
+    if (!(await S.confirm({ was: `Lehrgang „${lg.titel}“`,
+                            folge: "Alle Teilnehmenden, Voraussetzungen, Bewertungen und Medien werden mitgelöscht." }))) return;
     try {
       await api(`${API}/lehrgaenge/${lg.id}`, { method: "DELETE" });
       if (ANSICHT === "liste") { toast("Lehrgang gelöscht"); await listeLaden(); }
@@ -843,8 +844,8 @@
   }
 
   async function katalogLoeschen(k) {
-    const text = `Katalog „${k.titel}“ löschen? Schon angelegte Lehrgänge behalten ihre Prüfungsleistungen – nur die Vorlage verschwindet.`;
-    if (!(await S.confirm(text, "Endgültig löschen"))) return;
+    if (!(await S.confirm({ was: `Katalog „${k.titel}“`,
+                            folge: "Schon angelegte Lehrgänge behalten ihre Prüfungsleistungen – nur die Vorlage verschwindet." }))) return;
     try {
       await api(`${API}/kataloge/${k.id}`, { method: "DELETE" });
       state.kataloge = null;
@@ -2589,7 +2590,7 @@
       halt();
       zeichne(ms);
       zeitfeld.value = fmtZeit(Math.round(ms / 1000));
-      zeitfeld.classList.remove("fehler");
+      S.feldOk(zeitfeld);
       bannerZeichnen();
       // Direkt weiter zur Bewertung: die beiden großen Knöpfe in die Mitte holen.
       const wahl = $("#bw-wahl", body);
@@ -2697,7 +2698,7 @@
       const form = $(".abschluss", body) || body;
       const wahl = $("#bw-wahl", form), komm = $("#bw-komm", form), kommLabel = $("#bw-komm-label", form), zeitfeld = $("#bw-zeit", form);
       const gewaehlt = () => { const s = wahl.querySelector(".sel"); return s ? s.dataset.erg : null; };
-      const pflichtZeigen = () => { kommLabel.textContent = gewaehlt() === "mangelhaft" ? "Kommentar (Pflicht bei mangelhaft)" : "Kommentar"; if (gewaehlt() !== "mangelhaft") komm.classList.remove("fehler"); };
+      const pflichtZeigen = () => { kommLabel.textContent = gewaehlt() === "mangelhaft" ? "Kommentar (Pflicht bei mangelhaft)" : "Kommentar"; if (gewaehlt() !== "mangelhaft") S.feldOk(komm); };
 
       /* Automatisch speichern (Wunsch des Nutzers vom 14.11.2026): Kriterien und Bewertung sofort, Zeit und Kommentar
          kurz nach dem Tippen bzw. beim Verlassen des Felds, Medien beim Auswählen. Ohne Bewertung entsteht ein Versuch
@@ -2725,10 +2726,9 @@
         // Unlesbare Zeit: Fehler am Feld, alles andere wird trotzdem gespeichert.
         const z = zeitLesen(zeitfeld.value);
         if (z.ok) body.zeit_sekunden = z.wert;
-        else { zeitfeld.classList.add("fehler"); S.feldFehler(zeitfeld, "Zeit bitte als mm:ss angeben, z. B. 02:30 – oder nur Ziffern: 230."); }
+        else { S.feldFehler(zeitfeld, "Zeit bitte als mm:ss angeben, z. B. 02:30 – oder nur Ziffern: 230."); }
         // „mangelhaft“ ohne Kommentar: Die Wahl wartet auf den Kommentar; ein gespeichertes „mangelhaft“ behält seinen.
         if (erg === "mangelhaft" && !kommentar) {
-          komm.classList.add("fehler");
           S.feldFehler(komm, "Bei „mangelhaft“ ist ein Kommentar Pflicht – die Bewertung wird gespeichert, sobald er dasteht.");
           if (gespeichertErg === "mangelhaft") delete body.kommentar;
         } else if (erg) body.ergebnis = erg;
@@ -2753,14 +2753,16 @@
             if (s && s.tid === tid && s.lid === lid) suLoeschen();
           }
           const uhr = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+          // Wartet „mangelhaft“ noch auf den Kommentar, ist nicht alles gespeichert – dann nicht grün (UI/UX-Audit, RK-06).
           // „Alles entfernt“ ist keine Erfolgsmeldung (UI/UX-Audit L4-G01) – grau, nicht grün.
-          if (!versuch) stand("", "Alles entfernt – kein Versuch gespeichert");
+          if (erg === "mangelhaft" && !kommentar) stand("", `Gespeichert ${uhr} – „mangelhaft“ wartet auf den Kommentar`);
+          else if (!versuch) stand("", "Alles entfernt – kein Versuch gespeichert");
           else stand("ok", versuch.ergebnis ? `Gespeichert ${uhr}` : `Gespeichert ${uhr} – in Arbeit, noch ohne Bewertung`);
           return versuch;
         } catch (e) {
           // Ohne Netz bleibt alles Eingegebene im Dialog stehen; die nächste Änderung (oder Schließen) versucht es erneut.
           schmutzig = true;
-          if (/Kommentar/i.test(e.message)) { komm.classList.add("fehler"); S.feldFehler(komm, e.message); }
+          if (/Kommentar/i.test(e.message)) S.feldFehler(komm, e.message);
           stand("fehler", schreibFehler(e).message);
           throw e;
         }
@@ -2797,9 +2799,9 @@
         geaendert(true);
         if (b.dataset.erg === "mangelhaft" && !komm.value.trim()) komm.focus();
       });
-      komm.addEventListener("input", () => { if (komm.value.trim()) komm.classList.remove("fehler"); geaendert(); });
+      komm.addEventListener("input", () => geaendert());
       komm.addEventListener("blur", () => { if (schmutzig) speichern().catch(() => {}); });
-      zeitfeld.addEventListener("input", () => { zeitfeld.classList.remove("fehler"); geaendert(); });
+      zeitfeld.addEventListener("input", () => geaendert());
       zeitfeld.addEventListener("blur", () => { if (schmutzig) speichern().catch(() => {}); });
       // „Stopp“ trägt die gemessene Zeit ein (stoppuhrEinrichten) – sie gilt sofort.
       const stopp = $('[data-su="stopp"]', form);

@@ -138,7 +138,8 @@ def test_oberflaeche_statisch():
     co = lies("app/static/js/common.js")
     d = co[co.index("function dialog(html, onOpen)"):co.index("function confirm(")]
     # Seit 27.10.2026 auch, wenn der Fokus auf einem „i“ im Titel landete (Info-„i“ app-weit).
-    assert d.index("dlg.showModal()") < d.index("if (ae === body || (ae && ae.closest && body.contains(ae) && ae.closest(\".info\")))") < d.index("onOpen(dlg, body)")
+    # Seit dem UI/UX-Audit (11.12.2026, SN-06, L1-02) über dialogFokus, auch im Folgedialog desselben #dlg.
+    assert d.index("dlg.showModal()") < d.index('if (folge || ae === body || ae === dlg || !body.contains(ae) || (ae && ae.closest && ae.closest(".info"))) dialogFokus(dlg);') < d.index("onOpen(dlg, body)")
     print("Oberfläche (statisch) bestanden.")
 
 
