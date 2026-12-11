@@ -53,7 +53,7 @@ Netz; die Regeln, nach denen der Schriftzug weicht, gelten nur neben der Navigat
   Begründete Ausnahmen (Riegenkarten-Listen und Bewertung bis 760 px, Strömipedia 1024–1180 px, die Kopfleiste …) stehen
   in der Tabelle. Kopfknöpfe stehen nur bis 600 px Inhaltsbreite über die volle Breite gestreckt.
 - **Seitenrand:** `--seitenrand` (20 px) links und rechts am Inhalt jeder Seite, auch in Riegenkarten (vorher 12 px) und
-  Strömipedia am Telefon (vorher 16 px); ab 481 px behält die Strömipedia ihr Lesepolster (24/36 px).
+  Strömipedia am Telefon bis 600 px (vorher 16 px); ab Tablet (601 px) behält die Strömipedia ihr Lesepolster (24/36 px).
 - **Schmal (280 px, Fold zu):** Die Kinder der Layout-Bausteine (Kopfzeilen, Formularzeilen, Angabenlisten, Knopfzeilen)
   dürfen schrumpfen (`min-width: 0`), Pfade, Adressen und Angaben brechen notfalls im Wort um, Raster nehmen
   `minmax(min(X, 100%), 1fr)` – keine Seite rollt seitwärts.
@@ -65,13 +65,17 @@ Netz; die Regeln, nach denen der Schriftzug weicht, gelten nur neben der Navigat
   Pfad ohne Unterstrich (Navigation), die aktuelle Seite ohne Link; bis 600 px statt des Pfads eine Zeile „← Elternseite“
   mit 44 px Trefferfläche am Finger. So in den Riegenkarten (Lehrgang, Kataloge, Katalog); die Materialablage behält ihr
   eigenes Markup mit demselben Verhalten (Pfad ohne Unterstrich). In der Strömipedia steht am Telefon (bis 640 px) über dem
-  Titel einer Unterseite „← Oberseite“; der Lesemodus hat keine Hierarchie und keine Zeile.
+  Titel einer Unterseite „← Titel der Oberseite“; der Lesemodus hat keine Hierarchie und keine Zeile.
 - **Druck:** Ein Grundbaustein in `app.css` druckt jede Seite ohne Bedienung (Knöpfe, Suchfelder, Reiter, Menüs,
-  Kartensteuerung, Einführung, `.no-print`), mit ungekürztem Pfad, kleineren breiten Tabellen (die Leitstelle passt
-  ganz auf die Seite) und Status-Marken als Umriss in der Statusfarbe – lesbar auch ohne „Hintergrundgrafiken“. Banner
-  der Materialablage drucken mit Rahmen statt Fläche. Nur auf Papier steht oben eine schmale Kopfzeile wie im PDF:
-  „strömis.de · Modul“, Datum, rote Linie. Vor dem Druck öffnet `common.js` alle Aufklapper (`beforeprint`) und schließt
-  sie danach wieder. Das Album der Ankerplätze druckt seine Angaben einspaltig über den Bildern, ohne Karte. Die
+  Kartensteuerung, Einführung, `.no-print`; in der Materialablage auch Auswahlspalte, „Sortieren nach“ und die Wahl von
+  Jahr und „Prüfer nennen“ im Jahresbericht), mit ungekürztem Pfad, kleineren breiten Tabellen (die Leitstelle druckt
+  ihre Konten auch auf A4 – rund 700 px nach dem Seitenrand – als Tabelle, die ganz auf die Seite passt, nie als Karten)
+  und Status-Marken als Umriss in der Statusfarbe – lesbar auch ohne „Hintergrundgrafiken“, ebenso „Mangel“, „Rückruf“
+  und die Zähler der Materialablage. Banner der Materialablage drucken mit Rahmen statt Fläche und ohne Verbotszeichen.
+  Nur auf Papier steht oben eine schmale Kopfzeile wie im PDF: „strömis.de · Modul“, Datum, rote Linie. Vor dem Druck
+  öffnet `common.js` alle Aufklapper (`beforeprint`) und schließt sie danach wieder – außer denen, die ihren Inhalt erst
+  beim Aufklappen laden (`data-nachladen`: Globale Suchen, Verlauf eines Kontos, Jahre der Prüfdurchgänge, „gilt für
+  n Produkte“); sie bleiben zu. Das Album der Ankerplätze druckt seine Angaben einspaltig über den Bildern, ohne Karte. Die
   Druckansicht der Riegenkarten hat am Bildschirm „Schließen“ neben „Drucken“ (schließt den Tab, sonst zurück in den
   Lehrgang).
 - **Großansicht** (`dialog.lightbox`: Album, Medien und Profilbild der Riegenkarten) wie in Materialablage und

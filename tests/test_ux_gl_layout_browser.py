@@ -2,8 +2,9 @@
 Kopfleiste ohne Navigation.
 python tests/test_ux_gl_layout_browser.py  oder  pytest tests/test_ux_gl_layout_browser.py
 
-  V-02   Ein Seitenrand (--seitenrand, 20 px) am Telefon in allen Modulen – vorher 12 (Riegenkarten), 16 (Strömipedia),
-         20 und 24 px; der Text beginnt überall an derselben Kante.
+  V-02   Ein Seitenrand (--seitenrand, 20 px) am Telefon (bis 600 px) in allen Modulen – vorher 12 (Riegenkarten), 16
+         (Strömipedia), 20 und 24 px; der Text beginnt überall an derselben Kante. Ab Tablet behält die Strömipedia ihr
+         Lesepolster (24 px).
   V-03   Kopfknöpfe nur bis 600 px Inhaltsbreite gestreckt: Bei 700 px (Fold, Tablet schmal) stehen „Mehr“ & Co. wieder
          rechts neben dem Titel statt über die volle Breite (vorher bis 760 px gestreckt).
   DS-13  Strömipedia bei 1100 px (zwischen 1024 und 1180): Seitenbaum höchstens 260 px wie bei 1024 – vorher galt die
@@ -58,6 +59,21 @@ def _seitenrand(u, d):
         assert k and k["x"] == 20, k
     finally:
         s.schliessen()
+    # GL-A04: Telefon heißt bis 600 px – auch bei 560 und 600 px steht die Strömipedia an derselben Kante wie die übrigen
+    # Module (vorher 24 px ab 481 px); ab Tablet (700 px) behält sie ihr Lesepolster.
+    for breite, rand in ((560, 20), (600, 20), (700, 24)):
+        s = u.seite("redakteur", breite, 900, touch=True, angebot=False)
+        try:
+            for pfad, sel in (("/", "main h1"), (f"/stroemipedia/{d['ober']}", "h1.seitentitel")):
+                if breite == 700 and pfad == "/":
+                    continue
+                s.oeffnen(pfad, warten=0.8)
+                assert s.warte(f"!!document.querySelector({sel!r})", 10), pfad
+                s.ruhe(0.5)
+                k = kasten(s, sel)
+                assert k and k["x"] == rand, (breite, pfad, k)
+        finally:
+            s.schliessen()
     print("V-02 Seitenrand bestanden.")
 
 
