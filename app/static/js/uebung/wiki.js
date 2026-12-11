@@ -496,7 +496,7 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
   const $ = (sel) => document.querySelector(sel);
   const passt = (abfrage) => window.matchMedia(abfrage).matches;
   const schublade = () => passt("(max-width: 1023px)");             // Seitenbaum hinter „☰“, Suchzeile oben (app.css)
-  const leiste = () => passt("(max-width: 599px), (max-height: 519px)");   // Sprechblase als Leiste unten (einfuehrung.js, schmal)
+  const leiste = () => passt("(max-width: 599px), (max-height: 560px)");   // Sprechblase als Leiste unten (einfuehrung.js, schmal)
   const ohneSpur = () => passt("(max-width: 1180px)");              // Gliederung hinter „Inhalt“, Kommentare unter dem Text (app.css)
   // Wie die Führung „sichtbar“ zählt (einfuehrung.js): mit Fläche, nicht unsichtbar, nicht in [hidden]/[inert].
   const sichtbar = (el) => Boolean(el && el.isConnected && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden"

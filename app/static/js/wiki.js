@@ -176,7 +176,7 @@
   };
 
   /* Unterkante der Leisten, die beim Rollen oben kleben (Bauchbinde, Suchzeile, Artikel-Leiste) – 0, wenn keine klebt (Höhe bis
-     500 px, offene Tastatur: dann rollen sie mit, siehe app.css). Was darunter liegt, ist verdeckt: Der Cursor des Editors
+     560 px, offene Tastatur: dann rollen sie mit, siehe app.css). Was darunter liegt, ist verdeckt: Der Cursor des Editors
      und das „/“-Menü halten sich davon fern (Gerätetest 01.11.2026, Q1/S1, FT12). */
   const verdeckteHoehe = () => {
     let unten = 0;
@@ -302,7 +302,7 @@
           <button class="tg" type="button" ${tg}>${sub ? KLAPPZEICHEN : ""}</button>
           <a href="/stroemipedia/${esc(p.slug)}" title="${esc(p.title)}${entwurf ? " – Entwurf" : ""}" class="${state.current && state.current.id === p.id ? "active" : ""}"${state.current && state.current.id === p.id ? ' aria-current="page"' : ""}>${p.icon ? `<span class="tree-icon" aria-hidden="true">${esc(p.icon)}</span>` : ""}<span class="baum-titel${entwurf ? " entwurf" : ""}">${esc(p.title)}${entwurf ? '<span class="nur-vorlesen"> (Entwurf)</span>' : ""}${p.is_public ? ` <span class="pub" title="für alle Angemeldeten freigegeben">${GLOBUS}<span class="nur-vorlesen"> (für alle Angemeldeten freigegeben)</span></span>` : ""}${ueber ? ` <span class="pub geerbt" title="über „${esc(ueber.title)}“ für alle Angemeldeten freigegeben">${GLOBUS}<span class="nur-vorlesen"> (über „${esc(ueber.title)}“ freigegeben)</span></span>` : ""}${p.favorite ? ' <span class="fav" title="auf der Merkliste">★</span>' : ""}</span></a>
           ${p.can_create ? `<button class="row-add" type="button" title="Unterseite anlegen" aria-label="Unterseite zu ${esc(p.title)} anlegen">+</button>` : ""}
-          <button class="row-menu" type="button" title="Mehr" aria-haspopup="menu" aria-label="Weitere Aktionen zu ${esc(p.title)}">⋯</button>
+          <button class="row-menu" type="button" title="Mehr" aria-haspopup="menu" aria-label="Weitere Aktionen zu ${esc(p.title)}">${S.symbol("mehr")}</button>
         </div>${sub}</li>`;
     }).join("")}</ul>`;
   }
@@ -1610,9 +1610,19 @@
         <span class="autorname">Von ${esc(p.created_by_name || "unbekannt")}</span>
       </button>
       <button type="button" class="rundknopf" id="pg-info" title="Angaben zur Seite" aria-label="Angaben zur Seite" aria-expanded="false">${I.seite}</button>
-      ${p.read_restricted ? '<span class="rundknopf still" title="Nur für freigegebene Konten lesbar" aria-label="Nur für freigegebene Konten lesbar">🔒</span>' : ""}
+      ${p.read_restricted ? `<span class="rundknopf still" role="img" title="Nur für freigegebene Konten lesbar" aria-label="Nur für freigegebene Konten lesbar">${S.symbol("schloss")}</span>` : ""}
     </div>`;
   }
+
+  /* Weg nach oben am Telefon (UI/UX-Audit vom 11.12.2026, V-01, Frage 7a): Bis 640 px steht über einem Artikel kein Pfad
+     (die Artikel-Leiste entfällt, F24) – eine Unterseite zeigt dort über dem Titel eine schmale Zeile „← Elternseite“,
+     die mit dem Text rollt (Baustein .pfad-zurueck-zeile in app.css). Ab 641 px und auf Seiten der obersten Ebene steht
+     sie nicht; den ganzen Weg zeigen der Pfad in der Artikel-Leiste und der Seitenbaum. */
+  const elternZeile = (crumbs) => {
+    const e = crumbs[crumbs.length - 1];
+    return e ? `<nav class="pfad-zurueck-zeile" aria-label="Elternseite"><a href="/stroemipedia/${esc(e.slug)}"><span
+      class="pfad-zurueck-text"><span aria-hidden="true">←&nbsp;</span>${esc(anzeigeTitel(e))}</span></a></nav>` : "";
+  };
 
   /* Titelzeile: Symbol und Titel. Ein gewähltes Symbol öffnet für Bearbeitende den Dialog „Symbol der Seite“; ohne Symbol
      steht nichts vor dem Titel (Plan Phase 5d, F19 – vorher ein großes „＋“, das sich wie „Seite hinzufügen“ las). Ein
@@ -1646,9 +1656,10 @@
           <button class="btn secondary small kopfknopf" id="pg-comment" title="Kommentieren – Text markieren oder allgemein zur Seite" aria-label="Kommentieren">${kopfInhalt(I.kommentar, "Kommentieren")}</button>
           ${p.can_share || p.can_publish ? `<button class="btn secondary small kopfknopf" id="pg-share" title="Teilen" aria-label="Teilen">${kopfInhalt(I.teilen, "Teilen")}</button>` : ""}
           ${tocKnopf()}${inhaltKnopf()}
-          <button class="btn secondary small kopfknopf" id="pg-more" title="Weitere Aktionen" aria-label="Mehr: weitere Aktionen">${kopfInhalt("⋯", "Mehr")}</button>
+          <button class="btn secondary small kopfknopf" id="pg-more" title="Weitere Aktionen" aria-label="Mehr: weitere Aktionen">${kopfInhalt(S.symbol("mehr"), "Mehr")}</button>
         </div>
       </div>
+      ${elternZeile(crumbs)}
       ${titelZeileHtml(p, pubBadge)}
       ${autorZeile(p)}
       <article class="wiki-content" id="article"></article>
@@ -2158,7 +2169,7 @@
       try { range.surroundContents(mark); }
       catch (e) { // Auswahl reicht über mehrere Elemente: nur ein Hinweis am Anfang
         const badge = document.createElement("span");
-        badge.className = "cbadge"; badge.dataset.cid = c.id; badge.textContent = "💬"; badge.title = mark.title;
+        badge.className = "cbadge"; badge.dataset.cid = c.id; badge.innerHTML = S.symbol("kommentar"); badge.title = mark.title;
         range.collapse(true); range.insertNode(badge);
       }
     }
@@ -2659,7 +2670,7 @@
       `<button type="button" class="farbe${name === aktuell ? " on" : ""}" data-f="${esc(name)}" title="${esc(name)}"
         aria-label="${esc(name)}" aria-pressed="${name === aktuell}" style="background:${wert}"></button>`).join("");
     box.innerHTML = `${felder}<button type="button" class="farbe leer${aktuell ? "" : " on"}" data-f=""
-      title="Farbe der Hinweisart" aria-label="Farbe der Hinweisart" aria-pressed="${!aktuell}">✕</button>`;
+      title="Farbe der Hinweisart" aria-label="Farbe der Hinweisart" aria-pressed="${!aktuell}">${S.symbol("schliessen")}</button>`;
     document.body.appendChild(box);
     const r = anker.getBoundingClientRect();
     const w = box.offsetWidth, h = box.offsetHeight;
@@ -4129,7 +4140,7 @@
             + btn("data-act", "del", "Block löschen", I.papierkorb, "danger");
       // Ohne Maus gibt es keinen Ziehgriff – dann verschieben zwei Knöpfe den Block.
       if (window.matchMedia("(max-width: 760px), (pointer: coarse)").matches) {
-        html += `<span class="sep"></span>${btn("data-move", -1, "Nach oben", "↑", "num")}${btn("data-move", 1, "Nach unten", "↓", "num")}`;
+        html += `<span class="sep"></span>${btn("data-move", -1, "Nach oben", S.symbol("pfeil-hoch"))}${btn("data-move", 1, "Nach unten", S.symbol("pfeil-runter"))}`;
       }
       placeCtx(el, html, (box) => {
         box.querySelectorAll("[data-cols]").forEach((x) => x.onclick = () => {
@@ -5277,7 +5288,7 @@
       && document.activeElement.closest(".mode-toggle")) || document.activeElement === zeilenMehr));
     content.innerHTML = `
       <div class="wiki-head editing-head">
-        <button class="btn secondary small kopfknopf baum-knopf" id="pg-baum" type="button" title="Seiten" aria-label="Seiten" aria-controls="wiki-side" aria-expanded="${side.classList.contains("open")}">☰</button>
+        <button class="btn secondary small kopfknopf baum-knopf" id="pg-baum" type="button" title="Seiten" aria-label="Seiten" aria-controls="wiki-side" aria-expanded="${side.classList.contains("open")}">${S.symbol("menue")}</button>
         ${krumenPfad(crumbs, p, isNew)}
         <div class="btn-row">
           <span class="muted small" id="ed-status" role="status" aria-live="polite"></span>
@@ -5288,7 +5299,7 @@
           ${isNew ? '<button class="btn secondary small" id="ed-cancel">Verwerfen</button>'
                   + '<button class="btn small" id="ed-save">Anlegen</button>' : ""}
           ${tocKnopf()}
-          <button class="btn secondary small kopfknopf" id="ed-more" type="button" title="Weitere Werkzeuge" aria-label="Mehr: weitere Werkzeuge">${kopfInhalt("⋯", "Mehr")}</button>
+          <button class="btn secondary small kopfknopf" id="ed-more" type="button" title="Weitere Werkzeuge" aria-label="Mehr: weitere Werkzeuge">${kopfInhalt(S.symbol("mehr"), "Mehr")}</button>
         </div>
       </div>
       <div class="wiki-editor">
@@ -5407,7 +5418,7 @@
          Stelle beim Tippen ins Bild, kennt aber nur den Fensterrand – stand die Titelzeile unter Bauchbinde und
          Artikel-Leiste, tippte man blind. scrollThreshold und scrollMargin rechnen deren Höhe mit ein. Der Plugin kopiert
          seine Angaben beim Anlegen; ProseMirror liest sie aber bei jedem Rollen neu (someProp) – deshalb als Getter
-         nachträglich, damit Drehen, Tastatur und die nicht klebende Leiste bis 500 px Höhe gleich mitzählen. */
+         nachträglich, damit Drehen, Tastatur und die nicht klebende Leiste bis 560 px Höhe gleich mitzählen. */
       const leistenAbstand = ({ pmState }) => ({
         wysiwygPlugins: [() => {
           const plugin = new pmState.Plugin({ props: {} });

@@ -638,7 +638,7 @@
   const demoMarke = (x) => (x ? '<span class="mat-demo" title="DEMO – nicht für echte Prüfungen">DEMO</span>' : "");
   // Das Schloss vor „Gesperrt“ und „Ausgesondert“: grau wie die Klapp-Dreiecke daneben und ohne Leerzeichen, das im
   // Link mit unterstrichen würde – den Abstand hält der Rand (mat-schloss, material.css).
-  const schloss = (o) => (o.system_kind ? '<span class="mat-schloss" aria-hidden="true">🔒</span>' : "");
+  const schloss = (o) => (o.system_kind ? `<span class="mat-schloss" aria-hidden="true">${S.symbol("schloss")}</span>` : "");
   // Banner an Artikel und Prüfung: DEMO ist ein Artikel eines DEMO-Produkts oder mit Heimat in einem DEMO-Ordner
   // (bestand.demo_sql) – auch ein echtes Katalogprodukt im Beispielbestand.
   const DEMO_ARTIKEL = "DEMO – nicht für echte Prüfungen. Dieser Artikel gehört zu den Demodaten.";
@@ -815,10 +815,7 @@
   const sucheForm = $(".mat-nav .mat-suche");
   if (matNav && sucheForm && $("input", sucheForm).value) matNav.classList.add("suche-offen");
   function rollHinweis() {
-    if (!reiter) return;
-    const rest = reiter.scrollWidth - reiter.clientWidth - reiter.scrollLeft;
-    reiter.classList.toggle("rollt-links", reiter.scrollLeft > 2);
-    reiter.classList.toggle("rollt-rechts", rest > 2);
+    if (reiter) S.rollrand(reiter);       // Randhinweis: gemeinsamer Baustein (common.js, app.css .rollrand)
   }
   // Eine Zeile, wenn kein sichtbares Element unterhalb des ersten beginnt – auch kein Reiter: Im Katalog am Telefon
   // stehen nur noch die Reiter in der Navigation (ohne Nummernsuche, „☰“ in der Suchzeile), die sonst umbrächen.
@@ -1718,7 +1715,7 @@
       ${nullen.length && d.bestand ? `<p class="mat-nullzeile">${esc(nullSatz(nullen.map(([s]) => s)))}</p>` : ""}</div>
       <div id="mat-runden"></div>
       <div class="mat-nebeneinander"><section class="section"><h2>Als Nächstes zu prüfen</h2>
-        ${d.naechste.length ? artikelTabelle(d.naechste, { pfad: true }) + (d.faellig_gesamt > d.naechste.length ? `<p class="mat-alle"><a href="/materialablage/pruefungen${z.gesperrt ? `?status=${NAECHSTE}` : ""}">Alle ${d.faellig_gesamt} anzeigen →</a></p>` : "")
+        ${d.naechste.length ? artikelTabelle(d.naechste, { pfad: true }) + (d.faellig_gesamt > d.naechste.length ? `<p class="mat-alle"><a href="/materialablage/pruefungen${z.gesperrt ? `?status=${NAECHSTE}` : ""}">Alle ${d.faellig_gesamt} anzeigen ${S.symbol("pfeil-rechts")}</a></p>` : "")
           : leer("Nichts fällig.")}
       </section>
       <section class="section"><h2>Fälligkeiten je Ordner${d.ordner_uebersicht.length || ausgeblendet.length ? infoKnopf("Fälligkeiten je Ordner", ordnerUebersichtInfo(d.ordner_uebersicht) + mehrDazu("faelligkeiten_je_ordner")) : ""}</h2>
@@ -2025,7 +2022,7 @@
     const zeile = (o) => {
       const weg = vorfahren(o);
       const knopf = o.unterordner
-        ? `<button type="button" class="mat-ue-klapp" data-ue-klapp="${o.id}" aria-expanded="${!zu.has(o.id)}" aria-label="Unterordner von ${esc(o.name)}"></button>`
+        ? `<button type="button" class="mat-ue-klapp" data-ue-klapp="${o.id}" aria-expanded="${!zu.has(o.id)}" aria-label="Unterordner von ${esc(o.name)}">${S.symbol("aufklappen")}</button>`
         : '<span class="mat-ue-klapp" aria-hidden="true"></span>';
       // Pfad-Knoten (Oberordner ohne eigene Freigabe): nur der Name, grau – keine Zahlen, kein Link.
       if (o.nur_pfad) {
@@ -2137,7 +2134,7 @@
     if (!sort) return esc(titel);
     const an = sort.feld === feld;
     return `<button type="button" class="mat-sort${an ? " an" : ""}" data-act="sortieren" data-feld="${feld}"
-      title="nach ${esc(titel)} sortieren">${esc(titel)}<span class="mat-sort-pfeil" aria-hidden="true">${an ? (sort.richtung === "ab" ? "▼" : "▲") : "↕"}</span></button>`;
+      title="nach ${esc(titel)} sortieren">${esc(titel)}<span class="mat-sort-pfeil" aria-hidden="true">${S.symbol(an ? (sort.richtung === "ab" ? "pfeil-runter" : "pfeil-hoch") : "sortieren")}</span></button>`;
   }
   /* mehr (Lieferung 5): klasse an der Kopfzelle; vor/nach: Köpfe zusammengelegter Spalten, die nur die enge Tabelle (601–820 px
      Inhaltsbreite) zeigt – ihre eigene Spalte (mat-schmal-weg, mat-eng-weg) entfällt dort, der Inhalt steht klein in
@@ -2166,7 +2163,7 @@
     const vorgabeFeld = felder.some(([, f]) => f === vorgabe) ? vorgabe : "";
     const feld = (sort && sort.feld) || vorgabeFeld;
     const richtung = sort && sort.feld ? `<button type="button" class="btn secondary small mat-sortrichtung" data-act="sortieren" data-feld="${esc(sort.feld)}"
-      aria-label="Reihenfolge umkehren">${sort.richtung === "ab" ? "▼ absteigend" : "▲ aufsteigend"}</button>` : "";
+      aria-label="Reihenfolge umkehren">${sort.richtung === "ab" ? `${S.symbol("pfeil-runter")} absteigend` : `${S.symbol("pfeil-hoch")} aufsteigend`}</button>` : "";
     const erste = vorgabeFeld ? "" : `<option value="">${esc(vorgabe)}</option>`;
     return `<div class="mat-kartenkopf">${vorn || ""}
       ${auswahl ? '<label class="mat-wahl-feld mat-alle-feld"><input type="checkbox" class="mat-alle" aria-label="alle auswählen"><span>alle auswählen</span></label>' : ""}
@@ -2542,7 +2539,7 @@
         ${rest > 0 ? `<p class="mat-dg-mehr"><button type="button" class="btn secondary small" data-act="dg-mehr" data-jahr="${j.jahr}">Weitere anzeigen (${rest})</button></p>` : ""}`;
     }
     // Die Überschrift ist zugleich der Klappknopf (summary) – die Zahl sagt, wie viele darin stehen, auch zugeklappt.
-    const jahrHtml = (j) => `<section class="section mat-dg-jahr"><details class="mat-dg-klapp" data-jahr="${j.jahr}"${stand[j.jahr] && stand[j.jahr].offen ? " open" : ""}>
+    const jahrHtml = (j) => `<section class="section mat-dg-jahr"><details class="mat-dg-klapp" data-nachladen data-jahr="${j.jahr}"${stand[j.jahr] && stand[j.jahr].offen ? " open" : ""}>
         <summary><h2>${j.jahr} <span class="mat-dg-anzahl">· ${plural(j.anzahl, "Prüfdurchgang", "Prüfdurchgänge")}</span></h2></summary>
         <div class="mat-dg-liste" id="dg-liste-${j.jahr}">${listeHtml(j)}</div></details></section>`;
     function leerText() {
@@ -2712,7 +2709,7 @@
               accept="image/*" class="mat-datei" aria-describedby="${id}-name ${id}-hilfe"></label>
             <button type="button" class="btn secondary mat-bildwahl-weg" hidden></button></div>
           <div class="mat-bildwahl-name" id="${id}-name" aria-live="polite"></div>
-          <div class="help" id="${id}-hilfe">${esc(hinweis)}<span class="mat-nur-maus"> Die Datei lässt sich auch hierher ziehen.</span></div>
+          <div class="help" id="${id}-hilfe">${esc(hinweis)}<span class="nur-maus"> Die Datei lässt sich auch hierher ziehen.</span></div>
         </div></div>`;
   // Liefert die Auswahl als { datei: File | null, entfernen: bool } – gelesen erst beim Speichern. beiWahl(): wenn ein
   // Foto gewählt ist (Reiter „Recherche“: das eigene Bild gewinnt, dessen Häkchen geht aus).
@@ -2818,7 +2815,7 @@
      mit title – farbige Zahlen in Baum und Schublade, Marken wie „DEMO“, gekürzte Prüfsummen – den
      Text als Meldung. Ein gesperrtes Auswahlkästchen nimmt keinen Tipp an (material.css lässt ihn zur Zelle durch);
      die Zelle sagt, warum es gesperrt ist. */
-  const OHNE_HOVER = window.matchMedia("(hover: none)");
+  const OHNE_HOVER = window.matchMedia("(pointer: coarse)");   // Touch nur über den Hauptzeiger (DS-13)
   document.addEventListener("click", (e) => {
     if (!OHNE_HOVER.matches || e.defaultPrevented || !(e.target instanceof Element)) return;
     const zelle = e.target.closest("td.mat-wahlspalte");
@@ -4658,7 +4655,7 @@
             <span class="muted small">gemeldet am ${esc(fmtTag(m.created_at))}</span>
             ${m.status === "eingepflegt" && m.produkt ? `<button type="button" class="btn secondary small" data-act="meldung-waehlen" data-pid="${m.produkt.id}">Artikel davon anlegen</button>` : ""}
             ${m.status === "abgelehnt" ? `<div class="small">Abgelehnt: <span class="mat-text">${esc(m.answer)}</span></div>` : ""}</li>`).join("")}</ul>
-          <p class="small"><a href="/materialablage/katalog/meldungen">Alle deine Meldungen →</a></p></section>` : "";
+          <p class="small"><a href="/materialablage/katalog/meldungen">Alle deine Meldungen ${S.symbol("pfeil-rechts")}</a></p></section>` : "";
       } catch (e) { ziel.innerHTML = ""; }
     }
     aktionen = {
@@ -5097,7 +5094,7 @@
       <p>Erst ein Probelauf (speichert nichts), übernommen wird mit „Übernehmen“. Gelöscht wird nie etwas; der Import läuft
         auf dem Server weiter, auch wenn du den Dialog schließt.</p>
       <div class="mat-ablage" id="ki-ablage">
-        <p><strong>Datei hierher ziehen</strong> oder <label class="btn secondary small">Datei wählen<input type="file" id="ki-datei" class="mat-datei" accept=".zip,.json,application/zip,application/json"></label></p>
+        <p><span class="nur-maus"><strong>Datei hierher ziehen</strong> oder </span><label class="btn secondary small">Datei wählen<input type="file" id="ki-datei" class="mat-datei" accept=".zip,.json,application/zip,application/json"></label></p>
         <p class="help" id="ki-name">ZIP oder JSON, bis 2 GB.</p>
       </div>
       <div id="ki-stand" class="mat-import-stand" aria-live="polite"></div>
@@ -5822,7 +5819,7 @@
     });
     return gruppen;
   }
-  const katKopf = (name, id) => `<h3 class="mat-unter">Dokumente <span class="mat-unter-zusatz">für die Kategorie
+  const katKopf = (name, id) => `<h3 class="mat-unter zwischentitel">Dokumente <span class="mat-unter-zusatz">für die Kategorie
     ${id ? `<a href="/materialablage/katalog?kategorie=${id}">${esc(name)}</a>` : esc(name)}</span></h3>`;
   const dokTabelle = (docs, k) => `<table class="list mat-tabelle mat-karten"><thead><tr><th scope="col">Dokument</th><th scope="col">Version</th><th scope="col">Gültig ab</th><th scope="col">Stand</th><th scope="col"><span class="nur-vorlesen">Aktionen</span></th></tr></thead><tbody>${docs.map((d) => dokZeile(d, k)).join("")}</tbody></table>`;
 
@@ -5974,7 +5971,7 @@
     const eintraege = [];
     dialog(`<h2>Dokumente anlegen</h2>
       <div class="mat-ablage" id="dm-ablage">
-        <p><strong>Dateien hierher ziehen</strong> oder <label class="btn secondary small">Dateien wählen<input type="file" id="dm-dateien" class="mat-datei" accept="application/pdf,image/jpeg,image/png,image/webp" multiple></label></p>
+        <p><span class="nur-maus"><strong>Dateien hierher ziehen</strong> oder </span><label class="btn secondary small">Dateien wählen<input type="file" id="dm-dateien" class="mat-datei" accept="application/pdf,image/jpeg,image/png,image/webp" multiple></label></p>
         <p class="help">PDF oder Bild, bis 50 MB je Datei – gern mehrere auf einmal.</p>
       </div>
       <div id="dm-liste" class="mat-dokliste"></div>
@@ -6157,8 +6154,7 @@
     const heimatLink = DARF.katalog ? `/materialablage/katalog/formulare?kategorie=${pool.heimat.id}` : `/materialablage/katalog?kategorie=${pool.heimat.id}`;
     // Das Menü „⋯“ einer Zeile nennt fürs Vorlesen, wozu es gehört (wie dokKnoepfe). Ersetzt über eine Funktion – ein
     // Gruppenname mit „$&“ bliebe sonst nicht, wie er ist.
-    const zeilenMenue = (eintraege, name) => S.menue({ text: "⋯", art: "mat-menue", eintraege })
-      .replace('<summary class="btn secondary small" aria-haspopup="menu">', () => `<summary class="btn secondary small" aria-haspopup="menu" aria-label="${esc(`Mehr zu ${name}`)}">`);
+    const zeilenMenue = (eintraege, name) => S.menue({ text: `Mehr zu ${name}`, symbol: "mehr", art: "mat-menue", eintraege });
     /* „optional“ statt „Pflicht“ (Wunsch vom 04.11.2026: „das meiste in Prüfungen ist Pflicht, es soll stattdessen
        ausgewählt werden, wenn etwas optional ist“): Das Häkchen ist normal leer, gesetzt heißt pflicht = false. Datenmodell
        und Schnittstelle bleiben (pflicht je Punkt); ohne Bearbeiten trägt nur ein optionaler Punkt eine Marke. */
@@ -6175,7 +6171,7 @@
         (pi < liste(gi, ui).length - 1 || s < alle.length - 1) && { text: "Nach unten", attrs: `data-act="punkt-runter" ${ort}` },
         { text: "In Gruppe verschieben", attrs: `data-act="punkt-gruppe" ${ort}` },
         { text: "Entfernen", attrs: `data-act="punkt-weg" ${ort}` }], `Prüfpunkt ${nr}`);
-      return `<tr class="fp-punkt${ui < 0 ? "" : " fp-in-ug"}" ${ort}><td class="fp-griff-zelle"><span class="fp-griff" aria-hidden="true" title="Zum Verschieben ziehen">⠿</span></td>
+      return `<tr class="fp-punkt${ui < 0 ? "" : " fp-in-ug"}" ${ort}><td class="fp-griff-zelle"><span class="fp-griff" aria-hidden="true" title="Zum Verschieben ziehen">${S.symbol("ziehgriff")}</span></td>
         <td data-l="Prüfpunkt" class="fp-z-text"><textarea class="fp-text" rows="1" maxlength="1000" aria-label="Prüfpunkt ${nr}">${esc(p.text || "")}</textarea></td>
         <td data-l="Art" class="fp-z-art"><select class="fp-art" aria-label="Art von Prüfpunkt ${nr}">${Object.entries(EDITOR).map(([w, t]) => `<option value="${w}" ${p.art === w ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></td>
         <td data-l="Soll" class="fp-z-soll">${p.art === "yesno" ? `<select class="fp-soll" aria-label="Soll von Prüfpunkt ${nr}"><option value="">–</option><option value="ja" ${p.soll === "ja" ? "selected" : ""}>Ja</option><option value="nein" ${p.soll === "nein" ? "selected" : ""}>Nein</option></select>`
@@ -6191,7 +6187,7 @@
     function gruppenKopf(g, gi) {
       const menue = zeilenMenue([{ text: "Gruppe entfernen", attrs: `data-act="gruppe-weg" data-g="${gi}"` }], gruppeText(g));
       return `<tr class="fp-gruppenzeile" data-g="${gi}"><td colspan="6"><div class="fp-gruppenkopf">
-        ${gruppen.length > 1 ? '<span class="fp-griff" aria-hidden="true" title="Gruppe zum Verschieben ziehen">⠿</span>' : ""}
+        ${gruppen.length > 1 ? `<span class="fp-griff" aria-hidden="true" title="Gruppe zum Verschieben ziehen">${S.symbol("ziehgriff")}</span>` : ""}
         <textarea class="fp-gruppenname" rows="1" maxlength="80" aria-label="Gruppe" placeholder="ohne Gruppe – Name eintragen">${esc(g.name)}</textarea>
         <span class="fp-menue">${menue}</span></div></td></tr>`;
     }
@@ -6208,7 +6204,7 @@
     function ugKopf(g, gi, u, ui) {
       const griff = gruppen.length > 1 || g.unter.length > 1;
       return `<tr class="fp-ug-zeile" data-g="${gi}" data-u="${ui}"><td class="fp-griff-zelle"></td><td colspan="5"><div class="fp-ug-kopf">
-        ${griff ? '<span class="fp-griff" aria-hidden="true" title="Untergruppe zum Verschieben ziehen">⠿</span>' : ""}
+        ${griff ? `<span class="fp-griff" aria-hidden="true" title="Untergruppe zum Verschieben ziehen">${S.symbol("ziehgriff")}</span>` : ""}
         <textarea class="fp-ug-name" rows="1" maxlength="80" aria-label="${esc(`Untergruppe in ${gruppeText(g)}`)}" placeholder="Name der Untergruppe">${esc(u.name)}</textarea>
         <span class="fp-menue">${zeilenMenue([{ text: "Untergruppe entfernen", attrs: `data-act="ug-weg" data-g="${gi}" data-u="${ui}"` }], ugText(g, u))}</span></div></td></tr>`;
     }
@@ -6275,7 +6271,7 @@
       return `<section class="section mat-gilt-fuer"><div class="abschnittskopf"><h2>Gilt für${infoKnopf("Gilt für", GILT_FUER_INFO)}</h2>
           ${DARF.katalog ? zuweisenKnoepfe("fp-zw-grund", Boolean(pool.aktive_version)) : ""}</div>
         ${zeilen ? `<dl class="mat-daten">${zeilen}</dl>` : leer(pool.aktive_version ? "Nirgends zugewiesen – das Formular gilt für kein Produkt." : "Ohne aktive Version gilt das Formular für kein Produkt.")}
-        ${pool.wirksam_n ? `<details class="mat-auf mat-wirksam" data-version="${f.id}"><summary>Insgesamt für ${plural(pool.wirksam_n, "Produkt", "Produkte")}</summary><div class="mat-wirksam-liste"></div></details>` : ""}</section>`;
+        ${pool.wirksam_n ? `<details class="mat-auf mat-wirksam" data-nachladen data-version="${f.id}"><summary>Insgesamt für ${plural(pool.wirksam_n, "Produkt", "Produkte")}</summary><div class="mat-wirksam-liste"></div></details>` : ""}</section>`;
     }
     function zeichnen(ziel) {
       // Im Reiter auch, wozu das Formular gehört (B13) – „Prüfformular“ allein stand vorher in jedem Tab.
@@ -7080,7 +7076,7 @@
         teile.push(x.zugewiesen.length <= 3 ? `zugewiesen: ${x.zugewiesen.map((p) => `<a class="mat-produktname" href="/materialablage/katalog/produkt/${p.id}">${nameHtml(p)}</a>${zusatzHtml(p)}`).join(", ")}`
           : `${plural(x.zugewiesen.length, "Produkt", "Produkten")} zugewiesen`);
       }
-      const gilt = x.zugewiesen.length && x.wirksam_n && x.link ? `<details class="mat-wirksam" data-version="${x.link}"><summary>gilt für ${plural(x.wirksam_n, "Produkt", "Produkte")}</summary><div class="mat-wirksam-liste"></div></details>` : "";
+      const gilt = x.zugewiesen.length && x.wirksam_n && x.link ? `<details class="mat-wirksam" data-nachladen data-version="${x.link}"><summary>gilt für ${plural(x.wirksam_n, "Produkt", "Produkte")}</summary><div class="mat-wirksam-liste"></div></details>` : "";
       return `${teile.map((t) => `<div>${t}</div>`).join("")}${gilt}${teile.length ? "" : '<div class="muted">nicht zugewiesen</div>'}`;
     };
     const zeile = (x, k) => `<li class="mat-pool-zeile" data-such="${esc([x.titel, x.herkunft, ...x.standard_fuer.map((s) => s.name),
@@ -7240,7 +7236,7 @@
       : n.letzte.startklasse ? `${n.letzte.pruefung ? "Letzte Prüfung ohne Angabe" : "Noch keine Prüfung mit Angabe"} – gerechnet mit ${n.letzte.startklasse.ordner ? `der Startklasse ${esc(n.letzte.startklasse.label)} (von „${esc(n.letzte.startklasse.ordner)}“)` : `der Vorgabe ${esc(n.letzte.startklasse.label)}`}`
         : `${n.letzte.pruefung ? "Letzte Prüfung ohne Angabe" : "Noch keine Prüfung mit Angabe"} – gerechnet mit „nicht bekannt“`;
     return `<div class="mat-nutzung" id="pr-nutzung-block">
-      <h3 class="mat-gruppe mat-nutzung-titel"><label for="pr-nutzung">Nutzung seit der letzten Prüfung (Pflicht)</label>${infoKnopf("Nutzung seit der letzten Prüfung", esc(n.hilfe) + mehrDazu("lebensdauer"))}</h3>
+      <h3 class="mat-gruppe zwischentitel mat-nutzung-titel"><label for="pr-nutzung">Nutzung seit der letzten Prüfung (Pflicht)</label>${infoKnopf("Nutzung seit der letzten Prüfung", esc(n.hilfe) + mehrDazu("lebensdauer"))}</h3>
       <div class="mat-nutzung-feld">
       ${z ? `<p class="small mat-nutzung-zeitraum" id="pr-nutzung-zeitraum">${esc(fmtTag(z.von))} bis ${esc(fmtTag(z.bis))} · ${plural(z.tage, "Tag", "Tage")}${NUTZUNG_AB[z.ab] || ""}</p>` : ""}
       <select id="pr-nutzung"${z || letzte || n.vorbelegt ? ` aria-describedby="${[z && "pr-nutzung-zeitraum", letzte && "pr-nutzung-letzte", n.vorbelegt && "pr-nutzung-vorbelegt"].filter(Boolean).join(" ")}"` : ""} aria-required="true">
@@ -7917,7 +7913,7 @@
       const name = u < 0 ? erster.gruppe : erster.untergruppe;
       const z = kopfZustand(bloecke, g, u);
       const ebene = u < 0 ? "h3" : "h4";
-      const klasse = u < 0 ? "mat-gruppe" : "mat-untergruppe";
+      const klasse = u < 0 ? "mat-gruppe zwischentitel" : "mat-untergruppe";
       if (z.zustand !== "zu") {
         const titel = `<${ebene} class="${klasse}">${esc(name)}</${ebene}>`;
         if (z.zustand === "schlicht") return { html: titel, zustand: "schlicht" };
@@ -8895,8 +8891,7 @@
         const r = an.getBoundingClientRect(), k = zeile.getBoundingClientRect();
         if (r.left < k.left + 28 || r.right > k.right - 28) zeile.scrollLeft += r.left - k.left - (k.width - r.width) / 2;
       }
-      zeile.classList.toggle("rollt-links", zeile.scrollLeft > 2);
-      zeile.classList.toggle("rollt-rechts", zeile.scrollWidth - zeile.clientWidth - zeile.scrollLeft > 2);
+      S.rollrand(zeile);
     }
     window.addEventListener("resize", () => filterRollen(false));
     function filterSetzen(f) {
@@ -9081,7 +9076,7 @@
             aria-describedby="dg-treffer" autocomplete="off" ${TASTATUR_SUCHE}>
           ${SCAN ? `<label class="btn secondary mat-dg-scan">QR-Code scannen<input type="file" accept="image/*" capture="environment" id="dg-qr" class="mat-datei"></label>` : ""}</div>
         <p class="small mat-dg-treffer" id="dg-treffer" aria-live="polite"></p>
-        <div class="c-tabs mat-filter mat-dg-filter" role="group" aria-label="Stand">${zustaende().map(([f, t]) => `<button type="button" data-act="filter" data-f="${f}" class="${f === filter ? "sel" : ""}" aria-pressed="${f === filter}">${esc(t)}${filterZahl(z[f || "gesamt"])}</button>`).join("")}</div>
+        <div class="c-tabs mat-filter mat-dg-filter rollrand" role="group" aria-label="Stand">${zustaende().map(([f, t]) => `<button type="button" data-act="filter" data-f="${f}" class="${f === filter ? "sel" : ""}" aria-pressed="${f === filter}">${esc(t)}${filterZahl(z[f || "gesamt"])}</button>`).join("")}</div>
         <div id="dg-liste"></div>
         ${d.pruefer.length ? `<section class="section"><h2>Prüfer in diesem Prüfdurchgang</h2><ul>${d.pruefer.map((x) => `<li>${person(x.name)}${x.urkunde ? ` · <span class="mat-ganz">Urkundennummer ${esc(x.urkunde)}</span>` : ""} – ${plural(x.anzahl, "Prüfung", "Prüfungen")}</li>`).join("")}</ul></section>` : ""}
         ${beenden && !d.abschliessbar ? `<section class="section mat-dg-ende"><h2>Prüfdurchgang beenden</h2>${beenden}</section>` : ""}`;
@@ -10707,7 +10702,7 @@
       ${importKontakt()}
       <section class="section mat-import" id="bi-neu" aria-labelledby="bi-neu-titel"><h2 id="bi-neu-titel">Neue Liste</h2>
         <div class="mat-ablage" id="bi-ablage">
-          <p><strong>Datei hierher ziehen</strong> oder <label class="btn secondary small mat-ablage-knopf">Datei wählen<input type="file" id="bi-datei" class="mat-datei"
+          <p><span class="nur-maus"><strong>Datei hierher ziehen</strong> oder </span><label class="btn secondary small mat-ablage-knopf">Datei wählen<input type="file" id="bi-datei" class="mat-datei"
             accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"></label></p>
           <p class="help" id="bi-name">Excel-Arbeitsmappe (.xlsx) oder CSV, höchstens 5 MB.</p></div>
         <details class="mat-auf mat-import-hilfe"><summary>Welche Listen passen?</summary>
@@ -10974,7 +10969,7 @@
     const naAnzahl = () => (naAlle ? na.zahlen.offen : naWahl.size);
     function naGruppenHtml() {
       if (!na.gruppen.length) return "";
-      return `<h3 class="mat-unter">Produkte zuordnen</h3><div class="mat-na-karten">${na.gruppen.map((g, i) => {
+      return `<h3 class="mat-unter zwischentitel">Produkte zuordnen</h3><div class="mat-na-karten">${na.gruppen.map((g, i) => {
         const m = g.meldung;
         const meldung = !m ? "" : m.status === "offen" ? "Gemeldet – die Material-Verwaltung nimmt das Produkt auf."
           : m.status === "eingepflegt" ? `Eingepflegt: ${m.produkt ? produktKurz(m.produkt) : "–"} – „Übernehmen“ legt die Artikel an.`
@@ -11031,7 +11026,7 @@
       const filter = NA_GRUPPEN.filter(([g]) => !g || z[g] || g === naGruppe).map(([g, t]) => `<button type="button" data-act="na-filter" data-g="${g}" class="${g === naGruppe ? "sel" : ""}" aria-pressed="${g === naGruppe}">${esc(filterWort(t))}${filterZahl(g ? z[g] : z.offen)}</button>`).join("");
       naBox.innerHTML = `${kopf}<p class="help">${esc(na.frist)} Werte lassen sich hier nicht bearbeiten: „Als CSV herunterladen“, korrigieren und oben als neue Liste hochladen.</p>
         ${naGruppenHtml()}
-        <h3 class="mat-unter">Offene Zeilen</h3>
+        <h3 class="mat-unter zwischentitel">Offene Zeilen</h3>
         <div class="c-tabs mat-filter" role="group" aria-label="Offene Zeilen nach Grund">${filter}</div>
         <div class="mat-na-liste">
           ${naZeilen.length ? `<div class="mat-kartenkopf"><label class="mat-wahl-feld mat-alle-feld"><input type="checkbox" class="mat-na-alle"><span>alle auf dieser Seite auswählen</span></label></div>
@@ -11472,7 +11467,7 @@
 
   // Übersicht, unten: die eigene PSA (für jeden mit Modulzugang und Zuordnung).
   const psaKasten = (k) => (k ? `<p class="notice mat-psa-kasten${k.dringend ? " dringend" : ""}">Dir ${k.anzahl === 1 ? "ist 1 Artikel" : `sind ${k.anzahl} Artikel`} zugeordnet${k.dringend
-    ? ` – davon ${k.dringend} nicht einsatzbereit` : ""}. <a href="/materialablage/meine-psa">Meine PSA ansehen →</a></p>` : "");
+    ? ` – davon ${k.dringend} nicht einsatzbereit` : ""}. <a href="/materialablage/meine-psa">Meine PSA ansehen ${S.symbol("pfeil-rechts")}</a></p>` : "");
 
   /* Eine Karte in „Meine PSA“. Banner oben (Mangel, Sperre, überfällig, Lebensdauer, neu, DEMO) – mit dem, was die
      Person tun soll; dann Bild, Nummern, Daten, Dokumente, Rückruf, die eigenen Meldungen und „Mangel melden“. Ein
@@ -11523,7 +11518,7 @@
         ${k.notes ? zeile("Bemerkung", `<span class="mat-text">${esc(k.notes)}</span>`) : ""}
       </dl>
       ${k.rueckruf.map((t) => `<p class="mat-psa-rueckruf"><span class="mat-rr-marke">Rückruf</span> Rückruf des Herstellers: ${esc(t)} – bitte deinem Materialwart zeigen.</p>`).join("")}
-      ${k.dokumente.length ? `<div class="mat-psa-doks"><h3 class="mat-unter">Dokumente</h3><ul class="mat-doks">${k.dokumente.map((d) => `<li>${d.datei || d.url
+      ${k.dokumente.length ? `<div class="mat-psa-doks"><h3 class="mat-unter zwischentitel">Dokumente</h3><ul class="mat-doks">${k.dokumente.map((d) => `<li>${d.datei || d.url
         ? `<a href="${esc(d.datei || d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a>` : esc(d.title)} <span class="muted">${esc(DOKART[d.kind] || d.kind)}</span></li>`).join("")}</ul></div>` : ""}
       ${k.eigene_maengel.length ? `<details class="mat-psa-meldungen"><summary>Deine Meldungen (${k.eigene_maengel.length})</summary>
         <ul class="mat-mangel-liste">${k.eigene_maengel.map((m) => `<li><p class="small"><strong>${esc(tagZeit(m.created_at))}</strong>

@@ -50,7 +50,7 @@ def test_aufbau():
     assert main.index("wiki-suchzeile") < main.index('<div id="wiki-content">')
     assert zeile.index('id="wiki-menu"') < zeile.index('id="zeilen-suche"') < zeile.index('id="zeilen-treffer"')
     assert ('<button class="btn secondary small wiki-menu-btn" type="button" aria-controls="wiki-side" aria-expanded="false" '
-            'id="wiki-menu"><span aria-hidden="true">☰</span><span class="nur-vorlesen">Seiten</span></button>') in zeile
+            'id="wiki-menu">{{ symbol("menue") }}<span class="nur-vorlesen">Seiten</span></button>') in zeile   # gezeichnet (DS-04)
     assert ('<input type="search" id="zeilen-suche" placeholder="Artikel suchen" aria-label="Artikel suchen" autocomplete="off" '
             'enterkeyhint="search" aria-controls="zeilen-treffer">') in zeile
     assert '<ul class="search-results zeilen-treffer hidden" id="zeilen-treffer" aria-label="Gefundene Artikel"></ul>' in zeile
@@ -77,7 +77,7 @@ def test_aufbau_lesemodus_und_oeffentlich():
     intern = abschnitt(lies("app/templates/wiki.html"), '<div class="wiki-suchzeile" id="wiki-suchzeile" role="search">',
                        "\n    </div>")
     mehr = ('      <button class="btn secondary small wiki-mehr-knopf" type="button" id="wiki-mehr" aria-haspopup="menu" '
-            'title="Weitere Aktionen" aria-label="Mehr: weitere Aktionen"><span aria-hidden="true">⋯</span></button>\n')
+            'title="Weitere Aktionen" aria-label="Mehr: weitere Aktionen">{{ symbol("mehr") }}</button>\n')
     assert intern.count(mehr) == 1
     intern = intern.replace(mehr, "")
     assert not os.path.exists(os.path.join(WURZEL, "app/templates/public.html"))
@@ -107,7 +107,7 @@ def test_regeln():
     # Ab 1024 px nicht da; darunter nur außerhalb des Editors, klebend unter der Kopfleiste, weißer Grund.
     assert ".wiki-suchzeile { display: none; }\n@media (max-width: 1023px) {\n  body:not(.editing) .wiki-suchzeile {" in teil
     regel = abschnitt(teil, "  body:not(.editing) .wiki-suchzeile {", "}")
-    for teilregel in ("display: flex;", "position: sticky; top: var(--topbar);", "background: var(--weiss);", "z-index: 45;"):
+    for teilregel in ("display: flex;", "position: sticky; top: var(--topbar);", "background: var(--weiss);", "z-index: calc(var(--z-leiste) + 15);"):   # 45 (DS-11)
         assert teilregel in regel, teilregel
     # Das Feld füllt den Rest, „☰“ wächst nicht mit (44 × 44 px nur am Finger, Regel für .wiki-menu-btn unten).
     assert ".wiki-suchzeile > input[type=search] { flex: 1 1 auto; min-width: 0; margin: 0; }" in teil
@@ -122,8 +122,8 @@ def test_regeln():
                       "box-shadow: var(--schatten-menue);"):
         assert teilregel in liste, teilregel
     # Wenig Höhe: Die Zeile klebt weiter (--topbar ist dort 0), nur mit weniger Luft; die Artikel-Leiste rollt mit.
-    assert "@media (max-height: 500px) and (max-width: 1023px) {\n  body:not(.editing) .wiki-suchzeile { padding: 4px 0; }" in teil
-    hoehe = abschnitt(css, "@media (max-height: 500px) {\n  .wiki-head", "\n}")
+    assert "@media (max-height: 560px) and (max-width: 1023px) {\n  body:not(.editing) .wiki-suchzeile { padding: 4px 0; }" in teil
+    hoehe = abschnitt(css, "@media (max-height: 560px) {\n  .wiki-head", "\n}")
     assert "position: static;" in hoehe
     assert ".wiki-content [id] { scroll-margin-top: calc(var(--topbar) + var(--wiki-suchzeile, 0px) + 8px); }" in hoehe
     # Sprungziele der Leseansicht unter Kopfleiste, Suchzeile und Artikel-Leiste; der Editor wie bisher.

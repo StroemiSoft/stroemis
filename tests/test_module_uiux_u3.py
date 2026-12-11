@@ -144,7 +144,7 @@ def test_c10_hinweis_entwicklungsserver():
 def test_c1_c5_anmeldung_und_texte():
     css = lies(APP_CSS)
     assert "  .login-form { order: -1; padding: 20px 22px 28px; }" in css
-    assert "@media (max-height: 500px) {\n  .login-form { padding-top: 14px;" in css
+    assert "@media (max-height: 560px) {\n  .login-form { padding-top: 14px;" in css
     login = lies("app/templates/login.html")
     # „Passwort vergessen“: der Spam-Satz steht nur noch in der Antwort; Kontoanfrage: Spam-Satz unter dem Formular.
     vergessen = login[login.index("{% elif mode == 'forgot' %}"):login.index("{% else %}", login.index("{% elif mode == 'forgot' %}"))]

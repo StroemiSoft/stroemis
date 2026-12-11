@@ -27,10 +27,10 @@
     unbekannt: ["neutral", "Nicht erkannt", ""],
   };
 
-  const WAHL = "PDF-Datei hierher ziehen oder <u>auswählen</u>";
+  const WAHL = 'PDF-Datei <span class="nur-maus">hierher ziehen oder </span><u>auswählen</u>';
   function waehlen(f) {
     datei = f || null;
-    name.innerHTML = datei ? `<strong>${esc(datei.name)}</strong><br><span class="small muted">Andere Datei hierher ziehen oder <u>auswählen</u></span>` : WAHL;
+    name.innerHTML = datei ? `<strong>${esc(datei.name)}</strong><br><span class="small muted">Andere Datei <span class="nur-maus">hierher ziehen oder </span><u>auswählen</u></span>` : WAHL;
     knopfSetzen();
     box.hidden = true;
   }

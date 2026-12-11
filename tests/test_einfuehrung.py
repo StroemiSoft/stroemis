@@ -583,7 +583,8 @@ def test_statisch():
     assert "44px" not in vorn and "min-height: 44px" in ohne[ohne.index("@media (pointer: coarse)"):]
     assert "transition" not in re.sub(r"@media \(prefers-reduced-motion: no-preference\) \{[^{}]*\{[^{}]*\}\s*\}", "", ohne)
     assert "@media (prefers-reduced-motion: no-preference) {\n  .fuehrung-rahmen { transition:" in teil
-    for token in ("var(--wasser)", "var(--radius-gross)", "var(--schatten-dialog)", "var(--schatten-leiste)",
+    # Ecken seit dem UI/UX-Audit (Frage 2a, DS-05) --radius wie alles Schwebende, nicht mehr --radius-gross.
+    for token in ("var(--wasser)", "var(--radius)", "var(--schatten-dialog)", "var(--schatten-leiste)",
                   "var(--sicher-unten)", "var(--abdunkeln-leicht)", "var(--fuehrung-hoehe, 0px)"):
         assert token in teil, token
     # Vorlagen: Skripte nach common.js und vor den Skripten der Seite, Titelvorsatz, Profilabschnitt nach „Passwort“.

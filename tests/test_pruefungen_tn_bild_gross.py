@@ -56,7 +56,7 @@ def test_statisch():
     assert 'S.bildVerkleinern(f, VOR_KANTE, "profilbild.jpg")' in lies("app/static/js/profile.js")
     common = lies("app/static/js/common.js")
     assert 'g.imageSmoothingQuality = "high";' in common and "while (b > zielB * 2) {" in common
-    assert "reihenfolgeKnoepfe, ziel, bildVerkleinern };" in common
+    assert "reihenfolgeKnoepfe, ziel, bildVerkleinern, symbol, rollrand };" in common
     for datei in ("app/static/js/pruefungen.js", "app/static/js/profile.js"):
         assert ".getContext(\"2d\").drawImage(bild, 0, 0, c.width, c.height)" not in lies(datei), datei
     assert ".lb-profil.klein img { width: auto; max-width: min(100%, 256px); }" in css

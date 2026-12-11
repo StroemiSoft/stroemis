@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_makros.html" import symbol %}
 {% set active = 'wiki' %}
 {% block title %}{{ modul.name.wiki }} – strömis.de{% endblock %}
 {% block body %}
@@ -10,7 +11,7 @@
        auch am Telefon und in der 260 px schmalen Seitenleiste des Tablets einzeilig (Menü: baumMenu in wiki.js). Seit der
        Stufe Redakteur (01.11.2026) nur ab Redakteur: Ein Mitglied liest und kommentiert, es legt nichts an und hat
        nichts im Papierkorb – die Zeile entfällt ganz. #}
-    {% if rechte.wiki >= stufe.redakteur %}<div class="btn-row baum-knoepfe"><button class="btn small" id="btn-new-page" type="button"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Seite<span class="k-anlegen"> anlegen</span></span></button>{% if rechte.wiki >= stufe.verwaltung %}<button class="btn secondary small" id="btn-baum-mehr" type="button" aria-haspopup="menu" aria-label="Weitere Aktionen" title="Papierkorb, Seiten aus ZIP importieren">⋯</button>{% else %}<button class="btn secondary small" id="btn-papierkorb" type="button">Papierkorb</button>{% endif %}</div>{% endif %}
+    {% if rechte.wiki >= stufe.redakteur %}<div class="btn-row baum-knoepfe"><button class="btn small" id="btn-new-page" type="button"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Seite<span class="k-anlegen"> anlegen</span></span></button>{% if rechte.wiki >= stufe.verwaltung %}<button class="btn secondary small" id="btn-baum-mehr" type="button" aria-haspopup="menu" aria-label="Weitere Aktionen" title="Papierkorb, Seiten aus ZIP importieren">{{ symbol("mehr") }}</button>{% else %}<button class="btn secondary small" id="btn-papierkorb" type="button">Papierkorb</button>{% endif %}</div>{% endif %}
     <div id="favorites"></div>
     <ul class="tree" id="tree"></ul>
   </aside>
@@ -24,10 +25,10 @@
        „Bearbeiten“ und „Kommentieren“ – die Artikel-Leiste entfällt dort (Neubewertung vom 07.12.2026, F24; app.css,
        wiki.js pageMenu). #}
     <div class="wiki-suchzeile" id="wiki-suchzeile" role="search">
-      <button class="btn secondary small wiki-menu-btn" type="button" aria-controls="wiki-side" aria-expanded="false" id="wiki-menu"><span aria-hidden="true">☰</span><span class="nur-vorlesen">Seiten</span></button>
+      <button class="btn secondary small wiki-menu-btn" type="button" aria-controls="wiki-side" aria-expanded="false" id="wiki-menu">{{ symbol("menue") }}<span class="nur-vorlesen">Seiten</span></button>
       <input type="search" id="zeilen-suche" placeholder="Artikel suchen" aria-label="Artikel suchen" autocomplete="off" enterkeyhint="search" aria-controls="zeilen-treffer">
       <button class="btn secondary small wiki-inhalt-knopf hidden" type="button" aria-controls="wiki-inhalt" aria-expanded="false" id="wiki-inhalt-knopf">Inhalt</button>
-      <button class="btn secondary small wiki-mehr-knopf" type="button" id="wiki-mehr" aria-haspopup="menu" title="Weitere Aktionen" aria-label="Mehr: weitere Aktionen"><span aria-hidden="true">⋯</span></button>
+      <button class="btn secondary small wiki-mehr-knopf" type="button" id="wiki-mehr" aria-haspopup="menu" title="Weitere Aktionen" aria-label="Mehr: weitere Aktionen">{{ symbol("mehr") }}</button>
       <ul class="search-results zeilen-treffer hidden" id="zeilen-treffer" aria-label="Gefundene Artikel"></ul>
     </div>
     <div id="wiki-content"></div>

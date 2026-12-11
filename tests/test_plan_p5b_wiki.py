@@ -79,7 +79,7 @@ def test_statisch():
     for sel in (".page-icon", ".th-sort", ".nav .user", ".funktion small", ".login-side .login-marke .funktion small"):
         assert "opacity" not in regel(css, sel), sel
     assert "color: var(--grau);" in regel(css, ".page-icon") and "color: var(--grau);" in regel(css, ".th-sort")
-    assert "@media (hover: none), (pointer: coarse) {\n  .h-anchor { opacity: 1; }\n}" in css
+    assert "@media (pointer: coarse) {\n  .h-anchor { opacity: 1; }\n}" in css
     assert ".h-anchor { opacity: .5; }" not in css and ".th-sort { opacity: 1; }" not in css
     assert ".wiki-content th:hover .th-sort" not in css, "Regel ohne Wirkung entfernt"
     # B9: Bezug der Vorlesetexte im gekürzten Titel.
@@ -256,6 +256,9 @@ def sortieren_pruefen(s, wo):
 def rand_pruefen(s, wo, breite_rollt=True):
     """A12 wie vorher: Die breite Tabelle rollt mit Randhinweis rechts, ihre Wörter bleiben ganz; die schmale passt
     (langes Wort bricht um); nach dem Rollen ans Ende links statt rechts."""
+    # Der Schatten blendet in .15 s ein: erst messen, wenn er steht – unter Last las der Test sonst 0,74 statt 1.
+    assert da(s, "[...document.querySelectorAll('#article .tabelle-rand')].every((r) => getComputedStyle(r, '::after').opacity "
+                 "=== (r.classList.contains('mehr-rechts') ? '1' : '0'))", 5)
     t = s.js("""[...document.querySelectorAll('#article .tabelle-rand')].map((r) => {
       const b = r.querySelector('.table-scroll');
       return [r.className, b.scrollWidth > b.clientWidth + 1, getComputedStyle(r, '::after').opacity]; })""")

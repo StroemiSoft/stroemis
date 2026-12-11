@@ -329,7 +329,7 @@ def test_css_der_riegenkarten():
     """C2: „mangelhaft Kriterien 2/3“ bleibt in der Zelle; C3: Abstand über „Spalten und Zuordnung“."""
     css = lesen("app/static/css/pruefungen.css")
     assert "/* Nachtrag 01.11.2026 (C2)" in css and ".zelle .txt > :is(.anhang, .krit-stand) { display: inline-block; }" in css
-    assert '<h3 class="abgesetzt">Spalten und Zuordnung</h3>' in lesen(JS["pruefungen"])
+    assert '<h3 class="zwischentitel abgesetzt">Spalten und Zuordnung</h3>' in lesen(JS["pruefungen"])   # Zwischentitel seit DS-03
     assert "h3.abgesetzt { margin-top: 18px; }" in lesen("app/static/css/app.css")
 
 

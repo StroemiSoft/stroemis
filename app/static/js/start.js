@@ -124,7 +124,7 @@
     const leer = d.lesemodus ? ["Keine freigegebenen Seiten", "Derzeit sind keine Seiten für alle Angemeldeten freigegeben."]
       : ["Die Strömipedia ist noch leer", "Sobald jemand eine Seite anlegt, steht sie hier."];
     return `<section class="section start-wiki" aria-labelledby="start-wiki-titel">
-      <div class="abschnittskopf"><h2 id="start-wiki-titel">Strömipedia</h2><a class="start-alle" href="/stroemipedia">alle<span class="nur-vorlesen"> Abschnitte</span> →</a></div>
+      <div class="abschnittskopf"><h2 id="start-wiki-titel">Strömipedia</h2><a class="start-alle" href="/stroemipedia">alle<span class="nur-vorlesen"> Abschnitte</span> ${S.symbol("pfeil-rechts")}</a></div>
       ${d.abschnitte.length ? `<ul class="wiki-karten">${karten}</ul>` : `<div class="leerzustand"><strong>${leer[0]}</strong>${leer[1]}</div>`}</section>`;
   }
 
