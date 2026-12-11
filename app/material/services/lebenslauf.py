@@ -103,8 +103,12 @@ AUSSER_DIENST = "Dieser Artikel ist außer Dienst und darf nicht mehr verwendet 
 BIS_FREIPRUEFUNG = "bis eine Freiprüfung ihn freigibt."
 LEBENSDAUER_ERREICHT = "Nicht mehr verwenden, prüfen lassen und aussondern."
 NEU_EINGANG = "Die Eingangsprüfung steht aus. Bis dahin nicht einsetzen."
-MANGEL_TUN = ("Nicht verwenden – beiseitelegen und beim Materialwart abgeben. Freigeben kann ihn nur ein Prüfer mit einer "
-              "Prüfung („einsatzbereit“).")
+# Der Handlungssatz unter einer Mangelmeldung – je nachdem, ob das Konto den Artikel verwaltet (wie mangelBanner).
+MANGEL_TUN = {
+    True: "Nicht verwenden – beiseitelegen. Freigeben kann ihn nur ein Prüfer mit einer Prüfung („einsatzbereit“).",
+    False: ("Nicht verwenden – beiseitelegen und beim Materialwart abgeben. Freigeben kann ihn nur ein Prüfer mit einer "
+            "Prüfung („einsatzbereit“)."),
+}
 RUECKRUF_GRUND = {"gesperrt": "gesperrt", "geprueft": "nach dem Rückruf geprüft", "ausgesondert": "ausgesondert"}
 
 
@@ -123,7 +127,7 @@ def _hinweise(item, s, aussonderung):
     """Die Kästen oben – je Banner der Artikelansicht einer, in derselben Reihenfolge: ausgesondert, gesperrt bzw.
     Aussonderung empfohlen, je offene Mangelmeldung (Melder und Text nur, wenn das Konto sie sehen darf – wie im
     Verlauf), Lebensdauer erreicht, neu und je laufender Rückruf, der den Artikel betrifft. rot: wie die roten Banner."""
-    from . import mangel, pruefung, rueckruf
+    from . import mangel, pruefung, rechte, rueckruf
     out = []
     if s == "ausgesondert":
         text = AUSSER_DIENST
@@ -139,6 +143,7 @@ def _hinweise(item, s, aussonderung):
                       + (f" (Protokoll {empf['protokoll_id']})" if empf["protokoll_id"] else "")
                       + (f": {empf['grund']}" if empf["grund"] else "") + ". Aussondern kann der Materialwart.")
     offene = mangel.offene_json(item, mangel.darf_inhalt(item))
+    verwaltet = bool(offene) and bool(rechte.rechte_artikel(item)["verwalten"])
     offene.sort(key=lambda m: m["created_at"], reverse=True)          # wie am Artikel: die neueste zuerst
     sperr_text = _sperr_text(item, empf)
     gesperrt = s == "gesperrt"
@@ -158,8 +163,10 @@ def _hinweise(item, s, aussonderung):
         if m["description"]:
             zeilen.append(m["description"])
         if m["wieder_offen"]:
-            zeilen.append("Freiprüfung später berichtigt – die Meldung ist wieder offen, die nächste Freiprüfung hakt sie ab.")
-        zeilen.append(MANGEL_TUN)
+            jetzt = ERGEBNISSE.get(m["wieder_offen"]["ergebnis"], m["wieder_offen"]["ergebnis"])
+            zeilen.append(f"Freiprüfung später berichtigt (jetzt: {jetzt}) – die Meldung ist wieder offen, die nächste "
+                          "Freiprüfung hakt sie ab.")
+        zeilen.append(MANGEL_TUN[verwaltet])
         out.append({"titel": f"MANGEL GEMELDET am {zeit_text(m['created_at'])}" + (f" · von {m['melder']}" if m["melder"] else ""),
                     "text": "\n".join(zeilen), "rot": True})
     if s == "lebensdauer":

@@ -105,10 +105,8 @@ def test_f8_banner_neu():
     assert 'content: "";' in zeichen.group(2) and "border-radius: 50%;" in zeichen.group(2) and "currentColor" in zeichen.group(2)
     js = lies("app/material/static/material.js")
     assert '<p class="mat-banner s-neu">NEU – die Eingangsprüfung steht aus. Bis dahin nicht einsetzen.</p>' in js
-    # Lebenslauf-PDF: Kasten „NEU“ rot wie gesperrt (seit dem UI/UX-Audit DP-08 je Banner ein Kasten aus
-    # lebenslauf._hinweise; den Wortlaut neben dem Banner prüft test_ux_pdf_lebenslauf_browser).
-    assert '"titel": "NEU", "text": NEU_EINGANG, "rot": True' in lies("app/material/services/lebenslauf.py")
-    assert "<div class=\"kasten{{ ' rot' if hinweis.rot }}\">" in lies("app/material/templates/material/pdf/lebenslauf.html")
+    # Lebenslauf-PDF: Kasten „NEU“ rot wie gesperrt – seit dem UI/UX-Audit DP-08 am PDF geprüft
+    # (test_ux_pdf_protokolle::test_lebenslauf_kastenfarben, Wortlaut neben dem Banner: test_ux_pdf_lebenslauf_browser).
     # Marke, Kachel und Zahl „neu“: gelb (hell mit Kante), nicht mehr Info-Blau.
     assert ".s-neu.mat-status { background: var(--status-warnung-fl); color: var(--anthrazit); box-shadow: inset 0 0 0 1px var(--status-warnung-ka); }" in css
     assert ".mat-kachel:is(.s-bald_faellig, .s-neu) { border-top-color: var(--status-warnung-ka); }" in css

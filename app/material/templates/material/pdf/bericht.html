@@ -9,8 +9,9 @@
 {% block keywords %}strömis-bericht {{ kopf.jahr }}{% endblock %}
 {% block rand_unten %}16mm{% endblock %}
 {% block kopf_rechts %}Materialablage · Jahresbericht{% endblock %}
-{# string(fusstitel) ist die Überschrift (h1), ein sehr langer Ordnername darin gekürzt (.fusstitel im Kopf), string(stand)
-   der Zeitpunkt aus dem Kopf. Der Fuß bleibt einzeilig (UI/UX-Audit DP-05): 150 mm breit, rechts nur „Seite x von y“. #}
+{# string(fusstitel) ist die Überschrift (h1), ein langer Ordnername darin nach der Breite gekürzt (.fusstitel im Kopf,
+   kopf.fuss_ordner aus bericht.pdf), string(stand) der Zeitpunkt aus dem Kopf. Der Fuß bleibt einzeilig (UI/UX-Audit
+   DP-05): 150 mm breit (bericht.FUSS_BREITE_PT), rechts nur „Seite x von y“. #}
 {% block fuss_links %}string(fusstitel) " · Stand " string(stand) " · kein Prüfnachweis"{% endblock %}
 {% block fuss_breite_links %}150mm{% endblock %}
 {% block fuss_breite_rechts %}30mm{% endblock %}
@@ -64,8 +65,8 @@ h2 { break-after: avoid; }
       <div class="zeit">Stichtag {{ kopf.stichtag }}</div>
       <div class="zeit nowrap">Stand <span class="stand">{{ dokument.stand }}</span></div>
       <div class="zeit">nicht festgeschrieben</div>
-      {#- Der Titel für den Fuß: wie die Überschrift, ein Ordnername über 36 Zeichen gekürzt („…“). #}
-      <span class="fusstitel">{{ "[DEMO] " if dokument.demo }}Jahresbericht {{ kopf.ordner | truncate(36, true, "…", 0) }} {{ kopf.jahr }}</span>
+      {#- Der Titel für den Fuß: wie die Überschrift, der Ordnername so gekürzt („…“), dass der Fuß eine Zeile bleibt. #}
+      <span class="fusstitel">{{ "[DEMO] " if dokument.demo }}Jahresbericht {{ kopf.fuss_ordner }} {{ kopf.jahr }}</span>
     {% endblock %}
 
 {% macro demo_marke(x) -%}

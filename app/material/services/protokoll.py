@@ -680,9 +680,11 @@ def _eintraege(r):
             continue
         zustand = durchgang._zustand(z, geschlossen=True)
         x = pruefungen.get(z["pruefung_id"]) if z["pruefung_id"] else None
-        ausnahme = ""
+        # Ausnahme: Grund als Fließtext, „Name, Datum“ für sich – im PDF ohne Silbentrennung (UI/UX-Audit DP-11).
+        ausnahme, ausnahme_von = "", ""
         if z["excluded_reason"]:
-            ausnahme = f"{z['excluded_reason']} ({z['excluded_by_name']}, {ortszeit(z['excluded_at']).strftime('%d.%m.%Y') if z['excluded_at'] else ''})"
+            ausnahme = z["excluded_reason"]
+            ausnahme_von = f"{z['excluded_by_name']}, {ortszeit(z['excluded_at']).strftime('%d.%m.%Y') if z['excluded_at'] else ''}"
         name, zusatz = katalog.produkt_teile(a, a["product_description"])
         vormals = _vormals(a["id"], x["id"], a["serial_no"]) if x else None
         produkt_vormals = _vormals(a["id"], x["id"], a["product_id"], "product_id") if x else None
@@ -706,6 +708,7 @@ def _eintraege(r):
                       "urkunde": x["inspector_certificate"] if x else "", "protokoll_id": (x["protocol_id"] or "") if x else "",
                       "datei_sha256": (x["file_sha256"] or "") if x else "",
                       "berichtigung": bool(x and x["corrects_inspection_id"]), "ausnahme": ausnahme,
+                      "ausnahme_von": ausnahme_von,
                       "_kette": ketten.get(heimat) if heimat in zweig else None, "_item": a["id"]})
     return liste
 

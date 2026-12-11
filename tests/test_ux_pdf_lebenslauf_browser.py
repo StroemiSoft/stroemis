@@ -4,8 +4,8 @@ python tests/test_ux_pdf_lebenslauf_browser.py  oder  pytest tests/test_ux_pdf_l
 
 Echte App (Server im Faden, tests/einfuehrung_browser.Umgebung) in Chromium – ohne Chromium „übersprungen“ mit rc 0. Zwei
 Artikel des Materialwarts: einer neu und mit laufendem Rückruf seines Produkts, einer mit gemeldetem Mangel. Je Artikel
-werden die Banner der Seite gelesen und im Lebenslauf (vom selben Konto abgerufen) gesucht. Alle Namen sind
-Platzhalter."""
+werden die Banner der Seite gelesen – jeder Absatz ganz – und im Lebenslauf (vom selben Konto abgerufen) gesucht. Alle
+Namen sind Platzhalter."""
 import io
 import os
 import re
@@ -41,15 +41,19 @@ def _kopf_im_pdf(c, iid):
 
 
 def _banner(s, iid):
-    """Die Banner der Artikelansicht als (Titel, Satz) – Titel ist die erste Zeile bis „ – “, der Satz der Rest."""
+    """Die Banner der Artikelansicht als (Titel, [Sätze]) – Titel ist die erste Zeile bis „ – “, die Sätze der Rest der
+    ersten Zeile und jeder weitere Absatz, ganz (innerText). Bewusst nicht im Dokument: die Beschreibung des Rückrufs
+    (steht im Abschnitt „Rückrufe“) und der Hinweis zum Knopf „Sperren (Rückruf)“."""
     s.oeffnen(f"/materialablage/artikel/{iid}")
     assert s.warte("!!document.querySelector('.mat-artikelkopf')", 15)
-    texte = s.js("[...document.querySelectorAll('.mat-banner')].map(b => (b.querySelector('p') || b).textContent)")
+    texte = s.js("[...document.querySelectorAll('.mat-banner')].map(b => { const p = [...b.querySelectorAll('p')]"
+                 ".filter(x => !x.matches('.mat-rr-text') && !x.innerText.startsWith('Sperren dürfen'));"
+                 " return p.length ? p.map(x => x.innerText) : [b.innerText]; })")
     out = []
-    for t in texte:
-        t = _ohne_zeit(_flach(t))
-        titel, _, satz = t.partition(" – ")
-        out.append((titel, satz))
+    for absaetze in texte:
+        absaetze = [_ohne_zeit(_flach(t)) for t in absaetze]
+        titel, _, satz = absaetze[0].partition(" – ")
+        out.append((titel, [x for x in [satz, *absaetze[1:]] if x]))
     return out
 
 
@@ -79,15 +83,19 @@ def test_browser():
             titel = [t for t, _ in banner]
             assert all(any(t.startswith(e) for t in titel) for e in erwartet), (titel, erwartet)
             stellen = []
-            for t, satz in banner:
+            for t, saetze in banner:
                 assert t in kopf, (t, kopf)
                 stellen.append(kopf.index(t))
-                # Der Satz nach dem Gedankenstrich steht im Kasten (dort ohne Strich, groß begonnen).
-                if satz:
+                # Jeder Absatz des Banners steht ganz im Kasten – der Satz nach dem Gedankenstrich der ersten Zeile
+                # dort ohne Strich und groß begonnen, „seit“ im Rückruf groß.
+                for satz in saetze:
                     assert satz.lower() in kopf.lower(), (satz, kopf)
             assert stellen == sorted(stellen), (titel, kopf)
             print(f"Artikel {iid}: {' | '.join(titel)}")
-        assert "MANGEL GEMELDET am <Zeit> · von Übungskonto materialwart" in _kopf_im_pdf(wart, defekt["id"])
+        kopf = _kopf_im_pdf(wart, defekt["id"])
+        assert "MANGEL GEMELDET am <Zeit> · von Übungskonto materialwart" in kopf, kopf
+        # Der Materialwart verwaltet den Artikel: „beiseitelegen.“ wie im Banner, ohne „… beim Materialwart abgeben“.
+        assert "Nicht verwenden – beiseitelegen. Freigeben" in kopf and "beim Materialwart abgeben" not in kopf, kopf
         s.schliessen()
     print("Hinweiskästen wie die Banner bestanden.")
 

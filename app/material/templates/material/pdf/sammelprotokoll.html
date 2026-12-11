@@ -121,7 +121,7 @@ table.verzeichnis .hash { font-size: 7pt; }
         <td>
           {%- if a.zustand == "erledigt" %}<span class="erg-{{ a.ergebnis }}">{{ a.ergebnis_text }}</span>
           {%- elif a.zustand == "ausgenommen" %}<span class="zustand-ausgenommen">ausgenommen</span>
-            {%- if a.ausnahme %}<div class="klein">{{ a.ausnahme }}</div>{% endif %}
+            {%- if a.ausnahme %}<div class="klein">{{ a.ausnahme }} (<span class="name">{{ a.ausnahme_von }}</span>)</div>{% endif %}
           {%- else %}<span class="zustand-nicht_geprueft">nicht geprüft</span>{% endif -%}
         </td>
         <td>{% if a.datum %}{{ a.datum }}{% endif %}{% if a.pruefer %}<div class="klein name">{{ a.pruefer }}{% if a.urkunde %}, {{ a.urkunde }}{% endif %}</div>{% endif %}</td>
