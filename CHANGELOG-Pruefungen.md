@@ -4,6 +4,22 @@ Erweiterung von strömis.de um Lehrgänge, Teilnehmende, Voraussetzungen, Prüfu
 Stoppuhr, Nachprüfungen, Medien und eine Mängelübersicht für Feedbackrunden – nur für Nutzer mit dem neuen
 Zusatzrecht „Prüfer“.
 
+## UI/UX-Audit, Paket P1 „Datenverlust und Fehlbedienung“ (11.12.2026)
+
+Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md (alle Module); hier, was die Riegenkarten betrifft. Kein Schema.
+- **Rollstand (L4-01):** Die Lehrgangsseite behält beim Neuzeichnen den senkrechten Rollstand – nach jedem Häkchen
+  „Voraussetzung“, jeder Bewertung, nach Speichern oder Löschen von Teilnehmenden und nach ↑/↓. Vorher stand man danach
+  wieder oben (Telefon 1399 → 0), das Kästchen mit dem Fokus außerhalb des Bildes. Das Gegenstück dessen, was man
+  angetippt hat (Name, Häkchen, Zelle – gleiche `data-`Angaben), bleibt im Bild, auch wenn sich darüber etwas verschoben
+  hat; bei offenem Dialog erst nach dem Schließen.
+- **Foto im Bewertungsdialog (L4-G01):** Vor dem Hochladen geht kein PUT ohne Änderung mehr hinaus. Vorher löschte er
+  einen leeren Versuch in Arbeit (Foto hochgeladen und im Leuchtkasten wieder gelöscht), und das nächste Foto wurde still
+  nicht hochgeladen. Jetzt: offene Eingaben speichern, ohne Versuch einen anlegen, dann hochladen; fehlt die Kennung
+  trotzdem, meldet es ein Fehler am Knopf (`S.fehlschlag`) statt still abzubrechen. „Alles entfernt – kein Versuch
+  gespeichert“ steht grau, nicht grün.
+- **Tab im Editor „Beschreibung“ (L4-03):** Tab und Umschalt+Tab verlassen den Editor außerhalb von Listen und Tabellen
+  (weiter zu Kriterien und „Anlegen“); Einrücken in Listen bleibt, Esc unverändert.
+
 ## Nachtrag (02.11.2026): Kleinigkeiten aus dem Artikel-Nachzug
 
 Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md (alle Module); hier, was die Riegenkarten betrifft. Kein Schema.

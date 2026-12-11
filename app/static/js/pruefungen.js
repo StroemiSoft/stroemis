@@ -1130,9 +1130,43 @@
     new MutationObserver(reiterObenSetzen).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   }
 
+  /* Rollstand und Gegenstück beim Neuzeichnen (UI/UX-Audit L4-01): renderLehrgangSeite ersetzt die ganze Seite, und
+     reiterObenSetzen fragt das Layout ab, solange der Reiter noch leer ist – der Browser kappte den Rollstand dabei auf 0.
+     Nach jedem Häkchen, jeder Bewertung, nach Speichern oder Löschen von Teilnehmenden und nach ↑/↓ stand man wieder
+     oben (Telefon 1399 → 0), das Kästchen mit dem Fokus außerhalb des Bildes. Jetzt bleibt der Rollstand wie schon der
+     seitliche der Matrizen, und das Gegenstück dessen, was man zuletzt angetippt hat (Kästchen, Zelle, Zeile – gleiche
+     data-Angaben), bleibt im Bild, auch wenn sich darüber etwas verschoben hat. */
+  const GEGEN_ATTR = ["data-act", "data-vk", "data-tid", "data-lid", "data-vid"];
+  let gegenstueck = null;
+  const gegenstueckMerken = (e) => {
+    const el = e.target.closest && e.target.closest("[data-act], input[data-vk]");
+    if (!el || !root.contains(el)) return;
+    gegenstueck = GEGEN_ATTR.filter((a) => el.hasAttribute(a)).map((a) => `[${a}="${CSS.escape(el.getAttribute(a))}"]`).join("");
+  };
+  root.addEventListener("click", gegenstueckMerken, true);
+  root.addEventListener("change", gegenstueckMerken, true);
+  const verdecktOben = () => Math.max(0, ...[document.querySelector("header.bauchbinde"), $(".reiter-kleben", root)].map((el) => {
+    if (!el) return 0;
+    const st = getComputedStyle(el);
+    if (st.position !== "sticky" && st.position !== "fixed") return 0;
+    const r = el.getBoundingClientRect();
+    return r.top <= (parseFloat(st.top) || 0) + 1 ? r.bottom : 0;
+  }));
+  function gegenstueckZeigen() {
+    // Solange ein Dialog offen ist (Bewertung mit Medien zeichnet darunter neu), gilt es erst nach dem Schließen.
+    if (!gegenstueck || document.querySelector("dialog[open]")) return;
+    const el = $$(gegenstueck, root).find((x) => x.getClientRects().length);
+    gegenstueck = null;
+    if (!el) return;
+    const r = el.getBoundingClientRect(), oben = verdecktOben() + 8, unten = window.innerHeight - 8;
+    if (r.top < oben) window.scrollBy({ top: r.top - oben, behavior: "instant" });
+    else if (r.bottom > unten) window.scrollBy({ top: Math.min(r.bottom - unten, r.top - oben), behavior: "instant" });
+  }
+
   function renderLehrgangSeite() {
     const lg = state.lehrgang;
     if (!lg) return;
+    const rollY = $("#reiter-inhalt", root) ? window.scrollY : null;
     const ausb = ausbilderZeile(lg);
     const best = lg.ergebnis_bestanden || 0, nicht = lg.ergebnis_nicht_bestanden || 0;
     const ges = lg.zellen_gesamt || 0, ab = lg.zellen_abgenommen || 0;
@@ -1177,6 +1211,8 @@
     bannerZeichnen();
     $$(".table-scroll", root).forEach((el, i) => { if (rollstaende[i]) el.scrollLeft = rollstaende[i]; });
     $$(AUFKLAPPER, root).forEach((d, i) => { if (aufgeklappt[i]) d.open = true; });
+    if (rollY !== null && Math.abs(window.scrollY - rollY) > 1) window.scrollTo({ top: rollY, behavior: "instant" });
+    gegenstueckZeigen();
   }
   // Wer die Angaben oder eine Karte „Voraussetzungen“ auf- oder zuklappt, behält das beim Neuzeichnen (nach jedem Häkchen).
   root.addEventListener("toggle", (e) => {
@@ -1773,6 +1809,8 @@
       el.addEventListener("keydown", (e) => {
         if (e.key === "Escape" && e.defaultPrevented && dlg.open && !e.isComposing) dlg.close();
       });
+      // Tab führt außerhalb von Listen und Tabellen aus der Beschreibung weiter zu Kriterien und „Anlegen“ (L4-03).
+      S.tabDurchlassen(el);
     }
     if (!ed) {
       el.innerHTML = `<textarea class="pl-fallback" id="${fallbackId}" placeholder="Beschreibung (Markdown)">${esc(wert)}</textarea>`;
@@ -2599,7 +2637,9 @@
             if (s && s.tid === tid && s.lid === lid) suLoeschen();
           }
           const uhr = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-          stand("ok", !versuch ? "Alles entfernt – kein Versuch gespeichert" : versuch.ergebnis ? `Gespeichert ${uhr}` : `Gespeichert ${uhr} – in Arbeit, noch ohne Bewertung`);
+          // „Alles entfernt“ ist keine Erfolgsmeldung (UI/UX-Audit L4-G01) – grau, nicht grün.
+          if (!versuch) stand("", "Alles entfernt – kein Versuch gespeichert");
+          else stand("ok", versuch.ergebnis ? `Gespeichert ${uhr}` : `Gespeichert ${uhr} – in Arbeit, noch ohne Bewertung`);
           return versuch;
         } catch (e) {
           // Ohne Netz bleibt alles Eingegebene im Dialog stehen; die nächste Änderung (oder Schließen) versucht es erneut.
@@ -2664,7 +2704,12 @@
         geaendert(true);
       });
 
-      // Medien: sofort hochladen – gibt es noch keinen Versuch, entsteht einer in Arbeit, zu dem sie gehören.
+      /* Medien: sofort hochladen – gibt es noch keinen Versuch, entsteht einer in Arbeit, zu dem sie gehören.
+         Für die Medien genügt die Kennung des vorhandenen Versuchs. Vorher ging vor jedem Hochladen ein PUT hinaus, auch
+         ohne Änderung: Lag ein leerer Versuch in Arbeit vor (Foto hochgeladen und im Leuchtkasten wieder gelöscht), löschte
+         der Server ihn (versuch: null), und das neue Foto wurde still nicht hochgeladen (UI/UX-Audit L4-G01). Jetzt:
+         offene Eingaben zuerst speichern, ohne Versuch (auch wenn das Speichern ihn eben entfernt hat) einen anlegen,
+         dann hochladen – und ohne Kennung nie still abbrechen. */
       const inp = $("#bw-dateien", form), medienKnopf = $("#bw-medien-knopf", form);
       medienKnopf.onclick = () => { inp.value = ""; inp.click(); };
       inp.onchange = async () => {
@@ -2672,10 +2717,10 @@
         if (!dateien.length) return;
         medienKnopf.disabled = true;
         try {
-          schmutzig = true;
-          const v = await speichern(!versuchId);
-          const vid = (v && v.id) || versuchId;
-          if (!vid) return;
+          if (schmutzig) await speichern();
+          if (!versuchId) await speichern(true);
+          const vid = versuchId;
+          if (!vid) throw new Error("Der Versuch ließ sich nicht anlegen – die Dateien sind nicht hochgeladen. Bitte noch einmal wählen.");
           const r = await medienHochladen(vid, dateien, $("#bw-up", form));
           if (r.errors.length) toast(r.errors.join(" "), true);
           else toast(`${plural(r.medien.length, "Datei", "Dateien")} hochgeladen`);
