@@ -1424,7 +1424,7 @@ window.S.pfad = function (glieder) {
   window.addEventListener("beforeprint", () => {
     datum();
     geoeffnet = [...document.querySelectorAll("details:not([open], .menue, .no-print, .leitstelle-hilfe)")]
-      .filter((d) => !d.closest(".no-print, [hidden], .menue"));
+      .filter((d) => !d.closest(".no-print, [hidden], .menue, dialog:not([open])"));   // nichts in geschlossenen Dialogen
     geoeffnet.forEach((d) => { d.open = true; });
   });
   window.addEventListener("afterprint", () => {
