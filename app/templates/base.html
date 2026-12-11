@@ -24,9 +24,9 @@
   {% block head %}{% endblock %}
 </head>
 <body>
-{% include "_symbole.html" %}
 {# Sprunglink für die Tastatur (nach_merge_liste Punkt 13): erster Tab-Stopp, springt hinter die Kopfleiste. #}
 <a class="sprunglink" href="#inhalt">Zum Inhalt</a>
+{% include "_symbole.html" %}
 <header class="bauchbinde">
   <a class="brand" href="/">
     {% if cfg.MASKOTTCHEN %}<span class="maskottchen"><img src="{{ url_for('static', filename=cfg.MASKOTTCHEN) }}" alt="strömis.de"{% if cfg.MASKOTTCHEN_MASSE %} width="{{ cfg.MASKOTTCHEN_MASSE[0] }}" height="{{ cfg.MASKOTTCHEN_MASSE[1] }}"{% endif %}></span>{% else %}<span class="wortmarke">{% if cfg.WORTMARKE %}<img src="{{ url_for('static', filename='img/dlrg-wortmarke.svg') }}" alt="DLRG">{% else %}DLRG{% endif %}</span>{% endif %}

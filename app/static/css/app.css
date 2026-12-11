@@ -1289,16 +1289,17 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 }
 .tabelle-rand::before { left: 0; background: linear-gradient(to right, var(--abdunkeln), transparent); }
 .tabelle-rand::after { right: 0; background: linear-gradient(to left, var(--abdunkeln), transparent); }
-/* Die Klassen setzt markdown.js (mehr-*) bzw. der gemeinsame Baustein S.rollrand(box, rand) aus common.js (rollt-*). */
-.tabelle-rand:is(.mehr-links, .rollt-links)::before, .tabelle-rand:is(.mehr-rechts, .rollt-rechts)::after { opacity: 1; }
+.tabelle-rand.mehr-links::before, .tabelle-rand.mehr-rechts::after { opacity: 1; }
+/* Dieselben Schatten mit den Klassen des gemeinsamen Bausteins S.rollrand(box, rand) aus common.js (DS-15, für LS-03). */
+.tabelle-rand.rollt-links::before, .tabelle-rand.rollt-rechts::after { opacity: 1; }
 /* Randhinweis einer seitwärts rollenden Zeile (Reiter, Filter) – EIN Baustein für alle Module (UI/UX-Audit 11.12.2026,
    DS-15; vorher dieselbe Maske viermal: Ankerplätze, Riegenkarten, zweimal Materialablage): Der Rand, hinter dem noch
    etwas kommt, blendet aus. Klasse .rollrand an der rollenden Zeile, Klassen rollt-links/rollt-rechts von S.rollrand. */
-.rollrand.rollt-rechts { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
-.rollrand.rollt-links { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
+.rollrand.rollt-rechts { -webkit-mask-image: linear-gradient(to left, transparent, var(--schwarz) 28px); mask-image: linear-gradient(to left, transparent, var(--schwarz) 28px); }
+.rollrand.rollt-links { -webkit-mask-image: linear-gradient(to right, transparent, var(--schwarz) 28px); mask-image: linear-gradient(to right, transparent, var(--schwarz) 28px); }
 .rollrand.rollt-links.rollt-rechts {
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+  -webkit-mask-image: linear-gradient(to right, transparent, var(--schwarz) 28px, var(--schwarz) calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, transparent, var(--schwarz) 28px, var(--schwarz) calc(100% - 28px), transparent); }
 /* Lange Wörter („Strömungsrettungsausbildung“) brechen in ihrer Zelle um, statt die Tabelle über die Spalte hinaus zu
    verbreitern (A12) – mit Trennstrich, wo die Sprache (lang="de") es kennt, und nie schmaler als 5em. Nur Zellen mit
    einem solchen Wort (.lang-wort, markdown.js): „Erklärung“ im Kopf bricht nicht. Rollt die Tabelle auch so seitwärts,
@@ -3598,7 +3599,8 @@ html.tastatur .wiki-head, html.tastatur .wiki-head.editing-head { position: stat
   dialog select, dialog .btn { min-height: 44px; }
   dialog label.inline:has(input[type=checkbox]) { min-height: 44px; }
   /* Anmeldung, Konto anfragen, Passwort vergessen/setzen: Felder, Knopf und die Links darunter. */
-  .login-form input:not([type=checkbox]), .login-form .btn { min-height: 44px; }
+  .login-form input, .login-form .btn { min-height: 44px; }
+  .login-form input[type=checkbox] { min-height: 0; }   /* das Kästchen bleibt 24 px (--kaestchen, LS-13); die Zeile hat 44 */
   .login-links a { display: inline-flex; align-items: center; min-height: 44px; }
   .login-links { gap: 0 20px; }
   /* Strömipedia: Kommentar-Aktionen, Sortierpfeile der Tabellenköpfe, „Kopieren“ am Codeblock. */

@@ -82,8 +82,9 @@ def test_statisch():
     # F18: Wort und Zeichen in den Kopfknöpfen, Name im aria-label beginnt mit dem Wort.
     assert 'aria-label="Kommentieren">${kopfInhalt(I.kommentar, "Kommentieren")}</button>' in wiki
     assert 'aria-label="Teilen">${kopfInhalt(I.teilen, "Teilen")}</button>' in wiki
-    assert 'aria-label="Mehr: weitere Aktionen">${kopfInhalt("⋯", "Mehr")}</button>' in wiki
-    assert 'aria-label="Mehr: weitere Werkzeuge">${kopfInhalt("⋯", "Mehr")}</button>' in wiki
+    # Zeichen „mehr“ aus dem gemeinsamen Satz statt „⋯“ (UI/UX-Audit 11.12.2026, DS-04).
+    assert 'aria-label="Mehr: weitere Aktionen">${kopfInhalt(S.symbol("mehr"), "Mehr")}</button>' in wiki
+    assert 'aria-label="Mehr: weitere Werkzeuge">${kopfInhalt(S.symbol("mehr"), "Mehr")}</button>' in wiki
     assert "@container wiki-kopf (min-width: 560px) {" in css
     # F19: kein „＋“, „Symbol ändern“ im Menü der Seite.
     code = re.sub(r"/\*.*?\*/", "", wiki, flags=re.S)
@@ -281,7 +282,7 @@ def kopf_telefon(u, p):
         angebot_weg(s)
         assert da(s, "document.querySelector('#pg-more') && document.querySelector('#wiki-mehr').offsetWidth", 15)
         assert not s.js("document.querySelector('#wiki-content > .wiki-head').getClientRects().length"), "Artikel-Leiste steht"
-        assert s.js("document.getElementById('wiki-mehr').innerText.trim()") == "⋯"
+        assert s.js("!!document.querySelector('#wiki-mehr use[href=\"#sym-mehr\"]')")   # Zeichen „mehr“ statt „⋯“ (DS-04)
         t = s.js(f"({TREFFER})('#wiki-mehr')")
         assert t["b"] >= 44 and t["h"] >= 44 and t["trifft"], t
         fehlerfrei(s, "Kopf 360")

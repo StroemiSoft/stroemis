@@ -45,7 +45,7 @@ def test_statisch():
     # Der Knopf steht in der Suchzeile hinter „Inhalt“, vor der Trefferliste; im Lesemodus (ohne Stufe) gibt es ihn nicht.
     zeile = abschnitt(html, '<div class="wiki-suchzeile" id="wiki-suchzeile" role="search">', "\n    </div>")
     assert ('<button class="btn secondary small wiki-mehr-knopf" type="button" id="wiki-mehr" aria-haspopup="menu" '
-            'title="Weitere Aktionen" aria-label="Mehr: weitere Aktionen"><span aria-hidden="true">⋯</span></button>') in zeile
+            'title="Weitere Aktionen" aria-label="Mehr: weitere Aktionen">{{ symbol("mehr") }}</button>') in zeile   # DS-04
     assert zeile.index('id="wiki-inhalt-knopf"') < zeile.index('id="wiki-mehr"') < zeile.index('id="zeilen-treffer"')
     assert "wiki-mehr" not in lies("app/templates/wiki_lesemodus.html")
     # Stylesheet: zu sehen nur bis 640 px über einem Artikel (dessen Leiste #pg-more trägt), dort entfällt die Leiste.

@@ -772,7 +772,7 @@ table.list.mat-formtabelle tr.fp-zieht-block > :is(td, th) { background: var(--c
 /* Prüfung: je Prüfpunkt eine Karte mit großen Umschaltern – gebaut für eine Hand am Material. */
 .mat-gruppe { margin: 18px 0 6px; }   /* Schrift: .zwischentitel (app.css, DS-03) */
 /* Untergruppe (Schritt 39): kleinere Zwischenüberschrift unter der Gruppe, ihre Karten darunter eingezogen. */
-.mat-untergruppe { margin: 14px 0 6px 16px; font-size: var(--fs-mittel); color: var(--anthrazit); }
+.mat-untergruppe { margin: 14px 0 6px 16px; font-size: var(--fs-klein); color: var(--anthrazit); }   /* nicht größer als der Zwischentitel der Gruppe (DS-03) */
 .mat-in-ug { margin-left: 16px; }
 /* Gruppen- und Untergruppenköpfe der Prüfung (Wünsche vom 05.11.2026): links der Name, rechtsbündig die Knöpfe
    (.mat-kopf-knoepfe: „n. z.“ bzw. zugeklappt allein die Marke „nicht zutreffend“). Ein langer Name

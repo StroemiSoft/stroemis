@@ -1024,7 +1024,9 @@ window.MD = (function () {
     box.tabIndex = -1;                   // ein Tipp aufs Bild lässt den Fokus im Kasten, nicht auf der Seite dahinter
     box.setAttribute("aria-label", alt ? `Bild: ${alt}` : "Bild");
     const finger = window.matchMedia("(pointer: coarse)").matches;
-    box.innerHTML = `${window.S ? S.schliessenKnopf("", "md-lightbox-close") : '<button type="button" class="md-lightbox-close" aria-label="Schließen" title="Schließen">✕</button>'}
+    // Das Zeichen „schliessen“ des gemeinsamen Satzes (_symbole.html, DS-04) – hier ausgeschrieben, weil markdown.js ohne
+    // common.js auskommt (auch die öffentliche Strömipedia).
+    box.innerHTML = `<button type="button" class="md-lightbox-close" aria-label="Schließen" title="Schließen"><svg class="sym" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
       <p class="md-lightbox-hinweis" id="md-lightbox-hinweis">${finger ? "Zum Vergrößern doppelt tippen oder mit zwei Fingern ziehen"
         : "Zum Vergrößern doppelklicken oder + drücken"}</p>`;
     box.setAttribute("aria-describedby", "md-lightbox-hinweis");

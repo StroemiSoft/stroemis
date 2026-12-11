@@ -471,7 +471,7 @@ ZEILE_JS = r"""(() => { const z = document.querySelector('#mat-suchzeile'), nav 
            formen: document.querySelectorAll('form.mat-suche').length, felder: document.querySelectorAll('input[name="q"]').length,
            formIn: f ? (f.closest('.mat-suchzeile') ? 'zeile' : f.closest('.mat-nav') ? 'nav' : '?') : null,
            aufIn: auf ? (auf.closest('.mat-suchzeile') ? 'zeile' : auf.closest('.mat-nav') ? 'nav' : '?') : null,
-           auf: auf ? { text: auf.textContent, h: Math.round(auf.getBoundingClientRect().height), w: Math.round(auf.getBoundingClientRect().width),
+           auf: auf ? { text: auf.textContent, sym: !!auf.querySelector('use[href="#sym-menue"]'), h: Math.round(auf.getBoundingClientRect().height), w: Math.round(auf.getBoundingClientRect().width),
                         textPos: getComputedStyle(auf.querySelector('.mat-side-auf-text')).position,
                         textB: Math.round(auf.querySelector('.mat-side-auf-text').getBoundingClientRect().width) } : null,
            lupe: lupe ? { hidden: lupe.hidden, sicht: sicht(lupe), expanded: lupe.getAttribute('aria-expanded') } : null,
@@ -510,7 +510,7 @@ def suchzeile_telefon(u, d, t):
                               "kinder": ["mat-side-auf", "mat-suche"]}, (pfad, z)
         assert z["formen"] == 1 and z["felder"] == 1 and z["formIn"] == "zeile" and z["aufIn"] == "zeile", (pfad, z)
         assert z["lupe"]["hidden"] and not z["lupe"]["sicht"] and z["suche"]["submit"] == "none", (pfad, z)
-        assert z["auf"]["h"] >= 44 and z["auf"]["w"] >= 44 and z["auf"]["text"] == "☰ Ordner", (pfad, z)
+        assert z["auf"]["h"] >= 44 and z["auf"]["w"] >= 44 and z["auf"]["text"] == " Ordner" and z["auf"]["sym"], (pfad, z)   # Zeichen „menue“ (DS-04)
         assert z["auf"]["textPos"] == "absolute" and z["auf"]["textB"] <= 1, (pfad, z)
         assert z["suche"]["ph"] == VOLL and z["suche"]["aria"] == ARIA, (pfad, z)
         assert z["scrollPadding"] == "126px", (pfad, z)          # Kopfleiste 52 + 74
@@ -591,7 +591,7 @@ def suchzeile_katalog_pruefung(u, d, t):
                formen: document.querySelectorAll('form.mat-suche').length, lupe: Boolean(document.querySelector('#mat-lupe')),
                qh: Math.round(q.getBoundingClientRect().height), ph: q.placeholder, kurz: q.dataset.kurz, aria: q.getAttribute('aria-label'), lang: q.dataset.lang }; })()""")
     assert not k["zeile"] and k["imInhalt"] == "mat-inhalt" and k["vorH1"] and k["auf"] == 1 and k["aufIn"], k
-    assert k["aufText"] == "☰ Kategorien" and k["aufH"] >= 44 and k["textPos"] == "absolute", k
+    assert k["aufText"] == " Kategorien" and k["aufH"] >= 44 and k["textPos"] == "absolute", k
     assert k["formen"] == 0 and not k["lupe"] and k["qh"] >= 44, k
     assert k["aria"] == k["lang"] == "Produkte suchen: Hersteller, Modell, Bemerkung, Artikelnummer, Norm", k
     assert k["ph"] in [k["lang"]] + k["kurz"].split("|") and k["ph"] != k["lang"], k
@@ -1999,7 +1999,7 @@ def farben_und_kopfleiste(u, d, s, t):
     laden(s, "/materialablage/bestand", "#mat-inhalt .mat-baum .mat-zahl.s-gesperrt")
     # Systemordner tragen das Schloss als eigenes Zeichen (nicht vorgelesen), nicht im Namen.
     sch = s.js("[...document.querySelectorAll('#mat-inhalt .mat-schloss')].map((e) => [e.textContent, e.getAttribute('aria-hidden'), (() => { const k = e.parentElement.cloneNode(true); k.querySelector('.mat-schloss').remove(); return k.textContent.includes('🔒'); })()])")
-    assert sch and all(x == ["🔒", "true", False] for x in sch), sch
+    assert sch and all(x == ["", "true", False] for x in sch), sch   # das Zeichen „schloss“ (DS-04) statt „🔒“
     z = s.js("(() => { const c = getComputedStyle(document.querySelector('#mat-inhalt .mat-baum .mat-zahl.s-gesperrt')); return [c.backgroundColor, c.color]; })()")
     assert z == [tok("--status-gesperrt-fl", "backgroundColor"), tok("--status-gesperrt-text")], z
     als(u, t, "materialwart")

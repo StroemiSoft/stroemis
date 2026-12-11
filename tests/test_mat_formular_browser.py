@@ -320,12 +320,14 @@ def editor(u, kategorie, breite, hoehe, touch):
         assert struktur(s)[0][1] == ["Platzhalter 1", "Platzhalter 2"]
         menue(s, zeile(0, 1), "punkt-hoch")
         assert struktur(s)[0][1] == ["Platzhalter 2", "Platzhalter 1"]
-        # Der erste Punkt hat kein „Nach oben“; die Einträge ohne Auslassungspunkte; das Menü heißt „⋯“.
+        # Der erste Punkt hat kein „Nach oben“; die Einträge ohne Auslassungspunkte; das Menü zeigt das Zeichen „mehr“ (seit
+        # dem UI/UX-Audit vom 11.12.2026, DS-04, gezeichnet statt „⋯“) und heißt „Mehr zu …“.
         klick(s, f"{zeile(0, 0)} .fp-menue summary")
         assert not s.js("document.querySelector('#fp-tabelle details.menue[open] [data-act=punkt-hoch]')")
-        eintraege = s.js("""(() => { const m = document.querySelector('#fp-tabelle details.menue[open]');
-          return [m.querySelector('summary').textContent.trim(), [...m.querySelectorAll('[data-act]')].map((b) => b.textContent.trim())]; })()""")
-        assert eintraege[0] == "⋯" and eintraege[1][:2] == ["Nach unten", "In Gruppe verschieben"], eintraege
+        eintraege = s.js("""(() => { const m = document.querySelector('#fp-tabelle details.menue[open]'), su = m.querySelector('summary');
+          return [[su.textContent.trim(), !!su.querySelector('use[href="#sym-mehr"]'), su.getAttribute('aria-label').startsWith('Mehr zu ')],
+                  [...m.querySelectorAll('[data-act]')].map((b) => b.textContent.trim())]; })()""")
+        assert eintraege[0] == ["", True, True] and eintraege[1][:2] == ["Nach unten", "In Gruppe verschieben"], eintraege
         assert "Entfernen" in eintraege[1] and not any("…" in e for e in eintraege[1]), eintraege
         if touch:
             tippflaechen(s, "#fp-tabelle details.menue[open] .menue-liste button")
