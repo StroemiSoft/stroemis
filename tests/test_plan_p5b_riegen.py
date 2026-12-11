@@ -199,7 +199,9 @@ def test_profilbild_am_finger(u, lid, tids):
             s.oeffnen(f"/riegenkarten/{lid}#teilnehmer", warten=0.5)
             angebot_weg(s)
             assert s.warte("!!document.querySelector('#pruef .tn-bild.klick')", 10)
-            b = json.loads(s.js(TIPP))[0]
+            # Nur das erste Bild messen: TIPP holt jedes Bild in die Mitte, die Lage des ersten wäre danach veraltet (seit
+            # html scroll-padding-top unter der Kopfleiste trägt – UI/UX-Audit 11.12.2026, SN-04 – rollt die Seite dabei).
+            b = json.loads(s.js(TIPP.replace(".filter((b) => b.getClientRects().length).map(", ".filter((b) => b.getClientRects().length).slice(0, 1).map(")))[0]
             links = s.js("[...document.querySelectorAll('#pruef .tn-bild.klick')].find((e) => e.getClientRects().length).getBoundingClientRect().left")
             assert b["x"] < links - 5, (b, links)
             s.b.rufen("Input.dispatchTouchEvent", type="touchStart", touchPoints=[{"x": b["x"], "y": b["y"]}])

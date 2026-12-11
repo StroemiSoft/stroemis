@@ -117,9 +117,11 @@ def test_b5_menues_zurueck():
 
 def test_b14_schubladen():
     co = lies("app/static/js/common.js")
-    assert "function schubladeZustand(el, knoepfe) {" in co and "           schubladeZustand,\n" in co
-    assert 'S.schubladeZustand(side, "#wiki-menu, #pg-baum");' in lies("app/static/js/wiki.js")
-    assert 'S.schubladeZustand(side, "#wiki-menu");' in lies("app/static/js/public.js")
+    assert "function schubladeZustand(el, knoepfe) {" in co and re.search(r"\n\s+schubladeZustand, schublade,", co)
+    # Seit dem UI/UX-Audit (11.12.2026, WI-07) über den Baustein S.schublade, der schubladeZustand aufruft.
+    assert "if (opt.inert !== false) schubladeZustand(el, opt.knoepfe);" in co
+    assert 'S.schublade(side, { knoepfe: "#wiki-menu, #pg-baum" });' in lies("app/static/js/wiki.js")
+    assert 'S.schublade(side, { knoepfe: "#wiki-menu" });' in lies("app/static/js/public.js")
     # Seit der Suchzeile (02.11.2026, test_wiki_suchzeile.py) trägt nur noch die Leiste des Editors ein eigenes „☰“; in der
     # Strömipedia steht „☰“ in der Suchzeile („Seiten“ nur zum Vorlesen) – seit dem 02.11.2026 auch im Lesemodus.
     assert lies("app/static/js/wiki.js").count('aria-controls="wiki-side" aria-expanded="${side.classList.contains("open")}"') == 1

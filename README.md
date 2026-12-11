@@ -2180,6 +2180,14 @@ python tests/test_mat_pflege_beispielbestand.py  # Beispielbestand: Katalog unve
                                                 # beim Verschieben, Typ nach Kategorienamen, Mangelpunkte, Uhr, vorhandene Konten, „Neue Version“
                                                 # bleibt DEMO, übrige Module/Einstellungen/vorhandene Konten unverändert, Artikelzahl (Schalter,
                                                 # Frage am Terminal, Vorgabe)
+python tests/test_ux_gv_feld.py           # UI/UX-Audit GV: Fehlerantworten nennen das Feld („feld“) – Materialablage, Bildformular,
+                                        # Einstellungen, Profil, Kontoanfrage
+python tests/test_ux_gv_kopf_browser.py   # UI/UX-Audit GV: Kopfleiste (ein Zurück nach „Mehr“, Pfeiltasten, Tipp daneben schließt nur,
+                                        # Trenner), „Zum Inhalt“ unter der Kopfleiste und im Hauptinhalt
+python tests/test_ux_gv_fokus_browser.py  # UI/UX-Audit GV: Fokus nach dem Neuzeichnen und nach Rückfragen, Dialoge beginnen oben,
+                                        # Rückfrage „… löschen?“, Schubladen (Esc, Zurück), Toast weicht dem Ziel aus
+python tests/test_ux_gv_felder_browser.py # UI/UX-Audit GV: Fehler am Feld aus der Antwort, Platzhalter-Kurzform, Leerzustände, klebende
+                                        # Knopfzeile im Dialog
 python scripts/material_beispielbestand.py --beispielbestand  # DEMO-Bestand und DEMO-Konten aus dem vorhandenen Katalog, nur Materialablage (nur dev/localhost,
                                                               # siehe „Beispielbestand (nur dev)“; die Passwörter stehen nur in der Ausgabe;
                                                               # ohne --artikel N fragt es am Terminal nach der Zahl, sonst Vorgabe 800)
@@ -2200,6 +2208,49 @@ WeasyPrint (Protokolle der Materialablage) braucht außerhalb von Docker die Sys
 `tests/live_mitlesen.html` prüft das Mitlesen: Sobald jemand anderes schreibt, meldet sich der Leser alle 4 statt alle 15 Sekunden, holt jede neue Fassung und zeichnet den Artikel nach – der oberste sichtbare Absatz bleibt dabei auf ±2 px an seiner Stelle, auch wenn oberhalb ein Absatz eingefügt wurde; unter einer Textauswahl wird nicht gezeichnet, und nach dem Weggang des Schreibers kommt der letzte Stand noch an, danach gilt wieder der lange Takt. Der Lauf dauert rund eine halbe Minute, weil die echten Takte gelten.
 
 `tests/baustein_editor.html` prüft den HTML-Baustein in beiden Ansichten: Im Artikel entsteht aus der Bild-Schreibweise ein gesandboxter Rahmen mit den Maßen aus der Adresse, kein rohes `<iframe>` und keine fremde Adresse kommt durch. Im Editor steckt er in einer Hülle mit Griff, bekommt dasselbe Menü wie ein Bild und wird an drei Griffen gezogen; geprüft wird jeweils, was der Editor danach an den Server schickt (`#w=…&h=…`), und dass die Zuordnung zu einem Bild daneben stimmt. Der Server ist eine Attrappe, ein Doppelklick genügt.
+
+## Oberflächenbausteine und Zustände (UI/UX-Audit GV, 11.12.2026)
+
+Gemeinsames Verhalten liegt in `app/static/js/common.js` (Objekt `S`) und `app/static/js/texte.js` (`S.texte`); die
+Module bauen darauf auf, statt es je Seite nachzubauen. Was hier steht, gilt für neue Ansichten.
+
+**Bausteine**
+
+| Baustein | Wofür | Hinweise |
+|---|---|---|
+| `S.dialog(html, aufbau)`, `S.dialogFokus(dlg, erstes)` | Dialog öffnen, Fokus setzen | Jeder Inhaltswechsel beginnt oben (`scrollTop = 0`, auch im Folgedialog desselben `#dlg`). Fokus am Finger auf den Titel, mit der Maus auf `erstes` bzw. das erste Bedienelement, ein Feld mit `autofocus` geht vor; nie mit Rollen. Die klebende Knopfzeile wird gemessen (`--dlg-fuss`), `scroll-padding-bottom` hält sie frei. |
+| `S.confirm({ was, tun, folge, html, ok, nein, endgueltig, fokus })` | Rückfrage | Titel nach `S.texte.frage(was, tun)`: „Konto „Name“ löschen?“; darunter `folge` als Satz (oder `html`), Knopf nach dem Verb („Löschen“). Kein Bestätigungswort, kein Nullposten (zählen mit `S.texte.anzahl(n, eins, viele)`, das bei 0 nichts liefert). Fokus danach am Auslöser bzw. am Knopf seines Menüs. Die Textform `confirm("…?")` bleibt gültig. |
+| `S.feldFehler(feld, text)`, `S.feldOk(feld)` | Fehler am Feld | Einziger Fehlerstil: `aria-invalid` plus Meldung `#<id>-fehler` unter dem Feld (`aria-describedby`), Fokus ins Feld; die Meldung rollt ins Bild. |
+| `S.fehlschlag(knopf, fehler, bereich)` | Antwort des Servers zeigen | Nennt die Antwort `feld` (siehe unten), sucht es in `bereich` über `data-feld="<schlüssel>"` bzw. `name`, öffnet einen zugeklappten Abschnitt und meldet dort; sonst Toast. Entsperrt `knopf`. |
+| `S.toast(text, fehler, opt)` | Kurze Rückmeldung | Liegt nie auf dem fokussierten Element bzw. `opt.ziel` und weicht aus, solange sie steht. Für Hinweise, die zu einer Stelle gehören, den Leerzustand oder das Feld nehmen, nicht den Toast. |
+| `S.schublade(el, { klasse, knoepfe, schliessen, gilt, inert, fokus })` | Schublade, Seitenleiste | Zurück und Esc schließen (Esc nicht, solange ein modaler Dialog darüber liegt), der Fokus geht an den Auslöser zurück (sonst an `knoepfe`), zugeklappt `inert`. Seitenbaum der Strömipedia, Albumleiste der Ankerplätze. |
+| `S.fokusNachRender(schluessel, { ersatz, bereich })`, `S.fokusFrei()` | Fokus nach dem Neuzeichnen | Den Rest erledigt der Fokuswächter: Verschwindet das fokussierte Element, bekommt sein Gegenstück den Fokus (Kennung, `data-*`, `name`, Text), sonst die Überschrift des Bereichs, nie BODY; gerollt wird nicht. Wer danach ein eigenes Ziel setzt, fragt `S.fokusFrei()` statt `activeElement === document.body` (frei heißt: BODY oder nur vom Wächter ersatzweise gesetzt). Eigene Merkmale, die nicht zum Wiederfinden taugen, gehören in `MERK_OHNE`; `data-fokus-ersatz` macht ein Element zur Ersatzüberschrift. |
+| Platzhalter-Kurzform | Suchfelder, schmale Felder | `data-kurz="Kürzer|Am kürzesten"` (oder `data-platzhalter-kurz`) am Feld: Es zeigt die längste Fassung, die passt; den vollen Text tragen `aria-label`/`title`. Auswahllisten: `option[data-kurz]`. Ein Platzhalter ist nie die Erklärung – die gehört als Hilfetext unter das Feld. |
+| `data-kleb-oben`, `--kleb-oben` | Klebende Leisten | Eine Leiste, die unter der Kopfleiste klebt, trägt `data-kleb-oben`; ihre Höhe kommt als `--kleb-leiste` in `--kleb-oben` (Kopfleiste + Leiste). `html { scroll-padding-top }` hält den Platz für Sprung- und Fokusziele frei („Zum Inhalt“, Anker). Module mit eigener Regel (Materialablage, Strömipedia) bleiben genauer. |
+| `S.texte` | Wörterbuch | `anlegen`, `loeschen`, `abbrechen`, `verwerfen`, `speichern`, `schliessen`, `weiterBearbeiten`, `frage(was, tun)`, `anzahl(n, eins, viele)` – für Knöpfe und Rückfragen, damit dasselbe überall gleich heißt. |
+
+Kopfleiste: „Mehr“ und das Profilmenü bedienen sich mit ↑/↓/Pos1/Ende (die Seite rollt nicht), ein Tipp neben ein offenes
+Menü schließt es nur (der Klick darunter wird geschluckt – auch für `details.menue` und die schwebenden Menüs), Navigation
+aus dem Menü braucht danach nur ein Zurück. „Zum Inhalt“ landet am Anfang des Hauptinhalts, auch wenn eine Seitenleiste davor
+steht.
+
+**Fehler am Feld in der Schnittstelle:** Eine Fehlerantwort (400, 409, 413, 422) kann neben `error` das Feld nennen:
+`{"error": "…", "feld": "<schlüssel>"}` – der Schlüssel, unter dem der Wert in der Anfrage stand (`name`, `norm`,
+`title`, `gliederung`, `password`, ein Schlüssel der Einstellungen …). Server: `material.services.Abgelehnt(meldung,
+code, feld=…)` (und `services.text(…, feld=…)`), `auth.feldfehler(meldung, feld)`, `einstellungen.Feldfehler`, im
+Bildformular `feld=` am Fehler. Ohne `feld` bleibt alles wie bisher; Clients, die es nicht kennen, übergehen es.
+
+**Zustandskatalog** – jeder Zustand mit einem Baustein und dem Wortmuster „Was ist passiert – was tun“ (erst der Kernsatz,
+dann der nächste Schritt; kein Nullposten, kein „Fehler:“ davor):
+
+| Zustand | Baustein | Muster |
+|---|---|---|
+| leer | `.leerzustand` mit `<strong>` (Kernsatz) und Text (Handlung) | „Gerade ist nichts zu erledigen. Neue Aufgaben aus den Modulen erscheinen hier von selbst.“ – „Du hast noch keine Freigabe im Bestand. Der Materialwart deiner Gliederung vergibt sie.“ |
+| lädt | `.help` bzw. `.mat-laedt` an der Stelle, an der der Inhalt erscheinen wird | „Wird geladen …“ |
+| Fehler | am Feld: `S.feldFehler`/`S.fehlschlag`; ohne Feld: Toast mit Fehlerfarbe; Seite nicht ladbar: Hinweiskasten mit „Neu laden“ | „Bitte einen Namen angeben.“ – „Keine Verbindung zum Server. Neu laden“ |
+| Erfolg | `S.toast` (kurz, ohne Fokus) bzw. der neue Zustand selbst; bei einem Formular, das verschwindet, die Meldung mit Fokus | „Konto gelöscht“ – „Anfrage gesendet. Du bekommst eine Mail, sobald …“ |
+| kein Zugriff | Fehlerseite bzw. Hinweiskasten mit dem Satz des Servers (`auth.KEIN_ZUGANG`) und einem Weg zurück; was die Stufe nicht erlaubt, ist gar nicht erst zu sehen | „Für dein Konto ist noch kein Bereich freigeschaltet. Bitte wende dich an die Plattform-Verwaltung.“ |
+
 
 ## Aufbau
 
@@ -2251,7 +2302,10 @@ app/
                                    menueSchwebend), confirm mit { endgueltig: false }, plural, rollen, Bedienzeichen ✕ ↑ ↓;
                                    seit dem Gerätetest 01.11.2026: Zurück und Esc schließen auch Menüs, schubladeZustand
                                    (zugeklappt inert), toast als gemeinsame Rückmeldung, html.tastatur auch auf Android,
-                                   „Passwort anzeigen“ über data-pw-zeigen)
+                                   „Passwort anzeigen“ über data-pw-zeigen; seit dem UI/UX-Audit GV, 11.12.2026: Fokuswächter
+                                   und fokusNachRender/fokusFrei, dialogFokus, confirm({ was, folge }), schublade, Feld aus der
+                                   Fehlerantwort, Platzhalter-Kurzform, --kleb-oben – siehe „Oberflächenbausteine und Zustände“)
+                   texte.js        Wörterbuch der Oberfläche (S.texte: Knopfwörter, frage, anzahl), vor common.js geladen
                    markdown.js     Renderer: Callouts, Spalten, Boxen, Videos, TOC, Auszeichnungen, Tabellenrand; Artikelsuche (Suchzeile),
                                    „Inhalt“-Schublade und Titel gleichnamiger Seiten für wiki.js und public.js
                    editor-format.js  Markdown <-> Editorformat (reine Funktionen, trägt den Rundlauf)

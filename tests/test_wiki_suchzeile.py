@@ -66,7 +66,7 @@ def test_aufbau():
     editor = abschnitt(js, '      <div class="wiki-head editing-head">', "</div>")
     assert 'class="btn secondary small kopfknopf baum-knopf" id="pg-baum"' in editor
     assert js.count('id="pg-baum"') == 1
-    assert 'S.schubladeZustand(side, "#wiki-menu, #pg-baum");' in js
+    assert 'S.schublade(side, { knoepfe: "#wiki-menu, #pg-baum" });' in js        # seit UI/UX-Audit WI-07 (schubladeZustand darin)
     print("Aufbau bestanden.")
 
 
@@ -175,7 +175,7 @@ def test_suchlogik():
     # public.js: Ein Schritt im Verlauf auf eine andere Seite schließt die Liste. Den Zweig ohne common.js (public.html,
     # eigener Beobachter für aria-expanded des „☰“) gibt es seit Plan Phase 6 (C17) nicht mehr.
     assert 'window.addEventListener("popstate", () => {\n    if (zeilenSuche) zeilenSuche.schliessen();\n    ansichtAusAdresse();' in pub
-    assert "MutationObserver" not in pub and "window.S" not in pub and 'S.schubladeZustand(side, "#wiki-menu");' in pub
+    assert "MutationObserver" not in pub and "window.S" not in pub and 'S.schublade(side, { knoepfe: "#wiki-menu" });' in pub
     # Ab 2 Zeichen, 250 ms; „Keine Treffer.“; Titel und Ausschnitt mit esc.
     assert "if (q.length < 2) { leeren(); return; }" in such
     assert "lauf = setTimeout(() => suchen(q).catch((e) => fehler(e.message)), 250);" in such

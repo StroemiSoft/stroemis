@@ -56,7 +56,8 @@ def test_statisch():
     css, common = lies("app/static/css/app.css"), lies("app/static/js/common.js")
     # Startseite: kurzer Platzhalter, keine Kachel der Strömipedia (samt ihrer Zeilenarten), Modul nur bei mehreren.
     assert 'placeholder="Strömipedia durchsuchen …" data-platzhalter-kurz="Strömipedia"' in start_html
-    assert "suchfeld.placeholder = mass.measureText(lang).width <= platz ? lang : kurz;" in start_js
+    # Seit dem UI/UX-Audit (11.12.2026, LS-G01) misst common.js für alle Felder mit Kurzform, start.js nicht mehr selbst.
+    assert "const passt = (t) => kurzMesser.measureText(t).width <= platz;" in common and "measureText" not in start_js
     assert "_wiki_kachel" not in start_py and "wiki_neu" not in start_js and "seiten_frei" not in start_js
     assert "updated_by" not in re.search(r'_ABSCHNITT_SPALTEN = \(([^)]*)\)', lies("app/api_wiki.py")).group(1)
     assert "const mehrereModule = new Set(zeilen.map((z) => z.modul)).size > 1;" in start_js

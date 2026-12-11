@@ -16800,3 +16800,59 @@ umbauen“. Kein Schemaschritt (Schema bleibt 42), keine Änderung an der Schnit
 - **Tests:** `test_mat_bestand_browser` (Hinweis und Verweis nach dem Speichern und bei 1,5 s Netzverzögerung),
   `test_mat_antrag_browser` (id einmal, Sprungmarke „Prüfer“ führt zum Abschnitt), `test_mat_oberflaeche_browser`
   (Fokus der Nummernsuche beim Drehen in beide Richtungen).
+
+## UI/UX-Audit – GV Grundlage Verhalten (11.12.2026)
+
+Abschnitt GV der Umsetzung des UI/UX-Audits vom 10.12.2026 (Themen S2, S3, S6, S7, S9, S10, S11, S17 des Berichts):
+gemeinsames Verhalten in `common.js` und kleine Server-Helfer, auf denen die Modulabschnitte aufsetzen. Kein
+Schemaschritt (Schema bleibt 42); die Schnittstelle ist nur ergänzt (Feld `feld` in Fehlerantworten).
+
+- **Fokus nach dem Neuzeichnen (L4-02 mit RK-03, LS-05, L2-02, OK-14, AP-11, L3-04, L1-05):** Ein Fokuswächter in
+  `common.js` merkt sich das Element mit dem Fokus (Kennung, `data-*`, `name`, Text) und seine Vorfahren. Zeichnet eine
+  Ansicht es neu (Speichern, Löschen, ↑/↓, Bewertung schließen, Abschlussaktionen der Materialablage), bekommt das
+  Gegenstück den Fokus, sonst die Überschrift des Bereichs, zuletzt die der Seite – nie BODY; ein während der Anfrage
+  gesperrter Knopf bekommt ihn danach zurück (Testmail). Ein Eintrag eines geschlossenen Menüs gibt ihn an dessen
+  Knopf („Mehr › Löschen“ → „Mehr“). Gewollt genommener Fokus (`blur()` für die Bildschirmtastatur, Klick daneben)
+  bleibt weg. Gerollt wird dabei nie. Für Stellen mit eigenem Ziel: `S.fokusNachRender(schluessel, { ersatz })`;
+  wer nach einer Anfrage selbst fokussiert, fragt `S.fokusFrei()` (BODY oder nur vom Wächter ersatzweise gesetzt) –
+  Strömipedia zurück aus dem Editor auf „⋯“, Leitstelle, Anmeldung, Albumleiste, Festschreiben.
+  Kontoanfrage und „Passwort vergessen“: Die Erfolgsmeldung nimmt den Fokus.
+- **Dialoge (SN-06 mit MB-02, EF-04; L1-02):** Jeder Inhaltswechsel beginnt oben (`scrollTop = 0`, auch im Folgedialog
+  desselben `#dlg`); Fokus nach `S.dialogFokus`: am Finger der Titel, mit der Maus das erste Bedienelement, ohne Rollen.
+  Der Willkommen-Dialog der Materialablage nutzt ihn (vorher ans Ende gerollt).
+- **Klebende Knopfzeile im Dialog (RK-06 mit MP-02):** `scroll-padding-bottom` aus der gemessenen Höhe der Zeile
+  (`--dlg-fuss`); die Meldung am Feld rollt mit ins Bild. In der Bewertung der Riegenkarten steht „Gespeichert …“ nicht
+  grün, solange „mangelhaft“ auf den Kommentar wartet („– „mangelhaft“ wartet auf den Kommentar“).
+- **Toast (AP-06 mit EF-G01):** Die Meldung liegt nie auf dem Element mit dem Fokus (oder `opt.ziel`) und wird neu
+  gelegt, solange sie steht. „Album anlegen“ am Telefon: der Hinweis auf „Bilder / Videos hochladen“ steht im
+  Leerzustand der Leiste statt als Meldung auf dem Knopf.
+- **Rückfragen (LS-07 mit TX-08):** `S.confirm({ was, folge })` – Titel „Konto „Name“ löschen?“, darunter die Folge als
+  Satz, Knopf „Löschen“; Wörterbuch `static/js/texte.js` (`S.texte`). Umgestellt: Konto löschen in der Leitstelle (ohne
+  Nullposten), Album, Bild, Lehrgang, Katalog, Medium, Papierkorb der Strömipedia, Ordner der Materialablage.
+- **Fehler am Feld (MK-05 mit AP-08, LS-04, L2-04, OK-04; DS-10):** Fehlerantworten nennen das Feld (`feld`, der
+  Schlüssel in der Anfrage) – `Abgelehnt(…, feld=…)` und `services.text` der Materialablage, Bildformular,
+  Einstellungen (`einstellungen.Feldfehler`, ohne doppelte Anführungszeichen bei „„Bald fällig“ …“), Profil und
+  Kontoanfrage (`auth.feldfehler`). `S.fehlschlag` findet das Feld über `data-feld` bzw. `name` (öffnet einen
+  zugeklappten Abschnitt) und meldet dort; Toast nur ohne Feld. Kategorie-Dialog, „Dokumente hinzufügen“ ohne Datei,
+  „Dokument umbenennen“ (Feld heißt jetzt „Titel“ wie der Fehler), Profil und Kontoanfrage melden am Feld. Ein
+  Fehlerstil: `aria-invalid` – die zweite Markierung `.pruef-dlg .fehler` ist entfernt.
+- **Platzhalter (LS-G01 mit TX-24, MB-08, MK-11, MP-09, TX-G01, TX-25, OK-06):** Die Kurzform der Startseite gilt
+  jetzt überall (`common.js`: `data-kurz` bzw. `data-platzhalter-kurz`, Fassungen mit „|“, sichtbar nur bei
+  Platzmangel; Auswahllisten mit `option[data-kurz]`). Kurzformen an Kontensuche, Albumsuche, Gliederung (Profil,
+  Kontoanfrage), Suche der 404-Seite, Nummernsuche, Produktsuche, Katalogsuche, Anhangstitel, „Funktion“ im
+  Lehrgang (aria-label „Funktion (optional)“) und „Nutzung seit der letzten Prüfung“; Erklärungen als Hilfetext statt
+  Platzhalter: Seriennummer („Leer lassen, wenn der Hersteller keine vergibt.“), neue Gruppe im Prüfformular.
+- **Schubladen (WI-07 mit AP-18):** Baustein `S.schublade()` – Zurück und Esc schließen (Esc nicht, solange ein modaler
+  Dialog wie die Großansicht darüber liegt), der Fokus geht an den Auslöser zurück, zugeklappt inert. Seitenbaum der Strömipedia (auch Lesemodus) und Albumleiste der Ankerplätze nutzen ihn.
+- **Leerzustand (SN-07 mit V-04):** Startseite („Gerade ist nichts zu erledigen.“) und „Meine Freigaben“ der
+  Materialablage stehen als `.leerzustand` mit Kernsatz und Handlungshinweis.
+- **Kopfleiste (SN-02, SN-03, SN-04, SN-09, SN-10, SN-13):** Navigation über „Mehr“ bzw. das Profilmenü ohne doppeltes
+  Zurück (erst der Schritt des Menüs, dann der Klick); ↑/↓/Pos1/Ende in den Menüs (die Seite rollt nicht); ein Tipp neben
+  ein offenes Menü schließt es nur; „Zum Inhalt“ landet unter der Kopfleiste (`--kleb-oben`, `html { scroll-padding-top }`)
+  und auf Seiten mit Seitenleiste am Anfang des Hauptinhalts; Trenner vor „Profil“ im „Mehr“.
+- **Doku:** README, Abschnitt „Oberflächenbausteine und Zustände“ (Bausteine, Feld `feld` der Fehlerantworten,
+  Zustandskatalog leer – lädt – Fehler – Erfolg – kein Zugriff mit dem Muster „Was ist passiert – was tun“).
+- **Tests:** `test_ux_gv_feld` (Schnittstelle), `test_ux_gv_kopf_browser`, `test_ux_gv_fokus_browser`,
+  `test_ux_gv_felder_browser`; angepasst, was den alten Stand festschrieb (Platzhalter der Startseite in common.js,
+  Willkommen am Finger mit Fokus auf dem Titel, Rückfrage „Konto löschen“ über `S.confirm`, Messung der Tippfläche
+  am Profilbild nur für das erste Bild, Warten auf die neue Statusmarke nach „Verlust melden“).

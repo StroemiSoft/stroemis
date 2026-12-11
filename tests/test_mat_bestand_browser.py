@@ -1052,7 +1052,7 @@ def freigaben_leitstelle(u, d, s):
         assert da(s, "document.querySelector('dialog[open] #u-folgen .notice')", 10), "Folgen"
         folgen = text(s, "dialog[open] #u-folgen")
         assert "ist der einzige Materialwart" in folgen and "nur noch die Material-Verwaltung" in folgen, folgen
-        tippe(s, "dialog[open] [data-close]")
+        tippe(s, "dialog[open] #c-no")              # Rückfrage nach S.confirm (UI/UX-Audit 11.12.2026, LS-07)
         alle_zu(s)
 
         # Häkchen „Prüfer“ bei Material „kein Zugriff“: Material springt auf „Mitglied“, mit Hinweis; die Zeile zur
