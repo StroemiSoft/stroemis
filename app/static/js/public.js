@@ -36,7 +36,7 @@
     const d = await r.json().catch(() => ({}));
     if (!r.ok) {
       // Ohne Text vom Server wie S.api (common.js, TX-21): was passiert ist und was zu tun ist.
-      const err = new Error(d.error || (r.status >= 500 ? `Der Server hat nicht geantwortet (Fehler ${r.status}). Versuch es gleich noch einmal.`
+      const err = new Error(d.error || (r.status >= 500 ? `Der Server ist gerade nicht erreichbar (Fehler ${r.status}). Versuch es gleich noch einmal.`
         : `Das hat nicht geklappt (Fehler ${r.status}). Lade die Seite neu und versuch es noch einmal.`));
       err.status = r.status;
       throw err;

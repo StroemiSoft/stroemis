@@ -7,7 +7,7 @@ window.S = (function () {
      bringen ihren eigenen Satz mit (FEHLER_TEXT in app/__init__.py). */
   const KEIN_NETZ = "Keine Verbindung zum Server. Prüf dein Netz und versuch es noch einmal.";
   const ersatzText = (status) => (status >= 500
-    ? `Der Server hat nicht geantwortet (Fehler ${status}). Versuch es gleich noch einmal.`
+    ? `Der Server ist gerade nicht erreichbar (Fehler ${status}). Versuch es gleich noch einmal.`
     : `Das hat nicht geklappt (Fehler ${status}). Lade die Seite neu und versuch es noch einmal.`);
 
   async function api(path, opts = {}) {
@@ -1369,16 +1369,19 @@ window.S.stufe = (modul) => {
 /* Zahlen und Dateigrößen auf Deutsch (UI/UX-Audit TX-03, 11.12.2026): Dezimalkomma statt Punkt („2,8 MB“ statt
    „2.8 MB“), Tausenderpunkt ab 1 000 – eine Stelle für alle Module statt toFixed(…).replace(".", ",") je Datei.
    S.zahl(wert, stellen) schreibt genau so viele Nachkommastellen; { gruppen: false } ohne Tausenderpunkt (für Felder,
-   die die Zahl wieder lesen). S.groesse(bytes) nennt eine Dateigröße mit 1 024 Byte je kB: unter 1 MB ganze kB, ab 1 Byte
-   mindestens „1 kB“ (vorher „0.0 kB“ bzw. „0.0 MB“ für jedes kleine Bild), darüber MB bzw. GB mit einer Stelle.
+   die die Zahl wieder lesen). S.groesse(bytes) nennt eine Dateigröße mit 1 024 Byte je kB: unter 10 kB mit einer Stelle
+   (mindestens „0,1 kB“ – der Verlauf der Strömipedia unterscheidet so „2,4 kB“ von „2,0 kB“), bis 1 MB ganze kB, darüber
+   MB bzw. GB mit einer Stelle; 0 Byte heißt „leer“ (vorher „0.0 kB“ bzw. „0.0 MB“ für jedes kleine Bild).
    S.groesseMb(mb) dasselbe für Grenzen in MB (Hochladegrenze): ganze MB, ab 1 024 MB GB („2 GB“, „1,5 GB“). */
 window.S.zahl = (wert, stellen = 0, opt) => new Intl.NumberFormat("de-DE", {
   minimumFractionDigits: stellen, maximumFractionDigits: stellen, useGrouping: !(opt && opt.gruppen === false),
 }).format(Number(wert) || 0);
 window.S.groesse = (bytes) => {
   const b = Math.max(0, Number(bytes) || 0);
-  const kb = b ? Math.max(1, Math.round(b / 1024)) : 0;
-  if (kb < 1024) return `${window.S.zahl(kb)} kB`;
+  if (!b) return "leer";
+  const kb = b / 1024;
+  if (kb < 9.95) return `${window.S.zahl(Math.max(0.1, kb), 1)} kB`;
+  if (Math.round(kb) < 1024) return `${window.S.zahl(kb)} kB`;
   return b < 1073741824 ? `${window.S.zahl(b / 1048576, 1)} MB` : `${window.S.zahl(b / 1073741824, 1)} GB`;
 };
 window.S.groesseMb = (mb) => (mb >= 1024 ? `${window.S.zahl(mb / 1024, mb % 1024 ? 1 : 0)} GB` : `${window.S.zahl(mb)} MB`);

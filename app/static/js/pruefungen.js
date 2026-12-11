@@ -2817,7 +2817,7 @@
     const tn = mf.teilnehmer ? (d.teilnehmer || []).find((t) => String(t.id) === mf.teilnehmer) : null;
     const l = mf.leistung ? (d.leistungen || []).find((x) => String(x.id) === mf.leistung) : null;
     const filter = [tn ? `Teilnehmende: ${tnName(tn)}` : "alle Teilnehmenden", l ? `Leistung: ${l.bezeichnung}` : "alle Leistungen", mf.nur_offen ? "nur offene Mängel" : "alle mangelhaften Bewertungen"];
-    S.titel(`Mängelübersicht ${lg.titel}`, "pruefungen");
+    S.titel(["Mängelübersicht", lg.titel], "pruefungen");          // wie die h1 (TX-20)
     root.innerHTML = `<div class="druck-kopf"><h1>Mängelübersicht – ${esc(lg.titel)}</h1>
         <button class="btn no-print" id="druck-los" type="button">Drucken</button>
         <div class="druck-filter">${esc([spanne(lg.datum_von, lg.datum_bis), lg.ort, lg.nummer ? `Nr. ${lg.nummer}` : ""].filter(Boolean).join(" · "))}<br>${esc(filter.join(" · "))} · Stand ${esc(fmtDate(new Date().toISOString(), true))}</div>
