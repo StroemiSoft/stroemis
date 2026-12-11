@@ -1054,3 +1054,19 @@ Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md; hier, was die Riegen
   `--rot`, Stoppuhr-Banner über `--anthrazit`, Diktat „an“ über `--weiss` (gleiche Farben wie bisher im hellen Bild).
 - Der Beschreibungs-Editor (Toast UI) hat keine eigenen Regeln für das dunkle Schema mehr.
 - Test: `tests/test_dunkelmodus_entfernt.py`.
+
+## UI/UX-Audit – GL (11.12.2026)
+
+Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md; hier, was die Riegenkarten betrifft. Kein Schema.
+- **Rückweg (V-01):** Über Lehrgang, Katalogliste und Katalog steht der Pfad „Riegenkarten / …“ (Baustein `.pfad`,
+  ohne Unterstrich, aktuelle Seite ohne Link); bis 600 px wie bisher „← Alle Lehrgänge“ bzw. „← Alle Kataloge“, jetzt
+  mit 44 px Trefferfläche am Finger. Die alte Zeile `a.zurueck` ist fort.
+- **Druckansicht (DP-12, DP-06):** Am Bildschirm „Schließen“ (grau) neben „Drucken“ (rot) – schließt den Tab, den der
+  Lehrgang geöffnet hat, sonst zurück in den Lehrgang auf den Reiter „Mängel“ bzw. „Bewertung“. Auf Papier oben die
+  Kopfzeile „strömis.de · Riegenkarten“ mit Datum; Marken als Umriss in der Statusfarbe (DP-03).
+- **Seitenrand (V-02):** 20 px am Telefon statt 12 px. **Kopfknöpfe (V-03):** gestreckt nur bis 600 px Inhaltsbreite
+  (Container `liste`), vorher bis 760 px Fensterbreite.
+- **Großansicht (L4-13):** Medien und Profilbild mit ✕ in der Fensterecke und Startfokus auf ✕.
+- **Wenig Höhe:** die Regeln für flache Fenster (Stoppuhr, Bewertung, Textfelder) gelten bis 560 statt 500 px.
+- Tests: `tests/test_ux_gl_rueckweg_browser.py`, `tests/test_ux_gl_layout_browser.py`, `tests/test_ux_gl_druck_browser.py`,
+  `tests/test_ux_gl_grossansicht_browser.py`.

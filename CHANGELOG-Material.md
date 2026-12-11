@@ -16800,3 +16800,50 @@ umbauen“. Kein Schemaschritt (Schema bleibt 42), keine Änderung an der Schnit
 - **Tests:** `test_mat_bestand_browser` (Hinweis und Verweis nach dem Speichern und bei 1,5 s Netzverzögerung),
   `test_mat_antrag_browser` (id einmal, Sprungmarke „Prüfer“ führt zum Abschnitt), `test_mat_oberflaeche_browser`
   (Fokus der Nummernsuche beim Drehen in beide Richtungen).
+
+## UI/UX-Audit – GL (11.12.2026)
+
+Abschnitt GL „Grundlage Layout“ der Umsetzung des UI/UX-Audits (Welle 1): gemeinsame Layout-Regeln, auf denen die Module
+in Welle 2 aufsetzen. Kein Schemaschritt (Schema bleibt 42), keine Änderung an der Schnittstelle. Der Anteil der
+Riegenkarten steht zusätzlich in CHANGELOG-Pruefungen.md.
+
+- **Skala (V-03, DS-13):** Am Kopf von `app.css` eine Tabelle der Umschaltbreiten – Telefon bis 600 px, Tablet
+  601–1023 px, Rechner ab 1024 px, flach bis 560 px Höhe, Touch über `(pointer: coarse)` – mit den begründeten
+  Ausnahmen (760 px Riegenkarten-Listen/Bewertung, Großansicht und Anmeldung; 1024–1180 px Strömipedia; 640 px ältere
+  Telefonregeln; Kopfleiste; 860 px `table.list`; 480 px Formularzeilen). Touch-Abfragen in allen CSS-Dateien und in
+  `material.js` nur noch über `(pointer: coarse)` (vorher teils `(hover: none)`). Der Seitenbaum der Strömipedia ist
+  von 1024 bis 1180 px höchstens 260 px breit (vorher nur bei genau 1024 px; bei 1100 px stand er 340 px breit).
+  Kopfknöpfe stehen nur bis 600 px Inhaltsbreite gestreckt (Riegenkarten vorher bis 760 px Fensterbreite).
+- **Seitenrand (V-02):** Token `--seitenrand` (20 px) für alle Module: Startseite, Profil, Leitstelle, Materialablage
+  (`.page`), Riegenkarten (vorher 12 px) und Strömipedia am Telefon (vorher 16 px). Kerbe und Wischleiste gehen vor.
+- **280 px (S4):** Die Kinder der Layout-Bausteine (`.page-head`, `.abschnittskopf`, `.seitentitel-zeile`,
+  `.field-row`, `.kv`, `.contact`, `.dateiwahl`, `.btn-row`, `.leerzustand`) dürfen schrumpfen; Angaben in `.kv` und
+  `.contact`, Pfade und Adressen brechen notfalls im Wort um; Raster `minmax(min(X, 100%), 1fr)` (Bilder der Alben,
+  Kacheln der Materialablage, Medien der Riegenkarten, Startseite, Blöcke im Editor, Knöpfe der Großansicht). Gemessen bei
+  280 px: die Startseite rollte mit langen Titeln 295 px breit, jetzt 280 px.
+- **Wenig Höhe (S8, Frage 5a):** eine Grenze `max-height: 560px` statt 500 px (Kopfleiste, Dialoge, Strömipedia,
+  Materialablage, Riegenkarten) bzw. 520 px (Leiste der Einführung, auch in `einfuehrung.js` und der Übung der
+  Strömipedia). Das offene Fold (717 × 512) bekommt so die mitrollende Kopfleiste. Token `--flach-leiste` (25dvh) für
+  Banner und Leisten bei wenig Höhe; die Module richten ihre Banner in Welle 2 danach.
+- **Druck (V-06 + DP-12, DP-03, DP-06):** Druck-Grundbaustein in `app.css`: keine Bedienung auf Papier (Knöpfe,
+  Suchfelder, Reiter, Menüs, Kartensteuerung, Einführung, `.no-print`), Pfad ungekürzt, breite Tabellen 9 pt, Status-
+  Marken als Umriss in der Statusfarbe (ohne Hintergrundgrafik lesbar; ebenso die Marken der Materialablage, deren Banner
+  mit Rahmen statt Fläche), schmale Kopfzeile nur auf Papier („strömis.de · Modul“, Datum, rote Linie; `base.html`,
+  Datum aus `common.js`), `@page`-Rand 14/12 mm. `common.js` öffnet vor dem Druck alle Aufklapper und schließt sie danach.
+  Die Tabelle der Leitstelle passt auf die Seite (Rechte als Wort, ohne Knopfspalte; vorher 1 100 px, rechts
+  abgeschnitten). Das Album der Ankerplätze druckt seine Angaben einspaltig über den Bildern, ohne Karte. Die
+  Materialablage druckt ohne Ordnerleiste, Suchzeile und Sammelleiste.
+- **Rückweg (V-01):** Baustein `.pfad` und `S.pfad(glieder)` in `common.js`: ab 601 px der ganze Pfad ohne Unterstrich,
+  bis 600 px eine Zeile „← Elternseite“ mit 44 px Trefferfläche am Finger. Die Materialablage behält ihr Markup, der
+  Pfad steht ohne Unterstrich (vorher unterstrichen). Strömipedia: am Telefon über dem Titel einer Unterseite
+  „← Oberseite“ (vorher kein Weg nach oben, der Pfad war ausgeblendet).
+- **Großansicht (L4-04 + AP-13, L4-13):** `dialog.lightbox` (Album, Medien und Profilbild der Riegenkarten) wie
+  Materialablage und Strömipedia: ✕ ohne Kreis oben rechts in der Fensterecke, Startfokus auf ✕, dunkle Fläche
+  dahinter; die Angabenspalte bleibt. Telefon quer und offenes Fold: zwei Spalten (vorher eine, das Bild 55vh); Tablet
+  hochkant: Bild oben in voller Breite (vorher zwei Spalten mit schmalem Bild); Telefon: Bild so hoch, dass der Anfang
+  der Angaben im Bild bleibt.
+- **Kopfleiste ohne Navigation (SN-17):** Die Regeln, nach denen der Schriftzug weicht, gelten nur neben der Navigation;
+  Anmeldung, Registrierung, Fehlerseiten und `/materialablage/pruefen` zeigen auf jeder Breite die volle Marke.
+- **Tests:** `test_ux_gl_layout_browser`, `test_ux_gl_rueckweg_browser`, `test_ux_gl_druck_browser`,
+  `test_ux_gl_grossansicht_browser` (Hilfe `ux_gl_hilfe.py`); angepasst: Höhenabfragen 560 px und Touch-Abfragen in den
+  statischen Tests der Geräte- und Strömipedia-Pläne, der Rückweg in `test_einfuehrung_riegen`.
