@@ -16,7 +16,10 @@ Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md (alle Module); hier, 
   einen leeren Versuch in Arbeit (Foto hochgeladen und im Leuchtkasten wieder gelöscht), und das nächste Foto wurde still
   nicht hochgeladen. Jetzt: offene Eingaben speichern, ohne Versuch einen anlegen, dann hochladen; fehlt die Kennung
   trotzdem, meldet es ein Fehler am Knopf (`S.fehlschlag`) statt still abzubrechen. „Alles entfernt – kein Versuch
-  gespeichert“ steht grau, nicht grün.
+  gespeichert“ steht grau, nicht grün. Lehnt der Server die Dateien eines eben dafür angelegten Versuchs alle ab
+  (Dateityp) oder bricht das Hochladen ab, wird der leere Versuch gleich wieder entfernt (PUT ohne Felder, der Server
+  löscht nur einen ganz leeren Versuch in Arbeit) – vorher blieb die Zelle „in Arbeit“, ohne dass etwas erfasst war
+  (Prüfung P1-A02, bestand schon vor P1).
 - **Tab im Editor „Beschreibung“ (L4-03):** Tab und Umschalt+Tab verlassen den Editor außerhalb von Listen und Tabellen
   (weiter zu Kriterien und „Anlegen“); Einrücken in Listen bleibt, Esc unverändert.
 

@@ -2709,24 +2709,49 @@
          ohne Änderung: Lag ein leerer Versuch in Arbeit vor (Foto hochgeladen und im Leuchtkasten wieder gelöscht), löschte
          der Server ihn (versuch: null), und das neue Foto wurde still nicht hochgeladen (UI/UX-Audit L4-G01). Jetzt:
          offene Eingaben zuerst speichern, ohne Versuch (auch wenn das Speichern ihn eben entfernt hat) einen anlegen,
-         dann hochladen – und ohne Kennung nie still abbrechen. */
+         dann hochladen – und ohne Kennung nie still abbrechen.
+         Kam von einem eben dafür angelegten Versuch keine Datei an (Dateityp abgelehnt, Hochladen abgebrochen), blieb ein
+         ganz leerer Versuch „in Arbeit“ stehen (Prüfung P1-A02). Dann geht ein PUT ohne Felder hinaus – der Server entfernt
+         einen Versuch in Arbeit nur, wenn er ganz leer ist (_leer_entfernen); wer inzwischen etwas eingetragen hat, behält ihn. */
       const inp = $("#bw-dateien", form), medienKnopf = $("#bw-medien-knopf", form);
+      const leerenVersuchEntfernen = () => {
+        const lauf = kette.then(async () => {
+          if (!versuchId || schmutzig) return;
+          const r = await api(`${API}/versuche/${versuchId}`, { method: "PUT", body: { sitzung } });
+          if (r.versuch) return;
+          versuchId = null; gespeichertErg = "";
+          stand("", "Wird beim Eintragen gespeichert");
+        });
+        kette = lauf.catch(() => {});
+        return lauf.catch(() => {});
+      };
       medienKnopf.onclick = () => { inp.value = ""; inp.click(); };
       inp.onchange = async () => {
         const dateien = Array.from(inp.files || []);
         if (!dateien.length) return;
         medienKnopf.disabled = true;
+        let angelegt = false;
         try {
           if (schmutzig) await speichern();
-          if (!versuchId) await speichern(true);
+          if (!versuchId) { await speichern(true); angelegt = true; }
           const vid = versuchId;
           if (!vid) throw new Error("Der Versuch ließ sich nicht anlegen – die Dateien sind nicht hochgeladen. Bitte noch einmal wählen.");
-          const r = await medienHochladen(vid, dateien, $("#bw-up", form));
+          let r;
+          try { r = await medienHochladen(vid, dateien, $("#bw-up", form)); }
+          catch (e) { if (angelegt) await leerenVersuchEntfernen(); throw e; }
           if (r.errors.length) toast(r.errors.join(" "), true);
           else toast(`${plural(r.medien.length, "Datei", "Dateien")} hochgeladen`);
+          if (angelegt && !r.medien.length) {
+            await leerenVersuchEntfernen();
+            $("#bw-up", form).classList.add("hidden");
+            if (!versuchId) return;
+          }
           veraendert = true;
           neuZeichnen({ edit: vid, sitzung });
-        } catch (e) { S.fehlschlag(medienKnopf, schreibFehler(e)); }
+        } catch (e) {
+          $("#bw-up", form).classList.add("hidden");
+          S.fehlschlag(medienKnopf, schreibFehler(e));
+        }
         finally { medienKnopf.disabled = false; }
       };
 
