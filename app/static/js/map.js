@@ -332,7 +332,7 @@
     if (neu ? inhalt.fokus !== false : fokusDrin && !panel.contains(document.activeElement)) panelTitle.focus({ preventScroll: true });
   }
   function closePanel() {
-    const zurueck = panel.contains(document.activeElement) || document.activeElement === document.body;
+    const zurueck = panel.contains(document.activeElement) || S.fokusFrei();
     const ausloeser = panelAusloeser;
     panelAusloeser = null;
     panelInhalt = "";
@@ -1208,7 +1208,7 @@
     openAlbum(state.album.id).then(() => {
       const bild = panelBody.querySelector(`.photo-grid button[data-i="${i}"]`);
       const ae = document.activeElement;
-      if (bild && (!ae || ae === document.body || panel.contains(ae))) bild.focus();
+      if (bild && (S.fokusFrei() || panel.contains(ae))) bild.focus();
     });
   });
 

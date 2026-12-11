@@ -5927,7 +5927,7 @@
         await show(p.slug);
         // Am Telefon steht der Umschalter der Leseansicht nicht (F24) – dort führt „⋯“ in der Suchzeile zurück zu „Bearbeiten“.
         const an = kopfImMenue() ? zeilenMehr : content.querySelector(".mode-toggle button.on");
-        if (vomUmschalter && an && document.activeElement === document.body) an.focus({ preventScroll: true });
+        if (vomUmschalter && an && S.fokusFrei()) an.focus({ preventScroll: true });
       };
       lesen();
     };

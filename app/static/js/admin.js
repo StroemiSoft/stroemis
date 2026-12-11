@@ -483,7 +483,7 @@
     } catch (err) { S.toast(err.message, true); }
     zeichneRechte(tr, u);
     const neu = tr.querySelector(`select[data-modul="${m.k}"]`);
-    if (neu && (!document.activeElement || document.activeElement === document.body)) neu.focus();
+    if (neu && S.fokusFrei()) neu.focus();
   }
   const rechtWahl = (e) => (e.target.closest ? e.target.closest("select[data-modul]") : null);
   tbody.addEventListener("keydown", (e) => {

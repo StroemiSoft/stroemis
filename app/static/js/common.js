@@ -410,6 +410,8 @@ window.S = (function () {
     }).observe(el, { attributes: true, attributeFilter: ["class"] });
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape" || e.defaultPrevented || !el.classList.contains(klasse) || !gilt() || !verlauf.oben()) return;
+      // Ein Dialog darüber (Großansicht aus der Albumleiste) schließt zuerst – sein Esc gehört ihm.
+      if ([...document.querySelectorAll("dialog[open]")].some((d) => !el.contains(d) && d.matches(":modal"))) return;
       e.preventDefault();
       schliessen();
     });
@@ -1533,6 +1535,14 @@ window.S = (function () {
     const h = ueberschriftIn(dlg ? (dlg.querySelector("h2") || dlg) : document.querySelector("main"));
     return h ? fokusSetzen(h, true) : null;
   }
+  /* Liegt der Fokus nirgends – oder dort, wohin der Wächter ihn ersatzweise gesetzt hat? Module mit eigenem Ziel nach dem
+     Neuzeichnen fragen so statt „activeElement === document.body“: Der Wächter ist nach 30 ms schon da, ihr Ziel steht
+     oft erst nach einer Anfrage (Strömipedia: zurück aus dem Editor auf „⋯“). */
+  let waechterFokus = null;
+  function fokusFrei() {
+    const ae = document.activeElement;
+    return !ae || ae === document.body || ae === document.documentElement || ae === waechterFokus;
+  }
   let fokusTakt = 0;
   function fokusPruefen() {
     fokusTakt = 0;
@@ -1543,12 +1553,13 @@ window.S = (function () {
     fokusMerk = null;
     // Steht das Element wieder bereit (Knopf nach der Anfrage entsperrt), bekommt es ihn zurück; gewollt genommen
     // (blur(), Klick daneben) ist der Merker schon leer.
-    wiederfinden(merk, true);
+    waechterFokus = wiederfinden(merk, true);
   }
   const fokusPlanen = () => { if (fokusMerk && !fokusTakt) fokusTakt = setTimeout(fokusPruefen, 30); };
   document.addEventListener("focusin", (e) => {
     const el = e.target;
     if (!el || el.nodeType !== 1 || el === document.body || el === document.documentElement || el.closest("#toast")) return;
+    if (el !== waechterFokus) waechterFokus = null;
     fokusMerk = merken(el);
   }, true);
   // Fokus gewollt weg (blur() für die Bildschirmtastatur, ein Klick auf freie Fläche): Das Element steht noch da.
@@ -1678,7 +1689,7 @@ window.S = (function () {
     }
     toast(text, true);
     const ae = document.activeElement;
-    if (knopf && knopf.isConnected && (!ae || ae === document.body || ae.tagName === "DIALOG" || ae === knopf)) knopf.focus();
+    if (knopf && knopf.isConnected && (fokusFrei() || ae.tagName === "DIALOG" || ae === knopf)) knopf.focus();
   }
 
   /* --- Kleinere gemeinsame Hilfen ---------------------------------------------------------------------------------
@@ -1853,7 +1864,7 @@ window.S = (function () {
   }
 
   return { esc, api, toast, dialog, confirm, fmtDate, fmtCoord, CAT, titel, info, overlayVerlauf, dialogVerlauf, klassenVerlauf,
-           schubladeZustand, schublade, dialogFokus, fokusNachRender, texte: TEXTE,
+           schubladeZustand, schublade, dialogFokus, fokusNachRender, fokusFrei, texte: TEXTE,
            feldFehler, feldOk, fehlschlag, menue, menueSchwebend, plural, wann, rollen, weich, webMasse, schliessenKnopf, entfernenKnopf,
            reihenfolgeKnoepfe, ziel, bildVerkleinern };
 })();

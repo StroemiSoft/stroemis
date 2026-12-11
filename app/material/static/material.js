@@ -8480,7 +8480,7 @@
             // Ohne Feld: die Meldung als Toast; der Knopf bleibt gesperrt, solange nicht alles abgehakt ist (knopfFrei).
             S.fehlschlag(null, e);
             const ae = document.activeElement;
-            if (!knopf.disabled && (!ae || ae === document.body || ae === dlg)) knopf.focus();
+            if (!knopf.disabled && (S.fokusFrei() || ae === dlg)) knopf.focus();
           }
         }
         knopf.onclick = festschreiben;

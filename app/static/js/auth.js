@@ -25,7 +25,7 @@
     const knopf = form && form.querySelector("button[type=submit]");
     const ae = document.activeElement;
     if (feld) { feld.focus(); if (feld.select) feld.select(); }
-    else if (knopf && (!ae || ae === document.body || ae === knopf)) knopf.focus();
+    else if (knopf && (S.fokusFrei() || ae === knopf)) knopf.focus();
   }
   // Nach einer erfolgreichen Kontoanfrage ersetzt die Antwort das Formular samt Knopf – dann gibt es nichts zu entsperren.
   function busy(form, on) { const k = form.querySelector("button[type=submit]"); if (k) k.disabled = on; }
