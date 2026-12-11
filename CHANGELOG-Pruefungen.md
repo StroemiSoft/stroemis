@@ -35,6 +35,11 @@ Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md (alle Module); hier, 
   beim Tastendruck ab: Eine Rückfrage, die ohne Klick oder Tippen davor aufgeht, legen Chromium, Firefox und WebKit mit
   dem Dialog darunter zusammen – das dritte Esc in Folge schloss sonst beide, samt Änderungen. Test:
   `tests/test_ux_p1n_riegen.py`.
+- **Knopfzeile über der Beschreibung (gefunden bei der Geräteprobe des Nachtrags, bestand schon vorher):** Der Text des
+  Editors trägt aus Toast UI `z-index: 20` und lag damit über der klebenden Knopfzeile des Dialogs (`z-index: 2`). Stand
+  die Beschreibung beim Rollen hinter der Knopfzeile – etwa auf dem aufgeklappten Fold (717 × 512) –, traf ein Tipp auf
+  „Abbrechen“ oder „Anlegen“ den Text (Chromium, Firefox, WebKit). Jetzt `z-index: auto` für `.md-editor
+  .toastui-editor-contents` (pruefungen.css).
 
 ## Nachtrag (02.11.2026): Kleinigkeiten aus dem Artikel-Nachzug
 

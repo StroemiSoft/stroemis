@@ -10,6 +10,8 @@ Dialog „Prüfungsleistung anlegen/bearbeiten“ im Lehrgang und im Katalog:
 - Esc auf der Rückfrage heißt „Weiter bearbeiten“, und Esc in Folge fragt jedes Mal wieder: Eine Rückfrage, die ohne
   Klick oder Tippen davor aufgeht, legt der Browser mit dem Dialog darunter zusammen – ein Esc darauf schloss sonst
   beide (nach dem dritten Esc in Folge).
+- Fold aufgeklappt (717 × 512): Liegt die Beschreibung hinter der klebenden Knopfzeile, trifft ein Tipp auf „Abbrechen“
+  den Knopf (vorher den Text darunter – z-index 20 aus Toast UI).
 
 Chromium über tests/einfuehrung_browser.Umgebung (Konto „leitung“ im Lehrgang, „redakteur“ mit eigenem Katalog). Ohne
 Chromium „übersprungen“ mit rc 0. Alle Inhalte sind Platzhalter."""
@@ -206,6 +208,25 @@ def ablauf_tastatur(u, d, alt_bez, alt_text):
     d.zu(f"{wo} nach Speichern unverändert")
 
 
+def knopfzeile_ueber_text(u, d):
+    """Fold aufgeklappt (717 × 512, Touch): Liegt die Beschreibung beim Rollen hinter der klebenden Knopfzeile, trifft ein
+    Tipp auf „Abbrechen“ den Knopf, nicht den Text (Toast UI gab dem Text z-index 20, der Knopfzeile blieb 2)."""
+    s = d.s
+    wo = f"{d.art} 717×512 Touch"
+    d.oeffnen()
+    ersetzen(s, d.feld("bez"), "Platzhalter verdeckt")
+    s.js("document.activeElement.blur(); true")
+    assert s.js(f"""(() => {{ const body = document.querySelector('#dlg-body'), a = body.querySelector('.dlg-actions');
+      const pm = {PM}, ar = a.getBoundingClientRect(), pr = pm.getBoundingClientRect();
+      body.scrollTop += (pr.top + pr.height / 2) - (ar.top + ar.height / 2);
+      const p = pm.getBoundingClientRect(), b = a.getBoundingClientRect(); return p.top < b.bottom && p.bottom > b.top; }})()"""), \
+        (wo, "Text liegt nicht hinter der Knopfzeile")
+    assert s.klick(d.feld("abbrechen")) is None, (wo, s.punkt(d.feld("abbrechen")))
+    d.frage(f"{wo} Abbrechen")
+    assert s.klick("dialog[open]:not(#dlg) #c-ok") is None, wo
+    d.zu(f"{wo} verworfen")
+
+
 def ablauf_touch(u, d, alt_bez):
     """Am Finger (360 × 740): „Abbrechen“ und Zurück fragen bei Änderungen, ohne Änderungen schließen sie."""
     s = d.s
@@ -255,6 +276,13 @@ def test_browser():
             s = u.seite(rolle, 360, 740, True, angebot=False)
             try:
                 ablauf_touch(u, Dialog(u, s, art, pfad, lid_l), bez)
+                s.sammeln()
+                assert not s.fehler, (art, s.fehler)
+            finally:
+                s.schliessen()
+            s = u.seite(rolle, 717, 512, True, angebot=False)
+            try:
+                knopfzeile_ueber_text(u, Dialog(u, s, art, pfad, lid_l))
                 s.sammeln()
                 assert not s.fehler, (art, s.fehler)
             finally:

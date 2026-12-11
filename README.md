@@ -2161,7 +2161,8 @@ python tests/test_ux_p1_riegen.py           # UI/UX-Audit, Paket P1, Riegenkarte
                                             # verlässt den Editor „Beschreibung“ (L4-03); 360 px Touch und 1280 px Maus
 python tests/test_ux_p1n_riegen.py          # UI/UX-Audit, P1-Nachtrag Frage 8a, Riegenkarten (Browser): „Prüfungsleistung anlegen/bearbeiten“
                                             # (Lehrgang und Katalog) – Esc, „Abbrechen“, Zurück fragen nur bei Änderungen „Änderungen verwerfen?“,
-                                            # „Weiter bearbeiten“ mit Fokus zurück, „Verwerfen“ ohne Speichern; Esc in Folge; 360 px Touch, 1280 px Maus
+                                            # „Weiter bearbeiten“ mit Fokus zurück, „Verwerfen“ ohne Speichern; Esc in Folge; 360 px Touch, 1280 px Maus;
+                                            # 717 × 512: „Abbrechen“ trifft auch, wenn die Beschreibung hinter der Knopfzeile liegt
 python tests/test_ux_p1_material.py         # UI/UX-Audit, Paket P1, Materialablage und Einführung (Browser): „Lösen“ sofort mit Toast samt
                                             # Name und „Rückgängig“, Sammelaktion mit Rückfrage (L2-05); Hinweis „Profil › Einführungen“ nach
                                             # „Übung unterbrechen“, einmal (EF-08)
