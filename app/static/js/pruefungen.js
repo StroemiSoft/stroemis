@@ -891,7 +891,7 @@
       <label>Kriterienliste (optional)${info("Kriterienliste", `${KRITERIEN_INFO} Wird beim Anlegen eines Lehrgangs aus diesem Katalog
         als Vorlage in die neue Prüfungsleistung kopiert.${mehrDazu("kriterienliste")}`)}</label>
       ${neu ? '<div id="krit-wrap"></div>' : kriterienListeHtml(l)}
-      <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button>
+      <div class="dlg-actions"><button class="btn secondary" id="kl-abbrechen" type="button">Abbrechen</button>
         <button class="btn" id="kl-save" type="button">${neu ? "Anlegen" : "Speichern"}</button></div>`,
       (dlg, body) => {
         const holen = mdEditorEinrichten(dlg, body, "#kl-editor", l.beschreibung_md, "kl-md");
@@ -899,6 +899,11 @@
         // Neu: die Kriterien sind nur ein lokaler Entwurf, bis die Leistung selbst existiert.
         // Bestehend: jede Änderung persistiert sofort über die eigenen Kriterien-Endpunkte.
         const kritEntwurf = neu ? kriterienEntwurfEinrichten(body) : null;
+        // Frage 8a: Esc, „Abbrechen“ und Zurück fragen nach, wenn etwas geändert ist. Die Kriterien einer bestehenden
+        // Leistung zählen nicht – sie sind schon gespeichert (beim Verlassen des Felds), „Verwerfen“ nähme sie nicht zurück.
+        const stand = () => JSON.stringify([$("#kl-bez", body).value.trim(), $("#kl-zeit", body).value.trim(), holen(),
+          kritEntwurf ? kritEntwurf.werte() : null, $("#krit-neu-text", body) ? $("#krit-neu-text", body).value.trim() : ""]);
+        $("#kl-abbrechen", body).onclick = verwerfenFragen(dlg, body, stand, neu, $("#kl-save", body));
         if (!neu) {
           const kritBinden = () => {
             const anlegen = async () => {
@@ -924,7 +929,7 @@
                 try { await api(`${API}/katalog-kriterien/${kritid}`, { method: "PUT", body: { bezeichnung: bez } }); await kritNachziehen(); toast("Umbenannt"); }
                 catch (e) { inp.value = alt; toast(e.message, true); }
               });
-              inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); inp.blur(); } });
+              inp.addEventListener("keydown", (e) => kritTaste(e, inp, alt));
             });
             // Am je Zeichnung neuen Rahmen gebunden, nicht am dauerhaften Dialogkörper – sonst
             // häuften sich die Handler bei jedem Neuzeichnen (wie bei den Voraussetzungen).
@@ -1142,9 +1147,43 @@
     new MutationObserver(reiterObenSetzen).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   }
 
+  /* Rollstand und Gegenstück beim Neuzeichnen (UI/UX-Audit L4-01): renderLehrgangSeite ersetzt die ganze Seite, und
+     reiterObenSetzen fragt das Layout ab, solange der Reiter noch leer ist – der Browser kappte den Rollstand dabei auf 0.
+     Nach jedem Häkchen, jeder Bewertung, nach Speichern oder Löschen von Teilnehmenden und nach ↑/↓ stand man wieder
+     oben (Telefon 1399 → 0), das Kästchen mit dem Fokus außerhalb des Bildes. Jetzt bleibt der Rollstand wie schon der
+     seitliche der Matrizen, und das Gegenstück dessen, was man zuletzt angetippt hat (Kästchen, Zelle, Zeile – gleiche
+     data-Angaben), bleibt im Bild, auch wenn sich darüber etwas verschoben hat. */
+  const GEGEN_ATTR = ["data-act", "data-vk", "data-tid", "data-lid", "data-vid"];
+  let gegenstueck = null;
+  const gegenstueckMerken = (e) => {
+    const el = e.target.closest && e.target.closest("[data-act], input[data-vk]");
+    if (!el || !root.contains(el)) return;
+    gegenstueck = GEGEN_ATTR.filter((a) => el.hasAttribute(a)).map((a) => `[${a}="${CSS.escape(el.getAttribute(a))}"]`).join("");
+  };
+  root.addEventListener("click", gegenstueckMerken, true);
+  root.addEventListener("change", gegenstueckMerken, true);
+  const verdecktOben = () => Math.max(0, ...[document.querySelector("header.bauchbinde"), $(".reiter-kleben", root)].map((el) => {
+    if (!el) return 0;
+    const st = getComputedStyle(el);
+    if (st.position !== "sticky" && st.position !== "fixed") return 0;
+    const r = el.getBoundingClientRect();
+    return r.top <= (parseFloat(st.top) || 0) + 1 ? r.bottom : 0;
+  }));
+  function gegenstueckZeigen() {
+    // Solange ein Dialog offen ist (Bewertung mit Medien zeichnet darunter neu), gilt es erst nach dem Schließen.
+    if (!gegenstueck || document.querySelector("dialog[open]")) return;
+    const el = $$(gegenstueck, root).find((x) => x.getClientRects().length);
+    gegenstueck = null;
+    if (!el) return;
+    const r = el.getBoundingClientRect(), oben = verdecktOben() + 8, unten = window.innerHeight - 8;
+    if (r.top < oben) window.scrollBy({ top: r.top - oben, behavior: "instant" });
+    else if (r.bottom > unten) window.scrollBy({ top: Math.min(r.bottom - unten, r.top - oben), behavior: "instant" });
+  }
+
   function renderLehrgangSeite() {
     const lg = state.lehrgang;
     if (!lg) return;
+    const rollY = $("#reiter-inhalt", root) ? window.scrollY : null;
     const ausb = ausbilderZeile(lg);
     const best = lg.ergebnis_bestanden || 0, nicht = lg.ergebnis_nicht_bestanden || 0;
     const ges = lg.zellen_gesamt || 0, ab = lg.zellen_abgenommen || 0;
@@ -1189,6 +1228,8 @@
     bannerZeichnen();
     $$(".table-scroll", root).forEach((el, i) => { if (rollstaende[i]) el.scrollLeft = rollstaende[i]; });
     $$(AUFKLAPPER, root).forEach((d, i) => { if (aufgeklappt[i]) d.open = true; });
+    if (rollY !== null && Math.abs(window.scrollY - rollY) > 1) window.scrollTo({ top: rollY, behavior: "instant" });
+    gegenstueckZeigen();
   }
   // Wer die Angaben oder eine Karte „Voraussetzungen“ auf- oder zuklappt, behält das beim Neuzeichnen (nach jedem Häkchen).
   root.addEventListener("toggle", (e) => {
@@ -1781,10 +1822,17 @@
         pm.setAttribute("aria-label", "Beschreibung – Ablauf");
       });
       // ProseMirror verschluckt Esc (preventDefault für jede Esc-Taste) – der Dialog blieb offen, solange der Fokus in
-      // der Beschreibung stand. Hier also selbst schließen, wie es Esc in jedem anderen Feld tut.
+      // der Beschreibung stand. Hier also selbst schließen, wie es Esc in jedem anderen Feld tut – über „cancel“ wie
+      // der Browser, damit auch hier „Änderungen verwerfen?“ fragt (verwerfenFragen).
       el.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && e.defaultPrevented && dlg.open && !e.isComposing) dlg.close();
+        if (e.key === "Escape" && e.defaultPrevented && dlg.open && !e.isComposing) {
+          const ev = new Event("cancel", { cancelable: true });
+          dlg.dispatchEvent(ev);
+          if (!ev.defaultPrevented) dlg.close();
+        }
       });
+      // Tab führt außerhalb von Listen und Tabellen aus der Beschreibung weiter zu Kriterien und „Anlegen“ (L4-03).
+      S.tabDurchlassen(el);
     }
     if (!ed) {
       el.innerHTML = `<textarea class="pl-fallback" id="${fallbackId}" placeholder="Beschreibung (Markdown)">${esc(wert)}</textarea>`;
@@ -1799,6 +1847,95 @@
     state.dlgAufraeumen = aufraeumen;
     dlg.addEventListener("close", () => { if (state.dlgAufraeumen === aufraeumen) { aufraeumen(); state.dlgAufraeumen = null; } }, { once: true });
     return () => { try { return ed ? ed.getMarkdown() : fallback.value; } catch (e) { return fallback ? fallback.value : ""; } };
+  }
+
+  /* „Änderungen verwerfen?“ im Dialog „Prüfungsleistung anlegen/bearbeiten“ (Lehrgang und Katalog; UI/UX-Audit, Frage 8a –
+     Entscheidung des Nutzers vom 11.12.2026; nur dieser Dialog). Esc – auch aus der Beschreibung –, „Abbrechen“ und Zurück
+     fragen nach, wenn ein Feld vom Stand beim Öffnen abweicht (stand(): Bezeichnung, Zeitansatz, Beschreibung, Entwurf der
+     Kriterien, angefangenes „Neues Kriterium“; zurückgetippt zählt als unverändert). Vorausgewählt ist „Weiter bearbeiten“,
+     danach steht der Fokus wieder, wo er vor der Frage war. Ohne Änderung schließt alles sofort wie bisher.
+     Esc wird hier wie in der Rückfrage schon bei keydown abgefangen, nicht erst bei „cancel“: Eine Rückfrage, die ohne Klick
+     oder Tippen davor aufgeht (Esc gilt nicht als Bedienung), legt der Browser mit diesem Dialog zusammen – ein Esc darauf
+     schickte dann auch diesem Dialog ein nicht abbrechbares „cancel“, und er ginge trotz Änderungen zu (Chromium, Firefox
+     und WebKit, geprüft 11.12.2026 – nach dem dritten Esc in Folge). #dlg dient allen Dialogen der Seite: Die Handler gelten
+     nur, solange dieser Inhalt darin steht (kopf). Liefert die Aktion für „Abbrechen“.
+     Die Rückfrage nennt die Folge (Nachbesserung P1N-V01, wie „Neue Seite verwerfen?“ im Strömipedia-Editor). Solange
+     gespeichert wird (speichern ist disabled), fangen Esc, „Abbrechen“ und Zurück nur ab – keine Rückfrage, kein Schließen:
+     „Verwerfen“ nähme den laufenden PUT nicht mehr zurück, und das Ende des Speicherns schlösse den Dialog unter einer
+     stehenden Rückfrage (P1N-A01). Nach einem Fehler ist der Knopf wieder frei, dann wird wie sonst gefragt. Schließt der
+     Dialog, geht eine noch offene Rückfrage mit zu. */
+  function verwerfenFragen(dlg, body, stand, neu, speichern) {
+    const anfang = stand();
+    const kopf = $("h2", body);
+    const geaendert = () => dlg.open && kopf.isConnected && stand() !== anfang;
+    const speichert = () => !!(speichern && speichern.disabled);
+    const folge = neu ? "Die Prüfungsleistung ist noch nicht angelegt – deine Eingaben gehen verloren."
+      : "Deine Änderungen an dieser Prüfungsleistung gehen verloren. Bereits gespeicherte Kriterien bleiben.";
+    let fragt = false, frage = null;
+    // Das Element vor der Frage – hat sich die Kriterienliste derweil neu gezeichnet (Umbenennen beim Verlassen des
+    // Felds), das gleiche Feld der neuen Zeichnung.
+    const wiederfinden = (el) => {
+      if (!el || el.isConnected) return el;
+      if (el.id) return $(`#${el.id}`, body);
+      const li = el.closest && el.closest("li[data-kid]");
+      return li ? $(`li[data-kid="${li.dataset.kid}"] [data-krit-bez]`, body) : null;
+    };
+    const fragen = () => {
+      if (fragt) return;
+      fragt = true;
+      const vorher = document.activeElement;
+      S.confirm(folge, "Verwerfen", "Weiter bearbeiten", { titel: "Änderungen verwerfen?", fokus: "nein" }).then((ja) => {
+        fragt = false;
+        frage = null;
+        if (!dlg.open || !kopf.isConnected) return;
+        if (ja) { dlg.close(); return; }
+        const el = wiederfinden(vorher);
+        if (el && body.contains(el)) el.focus({ preventScroll: true });
+      });
+      // Esc in der Rückfrage heißt „Weiter bearbeiten“ – selbst ausgeführt, ohne Schließanfrage an den Browser (siehe oben).
+      const nein = [...document.querySelectorAll("dialog[open] #c-no")].pop();
+      if (nein) {
+        frage = nein.closest("dialog");
+        frage.addEventListener("keydown", (e) => {
+          if (e.key !== "Escape" || e.isComposing) return;
+          e.preventDefault();
+          nein.click();
+        });
+      }
+    };
+    const taste = (e) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
+      if (speichert()) { e.preventDefault(); return; }
+      if (!geaendert()) return;
+      e.preventDefault();
+      fragen();
+    };
+    const abbruch = (e) => {
+      if (speichert()) { e.preventDefault(); return; }
+      if (!geaendert()) return;
+      e.preventDefault();
+      fragen();
+    };
+    dlg.addEventListener("keydown", taste);
+    dlg.addEventListener("cancel", abbruch);
+    dlg.addEventListener("close", () => {
+      dlg.removeEventListener("keydown", taste);
+      dlg.removeEventListener("cancel", abbruch);
+      if (frage && frage.open) frage.close();
+    }, { once: true });
+    return () => {
+      if (speichert()) return;
+      if (geaendert()) fragen(); else dlg.close();
+    };
+  }
+
+  /* Tasten im Namen eines Kriteriums einer bestehenden Leistung (Lehrgang und Katalog): Enter übernimmt (beim Verlassen
+     des Felds wird gespeichert). Esc nimmt eine Umbenennung erst zurück, das nächste Esc gilt dem Dialog – sonst schloss
+     Esc den Dialog, das Feld verlor den Fokus und speicherte: Esc wirkte hier wie „Speichern“, bei Bezeichnung und
+     Zeitansatz wie „Abbrechen“ (Nachbesserung P1N-V02). */
+  function kritTaste(e, inp, alt) {
+    if (e.key === "Enter") { e.preventDefault(); inp.blur(); }
+    else if (e.key === "Escape" && !e.isComposing && inp.value !== alt) { e.preventDefault(); inp.value = alt; }
   }
 
   /* Ein rein lokaler Entwurf einer Kriterienliste, bevor die Leistung zum ersten Mal gespeichert
@@ -1897,7 +2034,7 @@
         nicht bewertet, erfüllt, nicht erfüllt.${mehrDazu("kriterienliste")}`)}</label>
       ${neu ? '<div id="krit-wrap"></div>' : kriterienListeHtml(l, fest)}
       ${fest ? `<p class="help knopfgrund" id="pl-grund" aria-live="polite">${esc(LEISTUNG_EINGEFROREN)}</p>` : ""}
-      <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button>
+      <div class="dlg-actions"><button class="btn secondary" id="pl-abbrechen" type="button">Abbrechen</button>
         <button class="btn" id="pl-save" type="button"${fest ? ' aria-disabled="true" aria-describedby="pl-grund"' : ""}>${neu ? "Anlegen" : "Speichern"}</button></div>`,
       (dlg, body) => {
         const holen = fest ? () => l.beschreibung_md : mdEditorEinrichten(dlg, body, "#pl-editor", l.beschreibung_md, "pl-md");
@@ -1905,6 +2042,11 @@
         // Neu: die Kriterien sind nur ein lokaler Entwurf, bis die Leistung selbst existiert.
         // Bestehend: jede Änderung persistiert sofort über die eigenen Kriterien-Endpunkte.
         const kritEntwurf = neu ? kriterienEntwurfEinrichten(body) : null;
+        // Frage 8a: Esc, „Abbrechen“ und Zurück fragen nach, wenn etwas geändert ist. Die Kriterien einer bestehenden
+        // Leistung zählen nicht – sie sind schon gespeichert (beim Verlassen des Felds), „Verwerfen“ nähme sie nicht zurück.
+        const stand = () => JSON.stringify([$("#pl-bez", body).value.trim(), $("#pl-zeit", body).value.trim(), holen(),
+          kritEntwurf ? kritEntwurf.werte() : null, $("#krit-neu-text", body) ? $("#krit-neu-text", body).value.trim() : ""]);
+        $("#pl-abbrechen", body).onclick = verwerfenFragen(dlg, body, stand, neu, $("#pl-save", body));
         if (!neu) {
           const kritBinden = () => {
             if (!$("#krit-neu-go", body)) return;          // eingefroren: nur zum Lesen
@@ -1933,7 +2075,7 @@
                 try { await api(`${API}/kriterien/${kid}`, { method: "PUT", body: { bezeichnung: bez } }); await kritNachziehen(); toast("Umbenannt"); }
                 catch (e) { inp.value = alt; toast(e.message, true); gesperrt(e); }
               });
-              inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); inp.blur(); } });
+              inp.addEventListener("keydown", (e) => kritTaste(e, inp, alt));
             });
             // Am je Zeichnung neuen Rahmen gebunden, nicht am dauerhaften Dialogkörper – sonst
             // häuften sich die Handler bei jedem Neuzeichnen (wie bei den Voraussetzungen).
@@ -2611,7 +2753,9 @@
             if (s && s.tid === tid && s.lid === lid) suLoeschen();
           }
           const uhr = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-          stand("ok", !versuch ? "Alles entfernt – kein Versuch gespeichert" : versuch.ergebnis ? `Gespeichert ${uhr}` : `Gespeichert ${uhr} – in Arbeit, noch ohne Bewertung`);
+          // „Alles entfernt“ ist keine Erfolgsmeldung (UI/UX-Audit L4-G01) – grau, nicht grün.
+          if (!versuch) stand("", "Alles entfernt – kein Versuch gespeichert");
+          else stand("ok", versuch.ergebnis ? `Gespeichert ${uhr}` : `Gespeichert ${uhr} – in Arbeit, noch ohne Bewertung`);
           return versuch;
         } catch (e) {
           // Ohne Netz bleibt alles Eingegebene im Dialog stehen; die nächste Änderung (oder Schließen) versucht es erneut.
@@ -2676,24 +2820,54 @@
         geaendert(true);
       });
 
-      // Medien: sofort hochladen – gibt es noch keinen Versuch, entsteht einer in Arbeit, zu dem sie gehören.
+      /* Medien: sofort hochladen – gibt es noch keinen Versuch, entsteht einer in Arbeit, zu dem sie gehören.
+         Für die Medien genügt die Kennung des vorhandenen Versuchs. Vorher ging vor jedem Hochladen ein PUT hinaus, auch
+         ohne Änderung: Lag ein leerer Versuch in Arbeit vor (Foto hochgeladen und im Leuchtkasten wieder gelöscht), löschte
+         der Server ihn (versuch: null), und das neue Foto wurde still nicht hochgeladen (UI/UX-Audit L4-G01). Jetzt:
+         offene Eingaben zuerst speichern, ohne Versuch (auch wenn das Speichern ihn eben entfernt hat) einen anlegen,
+         dann hochladen – und ohne Kennung nie still abbrechen.
+         Kam von einem eben dafür angelegten Versuch keine Datei an (Dateityp abgelehnt, Hochladen abgebrochen), blieb ein
+         ganz leerer Versuch „in Arbeit“ stehen (Prüfung P1-A02). Dann geht ein PUT ohne Felder hinaus – der Server entfernt
+         einen Versuch in Arbeit nur, wenn er ganz leer ist (_leer_entfernen); wer inzwischen etwas eingetragen hat, behält ihn. */
       const inp = $("#bw-dateien", form), medienKnopf = $("#bw-medien-knopf", form);
+      const leerenVersuchEntfernen = () => {
+        const lauf = kette.then(async () => {
+          if (!versuchId || schmutzig) return;
+          const r = await api(`${API}/versuche/${versuchId}`, { method: "PUT", body: { sitzung } });
+          if (r.versuch) return;
+          versuchId = null; gespeichertErg = "";
+          stand("", "Wird beim Eintragen gespeichert");
+        });
+        kette = lauf.catch(() => {});
+        return lauf.catch(() => {});
+      };
       medienKnopf.onclick = () => { inp.value = ""; inp.click(); };
       inp.onchange = async () => {
         const dateien = Array.from(inp.files || []);
         if (!dateien.length) return;
         medienKnopf.disabled = true;
+        let angelegt = false;
         try {
-          schmutzig = true;
-          const v = await speichern(!versuchId);
-          const vid = (v && v.id) || versuchId;
-          if (!vid) return;
-          const r = await medienHochladen(vid, dateien, $("#bw-up", form));
+          if (schmutzig) await speichern();
+          if (!versuchId) { await speichern(true); angelegt = true; }
+          const vid = versuchId;
+          if (!vid) throw new Error("Der Versuch ließ sich nicht anlegen – die Dateien sind nicht hochgeladen. Bitte noch einmal wählen.");
+          let r;
+          try { r = await medienHochladen(vid, dateien, $("#bw-up", form)); }
+          catch (e) { if (angelegt) await leerenVersuchEntfernen(); throw e; }
           if (r.errors.length) toast(r.errors.join(" "), true);
           else toast(`${plural(r.medien.length, "Datei", "Dateien")} hochgeladen`);
+          if (angelegt && !r.medien.length) {
+            await leerenVersuchEntfernen();
+            $("#bw-up", form).classList.add("hidden");
+            if (!versuchId) return;
+          }
           veraendert = true;
           neuZeichnen({ edit: vid, sitzung });
-        } catch (e) { S.fehlschlag(medienKnopf, schreibFehler(e)); }
+        } catch (e) {
+          $("#bw-up", form).classList.add("hidden");
+          S.fehlschlag(medienKnopf, schreibFehler(e));
+        }
         finally { medienKnopf.disabled = false; }
       };
 

@@ -3,7 +3,8 @@ python tests/test_plan_p6_editor.py  oder  pytest tests/test_plan_p6_editor.py
 
 B1   Der Editor hält den Tastaturfokus nicht mehr fest: Esc im Text setzt den Fokus auf „Lesen“ (neue Seite: „Anlegen“),
      von dort geht es mit Tab weiter. Steht noch ein Menü am Text (Formatleiste, Blockmenü), schließt das erste Esc nur
-     das. Tab rückt in Listen weiter ein. Der Weg steht im Menü „Mehr“ („Text verlassen, weiter mit Tab – Esc“) und als
+     das. Tab rückt in Listen weiter ein; außerhalb von Listen und Tabellen führt Tab aus dem Text, Umschalt+Tab hinein
+     (UI/UX-Audit L4-03, Dezember 2026). Der Weg steht im Menü „Mehr“ („Text verlassen, weiter mit Tab – Esc“) und als
      Beschreibung der Schreibfläche für Vorleseprogramme.
 
 B15  Enter auf „Bearbeiten“: Der Fokus steht danach auf dem gedrückten Umschalter „Bearbeiten“ im Editorkopf (vorher auf
@@ -318,11 +319,14 @@ def b1_tastatur(s, p):
     assert da(s, "document.activeElement.matches('.editing-head .mode-toggle button.on[aria-pressed=true]')", 5), fokus(s)
     assert s.js("document.activeElement.matches(':focus-visible')"), "Ring am Umschalter"
     assert in_den_text(s), fokus(s)
-    # Der Befund: Tab und Umschalt+Tab bleiben im Text (außerhalb von Listen und Tabellen schluckt der Editor sie).
-    for mod in (0, 0, 8):
-        tab(s, mod)
-        s.b.warten(0.1)
-    assert s.js(IM_TEXT), fokus(s)
+    # Seit UI/UX-Audit L4-03 (Dezember 2026): Außerhalb von Listen und Tabellen führt Tab aus dem Text zum nächsten
+    # Bedienelement und Umschalt+Tab wieder hinein (bis dahin schluckte der Editor beide und hielt den Fokus im Text).
+    tab(s)
+    assert da(s, f"!({IM_TEXT}) && document.activeElement !== document.body", 5), fokus(s)
+    assert "Platzhalter Absatz eins." in s.js("document.querySelector('#editor .toastui-editor-ww-container .ProseMirror').textContent")
+    assert "\t" not in s.js("document.querySelector('#editor .toastui-editor-ww-container .ProseMirror').textContent")
+    tab(s, 8)
+    assert da(s, IM_TEXT, 5), fokus(s)
     # Vorleseprogramme hören den Weg hinaus an der Schreibfläche.
     assert s.js("document.getElementById(document.activeElement.getAttribute('aria-describedby')).textContent") == \
         "Esc verlässt den Text und führt zu „Lesen“."

@@ -882,6 +882,29 @@
     else ed.removeAttribute("aria-label");
   }
 
+  /* Der Speicherstand im Editorkopf als Zeichen (UI/UX-Audit WI-03): Bis 420 px bekam #ed-status nur den Rest der Zeile –
+     am Fold 0 px, am Telefon bis 390 px „Nicht ge…“ bzw. „Nicht gespei…“ (Prüfung P1-B01). Dort steht er als Marke an
+     „⋯“ (app.css): ein grauer Punkt, solange etwas offen ist oder läuft, ein Haken, wenn gespeichert, ein „!“ auf Rot
+     bei jedem Fehler. Den vollen Text tragen zugänglicher Name und Tooltip, und „⋯“ nennt ihn zuoberst. Welche Marke,
+     sagt data-stand – gesetzt von hier aus, weil viele Stellen den Text schreiben (Speichern, Hochladen, Entwurf,
+     Schreibplatz). */
+  const standAlsZeichen = window.matchMedia("(max-width: 420px)");   // wie app.css
+  function standZeichenBeobachten() {
+    const st = $("#ed-status");
+    if (!st) return;
+    const setzen = () => {
+      const text = st.textContent.trim();
+      st.dataset.stand = !text ? "" : st.classList.contains("warn") ? "fehler" : /^Gespeichert\b/.test(text) ? "gespeichert" : "offen";
+      if (text) { st.setAttribute("aria-label", text); st.title = text; }
+      else { st.removeAttribute("aria-label"); st.removeAttribute("title"); }
+    };
+    // Nur Text und Klasse beobachten – die Attribute, die setzen() schreibt, lösen es nicht wieder aus.
+    const beobachter = new MutationObserver(setzen);
+    beobachter.observe(st, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    setzen();
+    editorCleanup.push(() => beobachter.disconnect());
+  }
+
   /* Den Schreibplatz verliert nur, wessen Reiter sich lange genug nicht gemeldet hat – Rechner
      im Schlaf, Netz weg, Reiter eingefroren. Dann gilt er als fort, und der Nächste rückt nach. */
   function schreibrechtVerloren(d) {
@@ -2105,7 +2128,15 @@
         await api(`/api/wiki/comments/${c.id}`, { method: "PUT", body: { resolved: !c.resolved } });
         schliessen();
         await loadComments();
-        toast(c.resolved ? "Kommentar wieder geöffnet" : "Kommentar erledigt");
+        if (c.resolved) { toast("Kommentar wieder geöffnet"); return; }
+        // „Erledigt“ läuft ohne Rückfrage – ein Fehltipp lässt sich in der Meldung zurücknehmen (UI/UX-Audit L3-01).
+        toast("Kommentar erledigt", false, { aktion: "Rückgängig", tun: async () => {
+          try {
+            await api(`/api/wiki/comments/${c.id}`, { method: "PUT", body: { resolved: false } });
+            await loadComments();
+            toast("Kommentar wieder geöffnet");
+          } catch (e) { toast(e.message, true); }
+        } });
       } catch (e) { toast(e.message, true); }
     });
     wurzel.querySelectorAll(".c-quote").forEach((q) => q.onclick = () => {
@@ -3191,10 +3222,12 @@
       state.dirty = true;
       const el = pm(); if (el) el.focus();
     };
+    // Tab und Umschalt+Tab verlassen den Text außerhalb von Listen und Tabellen (UI/UX-Audit L4-03) – außer im Einfügemenü.
+    S.tabDurchlassen(root, () => !!slash);
     root.addEventListener("keydown", (e) => {
       /* Esc führt aus dem Text hinaus (Plan Phase 6, B1): Tab rückt in Listen ein und springt in Tabellen zur nächsten
-         Zelle, außerhalb davon schluckt der Editor ihn – mit der Tastatur kam man aus der Schreibfläche nicht mehr heraus
-         (WCAG 2.1.2). Steht noch ein Menü am Text (Formatleiste, Blockmenü), schließt Esc erst das, das nächste Esc
+         Zelle, außerhalb davon schluckte der Editor ihn – mit der Tastatur kam man aus der Schreibfläche nicht mehr heraus
+         (WCAG 2.1.2; seit L4-03 lässt S.tabDurchlassen ihn dort durch, Esc bleibt der angesagte Weg). Steht noch ein Menü am Text (Formatleiste, Blockmenü), schließt Esc erst das, das nächste Esc
          setzt den Fokus auf „Lesen“ (neue Seite: „Anlegen“); von dort geht es mit Tab weiter. Wo das steht: Menü „Mehr“
          („Text verlassen – Esc“), als Beschreibung der Schreibfläche für Vorleseprogramme und in docs/Editor. */
       if (e.key === "Escape" && !slash && !e.isComposing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
@@ -3557,8 +3590,96 @@
     // Zwei weitere Griffe nur für HTML-Bausteine: unten die Höhe, in der Ecke beides.
     const handleUnten = document.createElement("div"); handleUnten.className = "ed-resize unten hidden"; handleUnten.title = "Ziehen für die Höhe"; handleUnten.setAttribute("role", "button"); handleUnten.setAttribute("aria-label", "Höhe des Bausteins ändern"); document.body.appendChild(handleUnten);
     const handleEcke = document.createElement("div"); handleEcke.className = "ed-resize ecke hidden"; handleEcke.title = "Ziehen für Breite und Höhe"; handleEcke.setAttribute("role", "button"); handleEcke.setAttribute("aria-label", "Breite und Höhe des Bausteins ändern"); document.body.appendChild(handleEcke);
+    /* Die angetippte Tabellenzelle sichtbar markieren (WI-01): Auf sie beziehen sich Zeile und Spalte der Leiste. Eine
+       Klasse an der Zelle hielte nicht – die gehört ProseMirror und wird bei jedem Neuzeichnen ersetzt. Darum ein Rahmen
+       darüber wie beim Bild (frame), nachgeführt nach jedem Tabellenbefehl und beim Rollen. */
+    const zellRahmen = document.createElement("div"); zellRahmen.className = "ed-zelle-rahmen hidden"; document.body.appendChild(zellRahmen);
     let ctxTarget = null;
-    const hideCtx = () => { if (emojiZu) emojiZu(); if (farbZu) farbZu(); ctx.classList.add("hidden"); [frame, handle, handleUnten, handleEcke].forEach((g) => g.classList.add("hidden")); if (ctxTarget && ctxTarget.classList) ctxTarget.classList.remove("ed-selected"); ctxTarget = null; };
+    let ctxAnker = null;
+    const hideCtx = () => { if (emojiZu) emojiZu(); if (farbZu) farbZu(); ctx.classList.add("hidden"); [frame, handle, handleUnten, handleEcke, zellRahmen].forEach((g) => g.classList.add("hidden")); if (ctxTarget && ctxTarget.classList) ctxTarget.classList.remove("ed-selected"); ctxTarget = null; ctxAnker = null; };
+    /* Wo die Leiste steht (UI/UX-Audit WI-01): Sie stand immer 8 px unter dem ganzen Block – bei einer hohen Tabelle oder
+       einem Querbild unter dem Fensterrand (am Fold bei y 1436 von 653 px, am Telefon quer jede mittlere Tabelle), und
+       Zeilen, Spalten, Bildgröße oder Löschen gab es nur dort. Jetzt richtet sie sich nach der angetippten Zelle bzw. dem
+       sichtbaren Teil des Blocks: darunter, wenn dort Platz ist, sonst darüber, sonst am unteren Rand des sichtbaren
+       Bereichs. Am Finger bis 640 px Breite und bei wenig Höhe (≤ 500 px) dockt sie unten im sichtbaren Bereich an
+       (visualViewport, wie das „/“-Menü – mit offener Tastatur auch über ihr) und folgt ihm; die angetippte Stelle rollt
+       bei Bedarf darüber. */
+    const ctxAndocken = window.matchMedia("(pointer: coarse) and (max-width: 640px), (pointer: coarse) and (max-height: 500px)");
+    const ctxLage = (rollen) => {
+      if (ctx.classList.contains("hidden") || !ctxAnker || !ctxAnker.isConnected) return;
+      const vv = window.visualViewport;
+      const sichtOben = vv ? vv.offsetTop : 0, sichtUnten = sichtOben + (vv ? vv.height : window.innerHeight);
+      const oben = Math.max(sichtOben, verdeckteHoehe()) + 8, unten = sichtUnten - 8;
+      const angedockt = ctxAndocken.matches;
+      ctx.classList.toggle("angedockt", angedockt);
+      const w = ctx.offsetWidth, h = ctx.offsetHeight;
+      const r = ctxAnker.getBoundingClientRect();
+      if (angedockt) {
+        // Fest im Fenster: Das Blättern verschiebt sie nicht, nur der sichtbare Bereich (Tastatur, Zoom).
+        ctx.style.left = `${Math.max(8, Math.round((window.innerWidth - w) / 2))}px`;
+        ctx.style.top = `${Math.round(unten - h)}px`;
+        const frei = unten - h - 8;
+        if (rollen && r.bottom > frei && r.height < frei - oben) window.scrollBy(0, Math.ceil(r.bottom - frei));
+        return zelleZeigen();
+      }
+      const rOben = Math.max(r.top, oben), rUnten = Math.min(r.bottom, unten);
+      const y = rUnten + 8 + h <= unten ? rUnten + 8 : rOben - 8 - h >= oben ? rOben - 8 - h : unten - h;
+      ctx.style.left = `${window.scrollX + Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
+      ctx.style.top = `${window.scrollY + Math.max(oben, y)}px`;
+      zelleZeigen();
+    };
+    const zelleZeigen = () => {
+      const c = ctxAnker && ctxAnker.isConnected && ctxAnker.matches("td, th") ? ctxAnker : null;
+      if (!c || ctx.classList.contains("hidden")) return zellRahmen.classList.add("hidden");
+      const r = c.getBoundingClientRect();
+      zellRahmen.classList.remove("hidden");
+      /* Rollt die Zelle unter die klebende Kopfzeile, zeichnete sich der Rahmen über „☰“ und dem Titel (Prüfung P1-B02) –
+         er wird auf den Teil darunter beschnitten. */
+      const verdeckt = Math.max(0, Math.min(r.height, verdeckteHoehe() - r.top));
+      Object.assign(zellRahmen.style, { left: `${window.scrollX + r.left}px`, top: `${window.scrollY + r.top}px`,
+        width: `${r.width}px`, height: `${r.height}px`, clipPath: verdeckt ? `inset(${Math.ceil(verdeckt)}px 0 0 0)` : "" });
+    };
+    // Nach einem Tabellenbefehl steht die Zelle woanders (oder ist neu gezeichnet) – die Auswahl sagt, welche es ist.
+    const zelleNachBefehl = () => requestAnimationFrame(() => {
+      const n = document.getSelection() && document.getSelection().anchorNode;
+      const el = n && (n.nodeType === 1 ? n : n.parentElement);
+      const c = el && pm() && pm().contains(el) ? el.closest("td, th") : null;
+      if (c) { ctxAnker = c; ctxTarget = c; }
+      zelleZeigen();
+    });
+    // Eine breite Tabelle rollt in sich – der Rahmen rollt mit.
+    const zelleBeimRollen = () => { if (!zellRahmen.classList.contains("hidden")) zelleZeigen(); };
+    document.addEventListener("scroll", zelleBeimRollen, true);
+    /* Rahmen und Leiste folgen der Schreibmarke (Prüfung P1-A01): Zeile und Spalte der Leiste bearbeiten, wo die Auswahl
+       von Toast UI steht. Wanderte die Marke mit Pfeil oder Tab in eine andere Zelle, zeigte der Rahmen weiter die
+       angetippte – „Zeile löschen“ traf eine andere Zeile als die markierte. Jetzt gehen Rahmen und Leiste mit; verlässt
+       die Marke die Tabelle, schließt die Leiste; wächst die Zelle beim Tippen, wächst der Rahmen mit. Eine markierte
+       Textstelle regelt onSelection (Textleiste), eine über mehrere Zellen gezogene Auswahl bleibt dem Verbinden. */
+    let zellLauf = 0;
+    const zelleBeiAuswahl = () => {
+      if (zellLauf || ctx.classList.contains("hidden") || !ctxAnker || !ctxAnker.matches("td, th")) return;
+      zellLauf = requestAnimationFrame(() => {
+        zellLauf = 0;
+        if (ctx.classList.contains("hidden") || !ctxAnker || !ctxAnker.matches("td, th")) return;
+        const el = pm(), sel = document.getSelection();
+        if (!el || !sel || !sel.rangeCount || !sel.isCollapsed || !el.contains(sel.focusNode)) return;
+        if (el.querySelector("td.toastui-editor-cell-selected, th.toastui-editor-cell-selected")) return;
+        const c = zelleUm(sel.focusNode);
+        if (!c) return hideCtx();
+        if (c === ctxAnker) return zelleZeigen();
+        // Eine andere Tabelle (oder die Zelle ist neu gezeichnet): die Leiste neu für sie, sonst nur ihr Ort.
+        if (!ctxAnker.isConnected || c.closest("table") !== ctxAnker.closest("table")) { hideCtx(); ctxTarget = c; return tableMenu(c); }
+        ctxAnker = c; ctxTarget = c;
+        ctxLage(true);
+      });
+    };
+    document.addEventListener("selectionchange", zelleBeiAuswahl);
+    const ctxNachfuehren = () => { if (ctxAndocken.matches) ctxLage(false); zelleZeigen(); };
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", ctxNachfuehren);
+      window.visualViewport.addEventListener("scroll", ctxNachfuehren);
+    }
+    window.addEventListener("resize", ctxNachfuehren);
     const placeCtx = (el, html, wire, name) => {
       hideBubble();                                  // Block- und Textleiste schließen sich aus
       ctx.innerHTML = html;
@@ -3571,10 +3692,8 @@
       });
       ctx.classList.remove("hidden");
       if (wire) wire(ctx);
-      const r = el.getBoundingClientRect();
-      const w = ctx.offsetWidth;
-      ctx.style.left = `${window.scrollX + Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
-      ctx.style.top = `${window.scrollY + r.bottom + 8}px`;
+      ctxAnker = el;
+      ctxLage(true);
     };
     /* Die Knöpfe tragen nur noch Symbole – der title ist damit zugleich ihr zugänglicher Name. */
     const btn = (attr, val, title, label, cls) =>
@@ -4176,7 +4295,7 @@
         ${btn("data-align", "left", "Spalte linksbündig", I.linksb)}${btn("data-align", "center", "Spalte zentriert", I.mittig)}${btn("data-align", "right", "Spalte rechtsbündig", I.rechtsb)}<span class="sep"></span>
         ${btn("data-cmd", "mergeCells", "Zellen verbinden", I.verbinden)}${btn("data-cmd", "splitCells", "Zellen wieder teilen", I.teilen2)}<span class="sep"></span>
         ${btn("data-cmd", "removeTable", "Tabelle löschen", I.papierkorb, "danger")}`;
-      placeCtx(table, html, (box) => {
+      placeCtx(cell, html, (box) => {
         box.querySelectorAll("[data-cmd]").forEach((x) => x.onclick = () => {
           /* Verbinden braucht mehrere markierte Zellen, teilen eine verbundene. Ohne das täte
              der Befehl nichts – und ein Knopf, der wortlos nichts tut, sieht nach einem Fehler
@@ -4189,15 +4308,16 @@
           if (x.dataset.cmd === "splitCells") {
             const verbunden = (c) => c.colSpan > 1 || c.rowSpan > 1;
             const markiert = [...table.querySelectorAll("td.toastui-editor-cell-selected, th.toastui-editor-cell-selected")];
-            if (!(markiert.length ? markiert : [cell]).some(verbunden)) {
+            if (!(markiert.length ? markiert : [ctxAnker || cell]).some(verbunden)) {
               return toast("Diese Zelle ist nicht verbunden.", true);
             }
           }
           ed.exec(x.dataset.cmd);
           state.dirty = true;
           if (x.dataset.cmd === "removeTable") hideCtx();
+          else zelleNachBefehl();
         });
-        box.querySelectorAll("[data-align]").forEach((x) => x.onclick = () => { ed.exec("alignColumn", { align: x.dataset.align }); state.dirty = true; });
+        box.querySelectorAll("[data-align]").forEach((x) => x.onclick = () => { ed.exec("alignColumn", { align: x.dataset.align }); state.dirty = true; zelleNachBefehl(); });
       }, "Tabelle");
     };
 
@@ -4989,11 +5109,19 @@
       document.removeEventListener("keydown", onEscape);
       document.removeEventListener("edlayout:geschuetzt", onSchutz);
       window.removeEventListener("blur", onFensterBlur);
+      if (window.visualViewport) {
+        window.visualViewport.removeEventListener("resize", ctxNachfuehren);
+        window.visualViewport.removeEventListener("scroll", ctxNachfuehren);
+      }
+      window.removeEventListener("resize", ctxNachfuehren);
+      document.removeEventListener("scroll", zelleBeimRollen, true);
+      document.removeEventListener("selectionchange", zelleBeiAuswahl);
+      if (zellLauf) cancelAnimationFrame(zellLauf);
       if (breitenLauf) cancelAnimationFrame(breitenLauf);
       if (emojiZu) emojiZu();
       if (farbZu) farbZu();
       cropSchliessen();                              // sonst bliebe der Rahmen über der Seite liegen
-      bubble.remove(); menu.remove(); ctx.remove(); frame.remove(); handle.remove(); handleUnten.remove(); handleEcke.remove();
+      bubble.remove(); menu.remove(); ctx.remove(); zellRahmen.remove(); frame.remove(); handle.remove(); handleUnten.remove(); handleEcke.remove();
       origDestroy();
     };
   }
@@ -5309,6 +5437,7 @@
       </div>`;
     wireLinks(content);          // die Brotkrumen im Editorkopf bleiben Anwendungslinks
     kopfBeobachten();
+    standZeichenBeobachten();
     if (vomUmschalter) { const an = content.querySelector(".mode-toggle button.on"); if (an) an.focus({ preventScroll: true }); }
     // Die erste Überschrift IST der Seitentitel – wie in Docmost. Fehlt sie, wird sie ergänzt.
     const titelZeile = (md) => {
@@ -5710,6 +5839,7 @@
        Tastendruck neu. Der Text bleibt im Editor stehen, damit man ihn kopieren kann. */
     let verweigert = false;
     let leerGemeldet = false;          // der Hinweis kommt einmal je Bearbeitung, nicht je Lauf
+    let fehlerGemeldet = false;        // „Nicht gespeichert“ meldet sich einmal je Ausfall, bis wieder gespeichert ist
     // Der Stand, wie er in der Datenbank steht – nicht die Editorfassung mit den $$-Marken.
     const urText = String(p.content || "");
     let gesichert = urText;
@@ -5798,6 +5928,7 @@
         // zwar richtig, aber Statuszeile und Adresszeile gehören jetzt einer anderen Seite.
         if (!lebt || state.editor !== meinEditor) return true;
         state.dirty = false;
+        fehlerGemeldet = false;
         gespeichertAnzeige = `Gespeichert ${uhrzeit()}${EDMD.repariert() ? " – unvollständige Marken entfernt" : ""}`;
         // Während der Anfrage weitergeschrieben: Das Neue ist noch nicht gespeichert, der Nachschlag kommt.
         stand(editorStand() !== md ? "Ungespeichert" : gespeichertAnzeige, EDMD.repariert());
@@ -5822,6 +5953,14 @@
         }
         stand(konflikt ? "Nicht gespeichert – die Seite wurde zwischenzeitlich geändert" : "Nicht gespeichert", true);
         if (konflikt) toast(e.message, true);
+        /* Sonst (ohne Netz, Server nicht erreichbar) stand es nur in der Kopfzeile – die am Fold nicht zu sehen war
+           (UI/UX-Audit WI-03). Einmal je Ausfall eine Meldung; der nächste Tastendruck versucht es wieder. */
+        else if (!fehlerGemeldet) {
+          fehlerGemeldet = true;
+          // Nicht jede Meldung endet mit einem Satzzeichen („Fehler 502“) – sonst liefe sie in den nächsten Satz (P1-A03).
+          const grund = String(e.message || "Fehler").trim().replace(/([^.!?…])$/, "$1.");
+          toast(`Nicht gespeichert: ${grund} Dein Text steht noch im Editor – beim nächsten Tippen wird es wieder versucht.`, true);
+        }
         return false;
       } finally {
         sichertGerade = false;
@@ -5907,20 +6046,28 @@
     if (mehr) mehr.onclick = () => {
       const box = document.createElement("div");
       box.className = "tree-menu";
+      // Steht der Speicherstand nur als Marke an „⋯“, nennt das Menü ihn ausgeschrieben (WI-03). „Verwerfen“ weicht in
+      // einer schmalen Kopfzeile hierher aus (app.css, WI-02) – mit derselben Rückfrage wie der Knopf.
+      const st = $("#ed-status");
+      const standText = st && standAlsZeichen.matches ? st.textContent.trim() : "";
+      const verwerfenHier = !!abbrechen && !abbrechen.offsetWidth;
       box.innerHTML = `
+        ${standText ? `<p class="menue-stand${st.classList.contains("warn") ? " warn" : ""}">${esc(standText)}</p><hr class="menue-trenner">` : ""}
         <button type="button" data-a="suchen">Suchen und ersetzen <span class="muted small">Strg+Umschalt+F</span></button>
         <button type="button" data-a="klar">Formatierung entfernen <span class="muted small">Strg+\\</span></button>
         <button type="button" data-a="kopieren">Als Markdown kopieren <span class="muted small">Strg+Umschalt+C</span></button>
         <button type="button" data-a="hinaus">Text verlassen, weiter mit Tab <span class="muted small">Esc</span></button>
         ${tocMenueEintrag()}
         ${isNew ? "" : '<button type="button" data-a="verlauf">Verlauf</button>'}
-        ${anleitungUrl("editor") ? `<a href="${esc(anleitungUrl("editor"))}" target="_blank" rel="noopener">Anleitung zum Editor</a>` : ""}`;
+        ${anleitungUrl("editor") ? `<a href="${esc(anleitungUrl("editor"))}" target="_blank" rel="noopener">Anleitung zum Editor</a>` : ""}
+        ${verwerfenHier ? '<hr class="menue-trenner"><button type="button" data-a="verwerfen">Verwerfen</button>' : ""}`;
       const zu = S.menueSchwebend(mehr, box);
       box.addEventListener("click", (e) => {
         const b = e.target.closest("button[data-a]");
         if (!b) return;
         zu();
-        if (b.dataset.a === "suchen" && state.editorSuchen) state.editorSuchen();
+        if (b.dataset.a === "verwerfen") verwerfen();
+        else if (b.dataset.a === "suchen" && state.editorSuchen) state.editorSuchen();
         else if (b.dataset.a === "klar" && state.editorKlartext) state.editorKlartext();
         else if (b.dataset.a === "kopieren" && state.editorCopyMd) state.editorCopyMd();
         else if (b.dataset.a === "hinaus") editorHinaus();
@@ -5946,16 +6093,19 @@
     };
     /* "Verwerfen" gibt es nur bei einer neuen Seite: die steht noch nirgends und wird
        ausdrücklich angelegt. Eine vorhandene Seite schreibt der Editor von allein – dort
-       gäbe es nichts zu verwerfen; ältere Stände holt der Verlauf zurück. */
+       gäbe es nichts zu verwerfen; ältere Stände holt der Verlauf zurück.
+       Ist schon etwas eingegeben, fragt es wie jeder andere Weg aus der neuen Seite „Neue Seite verwerfen?“ (leaveEditor,
+       Standard „Weiter bearbeiten“) – vorher waren die Eingaben nach einem Fehltipp ohne Rückfrage fort (UI/UX-Audit
+       WI-02). Erst die Bestätigung ruft verwerfen noch einmal auf, dann ohne Frage. */
     const abbrechen = $("#ed-cancel");
-    if (abbrechen) abbrechen.onclick = () => {
+    const verwerfen = () => {
       clearTimeout(sicherLauf);
-      state.dirty = false;
-      if (!leaveEditor()) return;
+      if (!leaveEditor(verwerfen)) return;
       dropDraft();
       state.dropDraft = null;
       show(p.parent_id && state.byId.get(p.parent_id) ? state.byId.get(p.parent_id).slug : slugFromPath());
     };
+    if (abbrechen) abbrechen.onclick = verwerfen;
     // Nur noch für eine neue Seite: sie wird ausdrücklich angelegt, danach schreibt der
     // Editor von allein.
     let speichertGerade = false;
