@@ -2289,7 +2289,7 @@
     const v = modus.versuch || {};
     const titel = modus.art === "edit" ? (v.ergebnis ? `${versuchTitel(v)} bearbeiten` : `${versuchTitel(v)} – in Arbeit`)
       : modus.art === "np" ? "Nachprüfung durchführen" : "Neue Bewertung";
-    return `<h3 id="bw-form-titel">${titel}</h3>
+    return `<h3 class="zwischentitel" id="bw-form-titel">${titel}</h3>
       ${l.zeitansatz_sekunden != null ? `<div class="stoppuhr">
         <div class="su-zeile"><span class="su-anzeige" aria-live="off">00:00.0</span><span class="su-soll">Soll ${fmtZeit(l.zeitansatz_sekunden)}</span></div>
         <div class="su-knoepfe"><button type="button" class="btn secondary" data-su="start">Start</button>
@@ -2492,7 +2492,7 @@
     const html = `<div class="dlg-kopf"><h2 class="dlg-tn">${tnKopfHtml(tn)}</h2><p class="leistung">${esc(l.bezeichnung)}${l.zeitansatz_sekunden != null ? ` · Sollzeit ${fmtZeit(l.zeitansatz_sekunden)}` : ""}${tn.gliederung ? ` · ${esc(tn.gliederung)}` : ""}${tn.ergebnis ? ` · Lehrgang ${ERGEBNIS[tn.ergebnis][0]}` : ""}</p></div>
       ${gesperrt ? `<p class="notice">${esc(EINGEFROREN)}</p>` : ""}
       ${l.beschreibung_md ? `<details class="beschreibung"><summary>Prüfungsbeschreibung</summary><div class="md">${md(l.beschreibung_md)}</div></details>` : ""}
-      ${karten.length ? `<h3>Bisherige Versuche</h3>${karten.map((v) => versuchKarteHtml(v, v === letzter, { soll: l.zeitansatz_sekunden, knoepfe: !gesperrt, onMedienWeg })).join("")}` : ""}
+      ${karten.length ? `<h3 class="zwischentitel">Bisherige Versuche</h3>${karten.map((v) => versuchKarteHtml(v, v === letzter, { soll: l.zeitansatz_sekunden, knoepfe: !gesperrt, onMedienWeg })).join("")}` : ""}
       <div class="abschluss">
       ${modus ? formularHtml(modus, l)
         : gesperrt ? `<p class="help">${versuche.length ? "Die Bewertungen sind eingefroren." : "Diese Leistung wurde nicht abgenommen; neue Bewertungen sind eingefroren."}</p>`
@@ -2939,7 +2939,7 @@
       dialogOeffnen(`<h2>Import – Vorschau</h2>
         <p class="help">Datei „${esc(datei.name)}“ · Kopfzeile in Zeile ${v.kopfzeile}. <button type="button" class="linkbtn" id="imp-andere">Andere Datei wählen</button></p>
         ${lehrgang ? `<div class="import-fuellen">${fuellt.length ? `<div class="notice">Aus der Datei werden diese leeren Lehrgangsfelder gefüllt: ${esc(fuellt.join(" · "))}</div>` : ""}</div>`
-          : `<div class="import-lehrgang"><h3>Lehrgang</h3>
+          : `<div class="import-lehrgang"><h3 class="zwischentitel">Lehrgang</h3>
             <label for="imp-titel">Titel</label><input type="text" id="imp-titel" value="${esc(lgd.titel || "")}" placeholder="${esc(datei.name.replace(/\.xlsx$/i, ""))}">
             <div class="field-row">
               <div><label for="imp-nummer">Nummer</label><input type="text" id="imp-nummer" value="${esc(lgd.nummer || "")}"></div>
@@ -2948,7 +2948,7 @@
               <div><label for="imp-bis">Datum bis</label><input type="date" id="imp-bis" value="${esc(lgd.datum_bis || "")}"></div>
             </div>
             ${katalogAuswahlHtml(kataloge, "imp-katalog", katalogWahl)}</div>`}
-        <h3 class="abgesetzt">Spalten und Zuordnung</h3>
+        <h3 class="zwischentitel abgesetzt">Spalten und Zuordnung</h3>
         <p class="help">Die Zuordnung wurde aus den Spaltentiteln erkannt und lässt sich hier korrigieren – die Vorschau rechnet dann neu.</p>
         <table class="import-spalten"><thead><tr><th scope="col">Spalte</th><th scope="col">Beispiele</th><th scope="col">Zuordnung</th></tr></thead>
           <tbody>${(v.spalten || []).map((s) => `<tr>
@@ -2962,7 +2962,7 @@
           <span><b>${vor.length}</b> Voraussetzungen${vorAlt ? ` <span class="muted">(${vorAlt} schon vorhanden)</span>` : ""}</span>
         </div>
         ${(v.warnungen || []).length ? `<div class="notice import-warnungen"><strong>Hinweise</strong><ul>${v.warnungen.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></div>` : ""}
-        ${tn.length ? `<h3>Vorschau (${Math.min(8, tn.length)} von ${tn.length})</h3>
+        ${tn.length ? `<h3 class="zwischentitel">Vorschau (${Math.min(8, tn.length)} von ${tn.length})</h3>
           <div class="table-scroll"><table class="import-vorschau"><thead><tr><th scope="col">Name</th><th scope="col">Vorname</th><th scope="col">Geburtsdatum</th><th scope="col">Gliederung</th><th scope="col">Voraussetzungen erfüllt</th></tr></thead>
           <tbody>${tn.slice(0, 8).map((t) => `<tr class="${t.vorhanden ? "vorhanden" : ""}"><td>${esc(t.name)}${t.vorhanden ? ' <span class="badge grey">vorhanden</span>' : ""}</td><td>${esc(t.vorname)}</td>
             <td>${esc(fmtTag(t.geburtsdatum))}</td><td>${esc(t.gliederung)}</td><td>${Object.values(t.voraussetzungen || {}).filter(Boolean).length} / ${vor.length}</td></tr>`).join("")}</tbody></table></div>` : ""}

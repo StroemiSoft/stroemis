@@ -527,7 +527,7 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
 .pruef-dlg details.beschreibung summary { cursor: pointer; font-weight: 600; }
 .pruef-dlg details.beschreibung .md { margin-top: 6px; }
 .pruef-dlg details.beschreibung .md > :first-child { margin-top: 0; }
-.pruef-dlg h3 { margin: 16px 0 6px; font-size: .95rem; text-transform: uppercase; letter-spacing: .04em; color: var(--grau); }
+.pruef-dlg h3 { margin: 16px 0 6px; }   /* Schrift: .zwischentitel (app.css, DS-03) */
 /* position: relative: Bezugskasten für die unsichtbare Ansage der Kriterien (#bw-krit-ansage, .nur-vorlesen). Ohne ihn
    hing sie am Dialog statt am rollenden Inhalt und machte den Dialog selbst 92 px höher als sein Fenster – ein zweiter
    Rollbalken, mit dem die klebende Knopfzeile aus dem Bild rollte (Phase 6, F15; dieselbe Ursache wie C2/B3). */

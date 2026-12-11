@@ -25,14 +25,14 @@
    Hauptspalte, sobald das Skript die Leiste einblendete); der Baum lädt darin nach. #}
 {# Ohne Modulzugang („Meine PSA“, nur_psa) gibt es weder Ordnerleiste noch Modulnavigation. #}
 {% if not nur_psa %}<aside class="mat-side" id="mat-side" aria-label="{{ 'Kategorien' if leiste_katalog else 'Ordner' }}"{% if not mit_leiste %} hidden{% endif %}>
-  <div class="mat-side-kopf">{% if leiste_katalog %}<a href="/materialablage/katalog">Kategorien</a>{% else %}<a href="/materialablage/bestand">Ordner</a>{% endif %}
+  <div class="mat-side-kopf">{% if leiste_katalog %}<a class="zwischentitel" href="/materialablage/katalog">Kategorien</a>{% else %}<a class="zwischentitel" href="/materialablage/bestand">Ordner</a>{% endif %}
     <button class="lnk mat-side-zu" type="button" id="mat-side-zu" aria-label="{{ 'Kategorien schließen' if leiste_katalog else 'Ordnerleiste schließen' }}">{{ symbol("schliessen") }}</button></div>
   <div id="mat-baumnav"><p class="help">Wird geladen …</p></div>
   {# Filtermenü unter dem Baum (Wunsch vom 25.10.2026): nur die Artikelliste eines Ordners füllt und zeigt es. Sein Titel
      und die Titel der Gruppen sind keine Überschriften (Plan Phase 5d, F46): Die Leiste steht im Quelltext vor der Seite –
      die Überschriftennavigation begann sonst mit „Filter“ statt mit dem Ordnernamen. Den Bereich benennt der Titel. #}
   <section class="mat-side-filter" id="mat-side-filter" aria-labelledby="mat-filter-titel" hidden>
-    <div class="mat-side-kopf"><p class="mat-side-titel" id="mat-filter-titel" tabindex="-1">Filter</p></div>
+    <div class="mat-side-kopf"><p class="mat-side-titel zwischentitel" id="mat-filter-titel" tabindex="-1">Filter</p></div>
     <div id="mat-filter-inhalt"></div>
   </section>
 </aside>{% endif %}

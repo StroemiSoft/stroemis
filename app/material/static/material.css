@@ -421,7 +421,7 @@ table.list.mat-artikel th.mat-wahlspalte, table.list.mat-artikel td.mat-wahlspal
 .mat-suchzeile > .mat-suche > button[type="submit"] { display: none; }
 .mat-endlos { text-align: center; padding: 10px 0 4px; }
 .mat-katdoks { margin-top: 12px; border-top: 1px solid var(--linie); padding-top: 8px; }
-.mat-unter { font-size: var(--fs-mittel); text-transform: uppercase; letter-spacing: .04em; color: var(--grau); margin: 14px 0 6px; }
+.mat-unter { margin: 14px 0 6px; }   /* Schrift: .zwischentitel (app.css, DS-03) */
 .mat-unter-zusatz { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .mat-unter-zusatz a { color: inherit; text-decoration: none; }        /* neutral wie die Zeile; Link erst beim Zeigen */
 .mat-unter-zusatz a:focus-visible { text-decoration: underline; }
@@ -678,8 +678,7 @@ table.list.mat-formtabelle tr.fp-zieht-block > :is(td, th) { background: var(--c
   position: sticky; top: var(--topbar); height: calc(100vh - var(--topbar)); overflow: auto; overscroll-behavior: contain; }
 .mat-side[hidden] { display: none; }
 .mat-side-kopf { display: flex; justify-content: space-between; align-items: center; margin: 0 6px 8px; }
-.mat-side-kopf a { font-weight: 700; color: var(--anthrazit); text-decoration: none; font-size: var(--fs-klein);
-  text-transform: uppercase; letter-spacing: .05em; }
+.mat-side-kopf a { text-decoration: none; }   /* Schrift: .zwischentitel (app.css, DS-03) */
 .mat-side-zu { display: none; font-size: 1.1rem; }
 .mat-tree .row { gap: 4px; }
 /* Hier ist die Liste selbst .tree (im Seitenbaum der Strömipedia steht darin noch eine <ul>): Einzug und Führungslinie
@@ -771,7 +770,7 @@ table.list.mat-formtabelle tr.fp-zieht-block > :is(td, th) { background: var(--c
 .mat-h1-zusatz { color: var(--grau); font-weight: 400; }
 
 /* Prüfung: je Prüfpunkt eine Karte mit großen Umschaltern – gebaut für eine Hand am Material. */
-.mat-gruppe { margin: 18px 0 6px; font-size: var(--fs-mittel); text-transform: uppercase; letter-spacing: .04em; color: var(--grau); }
+.mat-gruppe { margin: 18px 0 6px; }   /* Schrift: .zwischentitel (app.css, DS-03) */
 /* Untergruppe (Schritt 39): kleinere Zwischenüberschrift unter der Gruppe, ihre Karten darunter eingezogen. */
 .mat-untergruppe { margin: 14px 0 6px 16px; font-size: var(--fs-mittel); color: var(--anthrazit); }
 .mat-in-ug { margin-left: 16px; }
@@ -1378,8 +1377,7 @@ button.mat-ue-klapp[aria-expanded="true"] svg.sym { transform: rotate(90deg); }
    der Baum, die gewählte markiert wie der aktive Ordner (weiß mit roter Kante, aria-pressed), die Zahl grau rechts.
    Über der Liste ein Satz „Gefiltert: …“; „Filter (n)“ davor nur, solange die Leiste eine Schublade ist. */
 .mat-side-filter { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--linie); }
-.mat-side-filter .mat-side-kopf .mat-side-titel { margin: 0; font-weight: 700; color: var(--anthrazit); font-size: var(--fs-klein);
-  text-transform: uppercase; letter-spacing: .05em; }
+.mat-side-filter .mat-side-kopf .mat-side-titel { margin: 0; }   /* Schrift: .zwischentitel (app.css, DS-03) */
 .mat-filtergruppe { margin: 0 0 12px; }
 .mat-filtergruppe-titel, .mat-filter-person label { margin: 6px 6px 4px; font-size: var(--fs-klein); font-weight: 600; color: var(--grau); }
 .mat-filterliste { list-style: none; margin: 0; padding: 0; }
@@ -1931,9 +1929,6 @@ table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info
 .mat-dateiwahl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .mat-dateiwahl-name { flex: 1 1 160px; min-width: 0; font-size: var(--fs-klein); color: var(--grau); overflow-wrap: anywhere; }
 .mat-dateiwahl-name.gewaehlt { color: var(--anthrazit); font-weight: 600; }
-/* Nur mit Maus: der Hinweis aufs Ziehen. */
-.mat-nur-maus { display: none; }
-@media (hover: hover) and (pointer: fine) { .mat-nur-maus { display: inline; } }
 .mat-sn-hinweis { display: block; margin-top: 2px; }
 /* Ein gesperrtes Auswahlkästchen nimmt am Touchgerät keinen Tipp an – er geht an die Zelle, die den Grund nennt
    (material.js). Mit der Maus bleibt der Tooltip am Kästchen. */

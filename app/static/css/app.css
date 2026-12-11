@@ -246,6 +246,9 @@ h3.abgesetzt { margin-top: 18px; }
 /* Gezeichnete Bedienzeichen (_symbole.html, S.symbol, Makro symbol; DS-04): der Satz selbst unsichtbar, jedes Zeichen so
    groß wie die Schrift seines Knopfs und in dessen Farbe, Strich wie die Leisten des Editors und der Globus (F10). */
 .symbole { position: absolute; width: 0; height: 0; overflow: hidden; }
+/* Nur mit Maus (UI/UX-Audit 11.12.2026, OK-13, vorher .mat-nur-maus in material.css): Hinweise aufs Ziehen und Ablegen
+   – mit dem Finger lässt sich keine Datei auf eine Fläche ziehen, dort bleibt der Knopf „Datei wählen“. */
+@media not ((hover: hover) and (pointer: fine)) { .nur-maus { display: none; } }
 svg.sym { display: inline-block; flex: none; width: 1em; height: 1em; vertical-align: -.14em; overflow: visible;
   fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -486,6 +489,15 @@ input[type=tel], input[type=datetime-local], input[type=date], select, textarea 
   padding: 8px 10px; background: var(--weiss);
 }
 textarea { min-height: 90px; resize: vertical; }
+/* Gesperrt und nur lesbar sehen anders aus als bearbeitbar (UI/UX-Audit 11.12.2026, MK-04: die gesperrte „Lebensdauer“
+   war weiß mit dunklem Rahmen wie ein offenes Feld): graue Fläche, heller Rahmen; gesperrt zusätzlich graue Schrift (Safari
+   blendet sie sonst auf 40 % ab). Modulregeln mit eigener Klasse (.recht-wahl, .mat-fest) gehen vor. */
+:is(input[type=text], input[type=email], input[type=password], input[type=number], input[type=search], input[type=tel],
+  input[type=datetime-local], input[type=date], select, textarea):is(:disabled, [readonly]) {
+  background: var(--grau-hell); border-color: var(--linie); cursor: default; }
+:is(input[type=text], input[type=email], input[type=password], input[type=number], input[type=search], input[type=tel],
+  input[type=datetime-local], input[type=date], select, textarea):disabled {
+  color: var(--grau); -webkit-text-fill-color: var(--grau); opacity: 1; }
 /* Datumsfelder sahen auf iOS wie kleine graue Pillen ohne Rahmen aus – gleiche Höhe wie Textfelder. */
 input[type=date] { -webkit-appearance: none; appearance: none; min-height: 40px; }
 input:focus, select:focus, textarea:focus { border-color: var(--anthrazit); outline: 2px solid var(--anthrazit); outline-offset: 0; box-shadow: 0 0 0 4px var(--fokus-hof); }
@@ -1539,11 +1551,14 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 /* Beim Bearbeiten bleibt die rechte Leiste stehen: dort stehen die Kommentare, die man beim
    Überarbeiten lesen will, und die Angaben zur Seite. Das Inhaltsverzeichnis ist dort leer. */
 .wiki-rail { padding: 32px 18px 40px 6px; position: sticky; top: var(--topbar); height: calc(100vh - var(--topbar)); overflow: auto; font-size: var(--fs-mittel); }
-/* Zwischentitel in Leisten und Tafeln: „Inhalt“, „Kommentare“, „Beschreibung“, „Mitwirkende“,
-   „Merkliste“. Vorher fünf Stile mit vier Schriftgrößen – jetzt einer. */
+/* Zwischentitel in Versalien – EIN Baustein .zwischentitel für alle Module (UI/UX-Audit 11.12.2026, DS-03; vorher fünf
+   Varianten: 11,8/14/14/15,2 px, grau/anthrazit/blau, Sperrung .04/.05/.06em – Materialablage, Riegenkarten und die
+   Suche über alle Bereiche hatten eigene). Die Abstände setzt der Ort. In Leisten und Tafeln („Inhalt“, „Kommentare“,
+   „Beschreibung“, „Mitwirkende“, „Merkliste“; die Klassen dort sind Namen desselben Bausteins) steht darunter eine Linie. */
+.zwischentitel, .rail-title, .panel-body h3, .side-title, .autor-tafel .autor-titel, .lb-side h3 {
+  font-weight: 700; color: var(--grau); font-size: var(--fs-klein); letter-spacing: .06em; text-transform: uppercase; }
 .rail-title, .panel-body h3, .side-title, .autor-tafel .autor-titel, .lb-side h3 {
-  font-weight: 700; color: var(--grau); font-size: var(--fs-klein); letter-spacing: .06em;
-  text-transform: uppercase; margin: 18px 0 6px; border-bottom: 1px solid var(--linie); padding-bottom: 3px;
+  margin: 18px 0 6px; border-bottom: 1px solid var(--linie); padding-bottom: 3px;
 }
 .rail-title, .panel-body h3:first-child, .side-title:first-child,
 .autor-tafel .autor-titel, .lb-side h3 { margin-top: 0; }
@@ -1679,6 +1694,13 @@ mark.cq { background: var(--markierung); padding: 0 1px; cursor: pointer; border
 @keyframes pan-a { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.12) translate(-2%, 1.5%); } }
 @keyframes pan-b { from { transform: scale(1.12) translate(2%, -1.5%); } to { transform: scale(1) translate(0, 0); } }
 .slideshow::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(227,6,19,.25) 0%, rgba(227,6,19,.55) 55%, rgba(120,0,10,.85) 100%); }
+/* Telefon (hoch und quer): Dort steht der Text oben, wo der Verlauf am hellsten war – weiß auf einem hellen Foto unter 25 %
+   Rot kam auf 1,6 : 1 (UI/UX-Audit 11.12.2026, OK-05). Oben jetzt 75 % dunkles Rot: auch auf einem ganz weißen Foto 5,0 : 1
+   (gelbes Foto 5,3 : 1), unten wie bisher. */
+@media (max-width: 760px), (max-height: 500px) {
+  .slideshow::after { background: linear-gradient(180deg, color-mix(in srgb, var(--rot-dunkel) 75%, transparent) 0%,
+    color-mix(in srgb, var(--rot-dunkel) 80%, transparent) 55%, rgba(120,0,10,.85) 100%); }
+}
 .login-side-text a { color: var(--weiss); text-decoration: underline; }
 
 /* Karte: Video-Kennzeichnung */
@@ -2149,7 +2171,8 @@ main.map-shell ~ .seitenfuss { display: none; }
 .info-text { position: absolute; top: calc(100% + 6px); left: 0; z-index: calc(var(--z-menue) + 10); width: max-content; max-width: min(320px, calc(100vw - 32px));
   padding: 8px 12px; background: var(--weiss); color: var(--anthrazit); border: 1px solid var(--linie); border-radius: var(--radius);
   box-shadow: var(--schatten-menue); font-size: var(--fs-klein); font-weight: 400; line-height: 1.45; white-space: normal; text-align: left;
-  text-transform: none; letter-spacing: normal; cursor: auto; }
+  text-transform: none; letter-spacing: normal; cursor: auto;
+  font-family: var(--font); }   /* in einer Überschrift nicht deren Markenschrift (UI/UX-Audit 11.12.2026, OK-12) */
 .info-text::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
 /* Unten kein Platz (Neubewertung 07.12.2026, B17): common.js (infoZeigen) öffnet die Info über dem „i“, wenn sie unter
    den Fensterrand ragte; passt sie auf keiner Seite ganz, rollt sie in sich (max-height aus dem Skript). */

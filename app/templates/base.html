@@ -9,7 +9,11 @@
   <meta name="theme-color" content="#e30613">
   <title>{% if uebung_teil %}Übung · {% endif %}{% block title %}strömis.de{% endblock %}</title>
   <meta name="robots" content="noindex">
-  <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+  {# Favicon aus der Vorlage des App-Symbols – Maskottchen auf Rot, auf dev mit der Marke „dev“ (UI/UX-Audit 11.12.2026,
+     DS-14; scripts/pwa_symbole.py). Die ICO-Datei trägt 16/32/48 px für Browser ohne PNG im Reiter. #}
+  {% set fz = '-dev' if dev_umgebung else '' %}
+  <link rel="icon" href="{{ url_for('static', filename='img/pwa/favicon' ~ fz ~ '.ico') }}" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="{{ url_for('static', filename='img/pwa/favicon-32' ~ fz ~ '.png') }}" type="image/png" sizes="32x32">
   {% include "_pwa_kopf.html" %}
   {# Schrift gleich mit dem HTML holen (Plan Phase 5b, B3): Sonst fragt der Browser sie erst, wenn ein Skript den ersten Text
      in dieser Schnitt zeichnet – der Tausch danach ließ Überschriften neu umbrechen und den Inhalt rücken. Dieselbe Adresse

@@ -2701,7 +2701,7 @@
               accept="image/*" class="mat-datei" aria-describedby="${id}-name ${id}-hilfe"></label>
             <button type="button" class="btn secondary mat-bildwahl-weg" hidden></button></div>
           <div class="mat-bildwahl-name" id="${id}-name" aria-live="polite"></div>
-          <div class="help" id="${id}-hilfe">${esc(hinweis)}<span class="mat-nur-maus"> Die Datei lässt sich auch hierher ziehen.</span></div>
+          <div class="help" id="${id}-hilfe">${esc(hinweis)}<span class="nur-maus"> Die Datei lässt sich auch hierher ziehen.</span></div>
         </div></div>`;
   // Liefert die Auswahl als { datei: File | null, entfernen: bool } – gelesen erst beim Speichern. beiWahl(): wenn ein
   // Foto gewählt ist (Reiter „Recherche“: das eigene Bild gewinnt, dessen Häkchen geht aus).
@@ -5086,7 +5086,7 @@
       <p>Erst ein Probelauf (speichert nichts), übernommen wird mit „Übernehmen“. Gelöscht wird nie etwas; der Import läuft
         auf dem Server weiter, auch wenn du den Dialog schließt.</p>
       <div class="mat-ablage" id="ki-ablage">
-        <p><strong>Datei hierher ziehen</strong> oder <label class="btn secondary small">Datei wählen<input type="file" id="ki-datei" class="mat-datei" accept=".zip,.json,application/zip,application/json"></label></p>
+        <p><span class="nur-maus"><strong>Datei hierher ziehen</strong> oder </span><label class="btn secondary small">Datei wählen<input type="file" id="ki-datei" class="mat-datei" accept=".zip,.json,application/zip,application/json"></label></p>
         <p class="help" id="ki-name">ZIP oder JSON, bis 2 GB.</p>
       </div>
       <div id="ki-stand" class="mat-import-stand" aria-live="polite"></div>
@@ -5811,7 +5811,7 @@
     });
     return gruppen;
   }
-  const katKopf = (name, id) => `<h3 class="mat-unter">Dokumente <span class="mat-unter-zusatz">für die Kategorie
+  const katKopf = (name, id) => `<h3 class="mat-unter zwischentitel">Dokumente <span class="mat-unter-zusatz">für die Kategorie
     ${id ? `<a href="/materialablage/katalog?kategorie=${id}">${esc(name)}</a>` : esc(name)}</span></h3>`;
   const dokTabelle = (docs, k) => `<table class="list mat-tabelle mat-karten"><thead><tr><th scope="col">Dokument</th><th scope="col">Version</th><th scope="col">Gültig ab</th><th scope="col">Stand</th><th scope="col"><span class="nur-vorlesen">Aktionen</span></th></tr></thead><tbody>${docs.map((d) => dokZeile(d, k)).join("")}</tbody></table>`;
 
@@ -5963,7 +5963,7 @@
     const eintraege = [];
     dialog(`<h2>Dokumente hinzufügen</h2>
       <div class="mat-ablage" id="dm-ablage">
-        <p><strong>Dateien hierher ziehen</strong> oder <label class="btn secondary small">Dateien wählen<input type="file" id="dm-dateien" class="mat-datei" accept="application/pdf,image/jpeg,image/png,image/webp" multiple></label></p>
+        <p><span class="nur-maus"><strong>Dateien hierher ziehen</strong> oder </span><label class="btn secondary small">Dateien wählen<input type="file" id="dm-dateien" class="mat-datei" accept="application/pdf,image/jpeg,image/png,image/webp" multiple></label></p>
         <p class="help">PDF oder Bild, bis 50 MB je Datei – gern mehrere auf einmal.</p>
       </div>
       <div id="dm-liste" class="mat-dokliste"></div>
@@ -7226,7 +7226,7 @@
       : n.letzte.startklasse ? `${n.letzte.pruefung ? "Letzte Prüfung ohne Angabe" : "Noch keine Prüfung mit Angabe"} – gerechnet mit ${n.letzte.startklasse.ordner ? `der Startklasse ${esc(n.letzte.startklasse.label)} (von „${esc(n.letzte.startklasse.ordner)}“)` : `der Vorgabe ${esc(n.letzte.startklasse.label)}`}`
         : `${n.letzte.pruefung ? "Letzte Prüfung ohne Angabe" : "Noch keine Prüfung mit Angabe"} – gerechnet mit „nicht bekannt“`;
     return `<div class="mat-nutzung" id="pr-nutzung-block">
-      <h3 class="mat-gruppe mat-nutzung-titel"><label for="pr-nutzung">Nutzung seit der letzten Prüfung (Pflicht)</label>${infoKnopf("Nutzung seit der letzten Prüfung", esc(n.hilfe) + mehrDazu("lebensdauer"))}</h3>
+      <h3 class="mat-gruppe zwischentitel mat-nutzung-titel"><label for="pr-nutzung">Nutzung seit der letzten Prüfung (Pflicht)</label>${infoKnopf("Nutzung seit der letzten Prüfung", esc(n.hilfe) + mehrDazu("lebensdauer"))}</h3>
       <div class="mat-nutzung-feld">
       ${z ? `<p class="small mat-nutzung-zeitraum" id="pr-nutzung-zeitraum">${esc(fmtTag(z.von))} bis ${esc(fmtTag(z.bis))} · ${plural(z.tage, "Tag", "Tage")}${NUTZUNG_AB[z.ab] || ""}</p>` : ""}
       <select id="pr-nutzung"${z || letzte || n.vorbelegt ? ` aria-describedby="${[z && "pr-nutzung-zeitraum", letzte && "pr-nutzung-letzte", n.vorbelegt && "pr-nutzung-vorbelegt"].filter(Boolean).join(" ")}"` : ""} aria-required="true">
@@ -7903,7 +7903,7 @@
       const name = u < 0 ? erster.gruppe : erster.untergruppe;
       const z = kopfZustand(bloecke, g, u);
       const ebene = u < 0 ? "h3" : "h4";
-      const klasse = u < 0 ? "mat-gruppe" : "mat-untergruppe";
+      const klasse = u < 0 ? "mat-gruppe zwischentitel" : "mat-untergruppe";
       if (z.zustand !== "zu") {
         const titel = `<${ebene} class="${klasse}">${esc(name)}</${ebene}>`;
         if (z.zustand === "schlicht") return { html: titel, zustand: "schlicht" };
@@ -10688,7 +10688,7 @@
       ${importKontakt()}
       <section class="section mat-import" id="bi-neu" aria-labelledby="bi-neu-titel"><h2 id="bi-neu-titel">Neue Liste</h2>
         <div class="mat-ablage" id="bi-ablage">
-          <p><strong>Datei hierher ziehen</strong> oder <label class="btn secondary small mat-ablage-knopf">Datei wählen<input type="file" id="bi-datei" class="mat-datei"
+          <p><span class="nur-maus"><strong>Datei hierher ziehen</strong> oder </span><label class="btn secondary small mat-ablage-knopf">Datei wählen<input type="file" id="bi-datei" class="mat-datei"
             accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"></label></p>
           <p class="help" id="bi-name">Excel-Arbeitsmappe (.xlsx) oder CSV, höchstens 5 MB.</p></div>
         <details class="mat-auf mat-import-hilfe"><summary>Welche Listen passen?</summary>
@@ -10955,7 +10955,7 @@
     const naAnzahl = () => (naAlle ? na.zahlen.offen : naWahl.size);
     function naGruppenHtml() {
       if (!na.gruppen.length) return "";
-      return `<h3 class="mat-unter">Produkte zuordnen</h3><div class="mat-na-karten">${na.gruppen.map((g, i) => {
+      return `<h3 class="mat-unter zwischentitel">Produkte zuordnen</h3><div class="mat-na-karten">${na.gruppen.map((g, i) => {
         const m = g.meldung;
         const meldung = !m ? "" : m.status === "offen" ? "Gemeldet – die Material-Verwaltung nimmt das Produkt auf."
           : m.status === "eingepflegt" ? `Eingepflegt: ${m.produkt ? produktKurz(m.produkt) : "–"} – „Übernehmen“ legt die Artikel an.`
@@ -11012,7 +11012,7 @@
       const filter = NA_GRUPPEN.filter(([g]) => !g || z[g] || g === naGruppe).map(([g, t]) => `<button type="button" data-act="na-filter" data-g="${g}" class="${g === naGruppe ? "sel" : ""}" aria-pressed="${g === naGruppe}">${esc(t)} (${g ? z[g] : z.offen})</button>`).join("");
       naBox.innerHTML = `${kopf}<p class="help">${esc(na.frist)} Werte lassen sich hier nicht bearbeiten: „Als CSV herunterladen“, korrigieren und oben als neue Liste hochladen.</p>
         ${naGruppenHtml()}
-        <h3 class="mat-unter">Offene Zeilen</h3>
+        <h3 class="mat-unter zwischentitel">Offene Zeilen</h3>
         <div class="c-tabs mat-filter" role="group" aria-label="Offene Zeilen nach Grund">${filter}</div>
         <div class="mat-na-liste">
           ${naZeilen.length ? `<div class="mat-kartenkopf"><label class="mat-wahl-feld mat-alle-feld"><input type="checkbox" class="mat-na-alle"><span>alle auf dieser Seite auswählen</span></label></div>
@@ -11504,7 +11504,7 @@
         ${k.notes ? zeile("Bemerkung", `<span class="mat-text">${esc(k.notes)}</span>`) : ""}
       </dl>
       ${k.rueckruf.map((t) => `<p class="mat-psa-rueckruf"><span class="mat-rr-marke">Rückruf</span> Rückruf des Herstellers: ${esc(t)} – bitte deinem Materialwart zeigen.</p>`).join("")}
-      ${k.dokumente.length ? `<div class="mat-psa-doks"><h3 class="mat-unter">Dokumente</h3><ul class="mat-doks">${k.dokumente.map((d) => `<li>${d.datei || d.url
+      ${k.dokumente.length ? `<div class="mat-psa-doks"><h3 class="mat-unter zwischentitel">Dokumente</h3><ul class="mat-doks">${k.dokumente.map((d) => `<li>${d.datei || d.url
         ? `<a href="${esc(d.datei || d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a>` : esc(d.title)} <span class="muted">${esc(DOKART[d.kind] || d.kind)}</span></li>`).join("")}</ul></div>` : ""}
       ${k.eigene_maengel.length ? `<details class="mat-psa-meldungen"><summary>Deine Meldungen (${k.eigene_maengel.length})</summary>
         <ul class="mat-mangel-liste">${k.eigene_maengel.map((m) => `<li><p class="small"><strong>${esc(tagZeit(m.created_at))}</strong>
