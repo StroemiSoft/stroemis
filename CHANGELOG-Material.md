@@ -16837,3 +16837,26 @@ ausgegebene Lebensläufe bleiben Byte für Byte, wie sie sind (Prüfsummen und P
   festgeschriebene Dateien unverändert), `test_ux_pdf_lebenslauf_browser` (Banner der Seite und Kästen des PDFs
   nebeneinander); angepasst: `test_mat_export_bericht`, `test_mat_nachweis`, `test_mat_durchgang`,
   `test_mat_bestand_browser`, `test_mat_katalog`, `test_module_uiux_verhalten`, `test_plan0812_p1`.
+
+### Nachbesserung (11.12.2026)
+
+Aus den Prüfberichten des Abschnitts (Browser- und Ablaufprüfung).
+
+- **Ausnahme im Sammel- und Set-Protokoll (PDF-B01, DP-11):** „(Name, Datum)“ hinter dem Grund einer Ausnahme steht für
+  sich (Klasse `name`) und wird nicht mehr getrennt (vorher „(DEMO-Material‐wart Flussland, …)“); der Grund bleibt
+  Fließtext. `protokoll._eintraege` liefert dafür `ausnahme` (Grund) und `ausnahme_von` („Name, TT.MM.JJJJ“).
+- **Fuß des Jahresberichts (PDF-A01, DP-05):** Der Ordnername wird nach der Breite gekürzt, nicht nach 36 Zeichen
+  (`pdf.breite`/`pdf.gekuerzt` mit den Zeichenbreiten von DLRG Univers, 5 % Reserve) – mit „[DEMO] “ davor und in
+  Großbuchstaben brach der Fuß sonst wieder zweizeilig um („Prüfnachweis“ allein in der zweiten Zeile).
+- **Mangel-Kasten im Lebenslauf (PDF-A02, DP-08):** Der Handlungssatz hängt wie im Banner am Recht des abrufenden Kontos
+  – „Nicht verwenden – beiseitelegen.“, wer den Artikel verwaltet, sonst „… beiseitelegen und beim Materialwart
+  abgeben.“ (`lebenslauf.MANGEL_TUN` ist jetzt ein dict nach „verwaltet“); eine wieder offene Meldung nennt wie das
+  Banner das jetzige Ergebnis („Freiprüfung später berichtigt (jetzt: instandsetzen) – …“).
+- **Tests (PDF-A02, PDF-A03):** `test_ux_pdf_lebenslauf_browser` vergleicht jeden Absatz der Banner (innerText) mit dem
+  Kasten, nicht mehr nur die erste Zeile; `test_ux_pdf_protokolle::test_lebenslauf_kastenfarben` misst die Farbe des
+  linken Rands jedes Kastens im PDF (rot: neu, Lebensdauer, Mangel, offener Rückruf; grau: ausgesondert, erledigter
+  Rückruf) – der Quelltext-Assert in `test_plan0812_p1` entfällt dafür. Dazu Ausnahmen mit langem Namen
+  (`test_namen_ohne_silbentrennung`), „(Name, Datum)“ am echten Abschluss (`test_sammel_und_set_protokoll`), der
+  Wortlaut nach Recht und „(jetzt: …)“ (`test_lebenslauf_hinweise`) und ein DEMO-Bericht mit Großbuchstaben-Namen
+  (`test_jahresbericht_kopf_und_fuss`).
+- **README (PDF-A04):** Gruppenköpfe der Ordneransicht „Zentrallager / Regal 3“ (vorher noch mit „›“ beschrieben).
