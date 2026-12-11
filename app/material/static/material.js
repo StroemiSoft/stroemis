@@ -3330,9 +3330,11 @@
           /* Bis zu 500 Artikel auf einmal – darum eine Rückfrage mit Zahl und Folge (UI/UX-Audit L2-05; wie „Alle
              erledigt“). Nicht endgültig: neu zuordnen geht jederzeit, das Journal nennt die Person. */
           const n = $$(".mat-wahl-art:checked", bereich).filter((c) => c.dataset.person).length;
-          if (!(await confirm(`Zuordnung von ${plural(n, "Artikel", "Artikel")} lösen? Sie sind danach niemandem mehr zugeordnet; `
-            + "wem sie zugeordnet waren, steht im Journal des Artikels. Neu zuordnen geht jederzeit.", "Zuordnung lösen", "",
-          { endgueltig: false }))) return;
+          // Einzahl und Mehrzahl; „Danach sind sie …“ statt „Sie sind danach …“ – am Satzanfang läse es sich als Anrede (P1-A04).
+          const folge = n === 1 ? "Danach ist er niemandem mehr zugeordnet; wem er zugeordnet war, steht im Journal des Artikels."
+            : "Danach sind sie niemandem mehr zugeordnet; wem sie zugeordnet waren, steht im Journal des Artikels.";
+          if (!(await confirm(`Zuordnung von ${plural(n, "Artikel", "Artikel")} lösen? ${folge} Neu zuordnen geht jederzeit.`,
+            "Zuordnung lösen", "", { endgueltig: false }))) return;
           try {
             const r = await api(`${API}/artikel/zuordnen`, { method: "POST", body: { ids, user_id: null } });
             toast(`Zuordnung gelöst – ${plural(r.geaendert, "Artikel", "Artikel")}`);

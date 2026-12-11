@@ -83,12 +83,22 @@ def l205_sammel(u, fid, artikel, breite, hoehe, touch):
         assert da(s, DIALOG, 5), (wo, "Rückfrage")
         assert s.js(f"{DIALOG}.textContent") == "Zuordnung von 2 Artikel lösen?"
         text = s.js("document.querySelector('dialog[open]').textContent")
-        assert "niemandem mehr zugeordnet" in text and "Journal" in text, (wo, text)
+        assert "Danach sind sie niemandem mehr zugeordnet; wem sie zugeordnet waren" in text and "Journal" in text, (wo, text)
         knoepfe = s.js("[...document.querySelectorAll('dialog[open] .dlg-actions button')].map((b) => [b.textContent, b.className])")
         assert knoepfe == [["Abbrechen", "btn secondary"], ["Zuordnung lösen", "btn"]], (wo, knoepfe)
         assert s.klick("dialog[open] #c-no") is None, wo
         assert da(s, f"!{DIALOG}", 5) and s.verlauf_ruhig(), wo
         assert [zugeordnet(u, i) for i in artikel[:2]] == [u.ids["mitglied"]] * 2, (wo, "Abbrechen lässt alles")
+        # Ein Artikel: die Folge in der Einzahl (Prüfung P1-A04).
+        s.js(f"document.querySelector('.mat-wahl-art[value=\"{artikel[1]}\"]').click(); true")
+        assert s.klick("[data-act=sammel-loesen]") is None, wo
+        assert da(s, DIALOG, 5), (wo, "Rückfrage Einzahl")
+        assert s.js(f"{DIALOG}.textContent") == "Zuordnung von 1 Artikel lösen?"
+        text = s.js("document.querySelector('dialog[open]').textContent")
+        assert "Danach ist er niemandem mehr zugeordnet; wem er zugeordnet war" in text, (wo, text)
+        assert s.klick("dialog[open] #c-no") is None, wo
+        assert da(s, f"!{DIALOG}", 5) and s.verlauf_ruhig(), wo
+        assert s.js(f"(() => {{ const c = document.querySelector('.mat-wahl-art[value=\"{artikel[1]}\"]'); c.click(); return c.checked; }})()"), wo
         assert s.klick("[data-act=sammel-loesen]") is None, wo
         assert da(s, DIALOG, 5), wo
         assert s.klick("dialog[open] #c-ok") is None, wo
