@@ -135,7 +135,7 @@ def test_q1_wenig_hoehe():
     wurzel = css[css.index(":root {"):css.index("}", css.index(":root {"))]
     assert "--topbar: 52px;" in wurzel and "--kopf-hoehe: 52px;" in wurzel
     assert "  height: var(--kopf-hoehe);" in css
-    assert ("@media (max-height: 500px) {\n  :root { --topbar: 0px; }\n  .bauchbinde { position: relative; z-index: 1080; }\n}\n"
+    assert ("@media (max-height: 560px) {\n  :root { --topbar: 0px; }\n  .bauchbinde { position: relative; z-index: 1080; }\n}\n"
             "html.tastatur { --topbar: 0px; }\nhtml.tastatur .bauchbinde { position: relative; z-index: 1080; }") in css
     # Was die Leiste selbst misst, rechnet weiter mit ihrer Höhe – die Karte füllt das Fenster ohne Bildlauf.
     assert ".map-shell { position: relative; height: calc(100vh - var(--kopf-hoehe)); height: calc(100dvh - var(--kopf-hoehe));" in css

@@ -82,7 +82,7 @@ def test_menue_nur_an_der_offenen_seite():
     maus = "@media (hover: hover) and (pointer: fine)"
     assert umgebung(css, ".tree .row:hover .row-add, .tree .row:hover .row-menu { opacity: 1; }") == maus
     assert umgebung(css, ".tree .row:has(:focus-visible) :is(.row-add, .row-menu) { opacity: 1; }") == ""
-    assert umgebung(css, ".tree .row-add, .tree .row-menu, .code-copy { opacity: 1; }") == "@media (hover: none), (pointer: coarse)"
+    assert umgebung(css, ".tree .row-add, .tree .row-menu, .code-copy { opacity: 1; }") == "@media (pointer: coarse)"
 
 
 def test_maus_unveraendert():

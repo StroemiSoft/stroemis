@@ -134,6 +134,51 @@
   --status-info-fl: var(--co-info-fl);        --status-info-text: var(--wasser);
 }
 
+/* --- Layout-Grundlage (UI/UX-Audit vom 11.12.2026, Abschnitt GL: S4, S5, S8, S14, S16) ------------------------------
+   Skala der Umschaltbreiten (S5, V-03, DS-13). Die Zahlen stehen weiter in den Medien- und Containerabfragen (CSS kennt
+   in @media keine Variablen, eine Build-Stufe gibt es nicht); diese Tabelle sagt, welche Zahl was bedeutet. Neue Regeln
+   nehmen eine Stufe der Skala, Ausnahmen brauchen einen Grund und eine Zeile hier.
+
+   Skala               Abfrage                         gilt für
+   Telefon             bis 600 px (Inhalt, sonst        Kopfknöpfe auf volle Breite gestreckt (nur bis hier), „+ XY“ statt
+                       Fenster)                         „XY anlegen“, Rückweg „← Elternseite“ statt Pfad (.pfad), „Mehr“
+                                                        der Materialablage, Übungsleiste unten
+   Tablet              601–1023 px                      Seitenbaum, Ordnerleiste und Albumleiste als Schublade
+   Rechner             ab 1024 px                       Seitenbaum und Ordnerleiste fest neben dem Inhalt
+   flach (Höhe)        max-height: 560px                Kopfleiste rollt mit (--topbar 0), Dialoge fast fensterhoch,
+                                                        Banner und Leisten kompakt (höchstens --flach-leiste, ~25 % der
+                                                        Höhe), Großansicht zweispaltig, Übungsleiste unten (Frage 5a,
+                                                        ersetzt Q1 mit 500 px: das offene Fold mit 512 px fiel durch)
+   Touch               (pointer: coarse)                44-px-Ziele, :active statt :hover – nur der Hauptzeiger, kein
+                                                        any-pointer und kein (hover: none) (DS-13); Gegenstück mit Maus
+                                                        not (pointer: coarse), Überfahren (hover: hover) and (pointer: fine)
+
+   Begründete Ausnahmen (bleiben):
+   760 px    Riegenkarten-Listen und Bewertung „je Leistung“ (F2, F20; pruefungen.css), Großansicht (dialog.lightbox)
+             einspaltig, Anmeldung einspaltig
+   1024–1180 Strömipedia: rechte Spur erst ab 1181 px (Inhalt, Kommentare); bis 1180 px „Inhalt“ als Schublade und
+             ein höchstens 260 px breiter Seitenbaum (vorher nur bei genau 1024 px, DS-13)
+   640 px    Telefonregeln aus der Zeit vor der Skala: Artikelkopf der Strömipedia (F24) und ihr „← Elternseite“,
+             Albumleiste der Ankerplätze von unten, Dialoge fast fensterbreit
+   900/720/  Kopfleiste: was weicht, richtet sich nach dem Platz der Navigation (dazu common.js kopfleiste); ohne
+   560/480   Navigation (abgemeldet, Fehlerseiten) steht immer die volle Marke (SN-17)
+   860 px    table.list als Karten (Fenster) – trifft nur noch die Lehrgangs- und Kataloglisten der Riegenkarten; die
+             Leitstelle schaltet nach ihrem Container (liste, 759 px), die Materialablage nach mat-seite (600 px).
+             Listen je Liste nach Inhaltsbreite (D13) folgen mit den Modulen
+   480 px    Formularzeilen einspaltig
+   Container start, wiki-kopf, karten, einf, vorschlag: Bausteine, die nach ihrer eigenen Breite umbrechen. */
+:root {
+  /* Seitenrand (V-02): links und rechts am Inhalt jeder Seite – Startseite, Profil, Leitstelle, Materialablage,
+     Riegenkarten und Strömipedia (dort am Telefon bis 600 px, ab Tablet behält sie ihr Lesepolster --lesepad
+     24/36 px). Vorher 12, 16, 20 oder 24 px je Modul; beim Wechsel sprang die linke Kante um bis zu 12 px. Kerbe und
+     Wischleiste gehen vor (max() mit env()). */
+  --seitenrand: 20px;
+  /* Banner und Leisten bei wenig Höhe (S8, Frage 5a): Was oben oder unten klebt oder schwebt (Hinweisbanner,
+     Führungsleiste, Positionierbanner), nimmt bei max-height: 560px höchstens etwa ein Viertel der Höhe und rollt in
+     sich; die Module richten ihre Leisten danach (max-height: var(--flach-leiste)). */
+  --flach-leiste: 25dvh;
+}
+
 * { box-sizing: border-box; }
 /* Der Platz des Scrollbalkens wird immer freigehalten: sonst rückt der ganze Text um
    die halbe Balkenbreite, sobald eine Seite länger oder kürzer als das Fenster wird –
@@ -233,30 +278,32 @@ h3.abgesetzt { margin-top: 18px; }
 /* Tablet hochkant, Faltgeräte und Telefone quer (641–900 px): Der Zusatz neben der Wortmarke
    und der eigene Name weichen – sonst schob die Navigation die Wortmarke an und „Abmelden“ lag
    hinter dem rechten Rand. „Profil“ bleibt als Weg zum eigenen Konto stehen. */
+/* Die Regeln für die Marke gelten nur neben der Navigation (SN-17): Ohne sie (abgemeldet, Anmeldung, Fehlerseiten) steht
+   auf jeder Breite die volle Marke – Zeichen, Trenner, „Strömungsrettung“ und „strömis.de“ – wie auf /offline. */
 @media (max-width: 900px) {
-  .funktion small { display: none; }
+  .bauchbinde:has(.nav) .funktion small, .login-marke .funktion small { display: none; }
   .nav .user { display: none; }
   .nav a, .nav button { padding: 0 10px; }
 }
 /* Bis 720 px reicht das nicht: Auch der Schriftzug weicht, das Zeichen bleibt – so passen alle
    sechs Punkte der Navigation ohne Rollen nebeneinander. */
 @media (max-width: 720px) {
-  .brand .trenner, .brand .funktion { display: none; }
+  .bauchbinde:has(.nav) .brand :is(.trenner, .funktion) { display: none; }
 }
 /* Ganz schmale Geräte: Der Zusatz neben der Wortmarke weicht, damit Nutzer, Profil und
    Abmelden in die Zeile passen, statt in der rollenden Navigation zu verschwinden. */
 @media (max-width: 640px) {
-  .funktion small { display: none; }
-  .brand { padding: 0 12px; gap: 9px; }
-  .wortmarke { font-size: 1.25rem; }
-  .maskottchen img { height: 34px; }
+  .bauchbinde:has(.nav) .funktion small, .login-marke .funktion small { display: none; }
+  .bauchbinde:has(.nav) .brand { padding: 0 12px; gap: 9px; }
+  .bauchbinde:has(.nav) .wortmarke { font-size: 1.25rem; }
+  .bauchbinde:has(.nav) .maskottchen img { height: 34px; }
   .nav a, .nav button { padding: 0 9px; }
   .nav .user { display: none; }
 }
 /* Ganz schmale Geräte: Der Zusatz neben der Wortmarke weicht, damit Nutzer, Profil und
    Abmelden in die Zeile passen. Steht hinter der 640-px-Regel, damit der engere Abstand gilt. */
 @media (max-width: 560px) {
-  .brand .trenner, .brand .funktion { display: none; }
+  .bauchbinde:has(.nav) .brand :is(.trenner, .funktion) { display: none; }
   .nav a, .nav button { padding: 0 7px; }
 }
 /* Passt die Navigation trotzdem nicht (sieben Punkte für Konten mit allen Modulen), ordnet common.js sie neu
@@ -304,12 +351,14 @@ h3.abgesetzt { margin-top: 18px; }
     .nav .nav-profil-liste :is(a, button):hover { background: var(--rot-dunkel); color: var(--weiss); }
   }
 }
-/* Wenig Höhe (Gerätetest 01.11.2026, Q1): Telefon und Tablet quer, ein niedriges Fenster oder eine offene Bildschirm-
-   tastatur (html.tastatur, common.js – auch auf Android) lassen oft keine 100 px übrig; die klebende Kopfleiste deckte
-   dann das Feld zu, in das man tippt. Sie rollt jetzt mit der Seite weg (unabhängig von der Breite); --topbar ist 0, so
+/* Wenig Höhe (Gerätetest 01.11.2026, Q1; seit dem UI/UX-Audit vom 11.12.2026, S8, bis 560 statt 500 px – „flach“ in der
+   Skala oben, damit auch das offene Fold mit 512 px Höhe dazugehört): Telefon und Tablet quer, ein niedriges Fenster oder
+   eine offene Bildschirmtastatur (html.tastatur, common.js – auch auf Android) lassen oft keine 100 px übrig; die
+   klebende Kopfleiste deckte dann das Feld zu, in das man tippt. Sie rollt jetzt mit der Seite weg (unabhängig von der
+   Breite); --topbar ist 0, so
    rücken klebende Leisten, Schubladen und Sprungziele an den oberen Rand. Schubladen und ihre Abdunklung liegen dann über
    der Kopfleiste (z-index unter 1090/1100) – oben, solange die Seite nicht gerollt ist, verdeckte sie sonst deren Kopf. */
-@media (max-height: 500px) {
+@media (max-height: 560px) {
   :root { --topbar: 0px; }
   .bauchbinde { position: relative; z-index: 1080; }
 }
@@ -326,7 +375,9 @@ html.tastatur .bauchbinde { position: relative; z-index: 1080; }
   /* Die Knöpfe über dem Seitenbaum passen in 260 px nur mit etwas weniger Polster. */
   .wiki-side .btn-row .btn.small { padding: 5px 8px; }
 }
-@media (max-width: 480px) { :root { --lesepad: 16px; } }
+/* Telefon (bis 600 px, Skala oben): der Seitenrand aller Module (V-02, vorher 16 px; bis zur Nachbesserung GL-A04 nur bis
+   480 px – zwischen 481 und 600 px sprang die Kante beim Wechsel in ein anderes Modul um 4 px). */
+@media (max-width: 600px) { :root { --lesepad: var(--seitenrand); } }
 
 /* --- Bausteine --------------------------------------------------------- */
 .btn {
@@ -669,8 +720,8 @@ dialog.wide { width: min(1100px, 96vw); }
 html.tastatur dialog[open] { position: fixed; top: var(--vv-top, 0px); bottom: auto; margin: 8px auto 0;
   max-height: calc(var(--vv-h, 100dvh) - 16px); }
 html.tastatur dialog[open] .dlg-body { max-height: calc(var(--vv-h, 100dvh) - 22px); }
-/* Telefon quer (Höhe ≤ 500 px): Der Dialog nimmt fast die ganze Höhe, weniger Polster. */
-@media (max-height: 500px) {
+/* Telefon quer (Höhe ≤ 560 px): Der Dialog nimmt fast die ganze Höhe, weniger Polster. */
+@media (max-height: 560px) {
   dialog, dialog.wide { max-height: calc(100dvh - 8px); }
   dialog .dlg-body { max-height: calc(100dvh - 14px); padding: 12px 16px 14px; }
 }
@@ -688,11 +739,11 @@ dialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-inde
 @container scroll-state(scrollable: bottom) {
   dialog .dlg-body > .dlg-actions:last-child { box-shadow: 0 -10px 10px -10px rgba(0, 0, 0, .25); }
 }
-@media (max-height: 500px) { dialog .dlg-body > .dlg-actions:last-child { padding-bottom: 14px; } }
+@media (max-height: 560px) { dialog .dlg-body > .dlg-actions:last-child { padding-bottom: 14px; } }
 
 /* Seiten mit normalem Inhalt */
-.page { max-width: 860px; margin: 0 auto; padding: 28px 20px 60px;
-  padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
+.page { max-width: 860px; margin: 0 auto; padding: 28px var(--seitenrand) 60px;
+  padding-left: max(var(--seitenrand), env(safe-area-inset-left)); padding-right: max(var(--seitenrand), env(safe-area-inset-right)); }
 /* Der Seitenfuß steht von Anfang an am unteren Fensterrand (Neubewertung 07.12.2026, C13/B14): Auf Seiten, die ihren
    Inhalt erst per Skript zeichnen (Start, Riegenkarten, Leitstelle), stand er zuerst direkt unter der leeren Hülle und
    sprang weg, sobald die Liste da war (CLS bis 0,084 bei 1280 und 1920 px). Die Seite ist jetzt mindestens so hoch wie
@@ -719,6 +770,47 @@ dialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-inde
 .abschnittskopf > .btn-row { margin: 0; }
 .section .abschnittskopf:has(> :not(h2, h3)) { border-bottom: 1px solid var(--linie); padding-bottom: 4px; margin-bottom: 8px; }
 .section .abschnittskopf:has(> :not(h2, h3)) > h2 { border-bottom: 0; padding-bottom: 0; }
+
+/* Pfad und Rückweg – ein Baustein für alle Module (UI/UX-Audit vom 11.12.2026, S16/V-01; S.pfad in common.js baut das
+   Markup). Ab 601 px steht der ganze Pfad: Ebenen in Grau ohne Unterstrich (Navigation, F55), die Seite selbst
+   kräftig, getrennt durch „/“. Bis 600 px (Telefon, Skala oben) steht statt des Pfads eine Zeile „← Elternseite“ –
+   ein langer Name endet mit „…“, am Finger 44 px hoch. Vorher drei Formen: „← Alle Lehrgänge“ in Anthrazit
+   (Riegenkarten), ein unterstrichener grauer Pfad (Materialablage, dort nach ihrer Inhaltsbreite mat-seite, F38 –
+   dieselbe Regel in material.css) und am Telefon gar nichts (Strömipedia; dort steht „← Elternseite“ als eigene Zeile
+   über dem Titel, .pfad-zurueck-zeile, bis 640 px wie ihr Artikelkopf F24). Im Druck steht immer der ganze Pfad. */
+.pfad { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; margin: 0 0 8px; font-size: var(--fs-klein); color: var(--grau); }
+.pfad a, .pfad-zurueck-zeile a { color: var(--grau); text-decoration: none; overflow-wrap: anywhere; }
+@media (hover: hover) and (pointer: fine) { :is(.pfad, .pfad-zurueck-zeile) a:hover { color: var(--schwarz); text-decoration: underline; } }
+.pfad-glied { display: inline-flex; align-items: center; gap: 0 6px; min-width: 0; overflow-wrap: anywhere; }
+.pfad-glied [aria-current] { color: var(--schwarz); font-weight: 700; }
+.pfad-trenner { color: var(--grau); }
+.pfad-zurueck, .pfad-zurueck-zeile { display: none; }
+/* Mit der Maus mindestens 24 px (WCAG 2.5.8) – Polster mit negativem Rand, die Zeile bleibt; am Finger 44 px. */
+@media not (pointer: coarse) { :is(.pfad, .pfad-zurueck-zeile) a { display: inline-block; padding: 4px 2px; margin: -4px -2px; } }
+@media (pointer: coarse) {
+  .pfad-glied a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+  :is(.pfad-zurueck, .pfad-zurueck-zeile) a { min-height: 44px; }
+}
+@media (max-width: 600px) {
+  .pfad:has(> .pfad-zurueck) > .pfad-glied { display: none; }
+  .pfad > .pfad-zurueck { display: block; flex: 1 1 auto; min-width: 0; }
+}
+:is(.pfad-zurueck, .pfad-zurueck-zeile) a { display: flex; align-items: center; max-width: max-content; overflow: hidden;
+  white-space: nowrap; text-overflow: ellipsis; }
+:is(.pfad-zurueck, .pfad-zurueck-zeile) a > .pfad-zurueck-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) {
+  .pfad-zurueck-zeile { display: block; margin: 0 0 6px; font-size: var(--fs-klein); }
+}
+
+/* 280 px (UI/UX-Audit vom 11.12.2026, S4): Auf dem zugeklappten Foldable lief an rund 15 Stellen etwas seitlich aus dem
+   Bild – fast immer ein Flex- oder Grid-Kind, das nicht schmaler werden durfte als sein längstes Wort (min-width: auto),
+   oder ein Pfad bzw. eine Adresse ohne Trennstelle. Grundregel: Die Kinder der Layout-Bausteine dürfen schrumpfen
+   (Knöpfe und Menüs nicht – ein Knopf bricht nie in sich um, er rückt in die nächste Zeile); Pfade, Adressen und
+   Angabenwerte brechen notfalls im Wort. Raster mit Mindestbreite nehmen höchstens die ganze Zeile
+   (minmax(min(X, 100%), 1fr), in allen Blättern). Einzelstellen prüfen die Module nach. */
+:is(.page-head, .abschnittskopf, .seitentitel-zeile, .field-row, .kv, .contact, .dateiwahl, .btn-row, .leerzustand)
+  > :not(.btn, .btn-row, details.menue, .zeichenknopf) { min-width: 0; }
+:is(.kv, .contact) dd, :is(.krumen, .pfad) a, .wiki-content a, .url { overflow-wrap: anywhere; }
 
 /* --- Anmeldung --------------------------------------------------------- */
 .login-shell { min-height: calc(100vh - var(--kopf-hoehe)); display: grid; grid-template-columns: 1fr minmax(340px, 33%); }
@@ -756,7 +848,7 @@ dialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-inde
   .login-side { justify-content: flex-start; }
 }
 /* Wenig Höhe (Telefon quer): weniger Polster, damit Feld und Knopf ins erste Bild passen (C1, 844 × 390). */
-@media (max-height: 500px) {
+@media (max-height: 560px) {
   .login-form { padding-top: 14px; padding-bottom: 20px; justify-content: flex-start; }
   .login-form h1 { margin-bottom: 6px; }
   .login-form label { margin-top: 8px; }
@@ -919,7 +1011,7 @@ dialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-inde
 .contact dt { color: var(--grau); }
 .contact dd { margin: 0; }
 .meta { font-size: var(--fs-klein); color: var(--grau); }
-.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; margin-top: 8px; }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(104px, 100%), 1fr)); gap: 6px; margin-top: 8px; }
 .photo-grid button {
   position: relative; border: 0; padding: 0; background: var(--grau-hell); aspect-ratio: 1; cursor: pointer;
   overflow: hidden; border-radius: var(--radius);
@@ -999,20 +1091,38 @@ dialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-inde
   .panel.open { transform: translateY(0); }
 }
 
-/* Bild-Detail (Lightbox) */
-dialog.lightbox { width: min(1200px, 97vw); border-top: 0; background: var(--anthrazit); color: var(--weiss); }
-.lb { display: grid; grid-template-columns: 1fr 340px; max-height: 92vh; }
+/* Bild-Detail (Lightbox): Großansicht der Riegenkarten (Medien, Profilbild) und der Ankerplätze. Seit dem UI/UX-Audit vom
+   11.12.2026 (L4-13) wie die Großansicht der Materialablage und der Strömipedia: stark abgedunkelte Fläche, ✕ ohne Kreis
+   in Weiß oben rechts im Fenster (beim Öffnen hat es den Fokus; map.js, pruefungen.js), darunter bzw. daneben Bild und
+   die weiße Angabenspalte mit „Original öffnen“, „Bearbeiten“ und „Löschen“ (F26). Wie viel Platz das Bild bekommt,
+   richtet sich nach der Lage (L4-04, AP-13; unten bei „Telefon und Touch“): am Rechner und am Tablet quer zwei Spalten in
+   einem Kasten, am Telefon und am Tablet hochkant das Bild oben über die volle Breite, bei wenig Höhe im Querformat
+   (Telefon quer, offenes Fold) zwei Spalten über das ganze Fenster. --lb-rand hält oben und unten den Streifen für ✕
+   frei, --lb-angaben ist, was unter dem Bild mindestens von den Angaben zu sehen bleibt. --lb-hoehe zieht die Leiste der
+   Einführung ab (--fuehrung-hoehe, sonst 0): Der Kasten rückt über sie und ihre Knöpfe bleiben frei. */
+dialog.lightbox { --lb-rand: calc(60px + var(--sicher-oben)); --lb-angaben: 180px;
+  --lb-hoehe: calc(100dvh - 2 * var(--lb-rand) - var(--fuehrung-hoehe, 0px));
+  width: min(1200px, calc(100vw - 48px)); max-width: none; max-height: var(--lb-hoehe); border-top: 0;
+  background: var(--anthrazit); color: var(--weiss); box-shadow: none; }
+dialog.lightbox::backdrop { background: var(--abdunkeln-stark); }
+.lb { display: grid; grid-template-columns: minmax(0, 1fr) 340px; max-height: var(--lb-hoehe); }
 .lb-img { background: var(--schwarz); display: flex; align-items: center; justify-content: center; min-height: 240px; position: relative; }
 /* width und height am <img> (S.webMasse, Audit 07.12.2026 A3) geben nur das Seitenverhältnis vor, solange das Bild lädt –
    die Größe bestimmen weiter max-width und max-height. */
-.lb-img img { width: auto; height: auto; max-width: 100%; max-height: 92vh; object-fit: contain; }
+.lb-img img { width: auto; height: auto; max-width: 100%; max-height: var(--lb-hoehe); object-fit: contain; }
 .lb-nav { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,.5); color: var(--weiss); border: 0; font-size: 2rem; padding: 8px 12px; cursor: pointer; }
 .lb-nav.prev { left: 0; } .lb-nav.next { right: 0; }
 .lb-side { background: var(--weiss); color: var(--anthrazit); padding: 16px 18px; overflow: auto; }
 .lb-side h2 { font-size: 1.1rem; }
-.lb-side .close { float: right; background: none; border: 0; font-size: 1.5rem; cursor: pointer; color: var(--anthrazit); }
+/* ✕ wie .md-lightbox-close (Strömipedia) und in der Materialablage: fest oben rechts im Fenster, Kerbe frei. */
+.lb .lb-side .close { position: fixed; top: calc(12px + var(--sicher-oben)); right: calc(16px + var(--sicher-rechts)); z-index: 3;
+  width: 36px; height: 36px; padding: 0; background: none; border: 0; border-radius: 0; color: var(--weiss); font-size: 2rem;
+  line-height: 1; cursor: pointer; }
+.lb .lb-side .close:focus-visible { outline: 3px solid var(--gelb); outline-offset: 2px; box-shadow: none; }
+@media (pointer: coarse) { .lb .lb-side .close { top: calc(8px + var(--sicher-oben)); right: calc(12px + var(--sicher-rechts)); width: 44px; height: 44px; } }
 @media (hover: hover) and (pointer: fine) {
-  .lb-side .close:hover, .panel-head .close:hover { color: var(--schwarz); }
+  .panel-head .close:hover { color: var(--schwarz); }
+  .lb .lb-side .close:hover { color: var(--weiss); opacity: .8; }
   .lb-nav:hover { background: rgba(0,0,0,.75); }
 }
 /* Die Knöpfe unter den Bildangaben: alles, was man mit dem Bild tut, in einer Reihe – und
@@ -1023,7 +1133,7 @@ dialog.lightbox { width: min(1200px, 97vw); border-top: 0; background: var(--ant
    bei breiter drei – die Kanten fluchten in jedem Fall. Sonst franst die Reihe aus, weil die
    Beschriftungen verschieden lang sind. */
 .lb-side .lb-aktionen > .btn-row:first-child {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 8px;
 }
 .lb-side .lb-aktionen > .btn-row:first-child .btn { width: 100%; justify-content: center; }
 /* „Als Deckblatt“ und „Löschen“ stehen im Menü „Mehr“ (UI/UX vor dem Merge C7) – es füllt seine Zelle wie die Knöpfe. */
@@ -1031,10 +1141,6 @@ dialog.lightbox { width: min(1200px, 97vw); border-top: 0; background: var(--ant
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: var(--fs-mittel); margin: 10px 0; }
 .kv dt { color: var(--grau); } .kv dd { margin: 0; white-space: pre-wrap; }
 .note-box { background: var(--grau-hell); border-left: 4px solid var(--gelb); padding: 8px 10px; white-space: pre-wrap; margin: 8px 0; }
-@media (max-width: 760px) {
-  .lb { grid-template-columns: 1fr; }
-  .lb-img img, .lb-img video { max-height: 55vh; }
-}
 
 /* Upload-Liste */
 .upload-list { margin: 10px 0; font-size: var(--fs-mittel); }
@@ -1224,7 +1330,7 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
    und niemand fände den Link zum Abschnitt. Dort steht es immer da, leise durch das Grau und die normale Schriftstärke:
    Das Zeichen gehört nicht zur Überschrift. Halb durchsichtig kam es auf 2 : 1, im Hinweiskasten (dunkles Rot wie jeder
    Link dort) auf 2,8 : 1; jetzt 5,2 : 1 bzw. über 6 : 1 (Audit B5). */
-@media (hover: none), (pointer: coarse) {
+@media (pointer: coarse) {
   .h-anchor { opacity: 1; }
 }
 /* Seitenauswahl im Link-Dialog */
@@ -1398,7 +1504,7 @@ progress { width: 100%; height: 10px; accent-color: var(--rot); }
 .zeilen-treffer li:last-child { border-bottom: 0; }
 /* Wenig Höhe und offene Tastatur (--topbar 0): Die Zeile klebt allein am oberen Rand – das Feld, in das man tippt,
    bleibt zu sehen –, die Artikel-Leiste rollt mit (unten); etwas weniger Luft wie in der Materialablage. */
-@media (max-height: 500px) and (max-width: 1023px) {
+@media (max-height: 560px) and (max-width: 1023px) {
   body:not(.editing) .wiki-suchzeile { padding: 4px 0; }
 }
 
@@ -1590,7 +1696,7 @@ mark.cq { background: var(--markierung); padding: 0 1px; cursor: pointer; border
 /* Karte: Video-Kennzeichnung */
 .thumb-marker .tm { position: relative; }
 .thumb-marker .play, .photo-grid .play { position: absolute; right: 3px; bottom: 3px; background: rgba(0,0,0,.6); color: var(--weiss); font-size: var(--fs-marke); line-height: 1; padding: 3px 4px; border-radius: var(--radius); }
-.lb-img video { max-width: 100%; max-height: 92vh; }
+.lb-img video { max-width: 100%; max-height: calc(100dvh - 2 * var(--lb-rand, 4vh)); }
 
 /* Einklappbare Boxen, Emoji-Auswahl */
 details.accordion { border: 1px solid var(--linie); border-left: 4px solid var(--grau); margin: 1em 0; background: var(--weiss); }
@@ -1720,7 +1826,7 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
   .panel { padding-bottom: env(safe-area-inset-bottom); }
 }
 /* Telefon quer ist breiter als 640 px, zoomt aber genauso hinein. */
-@media (max-height: 500px) {
+@media (max-height: 560px) {
   input[type=text], input[type=email], input[type=password], input[type=number], input[type=search],
   input[type=tel], input[type=datetime-local], input[type=date], select, textarea { font-size: 16px; }
 }
@@ -1802,7 +1908,7 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
 .wiki-editor .ProseMirror-selectednode { outline-color: var(--gelb); }
 .wiki-editor .ProseMirror-selectednode::after { border-color: var(--gelb); }
 .block-edit textarea { min-height: 120px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: var(--fs-mittel); }
-.block-edit .cols { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.block-edit .cols { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); }
 
 /* --- Seitenbaum: Symbole, Merkliste, Zeilenaktionen, Ziehen ------------------------ */
 .tree-icon { margin-right: 5px; }
@@ -2010,6 +2116,80 @@ main.map-shell ~ .seitenfuss { display: none; }
 /* Am Finger ist der Fuß höher (44 px Link, 2 + 2 px Polster, 1 px Linie) – damit rechnet main.page (C13). */
 @media (pointer: coarse) { :root { --fuss-hoehe: calc(49px + var(--sicher-unten)); } }
 @media print { .seitenfuss { display: none !important; } }
+
+/* --- Druck-Grundbaustein (UI/UX-Audit vom 11.12.2026, S14: V-06, DP-03, DP-06, DP-12) --------------------------------
+   Der Browserdruck jeder Seite zeigt den Inhalt, nicht die Bedienung – vorher führte die Druckliste oben fast nur
+   Klassen der Strömipedia, Startseite, Ankerplätze, Leitstelle und Materialablage druckten Suche, Reiter, Filter und
+   Knöpfe mit. Was nie aufs Papier gehört, trägt .no-print (jedes Modul); die Grundliste hier nimmt Suchfelder, Reiter,
+   Knöpfe, Menüs, Kartensteuerung, Übungen und Info-Knöpfe heraus. Aufklapper öffnet common.js vor dem Druck (danach
+   wieder zu, „beforeprint“). Status-Marken drucken als Umriss in ihrer Statusfarbe mit Schrift in der Zustandsfarbe –
+   ohne „Hintergrundgrafiken“ (Vorgabe in Chrome, Edge und Safari) blieb von „bestanden“ sonst hellgraue Schrift auf
+   Weiß (DP-03). Nur auf dem Papier steht oben eine schmale Kopfzeile wie im PDF: rote Linie, „strömis.de · Modul“
+   und das Datum (base.html, .druck-kopfzeile; DP-06). Ränder legt @page fest; Papierformat und Kopf-/Fußzeilen des
+   Browsers bleiben wählbar. Module ergänzen eigene Klassen in ihrem Blatt (pruefungen.css, material.css). */
+.druck-kopfzeile { display: none; }
+@page { margin: 14mm 12mm; }
+@media print {
+  .no-print, .sprunglink, #toast, .btn:not(.wiki-content .btn), details.menue, .menue-schwebend, .info-knopf, .comment-fab,
+  input[type=search], .start-suche, .karten-suche, .nutzer-filter, .c-tabs, .map-tools, .leaflet-control-container,
+  .locate-banner, .panel-head .close, .lb-nav, .einfuehrung-angebot, .fuehrung-blase, .fuehrung-rahmen,
+  .leitstelle-hilfe { display: none !important; }
+  body { background: none; }
+  .druck-kopfzeile { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 14px; padding: 0 0 4px;
+    border-bottom: 2px solid var(--rot); font-family: var(--font-marke); font-size: 9pt; font-weight: 700; color: var(--anthrazit); }
+  .druck-kopfzeile .druck-datum { font-weight: 400; }
+  .page, .page.breit { max-width: none; padding: 0; min-height: 0; }
+  /* Breite Tabellen kleiner, nichts rollt in einem Rahmen (der Rest stünde sonst nicht auf dem Papier). */
+  table, table.list { font-size: 9pt; }
+  :is(.table-scroll, .nutzer-rahmen) { overflow: visible !important; }
+  /* Die Leitstelle druckt ihre Konten als Tabelle: Auf A4 bleiben nach dem @page-Rand rund 700 px – die Containerregel
+     (Karten unter 760 px) machte daraus Karten mit Aufklapp-Pfeil, eine Seite länger (GL-B01). Ohne Container greift sie
+     auf Papier nicht; die Tabelle schrumpft auf die Seite. */
+  main.page.leitstelle { container-type: normal; }   /* .page: schlägt „container: liste“ weiter unten */
+  main.leitstelle #users { min-width: 0 !important; }   /* am Bildschirm 1 100 px im rollenden Rahmen */
+  main.leitstelle #users :is(th, td):first-child { position: static; box-shadow: none; }
+  /* Die Rechte als Wort ohne Auswahlpfeil; die Spalte mit den Knöpfen entfällt (Knöpfe druckt niemand). */
+  #users .recht-wahl { appearance: none; -webkit-appearance: none; border: 0; padding: 0; background: none; font-size: 8pt; }
+  #users :is(td.small, .recht-klein) { font-size: 8pt; }   /* „Zuletzt da“, „Inhalte“, „n Freigaben“ wie die Rechte */
+  #users .col-aktionen { width: 0 !important; }
+  #users col:nth-child(9) { width: 6.5% !important; }    /* „Zuletzt da“ und „Inhalte“ bekommen deren Platz */
+  #users col:nth-child(10) { width: 6.5% !important; }
+  #users :is(th, td):last-child:has(.nur-vorlesen), #users td.tabelle-aktionen { padding: 0; }
+  /* Pfad ungekürzt: alle Ebenen, kein „…“, kein „← Elternseite“ statt des Pfads. */
+  .wiki-head { position: static; }
+  .krumen.kurz .krumen-mitte { display: contents; }
+  .krumen .krume-auslassung { display: none; }
+  .krumen.nur-erste > :not(:first-child) { display: inline-flex; }
+  .krumen .krume { max-width: none; }
+  .krumen .krume-text { white-space: normal; overflow: visible; }
+  .pfad:has(> .pfad-zurueck) > .pfad-glied { display: inline-flex; }
+  .pfad > .pfad-zurueck, .pfad-zurueck-zeile { display: none !important; }
+  /* Status-Marken: Umriss und Schrift in der Statusfarbe (--druck-marke, --druck-schrift je Zustand, unten), kein
+     Hintergrund. Gelb hat keine lesbare Schrift auf Weiß – die Schrift bleibt dort Anthrazit, der Rand dunkles Gelb. */
+  :is(.badge, .status-ok, .status-danger, .status-warn, .status-grau, .mat-status, .mat-ergebnis-marke, .mat-befund,
+      .mat-mstatus, .mat-rr-zustand, .mat-mangel-marke, .mat-rr-marke, .mat-zahl, .praesenz) {
+    background: none !important; box-shadow: none !important; color: var(--druck-schrift, var(--anthrazit)) !important;
+    border: 1px solid var(--druck-marke, var(--status-warnung-ka)); padding-top: 0; padding-bottom: 0; }
+  :is(.badge.gruen, .status-ok) { --druck-marke: var(--status-ok); --druck-schrift: var(--status-ok-text); }
+  :is(.badge.rot, .status-danger) { --druck-marke: var(--status-gesperrt); --druck-schrift: var(--status-gesperrt-text); }
+  .badge.blau { --druck-marke: var(--status-info); --druck-schrift: var(--status-info-text); }
+  :is(.badge.grey, .status-grau) { --druck-marke: var(--grau); --druck-schrift: var(--grau); }
+  .badge.np { --druck-marke: var(--anthrazit); }
+  /* Ankerplätze: Ein offenes Album druckt seine Angaben einspaltig über den Bildern, ohne Karte (V-06); ohne Album bleibt
+     die Karte. Bildtitel stehen unter dem Bild statt weiß auf dunkler Fläche. */
+  .map-shell { height: auto !important; overflow: visible; }
+  .map-shell:has(.panel.open) #map { display: none; }
+  .map-shell:not(:has(.panel.open)) #map { position: relative; height: 160mm; }
+  .panel.open { position: static; width: auto; height: auto; max-width: none; transform: none; box-shadow: none; border: 0;
+    border-radius: 0; }
+  .panel.open .panel-body { overflow: visible; padding: 0; }
+  .panel.open .panel-head { padding: 0 0 6px; }
+  .panel .photo-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .panel .photo-grid button { break-inside: avoid; aspect-ratio: auto; overflow: visible; background: none; }
+  .panel .photo-grid img { aspect-ratio: 1; height: auto; }
+  .panel .photo-grid .cap { position: static; background: none; color: var(--anthrazit); white-space: normal; padding: 2px 0 0; }
+  .panel .seitenfuss.im-panel { display: none; }
+}
 
 /* Kommentar-Reiter */
 .c-tabs { display: flex; gap: 4px; margin-bottom: 8px; }
@@ -2492,10 +2672,10 @@ dialog.us-dlg { width: min(640px, 96vw); }
   dialog.us-dlg .dlg-body { padding: 14px 14px 16px; }
   .us-aktionen .btn { padding-left: 12px; padding-right: 12px; }
 }
-/* Telefon quer (Höhe ≤ 500 px): Die Zeichenfläche bekommt, was neben Titel, Hinweis und Knöpfen bleibt – so
+/* Telefon quer (Höhe ≤ 560 px): Die Zeichenfläche bekommt, was neben Titel, Hinweis und Knöpfen bleibt – so
    stehen „Abbrechen“ und „Übernehmen“ immer im Bild. Vorher lagen sie unter dem Rand, und rollen ging nur
    neben der Fläche, weil die Fläche das Wischen zum Zeichnen braucht. */
-@media (max-height: 500px) {
+@media (max-height: 560px) {
   dialog.us-dlg { width: min(820px, calc(100vw - 16px)); }
   dialog.us-dlg .dlg-body { display: flex; flex-direction: column; height: calc(100vh - 24px); height: calc(100dvh - 24px);
     padding: 10px 14px 12px; }
@@ -3073,7 +3253,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
    Maus. Der Desktop bleibt davon unberührt.
    ============================================================================ */
 /* Bedienelemente, die am Rechner erst beim Überfahren erscheinen, stehen ohne Maus immer da. */
-@media (hover: none), (pointer: coarse) {
+@media (pointer: coarse) {
   .tree .row-add, .tree .row-menu, .code-copy { opacity: 1; }
 }
 @media (pointer: coarse) {
@@ -3146,18 +3326,36 @@ dialog.us-dlg { width: min(640px, 96vw); }
   /* Offene Albumleiste (unteres Drittel frei): Kartenknöpfe rücken darüber. */
   .map-shell:has(.panel.open) .leaflet-bottom.leaflet-right { bottom: 70%; }
 }
-/* Leuchtkasten auf dem Telefon: bildschirmfüllend, Bild oben, Angaben scrollen darunter;
-   das Schließen-Kreuz liegt auf dem Bild, wo man es sucht. Beim Bearbeiten weicht das Bild
-   dem Formular – mit Tastatur bliebe sonst nur ein Feld sichtbar. */
-@media (max-width: 760px) {
-  dialog.lightbox { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; }
-  .lb { height: 100dvh; max-height: 100dvh; grid-template-rows: auto minmax(0, 1fr); position: relative; }
-  .lb .lb-img img, .lb .lb-img video { max-height: 55vh; }
-  .lb-side { overflow: auto; }
+/* Leuchtkasten auf dem Telefon und am Tablet hochkant: bildschirmfüllend auf dunkler Fläche, oben der Streifen mit ✕,
+   darunter das Bild über die volle Breite, die Angaben rollen darunter. Das Bild ist höchstens so hoch, dass unter ihm
+   --lb-angaben von den Angaben stehen bleiben (vorher fest 55vh: am Tablet hochkant ein 392 × 294 px kleiner Kasten
+   mitten im Schirm, L4-04). Beim Bearbeiten weicht das Bild dem Formular – mit Tastatur bliebe sonst nur ein Feld
+   sichtbar. */
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1100px) {
+  dialog.lightbox { --lb-rand: calc(52px + var(--sicher-oben)); width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh;
+    margin: 0; padding: var(--lb-rand) 0 0; border-radius: 0; background: var(--abdunkeln-stark); }
+  .lb { height: 100%; max-height: none; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .lb .lb-img img, .lb .lb-img video { max-height: min(70dvh, calc(100dvh - var(--lb-rand) - var(--lb-angaben))); }
+  .lb-side { overflow: auto; padding-bottom: calc(16px + var(--sicher-unten)); }
   .lb.editing .lb-img { display: none; }
-  .lb-side .close { position: absolute; top: 8px; right: 8px; float: none; z-index: 2; width: 44px; height: 44px;
-                    background: rgba(0, 0, 0, .55); color: var(--weiss); border-radius: 50%; }
-  .lb.editing .lb-side .close { background: var(--grau-hell); color: var(--anthrazit); }
+  .lb .lb-side .close { top: calc(4px + var(--sicher-oben)); right: calc(8px + var(--sicher-rechts)); width: 44px; height: 44px; }
+}
+/* Wenig Höhe im Querformat (Telefon quer, offenes Fold; „flach“ in der Skala oben – L4-04, AP-13): zwei Spalten über das
+   ganze Fenster, links das Bild in voller Höhe, rechts die Angaben – vorher standen sie unter einem 264 × 198 px kleinen
+   Bild in 120 px Höhe, „Original öffnen“ und „Löschen“ lagen unter dem Rand. ✕ steht oben rechts über der weißen
+   Angabenspalte, deshalb dort in Anthrazit; die Spalte hält ihm oben Platz frei. */
+@media (max-height: 560px) and (orientation: landscape) {
+  dialog.lightbox { --lb-rand: 0px; width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0;
+    border-radius: 0; background: var(--abdunkeln-stark); }
+  .lb { height: 100%; max-height: none; grid-template-columns: minmax(0, 1fr) minmax(240px, 38%); grid-template-rows: minmax(0, 1fr); }
+  .lb-img { min-height: 0; padding-left: var(--sicher-links); }
+  .lb .lb-img img, .lb .lb-img video { max-height: calc(100dvh - var(--sicher-oben) - var(--sicher-unten)); }
+  .lb-side { overflow: auto; padding: 52px calc(16px + var(--sicher-rechts)) calc(16px + var(--sicher-unten)) 16px; }
+  .lb.editing { grid-template-columns: minmax(0, 1fr); }
+  .lb.editing .lb-img { display: none; }
+  .lb .lb-side .close { top: calc(4px + var(--sicher-oben)); right: calc(8px + var(--sicher-rechts)); width: 44px; height: 44px;
+    color: var(--anthrazit); }
+  .lb .lb-side .close:focus-visible { outline-color: var(--anthrazit); box-shadow: 0 0 0 5px var(--fokus-hof); }
 }
 /* Ganz schmale Telefone: die Navigation der Bauchbinde rückt zusammen. Die Schrift bleibt 15 px (Gerätetest B12) –
    was nicht passt, wandert in „Mehr“ (common.js, kopfleiste). */
@@ -3216,8 +3414,10 @@ dialog.us-dlg { width: min(640px, 96vw); }
 }
 
 /* Tablet quer (1024 px): Der Seitenbaum ist höchstens 260 px breit – min() gegen die am Rechner gespeicherte Breite.
-   Steht hinter der 1180-px-Regel, damit es sie überstimmt; darunter ist er eine Schublade (D13, vorher 801–1024 px). */
-@media (min-width: 1024px) and (max-width: 1024px) {
+   Steht hinter der 1180-px-Regel, damit es sie überstimmt; darunter ist er eine Schublade (D13, vorher 801–1024 px).
+   Seit dem UI/UX-Audit vom 11.12.2026 (DS-13) bis 1180 px – vorher traf die Regel nur genau 1024 px, bei 1100 px stand
+   der Baum wieder in voller Breite neben einem schmalen Artikel (dieselbe Spanne wie „Inhalt“ in der Artikel-Leiste). */
+@media (min-width: 1024px) and (max-width: 1180px) {
   body .wiki-shell, body.editing .wiki-shell { grid-template-columns: min(var(--side-w), 260px) minmax(0, 1fr); }
 }
 
@@ -3388,7 +3588,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
    sie über html.tastatur): Die Artikel-Leiste klebt nicht mehr oben, sie rollt mit dem Text weg (Gerätetest 01.11.2026,
    Q4/S1/Q1 – Bauchbinde und Leiste nahmen sonst 114 von 364 px, mit Tastatur verdeckten sie den Cursor). Die Bedingung
    hängt an der Höhe, nicht an der Breite: Ein Tablet quer mit Tastatur ist nicht höher als ein Telefon. */
-@media (max-height: 500px) {
+@media (max-height: 560px) {
   .wiki-head, .wiki-head.editing-head { position: static; }
   /* Sprungziele: Die Leiste liegt nicht mehr darüber, höchstens die Bauchbinde (und unter 1024 px die Suchzeile). */
   .wiki-content h1, .wiki-content h2, .wiki-content h3, .wiki-content h4, .wiki-content h5, .wiki-content h6,
@@ -3604,7 +3804,7 @@ main.start { container: start / inline-size; }
 /* „Zu erledigen“ (F2): die Zeilen nach Dringlichkeit von links nach rechts, je Spalte mindestens 260 px. Ist nichts zu
    tun, steht nur der ruhige Satz (.start-erledigt). */
 .start-erledigen { margin: 0 0 12px; }
-.start-erledigen .start-zeilen { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); column-gap: 28px; }
+.start-erledigen .start-zeilen { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); column-gap: 28px; }
 .start-zeile .start-modul { display: block; color: var(--grau); font-size: var(--fs-klein); }
 /* Fortschritt der Eingangsprüfungen unter „Artikel ohne Eingangsprüfung“ (start.js, fortschrittHtml; Maßnahmenplan
    08.12.2026, Phase 3, F26): „112 von 680 geprüft“ klein und grau, davor ein Balken in Anthrazit wie der Fortschritt in
@@ -3678,7 +3878,7 @@ main.start { container: start / inline-size; }
 /* --- Einführung: Angebot, Führung, Profil „Einführungen“ (app/einfuehrung.py, einfuehrung.js; Bauvorlage
    planung/tutorial/entwurf.md, 03.11.2026) ----------------------------------------------------------------------------
    Angebot und Sprechblase sind schwebende Flächen (--radius-gross, --schatten-dialog) mit einer Kante in --wasser; unter
-   600 px Fensterbreite oder 520 px Fensterhöhe (Telefon quer) – und wenn die Blase neben dem Ziel keinen Platz findet –
+   600 px Fensterbreite oder bis 560 px Fensterhöhe (Telefon quer, „flach“ seit dem 11.12.2026, vorher 520) – und wenn die Blase neben dem Ziel keinen Platz findet –
    stehen sie als Leiste unten über die ganze Breite (--schatten-leiste, --sicher-*), und die Seite
    bekommt unten so viel Platz, wie die Leiste hoch ist (--fuehrung-hoehe, gesetzt von einfuehrung.js) – auch ein
    offener Dialog rückt darüber. Der Rahmen um das Ziel ist ein Rand in --wasser mit leichter Abdunkelung rundum; er
@@ -3727,8 +3927,8 @@ html.fuehrung-leiste .map-shell { height: calc(100vh - var(--kopf-hoehe) - var(-
   height: calc(100dvh - var(--kopf-hoehe) - var(--fuehrung-hoehe, 0px)); }
 /* Ebenso ihre Großansicht, die am Telefon das ganze Fenster füllt: „Speichern“ am Ende des Formulars läge sonst unter
    der Leiste und ließe sich nicht darüber rollen. */
-@media (max-width: 760px) {
-  html.fuehrung-leiste dialog.lightbox, html.fuehrung-leiste .lb { height: calc(100dvh - var(--fuehrung-hoehe, 0px));
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1100px), (max-height: 560px) and (orientation: landscape) {
+  html.fuehrung-leiste dialog.lightbox { height: calc(100dvh - var(--fuehrung-hoehe, 0px));
     max-height: calc(100dvh - var(--fuehrung-hoehe, 0px)); }
 }
 /* Die kürzere Karte rückt die Kartenknöpfe über offener Seitenleiste (bottom: 70 %) auf Suchfeld und Filter – sie
@@ -3743,7 +3943,7 @@ html.fuehrung-leiste dialog[open]:modal { bottom: var(--fuehrung-hoehe, 0px); }
 /* Ebenso die Schublade „Inhalt“ der Strömipedia (Plan Phase 4, F13): Sie endet über der Leiste. */
 html.fuehrung-leiste .toc.wiki-inhalt { bottom: var(--fuehrung-hoehe, 0px); }
 html.fuehrung-leiste dialog[open] .dlg-body { max-height: calc(80dvh - var(--fuehrung-hoehe, 0px)); }
-@media (max-height: 500px) {
+@media (max-height: 560px) {
   html.fuehrung-leiste dialog[open]:modal { max-height: calc(100dvh - 8px - var(--fuehrung-hoehe, 0px)); }
   html.fuehrung-leiste dialog[open] .dlg-body { max-height: calc(100dvh - 14px - var(--fuehrung-hoehe, 0px)); }
 }

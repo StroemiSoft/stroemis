@@ -211,7 +211,7 @@ LAGE = """(() => {
   const r = (sel) => { const e = document.querySelector(sel); if (!e) return null; const b = e.getBoundingClientRect();
     return { top: b.top, bottom: b.bottom, h: b.height, w: b.width, sichtbar: getComputedStyle(e).visibility === 'visible' }; };
   return { y: scrollY, bauch: r('.bauchbinde'), zeile: r('#wiki-suchzeile'), kopf: r('.wiki-head'), knopf: r('#wiki-inhalt-knopf'),
-    titel: r('h1.seitentitel'),
+    titel: r('h1.seitentitel'), eltern: r('.pfad-zurueck-zeile'),
     weg: document.querySelector('.wiki-shell').classList.contains('suchzeile-weg'),
     breit: document.documentElement.scrollWidth > innerWidth };
 })()"""
@@ -247,8 +247,11 @@ def suchzeile_f14(s, p, lesemodus=False):
         # Die Pfadzeile folgt unter der Suchzeile (dazwischen steht der Hinweis).
         assert oben["zeile"]["bottom"] < oben["kopf"]["top"], oben
     else:
-        # Keine Artikel-Leiste: Der Titel folgt mit 12 px Abstand.
-        assert oben["kopf"]["h"] == 0 and 0 < oben["titel"]["top"] - oben["zeile"]["bottom"] < 13, oben
+        # Keine Artikel-Leiste: Der Titel folgt mit 12 px Abstand – auf einer Unterseite steht seit dem UI/UX-Audit vom
+        # 11.12.2026 (V-01) dazwischen die Zeile „← Oberseite“, mit demselben Abstand darüber und 6 px darunter.
+        e = oben["eltern"]
+        assert oben["kopf"]["h"] == 0 and e and 0 < e["top"] - oben["zeile"]["bottom"] < 13, oben
+        assert 0 < oben["titel"]["top"] - e["bottom"] < 13, oben
     vorher = oben["bauch"]["h"] + oben["zeile"]["h"] + oben["kopf"]["h"]
     anker = "document.getElementById('abschnitt-3').getBoundingClientRect().top + scrollY"
     a0 = s.js(anker)
