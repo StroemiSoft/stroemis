@@ -1097,16 +1097,18 @@ dialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-inde
    richtet sich nach der Lage (L4-04, AP-13; unten bei „Telefon und Touch“): am Rechner und am Tablet quer zwei Spalten in
    einem Kasten, am Telefon und am Tablet hochkant das Bild oben über die volle Breite, bei wenig Höhe im Querformat
    (Telefon quer, offenes Fold) zwei Spalten über das ganze Fenster. --lb-rand hält oben und unten den Streifen für ✕
-   frei, --lb-angaben ist, was unter dem Bild mindestens von den Angaben zu sehen bleibt. */
+   frei, --lb-angaben ist, was unter dem Bild mindestens von den Angaben zu sehen bleibt. --lb-hoehe zieht die Leiste der
+   Einführung ab (--fuehrung-hoehe, sonst 0): Der Kasten rückt über sie und ihre Knöpfe bleiben frei. */
 dialog.lightbox { --lb-rand: calc(60px + var(--sicher-oben)); --lb-angaben: 180px;
-  width: min(1200px, calc(100vw - 48px)); max-width: none; max-height: calc(100dvh - 2 * var(--lb-rand)); border-top: 0;
+  --lb-hoehe: calc(100dvh - 2 * var(--lb-rand) - var(--fuehrung-hoehe, 0px));
+  width: min(1200px, calc(100vw - 48px)); max-width: none; max-height: var(--lb-hoehe); border-top: 0;
   background: var(--anthrazit); color: var(--weiss); box-shadow: none; }
 dialog.lightbox::backdrop { background: var(--abdunkeln-stark); }
-.lb { display: grid; grid-template-columns: minmax(0, 1fr) 340px; max-height: calc(100dvh - 2 * var(--lb-rand)); }
+.lb { display: grid; grid-template-columns: minmax(0, 1fr) 340px; max-height: var(--lb-hoehe); }
 .lb-img { background: var(--schwarz); display: flex; align-items: center; justify-content: center; min-height: 240px; position: relative; }
 /* width und height am <img> (S.webMasse, Audit 07.12.2026 A3) geben nur das Seitenverhältnis vor, solange das Bild lädt –
    die Größe bestimmen weiter max-width und max-height. */
-.lb-img img { width: auto; height: auto; max-width: 100%; max-height: calc(100dvh - 2 * var(--lb-rand)); object-fit: contain; }
+.lb-img img { width: auto; height: auto; max-width: 100%; max-height: var(--lb-hoehe); object-fit: contain; }
 .lb-nav { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(0,0,0,.5); color: var(--weiss); border: 0; font-size: 2rem; padding: 8px 12px; cursor: pointer; }
 .lb-nav.prev { left: 0; } .lb-nav.next { right: 0; }
 .lb-side { background: var(--weiss); color: var(--anthrazit); padding: 16px 18px; overflow: auto; }
