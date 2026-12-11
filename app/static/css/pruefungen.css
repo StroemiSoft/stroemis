@@ -205,7 +205,9 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .pruef:not(.druck) .tn-block-kopf .tn-bild.gross { width: 140px; height: 140px; font-size: min(3rem, 56px); }
 }
 .tn-block-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.tn-name-zeile { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+/* Die Plakette „eingefroren“ rückt unter den Namen, wenn beide nicht in die Zeile passen (RK-G01; seit dem Seitenrand von
+   20 px am Telefon, UI/UX-Audit 11.12.2026, V-02, schob sie die Seite bei 360 px sonst 3 px seitwärts). */
+.tn-name-zeile { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .tn-name-zeile .tn-name { overflow-wrap: break-word; }
 .tn-block-kopf .tn-gliederung { font-weight: 400; font-size: var(--fs-mittel); color: var(--grau); }
 .tn-block .notice.small { margin: 0 0 8px; font-size: var(--fs-klein); }
