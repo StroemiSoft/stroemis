@@ -1574,9 +1574,11 @@ leitet seit dem 01.11.2026 zur Anmeldung (es gibt ohne Anmeldung keine Strömipe
 Installation dort ist nicht vorgesehen.
 
 **Symbole** liegen fertig unter `app/static/img/pwa/` (je 192/512 „any“ und „maskable“, 96 für die Kurzbefehle, 180 für
-iOS, jeweils auch mit `-dev`). Erzeugt aus `app/static/img/maskottchen.png` mit `python3 scripts/pwa_symbole.py` (Pillow;
+iOS, dazu das Favicon 16/32/48 als PNG und als `favicon.ico` – seit dem UI/UX-Audit vom 11.12.2026, DS-14, aus derselben
+Vorlage –, jeweils auch mit `-dev`). Erzeugt aus `app/static/img/maskottchen.png` mit `python3 scripts/pwa_symbole.py` (Pillow;
 Maskottchen auf `--rot`, „maskable“ kleiner mit Schutzrand – alles Wichtige im inneren Kreis von 40 % –, die dev-Marke in
-der Hausschrift). Nur nötig, wenn sich das Maskottchen ändert; die Dateien werden eingecheckt.
+der Hausschrift). Nur nötig, wenn sich das Maskottchen ändert; die Dateien werden eingecheckt. Nur die Favicons:
+`python3 scripts/pwa_symbole.py favicon`.
 
 **Betrieb – Worker-Aktualisierung beim Deploy:** Der Versionsstempel ist eine Prüfsumme über `sw.js`, die Hinweisseite, das Favicon
 und das Maskottchen (beim Start berechnet). Ändert sich eins davon, ist `/sw.js` nach dem Deploy ein anderes Byte-Muster:
@@ -1807,6 +1809,26 @@ etwa mit fontTools: je Datei `TTFont(pfad)`, aus `f["kern"].kernTables[0].kernTa
 `nonbreakingspace` löschen, `f.flavor = "woff2"`, `f.save(pfad)`.
 
 Farben nach Handbuch CD (Stand 09/2024): Rot `#e30613`, Gelb `#ffed00` (nur für die Wortmarke und als Hinweisfarbe), 80 % Schwarz `#575756` als Textfarbe, Blau `#0069b4` als Kennfarbe für Gewässer. Seit dem Maßnahmenplan vom 08.12.2026 (Phase 1) trägt Rot nur Marke (Logo, Kopfleiste, die eine Hauptaktion) und Gefahr: Links und Überschriften erster Ordnung stehen in Anthrazit, Links und Textknöpfe unterstrichen; Sicherheitszustände haben eigene Status-Tokens in `app.css` – `--status-gesperrt` (Rot: gesperrt, nicht einsetzen, Mangel, überfällig, Lebensdauer erreicht), `--status-warnung` (Gelb mit dunkler Schrift: bald fällig, neu, in Arbeit), `--status-ok` (Grün, nur bestanden/in Ordnung) und `--status-info` (Blau, nur reine Information) – nie als Farbe allein, immer mit Wort oder Zeichen. Schrift: Univers, ersatzweise Arial (die Univers ist lizenzpflichtig und wird nicht mitgeliefert – liegt sie auf dem Rechner vor, wird sie verwendet). Ein dunkles Schema gibt es nicht (Phase 1b vom 08.12.2026 am selben Tag wieder entfernt, Wunsch des Nutzers): strömis.de ist immer hell, im Profil gibt es keine Wahl „Darstellung“.
+
+**Gemeinsame Gestaltung** (UI/UX-Audit vom 11.12.2026, Abschnitt GG – gilt für alle Module, steht in `app.css`):
+- *Farbrollen:* Kopf von `app.css` als Tabelle – Marke (`--rot`, `--gelb`), Aktion (`--rot`), Gefahr
+  (`--status-gesperrt*`), Status, Hinweis, Wasser (`--wasser`, auch der eigene Standort auf der Karte), Fokus
+  (`--fokus-*`), Markierung (`--markierung`, Suchtreffer), Text und Fläche. Personenkreise sind grau, nicht rot.
+- *Formen:* Bedienbares und Schwebendes (Knöpfe, Felder, Menüs, Panels, Blasen) mit `--radius` (2 px);
+  `--radius-gross` nur für Marken, die in zwei Zeilen umbrechen (D7).
+- *Tokens:* `--fokus-ring-knopf` (ein Fokusring für `.btn` in allen Modulen), `--kaestchen` (Kästchen und
+  Auswahlpunkte am Finger 24 px), `--ziel-min` (44 px Trefferfläche am Finger für `[role=button]`, `.schalter`,
+  Kästchenzeilen, Editor-Blasen, Links in Listenkarten), z-Skala `--z-unter` bis `--z-lightbox` (keine Zahlen mehr
+  als z-index), Schriftgrößen `--fs-*`.
+- *Symbole:* ein Satz gezeichneter Zeichen in `app/templates/_symbole.html` (einmal je Seite über `base.html`), in
+  Vorlagen `{{ symbol("menue") }}` (`_makros.html`), im Skript `S.symbol("menue")`; Namen: menue, mehr, schliessen,
+  pfeil-links/-rechts/-hoch/-runter, sortieren, ziehgriff, aufklappen, zuklappen, ortung, schloss, kommentar,
+  ausrichtung-links/-mitte/-rechts, in-arbeit, sanduhr. Kein Bedienzeichen aus der Ersatzschrift, keine Emoji als
+  Bedienzeichen; ✓/✗ mit Wort bleiben.
+- *Bausteine:* `.zwischentitel` (der eine Zwischentitel in Versalien), `.rollrand` mit `S.rollrand(el)` (ausgeblendeter
+  Rand einer seitwärts rollenden Zeile; an `.tabelle-rand` dieselben Klassen), `.nur-maus` (nur mit Maus sichtbar,
+  etwa „hierher ziehen“), `.marke-gesperrt` (Zustand „gesperrt“/„wirkt nicht“ rot umrandet ohne Fläche); gesperrte
+  und nur lesbare Felder sind grau.
 
 ## Editor-Syntax (Markdown)
 
@@ -2147,6 +2169,10 @@ python tests/test_plan_p6_folge.py          # Phase 6, Folgerunde: „(Pflicht)�
 python tests/test_plan_p6_folge2.py         # Phase 6, zweite Folgerunde: „(Pflicht)“ an jedem Pflichtfeld, „Angemeldete“ statt „Nutzer“, langer
                                             # Speicherstand im Editorkopf (1024–1920 px Maus, 1024/1180 Finger), Tablet quer (Seitenbaum 44 px,
                                             # Leitstelle ohne Bildlauf), Menüs über der Leiste der Einführung (360 × 780, 390 × 844, Übung)
+python tests/test_ux_gg_grundlage.py        # UI/UX-Audit 11.12.2026, Grundlage Gestaltung (Browser, Maus und Finger): Fokusring je Modul,
+                                            # Kästchen 24 px, Trefferflächen, z-Skala, Radius, Symbole, Randhinweis, Farben, gesperrte
+                                            # Felder, Zwischentitel, „hierher ziehen“, Anmeldeseite, „wirkt nicht“ in der Leitstelle
+python tests/test_ux_gg_favicon.py          # Favicon aus der Vorlage des App-Symbols: Verweise, 16/32/48, ICO, dev, Hinweisseite, Worker-Stand
 python tests/test_plan0812_p1.py            # Maßnahmenplan 08.12.2026, Phase 1 „Sicherheitszustände“ (statisch): Status-Tokens und ihre Kontraste,
                                             # Links/h1 Anthrazit, Banner „NEU“ rot mit Verbotszeichen, Lebensdauerbalken, ✓/✗ am Namen, Matrix, s-*-Klassen
 python tests/test_dunkelmodus_entfernt.py   # Dunkelmodus entfernt: kein light-dark()/color-scheme, kein Kopfskript, kein Profil „Darstellung“;
@@ -2300,6 +2326,8 @@ tests/
   test_plan_p6_kopf.py    Artikelkopf am Telefon: Suchzeile mit „⋯“ statt Artikel-Leiste, Menü, Schreiber, Fokus, Sprungziele, Übung (F24)
   test_plan_p6_folge.py   Folgerunde zu Phase 6: Pflichtkennzeichen, klebende Knopfzeile mit der Maus, Bild zur Kartenmarke, Name der Schreibfläche, Auswahlstil in Freigaben und Editor, „Konto“
   test_plan_p6_folge2.py  Zweite Folgerunde zu Phase 6: „(Pflicht)“ an jedem Pflichtfeld, „Angemeldete“, Speicherstand im Seitenkopf, Tablet quer (Seitenbaum, Leitstelle), Menüs über der Leiste der Einführung
+  test_ux_gg_grundlage.py  UI/UX-Audit 11.12.2026, Grundlage Gestaltung: Tokens, Formen, Farben, Symbole, Bausteine im Browser
+  test_ux_gg_favicon.py    Favicon aus der Vorlage des App-Symbols (16/32/48, ICO, dev, Hinweisseite)
   test_plan0812_p1.py  Maßnahmenplan 08.12.2026, Phase 1: Status-Tokens (Kontrast), Rot entlastet, Banner „NEU“, Lebensdauerbalken, Zeichen am Namen, Matrix, Statusklassen
   test_dunkelmodus_entfernt.py  Dunkelmodus entfernt (08.12.2026): kein dunkles Schema, keine Wahl „Darstellung“ im Profil; Kontraste hell, Produktmeldungen, Fortschritt
   test_images_gps.py  Aufnahmeort aus EXIF: Süd/West negativ, Höhe unter dem Meeresspiegel, 0/0 und Unmögliches kein Ort, kaputte Angaben ohne Fehler

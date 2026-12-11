@@ -4,6 +4,17 @@ Erweiterung von strömis.de um Lehrgänge, Teilnehmende, Voraussetzungen, Prüfu
 Stoppuhr, Nachprüfungen, Medien und eine Mängelübersicht für Feedbackrunden – nur für Nutzer mit dem neuen
 Zusatzrecht „Prüfer“.
 
+## UI/UX-Audit – Grundlage Gestaltung (11.12.2026)
+
+Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md (alle Module); hier, was die Riegenkarten betrifft. Kein Schema.
+- Teilnehmerbild ohne Foto grau mit anthrazitfarbenen Initialen statt hellrot (DS-08) – in der Matrix stand der rote
+  Kreis neben roten Mängeln.
+- „in Arbeit“ in der Matrix ist das Zeichen `in-arbeit` aus dem gemeinsamen Satz (DS-04; vorher per CSS gezeichnet).
+- Zwischentitel der Dialoge (Bewertung, Import) als `.zwischentitel` (DS-03; vorher eigene Größe .95rem, Sperrung .04em).
+- Reiter des Lehrgangs mit dem gemeinsamen Randhinweis `.rollrand`/`S.rollrand` (DS-15; vorher eigene Maske).
+- Kästchen der Vorbereitung (`.vk-zeile`) immer 24 px (`--kaestchen`, LS-13); die Haken der Voraussetzungen bleiben 44 px.
+- Fokus des Teilnehmerbilds und der gewählten Ausbilder mit `--fokus-linie`; z-index und Schriftgrößen über die Tokens.
+
 ## Nachtrag (02.11.2026): Kleinigkeiten aus dem Artikel-Nachzug
 
 Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md (alle Module); hier, was die Riegenkarten betrifft. Kein Schema.
