@@ -3332,6 +3332,14 @@
         "sammel-loesen": async () => {
           const ids = gewaehlteIds();
           if (!ids.length) return;
+          /* Bis zu 500 Artikel auf einmal – darum eine Rückfrage mit Zahl und Folge (UI/UX-Audit L2-05; wie „Alle
+             erledigt“). Nicht endgültig: neu zuordnen geht jederzeit, das Journal nennt die Person. */
+          const n = $$(".mat-wahl-art:checked", bereich).filter((c) => c.dataset.person).length;
+          // Einzahl und Mehrzahl; „Danach sind sie …“ statt „Sie sind danach …“ – am Satzanfang läse es sich als Anrede (P1-A04).
+          const folge = n === 1 ? "Danach ist er niemandem mehr zugeordnet; wem er zugeordnet war, steht im Journal des Artikels."
+            : "Danach sind sie niemandem mehr zugeordnet; wem sie zugeordnet waren, steht im Journal des Artikels.";
+          if (!(await confirm(`Zuordnung von ${plural(n, "Artikel", "Artikel")} lösen? ${folge} Neu zuordnen geht jederzeit.`,
+            "Zuordnung lösen", "", { endgueltig: false }))) return;
           try {
             const r = await api(`${API}/artikel/zuordnen`, { method: "POST", body: { ids, user_id: null } });
             toast(`Zuordnung gelöst – ${plural(r.geaendert, "Artikel", "Artikel")}`);
@@ -3930,9 +3938,23 @@
         try { await api(`${API}/artikel/${a.id}/zuordnung`, { method: "PUT", body: { user_id: wer.id } }); toast(`Zugeordnet an ${wer.name}`); zeigen(artikel); }
         catch (e) { toast(e.message, true); }
       },
+      /* Lösen läuft sofort, ohne Rückfrage – die Meldung nennt die Person und nimmt es mit „Rückgängig“ zurück (UI/UX-Audit
+         L2-05; vorher nur „Zuordnung gelöst“). Nicht an einem ausgesonderten Artikel (dort ordnet niemand mehr zu) und nicht
+         an ein deaktiviertes Konto – dort gibt es nur die Meldung. */
       "zuordnung-loesen": async () => {
-        try { await api(`${API}/artikel/${a.id}/zuordnung`, { method: "PUT", body: { user_id: null } }); toast("Zuordnung gelöst"); zeigen(artikel); }
-        catch (e) { toast(e.message, true); }
+        const wer = zu;
+        try {
+          await api(`${API}/artikel/${a.id}/zuordnung`, { method: "PUT", body: { user_id: null } });
+          const zurueck = async () => {
+            try {
+              await api(`${API}/artikel/${a.id}/zuordnung`, { method: "PUT", body: { user_id: wer.id } });
+              toast(`Wieder zugeordnet an ${wer.name}`);
+              zeigen(artikel);
+            } catch (e) { toast(e.message, true); }
+          };
+          toast(`Zuordnung zu ${wer.name} gelöst`, false, aus || !wer.aktiv ? {} : { aktion: "Rückgängig", tun: zurueck });
+          zeigen(artikel);
+        } catch (e) { toast(e.message, true); }
       },
       loeschen: async () => {
         const frage = `Artikel ${a.inventory_no} löschen? Das ist nur für falsch angelegte Artikel ohne Prüfung gedacht; die Inventarnummer wird nicht wieder vergeben.`;

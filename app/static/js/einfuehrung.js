@@ -44,6 +44,8 @@
   const ZUSTAND = "stroemis-uebung";          // Übungszustand dieses Reiters: {modul, teil, ablauf, schritt, z}
   const RUHE = "stroemis-uebung-ruhe";        // Module, deren Angebot in diesem Reiter schweigt (nach Ende/Unterbrechen)
   const ABLAGE = "stroemis-uebung-ablage";    // Übungsablage dieses Reiters: {lokal: {…}, sitzung: {…}}
+  const HINWEIS = "stroemis-uebung-hinweis";  // Meldung für die nächste Seite dieses Reiters (nach „Übung unterbrechen“)
+  const IM_PROFIL = "Die Übung findest du jederzeit im Profil unter „Einführungen“.";
   const echtFetch = window.fetch.bind(window);
   const echtOpen = window.open.bind(window);
   const esc = S.esc;
@@ -1308,6 +1310,9 @@
   function unterbrechen() {
     // Der Merker steht schon auf „unterbrochen“ beim laufenden Ablauf (gesetzt beim Start jedes Ablaufs).
     fuehrungWeg();
+    // Auf der Zielseite derselbe Hinweis wie nach „Nicht jetzt“ (UI/UX-Audit EF-08) – vorher endete die Übung ohne ein
+    // Wort, wo es weitergeht. Die Seite wechselt gleich, darum über die Ablage des Reiters.
+    sitzung.schreiben(HINWEIS, IM_PROFIL);
     verlassen(E.start);
   }
 
@@ -1454,7 +1459,7 @@
       e.currentTarget.disabled = true;
       await angebotAblehnen(an);
       weg();
-      S.toast("Die Übung findest du jederzeit im Profil unter „Einführungen“.");
+      S.toast(IM_PROFIL);
     });
     karte.querySelector("#einf-starten").addEventListener("click", async (e) => {
       const knopf = e.currentTarget;
@@ -1489,5 +1494,12 @@
   if (angebotDa()) {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", angebotPlanen, { once: true });
     else angebotPlanen();
+  }
+  // Die Meldung, die eine unterbrochene Übung dieser Seite mitgegeben hat (unterbrechen, EF-08) – einmal.
+  if (!UEBUNG && sitzung.lesen(HINWEIS)) {
+    const hinweis = sitzung.lesen(HINWEIS);
+    sitzung.weg(HINWEIS);
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => S.toast(hinweis), { once: true });
+    else S.toast(hinweis);
   }
 })();

@@ -126,7 +126,9 @@ def test_kommentar_blatt_und_meldungen():
     assert "function kommentarBlatt(c) {" in js
     assert "if (c && schmalesRaster.matches) return kommentarBlatt(c);" in js
     aktionen = abschnitt(js, "function kommentarAktionen(wurzel, zu) {", "function renderComments()")
-    assert 'toast(c.resolved ? "Kommentar wieder geöffnet" : "Kommentar erledigt");' in aktionen
+    # „Erledigt“ mit „Rückgängig“ in der Meldung (UI/UX-Audit L3-01; im Browser: tests/test_ux_p1_wiki.py).
+    assert 'toast("Kommentar wieder geöffnet")' in aktionen
+    assert 'toast("Kommentar erledigt", false, { aktion: "Rückgängig"' in aktionen
     assert 'toast("Kommentar gelöscht")' in aktionen
     assert "kommentarAktionen(commentsEl);" in js
 

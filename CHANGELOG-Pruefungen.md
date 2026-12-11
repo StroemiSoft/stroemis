@@ -15,6 +15,58 @@ Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md (alle Module); hier, 
 - Kästchen der Vorbereitung (`.vk-zeile`) immer 24 px (`--kaestchen`, LS-13); die Haken der Voraussetzungen bleiben 44 px.
 - Fokus des Teilnehmerbilds und der gewählten Ausbilder mit `--fokus-linie`; z-index und Schriftgrößen über die Tokens.
 
+## UI/UX-Audit, Paket P1 „Datenverlust und Fehlbedienung“ (11.12.2026)
+
+Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md (alle Module); hier, was die Riegenkarten betrifft. Kein Schema.
+- **Rollstand (L4-01):** Die Lehrgangsseite behält beim Neuzeichnen den senkrechten Rollstand – nach jedem Häkchen
+  „Voraussetzung“, jeder Bewertung, nach Speichern oder Löschen von Teilnehmenden und nach ↑/↓. Vorher stand man danach
+  wieder oben (Telefon 1399 → 0), das Kästchen mit dem Fokus außerhalb des Bildes. Das Gegenstück dessen, was man
+  angetippt hat (Name, Häkchen, Zelle – gleiche `data-`Angaben), bleibt im Bild, auch wenn sich darüber etwas verschoben
+  hat; bei offenem Dialog erst nach dem Schließen.
+- **Foto im Bewertungsdialog (L4-G01):** Vor dem Hochladen geht kein PUT ohne Änderung mehr hinaus. Vorher löschte er
+  einen leeren Versuch in Arbeit (Foto hochgeladen und im Leuchtkasten wieder gelöscht), und das nächste Foto wurde still
+  nicht hochgeladen. Jetzt: offene Eingaben speichern, ohne Versuch einen anlegen, dann hochladen; fehlt die Kennung
+  trotzdem, meldet es ein Fehler am Knopf (`S.fehlschlag`) statt still abzubrechen. „Alles entfernt – kein Versuch
+  gespeichert“ steht grau, nicht grün. Lehnt der Server die Dateien eines eben dafür angelegten Versuchs alle ab
+  (Dateityp) oder bricht das Hochladen ab, wird der leere Versuch gleich wieder entfernt (PUT ohne Felder, der Server
+  löscht nur einen ganz leeren Versuch in Arbeit) – vorher blieb die Zelle „in Arbeit“, ohne dass etwas erfasst war
+  (Prüfung P1-A02, bestand schon vor P1).
+- **Tab im Editor „Beschreibung“ (L4-03):** Tab und Umschalt+Tab verlassen den Editor außerhalb von Listen und Tabellen
+  (weiter zu Kriterien und „Anlegen“); Einrücken in Listen bleibt, Esc unverändert.
+- **„Änderungen verwerfen?“ im Leistungsdialog (Nachtrag, Frage 8a – Entscheidung des Nutzers vom 11.12.2026):** Im
+  Dialog „Prüfungsleistung anlegen/bearbeiten“ (Lehrgang und Katalog; nur dieser Dialog, alle anderen bleiben) fragen Esc
+  – auch aus der Beschreibung –, „Abbrechen“ und Zurück nach, wenn etwas geändert ist: „Änderungen verwerfen?“ mit
+  „Weiter bearbeiten“ (vorausgewählt, auch Esc) und „Verwerfen“ – wie die Rückfragen des Strömipedia-Editors (F11).
+  „Weiter bearbeiten“ behält alles und setzt den Fokus zurück, wo er vorher stand (auch in die Beschreibung, mit der
+  Schreibmarke); „Verwerfen“ schließt, ohne etwas zu speichern. Geändert heißt: Bezeichnung, Zeitansatz oder Beschreibung
+  weichen vom Stand beim Öffnen ab, beim Anlegen auch der Entwurf der Kriterien, dazu ein angefangenes „Neues Kriterium“;
+  auf den alten Wert zurückgetippt gilt als unverändert. Die Kriterien einer bestehenden Leistung zählen nicht – sie
+  werden beim Verlassen des Felds gespeichert, „Verwerfen“ nähme sie nicht zurück. Ohne Änderungen schließt Esc sofort
+  wie bisher; ✕ und Klick auf den Hintergrund hat dieser Dialog nicht. Esc fängt der Dialog (und die Rückfrage) schon
+  beim Tastendruck ab: Eine Rückfrage, die ohne Klick oder Tippen davor aufgeht, legen Chromium, Firefox und WebKit mit
+  dem Dialog darunter zusammen – das dritte Esc in Folge schloss sonst beide, samt Änderungen. Test:
+  `tests/test_ux_p1n_riegen.py`.
+- **Nachbesserung nach den Prüfungen des Nachtrags (P1N, 11.12.2026):**
+  - Die Rückfrage nennt die Folge: beim Anlegen „Die Prüfungsleistung ist noch nicht angelegt – deine Eingaben gehen
+    verloren.“, beim Bearbeiten „Deine Änderungen an dieser Prüfungsleistung gehen verloren. Bereits gespeicherte
+    Kriterien bleiben.“ (V01; vorher nur Überschrift und Knöpfe).
+  - Esc im Namen eines Kriteriums einer bestehenden Leistung nimmt eine Umbenennung erst zurück, ohne zu speichern; das
+    nächste Esc gilt dem Dialog (V02). Vorher schloss Esc den Dialog, das Feld verlor den Fokus und speicherte – Esc wirkte
+    dort wie „Speichern“.
+  - Während „Speichern“ läuft, fragen Esc, „Abbrechen“ und Zurück nicht und schließen nicht; ist das Speichern fertig,
+    schließt der Dialog von selbst, nach einem Fehler fragen sie wieder wie sonst (A01). Vorher kam „Änderungen
+    verwerfen?“ auch während des Speicherns: „Verwerfen“ schloss, gespeichert wurde trotzdem; blieb die Rückfrage stehen,
+    schloss das Ende des Speicherns den Dialog darunter, und die Rückfrage stand allein. Schließt der Dialog, geht eine
+    noch offene Rückfrage mit zu.
+  - Test ergänzt (A02): Esc aus der unveränderten Beschreibung schließt, nur der Zeitansatz geändert fragt, Esc im
+    Kriterium, verzögertes und gescheitertes Speichern. Die statische Prüfung N3 in `test_module_vor_merge` prüft wieder
+    nur den Esc-Weg im Editor (seit `verwerfenFragen` dahinter steht, war sie immer erfüllt).
+- **Knopfzeile über der Beschreibung (gefunden bei der Geräteprobe des Nachtrags, bestand schon vorher):** Der Text des
+  Editors trägt aus Toast UI `z-index: 20` und lag damit über der klebenden Knopfzeile des Dialogs (`z-index: 2`). Stand
+  die Beschreibung beim Rollen hinter der Knopfzeile – etwa auf dem aufgeklappten Fold (717 × 512) –, traf ein Tipp auf
+  „Abbrechen“ oder „Anlegen“ den Text (Chromium, Firefox, WebKit). Jetzt `z-index: auto` für `.md-editor
+  .toastui-editor-contents` (pruefungen.css).
+
 ## Nachtrag (02.11.2026): Kleinigkeiten aus dem Artikel-Nachzug
 
 Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md (alle Module); hier, was die Riegenkarten betrifft. Kein Schema.
@@ -820,6 +872,8 @@ Aus der Durchsicht vor dem Merge dev → main (bericht_pruefung_vor_merge_browse
   verschluckt jede Esc-Taste (`preventDefault`), der Dialog blieb deshalb offen, solange der Fokus im Editor stand.
   `mdEditorEinrichten` hört jetzt am Editor auf Esc und schließt den Dialog selbst – gilt für die Leistung im Lehrgang
   und im Katalog. Der Fokus geht danach wie bei jedem Dialog an den auslösenden Knopf zurück.
+  Seit dem 11.12.2026 (UI/UX-Audit, Frage 8a) gilt das nur noch ohne Änderungen; ist etwas geändert, fragt Esc – auch
+  aus der Beschreibung – erst „Änderungen verwerfen?“ (siehe „UI/UX-Audit, Paket P1“ oben).
 - **Fokus beim Öffnen auf „Bezeichnung“** – beim Anlegen wie beim Bearbeiten. Toast UI nahm sich beim Anlegen des
   Editors selbst den Fokus (`autofocus`, Vorgabe an); jetzt `autofocus: false`. Am Touchgerät gilt weiter die app-weite
   Regel: Fokus auf den Titel, die Bildschirmtastatur geht nicht von selbst auf.
