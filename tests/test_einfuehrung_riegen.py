@@ -41,10 +41,12 @@ def test_statisch():
     js = lies("app/static/js/pruefungen.js")
     # Jeder programmatische Seitenwechsel und jede Druckansicht über S.ziel – bis auf den Weg nach /login.
     stellen = re.findall(r"(location\.href\s*=[^;]*;|location\.(?:replace|assign)\([^;]*;|window\.open\([^;]*;)", js)
-    assert len(stellen) == 10, stellen
+    # „Schließen“ der Druckansicht (DP-12) folgt seinem Link, wenn der Tab nicht schließbar ist; der Link kommt aus S.ziel.
+    assert len(stellen) == 11, stellen
     for s in stellen:
-        assert "S.ziel(" in s or '"/login?next="' in s, s
-    assert js.count("S.ziel(") == 9
+        assert "S.ziel(" in s or '"/login?next="' in s or s == "location.href = ziel;", s
+    assert 'id="druck-zu" href="${esc(S.ziel(`/riegenkarten/${LEHRGANG_ID}#${reiter}`))}"' in js
+    assert js.count("S.ziel(") == 10
     for alt in ('location.href = `/riegenkarten/${lg.id}#teilnehmer`', 'window.open(`/riegenkarten/'):
         assert alt not in js, alt
     # Die Übungsdatei: nur Platzhalter, nur eigene Kennungen, keine Medien und keine echten Adressen.
