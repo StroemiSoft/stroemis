@@ -247,7 +247,8 @@ def wi03_speicherstand(u, c):
         s.js(f"{PM}.focus(); true")
         s.b.rufen("Input.insertText", text=" wieder")
         assert da(s, "document.querySelector('#ed-status').dataset.stand === 'gespeichert'", 15), s.js(STAND)
-        # Eine Antwort 502 ohne JSON („Fehler 502“, ohne Punkt): Der Toast setzt einen Punkt davor (P1-A03).
+        # Eine Antwort 502 ohne JSON: Der Grund endet mit einem Satzzeichen, bevor „Dein Text …“ folgt (P1-A03). Seit
+        # UI/UX-Audit TX-21 ist der Grund der Ersatztext von S.api (vorher nur „Fehler 502“).
         s.js("""(() => { window.__fetch = window.fetch; window.fetch = (u, o) => o && o.method === 'PUT' && /\\/api\\/wiki\\/pages\\//.test(u)
           ? Promise.resolve(new Response('<html>Platzhalter</html>', { status: 502, headers: { 'Content-Type': 'text/html' } }))
           : window.__fetch(u, o); return true; })()""")
@@ -256,7 +257,8 @@ def wi03_speicherstand(u, c):
         s.b.rufen("Input.insertText", text=" 502")
         assert da(s, "(window.__toasts || []).some(([k, t]) => k.includes('err') && t.startsWith('Nicht gespeichert'))", 15), toasts(s)
         meldung = next(t for k, t in s.js("window.__toasts") if t.startswith("Nicht gespeichert"))
-        assert meldung.startswith("Nicht gespeichert: Fehler 502. Dein Text steht noch im Editor"), meldung
+        assert meldung.startswith("Nicht gespeichert: Der Server ist gerade nicht erreichbar (Fehler 502). Versuch es gleich "
+                                  "noch einmal. Dein Text steht noch im Editor"), meldung
         s.js("window.fetch = window.__fetch; true")
         s.js(f"{PM}.focus(); true")
         s.b.rufen("Input.insertText", text=" zurueck")
