@@ -145,11 +145,11 @@
   }
   @bottom-left {
     content: {% block fuss_links %}string(titel) " " string(protokoll){% endblock %};
-    width: 120mm; vertical-align: top; padding-top: 3.5mm; border-top: .5pt solid #dadada;
+    width: {% block fuss_breite_links %}120mm{% endblock %}; vertical-align: top; padding-top: 3.5mm; border-top: .5pt solid #dadada;
   }
   @bottom-right {
     content: "Seite " counter(page) " von " counter(pages);
-    width: 60mm; vertical-align: top; padding-top: 3.5mm; border-top: .5pt solid #dadada; text-align: right;
+    width: {% block fuss_breite_rechts %}60mm{% endblock %}; vertical-align: top; padding-top: 3.5mm; border-top: .5pt solid #dadada; text-align: right;
   }
 }
 
@@ -170,6 +170,10 @@ img { image-rendering: crisp-edges; }
 /* Kennungen und Prüfsummen nie mit Silbentrennung: Ein Trennstrich darin wäre ein falsches Zeichen – gedruckt
    wie beim Kopieren. Umbrechen dürfen sie (overflow-wrap), nur ohne Strich. */
 .mono, .pid, .hash, .qr-url, table.liste td.mono { hyphens: manual; }
+/* Namen und Pfade (Ordner, Produkt, Personen, Durchgänge, Prüfarten und Ereignisse in Listen) ebenso: „DEMO-Zen-trallager“
+   liest sich schlecht und findet sich in der Oberfläche nicht wieder (UI/UX-Audit DP-11). Sie brechen an Leerzeichen,
+   „/“ und „-“, ein zu langes Wort ohne Strich (overflow-wrap). Silbentrennung bleibt dem Fließtext (table.liste td). */
+.name, table.liste td.name { hyphens: manual; }
 .mono { font-size: .9em; }
 .hash { font-size: 6.6pt; line-height: 1.3; overflow-wrap: anywhere; color: var(--anthrazit); }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; }

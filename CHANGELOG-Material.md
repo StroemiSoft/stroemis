@@ -17126,3 +17126,66 @@ Journal-Export behalten ihren Wortlaut (die Wertelisten in `models.py` bleiben).
 - **Test:** `tests/test_ux_gt_texte.py` (Helfer, Ersatztext, Titel, du-Form, Strömipedia, Riegenkarten, Ankerplätze,
   Materialablage bei 390 Touch und 1280; Grenzen von `S.groesse`, Platzhalter am Telefon, Satz „Gefiltert“, Grund der
   Aussonderung, abgelöste Formularversion), `test_mat_antrag_browser` (sichtbares „zu entscheiden“).
+
+## UI/UX-Audit – PDF (11.12.2026)
+
+Abschnitt „PDF-Protokolle und Downloads“ des UI/UX-Audits vom 10.12.2026 (DP-05, DP-07, DP-08, DP-09, DP-10, DP-11,
+DP-14). Kein Schemaschritt (Schema bleibt 42). Alles gilt nur für neu gesetzte PDFs: Festgeschriebene Protokolle und
+ausgegebene Lebensläufe bleiben Byte für Byte, wie sie sind (Prüfsummen und Prüfseite unverändert).
+
+- **Dateinamen (DP-14):** Eine Regel für jeden Download der Materialablage (Artikelliste, Protokolle als ZIP je Ordner
+  und je Durchgang, Jahresbericht als PDF und CSV, Lebenslauf, festgeschriebenes Protokoll, Katalog, Nacharbeitsliste
+  des Bestandsimports) und der Strömipedia (Markdown und ZIP): `services.dateiname` setzt „_“ statt Leerzeichen, „-“
+  statt Gedankenstrich und lässt Pfadtrenner und Zeichen ohne Platz im Namen weg (vorher „Fahrzeug GW-Wasserrettung“,
+  „OG _ Wache_Süd _“, in der Strömipedia „Platzhalter _ Grundlagen“); `services.mit_dateiname` setzt den Kopf immer mit
+  `filename*` (UTF-8) und einem ASCII-Ersatz mit „ae/oe/ue/ss“ (vorher setzte Werkzeug `filename*` nur bei Umlauten,
+  den Namen ohne Anführungszeichen, und sein Ersatz verlor das „ü“ – außer beim ZIP eines Durchgangs). Die CSV des Jahresberichts heißt „Prüfungen_…“ (vorher
+  „Pruefungen_…“; der ASCII-Ersatz bleibt so). Der Markdown-Export nennt den Zeichensatz einmal
+  (`text/markdown; charset=utf-8`). Die Namen der Dateien IN einem ZIP bleiben, wie sie waren (der Import liest sie).
+- **Pfadtrenner (DP-07, Entscheidung 12):** „ / “ statt „›“ in neuen Prüf-, Aussonderungs-, Sammel- und Set-Protokollen
+  (Ordner, Kategorie, Zwischenzeilen der Sets, gespeicherter Ordner des Set-Protokolls), im Lebenslauf und in der
+  Oberfläche (Gruppenköpfe der Ordneransicht, Pool und Gruppenwahl der Prüfformulare) – wie schon CSV, Import und Spalte
+  „Ablage“. „Gruppe › Untergruppe“ der Prüfpunkte und die Fundstellen des Imports bleiben.
+- **Lebenslauf (DP-08, DP-10):** Oben auf Seite 1 je Banner der Artikelansicht ein Kasten mit denselben Titeln und Sätzen
+  in derselben Reihenfolge – neu „AUSSONDERUNG EMPFOHLEN“, „MANGEL GEMELDET am … · von …“ (vorher „GESPERRT“),
+  „NEU“ und ein laufender Rückruf („RÜCKRUF: <Titel>“, rot, solange er für den Artikel offen ist); „AUSGESONDERT“ grau wie
+  das Banner (vorher rot). In den Ereignissen steht die Prüfart als volles Wort („Art: periodische Prüfung“ wie in der
+  Prüfungstabelle, vorher „periodisch“), eine Bildänderung am Produkt ohne Dateinamen („Produkt Bild geändert“) und
+  Kennungen (Protokoll-IDs) in Monospace. Ebenso die Protokoll-ID der letzten Prüfung im Aussonderungsprotokoll.
+- **Farbe und Trennung (DP-09, DP-11):** „einsatzbereit“ ist im Sammel- und Set-Protokoll grün wie im Prüfprotokoll.
+  Namen und Pfade in den PDF-Tabellen (Produkt, Ordner, Prüfer, Ereignis, „von“, Anhänge) werden nie mit Trennstrich
+  getrennt (`hyphens: manual`; vorher „Prü‐fung“, „Platzhalter‐Werk“); Fließtext trennt weiter.
+- **Jahresbericht (DP-05):** Rechts im Kopf steht „Stand TT.MM.JJJJ, HH:MM Uhr“ als eigene Zeile (vorher brach „Uhr“
+  allein um). Der Fuß jeder Seite ist eine Zeile: „Jahresbericht <Ordner> <Jahr> · Stand … · kein Prüfnachweis“, ein
+  langer Ordnername nach 36 Zeichen mit „…“ gekürzt, „Seite x von y“ rechts (vorher zwei- bis dreizeilig).
+- **Tests:** `test_ux_pdf_dateinamen` (Köpfe aller Downloads, die Regel an Grenzfällen), `test_ux_pdf_protokolle`
+  (Pfadtrenner, Farbe und Schrift je Textlauf, keine Trennstriche, Ereignisse, Kästen, Kopf und Fuß des Jahresberichts,
+  festgeschriebene Dateien unverändert), `test_ux_pdf_lebenslauf_browser` (Banner der Seite und Kästen des PDFs
+  nebeneinander); angepasst: `test_mat_export_bericht`, `test_mat_nachweis`, `test_mat_durchgang`,
+  `test_mat_bestand_browser`, `test_mat_katalog`, `test_module_uiux_verhalten`, `test_plan0812_p1`.
+
+### Nachbesserung (11.12.2026)
+
+Aus den Prüfberichten des Abschnitts (Browser- und Ablaufprüfung).
+
+- **Ausnahme im Sammel- und Set-Protokoll (PDF-B01, DP-11):** „(Name, Datum)“ hinter dem Grund einer Ausnahme steht für
+  sich (Klasse `name`) und wird nicht mehr getrennt (vorher „(DEMO-Material‐wart Flussland, …)“); der Grund bleibt
+  Fließtext. `protokoll._eintraege` liefert dafür `ausnahme` (Grund) und `ausnahme_von` („Name, TT.MM.JJJJ“).
+- **Fuß des Jahresberichts (PDF-A01, DP-05):** Der Ordnername wird nach der Breite gekürzt, nicht nach 36 Zeichen
+  (`pdf.breite`/`pdf.gekuerzt` mit den Zeichenbreiten von DLRG Univers, 5 % Reserve) – mit „[DEMO] “ davor und in
+  Großbuchstaben brach der Fuß sonst wieder zweizeilig um („Prüfnachweis“ allein in der zweiten Zeile).
+- **Mangel-Kasten im Lebenslauf (PDF-A02, DP-08):** Der Handlungssatz hängt wie im Banner am Recht des abrufenden Kontos
+  – „Nicht verwenden – beiseitelegen.“, wer den Artikel verwaltet, sonst „… beiseitelegen und beim Materialwart
+  abgeben.“ (`lebenslauf.MANGEL_TUN` ist jetzt ein dict nach „verwaltet“); eine wieder offene Meldung nennt wie das
+  Banner das jetzige Ergebnis („Freiprüfung später berichtigt (jetzt: instandsetzen) – …“).
+- **Tests (PDF-A02, PDF-A03):** `test_ux_pdf_lebenslauf_browser` vergleicht jeden Absatz der Banner (innerText) mit dem
+  Kasten, nicht mehr nur die erste Zeile; `test_ux_pdf_protokolle::test_lebenslauf_kastenfarben` misst die Farbe des
+  linken Rands jedes Kastens im PDF (rot: neu, Lebensdauer, Mangel, offener Rückruf; grau: ausgesondert, erledigter
+  Rückruf) – der Quelltext-Assert in `test_plan0812_p1` entfällt dafür. Dazu Ausnahmen mit langem Namen
+  (`test_namen_ohne_silbentrennung`), „(Name, Datum)“ am echten Abschluss (`test_sammel_und_set_protokoll`), der
+  Wortlaut nach Recht und „(jetzt: …)“ (`test_lebenslauf_hinweise`) und ein DEMO-Bericht mit Großbuchstaben-Namen
+  (`test_jahresbericht_kopf_und_fuss`).
+- **README (PDF-A04):** Gruppenköpfe der Ordneransicht „Zentrallager / Regal 3“ (vorher noch mit „›“ beschrieben).
+- **Test ohne Wackeln (PDF-N01):** `test_lebenslauf_kastenfarben` prüft erst in der Sekunde nach der Anlage des
+  Rückrufs (`_spaeter_als`) – eine Prüfung aus derselben Sekunde zählt nach `rueckruf.zustand` als vor dem Rückruf, der
+  Rückruf blieb so in etwa jedem fünften Lauf offen (rot statt grau).

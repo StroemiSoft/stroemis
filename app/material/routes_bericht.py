@@ -16,7 +16,7 @@ from flask import current_app, jsonify, redirect, render_template, request, send
 
 from ..auth import current_user
 from .routes import _seite, api, seiten
-from .services import Abgelehnt, antwort_privat, bericht, bestand, ganzzahl, heute, wahr
+from .services import Abgelehnt, antwort_privat, bericht, bestand, ganzzahl, heute, mit_dateiname, wahr
 from .services.rechte import NUR_GRUNDRECHT, ORDNER_FEHLT, _bezug, sicht, zugang, zugang_meldung
 
 # Wie _protokoll_senden ohne „sandbox“ – sonst zeigt der PDF-Betrachter von Chrome die Datei nicht an.
@@ -108,7 +108,7 @@ def _pdf(fid, jahr, pruefer_nennen):
     except Abgelehnt as exc:
         return _fehler(exc, False)
     _protokollieren(fid, jahr, pruefer_nennen, "PDF")
-    resp = send_file(io.BytesIO(daten), mimetype="application/pdf", download_name=name)
+    resp = mit_dateiname(send_file(io.BytesIO(daten), mimetype="application/pdf", download_name=name), name, "inline")
     resp.headers["Content-Security-Policy"] = CSP_PDF
     return antwort_privat(resp)
 
@@ -135,4 +135,5 @@ def _csv(fid, jahr, pruefer_nennen):
     except Abgelehnt as exc:
         return _fehler(exc, False)
     _protokollieren(fid, jahr, pruefer_nennen, "CSV")
-    return antwort_privat(send_file(io.BytesIO(daten), mimetype="text/csv", as_attachment=True, download_name=name))
+    return antwort_privat(mit_dateiname(send_file(io.BytesIO(daten), mimetype="text/csv", as_attachment=True,
+                                                  download_name=name), name))

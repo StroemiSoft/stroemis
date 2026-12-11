@@ -96,24 +96,93 @@ def _naechste_text(item, s):
     return datum_text(item["next_due_on"]) or "keine"
 
 
-def _hinweis(item, s, aussonderung):
-    """Der Kasten oben – wie das Banner der Artikelansicht."""
+# Die Kästen oben auf Seite 1 – dieselben Titel und Sätze wie die Banner der Artikelansicht (material.js: Artikelseite,
+# mangelBanner, rueckrufBanner; UI/UX-Audit DP-08). Wer dort einen Satz ändert, ändert ihn hier auch –
+# tests/test_ux_pdf_lebenslauf_browser.py legt beide nebeneinander.
+AUSSER_DIENST = "Dieser Artikel ist außer Dienst und darf nicht mehr verwendet werden."
+BIS_FREIPRUEFUNG = "bis eine Freiprüfung ihn freigibt."
+LEBENSDAUER_ERREICHT = "Nicht mehr verwenden, prüfen lassen und aussondern."
+NEU_EINGANG = "Die Eingangsprüfung steht aus. Bis dahin nicht einsetzen."
+# Der Handlungssatz unter einer Mangelmeldung – je nachdem, ob das Konto den Artikel verwaltet (wie mangelBanner).
+MANGEL_TUN = {
+    True: "Nicht verwenden – beiseitelegen. Freigeben kann ihn nur ein Prüfer mit einer Prüfung („einsatzbereit“).",
+    False: ("Nicht verwenden – beiseitelegen und beim Materialwart abgeben. Freigeben kann ihn nur ein Prüfer mit einer "
+            "Prüfung („einsatzbereit“)."),
+}
+RUECKRUF_GRUND = {"gesperrt": "gesperrt", "geprueft": "nach dem Rückruf geprüft", "ausgesondert": "ausgesondert"}
+
+
+def _sperr_text(item, empf):
+    """Der Sperrgrund wie im Banner: „Aussonderung empfohlen“, „als verloren gemeldet (…)“ oder der gespeicherte Grund."""
+    grund = item["lock_reason"] or ""
+    if empf and "aussondern empfohlen" in grund:
+        return "Aussonderung empfohlen"
+    if item["lock_state"] == "verloren":
+        m = re.fullmatch(r"Verlust(?:: ([\s\S]*))?", grund or "Verlust")
+        return f"als verloren gemeldet{f' ({m.group(1)})' if m.group(1) else ''}" if m else grund
+    return grund
+
+
+def _hinweise(item, s, aussonderung):
+    """Die Kästen oben – je Banner der Artikelansicht einer, in derselben Reihenfolge: ausgesondert, gesperrt bzw.
+    Aussonderung empfohlen, je offene Mangelmeldung (Melder und Text nur, wenn das Konto sie sehen darf – wie im
+    Verlauf), Lebensdauer erreicht, neu und je laufender Rückruf, der den Artikel betrifft. rot: wie die roten Banner."""
+    from . import mangel, pruefung, rechte, rueckruf
+    out = []
     if s == "ausgesondert":
-        text = "Dieser Artikel ist außer Dienst und darf nicht mehr verwendet werden."
+        text = AUSSER_DIENST
         if aussonderung:
             text = (f"Ausgesondert am {datum_text(aussonderung['inspected_on'])} – {aussonderung['reason']}"
                     + (f" (Aussonderungsprotokoll {aussonderung['protocol_id']})" if aussonderung["protocol_id"] else "")
                     + ". " + text)
-        return {"titel": "AUSGESONDERT", "text": text}
-    if s == "gesperrt":
-        titel = "VERLOREN GEMELDET (GESPERRT)" if item["lock_state"] == "verloren" else "GESPERRT"
-        return {"titel": titel, "text": (f"{item['lock_reason']}. " if item["lock_reason"] else "")
-                + "Nicht verwenden, bis eine Freiprüfung ihn freigibt."}
+        return [{"titel": "AUSGESONDERT", "text": text, "rot": False}]
+    empf = pruefung.aussonderung_empfohlen(item)
+    empf_zeile = ""
+    if empf:
+        empf_zeile = (f"Empfohlen von {empf['pruefer'] or 'Prüfer'} am {datum_text(empf['datum'])}"
+                      + (f" (Protokoll {empf['protokoll_id']})" if empf["protokoll_id"] else "")
+                      + (f": {empf['grund']}" if empf["grund"] else "") + ". Aussondern kann der Materialwart.")
+    offene = mangel.offene_json(item, mangel.darf_inhalt(item))
+    verwaltet = bool(offene) and bool(rechte.rechte_artikel(item)["verwalten"])
+    offene.sort(key=lambda m: m["created_at"], reverse=True)          # wie am Artikel: die neueste zuerst
+    sperr_text = _sperr_text(item, empf)
+    gesperrt = s == "gesperrt"
+    durch_mangel = (item["lock_reason"] or "").startswith("Mangel gemeldet am ") and bool(offene)
+    im_mangel = gesperrt and not durch_mangel and bool(offene)
+    if gesperrt and not durch_mangel and not im_mangel:
+        tun = "Taucht er wieder auf: nicht verwenden" if item["lock_state"] == "verloren" else "Nicht verwenden"
+        out.append({"titel": "GESPERRT", "rot": True,
+                    "text": (f"{sperr_text}. " if sperr_text else "") + f"{tun}, {BIS_FREIPRUEFUNG}"
+                    + (f" {empf_zeile}" if empf_zeile else "")})
+    elif empf and not im_mangel:
+        out.append({"titel": "AUSSONDERUNG EMPFOHLEN", "text": empf_zeile, "rot": True})
+    for i, m in enumerate(offene):
+        zeilen = []
+        if im_mangel and i == 0:
+            zeilen.append(f"Außerdem gesperrt{f': {sperr_text}' if sperr_text else ''}." + (f" {empf_zeile}" if empf_zeile else ""))
+        if m["description"]:
+            zeilen.append(m["description"])
+        if m["wieder_offen"]:
+            jetzt = ERGEBNISSE.get(m["wieder_offen"]["ergebnis"], m["wieder_offen"]["ergebnis"])
+            zeilen.append(f"Freiprüfung später berichtigt (jetzt: {jetzt}) – die Meldung ist wieder offen, die nächste "
+                          "Freiprüfung hakt sie ab.")
+        zeilen.append(MANGEL_TUN[verwaltet])
+        out.append({"titel": f"MANGEL GEMELDET am {zeit_text(m['created_at'])}" + (f" · von {m['melder']}" if m["melder"] else ""),
+                    "text": "\n".join(zeilen), "rot": True})
     if s == "lebensdauer":
-        return {"titel": "LEBENSDAUER ERREICHT", "text": "Aussondern."}
+        out.append({"titel": "LEBENSDAUER ERREICHT", "text": LEBENSDAUER_ERREICHT, "rot": True})
     if s == "neu":
-        return {"titel": "NEU", "text": "Die Eingangsprüfung steht aus. Bis dahin nicht einsetzen."}
-    return None
+        # „NEU – … Bis dahin nicht einsetzen.“ rot wie gesperrt (Maßnahmenplan 08.12.2026, Phase 1, F8; vorher grau).
+        out.append({"titel": "NEU", "text": NEU_EINGANG, "rot": True})
+    for r in rueckruf.aktive_fuer_artikel(item):
+        offen = r["zustand"] != "erledigt"
+        zustand = "offen – noch nicht gesperrt und nicht mit dem Rückruf geprüft" if offen else (
+            "erledigt" + (f" – {RUECKRUF_GRUND[r['grund']]}" if r["grund"] in RUECKRUF_GRUND else ""))
+        out.append({"titel": f"RÜCKRUF: {r['title']}", "rot": offen,
+                    "text": f"Seit {ortszeit(r['created_at']).strftime('%d.%m.%Y')} · "
+                            + ("alle Artikel des Produkts" if r["alle"] else "betrifft diese Seriennummer")
+                            + f" · für diesen Artikel {zustand}. Beschreibung und Meldung des Herstellers unter „Rückrufe“."})
+    return out
 
 
 def _zustand(item, produkt, s, tag, baum_pfad):
@@ -274,12 +343,12 @@ def daten(iid, stand=None):
         # am Prüftag galt, steht im jeweiligen Protokoll. Nicht in protokoll._artikel: sonst stünde es im Prüfprotokoll.
         "bestandteile": teilnummern.pdf_zeilen(item),
         "zustand": _zustand(item, produkt, s, tag, baum_pfad),
-        "hinweis": _hinweis(item, s, aussonderung),
+        "hinweise": _hinweise(item, s, aussonderung),
         "pruefungen": pruefungen,
         "durchgaenge": _durchgaenge(iid, baum_pfad),
         "rueckrufe": _rueckrufe(item),
         "ereignisse": journal_zeilen(list(reversed(eintraege)), verweise, mit_entitaet={"product"},
-                                     maengel=_maengel(item)),
+                                     maengel=_maengel(item), pdf=True),
         "ereignisse_gekuerzt": gekuerzt,
     }
 

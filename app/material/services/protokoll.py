@@ -68,8 +68,13 @@ def datum_text(s):
         return s
 
 
+# Pfadtrenner der Protokolle: „ / “ wie Oberfläche, CSV und Import (UI/UX-Audit DP-07, Entscheidung „für alles a“, 12).
+# Bis zum 11.12.2026 stand hier „ › “ – festgeschriebene Protokolle behalten ihn, nur neu gesetzte schreiben „ / “.
+PFADTRENNER = " / "
+
+
 def _pfad_text(fid):
-    return " › ".join(o["name"] for o in bestand.pfad(fid)) if fid else ""
+    return PFADTRENNER.join(o["name"] for o in bestand.pfad(fid)) if fid else ""
 
 
 def protokoll_id(art, nummer, ts):
@@ -354,7 +359,7 @@ def _png(png):
 
 def _artikel(item, produkt, ordner_id):
     from . import pdf
-    kategorie = " › ".join(k["name"] for k in katalog.kategorie_pfad(produkt["category_id"]))
+    kategorie = PFADTRENNER.join(k["name"] for k in katalog.kategorie_pfad(produkt["category_id"]))
     gliederung = bestand.gliederung_von(ordner_id) if ordner_id else None
     url = qr.adresse(item["qr_token"])
     # Der Name mit der Beschreibung als Zusatz dahinter, ohne Strich und grau wie in der Oberfläche (basis.html, Makro
@@ -675,9 +680,11 @@ def _eintraege(r):
             continue
         zustand = durchgang._zustand(z, geschlossen=True)
         x = pruefungen.get(z["pruefung_id"]) if z["pruefung_id"] else None
-        ausnahme = ""
+        # Ausnahme: Grund als Fließtext, „Name, Datum“ für sich – im PDF ohne Silbentrennung (UI/UX-Audit DP-11).
+        ausnahme, ausnahme_von = "", ""
         if z["excluded_reason"]:
-            ausnahme = f"{z['excluded_reason']} ({z['excluded_by_name']}, {ortszeit(z['excluded_at']).strftime('%d.%m.%Y') if z['excluded_at'] else ''})"
+            ausnahme = z["excluded_reason"]
+            ausnahme_von = f"{z['excluded_by_name']}, {ortszeit(z['excluded_at']).strftime('%d.%m.%Y') if z['excluded_at'] else ''}"
         name, zusatz = katalog.produkt_teile(a, a["product_description"])
         vormals = _vormals(a["id"], x["id"], a["serial_no"]) if x else None
         produkt_vormals = _vormals(a["id"], x["id"], a["product_id"], "product_id") if x else None
@@ -701,6 +708,7 @@ def _eintraege(r):
                       "urkunde": x["inspector_certificate"] if x else "", "protokoll_id": (x["protocol_id"] or "") if x else "",
                       "datei_sha256": (x["file_sha256"] or "") if x else "",
                       "berichtigung": bool(x and x["corrects_inspection_id"]), "ausnahme": ausnahme,
+                      "ausnahme_von": ausnahme_von,
                       "_kette": ketten.get(heimat) if heimat in zweig else None, "_item": a["id"]})
     return liste
 
@@ -730,7 +738,7 @@ def set_ordner_von(eintraege, wurzel):
 
 def _ordnung(e, wurzel):
     """Sortierschlüssel der Artikelliste: der Weg unter wurzel als Folge von Ordnern (nicht als Text – „Rucksack 1-B“
-    stünde sonst zwischen „Rucksack 1“ und „Rucksack 1 › Tasche“), auf jeder Ebene erst die Artikel direkt im Ordner,
+    stünde sonst zwischen „Rucksack 1“ und „Rucksack 1 / Tasche“), auf jeder Ebene erst die Artikel direkt im Ordner,
     dann Unterordner, die kein Set sind, dann die Sets – so stehen die Artikel eines Sets sicher zusammen. Artikel, die
     den Bereich verlassen haben, stehen am Ende."""
     unter = _unter(e, wurzel)

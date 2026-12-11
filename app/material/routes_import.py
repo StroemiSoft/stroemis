@@ -11,6 +11,7 @@ import json
 from flask import jsonify, redirect, render_template, request, send_file, url_for
 
 from ..auth import current_user, json_body
+from . import services
 from .routes import _bezug_seite, _fehlerseite, _seite, api, seiten
 from .services import Abgelehnt, bestand, bestandsimport, eingabe, kennung, wahr
 from .services.rechte import _bezug, darf, requires_folder, zugang, zugang_meldung
@@ -78,7 +79,8 @@ def nacharbeit_csv(fid):
         daten, name = bestandsimport.nacharbeit_csv(fid)
     except Abgelehnt as exc:
         return render_template("error.html", user=u, code=exc.code, message=str(exc)), exc.code
-    return _privat(send_file(io.BytesIO(daten), mimetype="text/csv", as_attachment=True, download_name=name))
+    resp = send_file(io.BytesIO(daten), mimetype="text/csv", as_attachment=True, download_name=name)
+    return _privat(services.mit_dateiname(resp, name))
 
 
 # --- Import -------------------------------------------------------------------------------------------------------

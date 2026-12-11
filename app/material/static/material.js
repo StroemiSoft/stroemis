@@ -645,7 +645,7 @@
   // (bestand.demo_sql) – auch ein echtes Katalogprodukt im Beispielbestand.
   const DEMO_ARTIKEL = "DEMO – nicht für echte Prüfungen. Dieser Artikel gehört zu den Demodaten.";
   const leer = (text) => `<p class="leerzustand">${esc(text)}</p>`;
-  // Aus einem Ordnerpfad „A / B / C“ bzw. „A › B › C“ (Set-Protokolle, protokoll.py) nur „C“ – Spalte „Ablage“ im Durchgang
+  // Aus einem Ordnerpfad „A / B / C“ (bzw. „A › B › C“ aus Set-Protokollen vor dem 11.12.2026, DP-07) nur „C“ – Spalte „Ablage“ im Durchgang
   // und Set-Protokolle (B13; am Laptop brach die Spalte vorher in bis zu sieben Zeilen); der ganze Pfad steht dann im title.
   const letztesGlied = (pfad) => String(pfad || "").split(/ [/›] /).pop();
   /* Ausgegraute Hauptknöpfe (UI/UX vor dem Merge, B1): aria-disabled statt disabled. Der Knopf bleibt mit Tab
@@ -2241,7 +2241,7 @@
   // So viele Spalten hat die Artikelliste mit diesen opts (Überschriften und „weitere anzeigen“ über die ganze Breite).
   const artikelSpalten = (opts) => 7 + [opts.auswahl, opts.kategorie, opts.person, opts.pfad, opts.pruefen].filter(Boolean).length;
   /* Ordnerseite (Wunsch vom 05.11.2026): je Gruppe ein eigener <tbody> – zuerst die Artikel direkt im Ordner (ohne
-     Überschrift), dann je Unterordner eine Überschriftzeile mit dem Pfad relativ zum Ordner („Lager › Regal 3“) als Link,
+     Überschrift), dann je Unterordner eine Überschriftzeile mit dem Pfad relativ zum Ordner („Lager / Regal 3“) als Link,
      der Zahl und – bei Mehrfachauswahl – einem Häkchen für die geladenen Artikel der Gruppe. Hat eine Gruppe mehr
      Treffer, als geladen sind, steht darunter „Weitere n anzeigen“. opts.gruppen: [{id, pfad, gesamt, system_kind}]
      vom Server; die Zeilen kommen gruppenweise hintereinander (folder_id). */
@@ -2249,7 +2249,7 @@
     const n = artikelSpalten(opts);
     return opts.gruppen.map((g) => {
       const zeilen = liste.filter((a) => a.folder_id === g.id);
-      const titel = esc(g.pfad.join(" › "));
+      const titel = esc(g.pfad.join(" / "));
       const zahl = `<span class="small muted mat-zweig-zahl">${plural(g.gesamt, "Artikel", "Artikel")}</span>`;
       // Gesperrte und ausgesonderte Artikel lassen sich nicht verschieben – „Gesperrt“ bekommt kein Häkchen, die leere
       // Zelle hält die Überschrift über der Spalte „Inventar-Nr.“.
@@ -6967,8 +6967,8 @@
     try { d = await api(`${API}/formular-pool/${pf}/kandidaten`); } catch (e) { toast(e.message, true); return; }
     const titel = d.formular.titel || "ohne Titel";
     const heimat = d.kategorien.length ? d.kategorien[0] : null;
-    // Unter der Heimat nur der Weg ab dort („Abseilgeräte › Mit Panik“), die Heimat selbst mit ihrem Namen.
-    const relativ = (k) => (heimat && k.pfad.length > heimat.pfad.length ? k.pfad.slice(heimat.pfad.length) : [k.name]).join(" › ");
+    // Unter der Heimat nur der Weg ab dort („Abseilgeräte / Mit Panik“), die Heimat selbst mit ihrem Namen.
+    const relativ = (k) => (heimat && k.pfad.length > heimat.pfad.length ? k.pfad.slice(heimat.pfad.length) : [k.name]).join(" / ");
     const nachKat = {};
     d.kategorien.forEach((k) => { nachKat[k.id] = k; });
     const vorher = new Set([...d.kategorien.filter((k) => k.gewaehlt).map((k) => `k${k.id}`),
@@ -7092,10 +7092,10 @@
           // Aktiviert wird die neueste Version (wie „Aktivieren“ im Kopf ihrer Seite) – ohne aktive Version ist sie der Link.
           aktivieren: x.neueste_version ? ` data-id="${x.id}" data-version="${x.neueste_version.id}" aria-label="${esc(`„${x.titel || "ohne Titel"}“ Version ${x.neueste_version.version} aktivieren`)}"` : " hidden" })}</div></li>`;
     const gruppe = (k) => `<section class="mat-pool-gruppe" data-such="${esc(k.pfad.join(" ").toLowerCase())}">
-        <div class="mat-pool-kopf"><h2><a href="/materialablage/katalog?kategorie=${k.id}">${k.pfad.map(esc).join(" › ")}</a> ${demoMarke(k.demo)}</h2>
+        <div class="mat-pool-kopf"><h2><a href="/materialablage/katalog?kategorie=${k.id}">${k.pfad.map(esc).join(" / ")}</a> ${demoMarke(k.demo)}</h2>
           ${eigenerStandard(k) ? "" : `<p class="small mat-pool-standard">${standardHtml(k)}</p>`}</div>
         ${k.formulare.length ? `<ul class="mat-pool-liste">${k.formulare.map((x) => zeile(x, k)).join("")}</ul>` : ""}</section>`;
-    const pfadNur = kategorie && d.kategorien.length ? d.kategorien[0].pfad.join(" › ") : "";
+    const pfadNur = kategorie && d.kategorien.length ? d.kategorien[0].pfad.join(" / ") : "";
     inhalt.innerHTML = `<div class="mat-suchzeile mat-suchzeile-kopf mat-pool-suche"><input type="search" id="pool-q" placeholder="Formular, Kategorie oder Produkt suchen" data-kurz="Formular, Kategorie, Produkt|Formular oder Produkt" aria-label="Prüfformulare durchsuchen: Titel, Kategorie oder Produkt" autocomplete="off" ${TASTATUR_SUCHE}></div>
       ${kategorie && (d.auswahl || []).length ? `<div class="mat-pfad">${poolPfad(d.auswahl)}</div>` : ""}
       <div class="page-head"><h1>Prüfformulare${anleitungKopf("formulare")}</h1>
@@ -7129,7 +7129,7 @@
     suchen();
     aktionen = {
       anlegen: () => formularAnlegenDialog({ kategorie, quellen: d.kategorien.filter((k) => k.formulare.some((x) => x.link))
-        .map((k) => ({ gruppe: k.pfad.join(" › "), formulare: k.formulare.filter((x) => x.link).map((x) => ({
+        .map((k) => ({ gruppe: k.pfad.join(" / "), formulare: k.formulare.filter((x) => x.link).map((x) => ({
           version: x.link, nummer: (x.aktive_version || x.neueste_version).version, titel: x.titel })) })) }),
       zuweisen: (b) => zuweisenDialog(+b.dataset.id, () => zeigen(formulare)),
       // Ohne aktive Version neben dem ausgegrauten „Zuweisen“: aktivieren, danach ist „Zuweisen“ frei.

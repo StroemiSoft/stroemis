@@ -837,7 +837,7 @@ def _darstellung(export, gesetzt):
                  "artikel": [zeile], "ohne_protokoll": 0, "set_protokolle": []}
         with app.app_context():
             html = pdf._vorlagen().get_template("material/pdf/sammelprotokoll.html").render(**daten)
-        assert '<div class="wert">Testwerk HMS Beta <span class="zusatz">Twistlock</span></div>' in html, html[-3000:]
+        assert '<div class="wert name">Testwerk HMS Beta <span class="zusatz">Twistlock</span></div>' in html, html[-3000:]
         # Ein Zusatz von Hand im Modellnamen (Beschreibung leer): im PDF wie eine Beschreibung, ohne Strich; das Feld
         # „Modell“ nennt den Teil davor. Im Katalog bleibt der Modellname, wie er ist.
         r = kp.put(f"/api/material/produkte/{ids['gurt']}", json={"model": "Gurt Alpha | Platzhalter"})

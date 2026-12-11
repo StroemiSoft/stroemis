@@ -193,7 +193,7 @@ def test_a12_export_a13_fehlerseiten():
             r = c.get(f"/api/wiki/pages/{pid}/export{args}", headers=H)
             assert r.status_code == 200
             name = r.headers["Content-Disposition"]
-            assert re.search(r'filename=DEMO-Export_\d{4}-\d{2}-\d{2}_\d{4}\.' + endung, name), name
+            assert re.search(r'filename="DEMO-Export_\d{4}-\d{2}-\d{2}_\d{4}\.' + endung, name), name
         wiki = lies("app/static/js/wiki.js")
         assert wiki.count("export?stand=${Date.now()}") == 2 and "export?children=1&stand=${Date.now()}" in wiki
 

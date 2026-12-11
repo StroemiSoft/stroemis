@@ -9,13 +9,21 @@
 {% block keywords %}strömis-bericht {{ kopf.jahr }}{% endblock %}
 {% block rand_unten %}16mm{% endblock %}
 {% block kopf_rechts %}Materialablage · Jahresbericht{% endblock %}
-{# string(titel) ist die Überschrift (h1), string(stand) der Zeitpunkt aus dem Kopf. #}
-{% block fuss_links %}string(titel) " · Stand " string(stand) " · kein Prüfnachweis"{% endblock %}
+{# string(fusstitel) ist die Überschrift (h1), ein langer Ordnername darin nach der Breite gekürzt (.fusstitel im Kopf,
+   kopf.fuss_ordner aus bericht.pdf), string(stand) der Zeitpunkt aus dem Kopf. Der Fuß bleibt einzeilig (UI/UX-Audit
+   DP-05): 150 mm breit (bericht.FUSS_BREITE_PT), rechts nur „Seite x von y“. #}
+{% block fuss_links %}string(fusstitel) " · Stand " string(stand) " · kein Prüfnachweis"{% endblock %}
+{% block fuss_breite_links %}150mm{% endblock %}
+{% block fuss_breite_rechts %}30mm{% endblock %}
 {% block demo_hinweis %}Dieser Bericht enthält {{ kopf.demo }} DEMO-Artikel aus der Demo-Umgebung von {{ dokument.plattform }} – nicht für echte Nachweise.{% endblock %}
 
 {% block stil %}
 .kopf-id .stand { string-set: stand content(); }
 .kopf-id .pid { font-size: 13pt; }
+/* „Stand …, … Uhr“ als eigene Zeile, nie umbrochen – vorher stand „Uhr“ allein in der dritten Zeile (DP-05). */
+.kopf-id .zeit.nowrap { white-space: nowrap; }
+/* Nur für den Fuß: unsichtbar, aber gesetzt – string-set wirkt nur an Elementen mit Box (nicht bei display: none). */
+.fusstitel { string-set: fusstitel content(); position: absolute; visibility: hidden; }
 table.zahlen { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 2mm; }
 table.zahlen td { padding: .8mm 1.5mm; border-bottom: .5pt solid var(--linie); vertical-align: top; }
 table.zahlen td.zahl { text-align: right; width: 18mm; font-weight: 700; color: var(--schwarz); }
@@ -54,8 +62,11 @@ h2 { break-after: avoid; }
 {% block kopf_id %}
       <div class="lbl">Kalenderjahr</div>
       <div class="pid">{{ kopf.jahr }}</div>
-      <div class="zeit">Stichtag {{ kopf.stichtag }} · Stand <span class="stand">{{ dokument.stand }}</span></div>
+      <div class="zeit">Stichtag {{ kopf.stichtag }}</div>
+      <div class="zeit nowrap">Stand <span class="stand">{{ dokument.stand }}</span></div>
       <div class="zeit">nicht festgeschrieben</div>
+      {#- Der Titel für den Fuß: wie die Überschrift, der Ordnername so gekürzt („…“), dass der Fuß eine Zeile bleibt. #}
+      <span class="fusstitel">{{ "[DEMO] " if dokument.demo }}Jahresbericht {{ kopf.fuss_ordner }} {{ kopf.jahr }}</span>
     {% endblock %}
 
 {% macro demo_marke(x) -%}
@@ -103,7 +114,7 @@ h2 { break-after: avoid; }
     <thead><tr><th scope="col">Ordner</th><th scope="col" class="zahl">Bestand</th><th scope="col" class="zahl">einsatzbereit</th><th scope="col" class="zahl">bald fällig</th><th scope="col" class="zahl">überfällig</th><th scope="col" class="zahl">neu</th><th scope="col" class="zahl">gesperrt</th><th scope="col" class="zahl">Lebensd.</th><th scope="col" class="zahl">ausges.</th></tr></thead>
     <tbody>
     {%- for u in bestand.unterordner %}
-      <tr><td>{{ u.name }}{% if u.kennzeichen %}<span class="kennzeichen">{{ u.kennzeichen }}</span>{% endif %}{{ demo_marke(u) }}</td>
+      <tr><td class="name">{{ u.name }}{% if u.kennzeichen %}<span class="kennzeichen">{{ u.kennzeichen }}</span>{% endif %}{{ demo_marke(u) }}</td>
         <td class="zahl">{{ u.bestand }}</td><td class="zahl">{{ u.zaehlung.einsatzbereit }}</td><td class="zahl">{{ u.zaehlung.bald_faellig }}</td>
         <td class="zahl">{{ u.zaehlung.ueberfaellig }}</td><td class="zahl">{{ u.zaehlung.neu }}</td><td class="zahl">{{ u.zaehlung.gesperrt }}</td>
         <td class="zahl">{{ u.zaehlung.lebensdauer }}</td><td class="zahl">{{ u.zaehlung.ausgesondert }}</td></tr>
@@ -153,7 +164,7 @@ h2 { break-after: avoid; }
     <thead><tr><th scope="col">Inventarnummer</th><th scope="col">Produkt</th><th scope="col">letzte Prüfung</th><th scope="col"></th></tr></thead>
     <tbody>
     {%- for x in pruefungen.nicht_geprueft %}
-      <tr><td class="mono">{{ x.inventarnummer }}</td><td>{{ x.produkt }}</td><td class="datum">{{ x.letzte }}</td><td>{{ demo_marke(x) }}</td></tr>
+      <tr><td class="mono">{{ x.inventarnummer }}</td><td class="name">{{ x.produkt }}</td><td class="datum">{{ x.letzte }}</td><td>{{ demo_marke(x) }}</td></tr>
     {%- endfor %}
     </tbody>
   </table>
@@ -169,7 +180,7 @@ h2 { break-after: avoid; }
     <thead><tr><th scope="col">Durchgang</th><th scope="col">Zeitraum</th><th scope="col">Stand · Sammelprotokoll</th><th scope="col" class="zahl">Artikel</th><th scope="col" class="zahl">erledigt</th><th scope="col" class="zahl">ausgen.</th><th scope="col" class="zahl">nicht gepr.</th></tr></thead>
     {%- for r in durchgaenge %}
     <tbody{{ ' class="hoch"' | safe if r.ausnahmen | length > 20 }}>
-      <tr><td>{{ r.titel }}{{ demo_marke(r) }}</td><td>{{ r.zeitraum }}</td>
+      <tr><td class="name">{{ r.titel }}{{ demo_marke(r) }}</td><td>{{ r.zeitraum }}</td>
         <td>{{ r.stand }}{% if r.protokoll_id %} · <span class="mono">{{ r.protokoll_id }}</span>{% endif %}</td>
         <td class="zahl">{{ r.gesamt }}</td><td class="zahl">{{ r.erledigt }}</td><td class="zahl">{{ r.ausgenommen }}</td>
         <td class="zahl">{{ r.nicht_geprueft if r.stand != "offen" else r.offen ~ " offen" }}</td></tr>
@@ -194,7 +205,7 @@ h2 { break-after: avoid; }
     <thead><tr><th scope="col">Prüfer</th><th scope="col">Urkundennummer</th><th scope="col" class="zahl">Prüfungen</th></tr></thead>
     <tbody>
     {%- for p in pruefer.pruefer %}
-      <tr><td>{{ p.name }}</td><td class="mono">{{ p.urkunde }}</td><td class="zahl">{{ p.n }}</td></tr>
+      <tr><td class="name">{{ p.name }}</td><td class="mono">{{ p.urkunde }}</td><td class="zahl">{{ p.n }}</td></tr>
     {%- else %}
       <tr><td colspan="3" class="hinweis">keine Prüfungen</td></tr>
     {%- endfor %}
@@ -207,7 +218,7 @@ h2 { break-after: avoid; }
     <thead><tr><th scope="col">Name</th><th scope="col" class="zahl">Aussonderungen</th></tr></thead>
     <tbody>
     {%- for p in pruefer.aussonderungen_durch %}
-      <tr><td>{{ p.name }}</td><td class="zahl">{{ p.n }}</td></tr>
+      <tr><td class="name">{{ p.name }}</td><td class="zahl">{{ p.n }}</td></tr>
     {%- endfor %}
     </tbody>
   </table>
@@ -252,7 +263,7 @@ h2 { break-after: avoid; }
     <thead><tr><th scope="col">Datum</th><th scope="col">Inventarnummer</th><th scope="col">Produkt</th><th scope="col">Grund{% if kopf.pruefer_nennen %} · durch{% endif %}</th><th scope="col"></th></tr></thead>
     <tbody>
     {%- for a in aussonderungen.liste %}
-      <tr class="{{ hoch([a.grund, a.durch]) | trim }}"><td class="datum">{{ a.datum }}</td><td class="mono">{{ a.inventarnummer }}</td><td>{{ a.produkt }}</td>
+      <tr class="{{ hoch([a.grund, a.durch]) | trim }}"><td class="datum">{{ a.datum }}</td><td class="mono">{{ a.inventarnummer }}</td><td class="name">{{ a.produkt }}</td>
         <td class="text">{{ a.grund }}{% if a.durch %} · durch {{ a.durch }}{% endif %}{% if a.protokoll_id %} · <span class="mono">{{ a.protokoll_id }}</span>{% endif %}</td><td>{{ demo_marke(a) }}</td></tr>
     {%- endfor %}
     </tbody>

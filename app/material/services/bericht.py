@@ -64,6 +64,12 @@ FUSS = ("Zahlen zum Stichtag; der Bericht ist kein Prüfnachweis – Nachweise s
         "Historie mit.",
         "Berichtigungen ändern Zahlen rückwirkend; Stand ist der Erstellungszeitpunkt.")
 
+# Fuß des PDFs (bericht.html: Block fuss_breite_links, Schrift aus @page in basis.html): eine Zeile, der Ordnername darin
+# nach der Breite gekürzt (UI/UX-Audit DP-05) – mit 5 % Reserve für Unterschneidung und Ersatzschrift.
+FUSS_BREITE_PT = 150 / 25.4 * 72
+FUSS_GROESSE_PT = 7.5
+FUSS_RESERVE = 0.95
+
 # Die Zweigmenge: einmal je Anfrage als Liste der Artikelkennungen (Parameter :zweig), siehe Kopf.
 MENGE = "i.id IN (SELECT value FROM json_each(:zweig))"
 # Prüfungen, die im Jahr zählen (x = mat_inspection): abgeschlossen, keine Aussonderung, Prüftag im Jahr, nicht durch
@@ -543,6 +549,11 @@ def pdf(fid, jahr, sicht=None, pruefer_nennen=False):
     festgeschrieben; Listen gekürzt (_kappen)."""
     from . import pdf as pdf_dienst
     d = _kappen(daten(fid, jahr, sicht, pruefer_nennen))
+    # Der Ordnername im Fuß – gekürzt nach der Breite, die neben Vorsatz, Jahr, Stand und „kein Prüfnachweis“ bleibt.
+    rest = (("[DEMO] " if d["dokument"]["demo"] else "") + f"Jahresbericht  {jahr} · Stand {d['dokument']['stand']}"
+            " · kein Prüfnachweis")
+    d["kopf"]["fuss_ordner"] = pdf_dienst.gekuerzt(
+        d["kopf"]["ordner"], FUSS_BREITE_PT * FUSS_RESERVE - pdf_dienst.breite(rest, FUSS_GROESSE_PT), FUSS_GROESSE_PT)
     return (pdf_dienst.rendern("bericht", d),
             _name({"name": d["kopf"]["ordner"]}, jahr, d["dokument"]["demo"], pruefer_nennen, "Jahresbericht", ".pdf"))
 
@@ -583,4 +594,4 @@ def csv(fid, jahr, sicht=None, pruefer_nennen=False):
             "" if aus else x["maengel"],
             x["inspector_name"] if pruefer_nennen else "", (x["inspector_certificate"] or "") if pruefer_nennen else "",
             x["remarks"] or "", "ja" if x["demo"] else "nein"])
-    return export.csv_bytes(CSV_SPALTEN, zeilen), _name(o, jahr, demo, pruefer_nennen, "Pruefungen", ".csv")
+    return export.csv_bytes(CSV_SPALTEN, zeilen), _name(o, jahr, demo, pruefer_nennen, "Prüfungen", ".csv")

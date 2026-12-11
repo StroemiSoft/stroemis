@@ -40,6 +40,7 @@ STEMPEL_ZEICHEN = 128
 # rund 0,15 s); entpackt einmal je Prozess und als TrueType gereicht, bleibt es bei einem Mal.
 _SCHRIFTEN = {}
 _ZEICHEN = None                   # Zeichenvorrat der Schriften, siehe _zeichenvorrat()
+_BREITEN = None                   # Zeichenbreiten von DLRG Univers, siehe _breiten()
 _SCHRIFTSATZ = None               # Klasse, siehe _schriftsatz()
 
 log = logging.getLogger(__name__)
@@ -192,6 +193,34 @@ def _zeichenvorrat():
         _ZEICHEN = frozenset(z for z in map(chr, codes)
                              if unicodedata.category(z) not in ("Cc", "Cf", "Zl", "Zp", "Cs")) | _IMMER_ERLAUBT
     return _ZEICHEN
+
+
+def _breiten():
+    """Vorschubbreiten (in em) der Zeichen von DLRG Univers, Normalschnitt – einmal je Prozess gelesen."""
+    global _BREITEN
+    if _BREITEN is None:
+        from fontTools.ttLib import TTFont
+        schrift = TTFont(io.BytesIO(_schrift(os.path.join(SCHRIFT_DIR, "dlrg-univers-regular.woff2"))), lazy=True)
+        em, metrik = schrift["head"].unitsPerEm, schrift["hmtx"].metrics
+        _BREITEN = {chr(c): metrik[g][0] / em for c, g in schrift.getBestCmap().items() if g in metrik}
+    return _BREITEN
+
+
+def breite(text, groesse):
+    """Breite von text in pt bei groesse pt im Normalschnitt von DLRG Univers – ohne Unterschneidung; ein Zeichen, das
+    die Schrift nicht hat (es kommt aus der Ersatzschrift), zählt mit 1 em."""
+    b = _breiten()
+    return sum(b.get(z, 1.0) for z in text) * groesse
+
+
+def gekuerzt(text, platz, groesse):
+    """text so gekürzt („…“), dass er bei groesse pt höchstens platz pt breit ist (breite()) – nach der Breite, nicht
+    nach der Zahl der Zeichen: Großbuchstaben brauchen mehr Platz (UI/UX-Audit DP-05, Fuß des Jahresberichts)."""
+    if breite(text, groesse) <= platz:
+        return text
+    while text and breite(text.rstrip() + "…", groesse) > platz:
+        text = text[:-1]
+    return text.rstrip() + "…"
 
 
 def _sauber(text, vorrat):

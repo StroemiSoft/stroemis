@@ -48,6 +48,40 @@ def zeitstempel():
     return jetzt().strftime("%Y-%m-%d_%H%M")
 
 
+# --- Dateinamen der Downloads ----------------------------------------------------------------------------------------
+# Eine Regel für jede Datei, die die App ausliefert – Materialablage und Strömipedia (UI/UX-Audit DP-14, wie B13):
+# Teile mit „_“ verbunden, keine Leerzeichen, Gedankenstrich als „-“, Umlaute bleiben. Die Kopfzeile trägt den Namen
+# immer als filename* (UTF-8) und für alte Programme als ASCII-Ersatz mit „ue“ statt „ü“ – den Ersatz von send_file
+# (Werkzeug) verlöre das „ü“ ganz („Jahresprufung“).
+UMLAUTE = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss"})
+
+
+def dateiname(text, ersatz="Export"):
+    """Ein Teil eines Dateinamens aus Ordnername, Titel oder Nummer: Gedankenstriche werden „-“ („Lager – Regal“ →
+    „Lager-Regal“), Leerraum, Pfadtrenner und Sonderzeichen „_“ (nie zwei hintereinander), höchstens 120 Zeichen."""
+    name = re.sub(r"[‐-―−]", "-", text or "")
+    name = re.sub(r"[^\w.\-]+", "_", name, flags=re.UNICODE)
+    name = re.sub(r"_*-_*", "-", name)
+    name = re.sub(r"_+", "_", name).strip("_ .")
+    return name[:120].strip("_ .") or ersatz
+
+
+def anhang_kopf(name, art="attachment"):
+    """Content-Disposition eines Downloads: art „attachment“ (speichern) oder „inline“ (im Browser öffnen, PDFs); der
+    Name nach RFC 5987 (filename*) und als ASCII-Ersatz."""
+    import unicodedata
+    from urllib.parse import quote
+    ascii_name = unicodedata.normalize("NFKD", name.translate(UMLAUTE)).encode("ascii", "ignore").decode("ascii")
+    ascii_name = re.sub(r"[^\w.\-]+", "_", ascii_name) or "Export"
+    return f'{art}; filename="{ascii_name}"; ' + "filename*=UTF-8''" + quote(name, safe="")
+
+
+def mit_dateiname(resp, name, art="attachment"):
+    """Die Antwort (send_file) bekommt die Kopfzeile nach anhang_kopf – an jedem Download derselbe Aufbau."""
+    resp.headers["Content-Disposition"] = anhang_kopf(name, art)
+    return resp
+
+
 # --- Eingaben lesen ------------------------------------------------------------------------------
 
 def eingabe():

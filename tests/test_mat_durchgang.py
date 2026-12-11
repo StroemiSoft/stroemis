@@ -484,7 +484,7 @@ def test_set_protokolle_rechte_und_zip():
         # Das Set steht in der eigenen Spalte „Set“, nicht unter „Grund“ (Browserprüfung vom 25.10.2026).
         reihen = list(csv.DictReader(io.StringIO(verzeichnis), delimiter=";"))
         t_a = next(x for x in reihen if x["Protokoll-ID"] == s[t.a]["protocol_id"])
-        assert t_a["Set"] == "OG Setstadt › Fahrzeug › Rucksack A" and t_a["Grund"] == "" and t_a["Art"] == "Set-Protokoll"
+        assert t_a["Set"] == "OG Setstadt / Fahrzeug / Rucksack A" and t_a["Grund"] == "" and t_a["Art"] == "Set-Protokoll"
         assert all(x["Set"] == "" for x in reihen if x["Art"] == "Sammelprotokoll")
         assert sorted(n for n in namen if n.endswith(".pdf"))[0].startswith("Sammelprotokolle/")
         assert all(n.startswith("Set-Protokolle/") for n in namen if "/T-" in n)
@@ -559,7 +559,7 @@ def test_abschluss_zweistufig():
         s = _set_zeilen(t, rid)
         jahr = s[t.a]["protocol_id"].split("-")[1]
         assert sorted(z["protocol_id"] for z in s.values()) == [f"T-{jahr}-{n:06d}" for n in (4, 5, 6)]
-        assert s[t.c]["ordner"] == "OG Setstadt › Kiste C neu"
+        assert s[t.c]["ordner"] == "OG Setstadt / Kiste C neu"
         assert "Kiste C neu" in pdf_text(t.w.get(f"/materialablage/durchgang/{rid}/sammelprotokoll").data)
         ablage = os.path.join(tmp, "pdf", jahr)
         assert not [x for x in os.listdir(ablage) if x.endswith(protokoll.ZWISCHEN_ENDUNG)], os.listdir(ablage)
