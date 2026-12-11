@@ -16800,3 +16800,43 @@ umbauen“. Kein Schemaschritt (Schema bleibt 42), keine Änderung an der Schnit
 - **Tests:** `test_mat_bestand_browser` (Hinweis und Verweis nach dem Speichern und bei 1,5 s Netzverzögerung),
   `test_mat_antrag_browser` (id einmal, Sprungmarke „Prüfer“ führt zum Abschnitt), `test_mat_oberflaeche_browser`
   (Fokus der Nummernsuche beim Drehen in beide Richtungen).
+
+## UI/UX-Audit, Paket P1 „Datenverlust und Fehlbedienung“ (11.12.2026)
+
+Neun Befunde aus dem UI/UX-Audit (Gegenprüfungen) in allen Modulen, minimal-invasiv. Kein Schemaschritt (Schema bleibt 42),
+keine Änderung an der Schnittstelle, keine neue Journal-Aktion. Riegenkarten auch in CHANGELOG-Pruefungen.md.
+
+- **Materialablage, „Zuordnung lösen“ (L2-05):** „Lösen“ am Artikel läuft weiter sofort; die Meldung nennt jetzt die
+  Person („Zuordnung zu … gelöst“) und bietet „Rückgängig“ (ordnet wieder derselben Person zu, „Wieder zugeordnet an …“).
+  Nicht an einem ausgesonderten Artikel und nicht für ein deaktiviertes Konto – dort lehnt der Server das Zuordnen ab.
+  „Zuordnung lösen“ für gewählte Artikel (bis 500) fragt vorher nach: „Zuordnung von n Artikel lösen?“ mit der Folge
+  (niemandem mehr zugeordnet, die bisherige Person steht im Journal, neu zuordnen geht jederzeit); n zählt nur die
+  gewählten Artikel, die jemandem zugeordnet sind. Knopf „Zuordnung lösen“, nicht endgültig (rot gefüllt).
+- **Einführung, „Übung unterbrechen“ (EF-08):** Nach dem Unterbrechen (Rückfrage nach Esc oder Knopf in der Blase) zeigt
+  die echte Seite denselben Hinweis wie „Nicht jetzt“: „Die Übung findest du jederzeit im Profil unter „Einführungen“.“
+  – einmal, über die echte Ablage des Reiters (`stroemis-uebung-hinweis`).
+- **Strömipedia, Kommentare (L3-01):** Am Finger brachen die Aktionen eines Kommentars („Antworten“, „Bearbeiten“,
+  „Erledigt“, „Löschen“) bei 280 px um, und die 44-px-Tippflächen der Zeilen überlappten sich – ein Tipp auf „Antworten“
+  traf „Löschen“. Der Zeilenabstand folgt jetzt der Höhe der Trefferfläche (`.c-actions { gap: 28px 4px }` unter
+  `pointer: coarse`). „Erledigt“ meldet sich mit „Rückgängig“, das den Kommentar wieder öffnet.
+- **Strömipedia, „Verwerfen“ einer neuen Seite (WI-02):** fragt wie das Verlassen des Editors („Neue Seite verwerfen?“,
+  „Weiter bearbeiten“ / „Verwerfen“) – nur, wenn schon etwas eingegeben ist; vorher war der Text ohne Rückfrage weg. Bei
+  einem Kopf bis 280 px (Fold zugeklappt) lief die Knopfreihe über „☰“; dort steht „Verwerfen“ jetzt im Menü „⋯“.
+- **Strömipedia, Speicherstand (WI-03):** Bis 360 px Breite steht der Speicherstand als Zeichen an „⋯“ (grauer Punkt,
+  ✓ grün, ! rot), der volle Text im zugänglichen Namen, im `title` und oben im Menü „⋯“. Scheitert das Speichern (auch
+  ohne Netz), sagt es einmal ein Fehler-Toast („Nicht gespeichert: … Dein Text steht noch im Editor“), bis es wieder klappt.
+- **Strömipedia, Kontextleiste der Tabelle und Blöcke (WI-01):** steht an der angetippten Zelle bzw. am sichtbaren Teil
+  des Blocks (darunter, sonst darüber, sonst am unteren Rand), nicht mehr an der ganzen Tabelle – bei langen Tabellen
+  lag sie vorher außerhalb des Bildes. Am Finger bis 640 px Breite oder bis 500 px Höhe dockt sie unten im sichtbaren
+  Bereich an (`visualViewport`, auch über der Bildschirmtastatur) und rollt die Zelle darüber. Ein roter Rahmen markiert
+  die angetippte Zelle.
+- **Strömipedia und Riegenkarten, Tab im Editor (L4-03):** In beiden Toast-UI-Editoren (Strömipedia, „Beschreibung“ im
+  Leistungsdialog) führen Tab und Umschalt+Tab außerhalb von Listen und Tabellen aus dem Text zum nächsten bzw. vorigen
+  Bedienelement (vorher schluckte der Editor sie, wer nur die Tastatur hat, kam nicht heraus). In Listen rückt Tab weiter
+  ein, in Tabellen springt es weiter von Zelle zu Zelle; im „/“-Menü bleibt es beim Menü. Esc unverändert. Gemeinsam in
+  `S.tabDurchlassen` (common.js); Doku „Editor - Bedienung und Kuerzel“.
+- **Riegenkarten (L4-01, L4-G01):** siehe CHANGELOG-Pruefungen.md.
+- **Tests:** `test_ux_p1_wiki` (L3-01, WI-02, WI-03, WI-01), `test_ux_p1_riegen` (L4-01, L4-G01, L4-03),
+  `test_ux_p1_material` (L2-05, EF-08) – Browser, 280/360/740 px Touch und 1280 px Maus; gegen den alten Stand rot.
+  Angepasst: `test_plan_p6_editor` (B1: Tab verlässt den Text, Umschalt+Tab führt zurück – vorher blieb der Fokus darin),
+  `test_wiki_geraetetest` (Meldung nach „Erledigt“ mit „Rückgängig“).
