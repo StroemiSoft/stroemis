@@ -297,7 +297,7 @@ def filter_neben_leiste(u, daten):
                 assert f["werkzeuge"] <= 150 and f["albenFrei"] >= 6 and f["albenTrifft"], (breite, was, f)
                 # Ans Ende gerollt: Randhinweis links.
                 s.js("const z = document.getElementById('karten-filter'); z.scrollLeft = z.scrollWidth; true")
-                assert da(s, "document.getElementById('karten-filter').className === 'karten-filter rollt-links'", 5), s.js(FILTER)
+                assert da(s, "document.getElementById('karten-filter').className === 'karten-filter rollrand rollt-links'", 5), s.js(FILTER)
                 s.js("document.getElementById('panel-close').click(); true")
                 assert da(s, LEISTE_ZU, 5)
             fehlerfrei(s, f"Filter {breite}")
@@ -311,7 +311,7 @@ def filter_neben_leiste(u, daten):
         s.js("document.getElementById('btn-albums').click(); true")
         assert da(s, LEISTE_RUHT, 10)
         f = s.js(FILTER)
-        assert f["zeilen"] == 1 and not f["ueberlauf"] and f["klasse"] == "karten-filter", f
+        assert f["zeilen"] == 1 and not f["ueberlauf"] and f["klasse"] == "karten-filter rollrand", f   # Baustein .rollrand (DS-15), ohne Randhinweis
         fehlerfrei(s, "Filter 1280")
     finally:
         s.schliessen()

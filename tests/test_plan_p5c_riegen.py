@@ -402,8 +402,8 @@ def test_zeichen(u, laufend):
         ansicht(s, "matrix")
         z = json.loads(s.js(f"""JSON.stringify({{ anhang: document.querySelector('.zelle[data-tid="{tids[0]}"][data-lid="{lls[0]}"] .anhang').textContent,
           arbeit: (() => {{ const f = document.querySelector('.zelle[data-tid="{tids[1]}"][data-lid="{lls[3]}"] .sym.form-arbeit'); const r = f.getBoundingClientRect();
-                         return [f.textContent, Math.round(r.width), Math.round(r.height), getComputedStyle(f).borderTopStyle]; }})() }})"""))
-        assert z["anhang"] == "1 Anhang" and z["arbeit"][0] == "" and z["arbeit"][1] >= 12 and z["arbeit"][3] == "solid", z
+                         return [f.textContent, Math.round(r.width), Math.round(r.height), !!f.querySelector('svg.sym use[href="#sym-in-arbeit"]')]; }})() }})"""))
+        assert z["anhang"] == "1 Anhang" and z["arbeit"][0] == "" and z["arbeit"][1] >= 12 and z["arbeit"][3], z   # gezeichnet: Zeichen „in-arbeit“ (DS-04)
         # Bewertungsdialog einer offenen Zelle: Kriterien als Kästchen mit ✓/✗ und Wort.
         s.js(f"document.querySelector('.zelle[data-tid=\"{tids[0]}\"][data-lid=\"{lls[1]}\"]').click(); true")
         assert s.warte("!!document.querySelector('#bw-wahl')", 10)
