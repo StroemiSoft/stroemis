@@ -872,6 +872,10 @@ dialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-inde
 .map-tools .btn, .chip {
   box-shadow: var(--schatten-karte);
 }
+/* Tastaturfokus auf der Karte: derselbe Ring wie in allen Modulen (DS-06), der Kartenschatten bleibt dahinter. Vorher
+   ersetzte der Schatten den Ring, es blieb nur die dunkle Linie – auf der Karte kaum zu sehen (Nachbesserung GG-B01). */
+.map-tools .btn:focus-visible { box-shadow: var(--fokus-ring-knopf), var(--schatten-karte); }
+.chip:focus-visible { box-shadow: var(--fokus-ring), var(--schatten-karte); }
 .chip {
   background: var(--weiss); color: var(--anthrazit); border: 1px solid var(--weiss);
   border-radius: var(--radius); padding: 7px 11px; font: inherit; font-weight: 600; cursor: pointer; font-size: var(--fs-mittel);
@@ -1048,6 +1052,7 @@ dialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-inde
 /* Suchfeld und „Alben“ in einer Gruppe über der Karte: am Rechner 260 px Feld, am Telefon die ganze erste Zeile. */
 .karten-suche { display: flex; gap: 6px; margin: 0; flex: 0 1 auto; }
 .karten-suche input[type=search] { width: 260px; min-width: 0; margin: 0; box-shadow: var(--schatten-karte); }
+.karten-suche input[type=search]:focus { box-shadow: 0 0 0 4px var(--fokus-hof), var(--schatten-karte); }   /* Hof wie jedes Feld (GG-B01) */
 .karten-suche .btn { flex: none; }
 /* Offene Leiste am Rechner: Die Werkzeuge brechen links von ihr um, statt unter ihr zu verschwinden. */
 @media (min-width: 641px) {
@@ -3616,10 +3621,13 @@ html.tastatur .wiki-head, html.tastatur .wiki-head.editing-head { position: stat
   .lb-side .btn { min-height: 44px; }
   /* Trefferflächen für Sonder-Bedienelemente (UI/UX-Audit 11.12.2026, S15) – EINE Regel für alle Module: Schalter
      (.schalter, Zeilen mit Kästchen oder Auswahlpunkt) werden --ziel-min hoch. Elemente mit role="button" (Griffe,
-     Profilbilder, Kartenknöpfe), die Knöpfe und Auswahlfelder der Editor-Leisten und Links in Listenkarten (.listenkarte)
-     bekommen eine unsichtbare Fläche von mindestens --ziel-min um ihre Mitte – die Zeilen werden nicht höher (wie D9).
-     In den Editor-Leisten wächst sie nur nach oben und unten (die Knöpfe stehen dicht nebeneinander; Auswahlfelder
-     tragen kein ::after). Ausgenommen: Kommentar-
+     Profilbilder, Kartenknöpfe), die Knöpfe und Auswahlfelder der Editor-Leisten und Links in Listenkarten (.listenkarte –
+     Baustein für Welle 2, noch an keiner Stelle gesetzt) bekommen eine unsichtbare Fläche von mindestens --ziel-min um ihre Mitte –
+     die Zeilen werden nicht höher (wie D9). In den Editor-Leisten wächst sie nur nach oben und unten (die Knöpfe stehen
+     dicht nebeneinander; Auswahlfelder tragen kein ::after). In Editor-Leisten und Listenkarten liegt die Fläche HINTER
+     den Knöpfen und Links (z-index −1 in der eigenen Schicht der Leiste bzw. Karte): Bricht eine Leiste um oder stehen
+     Links in aufeinanderfolgenden Zeilen, trifft ein Tipp auf einen Knopf immer diesen Knopf, nie die Fläche des
+     Nachbarn; die Fläche greift nur in Lücken und Polsterung (Nachbesserung GG-A02). Ausgenommen: Kommentar-
      marken im Fließtext (eine Fläche dort träfe die Nachbarzeile) und der Seitenbaum (36 px, Wunsch vom 02.11.2026).
      :where() ohne Gewicht: Eigene Regeln einer Stelle (etwa position: absolute eines Griffs) gehen vor. */
   :where(.schalter, label.inline:has(> input:is([type=checkbox], [type=radio]))) { min-height: var(--ziel-min); }
@@ -3628,6 +3636,8 @@ html.tastatur .wiki-head, html.tastatur .wiki-head.editing-head { position: stat
     content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, var(--ziel-min)); height: max(100%, var(--ziel-min));
     transform: translate(-50%, -50%); }
   :where(.ed-bubble, .ed-ctx) :where(button)::after { width: 100%; }
+  :where(.listenkarte) { isolation: isolate; }   /* eigene Schicht (die Leisten haben sie durch ihren z-index) */
+  :where(:is(.ed-bubble, .ed-ctx) button, .listenkarte :is(a, .lnk))::after { z-index: -1; }
 }
 
 /* ============================================================================

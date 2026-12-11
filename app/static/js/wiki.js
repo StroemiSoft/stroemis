@@ -1610,7 +1610,7 @@
         <span class="autorname">Von ${esc(p.created_by_name || "unbekannt")}</span>
       </button>
       <button type="button" class="rundknopf" id="pg-info" title="Angaben zur Seite" aria-label="Angaben zur Seite" aria-expanded="false">${I.seite}</button>
-      ${p.read_restricted ? `<span class="rundknopf still" title="Nur für freigegebene Konten lesbar" aria-label="Nur für freigegebene Konten lesbar">${S.symbol("schloss")}</span>` : ""}
+      ${p.read_restricted ? `<span class="rundknopf still" role="img" title="Nur für freigegebene Konten lesbar" aria-label="Nur für freigegebene Konten lesbar">${S.symbol("schloss")}</span>` : ""}
     </div>`;
   }
 
