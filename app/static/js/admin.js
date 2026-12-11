@@ -691,42 +691,44 @@
 
   /* Löschen: Was in der Materialablage daraus folgt, steht vorher da (GET …/material-folgen) – auch, wenn das Konto der
      einzige Materialwart einer Gliederung ist. Fehlt die Auskunft, lässt sich trotzdem löschen – der Dialog sagt dann
-     nur, dass er die Folgen nicht kennt. */
+     nur, dass er die Folgen nicht kennt. Seit dem UI/UX-Audit (11.12.2026, LS-07) die Rückfrage aller Module
+     (S.confirm): Titel „Konto „Name“ löschen?“, darunter die Folgen – nur, was es wirklich gibt (vorher „0 Freigaben
+     werden entfernt, 0 Artikel …“). */
   function folgenText(f) {
     const n = (x) => x | 0;
-    return `${mehrzahl(n(f.freigaben), "Freigabe wird", "Freigaben werden")} entfernt, ${mehrzahl(n(f.zuordnungen), "Artikel verliert seine", "Artikel verlieren ihre")} Zuordnung,
-      ${mehrzahl(n(f.entwuerfe), "offene Prüfung wird zur Reservierung", "offene Prüfungen werden zu Reservierungen")} ohne Prüfer.
-      Festgeschriebene Prüfungen (${n(f.pruefungen)}) behalten den Namen – Nachweis nach EN 365.${n(f.maengel)
-        ? ` ${mehrzahl(n(f.maengel), "Mangelmeldung behält", "Mangelmeldungen behalten")} den Namen.` : ""}${n(f.antraege)
-        ? ` ${mehrzahl(n(f.antraege), "Änderungsantrag behält", "Änderungsanträge behalten")} den Namen.` : ""}`;
+    const weg = [
+      n(f.freigaben) && `${mehrzahl(n(f.freigaben), "Freigabe wird", "Freigaben werden")} entfernt`,
+      n(f.zuordnungen) && `${mehrzahl(n(f.zuordnungen), "Artikel verliert seine", "Artikel verlieren ihre")} Zuordnung`,
+      n(f.entwuerfe) && `${mehrzahl(n(f.entwuerfe), "offene Prüfung wird zur Reservierung", "offene Prüfungen werden zu Reservierungen")} ohne Prüfer`,
+    ].filter(Boolean);
+    const bleibt = [
+      n(f.pruefungen) && `${mehrzahl(n(f.pruefungen), "festgeschriebene Prüfung behält", "festgeschriebene Prüfungen behalten")} den Namen – Nachweis nach EN 365.`,
+      n(f.maengel) && `${mehrzahl(n(f.maengel), "Mangelmeldung behält", "Mangelmeldungen behalten")} den Namen.`,
+      n(f.antraege) && `${mehrzahl(n(f.antraege), "Änderungsantrag behält", "Änderungsanträge behalten")} den Namen.`,
+    ].filter(Boolean);
+    const satz = weg.length ? `${weg.join(", ").replace(/, ([^,]*)$/, " und $1")}.` : "";
+    return [satz, ...bleibt].filter(Boolean).join(" ");
   }
 
-  function loeschDialog(u) {
-    S.dialog(`<h2>Konto löschen</h2>
-      <p>${S.esc(u.name || u.email)} (${S.esc(u.email)}) löschen? Alben, Bilder, Seiten der Strömipedia und Kataloge der Riegenkarten bleiben erhalten und gehen auf dich über. Aus den Lehrgängen der Riegenkarten wird das Konto als Ausbilder ausgetragen – seine Bewertungen behalten den Namen; einen Lehrgang, den es allein geleitet hat, pflegt danach nur die Verwaltung der Riegenkarten.</p>
-      <div id="u-folgen"><p class="help">Folgen in der Materialablage werden ermittelt …</p></div>
-      <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button>
-        <button class="btn danger" id="u-del" type="button">Löschen</button></div>`,
-    async (dlg, body) => {
-      body.querySelector("#u-del").onclick = async (ev) => {
-        const knopf = ev.currentTarget;
-        if (knopf.disabled) return;
-        knopf.disabled = true;
-        try { await S.api(`/api/admin/users/${u.id}`, { method: "DELETE" }); dlg.close(); await load(); S.toast("Konto gelöscht"); }
-        catch (err) { S.fehlschlag(knopf, err); }
-      };
-      const el = body.querySelector("#u-folgen");
-      try {
-        const f = await S.api(`/api/admin/users/${u.id}/material-folgen`);
-        const gl = f.letzter_materialwart || [];
-        el.innerHTML = `<p class="notice">Materialablage: ${folgenText(f)}</p>${gl.length ? `<p class="notice">${S.esc(u.name || u.email)}
+  async function loeschDialog(u) {
+    const name = u.name || u.email;
+    let folgen;
+    try {
+      const f = await S.api(`/api/admin/users/${u.id}/material-folgen`);
+      const gl = f.letzter_materialwart || [];
+      const text = folgenText(f);
+      folgen = `${text ? `<p class="notice">Materialablage: ${text}</p>` : ""}${gl.length ? `<p class="notice">${S.esc(name)}
           ist der einzige Materialwart ${gliederungenText(gl)} – danach verwaltet dort nur noch die Material-Verwaltung und
           vergibt Freigaben.</p>` : ""}`;
-      } catch (e) {
-        el.innerHTML = `<p class="help">Was das Löschen in der Materialablage entfernt (Freigaben, Zuordnungen, offene Prüfungen), ließ sich
+    } catch (e) {
+      folgen = `<p class="help">Was das Löschen in der Materialablage entfernt (Freigaben, Zuordnungen, offene Prüfungen), ließ sich
           nicht ermitteln${e.status === 404 ? "" : `: ${S.esc(e.message)}`}. Festgeschriebene Prüfungen behalten den Namen des Prüfers.</p>`;
-      }
-    });
+    }
+    const html = `<p>${u.name ? `${S.esc(u.email)}. ` : ""}Alben, Bilder, Seiten der Strömipedia und Kataloge der Riegenkarten bleiben erhalten und gehen auf dich über. Aus den Lehrgängen der Riegenkarten wird das Konto als Ausbilder ausgetragen – seine Bewertungen behalten den Namen; einen Lehrgang, den es allein geleitet hat, pflegt danach nur die Verwaltung der Riegenkarten.</p>
+      <div id="u-folgen">${folgen}</div>`;
+    if (!(await S.confirm({ was: `Konto „${name}“`, html }))) return;
+    try { await S.api(`/api/admin/users/${u.id}`, { method: "DELETE" }); await load(); S.toast("Konto gelöscht"); }
+    catch (err) { S.fehlschlag(null, err); }
   }
 
   load().catch((e) => S.toast(e.message, true));
@@ -818,14 +820,14 @@
       ? `<button type="button" class="btn secondary small" data-zurueck="${f.schluessel}">Zurücksetzen</button>` : "";
     let eingabe;
     if (f.art === "schalter") {
-      eingabe = `<label class="einst-schalter"><input type="checkbox" id="${id}" data-k="${f.schluessel}"`
+      eingabe = `<label class="einst-schalter"><input type="checkbox" id="${id}" data-k="${f.schluessel}" data-feld="${f.schluessel}"`
         + `${f.wert === "true" || f.wert === "True" || f.wert === "1" ? " checked" : ""}> ${S.esc(f.titel)}</label>`;
     } else if (f.art === "mehrzeilig") {
-      eingabe = `<textarea id="${id}" data-k="${f.schluessel}" rows="2" placeholder="${S.esc(f.platzhalter)}">${S.esc(f.wert)}</textarea>`;
+      eingabe = `<textarea id="${id}" data-k="${f.schluessel}" data-feld="${f.schluessel}" rows="2" placeholder="${S.esc(f.platzhalter)}">${S.esc(f.wert)}</textarea>`;
     } else {
       const typ = f.art === "passwort" ? "password" : f.art === "zahl" ? "number" : f.art === "email" ? "email" : "text";
       const bereich = f.bereich ? ` min="${Number(f.bereich[0])}" max="${Number(f.bereich[1])}" step="1"` : "";
-      eingabe = `<input type="${typ}" id="${id}" data-k="${f.schluessel}" autocomplete="off"${bereich}`
+      eingabe = `<input type="${typ}" id="${id}" data-k="${f.schluessel}" data-feld="${f.schluessel}" autocomplete="off"${bereich}`
         + ` value="${S.esc(f.wert)}" placeholder="${S.esc(f.platzhalter)}">`;
     }
     const hilfe = f.geheim && f.gesetzt ? (f.hilfe + " Zurzeit ist ein Wert hinterlegt.") : f.hilfe;
@@ -876,11 +878,8 @@
       uebernehmen(d);
       S.toast("Einstellungen gespeichert");
     } catch (err) {
-      // Nennt die Meldung ein Feld („„Port“ braucht eine Zahl.“), geht seine Gruppe auf – zugeklappt fände der Fokus es nicht.
-      const m = String(err.message || "").match(/^„([^“]+)“/);
-      if (m) form.querySelectorAll("details.einst-gruppe").forEach((d) => {
-        if ([...d.querySelectorAll("label")].some((l) => l.textContent.trim() === m[1])) d.open = true;
-      });
+      // Die Antwort nennt das Feld („feld“ = Schlüssel, data-feld): Fehler am Feld, seine Gruppe geht auf (S.fehlschlag;
+      // UI/UX-Audit LS-04 – „Bald fällig“ mit Anführungszeichen im Titel fand der Wortlaut nicht).
       S.fehlschlag(knopf, err, form);
     } finally { knopf.disabled = false; }
   });

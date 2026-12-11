@@ -1008,7 +1008,8 @@
   }
 
   /* --- „Meine Freigaben“ (Übersicht) --------------------------------------------------------------------------
-     Jeder Angemeldete, auch ohne Freigabe: Wer keine hat, liest, wer sie vergibt. Gelb, was in 30 Tagen abläuft; bei
+     Jeder Angemeldete, auch ohne Freigabe: Wer keine hat, liest, wer sie vergibt (als Leerzustand, .leerzustand – UI/UX-
+     Audit, V-04; vorher ein Hinweis mit gelber Kante). Gelb, was in 30 Tagen abläuft; bei
      Ablauf steht dabei, wer verlängern kann. vorab: die Antwort von /freigaben/meine, wenn die Übersicht sie schon
      zusammen mit ihren Daten geladen hat (Plan Phase 5b, B3) – dann steht der Hinweis ohne Warten da. */
   async function hinweis(el, vorab) {
@@ -1020,7 +1021,7 @@
     if (!d.freigaben.length) {
       el.innerHTML = d.alles
         ? (d.qualifiziert ? '<p class="help mf-meine-leer">Prüfen kannst du auch als Material-Verwaltung nur mit eigener Prüffreigabe – die gibst du dir am Ordner unter „Bearbeiten“ → „Freigaben“.</p>' : "")
-        : '<p class="notice mf-meine-leer">Du hast noch keine Freigabe im Bestand – der Materialwart deiner Gliederung vergibt sie.</p>';
+        : '<div class="leerzustand mf-meine-leer"><strong>Du hast noch keine Freigabe im Bestand.</strong>Der Materialwart deiner Gliederung vergibt sie.</div>';
       return;
     }
     const wichtig = d.freigaben.filter((f) => !f.gueltig || f.laeuft_ab_in_tagen !== null || !f.wirkt);

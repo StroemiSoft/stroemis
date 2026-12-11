@@ -113,7 +113,9 @@ def einstellungen_schreiben():
     try:
         anzahl = einstellungen.speichern(d.get("werte") or {}, current_user()["id"])
     except ValueError as exc:
-        return jsonify(error=str(exc)), 400
+        # „feld“: der Schlüssel des unbrauchbaren Werts – die Leitstelle zeigt den Fehler dort (UI/UX-Audit LS-04).
+        feld = getattr(exc, "feld", None)
+        return (jsonify(error=str(exc), feld=feld) if feld else jsonify(error=str(exc))), 400
     einstellungen.anwenden()
     current_app.logger.info("Einstellungen geändert von %s: %s Felder", current_user()["email"], anzahl)
     return jsonify(**einstellungen.als_json(), gespeichert=anzahl)

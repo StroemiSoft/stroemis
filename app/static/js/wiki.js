@@ -47,10 +47,9 @@
 
   const shell = $(".wiki-shell");
   const side = $("#wiki-side");
-  // Zurück schließt die offene Schublade (UI/UX vor dem Merge, A1) – nur, solange der Baum eine Schublade ist.
-  S.klassenVerlauf(side, "open", () => side.classList.remove("open"), () => getComputedStyle(side).position === "fixed");
-  // Zugeklappt inert und aria-hidden, die Knöpfe sagen mit aria-expanded, ob der Baum offen ist (Gerätetest B14).
-  S.schubladeZustand(side, "#wiki-menu, #pg-baum");
+  // Der Seitenbaum unter 1024 px als Schublade (S.schublade, UI/UX-Audit WI-07): Zurück und Esc schließen, der Fokus geht
+  // an „☰“ zurück, zugeklappt inert und aria-hidden, die Knöpfe sagen mit aria-expanded, ob der Baum offen ist (B14).
+  S.schublade(side, { knoepfe: "#wiki-menu, #pg-baum" });
   /* Unter 1180 px hat das Raster keine dritte Spalte mehr. Die rechte Spur (Kommentare, Angaben
      zur Seite) wandert dann in die Textspalte unter den Artikel, statt zu verschwinden – auf
      Telefon und Tablet waren Kommentare sonst gar nicht zu lesen. Das Element bleibt dasselbe
@@ -1399,8 +1398,7 @@
               await api(`/api/wiki/pages/${id}/restore`, { method: "POST", body: {} });
               toast("Wiederhergestellt");
             } else {
-              if (!(await S.confirm(`„${title}“ und alle Unterseiten endgültig löschen? Das lässt sich nicht rückgängig machen.`,
-                                    "Endgültig löschen"))) return;
+              if (!(await S.confirm({ was: `„${title}“ und alle Unterseiten`, folge: "Das lässt sich nicht rückgängig machen." }))) return;
               await api(`/api/wiki/trash/${id}`, { method: "DELETE" });
               toast("Endgültig gelöscht");
             }

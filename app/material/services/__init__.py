@@ -16,11 +16,14 @@ OHNE_NAMEN = "(Konto ohne Namen)"
 
 class Abgelehnt(Exception):
     """Eine Antwort mit Fehlertext und Statuscode. Bewusst KEIN ValueError: den fängt
-    auth.eingabefehler_abfangen und ersetzte den Klartext durch „Unbrauchbare Eingabe.“."""
+    auth.eingabefehler_abfangen und ersetzte den Klartext durch „Unbrauchbare Eingabe.“.
+    feld: der Schlüssel des Felds in der Anfrage, das der Fehler meint – die Antwort nennt ihn („feld“), die Oberfläche
+    zeigt den Fehler dann an diesem Feld statt als Meldung oben (UI/UX-Audit 11.12.2026, MK-05; S.fehlschlag)."""
 
-    def __init__(self, meldung, code=400):
+    def __init__(self, meldung, code=400, feld=None):
         super().__init__(meldung)
         self.code = code
+        self.feld = feld
 
 
 def jetzt():
@@ -65,7 +68,7 @@ def text(d, feld, name, n=200, pflicht=False, einzeilig=True):
     if v is None:
         v = ""
     if not isinstance(v, str):
-        raise Abgelehnt(f"„{name}“ muss Text sein.")
+        raise Abgelehnt(f"„{name}“ muss Text sein.", feld=feld)
     v = v.strip()
     if einzeilig:
         v = re.sub(r"[\x00-\x1f\x7f]+", " ", v)
@@ -76,9 +79,9 @@ def text(d, feld, name, n=200, pflicht=False, einzeilig=True):
     # abwiese – Prüfung Sicherheit, S1).
     v = v.strip()
     if pflicht and not v:
-        raise Abgelehnt(f"„{name}“ fehlt.")
+        raise Abgelehnt(f"„{name}“ fehlt.", feld=feld)
     if len(v) > n:
-        raise Abgelehnt(f"„{name}“ ist zu lang (höchstens {n} Zeichen).")
+        raise Abgelehnt(f"„{name}“ ist zu lang (höchstens {n} Zeichen).", feld=feld)
     return v
 
 

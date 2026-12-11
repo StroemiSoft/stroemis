@@ -42,8 +42,17 @@
     } finally {
       busy(form, false);
     }
-    // Erst nach dem Entsperren: Ein gesperrter Knopf nimmt keinen Fokus an.
-    if (fehler) showErr(fehler.message, feld);
+    // Erst nach dem Entsperren: Ein gesperrter Knopf nimmt keinen Fokus an. Nennt die Antwort das Feld („feld“, UI/UX-
+    // Audit OK-04 – Konto anfragen), steht der Fehler dort (S.feldFehler) statt als Sammelmeldung über dem Knopf.
+    const genannt = fehler && fehler.daten && fehler.daten.feld && form.elements[fehler.daten.feld];
+    if (genannt && genannt.focus) S.feldFehler(genannt, fehler.message);
+    else if (fehler) showErr(fehler.message, feld);
+  }
+  // Ersetzt die Erfolgsmeldung das Formular samt Knopf, kommt der Fokus auf sie – er lag sonst auf BODY, das nächste Tab
+  // begann wieder oben (UI/UX-Audit OK-14).
+  function meldungFokus(form) {
+    const m = form.querySelector(".notice");
+    if (m) { m.tabIndex = -1; m.focus({ preventScroll: true }); }
   }
   // Nach dem Anmelden ersetzt die Zielseite die Anmeldeseite im Verlauf (Gerätetest B15): Zurück führte sonst wieder auf
   // ein leeres Anmeldeformular, obwohl die Sitzung steht.
@@ -68,6 +77,7 @@
     }, (d) => {
       if (d.pending) {
         fReg.innerHTML = `<p class="notice">${S.esc(d.message)}</p>`;
+        meldungFokus(fReg);
         // Die Antwort sagt schon, dass man im Spam-Ordner nachsehen soll – der Satz darunter fiele doppelt.
         const spam = document.getElementById("reg-spam");
         if (spam) spam.hidden = true;
@@ -81,6 +91,7 @@
     e.preventDefault();
     submit(fForgot, "/api/auth/forgot", { email: fForgot.email.value }, (d) => {
       fForgot.innerHTML = `<p class="notice">${S.esc(d.message)}</p>`;
+      meldungFokus(fForgot);
     });
   });
 

@@ -522,7 +522,8 @@ def update_photo(pid):
                         # inf/nan schreibt jsonify als nacktes Infinity/NaN – der Album-Abruf wäre für immer kaputt
                         raise ValueError
                 except ValueError:
-                    return jsonify(error=f"„{v}“ ist keine gültige Zahl."), 400
+                    # „feld“ zeigt der Oberfläche, an welchem Feld der Fehler steht (UI/UX-Audit AP-08, S.fehlschlag).
+                    return jsonify(error=f"„{v}“ ist keine gültige Zahl.", feld=f), 400
                 vals[f] = n
     if "lat" in d or "lon" in d:
         lat, lon = d.get("lat"), d.get("lon")
