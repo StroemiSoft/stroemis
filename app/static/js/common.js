@@ -1413,3 +1413,45 @@ window.S.anleitung = (function () {
   };
   return { url, mehrDazu, kopf };
 })();
+
+/* Pfad und Rückweg (UI/UX-Audit vom 11.12.2026, S16/V-01; Baustein .pfad in app.css): S.pfad(glieder) baut aus den
+   Ebenen über der Seite und der Seite selbst eine Zeile – ab 601 px der ganze Pfad, bis 600 px „← Elternseite“.
+   glieder: [{ text, href, zurueck }] von oben nach unten; das letzte ist die Seite (ohne href). zurueck: was die Zeile
+   „← …“ statt des Namens der Elternseite sagt („Alle Lehrgänge“). Texte werden hier maskiert. */
+window.S.pfad = function (glieder) {
+  const esc = window.S.esc;
+  const liste = (glieder || []).filter(Boolean);
+  const eltern = liste.slice(0, -1).reverse().find((g) => g.href);
+  const teile = liste.map((g, i) => {
+    const trenner = i ? '<span class="pfad-trenner" aria-hidden="true">/</span>' : "";
+    const inhalt = g.href ? `<a href="${esc(g.href)}">${esc(g.text)}</a>` : `<span aria-current="page">${esc(g.text)}</span>`;
+    return `<span class="pfad-glied">${trenner}${inhalt}</span>`;
+  });
+  const zurueck = eltern ? `<span class="pfad-zurueck"><a href="${esc(eltern.href)}"><span class="pfad-zurueck-text"><span
+    aria-hidden="true">←&nbsp;</span>${esc(eltern.zurueck || eltern.text)}</span></a></span>` : "";
+  return `<nav class="pfad" aria-label="Pfad">${teile.join("")}${zurueck}</nav>`;
+};
+
+/* Browserdruck (UI/UX-Audit vom 11.12.2026, S14; app.css „Druck-Grundbaustein“): Vor dem Druck stehen alle Aufklapper
+   offen – zugeklappt fehlte ihr Inhalt auf dem Papier (DP-01) –, danach sind die vorher geschlossenen wieder zu. Menüs
+   (details.menue) und was nicht gedruckt wird, bleiben, wie sie sind. Ebenso Aufklapper, die ihren Inhalt erst beim
+   Aufklappen laden (data-nachladen: Globale Suchen der Leitstelle, Verlauf im Kontodialog, Jahre der Prüfdurchgänge,
+   „gilt für n Produkte“) – geöffnet stand auf dem Papier nur „Wird geladen …“, und jeder Druck schickte Abfragen ab
+   (GL-A03). Die Kopfzeile des Papiers trägt das Datum. */
+(function () {
+  const datum = () => document.querySelectorAll(".druck-kopfzeile .druck-datum").forEach((el) => {
+    el.textContent = new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+  });
+  let geoeffnet = [];
+  window.addEventListener("beforeprint", () => {
+    datum();
+    geoeffnet = [...document.querySelectorAll("details:not([open], [data-nachladen], .menue, .no-print, .leitstelle-hilfe)")]
+      .filter((d) => !d.closest(".no-print, [hidden], .menue, dialog:not([open])"));   // nichts in geschlossenen Dialogen
+    geoeffnet.forEach((d) => { d.open = true; });
+  });
+  window.addEventListener("afterprint", () => {
+    geoeffnet.forEach((d) => { if (d.isConnected) d.open = false; });
+    geoeffnet = [];
+  });
+  datum();
+})();
