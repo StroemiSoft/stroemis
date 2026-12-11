@@ -256,6 +256,9 @@ def sortieren_pruefen(s, wo):
 def rand_pruefen(s, wo, breite_rollt=True):
     """A12 wie vorher: Die breite Tabelle rollt mit Randhinweis rechts, ihre Wörter bleiben ganz; die schmale passt
     (langes Wort bricht um); nach dem Rollen ans Ende links statt rechts."""
+    # Der Schatten blendet in .15 s ein: erst messen, wenn er steht – unter Last las der Test sonst 0,74 statt 1.
+    assert da(s, "[...document.querySelectorAll('#article .tabelle-rand')].every((r) => getComputedStyle(r, '::after').opacity "
+                 "=== (r.classList.contains('mehr-rechts') ? '1' : '0'))", 5)
     t = s.js("""[...document.querySelectorAll('#article .tabelle-rand')].map((r) => {
       const b = r.querySelector('.table-scroll');
       return [r.className, b.scrollWidth > b.clientWidth + 1, getComputedStyle(r, '::after').opacity]; })""")
