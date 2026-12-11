@@ -248,7 +248,9 @@ def wi03_speicherstand(u, c):
         assert "wieder" in c.get(f"/api/wiki/pages/{p['slug']}?leise=1").json["page"]["content"]
     finally:
         s.schliessen()
-    # Breit: der Stand steht als Text da, ohne Zeichen.
+    # Breit: der Stand steht als Text da, ohne Zeichen. Eine eigene Seite – auf der ersten hielte der eben geschlossene
+    # Browser den Schreibplatz noch bis zu einer Viertelminute („hier weitermachen?“).
+    p = seite_anlegen(c, "Platzhalter Speicherstand breit", "Platzhalter Absatz.\n")
     s = u.seite("redakteur", 1280, 900, False, angebot=False)
     try:
         editor_auf(s, p["slug"])

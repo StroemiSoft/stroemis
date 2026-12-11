@@ -1362,8 +1362,9 @@ window.S = (function () {
 
   return { esc, api, toast, dialog, confirm, fmtDate, fmtCoord, CAT, titel, info, overlayVerlauf, dialogVerlauf, klassenVerlauf,
            schubladeZustand,
+           tabDurchlassen,
            feldFehler, feldOk, fehlschlag, menue, menueSchwebend, plural, wann, rollen, weich, webMasse, schliessenKnopf, entfernenKnopf,
-           reihenfolgeKnoepfe, ziel, bildVerkleinern, tabDurchlassen };
+           reihenfolgeKnoepfe, ziel, bildVerkleinern };
 })();
 
 /* Stufen der Rechte-Matrix (Stufe Redakteur, 01.11.2026) – dieselben Zahlen wie app/auth.py (KEIN_ZUGRIFF … VERWALTUNG;

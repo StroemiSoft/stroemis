@@ -201,7 +201,8 @@ KOPF = """(() => { const h = document.querySelector('.wiki-head');
   const sicht = (e) => e.getClientRects().length && getComputedStyle(e).display !== 'none';
   return { knoepfe: [...h.querySelectorAll('.btn-row > *')].filter(sicht).map((e) => e.id || e.className),
     worte: [...h.querySelectorAll('.kopfknopf')].filter(sicht).map((k) => [k.id, k.innerText.trim(), k.getAttribute('aria-label')]),
-    mitten: [...h.querySelectorAll('.btn-row > *')].filter(sicht).map((e) => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2)),
+    mitten: [...h.querySelectorAll('.btn-row > *')].filter(sicht).filter((e) => getComputedStyle(e).position !== 'absolute')
+      .map((e) => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2)),
     hoehe: Math.round(h.getBoundingClientRect().height), pfad: h.querySelector('.krumen') ? h.querySelector('.krumen').innerText.replace(/\\s+/g, ' ').trim() : null,
     neu: document.getElementById('btn-new-page') && getComputedStyle(document.getElementById('btn-new-page')).backgroundColor }; })()"""
 UMSCHALTER = """(() => { const on = document.querySelector('.mode-toggle button.on'); const st = getComputedStyle(on);
@@ -293,6 +294,8 @@ def kopf_telefon(u, p):
         k = s.js(KOPF)
         assert [w[:2] for w in k["worte"]] == [["pg-baum", "☰"], ["ed-more", "⋯"]], k
         assert max(k["mitten"]) - min(k["mitten"]) <= 2, k
+        # Bis 360 px steht der Speicherstand als Zeichen an „⋯“ statt in der Zeile (UI/UX-Audit WI-03, Dezember 2026).
+        assert s.js("getComputedStyle(document.querySelector('#ed-status')).position") == "absolute"
         for sel in ("#ed-more", "#ed-read", ".mode-toggle button.on"):
             t = s.js(f"({TREFFER})({json.dumps(sel)})")
             assert t["b"] >= 44 and t["h"] >= 44 and t["trifft"], (sel, t)
