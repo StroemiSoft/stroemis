@@ -159,7 +159,7 @@ def test_a16_beschriftungen_d2_d3():
     # D3: ein Schließen-Zeichen (✕) mit Namen, Reihenfolge ↑/↓ und Entfernen ✕ über die Hilfen.
     for pfad in JS:
         assert ">×</button>" not in lies(pfad), pfad
-    assert '>✕</button>' in lies("app/templates/index.html")
+    assert '>{{ symbol("schliessen") }}</button>' in lies("app/templates/index.html")   # gezeichnetes ✕ (DS-04)
     pr = lies("app/static/js/pruefungen.js")
     assert "S.reihenfolgeKnoepfe(i, n, hoch, runter)" in pr and ">Hoch</button>" not in pr and ">Nach oben</button>" not in pr
     # Seit Plan Phase 5d (F26) ohne das ✕ auf den Medienkacheln (gelöscht wird im Leuchtkasten).

@@ -1018,13 +1018,14 @@ def auswahlstil(u, d, s, t):
 
 
 def pflichtmarke(u, d, s):
-    """Die Marke „ist Pflicht“ (Foto bzw. Bemerkung, wo die Prüfung sie verlangt) steht rot und fett – gemessen an einer
+    """Die Marke „ist Pflicht“ (Foto bzw. Bemerkung, wo die Prüfung sie verlangt) steht dunkelrot und fett – gemessen an einer
     Sonde mit Platzhalter, der Zustand selbst braucht eine Prüfung mit Mangel und Pflichtfoto."""
     # Herkunft: test_plan_p6_folge.py::test_pflicht (.mat-pflicht in material.css; die Sternchen-Regel bleibt dort).
     laden(s, "/materialablage")
     m = s.js("""(() => { const e = document.createElement('span'); e.className = 'mat-pflicht'; e.textContent = 'Platzhalter';
       document.querySelector('#mat-inhalt').append(e); const c = getComputedStyle(e); const w = [c.color, c.fontWeight]; e.remove(); return w; })()""")
-    assert m == [s.js(f"{TOKEN_JS}('--rot')"), "700"], m
+    # Seit dem UI/UX-Audit (MP-06) im lesbaren Dunkelrot --rot-auf-flaeche (AA auf der Mangelfläche), nicht --rot.
+    assert m == [s.js(f"{TOKEN_JS}('--rot-auf-flaeche')"), "700"], m
 
 
 def uebung_standard_n(u, d, s):

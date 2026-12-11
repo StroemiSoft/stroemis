@@ -26,7 +26,7 @@ def test_regeln_im_finger_block():
     regeln = [
         ".tree .row { min-height: 36px; }",
         ".tree .row-add, .tree .row-menu { width: 44px; height: 36px; margin-left: 0; }",
-        ".tree .tg { width: 44px; height: 36px; margin: 0 -10px; position: relative; z-index: 1; }",
+        ".tree .tg { width: 44px; height: 36px; margin: 0 -10px; position: relative; z-index: var(--z-inhalt); }",
         ".tree a { padding-top: 6px; padding-bottom: 6px; padding-left: 8px; }",
         ".tree .baum-titel { white-space: normal; text-overflow: clip; overflow-wrap: break-word; hyphens: auto; flex-basis: 0; }",
         ".tree > ul a { min-height: 36px; line-height: 1.25; flex-wrap: wrap; align-content: center; }",

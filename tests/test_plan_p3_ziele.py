@@ -92,7 +92,7 @@ def test_statisch():
     assert 'node.setAttribute("scope", kopf ? "col" : "row");' in md
     # A4: Maus-Regeln stehen nur außerhalb von pointer: coarse, die Touch-Regeln unverändert.
     maus = maus_bloecke(app_css)
-    assert ".tree .tg { width: calc(var(--baum-spalte) + 4px); margin: 0 -2px; position: relative; z-index: 1; }" in maus
+    assert ".tree .tg { width: calc(var(--baum-spalte) + 4px); margin: 0 -2px; position: relative; z-index: var(--z-inhalt); }" in maus
     assert ".tree .row-add, .tree .row-menu { width: 24px; height: 24px; margin: -2px 0; }" in maus
     assert ".tree .row-add + .row-menu { margin-left: -2px; }" in maus and ".tree .row:has(> .row-menu) { margin-right: -2px; }" in maus
     assert ".th-sort { display: inline-flex; align-items: center; justify-content: flex-end; width: 24px; height: 24px; }" in maus
@@ -100,7 +100,7 @@ def test_statisch():
     assert '.info-knopf::before { content: ""; position: absolute; inset: 0; }' in maus
     assert '.rundknopf::before { content: ""; position: absolute; inset: -2px; }' in maus
     assert ".vk .vk-stempel:not(:empty) { display: inline-flex; align-items: flex-start; justify-content: center; min-width: 24px; min-height: 24px;\n    padding-top: 2px; margin: -2px 0 -4.5px; }" in maus_bloecke(rk_css)
-    for regel in (".tree .tg { width: 44px; height: 36px; margin: 0 -10px; position: relative; z-index: 1; }",
+    for regel in (".tree .tg { width: 44px; height: 36px; margin: 0 -10px; position: relative; z-index: var(--z-inhalt); }",
                   ".tree .row-add, .tree .row-menu { width: 44px; height: 36px; margin-left: 0; }",
                   ".info-knopf { width: 44px; height: 44px; margin: -11px -8px -11px -6px; }",
                   ".th-sort { right: 0; width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }",

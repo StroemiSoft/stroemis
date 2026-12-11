@@ -292,7 +292,8 @@ def kopf_telefon(u, p):
         s.js("document.querySelector('.menue-schwebend [data-a=\"edit\"]').click(); true")
         assert da(s, "document.body.classList.contains('editing') && document.querySelector('#ed-more')", 15)
         k = s.js(KOPF)
-        assert [w[:2] for w in k["worte"]] == [["pg-baum", "☰"], ["ed-more", "⋯"]], k
+        # Nur die gezeichneten Zeichen „menue“ und „mehr“ (DS-04, kein Text), der Name steht in aria-label.
+        assert k["worte"] == [["pg-baum", "", "Seiten"], ["ed-more", "", "Mehr: weitere Werkzeuge"]], k
         assert max(k["mitten"]) - min(k["mitten"]) <= 2, k
         for sel in ("#ed-more", "#ed-read", ".mode-toggle button.on"):
             t = s.js(f"({TREFFER})({json.dumps(sel)})")

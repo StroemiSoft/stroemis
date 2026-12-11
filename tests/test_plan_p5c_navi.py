@@ -49,7 +49,8 @@ def ohne_kommentare(js):
 
 # --- 1. Statisch -------------------------------------------------------------------------------------------------------
 
-KNOPF_MIT_STRICH = re.compile(r"<button\b[^>]*>(?:(?!</button>).)*☰(?:(?!</button>).)*</button>", re.S)
+# „☰“ ist seit dem UI/UX-Audit (DS-04) das gezeichnete Zeichen „menue“ (symbol("menue") bzw. S.symbol("menue")).
+KNOPF_MIT_STRICH = re.compile(r"<button\b[^>]*>(?:(?!</button>).)*(?:☰|symbol\(\"menue\"\))(?:(?!</button>).)*</button>", re.S)
 
 
 def test_statisch():
@@ -94,12 +95,12 @@ def test_statisch():
     assert "var(--co-flieder-ka)" in regel(css, ".thumb-marker .tm.seil")
     # F42: Filter als Gruppe; „+ Album“ bleibt im DOM nach den Filtern (Tab-Reihenfolge).
     idx = lies("app/templates/index.html")
-    gruppe = idx[idx.index('<div class="karten-filter" id="karten-filter" role="group" aria-label="Alben nach Art filtern">'):]
+    gruppe = idx[idx.index('<div class="karten-filter rollrand" id="karten-filter" role="group" aria-label="Alben nach Art filtern">'):]
     # Seit Plan Phase 5d (F7) heißt der Filter wie die Marke („Übungsgewässer“), und „Sonstiges“ kam dazu.
     # Seit Phase 6 (F16) trägt jeder Filter aria-pressed schon in der Vorlage.
     assert gruppe.index('data-cat="sonstiges" aria-pressed="false">Sonstiges</button>') < gruppe.index("</div>") < gruppe.index('id="btn-new-album"')
     karte = lies("app/static/js/map.js")
-    assert 'filterZeile.classList.toggle("rollt-rechts", rest - links > 1);' in karte
+    assert "if (filterZeile) S.rollrand(filterZeile);" in karte   # Randhinweis über den Baustein .rollrand (DS-15)
     # B11: Die Angaben im Fuß dürfen in sich umbrechen.
     assert "nowrap" not in regel(css, ".fuss-teil") and "overflow-wrap: anywhere;" in regel(css, ".fuss-teil")
     print("Statisch bestanden.")

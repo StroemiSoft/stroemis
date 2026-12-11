@@ -195,7 +195,8 @@ def test_offline_seite():
         assert '<a class="btn" href="">Erneut versuchen</a>' in html
         # Keine Mittel von außen: kein Skript, kein Stylesheet, Bilder nur als data:-Adresse.
         assert "<script" not in html and html.count("<link") == 1
-        assert re.search(r'<link rel="icon" href="data:image/svg\+xml;base64,[A-Za-z0-9+/=]+" type="image/svg\+xml">', html)
+        # Favicon seit dem UI/UX-Audit (DS-14) das PNG aus der Vorlage des App-Symbols (32 px), weiter als data:-Adresse.
+        assert re.search(r'<link rel="icon" href="data:image/png;base64,[A-Za-z0-9+/=]+" type="image/png" sizes="32x32">', html)
         assert re.findall(r'src="([^"]*)"', html) and all(s.startswith("data:image/") for s in re.findall(r'src="([^"]*)"', html))
         assert "url(" not in html
         # Tokens mit denselben Werten wie app.css.
