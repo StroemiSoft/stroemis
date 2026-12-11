@@ -890,7 +890,7 @@
         // Leistung zählen nicht – sie sind schon gespeichert (beim Verlassen des Felds), „Verwerfen“ nähme sie nicht zurück.
         const stand = () => JSON.stringify([$("#kl-bez", body).value.trim(), $("#kl-zeit", body).value.trim(), holen(),
           kritEntwurf ? kritEntwurf.werte() : null, $("#krit-neu-text", body) ? $("#krit-neu-text", body).value.trim() : ""]);
-        $("#kl-abbrechen", body).onclick = verwerfenFragen(dlg, body, stand);
+        $("#kl-abbrechen", body).onclick = verwerfenFragen(dlg, body, stand, neu, $("#kl-save", body));
         if (!neu) {
           const kritBinden = () => {
             const anlegen = async () => {
@@ -916,7 +916,7 @@
                 try { await api(`${API}/katalog-kriterien/${kritid}`, { method: "PUT", body: { bezeichnung: bez } }); await kritNachziehen(); toast("Umbenannt"); }
                 catch (e) { inp.value = alt; toast(e.message, true); }
               });
-              inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); inp.blur(); } });
+              inp.addEventListener("keydown", (e) => kritTaste(e, inp, alt));
             });
             // Am je Zeichnung neuen Rahmen gebunden, nicht am dauerhaften Dialogkörper – sonst
             // häuften sich die Handler bei jedem Neuzeichnen (wie bei den Voraussetzungen).
@@ -1846,12 +1846,20 @@
      oder Tippen davor aufgeht (Esc gilt nicht als Bedienung), legt der Browser mit diesem Dialog zusammen – ein Esc darauf
      schickte dann auch diesem Dialog ein nicht abbrechbares „cancel“, und er ginge trotz Änderungen zu (Chromium, Firefox
      und WebKit, geprüft 11.12.2026 – nach dem dritten Esc in Folge). #dlg dient allen Dialogen der Seite: Die Handler gelten
-     nur, solange dieser Inhalt darin steht (kopf). Liefert die Aktion für „Abbrechen“. */
-  function verwerfenFragen(dlg, body, stand) {
+     nur, solange dieser Inhalt darin steht (kopf). Liefert die Aktion für „Abbrechen“.
+     Die Rückfrage nennt die Folge (Nachbesserung P1N-V01, wie „Neue Seite verwerfen?“ im Strömipedia-Editor). Solange
+     gespeichert wird (speichern ist disabled), fangen Esc, „Abbrechen“ und Zurück nur ab – keine Rückfrage, kein Schließen:
+     „Verwerfen“ nähme den laufenden PUT nicht mehr zurück, und das Ende des Speicherns schlösse den Dialog unter einer
+     stehenden Rückfrage (P1N-A01). Nach einem Fehler ist der Knopf wieder frei, dann wird wie sonst gefragt. Schließt der
+     Dialog, geht eine noch offene Rückfrage mit zu. */
+  function verwerfenFragen(dlg, body, stand, neu, speichern) {
     const anfang = stand();
     const kopf = $("h2", body);
     const geaendert = () => dlg.open && kopf.isConnected && stand() !== anfang;
-    let fragt = false;
+    const speichert = () => !!(speichern && speichern.disabled);
+    const folge = neu ? "Die Prüfungsleistung ist noch nicht angelegt – deine Eingaben gehen verloren."
+      : "Deine Änderungen an dieser Prüfungsleistung gehen verloren. Bereits gespeicherte Kriterien bleiben.";
+    let fragt = false, frage = null;
     // Das Element vor der Frage – hat sich die Kriterienliste derweil neu gezeichnet (Umbenennen beim Verlassen des
     // Felds), das gleiche Feld der neuen Zeichnung.
     const wiederfinden = (el) => {
@@ -1864,8 +1872,9 @@
       if (fragt) return;
       fragt = true;
       const vorher = document.activeElement;
-      S.confirm("", "Verwerfen", "Weiter bearbeiten", { titel: "Änderungen verwerfen?", fokus: "nein" }).then((ja) => {
+      S.confirm(folge, "Verwerfen", "Weiter bearbeiten", { titel: "Änderungen verwerfen?", fokus: "nein" }).then((ja) => {
         fragt = false;
+        frage = null;
         if (!dlg.open || !kopf.isConnected) return;
         if (ja) { dlg.close(); return; }
         const el = wiederfinden(vorher);
@@ -1874,7 +1883,8 @@
       // Esc in der Rückfrage heißt „Weiter bearbeiten“ – selbst ausgeführt, ohne Schließanfrage an den Browser (siehe oben).
       const nein = [...document.querySelectorAll("dialog[open] #c-no")].pop();
       if (nein) {
-        nein.closest("dialog").addEventListener("keydown", (e) => {
+        frage = nein.closest("dialog");
+        frage.addEventListener("keydown", (e) => {
           if (e.key !== "Escape" || e.isComposing) return;
           e.preventDefault();
           nein.click();
@@ -1882,11 +1892,14 @@
       }
     };
     const taste = (e) => {
-      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || !geaendert()) return;
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
+      if (speichert()) { e.preventDefault(); return; }
+      if (!geaendert()) return;
       e.preventDefault();
       fragen();
     };
     const abbruch = (e) => {
+      if (speichert()) { e.preventDefault(); return; }
       if (!geaendert()) return;
       e.preventDefault();
       fragen();
@@ -1896,8 +1909,21 @@
     dlg.addEventListener("close", () => {
       dlg.removeEventListener("keydown", taste);
       dlg.removeEventListener("cancel", abbruch);
+      if (frage && frage.open) frage.close();
     }, { once: true });
-    return () => { if (geaendert()) fragen(); else dlg.close(); };
+    return () => {
+      if (speichert()) return;
+      if (geaendert()) fragen(); else dlg.close();
+    };
+  }
+
+  /* Tasten im Namen eines Kriteriums einer bestehenden Leistung (Lehrgang und Katalog): Enter übernimmt (beim Verlassen
+     des Felds wird gespeichert). Esc nimmt eine Umbenennung erst zurück, das nächste Esc gilt dem Dialog – sonst schloss
+     Esc den Dialog, das Feld verlor den Fokus und speicherte: Esc wirkte hier wie „Speichern“, bei Bezeichnung und
+     Zeitansatz wie „Abbrechen“ (Nachbesserung P1N-V02). */
+  function kritTaste(e, inp, alt) {
+    if (e.key === "Enter") { e.preventDefault(); inp.blur(); }
+    else if (e.key === "Escape" && !e.isComposing && inp.value !== alt) { e.preventDefault(); inp.value = alt; }
   }
 
   /* Ein rein lokaler Entwurf einer Kriterienliste, bevor die Leistung zum ersten Mal gespeichert
@@ -2008,7 +2034,7 @@
         // Leistung zählen nicht – sie sind schon gespeichert (beim Verlassen des Felds), „Verwerfen“ nähme sie nicht zurück.
         const stand = () => JSON.stringify([$("#pl-bez", body).value.trim(), $("#pl-zeit", body).value.trim(), holen(),
           kritEntwurf ? kritEntwurf.werte() : null, $("#krit-neu-text", body) ? $("#krit-neu-text", body).value.trim() : ""]);
-        $("#pl-abbrechen", body).onclick = verwerfenFragen(dlg, body, stand);
+        $("#pl-abbrechen", body).onclick = verwerfenFragen(dlg, body, stand, neu, $("#pl-save", body));
         if (!neu) {
           const kritBinden = () => {
             if (!$("#krit-neu-go", body)) return;          // eingefroren: nur zum Lesen
@@ -2037,7 +2063,7 @@
                 try { await api(`${API}/kriterien/${kid}`, { method: "PUT", body: { bezeichnung: bez } }); await kritNachziehen(); toast("Umbenannt"); }
                 catch (e) { inp.value = alt; toast(e.message, true); gesperrt(e); }
               });
-              inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); inp.blur(); } });
+              inp.addEventListener("keydown", (e) => kritTaste(e, inp, alt));
             });
             // Am je Zeichnung neuen Rahmen gebunden, nicht am dauerhaften Dialogkörper – sonst
             // häuften sich die Handler bei jedem Neuzeichnen (wie bei den Voraussetzungen).

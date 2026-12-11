@@ -35,6 +35,21 @@ Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md (alle Module); hier, 
   beim Tastendruck ab: Eine Rückfrage, die ohne Klick oder Tippen davor aufgeht, legen Chromium, Firefox und WebKit mit
   dem Dialog darunter zusammen – das dritte Esc in Folge schloss sonst beide, samt Änderungen. Test:
   `tests/test_ux_p1n_riegen.py`.
+- **Nachbesserung nach den Prüfungen des Nachtrags (P1N, 11.12.2026):**
+  - Die Rückfrage nennt die Folge: beim Anlegen „Die Prüfungsleistung ist noch nicht angelegt – deine Eingaben gehen
+    verloren.“, beim Bearbeiten „Deine Änderungen an dieser Prüfungsleistung gehen verloren. Bereits gespeicherte
+    Kriterien bleiben.“ (V01; vorher nur Überschrift und Knöpfe).
+  - Esc im Namen eines Kriteriums einer bestehenden Leistung nimmt eine Umbenennung erst zurück, ohne zu speichern; das
+    nächste Esc gilt dem Dialog (V02). Vorher schloss Esc den Dialog, das Feld verlor den Fokus und speicherte – Esc wirkte
+    dort wie „Speichern“.
+  - Während „Speichern“ läuft, fragen Esc, „Abbrechen“ und Zurück nicht und schließen nicht; ist das Speichern fertig,
+    schließt der Dialog von selbst, nach einem Fehler fragen sie wieder wie sonst (A01). Vorher kam „Änderungen
+    verwerfen?“ auch während des Speicherns: „Verwerfen“ schloss, gespeichert wurde trotzdem; blieb die Rückfrage stehen,
+    schloss das Ende des Speicherns den Dialog darunter, und die Rückfrage stand allein. Schließt der Dialog, geht eine
+    noch offene Rückfrage mit zu.
+  - Test ergänzt (A02): Esc aus der unveränderten Beschreibung schließt, nur der Zeitansatz geändert fragt, Esc im
+    Kriterium, verzögertes und gescheitertes Speichern. Die statische Prüfung N3 in `test_module_vor_merge` prüft wieder
+    nur den Esc-Weg im Editor (seit `verwerfenFragen` dahinter steht, war sie immer erfüllt).
 - **Knopfzeile über der Beschreibung (gefunden bei der Geräteprobe des Nachtrags, bestand schon vorher):** Der Text des
   Editors trägt aus Toast UI `z-index: 20` und lag damit über der klebenden Knopfzeile des Dialogs (`z-index: 2`). Stand
   die Beschreibung beim Rollen hinter der Knopfzeile – etwa auf dem aufgeklappten Fold (717 × 512) –, traf ein Tipp auf

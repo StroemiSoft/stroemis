@@ -126,10 +126,12 @@ def test_oberflaeche_statisch():
     s = s[:s.index("state.current = d.page;")]
     assert 'e.status === 404 ? "Diese Seite gibt es nicht (mehr)' in s
     # N3: Editor nimmt sich den Fokus nicht, Esc aus dem Editor schließt, Fokus auf „Bezeichnung“ auch beim Bearbeiten.
+    # Nur der Editor selbst – seit Frage 8a steht verwerfenFragen (mit eigenem dlg.close()) dahinter (P1N-A02); das
+    # Verhalten (unverändert schließt, geändert fragt) prüft test_ux_p1n_riegen im Browser.
     pr = lies("app/static/js/pruefungen.js")
-    m = pr[pr.index("function mdEditorEinrichten("):pr.index("function kriterienEntwurfEinrichten(")]
+    m = pr[pr.index("function mdEditorEinrichten("):pr.index("function verwerfenFragen(")]
     assert "autofocus: false," in m
-    assert 'e.key === "Escape" && e.defaultPrevented && dlg.open' in m and "dlg.close()" in m
+    assert 'e.key === "Escape" && e.defaultPrevented && dlg.open' in m and "if (!ev.defaultPrevented) dlg.close();" in m
     assert 'fokus($("#pl-bez", body));' in pr and 'fokus($("#kl-bez", body));' in pr
     assert 'if (neu) fokus($("#pl-bez"' not in pr
     # N3: Fokus nicht auf dem rollenden Dialogkörper.

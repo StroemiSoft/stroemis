@@ -16847,7 +16847,9 @@ keine Änderung an der Schnittstelle, keine neue Journal-Aktion. Riegenkarten au
   und Zurück „Änderungen verwerfen?“, wenn ein Feld vom Stand beim Öffnen abweicht; vorausgewählt „Weiter bearbeiten“.
   Ohne Änderungen schließt alles sofort wie bisher. Dazu liegt die klebende Knopfzeile wieder über der Beschreibung
   (Toast UI gab dem Text `z-index: 20`; ein Tipp auf „Abbrechen“ traf sonst bei 717 × 512 den Text). Einzelheiten in
-  CHANGELOG-Pruefungen.md.
+  CHANGELOG-Pruefungen.md. Nachbesserung nach den Prüfungen: Die Rückfrage nennt die Folge; Esc in einem umbenannten
+  Kriterium nimmt die Umbenennung erst zurück, statt sie beim Schließen zu speichern; während „Speichern“ läuft, fragen
+  und schließen Esc, „Abbrechen“ und Zurück nicht.
 - **Tests:** `test_ux_p1_wiki` (L3-01, WI-02, WI-03, WI-01), `test_ux_p1_riegen` (L4-01, L4-G01, L4-03),
   `test_ux_p1_material` (L2-05, EF-08) – Browser, 280/360/740 px Touch und 1280 px Maus; gegen den alten Stand rot.
   Angepasst: `test_plan_p6_editor` (B1: Tab verlässt den Text, Umschalt+Tab führt zurück – vorher blieb der Fokus darin),
