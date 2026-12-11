@@ -16800,3 +16800,46 @@ umbauen“. Kein Schemaschritt (Schema bleibt 42), keine Änderung an der Schnit
 - **Tests:** `test_mat_bestand_browser` (Hinweis und Verweis nach dem Speichern und bei 1,5 s Netzverzögerung),
   `test_mat_antrag_browser` (id einmal, Sprungmarke „Prüfer“ führt zum Abschnitt), `test_mat_oberflaeche_browser`
   (Fokus der Nummernsuche beim Drehen in beide Richtungen).
+
+## UI/UX-Audit – GT Texte und Begriffe (11.12.2026)
+
+Abschnitt GT des UI/UX-Audits vom 10.12.2026 (Welle 1), Entscheidungen des Nutzers vom 11.12.2026 („für alles a“). Ein
+Wort je Sache in allen Modulen; kein Schemaschritt (Schema bleibt 42), keine Änderung an der Schnittstelle. PDF, CSV und
+Journal-Export behalten ihren Wortlaut (die Wertelisten in `models.py` bleiben).
+
+- **Zahlen mit Komma (TX-03):** neue Helfer in `common.js` – `S.zahl(wert, stellen, { gruppen })` (Intl.NumberFormat
+  de-DE), `S.groesse(bytes)` (1 024 Byte je kB; unter 10 kB eine Stelle, 0 Byte „leer“; MB und GB mit einer Stelle) und
+  `S.groesseMb(mb)`. Sie ersetzen die eigenen Formatierer in Materialablage (Länge, Prozent, je Jahr, Dateigrößen),
+  Strömipedia (Verlauf „2,7 kB“ statt „2.8 kB“, Anhänge, ZIP-Import), Ankerplätze (Hochladen, Entfernung) und Riegenkarten
+  (Hochladegrenze). Server-Meldungen schreiben „kB“ statt „KB“, die Größengrenze des Katalogimports mit Komma.
+- **Prüfformular-Version (TX-04):** Eine nie aktivierte Version heißt auch im Detail „Entwurf“ (vorher „inaktiv“), der
+  Reiter nennt „Version 1“ wie die h1 (vorher „v1“).
+- **Filter wie Reiter (TX-09):** Statusfilter der Prüfungen, des Bestands, des Prüfdurchgangs, der Meldungen und Anträge,
+  der Importnacharbeit und die Kommentarfilter der Strömipedia: Wort groß, Zahl ohne Klammer als graue Marke
+  („Offen 17“ statt „offen (17)“; bei Anträgen „Offen 5“ mit „zu entscheiden“ für Vorleser).
+- **Groß- und Kleinschreibung (TX-10, TX-11):** Auswahlwerte beginnen groß – Prüfart in h1, Reiter und Listen
+  („Periodische Prüfung“, „Außerplanmäßige Prüfung“), Ordnerart („Persönlich“, „Sonstiges“), Material („Textil“),
+  Anhangart, Aussonderungsgrund, Freigaben („Lesen“, „Verwalten“), Optionen („Alle“, „Ja“, „Nein“, „Bitte wählen“).
+  Statusmarken bleiben klein („überfällig“, „einsatzbereit“).
+- **Begriffe (TX-12, TX-13, TX-15, TX-19, TX-22, TX-26):** „Prüfdurchgang beenden“ (statt „Durchgang beenden“), die
+  Rückfrage nennt „Journal“; „Kopie anlegen“ statt „Duplizieren“/„Kopieren“ (Strömipedia, Riegenkarten); „… anzeigen“
+  statt „… zeigen“ (u. a. „Nicht in „Fälligkeiten je Ordner“ anzeigen“, „Auf Karte anzeigen“, „Alle Treffer anzeigen“);
+  „Ansprechperson“ statt „Ansprechpartner“ (Ankerplätze, Profil), „Referierende“ und „Helfende“ in den Riegenkarten;
+  Leitstelle „Protokoll der globalen Suche“ (statt „Globale Suchen (Materialablage)“).
+- **Blättern und Platzhalter (TX-14, TX-16):** „‹ Zurück“ / „Weiter ›“ überall (Prüfungen, Bestand, Leitstelle statt
+  „Neuere“/„Ältere“), „Weitere anzeigen“; die Personensuche nennt Gegenstand und Mindestlänge („Name – ab 3 Zeichen“,
+  „Name oder E-Mail – ab 2 Zeichen“, Strömipedia „Name oder Gliederung“).
+- **Titel = h1 (TX-20):** „Passwort zurücksetzen“ (Seite /forgot), „Profil“ (h1 vorher „Mein Profil“), Mängelübersicht
+  der Riegenkarten im Druck; Prüfdurchgänge heißen in Titeln „Prüfdurchgang“.
+- **Meldungen (TX-21):** Ohne Text vom Server sagt `S.api` (und `public.js`), was passiert ist und was zu tun ist
+  („Keine Verbindung zum Server. Prüf dein Netz und versuch es noch einmal.“, „Der Server ist gerade nicht erreichbar (Fehler
+  502). Versuch es gleich noch einmal.“, „Das hat nicht geklappt (Fehler 404). Lade die Seite neu und versuch es noch
+  einmal.“). Bitte-Formeln der Server in du-Form („Versuch es gleich noch einmal.“) in Anmeldung, KI-Recherche,
+  Katalogimport, Importauftrag, Bildern und Alben; der abgebrochene Upload der Ankerplätze nennt den nächsten Schritt.
+- **Anlegen (RK-11, TX-07):** „Seite anlegen“ nach der Knopfregel (am Telefon „+ Seite“, Tippfläche 44 px), Dialog
+  „Seite anlegen“; im Dialog zum Anlegen heißt der Fuß „Anlegen“ (Lehrgang, Kopie des Lehrgangs, Album, Dokumente,
+  Prüfdurchgang, Rückruf). Riegenkarten „Importieren“ (statt „Import“), Dialog „Teilnehmerliste importieren“.
+- **Mitgezogen:** README (Absatz „Wortlaut, app-weit“), `docs/Editor - Bedienung und Kuerzel.md`, die Übungen der
+  Strömipedia und Riegenkarten, Tests mit den alten Wörtern.
+- **Test:** `tests/test_ux_gt_texte.py` (Helfer, Ersatztext, Titel, du-Form, Strömipedia, Riegenkarten, Ankerplätze,
+  Materialablage bei 390 Touch und 1280).

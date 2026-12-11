@@ -1054,3 +1054,14 @@ Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md; hier, was die Riegen
   `--rot`, Stoppuhr-Banner über `--anthrazit`, Diktat „an“ über `--weiss` (gleiche Farben wie bisher im hellen Bild).
 - Der Beschreibungs-Editor (Toast UI) hat keine eigenen Regeln für das dunkle Schema mehr.
 - Test: `tests/test_dunkelmodus_entfernt.py`.
+
+## UI/UX-Audit – GT Texte und Begriffe (11.12.2026)
+
+Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md; hier, was die Riegenkarten betrifft. Kein Schema.
+- „Importieren“ im Kopf und im Menü „Mehr“ (statt „Import“), Dialog „Teilnehmerliste importieren“ (+ „– Vorschau“).
+- „Kopie anlegen“ im Menü eines Lehrgangs (statt „Kopieren“), Dialog „Kopie des Lehrgangs anlegen“ mit Fuß „Anlegen“;
+  auch „Lehrgang anlegen“ schließt mit „Anlegen“.
+- Funktionen in der Auswahlliste: „Referierende“ und „Helfende“; Platzhalter der Personensuche „Name oder E-Mail – ab 2
+  Zeichen“. Die Rollen „Ausbilder“ und „Prüfer“ bleiben.
+- Hochladegrenze mit Komma (`S.groesseMb`), Seitentitel der Mängelübersicht wie die h1.
+- Test: `tests/test_ux_gt_texte.py` (Riegenkarten).

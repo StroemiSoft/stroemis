@@ -45,7 +45,7 @@ def test_titel_der_anmeldeseiten():
         app = make_app(tmp)
         c = app.test_client()
         for pfad, titel in (("/login", "Anmelden"), ("/register", "Konto anfragen"),
-                            ("/forgot", "Passwort vergessen"), ("/reset", "Neues Passwort setzen")):
+                            ("/forgot", "Passwort zurücksetzen"), ("/reset", "Neues Passwort setzen")):
             r = c.get(pfad)
             assert r.status_code == 200, (pfad, r.status_code)
             assert f"<title>{titel} – strömis.de</title>" in r.text, (pfad, re.findall(r"<title>.*?</title>", r.text))

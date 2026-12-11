@@ -151,7 +151,7 @@ def test_a16_beschriftungen_d2_d3():
     for fid in ("u-name", "u-gl", "u-email", "u-phone", "u-pw"):
         assert f'<label for="{fid}">' in a, fid
     w = lies("app/static/js/wiki.js")
-    assert 'aria-label="Konto suchen"' in w and '<label for="be-body">' in w and '<label for="be-col-${i}">' in w
+    assert 'aria-label="Konto suchen – Name oder Gliederung"' in w and '<label for="be-body">' in w and '<label for="be-col-${i}">' in w
     # D2: dritte Aktion links außen, Infodialog mit grauem „Schließen“, „Teilen“ mit „Abbrechen“.
     assert '<button class="btn secondary dlg-neben" id="ic-clear" type="button">Entfernen</button>' in w
     assert 'data-close type="button">Abbrechen</button><button class="btn" id="sh-save"' in w

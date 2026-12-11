@@ -33,6 +33,23 @@ solange Maus oder Fokus auf ihr liegen. Die Taste **„/“** springt in die Suc
 Katalog, Alben, Lehrgänge, Nutzer der Leitstelle, Startseite) – nicht in Eingabefeldern und im Editor (dort öffnet „/“
 das Einfügemenü), nicht mit Strg, Alt oder Meta und nicht bei offenem Dialog.
 
+**Wortlaut, app-weit** (UI/UX-Audit, Abschnitt GT, Entscheidungen des Nutzers vom 11.12.2026 – „für alles a“): ein Wort je
+Sache in allen Modulen. Anlegen nach der Knopfregel „XY anlegen“, am Telefon „+ XY“ (auch „Seite anlegen“ / „+ Seite“ in
+der Strömipedia); im Dialog zum Anlegen nennt der Titel den Gegenstand, der Fuß heißt „Anlegen“. Kopieren heißt
+„Kopie anlegen“ (Strömipedia, Riegenkarten, Materialablage; „Kopieren“ allein meint die Zwischenablage), Einlesen
+„Importieren“, Ausklappen „… anzeigen“ (nicht „zeigen“). Blättern „‹ Zurück“ / „Weiter ›“, Nachladen „Weitere anzeigen“.
+Filter-Umschalter schreiben sich wie Reiter: das Wort groß, die Zahl ohne Klammer als graue Marke `.reiter-zahl` („Offen 17“);
+Auswahlwerte beginnen groß („Persönlich“, „Textil“, „Periodische Prüfung“ in h1 und Reiter), Statusmarken bleiben klein
+(„überfällig“, „einsatzbereit“) – PDF, CSV und Journal-Export nehmen weiter die Wörter aus `models.py`. Personen
+neutral nach der Partizip-Regel („Teilnehmende“, „Referierende“, „Helfende“, „Ansprechperson“); Rollen und Stufen
+(„Prüfer“, „Ausbilder“, „Redakteur“) bleiben, wie Rechte und Schnittstelle sie nennen. Platzhalter der Personensuche nennen,
+wonach gesucht wird, und die Mindestlänge („Name – ab 3 Zeichen“, „Name oder E-Mail – ab 2 Zeichen“, ohne Mindestlänge
+„Name oder Gliederung“). Der Seitentitel im Browser beginnt mit der h1 (außer der Startseite). Meldungen sagen, was passiert
+ist und was zu tun ist, in du-Form („Versuch es gleich noch einmal.“); ohne Text vom Server setzt `S.api` einen solchen
+Satz mit dem Status ein („Der Server ist gerade nicht erreichbar (Fehler 502). Versuch es gleich noch einmal.“). Zahlen und
+Dateigrößen mit Dezimalkomma über `S.zahl(wert, stellen)`, `S.groesse(bytes)` (1 024 Byte je kB, unter 10 kB mit einer
+Stelle, 0 Byte „leer“) und `S.groesseMb(mb)` aus `common.js` – nicht mit `toFixed`.
+
 **Kopfleiste** (rote Bauchbinde): links Zeichen und Schriftzug (führt zur Startseite), rechts die Module, für die das
 Konto freigeschaltet ist, und ganz rechts das **Profilmenü** – seit dem Maßnahmenplan vom 04.12.2026 (F9, Entscheidung
 „Menü unter Profil“) klappt „<Name> Profil“ ein kleines Menü mit „Profil“ und „Abmelden“ auf, statt dass „Abmelden“ als
