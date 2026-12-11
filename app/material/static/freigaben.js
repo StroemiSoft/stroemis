@@ -101,7 +101,7 @@
   function zustand(f) {
     if (!f.gueltig) return `<span class="mf-zustand abgelaufen">abgelaufen am ${fmtTag(f.bis)}</span>`;
     if (f.wirkt === false) {
-      return `<span class="mf-zustand wirkt-nicht">wirkt nicht${f.wirkt_nicht ? ` – ${esc(f.wirkt_nicht)}` : ""}</span>`;
+      return `<span class="mf-zustand wirkt-nicht marke-gesperrt">wirkt nicht${f.wirkt_nicht ? ` – ${esc(f.wirkt_nicht)}` : ""}</span>`;
     }
     const t = f.laeuft_ab_in_tagen;
     if (t !== null && t !== undefined) {

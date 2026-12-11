@@ -47,11 +47,10 @@
       : null;
     /* Beschriftung über dem Luftbild: Ohne Straßen-, Orts- und Gewässernamen ist ein Luftbild
        zur Orientierung mühsam – man sieht die Kiesbank, weiß aber nicht, an welchem Fluss.
-       Die Ebenen liegen in einer eigenen Schicht über den Kacheln (350 steht zwischen
-       Kachel- und Markierungsebene), damit die Reihenfolge unabhängig davon stimmt, wann
-       welche Ebene dazukommt. Sie gehören zum Luftbild und gehen mit ihm. */
+       Die Ebenen liegen in einer eigenen Schicht über den Kacheln (--z-karte-beschriftung in
+       app.css, zwischen Kachel- und Markierungsebene), damit die Reihenfolge unabhängig davon
+       stimmt, wann welche Ebene dazukommt. Sie gehören zum Luftbild und gehen mit ihm. */
     state.map.createPane("beschriftung");
-    state.map.getPane("beschriftung").style.zIndex = 350;
     state.map.getPane("beschriftung").style.pointerEvents = "none";
     const beschriftung = L.layerGroup(
       (STROEMIS.satLabelsUrl || "").split(",").map((u) => u.trim()).filter(Boolean)
@@ -83,8 +82,8 @@
       onAdd() {
         const div = L.DomUtil.create("div", "leaflet-bar");
         const a = L.DomUtil.create("a", "locate-me", div);
-        a.href = "#"; a.title = "Meinen Standort anzeigen"; a.textContent = "◎"; a.setAttribute("role", "button");
-        // Das Zeichen allein wäre der Name fürs Vorlesen („◎“) – der Knopf heißt, was er tut (UI/UX vor dem Merge C3).
+        a.href = "#"; a.title = "Meinen Standort anzeigen"; a.innerHTML = S.symbol("ortung"); a.setAttribute("role", "button");
+        // Gezeichnetes Zeichen (DS-04; vorher „◎“ aus der Ersatzschrift); der Knopf heißt, was er tut (UI/UX vor dem Merge C3).
         a.setAttribute("aria-label", "Meinen Standort anzeigen");
         L.DomEvent.on(a, "click", (e) => {
           L.DomEvent.preventDefault(e);
@@ -99,7 +98,10 @@
       ortungEnde();
       state.standort = e.latlng;
       if (state.meMarker) state.map.removeLayer(state.meMarker);
-      state.meMarker = L.circleMarker(e.latlng, { radius: 7, color: "#fff", weight: 2, fillColor: "#0069b4", fillOpacity: .95 }).addTo(state.map);
+      // Der eigene Standort in der Wasserfarbe aus app.css (--wasser, Farbrollen) statt einer festen Zahl (DS-07).
+      const farbe = (n, sonst) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || sonst;
+      state.meMarker = L.circleMarker(e.latlng, { radius: 7, color: farbe("--weiss", "#fff"), weight: 2, fillColor: farbe("--wasser", "#0069b4"),
+        fillOpacity: .95 }).addTo(state.map);
       if (state.locating) onMapClick({ latlng: e.latlng });
       if (state.liste) listeZeichnen();          // „in der Nähe“ sortiert jetzt nach Entfernung
     });
@@ -232,18 +234,11 @@
   /* Am Telefon rollen die Filter in EINER Zeile seitlich (Plan Phase 5c, F42; app.css .karten-filter): Wie bei den Reitern
      der Materialablage zeigt ein ausgeblendeter Rand, dass in diese Richtung noch ein Filter kommt. Breiter passt alles,
      dann trägt die Zeile keine der beiden Klassen. Gemessen wird nach dem Zeichnen der Zahlen, beim Rollen und wenn
-     sich die Breite ändert (Drehen, Schriftgröße). */
+     sich die Breite ändert (Drehen, Schriftgröße) – der gemeinsame Baustein S.rollrand (common.js, app.css .rollrand). */
   function filterRand() {
-    if (!filterZeile) return;
-    const links = filterZeile.scrollLeft, rest = filterZeile.scrollWidth - filterZeile.clientWidth;
-    filterZeile.classList.toggle("rollt-links", links > 1);
-    filterZeile.classList.toggle("rollt-rechts", rest - links > 1);
+    if (filterZeile) S.rollrand(filterZeile);
   }
-  if (filterZeile) {
-    filterZeile.addEventListener("scroll", filterRand, { passive: true });
-    if (window.ResizeObserver) new ResizeObserver(filterRand).observe(filterZeile);
-    else window.addEventListener("resize", filterRand);
-  }
+  filterRand();
 
   chips.forEach((b) => b.addEventListener("click", () => {
     chips.forEach((x) => { x.classList.remove("active"); x.setAttribute("aria-pressed", "false"); });

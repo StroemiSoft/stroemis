@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_makros.html" import symbol %}
 {# Ohne Modulzugang sieht das Konto nirgends „Materialablage“ – der Reiter heißt wie die einzige Ansicht. #}
 {# Je Ansicht ein festes Wort vorn (Browserprüfung vor dem Merge, V2) – „Übersicht – Materialablage – strömis.de“;
    material.js setzt den Namen dazu, sobald die Daten da sind (Artikelnummer, Ordner, Produkt …). #}
@@ -25,7 +26,7 @@
 {# Ohne Modulzugang („Meine PSA“, nur_psa) gibt es weder Ordnerleiste noch Modulnavigation. #}
 {% if not nur_psa %}<aside class="mat-side" id="mat-side" aria-label="{{ 'Kategorien' if leiste_katalog else 'Ordner' }}"{% if not mit_leiste %} hidden{% endif %}>
   <div class="mat-side-kopf">{% if leiste_katalog %}<a href="/materialablage/katalog">Kategorien</a>{% else %}<a href="/materialablage/bestand">Ordner</a>{% endif %}
-    <button class="lnk mat-side-zu" type="button" id="mat-side-zu" aria-label="{{ 'Kategorien schließen' if leiste_katalog else 'Ordnerleiste schließen' }}">✕</button></div>
+    <button class="lnk mat-side-zu" type="button" id="mat-side-zu" aria-label="{{ 'Kategorien schließen' if leiste_katalog else 'Ordnerleiste schließen' }}">{{ symbol("schliessen") }}</button></div>
   <div id="mat-baumnav"><p class="help">Wird geladen …</p></div>
   {# Filtermenü unter dem Baum (Wunsch vom 25.10.2026): nur die Artikelliste eines Ordners füllt und zeigt es. Sein Titel
      und die Titel der Gruppen sind keine Überschriften (Plan Phase 5d, F46): Die Leiste steht im Quelltext vor der Seite –
@@ -43,8 +44,8 @@
   {% set katalog_gruppe = ("katalog", "produkt", "formular", "formulare", "meldungen") %}
   {% if not nur_psa %}<nav class="mat-nav" aria-label="Materialablage">
     <button class="btn secondary small mat-side-auf" type="button" id="mat-side-auf" aria-controls="mat-side"
-            aria-expanded="false"><span aria-hidden="true">☰</span><span class="mat-side-auf-text"> {{ 'Kategorien' if leiste_katalog else 'Ordner' }}</span></button>
-    <div class="mat-reiter">
+            aria-expanded="false">{{ symbol("menue") }}<span class="mat-side-auf-text"> {{ 'Kategorien' if leiste_katalog else 'Ordner' }}</span></button>
+    <div class="mat-reiter rollrand">
       <a href="/materialablage" data-nav="dashboard">Übersicht</a>
       <a href="/materialablage/pruefungen" data-nav="pruefungen">Prüfungen</a>
       <a href="/materialablage/bestand" data-nav="bestand">Bestand</a>

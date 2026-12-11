@@ -1024,7 +1024,7 @@ window.MD = (function () {
     box.tabIndex = -1;                   // ein Tipp aufs Bild lässt den Fokus im Kasten, nicht auf der Seite dahinter
     box.setAttribute("aria-label", alt ? `Bild: ${alt}` : "Bild");
     const finger = window.matchMedia("(pointer: coarse)").matches;
-    box.innerHTML = `<button type="button" class="md-lightbox-close" aria-label="Schließen" title="Schließen">✕</button>
+    box.innerHTML = `${window.S ? S.schliessenKnopf("", "md-lightbox-close") : '<button type="button" class="md-lightbox-close" aria-label="Schließen" title="Schließen">✕</button>'}
       <p class="md-lightbox-hinweis" id="md-lightbox-hinweis">${finger ? "Zum Vergrößern doppelt tippen oder mit zwei Fingern ziehen"
         : "Zum Vergrößern doppelklicken oder + drücken"}</p>`;
     box.setAttribute("aria-describedby", "md-lightbox-hinweis");

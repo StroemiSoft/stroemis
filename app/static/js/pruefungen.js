@@ -101,9 +101,10 @@
     nachpruefung_mangelhaft: { sym: "✗", txt: "mangelhaft", np: true },
     // Versuch ohne Bewertung (14.11.2026): Kriterien, Zeit oder Kommentar stehen schon, bestanden/mangelhaft noch nicht.
     // Statt des Stifts „✎“ eine gezeichnete Form – ein halb gefüllter Kreis (Critique 04.12.2026, F10: keine Emoji und
-    // Bildzeichen als Bedien- und Zustandszeichen; pruefungen.css .form-arbeit).
-    in_arbeit: { sym: "", form: "form-arbeit", txt: "in Arbeit" },
-    nachpruefung_in_arbeit: { sym: "", form: "form-arbeit", txt: "in Arbeit", np: true },
+    // Bildzeichen als Bedien- und Zustandszeichen); seit dem UI/UX-Audit vom 11.12.2026 (DS-04) das Zeichen „in-arbeit“
+    // aus dem gemeinsamen Satz (vorher per CSS gezeichnet; pruefungen.css .form-arbeit).
+    in_arbeit: { sym: S.symbol("in-arbeit"), form: "form-arbeit", txt: "in Arbeit" },
+    nachpruefung_in_arbeit: { sym: S.symbol("in-arbeit"), form: "form-arbeit", txt: "in Arbeit", np: true },
   };
   const ERG_TEXT = { bestanden: "✓ bestanden", mangelhaft: "✗ mangelhaft", "": "in Arbeit" };
   // Der erste Versuch heißt „Versuch 1“, alles danach sind Nachprüfungen (so legt es der Server an).
@@ -1045,7 +1046,7 @@
   }
   /* Die Reiter als Wischzeile (Critique 04.12.2026, F12; wie die Reiter der Materialablage, material.js navAnordnen und
      rollHinweis): eine Zeile, die seitlich rollt, statt am Telefon in eine zweite umzubrechen; der aktive Reiter wird ins
-     Bild gerollt, ein ausgeblendeter Rand (rollt-links/rollt-rechts, pruefungen.css) zeigt, dass noch einer kommt. */
+     Bild gerollt, ein ausgeblendeter Rand (.rollrand, app.css) zeigt, dass noch einer kommt. */
   function reiterRollen(aktivZeigen) {
     const leiste = $(".c-tabs.reiter", root);
     if (!leiste) return;
@@ -1055,8 +1056,7 @@
       if (a.right > r.right - 24) leiste.scrollLeft += a.right - r.right + 32;
       else if (a.left < r.left + 24) leiste.scrollLeft -= r.left - a.left + 32;
     }
-    leiste.classList.toggle("rollt-links", leiste.scrollLeft > 2);
-    leiste.classList.toggle("rollt-rechts", leiste.scrollWidth - leiste.clientWidth - leiste.scrollLeft > 2);
+    S.rollrand(leiste);                   // Randhinweis: gemeinsamer Baustein (common.js, app.css .rollrand)
   }
   /* Im Reiter „Bewertung“ bei kompaktem Kopf (Telefon, Tablet quer; F13): Die Seite rollt so weit, dass die Reiter oben
      kleben – Titel und Angaben rollen weg, die Matrix beginnt im oberen Drittel statt in der unteren Hälfte. Hochrollen
@@ -1163,7 +1163,7 @@
       </details>
       <div class="reiter-kleben">
         <div class="su-banner hidden" id="su-banner"></div>
-        <div class="c-tabs reiter reiter-linie" role="tablist" aria-label="Bereiche des Lehrgangs">
+        <div class="c-tabs reiter reiter-linie rollrand" role="tablist" aria-label="Bereiche des Lehrgangs">
           <button type="button" role="tab" id="reiter-teilnehmer" aria-controls="reiter-inhalt" data-reiter="teilnehmer">Teilnehmende<span class="reiter-zahl">${lg.tn_anzahl}</span></button>
           <button type="button" role="tab" id="reiter-leistungen" aria-controls="reiter-inhalt" data-reiter="leistungen">Leistungen<span class="reiter-zahl">${lg.leistungen_anzahl}</span></button>
           <button type="button" role="tab" id="reiter-bewertung" aria-controls="reiter-inhalt" data-reiter="bewertung">Bewertung</button>
