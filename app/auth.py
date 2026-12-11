@@ -439,7 +439,7 @@ def register():
     # Jede Anfrage zählt – eine Kontoanfrage hat keinen Erfolg, der umsonst sein dürfte.
     scopes = [f"reg-ip:{request.remote_addr or '?'}", f"reg-mail:{email}"]
     if attempts_exceeded(scopes, MAX_REGISTER_TRIES):
-        return jsonify(error="Zu viele Anfragen. Bitte in einer Viertelstunde noch einmal probieren."), 429
+        return jsonify(error="Zu viele Anfragen. Versuch es in einer Viertelstunde noch einmal."), 429
     with db.transaction():
         for scope in scopes:
             note_attempt(scope)
@@ -517,8 +517,8 @@ def login():
     email = sfield(d, "email").strip().lower()
     scopes = [f"ip:{request.remote_addr or '?'}", f"mail:{email}"]
     if attempts_exceeded(scopes, MAX_LOGIN_TRIES):
-        return jsonify(error="Zu viele Fehlversuche. Bitte in einer Viertelstunde noch einmal probieren "
-                             "oder das Passwort zurücksetzen."), 429
+        return jsonify(error="Zu viele Fehlversuche. Versuch es in einer Viertelstunde noch einmal "
+                             "oder setz das Passwort zurück."), 429
     u = db.query("SELECT * FROM users WHERE email = ?", (email,), one=True)
     stimmt = check_password_hash(u["password_hash"] if u else DUMMY_HASH, sfield(d, "password"))
     if not u or not stimmt:
@@ -555,7 +555,7 @@ def forgot():
     # Absenderadresse nicht festliegt (mehrere Rechner, gefälschte Weiterleitungskopfzeile).
     scopes = [f"forgot:{request.remote_addr or '?'}", f"forgot-mail:{email}"]
     if attempts_exceeded(scopes, MAX_FORGOT_TRIES):
-        return jsonify(error="Zu viele Anfragen. Bitte in einer Viertelstunde noch einmal probieren."), 429
+        return jsonify(error="Zu viele Anfragen. Versuch es in einer Viertelstunde noch einmal."), 429
     with db.transaction():
         for scope in scopes:
             note_attempt(scope)

@@ -84,7 +84,7 @@ def test_required_hat_kennzeichen():
 
 def test_angemeldete_neutral():
     assert '<p class="small">Die Inhalte sind nur nach der Anmeldung sichtbar.</p>' in lies("app/templates/login.html")
-    assert ("Name und Kontaktdaten sind für alle anderen Angemeldeten sichtbar, wenn du als Ansprechpartner eingetragen bist."
+    assert ("Name und Kontaktdaten sind für alle anderen Angemeldeten sichtbar, wenn du als Ansprechperson eingetragen bist."
             in lies("app/templates/profil.html"))
     # In keiner Vorlage steht „Nutzer“ noch außerhalb eines Jinja-Kommentars.
     vorlagen = os.path.join(WURZEL, "app", "templates")

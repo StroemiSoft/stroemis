@@ -26,7 +26,7 @@ Funktion umbauen“); die Schnittstelle prüft test_mat_antrag.py.
      und test_material_mailprotokoll (test_oberflaeche_kasten).
   7. Export, Jahresbericht und Fälligkeiten je Ordner (Funktion „export_bericht“, Schnittstelle in
      test_mat_export_bericht.py): „Fälligkeiten je Ordner“ beginnt zugeklappt (nur Gliederungen; ein grauer Pfad-Knoten
-     bleibt offen), das Häkchen „Nicht in „Fälligkeiten je Ordner“ zeigen“ nur an einer Gliederung der obersten Ebene,
+     bleibt offen), das Häkchen „Nicht in „Fälligkeiten je Ordner“ anzeigen“ nur an einer Gliederung der obersten Ebene,
      danach „Nicht gezeigt: …“ unter der (leeren) Tabelle mit dem „i“ und das Journal „ausgeblendet: nein → ja“; alle
      Dateien auf Abruf (Artikelliste, Protokolle, Lebenslauf, Jahresbericht als PDF und CSV, Nacharbeit, Katalog) tragen
      data-frisch und bekommen erst beim Antippen ?stand=<ms>; die Seite des Jahresberichts (Tab-Titel beim ersten Laden,
@@ -890,7 +890,7 @@ def export_bericht(u, d, s):
     _ordner_bearbeiten(s)
     assert s.js("!!document.querySelector('dialog[open] #od-uebersicht')"), "Häkchen an der Gliederung"
     assert s.js("document.querySelector('#od-uebersicht').closest('label').textContent.trim()") == \
-        "Nicht in „Fälligkeiten je Ordner“ zeigen"
+        "Nicht in „Fälligkeiten je Ordner“ anzeigen"
     assert s.js("document.querySelector('#od-uebersicht').checked") is False
     von = len(u.protokoll)
     tippe(s, "#od-uebersicht")

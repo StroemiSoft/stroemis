@@ -1851,8 +1851,8 @@ def _verzeichnis_pruefen(fh):
     if eintraege > MAX_EINTRAEGE:
         raise Abgelehnt(f"Das Archiv hat {eintraege} Einträge – höchstens {MAX_EINTRAEGE} werden gelesen.")
     if groesse > MAX_VERZEICHNIS:
-        raise Abgelehnt(f"Das Inhaltsverzeichnis des Archivs ist {groesse // 1024} KB groß – höchstens "
-                        f"{MAX_VERZEICHNIS // 1024} KB werden gelesen.")
+        raise Abgelehnt(f"Das Inhaltsverzeichnis des Archivs ist {groesse // 1024} kB groß – höchstens "
+                        f"{MAX_VERZEICHNIS // 1024} kB werden gelesen.")
     fh.seek(0)
 
 

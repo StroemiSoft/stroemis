@@ -1326,7 +1326,7 @@ window.MD = (function () {
      title, snippet}]), wohin ein Treffer zeigt (adresse(slug)), wie er ihn öffnet (oeffnen(href)), wie er die
      Trefferseite zeigt (alleZeigen(q), Adresse alleAdresse(q)), wie ein Treffer heißt (titel(r) – bei gleichnamigen Seiten
      mit Abschnitt, titelZusaetze) und wie er Fehler meldet (fehler(text)). Gesucht wird ab
-     zwei Zeichen, 250 ms nach dem letzten Tippen; unter den Vorschlägen steht „Alle Treffer zeigen“. Enter öffnet die
+     zwei Zeichen, 250 ms nach dem letzten Tippen; unter den Vorschlägen steht „Alle Treffer anzeigen“. Enter öffnet die
      Trefferseite im Inhalt (Befund F1 der Critique vom 04.12.2026, Entscheidung „Trefferseite im Inhalt“ – bis dahin
      öffnete Enter den ersten Treffer), ↓/↑ wandern durch die Liste, Esc führt zurück ins Feld.
      „schwebend“ (Suchzeile): Die Liste liegt über dem Text, reicht höchstens bis zur Unterkante des sichtbaren Bereichs
@@ -1367,7 +1367,7 @@ window.MD = (function () {
       ansage.textContent = !treffer.length ? "Keine Treffer" : treffer.length === 1 ? "1 Vorschlag" : `${treffer.length} Vorschläge`;
       liste.innerHTML = treffer.length
         ? treffer.map((r) => `<li><a href="${esc(adresse(r.slug))}">${esc(titel(r))}</a>${r.snippet ? `<div class="snip">${esc(r.snippet)}</div>` : ""}</li>`).join("")
-          + `<li class="treffer-alle"><a href="${esc(alleAdresse(q))}" data-alle="1">Alle Treffer zeigen</a></li>`
+          + `<li class="treffer-alle"><a href="${esc(alleAdresse(q))}" data-alle="1">Alle Treffer anzeigen</a></li>`
         : '<li class="muted">Keine Treffer.</li>';
       liste.scrollTop = 0;
       zeigen(true);
@@ -1675,7 +1675,7 @@ window.MD = (function () {
   }
 
   /* Trefferseite im Inhalt (Befund F1 der Critique vom 04.12.2026, Entscheidung des Nutzers „Trefferseite im Inhalt“):
-     Enter im Suchfeld oder „Alle Treffer zeigen“ unter den Vorschlägen zeigt in ziel (#wiki-content) die Überschrift mit
+     Enter im Suchfeld oder „Alle Treffer anzeigen“ unter den Vorschlägen zeigt in ziel (#wiki-content) die Überschrift mit
      dem Suchbegriff, darunter die Zahl der Treffer als Live-Region, je Treffer Titel (Link), Pfad und Ausschnitt mit
      hervorgehobenen Suchwörtern. Ohne Treffer ein Leerzustand mit Tipps und dem Weg zur Übersicht. Eine Logik für
      beide Leser wie sucheVerdrahten: Der Leser gibt mit, woher die Treffer kommen (holen(q) → {results, terms, gesamt,

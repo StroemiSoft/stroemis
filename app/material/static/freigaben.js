@@ -434,7 +434,7 @@
       <p class="notice mf-schon" id="mf-schon" hidden></p>
       ${rollenHtml("mf-rollen", "mf-vorlage")}
       ${einzelnHtml("mf", `<label for="mf-grund">Grundrecht</label><select id="mf-grund"><option value="">–</option>
-          <option value="lesen">lesen</option><option value="verwalten">verwalten</option></select>
+          <option value="lesen">Lesen</option><option value="verwalten">Verwalten</option></select>
           ${gueltigHtml("mf-grund-g", "Grundrecht gültig")}`,
         `<div class="feld-gruppe"><label class="inline"><input type="checkbox" id="mf-pruefen"> Prüffreigabe</label></div>
           ${gueltigHtml("mf-pruefen-g", "Prüffreigabe gültig")}`)}

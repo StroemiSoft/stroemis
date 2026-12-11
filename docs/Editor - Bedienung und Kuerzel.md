@@ -11,7 +11,7 @@ genügt ein Klick auf **Bearbeiten**.
 
 Oben links steht der Pfad zur Seite, oben rechts ein Umschalter **Bearbeiten / Lesen**, daneben
 Kommentare, Teilen, das Inhaltsverzeichnis und **⋯** für Verlauf, Merkliste, Beobachten, Export,
-Drucken, Vorlage, Duplizieren und Papierkorb. Im Editor steht hinter **⋯** dasselbe, was sonst nur
+Drucken, Vorlage, Kopie anlegen und Papierkorb. Im Editor steht hinter **⋯** dasselbe, was sonst nur
 die Tastenkürzel öffnen: Suchen und ersetzen, Formatierung entfernen, als Markdown kopieren und
 der Verlauf – auf einem Tablet ohne Tastatur der einzige Weg dorthin. Dort steht auch, wie man mit der Tastatur aus dem
 Text herauskommt: `Esc` (im Text fängt `Tab` Listen und Tabellen). Die Zeile bleibt beim Scrollen stehen. Beide Ansichten haben dieselbe

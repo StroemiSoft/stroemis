@@ -147,7 +147,8 @@ def test_konto_statisch():
     wiki = lies("app/static/js/wiki.js")
     for alt in ("Nutzer suchen", "Keine Nutzer gefunden", "einen Nutzer wählen", "freigegebene Nutzer", "Keine weiteren Nutzer"):
         assert alt not in wiki, alt
-    assert 'placeholder="Konto suchen …" aria-label="Konto suchen"' in wiki
+    # Seit dem UI/UX-Audit (TX-14) nennt der Platzhalter, wonach das Feld filtert; das Konto steht im Vorlesenamen.
+    assert 'placeholder="Name oder Gliederung" aria-label="Konto suchen – Name oder Gliederung"' in wiki
     assert "freigegebene Nutzer" not in lies("app/static/js/uebung/wiki.js")
 
 
@@ -236,7 +237,7 @@ def dialoge_mit_maus(u, lid, seite):
         assert da(s, "document.querySelector('[data-act=lg-neu]') && document.querySelector('#lg-tabelle')", 15)
         s.js("document.querySelector('[data-act=lg-neu]').click(); true")
         assert da(s, "document.querySelector('dialog[open] #lg-save')", 10)
-        knopfzeile_pruefen(s, "Lehrgang anlegen", ["Abbrechen", "Lehrgang anlegen"])
+        knopfzeile_pruefen(s, "Lehrgang anlegen", ["Abbrechen", "Anlegen"])
         s.taste()
         assert da(s, "!document.querySelector('dialog[open]')", 5)
         # Strömipedia: „Teilen“
@@ -245,7 +246,7 @@ def dialoge_mit_maus(u, lid, seite):
         assert da(s, "document.querySelector('#pg-share')", 15)
         s.js("document.querySelector('#pg-share').click(); true")
         assert da(s, "document.querySelector('dialog[open] #sh-filter')", 10)
-        assert s.js("document.querySelector('#sh-filter').placeholder") == "Konto suchen …"
+        assert s.js("document.querySelector('#sh-filter').placeholder") == "Name oder Gliederung"
         knopfzeile_pruefen(s, "Teilen", s.js("[...document.querySelectorAll('dialog[open] .dlg-actions button')].filter((b) => b.getClientRects().length).map((b) => b.textContent.trim())"))
         s.taste()
         assert da(s, "!document.querySelector('dialog[open]')", 5)

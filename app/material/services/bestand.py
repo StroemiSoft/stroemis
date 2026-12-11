@@ -43,7 +43,7 @@ NUR_SYSTEM = ("In „Gesperrt“ und „Ausgesondert“ kommen Artikel nur durch
 GESPERRT_BLEIBT = ("Gesperrte und ausgesonderte Artikel bleiben in ihrem Systemordner. Zurück bringt einen "
                    "gesperrten Artikel nur eine Freiprüfung mit dem Ergebnis „einsatzbereit“.")
 NUR_GLIEDERUNG_OBEN = "Auf oberster Ebene stehen nur Gliederungen – lege den Ordner in einer Gliederung an."
-UEBERSICHT_AUS = "Nicht in „Fälligkeiten je Ordner“ zeigen"
+UEBERSICHT_AUS = "Nicht in „Fälligkeiten je Ordner“ anzeigen"
 NUR_OBEN_AUS = f"„{UEBERSICHT_AUS}“ gibt es nur an Gliederungen der obersten Ebene."
 VORZIEHEN = ("Die nächste Prüfung lässt sich nur vorziehen, nicht verschieben – auf einen späteren Tag setzt "
              "sie nur eine Prüfung.")
@@ -196,7 +196,7 @@ def unterbaum(fid):
 
 
 # reminders_off (Phase 2 · L2): „Erinnerungsmails aus“ für diesen Ordner und alle darunter (services/erinnerung.py).
-# overview_off (Schritt 40): „Nicht in „Fälligkeiten je Ordner“ zeigen“ – nur an Gliederungen der obersten Ebene
+# overview_off (Schritt 40): „Nicht in „Fälligkeiten je Ordner“ anzeigen“ – nur an Gliederungen der obersten Ebene
 # (_uebersicht_pruefen), die Übersicht lässt den ganzen Zweig weg (ueberblick.ordner_uebersicht).
 # usage_start_class (Schritt 41): die Startklasse – Nutzung für Zeit ohne Angabe, geerbt wie das Prüfintervall
 # (lebensdauer.startklasse); leer heißt „wie darüber“.
@@ -255,7 +255,7 @@ def ordner_anlegen(d, demo=False):
 
 def ordner_aendern(fid, d):
     """Name, Beschreibung, Ordnertyp, Prüfintervall, „Erinnerungsmails aus“ und (nur an einer Gliederung der obersten
-    Ebene) „Nicht in „Fälligkeiten je Ordner“ zeigen“. Wird ein Ordner zur Gliederung, bekommt er „Gesperrt“ und
+    Ebene) „Nicht in „Fälligkeiten je Ordner“ anzeigen“. Wird ein Ordner zur Gliederung, bekommt er „Gesperrt“ und
     „Ausgesondert“, und gesperrte, verlorene und ausgesonderte Artikel mit Heimat darin ziehen aus den Systemordnern der
     bisherigen Gliederung in seine (wie beim Verschieben, 1.3). Wer das darf, prüft die Route (1.7 Nr. 2)."""
     # Lesen, Prüfen und Schreiben unter einer Schreibsperre (wie ordner_verschieben): Verschöbe jemand die Gliederung
@@ -314,7 +314,7 @@ def ordner_verschieben(fid, ziel_id):
         journal.eintragen("folder", fid, "verschoben",
                           {"parent_id": alt["parent_id"], "pfad": _pfad_text(alt["parent_id"])},
                           {"parent_id": ziel_id, "pfad": _pfad_text(ziel_id)})
-        # Unter einer anderen Gliederung gilt „Nicht in „Fälligkeiten je Ordner“ zeigen“ nicht mehr (_uebersicht_pruefen) –
+        # Unter einer anderen Gliederung gilt „Nicht in „Fälligkeiten je Ordner“ anzeigen“ nicht mehr (_uebersicht_pruefen) –
         # zurück auf 0, sonst bliebe ein Wert stehen, den niemand mehr sieht und der beim Zurückschieben wieder wirkte.
         if alt["overview_off"] and ziel_id is not None:
             db.execute("UPDATE mat_folder SET overview_off = 0 WHERE id = ?", (fid,))

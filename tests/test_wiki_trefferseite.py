@@ -205,7 +205,7 @@ def _desktop(u, p):
         z = s.js(ZUSTAND)
         assert z["adresse"] == "/stroemipedia?suche=SUCHWORT" and len(z["treffer"]) == 3, z
         assert s.js("document.querySelector('#wiki-search').value") == "SUCHWORT"
-        # „Alle Treffer zeigen“ unter den Vorschlägen (von der Übersicht aus, ohne Einträge nach vorn); derselbe Begriff
+        # „Alle Treffer anzeigen“ unter den Vorschlägen (von der Übersicht aus, ohne Einträge nach vorn); derselbe Begriff
         # noch einmal legt keinen zweiten Verlaufseintrag an, ein neuer schon.
         s.oeffnen("/stroemipedia", warten=0.5)
         assert s.warte("!!document.querySelector('.wiki-karten')", sek=10)
@@ -301,7 +301,7 @@ def _telefon(u, rolle, erwartet):
             punkt = s.punkt(f"#wiki-content .trefferliste > li:nth-child({i + 1}) .treffer-titel")
             assert punkt and punkt["trifft"], punkt
         _foto(s, f"telefon-{rolle}-treffer")
-        # Vorschläge: „Alle Treffer zeigen“ 44 px hoch.
+        # Vorschläge: „Alle Treffer anzeigen“ 44 px hoch.
         s.js("document.querySelector('#zeilen-suche').value = ''")
         _suchen(s, "#zeilen-suche", "Platzhalter")
         h = s.js("document.querySelector('#zeilen-treffer li.treffer-alle a').getBoundingClientRect().height")

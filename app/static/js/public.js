@@ -32,9 +32,15 @@
     let r;
     // Der Status gehört an den Fehler – sonst ist "gibt es nicht" von "gerade nicht erreichbar" nicht zu unterscheiden.
     try { r = await fetch(path, { credentials: "same-origin" }); }
-    catch (e) { const netz = new Error("Keine Verbindung zum Server."); netz.status = 0; throw netz; }
+    catch (e) { const netz = new Error("Keine Verbindung zum Server. Prüf dein Netz und versuch es noch einmal."); netz.status = 0; throw netz; }
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) { const err = new Error(d.error || "Fehler " + r.status); err.status = r.status; throw err; }
+    if (!r.ok) {
+      // Ohne Text vom Server wie S.api (common.js, TX-21): was passiert ist und was zu tun ist.
+      const err = new Error(d.error || (r.status >= 500 ? `Der Server hat nicht geantwortet (Fehler ${r.status}). Versuch es gleich noch einmal.`
+        : `Das hat nicht geklappt (Fehler ${r.status}). Lade die Seite neu und versuch es noch einmal.`));
+      err.status = r.status;
+      throw err;
+    }
     return d;
   }
 
@@ -213,7 +219,7 @@
   }
 
   /* Trefferseite der Suche im Inhalt (Befund F1 der Critique vom 04.12.2026, Entscheidung „Trefferseite im Inhalt“) – wie
-     in wiki.js (zeigeTreffer): start?suche=<Begriff>, Enter und „Alle Treffer zeigen“ mit pushState, Neuladen und Teilen
+     in wiki.js (zeigeTreffer): start?suche=<Begriff>, Enter und „Alle Treffer anzeigen“ mit pushState, Neuladen und Teilen
      zeigen sie wieder. Aufbau in markdown.js (MD.trefferseite); gesucht wird über /api/public/search (nur freigegebene
      Seiten), der Pfad kommt aus dem Baum des Lesers (/api/public/tree – nur freigegebene Seiten, darüber endet er). */
   const suchAdresse = (q) => `${start}?suche=${encodeURIComponent(q)}`;

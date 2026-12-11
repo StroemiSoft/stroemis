@@ -356,7 +356,7 @@
 
   /* --- Suche und Liste „in der Nähe“ (Gerätetest 01.11.2026, B8) ----------------------------------------------------
      Ein bestimmtes Objekt fand man am Telefon nur durch Zoomen und Tippen. Das Suchfeld über der Karte sucht in den
-     Angaben der Alben (Titel, Beschreibung, Gliederung des Ansprechpartners – einen eigenen Ort hat ein Album nicht,
+     Angaben der Alben (Titel, Beschreibung, Gliederung der Ansprechperson – einen eigenen Ort hat ein Album nicht,
      er steht meist im Titel oder in der Beschreibung); die Karte zeigt dann nur die Bilder der Treffer. „Alben“ schaltet
      die Liste auf und zu: mit bekanntem Standort nach Entfernung sortiert, sonst alphabetisch mit dem Angebot, den
      Standort zu verwenden. Alle Alben bleiben in der Liste – kein seitenweises Laden. */
@@ -438,7 +438,7 @@
           <span class="t">${esc(a.title)}</span>
           <span class="small"><span class="cat ${esc(a.category)}">${CAT[a.category] || esc(a.category)}</span>
             ${S.plural(a.photo_count, "Bild", "Bilder")}${a.unlocated_count ? ` <span class="badge" title="Bilder ohne Position">${a.unlocated_count} ohne Position</span>` : ""}</span>
-          <span class="meta">${m != null ? `${abstandText(m)} entfernt · ` : a.lat == null ? "noch nicht auf der Karte · " : ""}${esc(a.owner_name || "")}${a.contact_name ? " · Ansprechpartner: " + esc(a.contact_name) : ""}</span>
+          <span class="meta">${m != null ? `${abstandText(m)} entfernt · ` : a.lat == null ? "noch nicht auf der Karte · " : ""}${esc(a.owner_name || "")}${a.contact_name ? " · Ansprechperson: " + esc(a.contact_name) : ""}</span>
         </span>
       </button></li>`).join("")
       : `<li class="leerzustand"><strong>Kein Album passt${state.suche ? ` zu „${esc(state.suche)}“` : ""}</strong>Ändere den Suchbegriff${state.filter ? " oder wähle oben „Alle“" : ""}.</li>`;
@@ -531,16 +531,16 @@
     openPanel(a.title, `
       <div class="btn-row">
         <span class="cat ${esc(a.category)}">${CAT[a.category] || esc(a.category)}</span>
-        ${a.photos.some((p) => p.lat != null) ? '<button class="btn secondary small" id="a-fit">Auf Karte zeigen</button>' : ""}
+        ${a.photos.some((p) => p.lat != null) ? '<button class="btn secondary small" id="a-fit">Auf Karte anzeigen</button>' : ""}
         ${a.can_edit ? '<button class="btn secondary small" id="a-edit">Bearbeiten</button>' : ""}
       </div>
       ${a.lat == null ? `<p class="help">${a.can_edit
         ? "Noch nicht auf der Karte – lade ein Bild mit Standort (GPS) hoch oder setze die Position eines Bildes mit „Auf Karte platzieren“."
         : "Noch nicht auf der Karte – das Album hat noch kein Bild mit Position."}</p>` : ""}
       ${a.description ? `<h3>Beschreibung</h3><div class="text-zeilen">${esc(a.description)}</div>` : ""}
-      <h3>Ansprechpartner</h3>
+      <h3>Ansprechperson</h3>
       ${contact.length ? `<dl class="contact">${contact.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`
-                       : `<div class="muted small">Kein Ansprechpartner eingetragen.${a.can_edit ? " Über „Bearbeiten“ nachtragen." : ""}</div>`}
+                       : `<div class="muted small">Keine Ansprechperson eingetragen.${a.can_edit ? " Über „Bearbeiten“ nachtragen." : ""}</div>`}
       <h3>Bilder (${a.photos.length})${a.unlocated_count ? ` <span class="badge">${a.unlocated_count} ohne Position</span>` : ""}</h3>
       ${a.can_edit ? `<div class="btn-row"><button class="btn secondary small" id="a-upload">Bilder / Videos hochladen</button>
         ${a.unlocated_count ? '<button class="btn secondary small" id="a-locate">Bilder ohne Position lokalisieren</button>' : ""}</div>` : ""}
@@ -597,7 +597,7 @@
       </select>
       <label for="al-desc">Allgemeine Infos</label>
       <textarea id="al-desc" placeholder="Zufahrt, Parken, Besonderheiten, Genehmigungen, Gefahren …">${esc(a.description)}</textarea>
-      <h3 class="abgesetzt">Ansprechpartner für das Objekt</h3>
+      <h3 class="abgesetzt">Ansprechperson für das Objekt</h3>
       <div class="field-row">
         <div><label for="al-cname">Name</label><input type="text" id="al-cname" value="${esc(a.contact_name)}"></div>
         <div><label for="al-corg">Gliederung / Organisation</label><input type="text" id="al-corg" value="${esc(a.contact_org)}"></div>
@@ -607,7 +607,7 @@
       <label for="al-cnotes">Hinweise zur Kontaktaufnahme</label>
       <textarea id="al-cnotes" style="min-height:60px" placeholder="z. B. Übungen bitte 2 Wochen vorher anmelden">${esc(a.contact_notes)}</textarea>
       ${isNew ? '<label class="inline abgesetzt"><input type="checkbox" id="al-upload" checked> Danach direkt Bilder hochladen</label>' : ""}
-      <div class="dlg-actions">${!isNew && a.can_edit ? '<button class="btn secondary dlg-neben" id="al-del" type="button">Album löschen</button>' : ""}<button class="btn secondary" data-close type="button">Abbrechen</button><button class="btn" id="al-save" type="button">${isNew ? "Album anlegen" : "Speichern"}</button></div>`,
+      <div class="dlg-actions">${!isNew && a.can_edit ? '<button class="btn secondary dlg-neben" id="al-del" type="button">Album löschen</button>' : ""}<button class="btn secondary" data-close type="button">Abbrechen</button><button class="btn" id="al-save" type="button">${isNew ? "Anlegen" : "Speichern"}</button></div>`,
       (dlg, body) => {
         const weg = body.querySelector("#al-del");
         if (weg) weg.onclick = () => albumLoeschen(a, dlg);
@@ -678,7 +678,7 @@
   }
   const isVideo = (f) => /^video\//.test(f.type) || /\.(mp4|m4v|mov|webm)$/i.test(f.name);
   // „bis 0 GB“ half niemandem: unter einem Gigabyte in Megabyte, sonst mit einer Stelle.
-  const groesse = (mb) => (mb >= 1024 ? `${(mb / 1024).toFixed(mb % 1024 ? 1 : 0).replace(".", ",")} GB` : `${mb} MB`);
+  const groesse = S.groesseMb;
 
   /* albumId: Ziel eines gewöhnlichen Hochladens. neu: {title, category} – dann entsteht aus den
      Dateien ein neues Album (Einwurf von der Karte), und der Server sagt dazu, ob in der Nähe
@@ -689,7 +689,7 @@
     const dlg = dialog(`<h2>${neu ? `Neues Album „${esc(neu.title)}“` : "Dateien hochladen"}</h2>
       <p id="up-step">${files.length} ${files.length === 1 ? "Datei" : "Dateien"} werden vorbereitet …</p>
       <progress id="up-prog" max="100" value="0"></progress>
-      <ul class="upload-list">${files.map((f) => `<li><span>${esc(f.name)}</span><span class="muted">${(f.size / 1048576).toFixed(1)} MB</span></li>`).join("")}</ul>
+      <ul class="upload-list">${files.map((f) => `<li><span>${esc(f.name)}</span><span class="muted">${S.groesse(f.size)}</span></li>`).join("")}</ul>
       <div class="help">Bilder und Videos (MP4, MOV, WebM) bis ${groesse(STROEMIS.maxUploadMb)} je Hochladevorgang. Geotags aus den EXIF-Daten werden automatisch ausgelesen. Bilder ohne Position kannst du gleich im Anschluss auf der Karte setzen.</div>
       <div class="dlg-actions"><button class="btn secondary" id="up-abbruch" type="button">Abbrechen</button></div>`);
     const prog = dlg.querySelector("#up-prog");
@@ -758,7 +758,7 @@
           (dl2, body) => { body.querySelector("#loc-start").onclick = () => { dl2.close(); startLocate(unl); }; });
       }
     };
-    xhr.onerror = () => { dlg.close(); toast("Upload fehlgeschlagen – Verbindung unterbrochen.", true); };
+    xhr.onerror = () => { dlg.close(); toast("Hochladen fehlgeschlagen – die Verbindung ist abgebrochen. Prüf dein Netz und versuch es noch einmal.", true); };
     xhr.send(fd);
   }
 
@@ -770,13 +770,13 @@
   const ENDUNGEN = new Set(fileInput.accept.split(",").map((x) => x.trim().toLowerCase()).filter((x) => x.startsWith(".")));
   const endung = (name) => { const m = /\.[^.]+$/.exec(String(name || "")); return m ? m[0].toLowerCase() : ""; };
   const ablage = (dateien) => Array.from(dateien).filter((f) => ENDUNGEN.has(endung(f.name)));
-  const abstandText = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`);
+  const abstandText = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${S.zahl(m / 1000, 1)} km`);
 
   function einwurfDialog(files) {
     dialog(`<h2>Neues Album aus ${files.length} ${files.length === 1 ? "Datei" : "Dateien"}</h2>
       <p class="help">Die Dateien werden hochgeladen und als neues Album abgelegt. Liegt in der Nähe
         (2 km) schon ein Album von dir, fragt die Anwendung danach, ob die Bilder dorthin gehören.</p>
-      <ul class="upload-list">${files.map((f) => `<li><span>${esc(f.name)}</span><span class="muted">${(f.size / 1048576).toFixed(1)} MB</span></li>`).join("")}</ul>
+      <ul class="upload-list">${files.map((f) => `<li><span>${esc(f.name)}</span><span class="muted">${S.groesse(f.size)}</span></li>`).join("")}</ul>
       <label for="ew-title">Titel (Pflicht)</label><input type="text" id="ew-title" placeholder="z. B. Wehr Musterstadt, Brücke B12" required>
       <label for="ew-cat">Art</label>
       <select id="ew-cat">
@@ -1072,7 +1072,7 @@
         <div class="btn-row">
           ${canEdit ? '<button class="btn secondary small" id="lb-edit">Bearbeiten</button>' : ""}
           ${canEdit ? `<button class="btn secondary small" id="lb-loc">${p.lat != null ? "Position ändern" : "Auf Karte platzieren"}</button>` : ""}
-          ${p.lat != null ? '<button class="btn secondary small" id="lb-fit">Auf Karte zeigen</button>' : ""}
+          ${p.lat != null ? '<button class="btn secondary small" id="lb-fit">Auf Karte anzeigen</button>' : ""}
           ${S.menue({ art: "zeilenmenue", eintraege: [
             canEdit && a.can_edit && { text: a.cover_photo_id === p.id ? "Ist das Deckblatt" : "Als Deckblatt",
                                       attrs: `id="lb-cover"${a.cover_photo_id === p.id ? " disabled" : ""}` },
@@ -1189,7 +1189,7 @@
   });
   lb.addEventListener("click", (e) => { if (e.target === lb) lb.close(); });
   // Nach dem Schließen zeigt die Seitenleiste das Album wieder – außer der Leuchtkasten ging
-  // zu, um den Blick auf die Karte freizugeben (Position setzen, „Auf Karte zeigen“).
+  // zu, um den Blick auf die Karte freizugeben (Position setzen, „Auf Karte anzeigen“).
   lb.addEventListener("close", () => {
     const leise = state.leiseSchliessen;
     state.leiseSchliessen = false;

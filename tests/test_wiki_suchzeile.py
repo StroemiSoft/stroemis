@@ -11,7 +11,7 @@ python tests/test_wiki_suchzeile.py  oder  pytest tests/test_wiki_suchzeile.py
      (pointer: coarse); wenig Höhe wie in der Materialablage; Druck ohne Zeile.
   3. Suchlogik: eine Funktion für Seitenleiste und Zeile (ab 2 Zeichen, 250 ms, Enter, Pfeile, Esc, Tippen daneben,
      Zurück) in markdown.js, die wiki.js (/api/wiki/search) und public.js (/api/public/search) teilen. Seit dem
-     04.12.2026 (Befund F1, „Trefferseite im Inhalt“) öffnen Enter und „Alle Treffer zeigen“ die Trefferseite, und der
+     04.12.2026 (Befund F1, „Trefferseite im Inhalt“) öffnen Enter und „Alle Treffer anzeigen“ die Trefferseite, und der
      Suchbegriff der Startseite (?suche=) zeigt sie direkt – in beiden Lesern (tests/test_wiki_trefferseite.py).
   4. Schnittstellen /api/wiki/search und /api/public/search wie bisher (dazu seit dem 04.12.2026 gesamt, mehr und
      alle=1); /stroemipedia liefert die Zeile für Mitglied, Redakteur und Lesemodus; die frühere öffentliche Ansicht
@@ -183,9 +183,9 @@ def test_suchlogik():
     # Der Titel kommt vom Leser (titel(r): gleichnamige Seiten mit Abschnitt, F17) – maskiert wie bisher.
     assert ('<a href="${esc(adresse(r.slug))}">${esc(titel(r))}</a>${r.snippet ? `<div class="snip">${esc(r.snippet)}</div>` '
             ': ""}') in such
-    # Unter den Vorschlägen „Alle Treffer zeigen“; Enter öffnet die Trefferseite (bis zum 04.12.2026 den ersten Treffer) und
+    # Unter den Vorschlägen „Alle Treffer anzeigen“; Enter öffnet die Trefferseite (bis zum 04.12.2026 den ersten Treffer) und
     # macht eine Antwort ungültig, die noch unterwegs ist. ↓ in die Liste, ↑/↓ darin, Esc zurück.
-    assert '`<li class="treffer-alle"><a href="${esc(alleAdresse(q))}" data-alle="1">Alle Treffer zeigen</a></li>`' in such
+    assert '`<li class="treffer-alle"><a href="${esc(alleAdresse(q))}" data-alle="1">Alle Treffer anzeigen</a></li>`' in such
     assert 'if (e.key === "Enter") {' in such and "if (q.length >= 2) zurTrefferseite(q);" in such
     assert "await suchen(q)" not in such and "if (nr !== runde || feld.value.trim() !== q) return false;" in such
     assert "if (a.dataset.alle) zurTrefferseite(stand);\n      else oeffnen(a);" in such

@@ -1,4 +1,4 @@
-/* Verwaltung – Abschnitt „Globale Suchen (Modul Material)“: das Protokoll der Blicke über den eigenen Bereich hinaus
+/* Verwaltung – Abschnitt „Protokoll der globalen Suche“ (Modul Material): das Protokoll der Blicke über den eigenen Bereich hinaus
    (globale Seriennummernsuche, QR-Steckbrief eines fremden Artikels, fremde Dublette beim Anlegen), neueste zuerst,
    je Seite 50 Zeilen. Geladen wird erst beim Aufklappen – der Abschnitt ist selten gebraucht. Was älter als zwölf
    Monate ist, hat der Server beim Lesen schon gelöscht. Die Tabelle wird auf schmalen Bildschirmen zur Karte
@@ -31,9 +31,9 @@
         <thead><tr><th scope="col">Zeit</th><th scope="col">Name</th><th scope="col">Art</th><th scope="col">Anfrage</th><th scope="col">Treffer</th><th scope="col">Gliederungen</th></tr></thead>
         <tbody>${d.eintraege.map(zeile).join("")}</tbody></table>
       <div class="btn-row abgesetzt">
-        <button class="btn secondary small" type="button" data-seite="${d.seite - 1}"${d.seite <= 1 ? " disabled" : ""}>Neuere</button>
+        <button class="btn secondary small" type="button" data-seite="${d.seite - 1}"${d.seite <= 1 ? " disabled" : ""}>‹ Zurück</button>
         <span class="small muted">Seite ${d.seite} von ${seiten} · ${d.gesamt} ${d.gesamt === 1 ? "Eintrag" : "Einträge"}</span>
-        <button class="btn secondary small" type="button" data-seite="${d.seite + 1}"${d.seite >= seiten ? " disabled" : ""}>Ältere</button>
+        <button class="btn secondary small" type="button" data-seite="${d.seite + 1}"${d.seite >= seiten ? " disabled" : ""}>Weiter ›</button>
       </div>`;
   }
 

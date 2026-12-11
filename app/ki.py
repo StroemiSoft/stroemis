@@ -219,11 +219,11 @@ def fehlertext(exc, lauf_id=None):
                 return f"Die Schnittstelle hat die Anfrage abgelehnt: „{meldung}“ (mehr im Protokoll des Servers)."
             return "Die Schnittstelle hat die Anfrage abgelehnt – Einzelheiten stehen im Protokoll des Servers."
         if isinstance(exc, anthropic.RateLimitError):
-            return "Ratenlimit oder Monatslimit der Schnittstelle erreicht – bitte später erneut versuchen."
+            return "Ratenlimit oder Monatslimit der Schnittstelle erreicht – versuch es später noch einmal."
         if status == 402:
             return "Die Schnittstelle meldet ein Problem mit der Abrechnung des Kontos."
         if status is not None and status >= 500:
-            return "Der Dienst ist überlastet oder gestört – bitte später erneut versuchen."
+            return "Der Dienst ist überlastet oder gestört – versuch es später noch einmal."
         return f"Die Schnittstelle meldet einen Fehler ({status})."
     if isinstance(exc, anthropic.APITimeoutError):
         log.warning("KI-Lauf %s: Zeitüberschreitung", lauf_id)
@@ -425,7 +425,7 @@ def starten(art, bezug, eingabe, arbeit, effort="", beendet=None, mit_ordner=Fal
         log.error("KI-Lauf %s: Thread nicht gestartet: %s", lid, exc)
         _beenden_zeile(lid, "fehlgeschlagen", None, "Der Lauf ließ sich nicht starten.", [])
         ordner_entfernen(lid)
-        raise KiFehler("Der Lauf ließ sich nicht starten – bitte später erneut versuchen.", 503)
+        raise KiFehler("Der Lauf ließ sich nicht starten – versuch es später noch einmal.", 503)
     return zeile(lid)
 
 
@@ -758,7 +758,7 @@ class Lauf:
                 raise LaufFehler(f"Claude hat die Anfrage abgelehnt (Kategorie: {kat or 'ohne Angabe'}).")
             if grund == "max_tokens":
                 log.warning("KI-Lauf %s: Antwort abgeschnitten (max_tokens)", self.id)
-                raise LaufFehler("Die Antwort wurde zu lang und ist abgeschnitten – bitte erneut versuchen.")
+                raise LaufFehler("Die Antwort wurde zu lang und ist abgeschnitten – versuch es noch einmal.")
             zurueck, gueltig = _nach_ausweichen(msg.content)
             anfrage["messages"].append({"role": "assistant", "content": zurueck})
             if grund == "pause_turn":

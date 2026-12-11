@@ -92,8 +92,8 @@ def _verzeichnis_pruefen(fh):
         raise ImportFehler(f"Das Archiv hat {ende[zipfile._ECD_ENTRIES_TOTAL]} Einträge – höchstens {MAX_EINTRAEGE} "
                            "werden gelesen.")
     if ende[zipfile._ECD_SIZE] > MAX_VERZEICHNIS:
-        raise ImportFehler(f"Das Inhaltsverzeichnis des Archivs ist {ende[zipfile._ECD_SIZE] // 1024} KB groß – "
-                           f"höchstens {MAX_VERZEICHNIS // 1024} KB werden gelesen.")
+        raise ImportFehler(f"Das Inhaltsverzeichnis des Archivs ist {ende[zipfile._ECD_SIZE] // 1024} kB groß – "
+                           f"höchstens {MAX_VERZEICHNIS // 1024} kB werden gelesen.")
     fh.seek(0)
 
 
@@ -358,7 +358,7 @@ def _vorbereiten(archiv, hinweise):
                                "umbenennen.")
         info = eintraege[pfad]
         if info.file_size > grenze:
-            raise ImportFehler(f"„{pfad[:120]}“ ist größer als {grenze // 1024} KB – so lang darf eine Seite nicht "
+            raise ImportFehler(f"„{pfad[:120]}“ ist größer als {grenze // 1024} kB – so lang darf eine Seite nicht "
                                "sein.")
         roh = _lesen(archiv, info, grenze)
         try:

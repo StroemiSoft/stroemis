@@ -178,7 +178,7 @@ def geocode():
         # eine Absage statt eines hängenden Aufrufs.
         start = max(jetzt, _geo_zuletzt[0] + GEO_ABSTAND_SEK)
         if start - jetzt > GEO_WARTEN_MAX_SEK:
-            return jsonify(error="Die Adresssuche ist gerade ausgelastet. Bitte gleich noch einmal."), 429
+            return jsonify(error="Die Adresssuche ist gerade ausgelastet. Versuch es gleich noch einmal."), 429
         _geo_zuletzt[0] = start
     if start > jetzt:
         time.sleep(start - jetzt)

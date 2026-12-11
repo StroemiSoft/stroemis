@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {# Der Titel nennt die Seite, auf der man ist (Lesezeichen, Reiter, Vorlesehilfe) – nicht für alle vier „Anmelden“. #}
-{% block title %}{{ {'register': 'Konto anfragen', 'forgot': 'Passwort vergessen', 'reset': 'Neues Passwort setzen'}.get(mode, 'Anmelden') }} – strömis.de{% endblock %}
+{% block title %}{{ {'register': 'Konto anfragen', 'forgot': 'Passwort zurücksetzen', 'reset': 'Neues Passwort setzen'}.get(mode, 'Anmelden') }} – strömis.de{% endblock %}
 {% block body %}
 <main class="login-shell">
   <section class="login-side">

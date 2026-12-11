@@ -607,9 +607,10 @@ Platzhaltertext mit einem Verweis auf die [zweite Übungsseite](/stroemipedia/ue
 
   const redakteur = [
     { titel: "Seite anlegen", start: "/stroemipedia/uebung-start", schritte: [
-      baumAuf("Tippe auf „☰“ – über dem Seitenbaum steht „Neue Seite“."),
+      // „Seite anlegen“, am Telefon „+ Seite“ (Knopfregel, UI/UX-Audit RK-11) – deshalb Texte als Getter.
+      { ...baumAuf(""), get text() { return `Tippe auf „☰“ – über dem Seitenbaum steht ${S.einfuehrung.anlegen("Seite")}.`; } },
       { ziel: aufSeiteZiel("Übung: Start", "#btn-new-page"),
-        text: "Über „Neue Seite“ legst du eine Seite an – als Unterseite der Seite, die gerade offen ist.",
+        get text() { return `Über ${S.einfuehrung.anlegen("Seite")} legst du eine Seite an – als Unterseite der Seite, die gerade offen ist.`; },
         warten: { klick: "#btn-new-page" }, probe: { klick: "#btn-new-page" } },
       { ziel: "#nv-los", text: "Leer beginnen oder den Inhalt einer Vorlage übernehmen. Lass „Leer“ gewählt und tippe auf „Weiter“.",
         warten: { klick: "#nv-los" } },

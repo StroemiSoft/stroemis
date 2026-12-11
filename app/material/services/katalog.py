@@ -817,7 +817,7 @@ def _datei_schreiben(file_storage):
     except OSError as exc:
         _entfernen(zwischen)
         current_app.logger.warning("Dokument „%s“ ließ sich nicht ablegen: %s", file_storage.filename, exc)
-        raise Abgelehnt("Das Dokument ließ sich nicht speichern. Bitte später erneut versuchen.", 500)
+        raise Abgelehnt("Das Dokument ließ sich nicht speichern. Versuch es später noch einmal.", 500)
     return zwischen, inhaltsname(summe.hexdigest(), ext), mime, groesse, summe.hexdigest()
 
 
@@ -850,7 +850,7 @@ def _einordnen(zwischen, ziel, groesse):
     except OSError as exc:
         _entfernen(zwischen)
         current_app.logger.warning("Dokumentdatei %s ließ sich nicht ablegen: %s", os.path.basename(ziel), exc)
-        raise Abgelehnt("Das Dokument ließ sich nicht speichern. Bitte später erneut versuchen.", 500)
+        raise Abgelehnt("Das Dokument ließ sich nicht speichern. Versuch es später noch einmal.", 500)
 
 
 def _datei_sichern(name, titel):

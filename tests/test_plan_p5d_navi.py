@@ -147,7 +147,7 @@ def jpeg(farbe=(30, 120, 200)):
 
 def alben(u):
     """Redakteur: je Art ein Album mit Position, ein „Sonstiges“ ohne Position (ein Bild ohne Geotag); das erste mit
-    Ansprechpartner samt Telefon und E-Mail."""
+    Ansprechperson samt Telefon und E-Mail."""
     for i, art in enumerate(("seil", "wasser", "sonstiges", "sonstiges")):
         angaben = {"title": f"Platzhalter-Album {i + 1}", "category": art}
         if i == 0:

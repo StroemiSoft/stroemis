@@ -328,7 +328,7 @@
     }));
     treeEl.querySelectorAll(".row-add").forEach((b) => b.addEventListener("click", (e) => {
       e.stopPropagation();
-      // Wie „Neue Seite“ und „Unterseite anlegen“: leer oder aus einer Vorlage (Kleinigkeiten 02.11.2026).
+      // Wie „Seite anlegen“ und „Unterseite anlegen“: leer oder aus einer Vorlage (Kleinigkeiten 02.11.2026).
       side.classList.remove("open");
       neueSeite(+b.closest("li").dataset.id);
     }));
@@ -340,7 +340,7 @@
     renderFavorites();
   }
 
-  /* Menü „⋯“ neben „Neue Seite“ über dem Seitenbaum: Papierkorb und – nur mit Wiki-Verwaltung – der Import (der Dialog
+  /* Menü „⋯“ neben „Seite anlegen“ über dem Seitenbaum: Papierkorb und – nur mit Wiki-Verwaltung – der Import (der Dialog
      beginnt mit „– oberste Ebene –“, unter „Einsortieren unter“ steht jede Seite zur Wahl). Seit dem 28.10.2026 der einzige
      Weg zum Import – im „⋯“ jeder Baumzeile stand er doppelt (Wunsch des Nutzers). Seltene Aktionen gehören ins Menü; als
      drei Knöpfe brach die Zeile am Telefon und in der 260 px schmalen Seitenleiste des Tablets um (Auftrag „letzte offene
@@ -367,7 +367,7 @@
   }
 
   /* Kontextmenü an der Baumzeile – dieselben Aktionen wie im Seitenkopf. „Seiten aus ZIP importieren“ steht seit dem
-     28.10.2026 nicht mehr hier, sondern nur im Menü „⋯“ neben „Neue Seite“ über dem Baum (baumMenu; Wunsch des Nutzers:
+     28.10.2026 nicht mehr hier, sondern nur im Menü „⋯“ neben „Seite anlegen“ über dem Baum (baumMenu; Wunsch des Nutzers:
      „reicht am oberen zentralen ⋯ aus“) – die Zielseite wählt der Dialog unter „Einsortieren unter“. Was nicht geht, steht
      nicht da (Stufe Redakteur, 01.11.2026): Anlegen nach can_create der Baumzeile, Duplizieren nach can_create der
      Elternzeile (in einem für alle Angemeldeten freigegebenen Abschnitt nur die Wiki-Verwaltung – Rechte-Befund B1 der
@@ -384,7 +384,7 @@
       <button type="button" data-a="fav">${page.favorite ? "Von der Merkliste nehmen" : "Zur Merkliste"}</button>
       ${page.can_edit ? '<button type="button" data-a="icon">Symbol ändern</button>' : ""}
       ${page.can_delete ? '<button type="button" data-a="move">Verschieben</button>' : ""}
-      ${darfDuplizieren(page) ? '<button type="button" data-a="dup">Duplizieren</button>' : ""}
+      ${darfDuplizieren(page) ? '<button type="button" data-a="dup">Kopie anlegen</button>' : ""}
       <button type="button" data-a="export">Als Markdown herunterladen</button>`, `
       ${page.can_delete ? '<button type="button" data-a="del" class="danger">In den Papierkorb</button>' : ""}`]);
     // Verhalten wie jedes Menü (common.js: Esc, Pfeiltasten, daneben tippen, Fokus zurück auf „⋯“).
@@ -401,7 +401,7 @@
       if (a === "export") { window.location.href = S.ziel(`/api/wiki/pages/${page.id}/export?stand=${Date.now()}`); return; }
       if (a === "dup") {
         try { const r2 = await api(`/api/wiki/pages/${page.id}/duplicate`, { method: "POST", body: {} });
-          toast("Seite dupliziert"); await loadTree(); navigate(r2.page.slug); }
+          toast("Kopie angelegt"); await loadTree(); navigate(r2.page.slug); }
         catch (err) { toast(err.message, true); }
         return;
       }
@@ -1104,7 +1104,7 @@
   }
 
   /* Trefferseite der Suche im Inhalt (Befund F1 der Critique vom 04.12.2026, Entscheidung „Trefferseite im Inhalt“):
-     Adresse /stroemipedia?suche=<Begriff> – Enter im Suchfeld und „Alle Treffer zeigen“ legen sie mit pushState an
+     Adresse /stroemipedia?suche=<Begriff> – Enter im Suchfeld und „Alle Treffer anzeigen“ legen sie mit pushState an
      (Zurück führt zur vorigen Seite), Neuladen und geteilte Links zeigen sie wieder; dorthin führen auch die Startseite
      und die 404-Seite. Wie die Übersicht ohne Seite: kein Herzschlag, keine rechte Spur. Aufbau, Treffer und
      Leerzustand zeichnet MD.trefferseite (markdown.js, gemeinsam mit dem Lesemodus); hier nur, woher die Treffer
@@ -1117,7 +1117,7 @@
     const q = new URLSearchParams(location.search).get("suche");
     return q === null ? null : q.trim();
   }
-  // Enter oder „Alle Treffer zeigen“: Ein offener Editor wird verlassen wie beim Seitenwechsel (leaveEditor fragt, wo
+  // Enter oder „Alle Treffer anzeigen“: Ein offener Editor wird verlassen wie beim Seitenwechsel (leaveEditor fragt, wo
   // sonst etwas verloren ginge). Derselbe Begriff noch einmal legt keinen zweiten Verlaufseintrag an.
   function sucheOeffnen(q) {
     side.classList.remove("open");
@@ -1191,7 +1191,7 @@
     try { d = await api("/api/wiki/bilder-ohne-beschreibung?zahl=1"); } catch (e) { return; }   // der Hinweis ist Beiwerk
     if (!d.bilder || !box.isConnected) return;
     box.innerHTML = `<p class="notice">${esc(bilderZahl(d.bilder, d.seiten))}, die du bearbeiten darfst,
-      ${d.bilder === 1 ? "hat" : "haben"} noch keine Beschreibung für Vorleseprogramme. <a href="${BILDERLISTE}">Bilder ohne Beschreibung zeigen</a></p>`;
+      ${d.bilder === 1 ? "hat" : "haben"} noch keine Beschreibung für Vorleseprogramme. <a href="${BILDERLISTE}">Bilder ohne Beschreibung anzeigen</a></p>`;
     box.querySelector("a").onclick = (e) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
       e.preventDefault();
@@ -1329,7 +1329,7 @@
     wireLinks(box);
   }
 
-  /* „Neue Seite“ (Knopf über dem Baum, „Unterseite anlegen“, seit 02.11.2026 auch „+“ im Baum und „Erste Seite
+  /* „Seite anlegen“ (Knopf über dem Baum, „Unterseite anlegen“, seit 02.11.2026 auch „+“ im Baum und „Erste Seite
      anlegen“): leer oder aus einer Vorlage (Entscheidung des Nutzers vom 01.11.2026). Vorlagen sind Seiten mit „Als Vorlage anbieten“ im „⋯“, die das Konto lesen darf (/api/wiki/templates).
      Gibt es keine (oder antwortet der Server nicht), öffnet der Editor gleich leer – wie bisher. Gewählt wird im Dialog;
      erst „Weiter“ verlässt einen offenen Editor. Der Inhalt der Vorlage wird in den Editor der neuen Seite KOPIERT (ohne
@@ -1342,7 +1342,7 @@
     const leer = () => { if (leaveEditor(leer)) openEditor({ parent_id: parentId }); };
     if (!vorlagen.length) return leer();
     const zeile = (wert, text, an) => `<label class="inline"><input type="radio" name="nv-wahl" value="${esc(wert)}"${an ? " checked" : ""}> ${text}</label>`;
-    dialog(`<h2>Neue Seite</h2>
+    dialog(`<h2>Seite anlegen</h2>
       <p>Leer beginnen oder den Inhalt einer Vorlage übernehmen. Die neue Seite hängt danach nicht an der Vorlage.</p>
       <fieldset class="vorlagen-wahl"><legend>Beginnen mit</legend>
         ${zeile("", "Leer", true)}
@@ -1578,7 +1578,7 @@
     dialog(`<h2>Ersteller ändern</h2>
       <p class="help">Der Name steht als „Von …“ unter dem Titel. Mit ihm wechseln auch seine Rechte an
         dieser Seite: löschen und Bearbeiter freigeben.${bisher ? ` Bisher: <strong>${esc(bisher.name || "unbekannt")}</strong>.` : ""}</p>
-      <input type="search" id="au-filter" placeholder="Konto suchen …" aria-label="Konto suchen">
+      <input type="search" id="au-filter" placeholder="Name oder Gliederung" aria-label="Konto suchen – Name oder Gliederung">
       <div class="user-pick" id="au-users">${liste || '<div class="muted small">Keine Konten gefunden.</div>'}</div>
       <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button><button class="btn" id="au-ok" type="button">Übernehmen</button></div>`,
       (dlg, body) => {
@@ -1777,7 +1777,7 @@
       ${p.can_edit ? `<button type="button" data-a="icon">Symbol ändern</button>` : ""}
       ${p.can_edit ? `<button type="button" data-a="template">${p.is_template ? "Nicht mehr als Vorlage" : "Als Vorlage anbieten"}</button>` : ""}
       ${p.can_delete && state.byId.has(p.id) ? '<button type="button" data-a="move">Verschieben</button>' : ""}
-      ${p.can_duplicate ? '<button type="button" data-a="dup">Duplizieren</button>' : ""}`, `
+      ${p.can_duplicate ? '<button type="button" data-a="dup">Kopie anlegen</button>' : ""}`, `
       ${p.can_delete ? '<button type="button" data-a="del" class="danger">In den Papierkorb</button>' : ""}`]);
     // Verhalten wie jedes Menü (common.js: Esc, Pfeiltasten, daneben tippen, Fokus zurück auf „⋯“).
     const close = S.menueSchwebend(anchor, box);
@@ -1821,7 +1821,7 @@
           await renderPage();
         } else if (a === "dup") {
           const r2 = await api(`/api/wiki/pages/${p.id}/duplicate`, { method: "POST", body: {} });
-          toast("Seite dupliziert");
+          toast("Kopie angelegt");
           await loadTree();
           navigate(r2.page.slug);
         }
@@ -1830,7 +1830,7 @@
   }
 
   /* Seiten aus einem ZIP importieren (Wunsch vom 25.10.2026, nur die Wiki-Verwaltung): ein Export dieses Wikis oder ein
-     Archiv mit Markdown-Dateien. Aufgerufen aus dem Menü „⋯“ neben „Neue Seite“ über dem Baum; vorgewählt ist die oberste
+     Archiv mit Markdown-Dateien. Aufgerufen aus dem Menü „⋯“ neben „Seite anlegen“ über dem Baum; vorgewählt ist die oberste
      Ebene, im Auswahlfeld lässt sich jede Seite wählen (bis 28.10.2026 auch aus dem „⋯“ jeder Baumzeile); die neuen Seiten
      erben Freigabe und Lesebeschränkung des Ziels – der Satz unter der Auswahl sagt das vorher. Das Ergebnis steht im
      selben Dialog. */
@@ -1853,7 +1853,7 @@
       datei.addEventListener("change", () => {
         const f = datei.files[0];
         const name = $("#im-datei-name", body);
-        name.textContent = f ? `${f.name} (${Math.max(1, Math.round(f.size / 1024))} KB)` : "keine Datei gewählt";
+        name.textContent = f ? `${f.name} (${S.groesse(f.size)})` : "keine Datei gewählt";
         name.classList.toggle("gewaehlt", Boolean(f));
       });
       const satz = () => {
@@ -1923,7 +1923,7 @@
       const DOC = /\.(pdf|docx?|odt|rtf|xlsx?|ods|csv|pptx?|odp|txt|zip|gpx|kmz?)$/i;
       const files = d.files.filter((f) => f.kind === "file" || DOC.test(f.file));
       if (!files.length || state.current !== p) return;     // inzwischen weitergeblättert
-      const kb = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " kB");
+      const kb = S.groesse;
       box.innerHTML = `<div class="children-list"><strong>Anhänge dieser Seite</strong><ul>${files.map((f) =>
         `<li><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.original_name || f.file)}</a>`
         + `${f.size ? ` <span class="muted small">${kb(f.size)}</span>` : ""}</li>`).join("")}</ul></div>`;
@@ -2117,8 +2117,8 @@
     const shown = state.commentFilter === "done" ? doneList : open;
     commentsEl.innerHTML = `<div class="rail-title">Kommentare</div>
       <div class="c-tabs" role="group" aria-label="Kommentare nach Stand">
-        <button type="button" class="${state.commentFilter === "done" ? "" : "sel"}" data-tab="open" aria-pressed="${state.commentFilter !== "done"}">Offen (${open.length})</button>
-        <button type="button" class="${state.commentFilter === "done" ? "sel" : ""}" data-tab="done" aria-pressed="${state.commentFilter === "done"}">Erledigt (${doneList.length})</button>
+        <button type="button" class="${state.commentFilter === "done" ? "" : "sel"}" data-tab="open" aria-pressed="${state.commentFilter !== "done"}">Offen <span class="reiter-zahl">${open.length}</span></button>
+        <button type="button" class="${state.commentFilter === "done" ? "sel" : ""}" data-tab="done" aria-pressed="${state.commentFilter === "done"}">Erledigt <span class="reiter-zahl">${doneList.length}</span></button>
       </div>
       ${shown.length ? shown.map((c) => one(c, false)).join("")
         : `<div class="muted small">${state.commentFilter === "done" ? "Nichts erledigt." : "Noch keine offenen Kommentare. Text im Artikel markieren, um eine Stelle zu kommentieren."}</div>`}`;
@@ -2311,7 +2311,7 @@
     const publicLink = `${location.origin}/stroemipedia/${encodeURIComponent(p.slug)}`;
     dialog(`<h2>Teilen: ${esc(p.title)}</h2>
       ${p.can_share ? `<h3>Bearbeiten erlauben${info("Bearbeiten erlauben", `Freigegebene Redakteure und Mitglieder bearbeiten diese Seite und ihre Unterseiten. Löschen und verschieben darf keiner von beiden.${mehrDazu("bearbeiten_erlauben")}`)}</h3>
-      <input type="search" id="sh-filter" placeholder="Konto suchen …" aria-label="Konto suchen">
+      <input type="search" id="sh-filter" placeholder="Name oder Gliederung" aria-label="Konto suchen – Name oder Gliederung">
       <div class="user-pick" id="sh-users">${kandidaten.filter((u) => u.id !== p.created_by).map((u) => `
         <label class="inline"><input type="checkbox" value="${u.id}" ${editorIds.has(u.id) ? "checked" : ""}> ${esc(u.name || "Unbenannt")} <span class="muted small">${esc(u.gliederung || "")}${mitStufe.has(u.id) ? "" : " – ohne Stufe in der Strömipedia, die Freigabe wirkt nicht"}</span></label>`).join("") || '<div class="muted small">Keine weiteren Konten.</div>'}</div>` : ""}
       ${p.can_share ? `<h3 class="abgesetzt">Lesen einschränken</h3>
@@ -5015,7 +5015,7 @@
     };
     if (opt.spaeter) {
       grid.classList.add("em-zu");
-      grid.innerHTML = '<button type="button" class="btn secondary small em-zeigen">Emoji-Auswahl zeigen</button>';
+      grid.innerHTML = '<button type="button" class="btn secondary small em-zeigen">Emoji-Auswahl anzeigen</button>';
       grid.querySelector(".em-zeigen").addEventListener("click", () => { zeichnen(); if (grid.firstElementChild) grid.firstElementChild.focus(); });
     } else zeichnen();
     const knoepfe = grid.children;
@@ -5996,7 +5996,7 @@
     try { revs = (await api(`/api/wiki/pages/${p.id}/revisions`)).revisions; } catch (e) { return toast(e.message, true); }
     dialog(`<h2>Verlauf: ${esc(p.title)}</h2>
       <ul class="rev-list" style="list-style:none;padding:0;margin:10px 0">${revs.map((r, i) => `
-        <li><span>${fmtDate(r.created_at, true)}</span><span class="muted small">${esc(r.user_name || "")} · ${(r.size / 1000).toFixed(1)} kB${i === 0 ? " · aktuell" : ""}</span>
+        <li><span>${fmtDate(r.created_at, true)}</span><span class="muted small">${esc(r.user_name || "")} · ${S.groesse(r.size)}${i === 0 ? " · aktuell" : ""}</span>
           <span class="btn-row" style="margin-left:auto"><button class="btn secondary small" data-view="${r.id}">Ansehen</button>${i < revs.length - 1 ? `<button class="btn secondary small" data-diff="${i}">Änderungen</button>` : ""}${i > 0 && p.can_edit ? `<button class="btn secondary small" data-restore="${r.id}">Wiederherstellen</button>` : ""}</span></li>`).join("")}</ul>
       <div id="rev-view"></div>
       <div class="dlg-actions"><button class="btn secondary" data-close type="button">Schließen</button></div>`,
@@ -6091,11 +6091,11 @@
   /* ======================================================================
      Start
      ====================================================================== */
-  // „Neue Seite“ steht nur ab Redakteur da (wiki.html). Unter der offenen Seite nur, wenn dort angelegt werden darf
+  // „Seite anlegen“ steht nur ab Redakteur da (wiki.html). Unter der offenen Seite nur, wenn dort angelegt werden darf
   // (can_create, z. B. nicht im freigegebenen Abschnitt) – sonst auf der obersten Ebene statt einer 403.
   const neueSeiteKnopf = $("#btn-new-page");
   if (neueSeiteKnopf) neueSeiteKnopf.addEventListener("click", () => { side.classList.remove("open"); neueSeite(state.current && state.current.can_create ? state.current.id : null); });
-  /* „Neue Seite“ ist rot, solange in der Textspalte keine andere Hauptaktion steht – je Ansicht ein roter Knopf (UI/UX vor
+  /* „Seite anlegen“ ist rot, solange in der Textspalte keine andere Hauptaktion steht – je Ansicht ein roter Knopf (UI/UX vor
      dem Merge C2). Grau wird er nur neben einem roten Knopf dort: „Anlegen“ im Editor einer neuen Seite, „Entwurf
      übernehmen“ bzw. „Entwurf anzeigen“ über dem Editor, „Erste Seite anlegen“ auf der leeren Übersicht. Seit Plan
      Phase 5d (F20) nicht mehr beim Bearbeiten an sich: Der Umschalter Lesen/Bearbeiten zeigt seinen Zustand mit Rand und
