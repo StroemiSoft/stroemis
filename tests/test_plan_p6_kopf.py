@@ -45,7 +45,7 @@ def test_statisch():
     # Der Knopf steht in der Suchzeile hinter „Inhalt“, vor der Trefferliste; im Lesemodus (ohne Stufe) gibt es ihn nicht.
     zeile = abschnitt(html, '<div class="wiki-suchzeile" id="wiki-suchzeile" role="search">', "\n    </div>")
     assert ('<button class="btn secondary small wiki-mehr-knopf" type="button" id="wiki-mehr" aria-haspopup="menu" '
-            'title="Weitere Aktionen" aria-label="Mehr: weitere Aktionen"><span aria-hidden="true">⋯</span></button>') in zeile
+            'title="Weitere Aktionen" aria-label="Mehr: weitere Aktionen">{{ symbol("mehr") }}</button>') in zeile   # DS-04
     assert zeile.index('id="wiki-inhalt-knopf"') < zeile.index('id="wiki-mehr"') < zeile.index('id="zeilen-treffer"')
     assert "wiki-mehr" not in lies("app/templates/wiki_lesemodus.html")
     # Stylesheet: zu sehen nur bis 640 px über einem Artikel (dessen Leiste #pg-more trägt), dort entfällt die Leiste.
@@ -124,7 +124,7 @@ KOPF = """(() => { const h = document.querySelector('h1.seitentitel'); if (!h) r
     .filter((e) => e.getBoundingClientRect().bottom <= oben + 1);
   const q = (x) => { const e = document.querySelector(x); if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect();
     return [Math.round(r.top), Math.round(r.bottom), Math.round(r.width), Math.round(r.height)]; };
-  return { titel: Math.round(oben), elemente: el.map((e) => e.id || e.dataset.mode || e.className),
+  return { titel: Math.round(oben), elemente: el.map((e) => e.id || e.dataset.mode || (e.closest('.pfad-zurueck-zeile') ? 'eltern' : e.className)),
            leiste: q('#wiki-content > .wiki-head'), mehr: q('#wiki-mehr'), feld: q('#zeilen-suche') }; })()"""
 # Das offene schwebende Menü: Einträge („---“ = Strich, „!“ = nicht zu benutzen), Höhen, Lage und was den Fokus hat.
 MENUE = """(() => { const m = document.querySelector('.menue-schwebend'); if (!m) return null; const r = m.getBoundingClientRect();
@@ -185,8 +185,9 @@ def kopf_messen(u, p):
             assert da(s, f"{SICHTBAR}('#wiki-mehr')", 5), breite
             k = s.js(KOPF)
             assert k["leiste"] is None, (breite, k)
-            assert k["elemente"] == ["wiki-menu", "zeilen-suche", "wiki-inhalt-knopf", "wiki-mehr"], (breite, k)
-            assert k["titel"] <= 130, (breite, k)                               # vorher 206
+            # Seit dem UI/UX-Audit vom 11.12.2026 (V-01) steht über dem Titel einer Unterseite „← Oberseite“ (44 + 6 px).
+            assert k["elemente"] == ["wiki-menu", "zeilen-suche", "wiki-inhalt-knopf", "wiki-mehr", "eltern"], (breite, k)
+            assert k["titel"] <= 130 + 50, (breite, k)                          # vorher 206
             assert k["mehr"][2] >= 44 and k["mehr"][3] >= 44, (breite, k)       # Tippfläche gemessen
             assert k["feld"][2] >= 150, (breite, k)                             # das Suchfeld bleibt benutzbar
             p_ = s.punkt("#wiki-mehr")
@@ -267,7 +268,7 @@ def menue_telefon(u, p):
     try:
         artikel(s, slug)
         k = s.js(KOPF)
-        assert k["leiste"] is None and k["elemente"] == ["wiki-menu", "zeilen-suche", "wiki-inhalt-knopf", "wiki-mehr"], k
+        assert k["leiste"] is None and k["elemente"] == ["wiki-menu", "zeilen-suche", "wiki-inhalt-knopf", "wiki-mehr", "eltern"], k
         m = menue_auf(s, "#wiki-mehr")
         assert m["reihe"] == ["comment", "---", "history", "fav", "watch", "---", "export", "exportzip", "print"], m
         menue_zu(s)

@@ -73,15 +73,16 @@ def test_pflicht():
 
 def test_knopfzeile_statisch():
     app = ohne_kommentare(lies("app/static/css/app.css"))
-    regel = "\ndialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-index: 2; background: var(--weiss); padding: 10px 0 20px; }"
+    regel = ("\ndialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-index: calc(var(--z-inhalt) + 1); "   # 2 (DS-11)
+             "background: var(--weiss); padding: 10px 0 20px; }")
     assert regel in app and ("\ndialog .dlg-body:has(> .dlg-actions:last-child) { padding-bottom: 0; container-type: scroll-state; "
                              "scroll-padding-bottom: calc(var(--dlg-fuss, 68px) + 12px); }") in app   # gemessen seit UI/UX-Audit RK-06
-    assert "@media (pointer: coarse), (max-height: 500px) {" not in app
+    assert "@media (pointer: coarse), (max-height: 560px) {" not in app
     # Die Regel steht auf oberster Ebene, nicht in einer Medienabfrage.
     vor = app[:app.index(regel)]
     assert vor.count("{") == vor.count("}"), "klebende Knopfzeile in einem Block"
     # Bei wenig Höhe weniger Polster darunter (bleibt).
-    assert "@media (max-height: 500px) { dialog .dlg-body > .dlg-actions:last-child { padding-bottom: 14px; } }" in app
+    assert "@media (max-height: 560px) { dialog .dlg-body > .dlg-actions:last-child { padding-bottom: 14px; } }" in app
     # Keine Leichen: die Sonderregel der Riegenkarten; keine andere CSS-Datei (auch material.css) macht die Zeile klebend.
     assert ":where(#dlg)" not in lies("app/static/css/pruefungen.css")
     for datei in glob.glob(os.path.join(WURZEL, "app", "**", "*.css"), recursive=True):

@@ -49,7 +49,10 @@ def css_regeln(css):
 # Gelbes outline ist nur hier erlaubt. DUNKEL: Flächen, auf denen Gelb trägt (Großansicht auf Schwarz). MARKE: kein
 # Fokuszeichen, sondern eine Hervorhebung, die zusätzlich zu Fläche, Text oder Rahmen steht – wer hier etwas ergänzt,
 # begründet es.
-GELB_DUNKEL = (".mat-lightbox .mat-lb-original:focus-visible, .mat-lightbox button:focus-visible",)
+GELB_DUNKEL = (".mat-lightbox .mat-lb-original:focus-visible, .mat-lightbox button:focus-visible",
+               # ✕ der Großansicht (dialog.lightbox) in der Fensterecke auf der dunklen Fläche – wie die Materialablage
+               # (UI/UX-Audit 11.12.2026, L4-04/L4-13); wo es über der hellen Angabenspalte steht, ist der Ring Anthrazit.
+               ".lb .lb-side .close:focus-visible")
 # Das Bild zur gewählten Kartenmarke (.photo-grid button.hi) stand hier bis zur Folgerunde zu Phase 6 – jetzt Anthrazit.
 GELB_MARKE = (".comment.flash, mark.cq.flash, .cbadge.flash",            # kurzes Aufblinken nach dem Sprung zu einem Kommentar
               ".toastui-editor-contents a.ed-selected",                  # markierter Link im Editor (zusätzlich zur Auswahl)
@@ -88,11 +91,12 @@ def test_kein_gelber_ring():
     # Fokus vom Skript bekommt, dazu die Dateiwahl am Label. Die Bausteine der Materialablage und der Freigaben (Sortierkopf,
     # Klappknopf, Prüfsumme, „Ja/Nein/n. z.“, Dateiwahl, Personen- und Rollenwahl) misst seit Dezember 2026
     # test_mat_oberflaeche_listen_browser.py::fokusring im Browser.
-    assert ":focus-visible { outline: 2px solid var(--anthrazit); outline-offset: 2px; box-shadow: 0 0 0 5px var(--fokus-hof); }" in app
+    # Seit dem UI/UX-Audit (DS-06) als Tokens: --fokus-linie (2px Anthrazit), --fokus-ring (Hof).
+    assert ":focus-visible { outline: var(--fokus-linie); outline-offset: 2px; box-shadow: var(--fokus-ring); }" in app
     assert ".ausb-konto:focus-visible { outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--fokus-hof); }" in pr
     ring = "outline: 2px solid var(--anthrazit); outline-offset: 2px; box-shadow: 0 0 0 5px var(--fokus-hof); }"
     assert ".dateiwahl > label:has(> .dateiwahl-feld:focus-visible) { " + ring in app
-    assert ".ausb-gewaehlt:focus { outline: 2px solid var(--anthrazit); outline-offset: 1px; box-shadow: 0 0 0 5px var(--fokus-hof); }" in pr
+    assert ".ausb-gewaehlt:focus { outline: var(--fokus-linie); outline-offset: 1px; box-shadow: var(--fokus-ring); }" in pr
 
 
 # --- 2. Browser --------------------------------------------------------------------------------------------------------

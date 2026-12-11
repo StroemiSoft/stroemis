@@ -45,7 +45,7 @@
    vor dem Namen der Rolle statt vor dem Radiofeld (Folgerunde zu Phase 6, F16). */
 .mf-vorlage:has(> input:checked) strong::before { content: "✓ "; content: "✓ " / ""; }
 .mf-vorlage:has(input:disabled) { opacity: .55; cursor: default; }
-.mf-vorlage:has(input:focus-visible) { outline: 2px solid var(--anthrazit); outline-offset: 2px; }   /* Farbe des Rings der App (C1/B5) */
+.mf-vorlage:has(input:focus-visible) { outline: var(--fokus-linie); outline-offset: 2px; }   /* Farbe des Rings der App (C1/B5) */
 /* Warum eine Rolle nicht geht: unter den Karten, je Grund ein Satz (nicht im „i“). */
 .mf-gruende { margin: 6px 0 0; }
 .mf-gruende[hidden] { display: none; }
@@ -128,7 +128,9 @@ tr.mf-alt td { color: var(--grau); }
 .mf-zustand.gueltig { color: var(--status-ok-text); padding-left: 0; }
 .mf-zustand.bald { background: var(--status-warnung); color: var(--status-warnung-auf); }
 .mf-zustand.abgelaufen { background: var(--grau-hell); color: var(--grau); border: 1px solid var(--linie); }
-.mf-zustand.wirkt-nicht { color: var(--status-gesperrt-text); border: 1px solid var(--status-gesperrt); white-space: normal; border-radius: var(--radius); }
+/* „wirkt nicht“: der gemeinsame Zustand „gesperrt“ (.marke-gesperrt, app.css; L2-03) – wie in der Leitstelle; hier nur,
+   was .mf-zustand oben anders setzt. */
+.mf-zustand.marke-gesperrt { white-space: normal; border-radius: var(--radius); }
 
 .mf-verl-reihe { margin: 2px 0 6px; }
 .mf-verlauf { list-style: none; margin: 0; padding: 0; }

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_makros.html" import symbol %}
 {% set active = 'map' %}
 {% block title %}{{ modul.name.karte }} – strömis.de{% endblock %}
 {% block head %}
@@ -26,7 +27,7 @@
        Je Art ein Filter, beschriftet wie die Marke im Album (S.CAT in common.js – map.js setzt die Namen von dort; Plan
        Phase 5d, F7: „Sonstiges“ fehlte, und der Filter hieß „Gewässer“, die Marke „Übungsgewässer“). Der gewählte Filter
        trägt aria-pressed von Anfang an – daran hängt sein Aussehen (app.css, gemeinsame Auswahlregel, F16). #}
-    <div class="karten-filter" id="karten-filter" role="group" aria-label="Alben nach Art filtern">
+    <div class="karten-filter rollrand" id="karten-filter" role="group" aria-label="Alben nach Art filtern">
       <button class="chip active" type="button" data-cat="" aria-pressed="true">Alle</button>
       <button class="chip seil" type="button" data-cat="seil" aria-pressed="false">Seiltechnik</button>
       <button class="chip wasser" type="button" data-cat="wasser" aria-pressed="false">Übungsgewässer</button>
@@ -47,7 +48,7 @@
   <p class="nur-vorlesen" id="panel-ansage" role="status" aria-live="polite"></p>
   {# Zugeklappt inert und aria-hidden (Neubewertung 07.12.2026, B2) – map.js (panelAuf) nimmt beides beim Öffnen weg. #}
   <aside class="panel" id="panel" inert aria-hidden="true">
-    <div class="panel-head"><h2 id="panel-title" tabindex="-1"></h2><button type="button" class="close" id="panel-close" aria-label="Schließen" title="Schließen">✕</button></div>
+    <div class="panel-head"><h2 id="panel-title" tabindex="-1"></h2><button type="button" class="close" id="panel-close" aria-label="Schließen" title="Schließen">{{ symbol("schliessen") }}</button></div>
     <div class="panel-body" id="panel-body"></div>
   </aside>
 </main>

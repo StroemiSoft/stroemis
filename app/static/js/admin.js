@@ -93,7 +93,9 @@
     const marken = ((u.rechte || {}).verwaltung | 0) === ST.verwaltung
       ? [`<span class="badge grey">${S.esc(NAME.verwaltung)}: Verwaltung (alle Module)</span>`]
       : MODULE.filter((m) => stufeIn(u, m.k)).map((m) => `<span class="badge grey">${S.esc(m.t)}: ${STUFE_TEXT[stufeIn(u, m.k)]}</span>`);
-    if (u.mat_pruefer) marken.push('<span class="badge grey">Prüfer</span>');
+    // Eingeklappte Karte (Telefon, Tablet hochkant): „Prüfer“ samt Zustand wie in der Spalte Material (L2-G01) –
+    // „Urkundennummer fehlt“ gelb, „wirkt nicht – kein Zugang“ rot umrandet.
+    marken.push(...materialMarken(u));
     return marken.length ? marken.join(" ") : '<span class="muted small">ohne Zugriff</span>';
   }
   const aufgeklappt = new Set();              // aufgeklappte Karten (Kennungen) – bleiben über ein Neuladen der Liste offen
@@ -135,20 +137,28 @@
 
   /* Unter dem Material-Feld: das Häkchen „Prüfer“ (gesetzt im Dialog „Bearbeiten“; gelb, solange die
      Urkundennummer fehlt – die trägt der Prüfer selbst im Profil ein) und klein die Zahl gültiger
-     Freigaben. Gelb, was nicht wirkt: Häkchen oder Freigaben ohne Stufe in der Materialablage, eine Stufe
-     ohne Namen – beides gibt keinen Zugang. */
-  function rechtZelle(m, u) {
-    const feld = rechtFeld(m, u.rechte, { eigenes: u.id === STROEMIS.user.id, konto: u });
-    if (m.k !== "material") return feld;
+     Freigaben. Rot umrandet, was nicht wirkt: Häkchen oder Freigaben ohne Stufe in der Materialablage, eine Stufe
+     ohne Namen – beides gibt keinen Zugang (materialMarken, oben). */
+  /* Prüfer und was in der Materialablage nicht wirkt – dieselben Marken in der Spalte Material und auf der eingeklappten
+     Karte (L2-G01). Gelb nur, was bald zu tun ist (Urkundennummer fehlt); was keinen Zugang gibt, ist der Zustand
+     „gesperrt“: rot umrandet wie in der Materialablage (.marke-gesperrt, app.css; UI/UX-Audit 11.12.2026, L2-03). */
+  function materialMarken(u) {
     const marken = [];
     const stufe = (u.rechte || {}).material | 0, n = u.mat_freigaben | 0;
     if (u.mat_pruefer && u.urkunde_gueltig) marken.push(`<span class="badge grey" title="Prüfer (Sachkundiger), Urkundennummer ${S.esc(u.urkundennummer)}">Prüfer</span>`);
     else if (u.mat_pruefer) marken.push('<span class="badge urkunde-fehlt" title="Häkchen „Prüfer“ gesetzt, aber noch keine Urkundennummer – die trägt der Prüfer selbst im Profil ein. Bis dahin darf er nicht prüfen.">Prüfer – Urkunden&shy;nummer fehlt</span>');
     if (!stufe && (u.mat_pruefer || n)) {
-      marken.push('<span class="badge kein-zugang" title="Ohne Stufe Mitglied oder Verwaltung in der Materialablage wirken Häkchen und Freigaben nicht.">wirkt nicht – kein Zugang</span>');
+      marken.push('<span class="marke-gesperrt kein-zugang" title="Ohne Stufe Mitglied oder Verwaltung in der Materialablage wirken Häkchen und Freigaben nicht.">wirkt nicht – kein Zugang</span>');
     } else if (stufe && !String(u.name || "").trim()) {
-      marken.push('<span class="badge kein-zugang" title="In der Materialablage steht jeder mit Namen in Journal und Protokollen – ohne Namen kein Zugang.">ohne Namen – kein Zugang</span>');
+      marken.push('<span class="marke-gesperrt kein-zugang" title="In der Materialablage steht jeder mit Namen in Journal und Protokollen – ohne Namen kein Zugang.">ohne Namen – kein Zugang</span>');
     }
+    return marken;
+  }
+  function rechtZelle(m, u) {
+    const feld = rechtFeld(m, u.rechte, { eigenes: u.id === STROEMIS.user.id, konto: u });
+    if (m.k !== "material") return feld;
+    const marken = materialMarken(u);
+    const n = u.mat_freigaben | 0;
     if (n) marken.push(`<span class="recht-klein" title="Gültige Freigaben in der Materialablage – vergeben am Ordner (Bestand → Ordner → Bearbeiten → Freigaben)">${n} Frei&shy;gabe${n === 1 ? "" : "n"}</span>`);
     return feld + (marken.length ? `<div class="recht-marken">${marken.join(" ")}</div>` : "");
   }
@@ -319,7 +329,7 @@
         <p class="notice u-freigaben-kein-zugang" ${(rechte.material | 0) || !(u.mat_freigaben | 0) ? "hidden" : ""}>Diese Freigaben wirken nicht – das Konto hat keinen Zugang zur Materialablage.</p>
         <div id="u-freigaben"><p class="help">Wird geladen …</p></div>
       </fieldset>
-      <details class="accordion" id="u-verlauf"><summary>Verlauf (Materialablage)${S.info("Verlauf", "Änderungen an Stufe, Häkchen „Prüfer“, Urkundennummer und Unterschrift (ohne Bild) – die letzten 50, neueste zuerst.")}</summary>
+      <details class="accordion" id="u-verlauf" data-nachladen><summary>Verlauf (Materialablage)${S.info("Verlauf", "Änderungen an Stufe, Häkchen „Prüfer“, Urkundennummer und Unterschrift (ohne Bild) – die letzten 50, neueste zuerst.")}</summary>
         <div class="accordion-body"><div id="u-verlauf-liste" aria-live="polite"><p class="help">Wird geladen …</p></div></div></details>` : ""}
       <label for="u-pw">${u.id ? "Neues Passwort (leer lassen, um es zu behalten)" : "Passwort (leer lassen, um eines zu erzeugen)"}</label>
       <input type="text" id="u-pw" autocomplete="off">
@@ -577,7 +587,7 @@
         "Qualifikation fehlt": "Ohne Häkchen und Urkundennummer wirkt eine Prüffreigabe nicht.",
         "dauerhaft nur mit lesen oder verwalten": "Dauerhaft prüft nur, wer dort auch lesen oder verwalten hat.",
       }[f.wirkt_nicht] || "";
-      return `<span class="badge"${titel ? ` title="${titel}"` : ""}>wirkt nicht${f.wirkt_nicht ? ` – ${S.esc(f.wirkt_nicht)}` : ""}</span>`;
+      return `<span class="marke-gesperrt"${titel ? ` title="${titel}"` : ""}>wirkt nicht${f.wirkt_nicht ? ` – ${S.esc(f.wirkt_nicht)}` : ""}</span>`;
     }
     const t = f.laeuft_ab_in_tagen;
     if (t != null) return `<span class="badge">läuft ${t === 0 ? "heute" : t === 1 ? "morgen" : `in ${t} Tagen`} ab</span>`;
@@ -823,7 +833,7 @@
       ? `<button type="button" class="btn secondary small" data-zurueck="${f.schluessel}">Zurücksetzen</button>` : "";
     let eingabe;
     if (f.art === "schalter") {
-      eingabe = `<label class="einst-schalter"><input type="checkbox" id="${id}" data-k="${f.schluessel}" data-feld="${f.schluessel}"`
+      eingabe = `<label class="einst-schalter schalter"><input type="checkbox" id="${id}" data-k="${f.schluessel}" data-feld="${f.schluessel}"`
         + `${f.wert === "true" || f.wert === "True" || f.wert === "1" ? " checked" : ""}> ${S.esc(f.titel)}</label>`;
     } else if (f.art === "mehrzeilig") {
       eingabe = `<textarea id="${id}" data-k="${f.schluessel}" data-feld="${f.schluessel}" rows="2" placeholder="${S.esc(f.platzhalter)}">${S.esc(f.wert)}</textarea>`;

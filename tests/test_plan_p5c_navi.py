@@ -49,7 +49,8 @@ def ohne_kommentare(js):
 
 # --- 1. Statisch -------------------------------------------------------------------------------------------------------
 
-KNOPF_MIT_STRICH = re.compile(r"<button\b[^>]*>(?:(?!</button>).)*☰(?:(?!</button>).)*</button>", re.S)
+# „☰“ ist seit dem UI/UX-Audit (DS-04) das gezeichnete Zeichen „menue“ (symbol("menue") bzw. S.symbol("menue")).
+KNOPF_MIT_STRICH = re.compile(r"<button\b[^>]*>(?:(?!</button>).)*(?:☰|symbol\(\"menue\"\))(?:(?!</button>).)*</button>", re.S)
 
 
 def test_statisch():
@@ -94,12 +95,12 @@ def test_statisch():
     assert "var(--co-flieder-ka)" in regel(css, ".thumb-marker .tm.seil")
     # F42: Filter als Gruppe; „+ Album“ bleibt im DOM nach den Filtern (Tab-Reihenfolge).
     idx = lies("app/templates/index.html")
-    gruppe = idx[idx.index('<div class="karten-filter" id="karten-filter" role="group" aria-label="Alben nach Art filtern">'):]
+    gruppe = idx[idx.index('<div class="karten-filter rollrand" id="karten-filter" role="group" aria-label="Alben nach Art filtern">'):]
     # Seit Plan Phase 5d (F7) heißt der Filter wie die Marke („Übungsgewässer“), und „Sonstiges“ kam dazu.
     # Seit Phase 6 (F16) trägt jeder Filter aria-pressed schon in der Vorlage.
     assert gruppe.index('data-cat="sonstiges" aria-pressed="false">Sonstiges</button>') < gruppe.index("</div>") < gruppe.index('id="btn-new-album"')
     karte = lies("app/static/js/map.js")
-    assert 'filterZeile.classList.toggle("rollt-rechts", rest - links > 1);' in karte
+    assert "if (filterZeile) S.rollrand(filterZeile);" in karte   # Randhinweis über den Baustein .rollrand (DS-15)
     # B11: Die Angaben im Fuß dürfen in sich umbrechen.
     assert "nowrap" not in regel(css, ".fuss-teil") and "overflow-wrap: anywhere;" in regel(css, ".fuss-teil")
     print("Statisch bestanden.")
@@ -159,7 +160,7 @@ def kontrast(s, sel, farbe=None):
 
 # Alle sichtbaren Elemente mit „☰“ im eigenen Text: Knopf, aria-controls, Name des Ziels
 STRICHE = """[...document.querySelectorAll('button, a, [role=button]')].filter((b) => b.getClientRects().length
-  && getComputedStyle(b).visibility !== 'hidden' && b.textContent.includes('☰')).map((b) => [b.id, b.getAttribute('aria-controls')])"""
+  && getComputedStyle(b).visibility !== 'hidden' && b.querySelector('use[href="#sym-menue"]')).map((b) => [b.id, b.getAttribute('aria-controls')])"""
 # Sichtbarer Text der Seite mit den Bedienzeichen, die es nicht mehr gibt
 EMOJI = "['✏', '🌐'].filter((z) => document.body.innerText.includes(z))"
 TREFFER = """((sel) => { const el = document.querySelector(sel); const r = el.getBoundingClientRect();
@@ -352,7 +353,7 @@ def karte_telefon(u):
             assert k["unten"] <= 158 and len(k["chipsOben"]) == 1 and k["rollt"] == "auto", (breite, k)
             # Vier Filter seit Plan Phase 5d (F7, „Sonstiges“ und „Übungsgewässer“): Sie rollen schon bei normaler Schrift,
             # der Randhinweis zeigt es (vorher passten drei ohne Rollen).
-            assert k["ueberlauf"] and k["klasse"] == "karten-filter rollt-rechts", (breite, k)
+            assert k["ueberlauf"] and k["klasse"] == "karten-filter rollrand rollt-rechts", (breite, k)
             a = s.js(f"({TREFFER})('#btn-new-album')")
             assert a["b"] >= 44 and a["h"] >= 44 and a["trifft"], (breite, a)
             # Daumenzone: unteres Drittel, links, frei von den Kartenknöpfen rechts.
@@ -383,9 +384,9 @@ def karte_telefon(u):
         angebot_weg(s)
         assert da(s, "document.querySelector('.chip .chip-zahl') && document.getElementById('karten-filter').classList.contains('rollt-rechts')", 15), s.js(KARTE)
         k = s.js(KARTE)
-        assert k["ueberlauf"] and len(k["chipsOben"]) == 1 and k["klasse"] == "karten-filter rollt-rechts", k
+        assert k["ueberlauf"] and len(k["chipsOben"]) == 1 and k["klasse"] == "karten-filter rollrand rollt-rechts", k
         s.js("const z = document.getElementById('karten-filter'); z.scrollLeft = z.scrollWidth; true")
-        assert da(s, "document.getElementById('karten-filter').className === 'karten-filter rollt-links'", 5), s.js(KARTE)
+        assert da(s, "document.getElementById('karten-filter').className === 'karten-filter rollrand rollt-links'", 5), s.js(KARTE)
         fehlerfrei(s, "Ankerplätze 24 px")
     finally:
         s.schliessen()

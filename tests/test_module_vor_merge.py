@@ -170,7 +170,7 @@ def test_titel_und_vorlagen_runde_3():
         assert '<div class="c-tabs reiter-linie" role="tablist" aria-label="Bereiche der Leitstelle">' in leit
         assert "ghost" not in leit
         wiki = adm.get("/stroemipedia").text
-        assert '<span aria-hidden="true">☰</span><span class="nur-vorlesen">Seiten</span>' in wiki and ">☰ Seiten<" not in wiki
+        assert '<svg class="sym" aria-hidden="true" focusable="false"><use href="#sym-menue"></use></svg><span class="nur-vorlesen">Seiten</span>' in wiki and ">☰ Seiten<" not in wiki   # DS-04
     print("Titel und Vorlagen (Runde 3) bestanden.")
 
 
@@ -220,7 +220,7 @@ def test_uebrige_module_runde_3():
     # Strömipedia und Lesemodus seit der Suchzeile (02.11.2026): nur „☰“ zu sehen, „Seiten“ zum Vorlesen (public.html
     # gibt es seit Plan Phase 6, C17, nicht mehr).
     for vorlage in ("app/templates/wiki.html", "app/templates/wiki_lesemodus.html"):
-        assert 'id="wiki-menu"><span aria-hidden="true">☰</span><span class="nur-vorlesen">Seiten</span></button>' in lies(
+        assert 'id="wiki-menu">{{ symbol("menue") }}<span class="nur-vorlesen">Seiten</span></button>' in lies(   # DS-04
             vorlage), vorlage
     print("Übrige Module (statisch) bestanden.")
 

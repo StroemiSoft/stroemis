@@ -1,0 +1,31 @@
+{# Gezeichnete Bedienzeichen – EIN Satz für alle Module (UI/UX-Audit vom 11.12.2026, Frage 3a, DS-04). Vorher standen
+   neben Inline-SVG Sonderzeichen aus zufälligen Ersatzschriften (☰ ⋯ ✕ ⇅ ⠿ ◎ ▾ ▸ ▲ ▼) und bunte Emoji (🔒 💬) – je Browser
+   in anderer Strichstärke und Größe. Raster 16 × 16 wie die Leisten des Editors und der Globus im Seitenbaum (F10): Strich
+   1,5 in currentColor, runde Enden; das Zeichen nimmt Größe (1em) und Farbe seines Knopfs an. Gefüllte Teile tragen
+   fill="currentColor" selbst. Benutzt wird es über das Makro symbol() (_makros.html) bzw. S.symbol() (common.js):
+   <svg class="sym" aria-hidden="true" focusable="false"><use href="#sym-NAME"></use></svg> – der Name des Knopfs steht am
+   Knopf (aria-label oder Text), das Zeichen selbst wird nicht vorgelesen. Einmal je Seite, aus base.html. #}
+<svg class="symbole" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <symbol id="sym-menue" viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></symbol>
+  <symbol id="sym-mehr" viewBox="0 0 16 16"><g fill="currentColor" stroke="none"><circle cx="3.2" cy="8" r="1.35"/><circle cx="8" cy="8" r="1.35"/><circle cx="12.8" cy="8" r="1.35"/></g></symbol>
+  <symbol id="sym-schliessen" viewBox="0 0 16 16"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></symbol>
+  <symbol id="sym-pfeil-links" viewBox="0 0 16 16"><path d="M13.5 8h-11M6.5 4L2.5 8l4 4"/></symbol>
+  <symbol id="sym-pfeil-rechts" viewBox="0 0 16 16"><path d="M2.5 8h11M9.5 4l4 4-4 4"/></symbol>
+  <symbol id="sym-pfeil-hoch" viewBox="0 0 16 16"><path d="M8 13.5v-11M4 6.5l4-4 4 4"/></symbol>
+  <symbol id="sym-pfeil-runter" viewBox="0 0 16 16"><path d="M8 2.5v11M4 9.5l4 4 4-4"/></symbol>
+  <symbol id="sym-sortieren" viewBox="0 0 16 16"><path d="M5 13V3M2.5 5.5L5 3l2.5 2.5M11 3v10M8.5 10.5L11 13l2.5-2.5"/></symbol>
+  <symbol id="sym-ziehgriff" viewBox="0 0 16 16"><g fill="currentColor" stroke="none"><circle cx="6" cy="3.5" r="1.2"/><circle cx="10" cy="3.5" r="1.2"/><circle cx="6" cy="8" r="1.2"/><circle cx="10" cy="8" r="1.2"/><circle cx="6" cy="12.5" r="1.2"/><circle cx="10" cy="12.5" r="1.2"/></g></symbol>
+  {# aufklappen: zugeklappt, ein Tipp klappt auf (▸); zuklappen: aufgeklappt, ein Tipp klappt zu (▾). #}
+  <symbol id="sym-aufklappen" viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5"/></symbol>
+  <symbol id="sym-zuklappen" viewBox="0 0 16 16"><path d="M3.5 6L8 10.5 12.5 6"/></symbol>
+  <symbol id="sym-ortung" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.6"/><circle cx="8" cy="8" r="1.6" fill="currentColor" stroke="none"/><path d="M8 1v2.4M8 12.6V15M1 8h2.4M12.6 8H15"/></symbol>
+  <symbol id="sym-schloss" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7.5" rx="1"/><path d="M5.2 7V5a2.8 2.8 0 015.6 0v2M8 10v1.6"/></symbol>
+  <symbol id="sym-kommentar" viewBox="0 0 16 16"><path d="M2.5 3.5h11v7.5H7l-3 2.5V11H2.5z"/></symbol>
+  <symbol id="sym-ausrichtung-links" viewBox="0 0 16 16"><path d="M3 3h10M3 6h6M3 9h10M3 12h6"/></symbol>
+  <symbol id="sym-ausrichtung-mitte" viewBox="0 0 16 16"><path d="M3 3h10M5 6h6M3 9h10M5 12h6"/></symbol>
+  <symbol id="sym-ausrichtung-rechts" viewBox="0 0 16 16"><path d="M3 3h10M7 6h6M3 9h10M7 12h6"/></symbol>
+  {# „in Arbeit“: ein halb gefüllter Kreis (Bewertung der Riegenkarten; vorher per CSS gezeichnet). #}
+  <symbol id="sym-in-arbeit" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><path d="M8 2.4a5.6 5.6 0 010 11.2z" fill="currentColor"/></symbol>
+  {# „Lebensdauer erreicht“ in der Zahl der Ordnerleiste (Frage 3a; eingebaut wird es in Welle 2, MB-05). #}
+  <symbol id="sym-sanduhr" viewBox="0 0 16 16"><path d="M4 2h8M4 14h8M5 2c0 3.2 3 3.8 3 6s-3 2.8-3 6M11 2c0 3.2-3 3.8-3 6s3 2.8 3 6"/></symbol>
+</svg>

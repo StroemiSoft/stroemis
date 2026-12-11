@@ -157,7 +157,7 @@ def test_bilder_statisch():
     assert '${S.webMasse(m.width, m.height)}>' in riegen
     assert '<img src="${esc(a)}" alt="" width="256" height="256" loading="lazy">' in lies("app/static/js/wiki.js")
     app_css = lies("app/static/css/app.css")
-    assert ".lb-img img { width: auto; height: auto; max-width: 100%; max-height: 92vh; object-fit: contain; }" in app_css
+    assert ".lb-img img { width: auto; height: auto; max-width: 100%; max-height: var(--lb-hoehe); object-fit: contain; }" in app_css
     assert ".album-list img, .album-list .noimg { width: 56px; height: 56px;" in app_css
     assert ".locate-banner img { width: 44px; height: 44px;" in app_css
     md = lies("app/static/js/markdown.js")
@@ -436,8 +436,16 @@ def test_statisch_gepackt():
         bild = c.get("/static/" + app.config["MASKOTTCHEN"], headers=GZIP)
         assert bild.status_code == 200 and "Content-Encoding" not in bild.headers and "Accept-Encoding" not in bild.headers.get("Vary", ""), bild.headers
         assert bild.headers["Accept-Ranges"] == "bytes"
-        klein = c.get("/static/img/favicon.svg", headers=GZIP)
-        assert os.path.getsize(os.path.join(WURZEL, "app/static/img/favicon.svg")) < statisch.KLEIN
+        # Die kleine Textdatei in einer eigenen Mini-App (seit dem UI/UX-Audit vom 11.12.2026, DS-14, ist das Favicon ein
+        # Bild – unter app/static liegt keine Textdatei unter KLEIN Byte mehr).
+        from flask import Flask
+        with tempfile.TemporaryDirectory() as ordner:
+            with open(os.path.join(ordner, "klein.svg"), "w", encoding="utf-8") as fh:
+                fh.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>')
+            mini = Flask("klein_probe", static_folder=ordner, static_url_path="/static")
+            statisch.einrichten(mini)
+            klein = mini.test_client().get("/static/klein.svg", headers=GZIP)
+            assert os.path.getsize(os.path.join(ordner, "klein.svg")) < statisch.KLEIN
         assert klein.status_code == 200 and "Content-Encoding" not in klein.headers and "Accept-Encoding" in klein.headers["Vary"]
         assert c.get("/static/css/gibt-es-nicht.css", headers=GZIP).status_code == 404
         # Andere Antworten bleiben, wie sie sind: Seiten und die Schnittstelle packt die App nicht.

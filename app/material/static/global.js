@@ -90,7 +90,7 @@ window.MatGlobal = (function () {
   // Trefferseite: die fremden Treffer unter der eigenen Liste, ab der Trennlinie mit Überschrift.
   function abschnitt(d, q) {
     return `<section class="mg-fremde" aria-labelledby="mg-fremde-titel">
-      <h2 class="mg-trenner" id="mg-fremde-titel" tabindex="-1">Außerhalb deines Bereichs</h2>${ergebnis(d, q)}</section>`;
+      <h2 class="mg-trenner zwischentitel" id="mg-fremde-titel" tabindex="-1">Außerhalb deines Bereichs</h2>${ergebnis(d, q)}</section>`;
   }
 
   /* Trefferseite: unter der eigenen Liste das Angebot, auch außerhalb des eigenen Bereichs zu suchen – ein grauer

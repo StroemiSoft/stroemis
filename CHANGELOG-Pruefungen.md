@@ -4,6 +4,17 @@ Erweiterung von strömis.de um Lehrgänge, Teilnehmende, Voraussetzungen, Prüfu
 Stoppuhr, Nachprüfungen, Medien und eine Mängelübersicht für Feedbackrunden – nur für Nutzer mit dem neuen
 Zusatzrecht „Prüfer“.
 
+## UI/UX-Audit – Grundlage Gestaltung (11.12.2026)
+
+Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md (alle Module); hier, was die Riegenkarten betrifft. Kein Schema.
+- Teilnehmerbild ohne Foto grau mit anthrazitfarbenen Initialen statt hellrot (DS-08) – in der Matrix stand der rote
+  Kreis neben roten Mängeln.
+- „in Arbeit“ in der Matrix ist das Zeichen `in-arbeit` aus dem gemeinsamen Satz (DS-04; vorher per CSS gezeichnet).
+- Zwischentitel der Dialoge (Bewertung, Import) als `.zwischentitel` (DS-03; vorher eigene Größe .95rem, Sperrung .04em).
+- Reiter des Lehrgangs mit dem gemeinsamen Randhinweis `.rollrand`/`S.rollrand` (DS-15; vorher eigene Maske).
+- Kästchen der Vorbereitung (`.vk-zeile`) immer 24 px (`--kaestchen`, LS-13); die Haken der Voraussetzungen bleiben 44 px.
+- Fokus des Teilnehmerbilds und der gewählten Ausbilder mit `--fokus-linie`; z-index und Schriftgrößen über die Tokens.
+
 ## Nachtrag (02.11.2026): Kleinigkeiten aus dem Artikel-Nachzug
 
 Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md (alle Module); hier, was die Riegenkarten betrifft. Kein Schema.
@@ -1054,6 +1065,24 @@ Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md; hier, was die Riegen
   `--rot`, Stoppuhr-Banner über `--anthrazit`, Diktat „an“ über `--weiss` (gleiche Farben wie bisher im hellen Bild).
 - Der Beschreibungs-Editor (Toast UI) hat keine eigenen Regeln für das dunkle Schema mehr.
 - Test: `tests/test_dunkelmodus_entfernt.py`.
+
+## UI/UX-Audit – GL (11.12.2026)
+
+Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md; hier, was die Riegenkarten betrifft. Kein Schema.
+- **Rückweg (V-01):** Über Lehrgang, Katalogliste und Katalog steht der Pfad „Riegenkarten / …“ (Baustein `.pfad`,
+  ohne Unterstrich, aktuelle Seite ohne Link); bis 600 px wie bisher „← Alle Lehrgänge“ bzw. „← Alle Kataloge“, jetzt
+  mit 44 px Trefferfläche am Finger. Die alte Zeile `a.zurueck` ist fort.
+- **Druckansicht (DP-12, DP-06):** Am Bildschirm „Schließen“ (grau) neben „Drucken“ (rot) – schließt den Tab, den der
+  Lehrgang geöffnet hat, sonst zurück in den Lehrgang auf den Reiter „Mängel“ bzw. „Bewertung“. Auf Papier oben die
+  Kopfzeile „strömis.de · Riegenkarten“ mit Datum; Marken als Umriss in der Statusfarbe (DP-03).
+- **Seitenrand (V-02):** 20 px am Telefon statt 12 px. **Kopfknöpfe (V-03):** gestreckt nur bis 600 px Inhaltsbreite
+  (Container `liste`), vorher bis 760 px Fensterbreite.
+- **Großansicht (L4-13):** Medien und Profilbild mit ✕ in der Fensterecke und Startfokus auf ✕.
+- **Wenig Höhe:** die Regeln für flache Fenster (Stoppuhr, Bewertung, Textfelder) gelten bis 560 statt 500 px.
+- **Plakette „eingefroren“:** In „je Teilnehmende“ rückt sie unter den Namen, wenn beide nicht in die Zeile passen –
+  mit 20 px Seitenrand schob sie die Seite bei 360 px sonst 3 px seitwärts (Übung „Lehrgangsergebnis“).
+- Tests: `tests/test_ux_gl_rueckweg_browser.py`, `tests/test_ux_gl_layout_browser.py`, `tests/test_ux_gl_druck_browser.py`,
+  `tests/test_ux_gl_grossansicht_browser.py`.
 
 ## UI/UX-Audit – GV Grundlage Verhalten (11.12.2026)
 

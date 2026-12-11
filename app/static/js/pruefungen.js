@@ -101,9 +101,10 @@
     nachpruefung_mangelhaft: { sym: "✗", txt: "mangelhaft", np: true },
     // Versuch ohne Bewertung (14.11.2026): Kriterien, Zeit oder Kommentar stehen schon, bestanden/mangelhaft noch nicht.
     // Statt des Stifts „✎“ eine gezeichnete Form – ein halb gefüllter Kreis (Critique 04.12.2026, F10: keine Emoji und
-    // Bildzeichen als Bedien- und Zustandszeichen; pruefungen.css .form-arbeit).
-    in_arbeit: { sym: "", form: "form-arbeit", txt: "in Arbeit" },
-    nachpruefung_in_arbeit: { sym: "", form: "form-arbeit", txt: "in Arbeit", np: true },
+    // Bildzeichen als Bedien- und Zustandszeichen); seit dem UI/UX-Audit vom 11.12.2026 (DS-04) das Zeichen „in-arbeit“
+    // aus dem gemeinsamen Satz (vorher per CSS gezeichnet; pruefungen.css .form-arbeit).
+    in_arbeit: { sym: S.symbol("in-arbeit"), form: "form-arbeit", txt: "in Arbeit" },
+    nachpruefung_in_arbeit: { sym: S.symbol("in-arbeit"), form: "form-arbeit", txt: "in Arbeit", np: true },
   };
   const ERG_TEXT = { bestanden: "✓ bestanden", mangelhaft: "✗ mangelhaft", "": "in Arbeit" };
   // Der erste Versuch heißt „Versuch 1“, alles danach sind Nachprüfungen (so legt es der Server an).
@@ -229,6 +230,7 @@
         ${klein ? `<p class="help lb-hinweis">${esc(BILD_NUR_KLEIN)}</p>` : ""}</div>`;
     $("#lb-close").onclick = () => lb.close();
     if (!lb.open) { lb.showModal(); S.dialogVerlauf(lb); }
+    $("#lb-close").focus();          // Startfokus auf ✕ (UI/UX-Audit 11.12.2026, L4-13)
   }
   // Bilder in Dialogen liegen außerhalb der Seite (#pruef) – dort fängt der Seiten-Delegierer nicht.
   document.addEventListener("click", (e) => {
@@ -335,6 +337,9 @@
     state.lb = { medien: gruppe.medien, i, onDelete: gruppe.onDelete };
     renderLightbox();
     if (!lb.open) { lb.showModal(); S.dialogVerlauf(lb); }
+    // Startfokus auf ✕ wie in der Großansicht der Materialablage und der Strömipedia (UI/UX-Audit 11.12.2026, L4-13);
+    // die Pfeiltasten blättern weiter (keydown am Dialog).
+    $("#lb-close").focus();
   }
 
   function renderLightbox() {
@@ -691,6 +696,14 @@
   /* ==========================================================================================
      Lehrgangsliste
      ========================================================================================== */
+  /* Pfad über dem Titel (S.pfad, Baustein .pfad in app.css; UI/UX-Audit vom 11.12.2026, V-01): am Rechner und Tablet
+     „Riegenkarten / Kataloge / Katalog“, am Telefon wie bisher eine Zeile „← Alle Lehrgänge“ bzw. „← Alle Kataloge“. */
+  const PFAD_LISTE = { text: "Riegenkarten", href: "/riegenkarten", zurueck: "Alle Lehrgänge" };
+  const pfadLehrgang = (titel) => S.pfad([PFAD_LISTE, { text: titel }]);
+  const pfadKataloge = () => S.pfad([PFAD_LISTE, { text: "Prüfungsleistungskataloge" }]);
+  const pfadKatalog = (titel) => S.pfad([PFAD_LISTE,
+    { text: "Prüfungsleistungskataloge", href: "/riegenkarten/kataloge", zurueck: "Alle Kataloge" }, { text: titel }]);
+
   function renderListe() {
     S.titel([], "pruefungen");
     root.innerHTML = `
@@ -772,7 +785,7 @@
 
   async function renderKataloge() {
     S.titel("Prüfungsleistungskataloge", "pruefungen");
-    root.innerHTML = `<a class="zurueck" href="/riegenkarten">← Alle Lehrgänge</a>
+    root.innerHTML = `${pfadKataloge()}
       <div class="page-head"><h1>Prüfungs&shy;leistungs&shy;kataloge${info("Prüfungsleistungskataloge", `Ein Katalog ist eine Vorlage: Seine Prüfungsleistungen lassen sich beim Anlegen eines Lehrgangs
         einmalig übernehmen. Spätere Änderungen am Katalog wirken sich nicht mehr auf schon angelegte Lehrgänge aus.${mehrDazu("kataloge_info")}`)}</h1>
         ${darfAnlegen() ? '<div class="btn-row"><button class="btn" data-act="kat-neu"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Katalog<span class="k-anlegen"> anlegen</span></span></button></div>' : ""}</div>
@@ -852,7 +865,7 @@
     const admin = !!k.darf_bearbeiten;      // eigener Katalog ab Redakteur, alle für die Verwaltung
     const ls = k.leistungen || [];
     S.titel(k.titel, "pruefungen");
-    root.innerHTML = `<a class="zurueck" href="/riegenkarten/kataloge">← Alle Kataloge</a>
+    root.innerHTML = `${pfadKatalog(k.titel)}
       <div class="page-head"><h1>${esc(k.titel)}${anleitungKopf("katalog")}</h1>
         ${admin ? `<div class="btn-row">${S.menue({ art: "zeilenmenue", klein: false, eintraege: [
           { text: "Bearbeiten", attrs: `data-act="kat-edit" data-id="${k.id}"` },
@@ -1046,7 +1059,7 @@
   }
   /* Die Reiter als Wischzeile (Critique 04.12.2026, F12; wie die Reiter der Materialablage, material.js navAnordnen und
      rollHinweis): eine Zeile, die seitlich rollt, statt am Telefon in eine zweite umzubrechen; der aktive Reiter wird ins
-     Bild gerollt, ein ausgeblendeter Rand (rollt-links/rollt-rechts, pruefungen.css) zeigt, dass noch einer kommt. */
+     Bild gerollt, ein ausgeblendeter Rand (.rollrand, app.css) zeigt, dass noch einer kommt. */
   function reiterRollen(aktivZeigen) {
     const leiste = $(".c-tabs.reiter", root);
     if (!leiste) return;
@@ -1056,8 +1069,7 @@
       if (a.right > r.right - 24) leiste.scrollLeft += a.right - r.right + 32;
       else if (a.left < r.left + 24) leiste.scrollLeft -= r.left - a.left + 32;
     }
-    leiste.classList.toggle("rollt-links", leiste.scrollLeft > 2);
-    leiste.classList.toggle("rollt-rechts", leiste.scrollWidth - leiste.clientWidth - leiste.scrollLeft > 2);
+    S.rollrand(leiste);                   // Randhinweis: gemeinsamer Baustein (common.js, app.css .rollrand)
   }
   /* Im Reiter „Bewertung“ bei kompaktem Kopf (Telefon, Tablet quer; F13): Die Seite rollt so weit, dass die Reiter oben
      kleben – Titel und Angaben rollen weg, die Matrix beginnt im oberen Drittel statt in der unteren Hälfte. Hochrollen
@@ -1146,7 +1158,7 @@
     S.titel(lg.titel, "pruefungen");                  // Reiter des Browsers (Browserprüfung vor dem Merge, V2)
     const datum = lg.datum_von || lg.datum_bis ? esc(spanne(lg.datum_von, lg.datum_bis)) : "";
     root.innerHTML = `
-      <a class="zurueck" href="/riegenkarten">← Alle Lehrgänge</a>
+      ${pfadLehrgang(lg.titel)}
       <div class="page-head"><h1>${esc(lg.titel)}${anleitungKopf("lehrgang")}</h1>
         ${lg.darf_leiten ? `<div class="btn-row">${S.menue({ klein: false, eintraege: [
           { text: "Bearbeiten", attrs: `data-act="lg-edit" data-id="${lg.id}"` },
@@ -1164,7 +1176,7 @@
       </details>
       <div class="reiter-kleben">
         <div class="su-banner hidden" id="su-banner"></div>
-        <div class="c-tabs reiter reiter-linie" role="tablist" aria-label="Bereiche des Lehrgangs">
+        <div class="c-tabs reiter reiter-linie rollrand" role="tablist" aria-label="Bereiche des Lehrgangs">
           <button type="button" role="tab" id="reiter-teilnehmer" aria-controls="reiter-inhalt" data-reiter="teilnehmer">Teilnehmende<span class="reiter-zahl">${lg.tn_anzahl}</span></button>
           <button type="button" role="tab" id="reiter-leistungen" aria-controls="reiter-inhalt" data-reiter="leistungen">Leistungen<span class="reiter-zahl">${lg.leistungen_anzahl}</span></button>
           <button type="button" role="tab" id="reiter-bewertung" aria-controls="reiter-inhalt" data-reiter="bewertung">Bewertung</button>
@@ -2290,7 +2302,7 @@
     const v = modus.versuch || {};
     const titel = modus.art === "edit" ? (v.ergebnis ? `${versuchTitel(v)} bearbeiten` : `${versuchTitel(v)} – in Arbeit`)
       : modus.art === "np" ? "Nachprüfung durchführen" : "Neue Bewertung";
-    return `<h3 id="bw-form-titel">${titel}</h3>
+    return `<h3 class="zwischentitel" id="bw-form-titel">${titel}</h3>
       ${l.zeitansatz_sekunden != null ? `<div class="stoppuhr">
         <div class="su-zeile"><span class="su-anzeige" aria-live="off">00:00.0</span><span class="su-soll">Soll ${fmtZeit(l.zeitansatz_sekunden)}</span></div>
         <div class="su-knoepfe"><button type="button" class="btn secondary" data-su="start">Start</button>
@@ -2493,7 +2505,7 @@
     const html = `<div class="dlg-kopf"><h2 class="dlg-tn">${tnKopfHtml(tn)}</h2><p class="leistung">${esc(l.bezeichnung)}${l.zeitansatz_sekunden != null ? ` · Sollzeit ${fmtZeit(l.zeitansatz_sekunden)}` : ""}${tn.gliederung ? ` · ${esc(tn.gliederung)}` : ""}${tn.ergebnis ? ` · Lehrgang ${ERGEBNIS[tn.ergebnis][0]}` : ""}</p></div>
       ${gesperrt ? `<p class="notice">${esc(EINGEFROREN)}</p>` : ""}
       ${l.beschreibung_md ? `<details class="beschreibung"><summary>Prüfungsbeschreibung</summary><div class="md">${md(l.beschreibung_md)}</div></details>` : ""}
-      ${karten.length ? `<h3>Bisherige Versuche</h3>${karten.map((v) => versuchKarteHtml(v, v === letzter, { soll: l.zeitansatz_sekunden, knoepfe: !gesperrt, onMedienWeg })).join("")}` : ""}
+      ${karten.length ? `<h3 class="zwischentitel">Bisherige Versuche</h3>${karten.map((v) => versuchKarteHtml(v, v === letzter, { soll: l.zeitansatz_sekunden, knoepfe: !gesperrt, onMedienWeg })).join("")}` : ""}
       <div class="abschluss">
       ${modus ? formularHtml(modus, l)
         : gesperrt ? `<p class="help">${versuche.length ? "Die Bewertungen sind eingefroren." : "Diese Leistung wurde nicht abgenommen; neue Bewertungen sind eingefroren."}</p>`
@@ -2807,6 +2819,24 @@
   // Wer den Lehrgang leitet und prüft, steht auch auf dem Ausdruck – mit den Namen der Konten.
   const druckAusbilder = (lg) => { const z = ausbilderZeile(lg); return z ? `<div class="druck-filter ausbilder-zeile">${z}</div>` : ""; };
 
+  /* Am Bildschirm „Schließen“ neben „Drucken“ (UI/UX-Audit vom 11.12.2026, DP-06/DP-12): Die Druckansicht öffnet als
+     eigener Tab ohne Kopfleiste – am Telefon ging es bisher nur über den Tab-Umschalter zurück. „Schließen“ schließt den
+     Tab, den der Lehrgang geöffnet hat; wurde die Ansicht anders geöffnet (Lesezeichen, Link), lässt der Browser das
+     nicht zu – dann führt der Link zurück in den Lehrgang, auf den Reiter, von dem sie kam. */
+  const druckKnoepfe = (reiter) => `<div class="btn-row no-print druck-knoepfe">
+        <a class="btn secondary" id="druck-zu" href="${esc(S.ziel(`/riegenkarten/${LEHRGANG_ID}#${reiter}`))}">Schließen</a>
+        <button class="btn" id="druck-los" type="button">Drucken</button></div>`;
+  function druckKnoepfeVerdrahten() {
+    $("#druck-los").onclick = () => window.print();
+    $("#druck-zu").onclick = (e) => {
+      if (history.length > 1) return;           // im selben Tab geöffnet: der Link führt zurück
+      e.preventDefault();
+      const ziel = e.currentTarget.href;
+      window.close();
+      setTimeout(() => { location.href = ziel; }, 300);   // nicht schließbar: doch der Link
+    };
+  }
+
   async function renderDruck() {
     const p = new URLSearchParams(location.search);
     if (p.get("ansicht") === "tn") return renderDruckTn(+p.get("teilnehmer"));
@@ -2821,11 +2851,11 @@
     const filter = [tn ? `Teilnehmende: ${tnName(tn)}` : "alle Teilnehmenden", l ? `Leistung: ${l.bezeichnung}` : "alle Leistungen", mf.nur_offen ? "nur offene Mängel" : "alle mangelhaften Bewertungen"];
     S.titel(`Mängelübersicht ${lg.titel}`, "pruefungen");
     root.innerHTML = `<div class="druck-kopf"><h1>Mängelübersicht – ${esc(lg.titel)}</h1>
-        <button class="btn no-print" id="druck-los" type="button">Drucken</button>
+        ${druckKnoepfe("maengel")}
         <div class="druck-filter">${esc([spanne(lg.datum_von, lg.datum_bis), lg.ort, lg.nummer ? `Nr. ${lg.nummer}` : ""].filter(Boolean).join(" · "))}<br>${esc(filter.join(" · "))} · Stand ${esc(fmtDate(new Date().toISOString(), true))}</div>
         ${druckAusbilder(lg)}</div>
       ${maengelGruppenHtml(d.maengel || [], { druck: true, nurOffen: mf.nur_offen })}`;
-    $("#druck-los").onclick = () => window.print();
+    druckKnoepfeVerdrahten();
   }
 
   /* Druckansicht „je TN“: Profilbild, Kommentar und jede Leistung mit Zeit, Kommentar und Bildern –
@@ -2848,13 +2878,13 @@
     // Punkt 17) – er nennt Ansicht und Lehrgang, die Person steht nur auf der Seite.
     S.titel(["Prüfungsleistungen", lg.titel], "pruefungen");
     root.innerHTML = `<div class="druck-kopf"><h1>Prüfungsleistungen – ${esc(tnName(tn))}</h1>
-        <button class="btn no-print" id="druck-los" type="button">Drucken</button>
+        ${druckKnoepfe("bewertung")}
         <div class="druck-filter">${esc([lg.titel, spanne(lg.datum_von, lg.datum_bis), lg.ort].filter(Boolean).join(" · "))}<br>
           ${esc(tn.gliederung || "")}${tn.gliederung ? " · " : ""}${plural(versuche.length, "Bewertung", "Bewertungen")}${tn.ergebnis ? ` · Lehrgang ${ERGEBNIS[tn.ergebnis][0]}` : ""} · Stand ${esc(fmtDate(new Date().toISOString(), true))}</div>
         ${druckAusbilder(lg)}</div>
       <div class="tn-block-kopf">${tnBildHtml(tn, "gross")}<div class="tn-block-text"><span class="tn-name-zeile">${tnNameHtml(tn)}${frostMarke(tn)}</span>${tn.gliederung ? `<span class="muted tn-gliederung">${esc(tn.gliederung)}</span>` : ""}</div></div>
       ${bewertungenListeHtml(tn, versuche, soll)}`;
-    $("#druck-los").onclick = () => window.print();
+    druckKnoepfeVerdrahten();
   }
 
   /* ==========================================================================================
@@ -2941,7 +2971,7 @@
       dialogOeffnen(`<h2>Import – Vorschau</h2>
         <p class="help">Datei „${esc(datei.name)}“ · Kopfzeile in Zeile ${v.kopfzeile}. <button type="button" class="linkbtn" id="imp-andere">Andere Datei wählen</button></p>
         ${lehrgang ? `<div class="import-fuellen">${fuellt.length ? `<div class="notice">Aus der Datei werden diese leeren Lehrgangsfelder gefüllt: ${esc(fuellt.join(" · "))}</div>` : ""}</div>`
-          : `<div class="import-lehrgang"><h3>Lehrgang</h3>
+          : `<div class="import-lehrgang"><h3 class="zwischentitel">Lehrgang</h3>
             <label for="imp-titel">Titel</label><input type="text" id="imp-titel" value="${esc(lgd.titel || "")}" placeholder="${esc(datei.name.replace(/\.xlsx$/i, ""))}">
             <div class="field-row">
               <div><label for="imp-nummer">Nummer</label><input type="text" id="imp-nummer" value="${esc(lgd.nummer || "")}"></div>
@@ -2950,7 +2980,7 @@
               <div><label for="imp-bis">Datum bis</label><input type="date" id="imp-bis" value="${esc(lgd.datum_bis || "")}"></div>
             </div>
             ${katalogAuswahlHtml(kataloge, "imp-katalog", katalogWahl)}</div>`}
-        <h3 class="abgesetzt">Spalten und Zuordnung</h3>
+        <h3 class="zwischentitel abgesetzt">Spalten und Zuordnung</h3>
         <p class="help">Die Zuordnung wurde aus den Spaltentiteln erkannt und lässt sich hier korrigieren – die Vorschau rechnet dann neu.</p>
         <table class="import-spalten"><thead><tr><th scope="col">Spalte</th><th scope="col">Beispiele</th><th scope="col">Zuordnung</th></tr></thead>
           <tbody>${(v.spalten || []).map((s) => `<tr>
@@ -2964,7 +2994,7 @@
           <span><b>${vor.length}</b> Voraussetzungen${vorAlt ? ` <span class="muted">(${vorAlt} schon vorhanden)</span>` : ""}</span>
         </div>
         ${(v.warnungen || []).length ? `<div class="notice import-warnungen"><strong>Hinweise</strong><ul>${v.warnungen.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></div>` : ""}
-        ${tn.length ? `<h3>Vorschau (${Math.min(8, tn.length)} von ${tn.length})</h3>
+        ${tn.length ? `<h3 class="zwischentitel">Vorschau (${Math.min(8, tn.length)} von ${tn.length})</h3>
           <div class="table-scroll"><table class="import-vorschau"><thead><tr><th scope="col">Name</th><th scope="col">Vorname</th><th scope="col">Geburtsdatum</th><th scope="col">Gliederung</th><th scope="col">Voraussetzungen erfüllt</th></tr></thead>
           <tbody>${tn.slice(0, 8).map((t) => `<tr class="${t.vorhanden ? "vorhanden" : ""}"><td>${esc(t.name)}${t.vorhanden ? ' <span class="badge grey">vorhanden</span>' : ""}</td><td>${esc(t.vorname)}</td>
             <td>${esc(fmtTag(t.geburtsdatum))}</td><td>${esc(t.gliederung)}</td><td>${Object.values(t.voraussetzungen || {}).filter(Boolean).length} / ${vor.length}</td></tr>`).join("")}</tbody></table></div>` : ""}
@@ -3149,7 +3179,7 @@
       if (!KATALOG_ID) { root.innerHTML = '<p class="notice">Kein Katalog angegeben.</p>'; return; }
       try { await loadKatalogDetail(); }
       catch (e) {
-        root.innerHTML = `<a class="zurueck" href="/riegenkarten/kataloge">← Alle Kataloge</a><p class="notice">${esc(e.status === 404 ? "Diesen Katalog gibt es nicht (mehr)." : "Der Katalog ließ sich nicht laden: " + e.message)}</p>`;
+        root.innerHTML = `${pfadKatalog("Katalog")}<p class="notice">${esc(e.status === 404 ? "Diesen Katalog gibt es nicht (mehr)." : "Der Katalog ließ sich nicht laden: " + e.message)}</p>`;
         return;
       }
       return renderKatalogSeite();
@@ -3159,7 +3189,7 @@
     state.reiter = reiterAusHash();
     try { await loadDetail(); }
     catch (e) {
-      root.innerHTML = `<a class="zurueck" href="/riegenkarten">← Alle Lehrgänge</a><p class="notice">${esc(e.status === 404 ? "Diesen Lehrgang gibt es nicht (mehr)." : "Der Lehrgang ließ sich nicht laden: " + e.message)}</p>`;
+      root.innerHTML = `${pfadLehrgang("Lehrgang")}<p class="notice">${esc(e.status === 404 ? "Diesen Lehrgang gibt es nicht (mehr)." : "Der Lehrgang ließ sich nicht laden: " + e.message)}</p>`;
       return;
     }
     renderLehrgangSeite();

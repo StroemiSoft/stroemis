@@ -1300,7 +1300,9 @@ window.S = (function () {
       return x.href || opt.links ? `<a href="${esc(x.href || "#")}" role="menuitem"${attrs(x)}>${inhalt}</a>`
         : `<button type="button" role="menuitem"${attrs(x)}>${inhalt}</button>`;
     };
-    return `<details class="menue${art}"><summary class="btn secondary${klein}" aria-haspopup="menu">${esc(opt.text || "Mehr")}</summary>`
+    // symbol: ein gezeichnetes Zeichen statt des Worts (etwa „mehr“ an Tabellenzeilen) – opt.text ist dann der Name.
+    const knopf = opt.symbol ? ` aria-label="${esc(opt.text || "Mehr")}" title="${esc(opt.text || "Mehr")}">${symbol(opt.symbol)}` : `>${esc(opt.text || "Mehr")}`;
+    return `<details class="menue${art}"><summary class="btn secondary${klein}" aria-haspopup="menu"${knopf}</summary>`
       + `<div class="menue-liste${opt.art ? ` ${opt.art}-liste` : ""}" role="menu">${alle.map(eintrag).join("")}</div></details>`;
   }
 
@@ -1713,7 +1715,8 @@ window.S = (function () {
      plural: „1 Bild“, „3 Bilder“ (A11; vorher eigene Kopien in Materialablage, Riegenkarten, Freigaben, Leitstelle).
      rollen: weiches Rollen nur, wenn „Bewegung reduzieren“ nicht gewählt ist (A15) – sonst springt die Ansicht.
      schliessenKnopf, reihenfolgeKnoepfe, entfernenKnopf: dieselben Bedienzeichen in allen Modulen (D3, Zeichen der
-     Materialablage, Nutzer V13) – ✕ zum Schließen und Entfernen, ↑/↓ für die Reihenfolge, jeweils mit Namen fürs Vorlesen.
+     Materialablage, Nutzer V13) – „schliessen“ zum Schließen und Entfernen, „pfeil-hoch“/„pfeil-runter“ für die Reihenfolge
+     (gezeichnet seit dem UI/UX-Audit vom 11.12.2026, DS-04; vorher ✕ ↑ ↓), jeweils mit Namen fürs Vorlesen.
      attrs ist fertiges Attribut-HTML, klasse die Knopfklasse. */
   const plural = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
   /* webMasse: width und height für das <img> einer Web-Fassung (längste Kante höchstens 1800 px, images.WEB_MAX) aus
@@ -1730,15 +1733,43 @@ window.S = (function () {
     el.scrollIntoView(Object.assign({}, opt, { behavior: bewegungAus() ? "auto" : "smooth" }));
   }
   const weich = () => (bewegungAus() ? "auto" : "smooth");
+  /* Gezeichnetes Bedienzeichen aus dem Satz in base.html (_symbole.html; UI/UX-Audit 11.12.2026, DS-04): menue, mehr,
+     schliessen, pfeil-links/-rechts/-hoch/-runter, sortieren, ziehgriff, aufklappen, zuklappen, ortung, schloss,
+     kommentar, ausrichtung-links/-mitte/-rechts, in-arbeit, sanduhr. Wird nicht vorgelesen – den Namen trägt der Knopf. */
+  const symbol = (name, klasse = "") =>
+    `<svg class="sym${klasse ? ` ${klasse}` : ""}" aria-hidden="true" focusable="false"><use href="#sym-${name}"></use></svg>`;
   const schliessenKnopf = (attrs = "", klasse = "schliessen") =>
-    `<button type="button" class="${klasse}" aria-label="Schließen" title="Schließen"${attrs ? ` ${attrs}` : ""}>✕</button>`;
+    `<button type="button" class="${klasse}" aria-label="Schließen" title="Schließen"${attrs ? ` ${attrs}` : ""}>${symbol("schliessen")}</button>`;
   // name: der ganze Name fürs Vorlesen („Kriterium entfernen“, „Voraussetzung löschen“).
   const entfernenKnopf = (attrs = "", name = "Entfernen", klasse = "btn secondary small") =>
-    `<button type="button" class="${klasse} zeichenknopf" aria-label="${esc(name)}" title="${esc(name)}"${attrs ? ` ${attrs}` : ""}>✕</button>`;
+    `<button type="button" class="${klasse} zeichenknopf" aria-label="${esc(name)}" title="${esc(name)}"${attrs ? ` ${attrs}` : ""}>${symbol("schliessen")}</button>`;
   // i: Platz (ab 0), n: Anzahl; hoch/runter: Attribut-HTML der beiden Knöpfe; name: was verschoben wird („Position 2“).
   const reihenfolgeKnoepfe = (i, n, hoch, runter, name = "", klasse = "btn secondary small") =>
-    `<button type="button" class="${klasse} zeichenknopf" ${hoch} aria-label="${esc(name ? `${name} nach oben` : "Nach oben")}" title="Nach oben"${i <= 0 ? " disabled" : ""}>↑</button>`
-    + `<button type="button" class="${klasse} zeichenknopf" ${runter} aria-label="${esc(name ? `${name} nach unten` : "Nach unten")}" title="Nach unten"${i >= n - 1 ? " disabled" : ""}>↓</button>`;
+    `<button type="button" class="${klasse} zeichenknopf" ${hoch} aria-label="${esc(name ? `${name} nach oben` : "Nach oben")}" title="Nach oben"${i <= 0 ? " disabled" : ""}>${symbol("pfeil-hoch")}</button>`
+    + `<button type="button" class="${klasse} zeichenknopf" ${runter} aria-label="${esc(name ? `${name} nach unten` : "Nach unten")}" title="Nach unten"${i >= n - 1 ? " disabled" : ""}>${symbol("pfeil-runter")}</button>`;
+
+  /* Randhinweis einer seitwärts rollenden Zeile oder Tabelle – EIN Baustein für alle Module (UI/UX-Audit 11.12.2026,
+     DS-15; vorher je Modul eigener Code und eigene Masken). Setzt rollt-links bzw. rollt-rechts an ziel (sonst am Element
+     selbst), solange in diese Richtung noch etwas verborgen ist (2 px Spiel gegen Rundungen beim Zoomen). Beim ersten
+     Aufruf beobachtet es das Element (Rollen, Größe – Drehen, Schrift, nachgeladene Inhalte); jeder weitere Aufruf misst
+     nur neu (nach dem Einrollen des aktiven Reiters). Aussehen in app.css: .rollrand blendet den Rand aus (Reiter,
+     Filter), .tabelle-rand zeigt einen Schatten (Tabellen). */
+  const rollrandGesehen = new WeakSet();
+  function rollrand(el, ziel = el) {
+    if (!el) return;
+    const messen = () => {
+      const rest = el.scrollWidth - el.clientWidth - el.scrollLeft;
+      ziel.classList.toggle("rollt-links", el.scrollLeft > 2);
+      ziel.classList.toggle("rollt-rechts", rest > 2);
+    };
+    if (!rollrandGesehen.has(el)) {
+      rollrandGesehen.add(el);
+      el.addEventListener("scroll", messen, { passive: true });
+      if (window.ResizeObserver) new ResizeObserver(messen).observe(el);
+      else window.addEventListener("resize", messen);
+    }
+    messen();
+  }
 
   /* Passwort anzeigen (Gerätetest 01.11.2026, B9): Ein Häkchen <input type="checkbox" data-pw-zeigen> in einem Formular
      zeigt dessen Passwortfelder (autocomplete current-/new-password) im Klartext – mit nassen Händen oder Handschuhen
@@ -1883,7 +1914,7 @@ window.S = (function () {
   return { esc, api, toast, dialog, confirm, fmtDate, fmtCoord, CAT, titel, info, overlayVerlauf, dialogVerlauf, klassenVerlauf,
            schubladeZustand, schublade, dialogFokus, fokusNachRender, fokusFrei, texte: TEXTE,
            feldFehler, feldOk, fehlschlag, menue, menueSchwebend, plural, wann, rollen, weich, webMasse, schliessenKnopf, entfernenKnopf,
-           reihenfolgeKnoepfe, ziel, bildVerkleinern };
+           reihenfolgeKnoepfe, ziel, bildVerkleinern, symbol, rollrand };
 })();
 
 /* Stufen der Rechte-Matrix (Stufe Redakteur, 01.11.2026) – dieselben Zahlen wie app/auth.py (KEIN_ZUGRIFF … VERWALTUNG;
@@ -1931,4 +1962,46 @@ window.S.anleitung = (function () {
       class="kopf-anleitung" href="${window.S.esc(u)}"${tab}>Anleitung in der Strömipedia öffnen</a></span>`);
   };
   return { url, mehrDazu, kopf };
+})();
+
+/* Pfad und Rückweg (UI/UX-Audit vom 11.12.2026, S16/V-01; Baustein .pfad in app.css): S.pfad(glieder) baut aus den
+   Ebenen über der Seite und der Seite selbst eine Zeile – ab 601 px der ganze Pfad, bis 600 px „← Elternseite“.
+   glieder: [{ text, href, zurueck }] von oben nach unten; das letzte ist die Seite (ohne href). zurueck: was die Zeile
+   „← …“ statt des Namens der Elternseite sagt („Alle Lehrgänge“). Texte werden hier maskiert. */
+window.S.pfad = function (glieder) {
+  const esc = window.S.esc;
+  const liste = (glieder || []).filter(Boolean);
+  const eltern = liste.slice(0, -1).reverse().find((g) => g.href);
+  const teile = liste.map((g, i) => {
+    const trenner = i ? '<span class="pfad-trenner" aria-hidden="true">/</span>' : "";
+    const inhalt = g.href ? `<a href="${esc(g.href)}">${esc(g.text)}</a>` : `<span aria-current="page">${esc(g.text)}</span>`;
+    return `<span class="pfad-glied">${trenner}${inhalt}</span>`;
+  });
+  const zurueck = eltern ? `<span class="pfad-zurueck"><a href="${esc(eltern.href)}"><span class="pfad-zurueck-text"><span
+    aria-hidden="true">←&nbsp;</span>${esc(eltern.zurueck || eltern.text)}</span></a></span>` : "";
+  return `<nav class="pfad" aria-label="Pfad">${teile.join("")}${zurueck}</nav>`;
+};
+
+/* Browserdruck (UI/UX-Audit vom 11.12.2026, S14; app.css „Druck-Grundbaustein“): Vor dem Druck stehen alle Aufklapper
+   offen – zugeklappt fehlte ihr Inhalt auf dem Papier (DP-01) –, danach sind die vorher geschlossenen wieder zu. Menüs
+   (details.menue) und was nicht gedruckt wird, bleiben, wie sie sind. Ebenso Aufklapper, die ihren Inhalt erst beim
+   Aufklappen laden (data-nachladen: Globale Suchen der Leitstelle, Verlauf im Kontodialog, Jahre der Prüfdurchgänge,
+   „gilt für n Produkte“) – geöffnet stand auf dem Papier nur „Wird geladen …“, und jeder Druck schickte Abfragen ab
+   (GL-A03). Die Kopfzeile des Papiers trägt das Datum. */
+(function () {
+  const datum = () => document.querySelectorAll(".druck-kopfzeile .druck-datum").forEach((el) => {
+    el.textContent = new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+  });
+  let geoeffnet = [];
+  window.addEventListener("beforeprint", () => {
+    datum();
+    geoeffnet = [...document.querySelectorAll("details:not([open], [data-nachladen], .menue, .no-print, .leitstelle-hilfe)")]
+      .filter((d) => !d.closest(".no-print, [hidden], .menue, dialog:not([open])"));   // nichts in geschlossenen Dialogen
+    geoeffnet.forEach((d) => { d.open = true; });
+  });
+  window.addEventListener("afterprint", () => {
+    geoeffnet.forEach((d) => { if (d.isConnected) d.open = false; });
+    geoeffnet = [];
+  });
+  datum();
 })();
