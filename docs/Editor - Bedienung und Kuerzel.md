@@ -176,7 +176,7 @@ einmal gewählt hebt die Ausrichtung wieder auf.
 | `Strg+Umschalt+F` | Suchen und Ersetzen |
 | `Strg+Umschalt+C` | Artikel als Markdown kopieren |
 | `Strg+Z` / `Strg+Umschalt+Z` | rückgängig / wiederholen |
-| `Tab` / `Umschalt+Tab` | in einer Liste ein- und ausrücken, in einer Tabelle zur nächsten Zelle |
+| `Tab` / `Umschalt+Tab` | in einer Liste ein- und ausrücken, in einer Tabelle zur nächsten Zelle; sonst aus dem Text zum nächsten bzw. vorigen Bedienelement (seit Dezember 2026) |
 | `Esc` | den Text verlassen: Der Fokus springt auf **Lesen** (bei einer neuen Seite auf **Anlegen**), von dort geht es mit `Tab` weiter. Steht noch ein Menü am Text – die Formatleiste, ein Blockmenü, das Einfügemenü –, schließt das erste `Esc` nur das |
 
 ## Callouts

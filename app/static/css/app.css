@@ -1795,6 +1795,12 @@ details.accordion .accordion-body > :first-child { margin-top: 0; } details.acco
   outline: 2px solid var(--rot); outline-offset: 2px; border-radius: var(--radius);
   box-shadow: 0 0 0 2px var(--weiss), 0 0 0 6px color-mix(in srgb, var(--rot) 18%, transparent);
 }
+/* Die angetippte Tabellenzelle (UI/UX-Audit WI-01, wiki.js zellRahmen): Auf sie beziehen sich Zeile und Spalte der
+   Tabellenleiste – vorher war nicht zu sehen, welche gemeint ist. Ein Rahmen über der Zelle, rot wie beim Bild. */
+.ed-zelle-rahmen { position: absolute; z-index: 1290; pointer-events: none; box-sizing: border-box;
+  border: 2px solid var(--rot); border-radius: var(--radius); }
+/* Am Finger bis 640 px und bei wenig Höhe steht die Kontextleiste fest unten im sichtbaren Bereich (wiki.js ctxLage). */
+.ed-ctx.angedockt { position: fixed; box-shadow: var(--schatten-leiste); }
 /* Ein angeklickter Link bleibt dezent – dort geht es nicht um eine Fläche. */
 .toastui-editor-contents a.ed-selected { outline: 2px solid var(--gelb); outline-offset: 1px; border-radius: var(--radius); }
 /* Toast UI zeichnet einen ausgewählten Knoten hellblau. Neben dem roten Auswahlrahmen der
@@ -3371,6 +3377,32 @@ dialog.us-dlg { width: min(640px, 96vw); }
   .wiki-head.editing-head #ed-status { max-width: none; margin-right: auto; }
   .wiki-head.editing-head .btn-row > :not(#ed-status) { flex: none; }
 }
+/* Bis 360 px steht der Speicherstand als Marke an „⋯“ (UI/UX-Audit WI-03, wiki.js standZeichenBeobachten): Als Text bekam
+   er am Fold 0 px und am kleinen Telefon 72 px („Nicht ge…“). Ein grauer Punkt, solange etwas offen ist oder läuft, ein
+   Haken auf Grün, wenn gespeichert, ein „!“ auf Rot bei einem Fehler. Der Text bleibt im Element (durchsichtig, für Vorlesehilfe
+   und Live-Region), ausgeschrieben steht er im Tooltip und zuoberst in „⋯“. Die Marke nimmt keinen Platz in der Zeile
+   und keinen Tipp an – „⋯“ darunter bleibt ganz zu treffen. Bezug ist die Knopfreihe, nicht die Kopfzeile: Die klebt
+   bei offener Tastatur nicht mehr (html.tastatur) und wäre dann kein Bezugsrahmen. */
+@media (max-width: 360px) {
+  .wiki-head.editing-head .btn-row { position: relative; }
+  .wiki-head.editing-head #ed-status { position: absolute; top: -2px; right: -6px; width: 18px; height: 18px; max-width: none;
+    margin: 0; overflow: hidden; color: transparent; white-space: nowrap; pointer-events: none; z-index: 1; }
+  .wiki-head.editing-head #ed-status::before { position: absolute; inset: 0; display: flex; align-items: center;
+    justify-content: center; border-radius: var(--radius-pille); font-size: 12px; font-weight: 700; line-height: 1; }
+  .wiki-head.editing-head #ed-status[data-stand=offen]::before { content: ""; inset: 4px; background: var(--grau); }
+  .wiki-head.editing-head #ed-status[data-stand=gespeichert]::before { content: "✓"; color: var(--weiss); background: var(--ok); }
+  .wiki-head.editing-head #ed-status[data-stand=fehler]::before { content: "!"; color: var(--weiss); background: var(--rot); }
+}
+/* „Verwerfen“ einer neuen Seite weicht in einer schmalen Kopfzeile in „⋯“ aus (UI/UX-Audit WI-02; wiki.js nimmt es auf,
+   sobald der Knopf nicht zu sehen ist): Am Fold (Kopfzeile 248 px) passten ☰, „Verwerfen“, „Anlegen“ und „⋯“ nicht
+   nebeneinander – die rechtsbündige Knopfreihe lief nach links über „☰“, und ein Tipp auf dessen rechten Rand traf
+   „Verwerfen“. „Anlegen“ bleibt der eine rote Knopf in der Zeile. */
+@container wiki-kopf (max-width: 280px) {
+  .editing-head .btn-row #ed-cancel { display: none; }
+}
+/* Der Speicherstand oben im Menü „⋯“ (WI-03) – Text, kein Eintrag; ein Fehler rot wie in der Kopfzeile. */
+.menue-schwebend > .menue-stand { margin: 0; padding: 8px 14px; font-size: var(--fs-klein); color: var(--grau); }
+.menue-schwebend > .menue-stand.warn { color: var(--rot); font-weight: 600; }
 /* Lange Speicherstände ab 641 px (zweite Folgerunde zu Phase 6, Punkt 3): „Nicht gespeichert – keine Berechtigung mehr“
    schob „Mehr“ bei 1280 px 32 px über die Linie der Kopfzeile, „… die Seite wurde zwischenzeitlich geändert“ und
    „Lade <Datei> hoch …“ bis 211 px; am Finger brach die Knopfreihe in eine zweite Zeile (Kopf 108 statt 62 px). Jetzt
@@ -3484,7 +3516,11 @@ html.tastatur .wiki-head, html.tastatur .wiki-head.editing-head { position: stat
   .login-links { gap: 0 20px; }
   /* Strömipedia: Kommentar-Aktionen, Sortierpfeile der Tabellenköpfe, „Kopieren“ am Codeblock. */
   .c-actions .lnk { padding-left: 6px; padding-right: 6px; }
-  .c-actions { gap: 0 4px; }
+  /* Brechen die Aktionen um, ragte die Trefferfläche der zweiten Zeile 28 px in die erste und lag über ihr: Ein Tipp auf
+     „Antworten“ löste „Löschen“ oder „Erledigt“ aus (UI/UX-Audit L3-01). Der Zeilenabstand ist darum so groß wie das
+     Polster des .lnk oben und unten zusammen (2 × 14 px) – die Flächen zweier Zeilen stoßen aneinander, statt sich zu
+     überlappen. */
+  .c-actions { gap: 28px 4px; }
   .wiki-content th:has(.th-sort) { height: 44px; }   /* Breite wie im Editor: Der Knopf liegt durchsichtig über dem Rand */
   .th-sort { right: 0; width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
   .code-copy { min-height: 44px; padding: 6px 12px; }
