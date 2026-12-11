@@ -1816,9 +1816,10 @@ Farben nach Handbuch CD (Stand 09/2024): Rot `#e30613`, Gelb `#ffed00` (nur für
   (`--fokus-*`), Markierung (`--markierung`, Suchtreffer), Text und Fläche. Personenkreise sind grau, nicht rot.
 - *Formen:* Bedienbares und Schwebendes (Knöpfe, Felder, Menüs, Panels, Blasen) mit `--radius` (2 px);
   `--radius-gross` nur für Marken, die in zwei Zeilen umbrechen (D7).
-- *Tokens:* `--fokus-ring-knopf` (ein Fokusring für `.btn` in allen Modulen), `--kaestchen` (Kästchen und
-  Auswahlpunkte am Finger 24 px), `--ziel-min` (44 px Trefferfläche am Finger für `[role=button]`, `.schalter`,
-  Kästchenzeilen, Editor-Blasen, Links in Listenkarten), z-Skala `--z-unter` bis `--z-lightbox` (keine Zahlen mehr
+- *Tokens:* `--fokus-ring-knopf` (ein Fokusring für `.btn` in allen Modulen, auch auf der Karte der Ankerplätze – dort
+  mit dem Kartenschatten dahinter), `--kaestchen` (Kästchen und Auswahlpunkte am Finger 24 px), `--ziel-min` (44 px
+  Trefferfläche am Finger für `[role=button]`, `.schalter`, Kästchenzeilen und Editor-Blasen; in Editor-Leisten liegt
+  die Fläche hinter den Knöpfen, ein Tipp auf einen Knopf trifft nie den Nachbarn), z-Skala `--z-unter` bis `--z-lightbox` (keine Zahlen mehr
   als z-index), Schriftgrößen `--fs-*`.
 - *Symbole:* ein Satz gezeichneter Zeichen in `app/templates/_symbole.html` (einmal je Seite über `base.html`), in
   Vorlagen `{{ symbol("menue") }}` (`_makros.html`), im Skript `S.symbol("menue")`; Namen: menue, mehr, schliessen,
@@ -1828,7 +1829,9 @@ Farben nach Handbuch CD (Stand 09/2024): Rot `#e30613`, Gelb `#ffed00` (nur für
 - *Bausteine:* `.zwischentitel` (der eine Zwischentitel in Versalien), `.rollrand` mit `S.rollrand(el)` (ausgeblendeter
   Rand einer seitwärts rollenden Zeile; an `.tabelle-rand` dieselben Klassen), `.nur-maus` (nur mit Maus sichtbar,
   etwa „hierher ziehen“), `.marke-gesperrt` (Zustand „gesperrt“/„wirkt nicht“ rot umrandet ohne Fläche); gesperrte
-  und nur lesbare Felder sind grau.
+  und nur lesbare Felder sind grau. `.listenkarte` (an einer Karte gesetzt: ihre Links bekommen am Finger die Fläche aus
+  `--ziel-min`, hinter den Links) ist bereitgestellt, aber noch an keiner Stelle gesetzt – das tun die Abschnitte der
+  Welle 2 an ihren Listenkarten (etwa LS-12, L3-09).
 
 ## Editor-Syntax (Markdown)
 
@@ -2172,6 +2175,8 @@ python tests/test_plan_p6_folge2.py         # Phase 6, zweite Folgerunde: „(Pf
 python tests/test_ux_gg_grundlage.py        # UI/UX-Audit 11.12.2026, Grundlage Gestaltung (Browser, Maus und Finger): Fokusring je Modul,
                                             # Kästchen 24 px, Trefferflächen, z-Skala, Radius, Symbole, Randhinweis, Farben, gesperrte
                                             # Felder, Zwischentitel, „hierher ziehen“, Anmeldeseite, „wirkt nicht“ in der Leitstelle
+python tests/test_ux_gg_nachbesserung.py   # GG, Nachbesserung: Fokusring auf der Karte der Ankerplätze, Name des Schlosses im
+                                            # Barrierefreiheitsbaum, Trefferflächen in umbrechenden Editor-Leisten und .listenkarte
 python tests/test_ux_gg_favicon.py          # Favicon aus der Vorlage des App-Symbols: Verweise, 16/32/48, ICO, dev, Hinweisseite, Worker-Stand
 python tests/test_plan0812_p1.py            # Maßnahmenplan 08.12.2026, Phase 1 „Sicherheitszustände“ (statisch): Status-Tokens und ihre Kontraste,
                                             # Links/h1 Anthrazit, Banner „NEU“ rot mit Verbotszeichen, Lebensdauerbalken, ✓/✗ am Namen, Matrix, s-*-Klassen

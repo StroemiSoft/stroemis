@@ -16811,8 +16811,9 @@ Abschnitt GG des UI/UX-Audits vom 10.12.2026 (Entscheidungen des Nutzers: „fü
   für alle Module; gemessen: Knopf in Strömipedia, Riegenkarten und Leitstelle vorher ohne den weißen Innenring),
   `--kaestchen: 24px` (LS-13 +DS-09: Kästchen und Auswahlpunkte am Finger in allen Modulen 24 × 24 px – vorher 13/24/26/
   30 px; die Haken der Riegenkarten bleiben 44 px; mit der Maus die Größe des Browsers), `--ziel-min: 44px` mit einer
-  Regel unter `pointer: coarse` für `[role=button]`, `.schalter`, Kästchenzeilen, die Knöpfe der Editor-Blasen und
-  Links in Listenkarten (S15; unsichtbare Fläche per `::after`), die z-Skala `--z-unter` … `--z-lightbox` (DS-11: alle
+  Regel unter `pointer: coarse` für `[role=button]`, `.schalter`, Kästchenzeilen und die Knöpfe der Editor-Blasen (S15;
+  unsichtbare Fläche per `::after`; der Baustein `.listenkarte` für Links in Listenkarten ist bereitgestellt, aber noch
+  an keiner Stelle gesetzt – das tun die Abschnitte der Welle 2), die z-Skala `--z-unter` … `--z-lightbox` (DS-11: alle
   68 Zahlen in `app.css`, `pruefungen.css` und `material.css` durch Tokens ersetzt, Werte unverändert; die Ebene der
   Kartenbeschriftung `--z-karte-beschriftung` statt einer Zahl in `map.js`) und die Schriftgrößen `--fs-grund`,
   `--fs-feld`, `--fs-betont`, `--fs-titel`, `--fs-h2`, `--fs-h1` (DS-12: nur wertgleiche Größen umgestellt).
@@ -16852,3 +16853,11 @@ Abschnitt GG des UI/UX-Audits vom 10.12.2026 (Entscheidungen des Nutzers: „fü
   z-Skala, Radius, Symbole, Randhinweis, Farben, gesperrte Felder, Info-Text, Zwischentitel, „hierher ziehen“,
   Anmeldeseite, „wirkt nicht“ in der Leitstelle bei 1280 und 360 px) und `tests/test_ux_gg_favicon.py` (Verweise,
   Größen, dev, Hinweisseite, Stand des Workers); Alt-Tests auf die Zeichen, Tokens und Bausteine umgestellt.
+- **Nachbesserung nach der Prüfung** (Runde 1): DS-06 jetzt auch auf der Karte der Ankerplätze (GG-B01, GG-A04) – „Alben“,
+  „Album anlegen“ und die Filter-Chips trugen per Tastatur nur die dunkle Linie (1,14 : 1 gegen die Karte), weil der
+  Kartenschatten den Ring ersetzte; jetzt der Ring aller Module mit dem Schatten dahinter, das Suchfeld mit dem Hof wie
+  jedes Feld. Das gezeichnete Schloss der lesebeschränkten Seite heißt für Vorlesehilfen wieder „Nur für freigegebene
+  Konten lesbar“ (GG-A01: `role="img"`; vorher las sie „🔒“, nach dem Tausch gegen das Zeichen nichts). In umbrechenden
+  Editor-Leisten griff die Trefferfläche eines Knopfs auf den Rand des Knopfs darüber (GG-A02): die Fläche liegt jetzt
+  hinter den Knöpfen und greift nur in Lücken und Polsterung. `.listenkarte` als Baustein für Welle 2 ausgewiesen
+  (GG-A03) und ebenso abgesichert. Test: `tests/test_ux_gg_nachbesserung.py`.
