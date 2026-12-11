@@ -222,10 +222,12 @@
     }
     $("#mat-willkommen-spaeter", dlg).addEventListener("click", () => dlg.close());
     los.addEventListener("click", () => dlg.close());     // der Link öffnet die Anleitung im neuen Tab
+    // Fokus wie in jedem Dialog (S.dialogFokus, UI/UX-Audit SN-06): am Finger der Titel, mit Maus der erste Knopf –
+    // ohne Rollen; vorher rollte erstes.focus() den Dialog bis ans Ende, Titel und Begrüßung lagen über dem Rand.
     const zeigen = () => {
       dlg.showModal();
       S.dialogVerlauf(dlg);
-      erstes.focus();
+      S.dialogFokus(dlg, erstes);
     };
     const dev = document.getElementById("dev-hinweis");
     if (dev && dev.open) dev.addEventListener("close", zeigen, { once: true });

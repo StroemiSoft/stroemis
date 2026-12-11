@@ -278,7 +278,7 @@ window.S = (function () {
     ovFokus = null;
     const zurueck = () => {
       const ae = document.activeElement;
-      if (el && el.isConnected && el !== ae && (!ae || ae === document.body) && el.getClientRects().length) el.focus({ preventScroll: true });
+      if (el && el !== ae && (!ae || ae === document.body) && fokussierbar(el)) el.focus({ preventScroll: true });
     };
     zurueck();
     setTimeout(zurueck, 0);
@@ -614,8 +614,9 @@ window.S = (function () {
                                             endgueltig: o.endgueltig, fokus: o.fokus });
     }
     // Der Auslöser, solange er noch dasteht – danach kann ihn die Seite neu zeichnen oder sein Menü geschlossen sein.
+    // Ohne Fokus (ein Menüeintrag, dessen Menü sich beim Klick schloss, verlor ihn schon): der zuletzt angeklickte Knopf.
     const ae0 = document.activeElement;
-    const merk = ae0 && ae0.nodeType === 1 && ae0 !== document.body ? merken(ae0) : fokusMerk;
+    const merk = ae0 && ae0.nodeType === 1 && ae0 !== document.body ? merken(ae0) : fokusMerk || zuletztGeklickt();
     return new Promise((resolve) => {
       const teile = frageTeilen(text);
       const titel = opt.titel || teile.titel;
@@ -1442,8 +1443,10 @@ window.S = (function () {
      des Bereichs, in dem es stand. Ein Tipp oder Klick daneben (der Fokus geht dann gewollt auf die Seite) beendet das
      Merken. Was ein Modul selbst fokussiert, bleibt unberührt – der Wächter greift nur, wenn der Fokus auf BODY liegt. */
   const grobZeiger = () => window.matchMedia("(pointer: coarse)").matches;
+  // checkVisibility: auch der Inhalt eines zugeklappten details (Menüeintrag) hat noch Rechtecke, nimmt aber keinen Fokus.
   const fokussierbar = (el) => Boolean(el && el.nodeType === 1 && el !== document.body && el.isConnected
-    && el.getClientRects().length && !el.disabled && !el.closest("[inert], [hidden]") && getComputedStyle(el).visibility !== "hidden"
+    && el.getClientRects().length && (!el.checkVisibility || el.checkVisibility({ visibilityProperty: true }))
+    && !el.disabled && !el.closest("[inert], [hidden]") && getComputedStyle(el).visibility !== "hidden"
     && (!el.closest("dialog") || el.closest("dialog").open));
   // ohneRollen: der Wächter rollt nie (die Module halten ihren Rollstand selbst, P1); ausdrücklich nur am Finger nicht.
   function fokusSetzen(el, ohneRollen) {
@@ -1511,8 +1514,8 @@ window.S = (function () {
     return { el, m: merkmale(el), vorfahren, dlg, vorher, menue: menueKnopfVon(el) };
   }
   /* Das Ziel für ein gemerktes Element, das selbst nicht mehr fokussierbar ist; erst ist der Merker selbst dran, dann
-     sein Auslöser vor dem Dialog (vorher). erstes: auch das Element selbst, wenn es noch geht (nicht beim Wächter – der
-     Fokus wurde dort gewollt genommen, etwa mit blur() für die Bildschirmtastatur). */
+     sein Auslöser vor dem Dialog (vorher). erstes: auch das Element selbst, wenn es noch geht (ohne: dann nichts). Gewollt
+     genommenen Fokus (blur() für die Bildschirmtastatur) fasst der Wächter nicht an – dort ist der Merker schon leer. */
   function wiederfinden(merk, erstes) {
     for (let m = merk, i = 0; m; m = m.vorher, i++) {
       if ((i || erstes) && fokussierbar(m.el)) return fokusSetzen(m.el, true);
@@ -1538,7 +1541,9 @@ window.S = (function () {
     const merk = fokusMerk;
     if (merk.el.isConnected && merk.el.disabled) return;           // gesperrt, solange die Anfrage läuft – kommt wieder
     fokusMerk = null;
-    wiederfinden(merk, false);
+    // Steht das Element wieder bereit (Knopf nach der Anfrage entsperrt), bekommt es ihn zurück; gewollt genommen
+    // (blur(), Klick daneben) ist der Merker schon leer.
+    wiederfinden(merk, true);
   }
   const fokusPlanen = () => { if (fokusMerk && !fokusTakt) fokusTakt = setTimeout(fokusPruefen, 30); };
   document.addEventListener("focusin", (e) => {
@@ -1555,6 +1560,14 @@ window.S = (function () {
       if (fokusMerk && fokusMerk.el === el && fokussierbar(el) && (!ae || ae === document.body)) fokusMerk = null;
     });
   }, true);
+  // Der zuletzt angeklickte Bedienknopf außerhalb von Dialogen (höchstens 30 s alt) – für Rückfragen, deren Auslöser den
+  // Fokus beim Klick schon verlor (confirm).
+  let letzterKlick = null;
+  document.addEventListener("click", (e) => {
+    const el = e.target && e.target.closest && e.target.closest(BEDIENELEMENT);
+    if (el && !el.closest("dialog")) letzterKlick = { el, m: merken(el), zeit: Date.now() };
+  }, true);
+  const zuletztGeklickt = () => (letzterKlick && Date.now() - letzterKlick.zeit < 30000 ? letzterKlick.m : null);
   window.addEventListener("pointerdown", (e) => {
     // Ein Tipp oder Klick, der nicht dem Gemerkten gilt: Ab jetzt zählt, was er fokussiert (oder gewollt nichts).
     if (fokusMerk && !(fokusMerk.el.contains && fokusMerk.el.contains(e.target))) fokusMerk = null;
@@ -1630,7 +1643,11 @@ window.S = (function () {
       feld.addEventListener("input", weg);
       feld.addEventListener("change", weg);
     }
-    if (opt.fokus !== false) feld.focus();
+    if (opt.fokus !== false) {
+      feld.focus();
+      // Auch der Satz darunter ins Bild – über einer klebenden Knopfzeile (scroll-padding, UI/UX-Audit RK-06).
+      if (p.scrollIntoView) p.scrollIntoView({ block: "nearest" });
+    }
     return false;
   }
   const FELDER = "input:not([type=hidden]):not([type=button]):not([type=submit]), select, textarea";

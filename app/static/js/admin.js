@@ -216,7 +216,7 @@
         dazu sagt.${S.info("SPF, DKIM, DMARC", "Kommt sie an, funktioniert der Weg bis zu diesem Postfach; landet sie im Spam oder gar nicht, liegt es meist an SPF, DKIM oder DMARC der Absenderdomain.")}</p>
       <label for="tm-to">Empfänger</label>
       <input type="email" id="tm-to" value="${S.esc(STROEMIS.user.email || "")}" autocomplete="off">
-      <div id="tm-out"></div>
+      <div id="tm-out" role="status"></div>
       <div class="dlg-actions"><button class="btn secondary" data-close type="button">Schließen</button>
       <button class="btn" id="tm-go" type="button">Senden</button></div>`,
       (dlg, body) => {
