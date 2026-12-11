@@ -2347,7 +2347,7 @@
       const gesetzt = filter !== FAELLIG;
       const filterKnopf = `<button type="button" class="btn secondary small mat-filterklappe-knopf" data-act="filter-klappe" aria-expanded="${filterOffen}"
           aria-controls="pr-filter">${gesetzt ? "Filter (1)" : "Filter"}</button>`;
-      const filterHtml = `<div class="mat-filterklappe${filterOffen ? " offen" : ""}">${gesetzt ? `<p class="small mat-gefiltert mat-filterklappe-stand">Gefiltert: Status „${esc((FILTER.find(([f]) => f === filter) || (filter === NAECHSTE ? [null, "alles Fällige und gesperrte"] : [null, statusName(filter)]))[1])}“ – <button type="button" class="lnk" data-act="filter" data-f="${FAELLIG}">Filter zurücksetzen</button></p>` : ""}
+      const filterHtml = `<div class="mat-filterklappe${filterOffen ? " offen" : ""}">${gesetzt ? `<p class="small mat-gefiltert mat-filterklappe-stand">Gefiltert: Status „${esc((FILTER.find(([f]) => f === filter) || (filter === NAECHSTE ? [null, "Alles Fällige und gesperrte"] : [null, statusName(filter)]))[1])}“ – <button type="button" class="lnk" data-act="filter" data-f="${FAELLIG}">Filter zurücksetzen</button></p>` : ""}
         <div class="c-tabs mat-filter" role="group" aria-label="Status" id="pr-filter">${FILTER.map(([f, t]) => `<button type="button" data-act="filter" data-f="${f}" class="${f === filter ? "sel" : ""}" aria-pressed="${f === filter}">${esc(t)}</button>`).join("")}</div></div>`;
       $("#pr-liste").innerHTML = `${ordnerZeile}${personZeile}
         ${d.artikel.length ? `${filterHtml}${artikelTabelle(d.artikel, { pfad: true, pruefen: d.artikel.some((a) => a.darf && a.darf.pruefen), sort,
