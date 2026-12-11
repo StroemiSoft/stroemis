@@ -176,7 +176,7 @@
   };
 
   /* Unterkante der Leisten, die beim Rollen oben kleben (Bauchbinde, Suchzeile, Artikel-Leiste) – 0, wenn keine klebt (Höhe bis
-     500 px, offene Tastatur: dann rollen sie mit, siehe app.css). Was darunter liegt, ist verdeckt: Der Cursor des Editors
+     560 px, offene Tastatur: dann rollen sie mit, siehe app.css). Was darunter liegt, ist verdeckt: Der Cursor des Editors
      und das „/“-Menü halten sich davon fern (Gerätetest 01.11.2026, Q1/S1, FT12). */
   const verdeckteHoehe = () => {
     let unten = 0;
@@ -1614,6 +1614,16 @@
     </div>`;
   }
 
+  /* Weg nach oben am Telefon (UI/UX-Audit vom 11.12.2026, V-01, Frage 7a): Bis 640 px steht über einem Artikel kein Pfad
+     (die Artikel-Leiste entfällt, F24) – eine Unterseite zeigt dort über dem Titel eine schmale Zeile „← Elternseite“,
+     die mit dem Text rollt (Baustein .pfad-zurueck-zeile in app.css). Ab 641 px und auf Seiten der obersten Ebene steht
+     sie nicht; den ganzen Weg zeigen der Pfad in der Artikel-Leiste und der Seitenbaum. */
+  const elternZeile = (crumbs) => {
+    const e = crumbs[crumbs.length - 1];
+    return e ? `<nav class="pfad-zurueck-zeile" aria-label="Elternseite"><a href="/stroemipedia/${esc(e.slug)}"><span
+      class="pfad-zurueck-text"><span aria-hidden="true">←&nbsp;</span>${esc(anzeigeTitel(e))}</span></a></nav>` : "";
+  };
+
   /* Titelzeile: Symbol und Titel. Ein gewähltes Symbol öffnet für Bearbeitende den Dialog „Symbol der Seite“; ohne Symbol
      steht nichts vor dem Titel (Plan Phase 5d, F19 – vorher ein großes „＋“, das sich wie „Seite hinzufügen“ las). Ein
      Symbol wählen oder ändern geht über „Symbol ändern“ im Menü „Mehr“ der Seite und im „⋯“ der Baumzeile. */
@@ -1649,6 +1659,7 @@
           <button class="btn secondary small kopfknopf" id="pg-more" title="Weitere Aktionen" aria-label="Mehr: weitere Aktionen">${kopfInhalt(S.symbol("mehr"), "Mehr")}</button>
         </div>
       </div>
+      ${elternZeile(crumbs)}
       ${titelZeileHtml(p, pubBadge)}
       ${autorZeile(p)}
       <article class="wiki-content" id="article"></article>
@@ -5407,7 +5418,7 @@
          Stelle beim Tippen ins Bild, kennt aber nur den Fensterrand – stand die Titelzeile unter Bauchbinde und
          Artikel-Leiste, tippte man blind. scrollThreshold und scrollMargin rechnen deren Höhe mit ein. Der Plugin kopiert
          seine Angaben beim Anlegen; ProseMirror liest sie aber bei jedem Rollen neu (someProp) – deshalb als Getter
-         nachträglich, damit Drehen, Tastatur und die nicht klebende Leiste bis 500 px Höhe gleich mitzählen. */
+         nachträglich, damit Drehen, Tastatur und die nicht klebende Leiste bis 560 px Höhe gleich mitzählen. */
       const leistenAbstand = ({ pmState }) => ({
         wysiwygPlugins: [() => {
           const plugin = new pmState.Plugin({ props: {} });

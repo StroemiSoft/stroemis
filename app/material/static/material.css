@@ -28,7 +28,10 @@
 .mat-text { white-space: pre-wrap; }
 .mat-warn { color: var(--status-gesperrt-text); font-weight: 600; }
 .mat-pfad { font-size: var(--fs-klein); color: var(--grau); margin-bottom: 6px; }
-.mat-pfad a { color: var(--grau); }
+/* Pfad ohne Unterstrich wie jede Navigation (F55; UI/UX-Audit vom 11.12.2026, V-01 – derselbe Baustein wie .pfad in
+   app.css, hier nach der Inhaltsbreite mat-seite, unten bei F38); beim Überfahren unterstrichen. */
+.mat-pfad a { color: var(--grau); text-decoration: none; }
+@media (hover: hover) and (pointer: fine) { .mat-pfad a:hover { color: var(--schwarz); text-decoration: underline; } }
 /* Mit der Maus ist jedes Glied mindestens 24 px hoch (vorher 16 px) und ein kurzes („NS“) 8 px breiter (Audit vom
    07.12.2026, A4; WCAG 2.5.8): Polster mit negativem Rand – Zeile und Abstände bleiben, wie sie sind (ein Polster am
    Inline-Element ändert die Zeilenhöhe nicht; bei „← Elternordner“ im schmalen Fenster, dort ein Block, gleicht der Rand
@@ -75,7 +78,7 @@ div.mat-banner.s-gesperrt > p:last-child { margin-bottom: 0; }
   border: 2px solid var(--gelb-dunkel); color: var(--anthrazit); padding: 10px 14px; font-weight: 700; margin: 0 0 14px; }
 
 /* Übersicht */
-.mat-kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 6px 0 10px; }
+.mat-kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); gap: 10px; margin: 6px 0 10px; }
 .mat-kachel { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--linie);
   border-top: 4px solid var(--grau); text-decoration: none; color: var(--anthrazit); background: var(--weiss); }
 @media (hover: hover) and (pointer: fine) { a.mat-kachel:hover { background: var(--grau-hell); } }
@@ -552,7 +555,7 @@ html.fuehrung-leiste dialog:has(.mat-vorschlag) .dlg-body { max-height: min(80dv
    mehr. :where() hält die Regel so schwach wie „dialog“: offene Tastatur und Fold mit zwei Hälften (app.css) gehen vor. */
 dialog:where([open]:has(#pd-reiter-recherche)) { margin-top: calc(10dvh - 3px); margin-bottom: auto; }
 @media (max-width: 640px) { dialog:where([open]:has(#pd-reiter-recherche)) { margin-top: 8px; } }
-@media (max-height: 500px) { dialog:where([open]:has(#pd-reiter-recherche)) { margin-top: 4px; } }
+@media (max-height: 560px) { dialog:where([open]:has(#pd-reiter-recherche)) { margin-top: 4px; } }
 /* Änderungsanträge (Entscheidungen vom 21.10.2026; seit dem 24.10.2026 eigene Seite im Bestand): dieselben Karten und
    Marken wie die Produktmeldungen; je Sammelantrag die Liste „Feld: alt → neu“. */
 .mat-meldung.m-bestaetigt { border-left-color: var(--ok); }
@@ -1371,7 +1374,7 @@ button.mat-ue-klapp[aria-expanded="true"] svg.sym { transform: rotate(90deg); }
 /* Am Telefon steht im Prüfformular keine Suche (siehe oben) – dann auch keine Lupe. */
 @media (max-width: 640px) { #mat[data-ansicht="pruefung"] .mat-lupe { display: none; } }
 /* Weniger Luft über der Navigation, wo die Höhe knapp ist. */
-@media (max-width: 640px), (max-height: 500px) { .page.mat { padding-top: 18px; } }
+@media (max-width: 640px), (max-height: 560px) { .page.mat { padding-top: 18px; } }
 
 /* Filtermenü unter dem Ordnerbaum (Wunsch vom 25.10.2026, nur die Artikelliste eines Ordners füllt es): Zeilen wie
    der Baum, die gewählte markiert wie der aktive Ordner (weiß mit roter Kante, aria-pressed), die Zahl grau rechts.
@@ -1465,12 +1468,12 @@ table.list.mat-tabelle :is(td.mat-kategorie, .mat-kat-zusatz) { overflow-wrap: b
 /* Telefon quer und offene Tastatur (wenig Höhe, ohne Maus): Die Bauchbinde rollt im Modul mit weg, statt zusammen mit
    der Suchzeile des Katalogs 115 von 360 px zu belegen; die Suchzeile klebt dann allein am oberen Rand, die Schublade
    reicht bis oben. */
-@media (max-height: 500px) and (pointer: coarse) {
+@media (max-height: 560px) and (pointer: coarse) {
   body:has(#mat-shell) .bauchbinde { position: relative; }
   .mat-suchzeile { top: 0; padding: 4px 0; }
   .mat-side { top: 0; }
 }
-@media (max-height: 500px) and (pointer: coarse) and (max-width: 1023px) {
+@media (max-height: 560px) and (pointer: coarse) and (max-width: 1023px) {
   .mat-side { z-index: calc(var(--z-kopf) + 50); }
   body:has(.mat-side.open)::after { inset: 0; z-index: calc(var(--z-kopf) + 40); }
 }
@@ -1478,7 +1481,7 @@ table.list.mat-tabelle :is(td.mat-kategorie, .mat-kat-zusatz) { overflow-wrap: b
    Suchzeile) – der Fokus war nicht zu sehen. Gerollt wird jetzt so, dass das Ziel darunter steht. */
 html:has(.mat-shell) { scroll-padding-top: calc(var(--topbar) + 12px); }
 html:has(.mat-suchzeile:not([hidden], .ohne-feld)) { scroll-padding-top: calc(var(--topbar) + 74px); }
-@media (max-height: 500px) and (pointer: coarse) {
+@media (max-height: 560px) and (pointer: coarse) {
   html:has(.mat-shell) { scroll-padding-top: 12px; }
   html:has(.mat-suchzeile:not([hidden], .ohne-feld)) { scroll-padding-top: 68px; }
 }
@@ -1533,7 +1536,7 @@ html.fuehrung-leiste:has(.mat-pruefung.tippt) { scroll-padding-bottom: calc(12px
 
 /* Abschlussleiste in einer Zeile, wo Platz ist: Ergebnisse links, Fälligkeit oder Grund und Festschreiben rechts
    daneben; reicht die Breite nicht, rutscht der rechte Teil als Ganzes in die zweite Zeile. */
-@media (max-height: 500px) and (min-width: 561px), (pointer: coarse) and (min-width: 600px) {
+@media (max-height: 560px) and (min-width: 561px), (pointer: coarse) and (min-width: 600px) {
   .mat-abschluss { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
   .mat-ergebnis { flex: 1 1 330px; }
   .mat-abschluss-zeile { flex: 1 1 auto; margin-top: 0; }
@@ -1558,7 +1561,7 @@ html.fuehrung-leiste:has(.mat-pruefung.tippt) { scroll-padding-bottom: calc(12px
 }
 
 /* Wenig Höhe: Telefon quer, Faltgerät zugeklappt quer, Tablet mit offener Tastatur. */
-@media (max-height: 500px) {
+@media (max-height: 560px) {
   html:has(.mat-mit-leiste) .bauchbinde { position: relative; }
   html:has(.mat-mit-leiste) { scroll-padding-top: 8px; }
   #mat[data-ansicht="pruefung"] .mat-suche { display: none; }
@@ -1611,7 +1614,7 @@ dialog.mat-lightbox::backdrop { background: transparent; }
   .mat-lightbox img { max-height: calc(100dvh - 150px - var(--sicher-oben) - var(--sicher-unten)); min-height: 0; }
 }
 /* Quer wenig Höhe: Das Foto bekommt fast die ganze Höhe, die Pfeile bleiben seitlich (dort ist Platz). */
-@media (max-height: 500px) and (min-width: 641px) {
+@media (max-height: 560px) and (min-width: 641px) {
   dialog.mat-lightbox { padding: 8px 12px; }
   .mat-lightbox img { max-height: calc(100dvh - 56px); }
   .mat-lightbox figure { gap: 4px; }
@@ -1932,7 +1935,7 @@ table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info
 .mat-sn-hinweis { display: block; margin-top: 2px; }
 /* Ein gesperrtes Auswahlkästchen nimmt am Touchgerät keinen Tipp an – er geht an die Zelle, die den Grund nennt
    (material.js). Mit der Maus bleibt der Tooltip am Kästchen. */
-@media (hover: none) { td.mat-wahlspalte input:disabled { pointer-events: none; } }
+@media (pointer: coarse) { td.mat-wahlspalte input:disabled { pointer-events: none; } }
 
 /* Ordnerfoto links neben Überschrift und Knopfzeile (Wunsch des Nutzers vom 02.11.2026; material.js, ordnerKopf):
    96 px, am Telefon (Inhalt bis 600 px) 64 px, quadratischer Ausschnitt der Vorschau (256 px – reicht auch bei doppelter
@@ -1958,7 +1961,7 @@ table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info
 .mat-gewaehlt[hidden] { display: none; }
 
 /* QR-Adresse: 16 px wie alle Felder am Telefon – sonst zoomt iOS beim Antippen hinein (app.css). */
-@media (max-width: 640px), (max-height: 500px) { .mat-qr input { font-size: var(--fs-feld); } }
+@media (max-width: 640px), (max-height: 560px) { .mat-qr input { font-size: var(--fs-feld); } }
 
 /* „Dokumente hinzufügen“: ab 700 px breiter, damit die Titel lesbar bleiben (:where – die Regeln für den
    Doppelbildschirm in app.css bleiben stärker). Die Dateizeilen richten sich nach ihrer eigenen Breite statt nach dem
@@ -2018,11 +2021,11 @@ table.list.mat-runde tr.mat-fremd td { color: var(--grau); }
    darüber schiene der Inhalt durch. Nur die Reiter im Dialog (.c-tabs): Die Regel galt vorher auch den Reitern der
    Modulnavigation – deren Schattenlinie stand dort unter der Linie der Navigation, zwei graue Linien (Browserprüfung vor
    dem Merge, V9).
-   Telefon quer (Höhe ≤ 500 px): Die Reiter kleben nicht – mit ihnen und der klebenden Knopfzeile blieben im Dialog
+   Telefon quer (Höhe ≤ 560 px): Die Reiter kleben nicht – mit ihnen und der klebenden Knopfzeile blieben im Dialog
    „Freigaben“ nur rund 190 px Inhalt (V11). Sie stehen dann oben im Inhalt; die Knopfzeile unten bleibt. */
 .c-tabs.mat-reiter { position: sticky; top: -18px; z-index: calc(var(--z-inhalt) + 1); background: var(--weiss); margin: 10px 0 12px; padding: 6px 0 0; }
 /* Die Linie zieht seit UI/UX D8 .reiter-linie (app.css) – unter ihr steht der gewählte Reiter rot unterstrichen. */
-@media (max-height: 500px) { .c-tabs.mat-reiter { position: static; } }
+@media (max-height: 560px) { .c-tabs.mat-reiter { position: static; } }
 .mat-reiter button { font-size: var(--fs-mittel); padding: 8px 10px; }
 @media (pointer: coarse) { .mat-reiter button { min-height: 44px; } }
 .mat-reiter-teil[hidden] { display: none; }
@@ -2875,3 +2878,41 @@ table.list.mat-runde thead th:first-child { white-space: nowrap; }
 .mat-nr.mat-nr-lang { white-space: normal; overflow-wrap: anywhere; }
 /* F53: „ansehen“ und „Reservierung aufheben“ im Artikelkopf in einem Stil – Textknopf (.lnk) auch als Link; seit dem
    Maßnahmenplan vom 08.12.2026 beide unterstrichen wie jeder Link (app.css, .lnk). */
+
+/* Browserdruck (UI/UX-Audit vom 11.12.2026, DP-12/V-06): Die Grundliste steht in app.css („Druck-Grundbaustein“) –
+   hier die Bedienung der Materialablage: Unternavigation mit Reitern und Nummernsuche, Suchzeile, Ordnerleiste, die
+   Sprungleiste des Jahresberichts und die Sammelleiste. Die Seite nimmt die ganze Breite, der Pfad steht ungekürzt.
+   Status-Marken als Umriss in der Statusfarbe (wie .badge in app.css, DP-03). Für Prüfnachweis und Jahresbericht
+   bleiben die PDFs der Weg zum Weitergeben. */
+@media print {
+  .mat-nav, .mat-suchzeile, .mat-side, .mat-bericht-sprung, .mat-sammel, .mat-lupe { display: none !important; }
+  .mat-shell, .mat-shell.mit-leiste { display: block; }
+  .mat-pfad:has(> .mat-pfad-zurueck) > .mat-pfad-glied { display: inline; }
+  .mat-pfad > .mat-pfad-zurueck { display: none !important; }
+  :is(.s-einsatzbereit.mat-status, .mat-ergebnis-marke.e-einsatzbereit, .mat-befund.b-ok, .mat-mstatus.m-eingepflegt,
+      .mat-rr-zustand.erledigt) { --druck-marke: var(--status-ok); --druck-schrift: var(--status-ok-text); }
+  :is(.s-ueberfaellig, .s-lebensdauer, .s-gesperrt).mat-status,
+  :is(.mat-ergebnis-marke.e-aussondern, .mat-ergebnis-marke.e-aussondern_empfohlen, .mat-befund.b-mangel),
+  .mat-mangel-marke, .mat-rr-marke, .mat-zahl:is(.s-ueberfaellig, .s-lebensdauer, .s-gesperrt) {
+    --druck-marke: var(--status-gesperrt); --druck-schrift: var(--status-gesperrt-text); }
+  .mat-mstatus.m-offen { --druck-marke: var(--status-info); --druck-schrift: var(--status-info-text); }
+  :is(.s-ausgesondert.mat-status, .mat-rr-karte.beendet .mat-rr-marke) { --druck-marke: var(--grau); --druck-schrift: var(--grau); }
+  /* Am Finger trägt der Zähler der Übersicht einen durchsichtigen Rahmen als Tippfläche – auf dem Papier der Umriss. */
+  #mat-inhalt table.list.mat-ue td.mat-ue-zahl a.mat-zahl { min-width: 1.5em; min-height: 0; margin: 0;
+    border: 1px solid var(--druck-marke, var(--status-warnung-ka)); }
+  /* Banner (gesperrt, Mangel, Rückruf …): weiße Schrift auf der Statusfläche – ohne Hintergrundgrafik bliebe Weiß auf
+     Weiß. Auf dem Papier Schrift in Anthrazit, Rahmen in der Statusfarbe. Das Verbotszeichen davor ist nur Schmuck (das
+     Wort sagt es); sein Schrägstrich ist eine Hintergrundgrafik – ohne sie bliebe ein leerer Ring, der wie ein nicht
+     gesetztes Auswahlfeld aussieht (GL-B02). Auf dem Papier entfällt es. */
+  .mat-banner, .mat-banner * { color: var(--anthrazit) !important; }
+  .mat-banner { background: none !important; border: 2px solid var(--status-gesperrt); }
+  .mat-banner.s-ausgesondert { border-color: var(--grau); }
+  .mat-banner::before { content: none !important; }
+  .mat-banner:is(.s-gesperrt, .s-lebensdauer, .s-neu, .mat-mangel-banner, .mat-psa-ueberfaellig, .mat-rr-banner:not(.erledigt)) {
+    padding-left: 16px; }
+  .mat-psa-karte .mat-banner:is(.s-gesperrt, .s-lebensdauer, .s-neu, .mat-mangel-banner, .mat-psa-ueberfaellig,
+    .mat-rr-banner:not(.erledigt)) { padding-left: 12px; }
+  /* Bedienung der Listen und des Jahresberichts (GL-A02): Auswahlspalte mit „alle auswählen“, „Sortieren nach“ über den
+     Listen und die Wahl von Kalenderjahr und „Prüfer nennen“ – das Jahr steht im Titel, die Angaben darunter. */
+  .mat-wahlspalte, .mat-kartenkopf, .mat-bericht-wahl { display: none !important; }
+}

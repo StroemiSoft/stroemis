@@ -852,7 +852,7 @@
   /* Leiste unten statt schwebender Blase: am Telefon hochkant (schmal) und bei geringer Höhe – Telefon quer (Befund B1
      der Browserprüfung vom 04.11.2026) –, dazu in einem Schritt, in dem die Blase neben dem Ziel keinen Platz fand
      (engLeiste, lage). Das Angebot folgt derselben Regel. */
-  const schmal = () => window.innerWidth < 600 || window.innerHeight < 520;
+  const schmal = () => window.innerWidth < 600 || window.innerHeight <= 560;   // „flach“ wie app.css (bis 560 px Höhe, S8)
   let engLeiste = false;
   // Offene Menüs: schwebende (am Ende der Seite, über allem außer Führung und Dialogen) und aufgeklappte.
   const MENUES = ".menue-schwebend, details[open] > :is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste)";
@@ -952,7 +952,9 @@
     const dialog = imDialog ? blase.parentElement.getBoundingClientRect() : null;
     const knoepfe = imDialog ? [...blase.parentElement.querySelectorAll(DIALOGKNOEPFE)]
       .filter((k) => k.getClientRects().length && !k.closest(".fuehrung-blase") && !(zielEl && (k === zielEl || k.contains(zielEl))))
-      .map((k) => k.getBoundingClientRect()) : [];
+      // 2 px Abstand: ueber() lässt 1 px Überlappung durchgehen – an einem Knopf ist das schon zu viel (Großansicht der
+      // Ankerplätze am Rechner, UI/UX-Audit 11.12.2026: die Blase lag 1 px auf „Auf Karte zeigen“).
+      .map((k) => { const q = k.getBoundingClientRect(); return kasten(q.left - 2, q.top - 2, q.width + 4, q.height + 4); }) : [];
     const zf = r ? zielFlaeche(zielEl) : null;
     const verboten = [zf && kasten(zf.left - 4, zf.top - 4, zf.width + 8, zf.height + 8), kopfR && kopfR.bottom > 0 && kopfR].filter(Boolean);
     const segs = segmente();

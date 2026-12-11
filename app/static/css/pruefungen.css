@@ -23,8 +23,7 @@
 #dlg .pl-fest > * { max-width: var(--zeilenbreite); }
 .pruef .page-head h1 { margin: 0; overflow-wrap: anywhere; }
 .pruef .page-head .btn-row { margin-left: auto; }
-.pruef .zurueck { display: inline-block; margin-bottom: 8px; font-size: var(--fs-mittel); text-decoration: none; }
-@media (hover: hover) and (pointer: fine) { .pruef .zurueck:hover { text-decoration: underline; } }
+/* Der Weg zurück steht als Pfad über dem Titel (S.pfad, Baustein .pfad in app.css – vorher eigenes „← Alle Lehrgänge“). */
 .pruef .kopf-meta { color: var(--grau); font-size: var(--fs-mittel); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 6px 0 4px; }
 .pruef .kopf-meta .badge { vertical-align: baseline; }
 .pruef .ausbilder-zeile { font-size: var(--fs-mittel); margin: 0 0 6px; }
@@ -207,7 +206,9 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .pruef:not(.druck) .tn-block-kopf .tn-bild.gross { width: 140px; height: 140px; font-size: min(3rem, 56px); }
 }
 .tn-block-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.tn-name-zeile { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+/* Die Plakette „eingefroren“ rückt unter den Namen, wenn beide nicht in die Zeile passen (RK-G01; seit dem Seitenrand von
+   20 px am Telefon, UI/UX-Audit 11.12.2026, V-02, schob sie die Seite bei 360 px sonst 3 px seitwärts). */
+.tn-name-zeile { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .tn-name-zeile .tn-name { overflow-wrap: break-word; }
 .tn-block-kopf .tn-gliederung { font-weight: 400; font-size: var(--fs-mittel); color: var(--grau); }
 .tn-block .notice.small { margin: 0 0 8px; font-size: var(--fs-klein); }
@@ -556,7 +557,7 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
 .versuch-karte progress { margin-top: 6px; }
 
 /* Medien: Kacheln mit Wiedergabezeichen für Videos; gelöscht wird im Leuchtkasten (Plan Phase 5d, F26). */
-.medien-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin: 6px 0; }
+.medien-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(84px, 100%), 1fr)); gap: 6px; margin: 6px 0; }
 .medien-grid .medium { position: relative; aspect-ratio: 1; border: 0; padding: 0; background: var(--grau-hell); border-radius: var(--radius); overflow: hidden; cursor: pointer; }
 .medien-grid .medium img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .medien-grid .medium .play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--weiss); font-size: 1.6rem; text-shadow: 0 0 6px rgba(0,0,0,.7); pointer-events: none; }
@@ -734,13 +735,13 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
 /* Lightbox-Bildunterschrift – die Seitenleiste des Leuchtkastens aus app.css wird nur knapp gefüllt. */
 .lb-side .lb-meta { font-size: var(--fs-mittel); color: var(--grau); margin: 8px 0; }
 .lb-side .lb-meta strong { color: var(--anthrazit); display: block; overflow-wrap: anywhere; }
-.lb-img video { max-width: 100%; max-height: 92vh; }
+.lb-img video { max-width: 100%; max-height: calc(100dvh - 2 * var(--lb-rand, 4vh)); }
 
 /* --- Druckansicht ----------------------------------------------------------------------------- */
 .pruef.druck { max-width: 900px; }
 .pruef.druck .druck-kopf { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline; border-bottom: 2px solid var(--anthrazit); padding-bottom: 6px; margin-bottom: 14px; }
 .pruef.druck .druck-kopf h1 { margin: 0; flex: 1 1 auto; }
-.pruef.druck .druck-kopf .btn { margin-left: auto; }
+.pruef.druck .druck-kopf .druck-knoepfe { margin-left: auto; }
 .pruef.druck .druck-filter { width: 100%; color: var(--grau); font-size: var(--fs-mittel); }
 .pruef.druck .mangel-karte { break-inside: avoid; }
 .pruef.druck .medien-grid { grid-template-columns: repeat(auto-fill, 72px); }
@@ -762,17 +763,13 @@ body:has(.pruef.druck) #toast { top: 12px; bottom: auto; }
 
 /* --- Telefon (≤ 760 px): Listen statt Tabellen, große Ziele ----------------------------------- */
 @media (max-width: 760px) {
-  .pruef { padding: 14px 12px 60px; }
+  .pruef { padding: 14px var(--seitenrand) 60px; }   /* Seitenrand aller Module (V-02, vorher 12 px) */
   .pruef .page-head { gap: 8px; }
-  .pruef .page-head .btn-row { margin-left: 0; width: 100%; }
-  .pruef .page-head .btn-row .btn { flex: 1 1 auto; justify-content: center; }
   /* Lehrgang: Das Menü „Mehr“ steht neben dem Titel statt in einer eigenen Zeile – eine Zeile weniger bis zu den Reitern
      (Gerätetest B3). */
   .pruef[data-ansicht=lehrgang] .page-head { flex-wrap: nowrap; align-items: flex-start; }
   .pruef[data-ansicht=lehrgang] .page-head h1 { min-width: 0; }
   .pruef[data-ansicht=lehrgang] .page-head .btn-row { width: auto; flex: none; margin-left: auto; }
-  .pruef .abschnittskopf .btn-row { margin-left: 0; width: 100%; }
-  .pruef .abschnittskopf .btn-row .btn { flex: 1 1 auto; justify-content: center; }
   /* Volle Breite und Umbruch statt Überstand: „Voraussetzungen verwalten“ ragte bei Text 200 % 16 px aus dem Bild,
      „Nachprüfung durchführen“ (Mängel) 12 px (B11). */
   .pruef :is(.abschnittskopf, .mangel-karte) .btn-row .btn { white-space: normal; text-align: center; }
@@ -845,7 +842,7 @@ body:has(.pruef.druck) #toast { top: 12px; bottom: auto; }
   .vor-liste .btn, .ausb-zeile [data-weg] { min-width: 44px; min-height: 44px; justify-content: center; }
   .ausb-zeile .ausb-leit { min-height: 44px; }
   .ausb-zeile .ausb-suche, .ausb-zeile .ausb-funktion, .ausb-konto { min-height: 44px; }
-  .medien-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  .medien-grid { grid-template-columns: repeat(auto-fill, minmax(min(96px, 100%), 1fr)); }
   /* Der Schalter „nur offene Mängel“: die ganze Beschriftung ist Ziel (Kästchen: app.css, --kaestchen). */
   .maengel-filter label.inline { min-height: 44px; }
   /* Kommentarzelle und Ergebnisknöpfe sind Ziele wie die Bewertungszellen. */
@@ -880,32 +877,42 @@ body:has(.pruef.druck) #toast { top: 12px; bottom: auto; }
 .diktat-vorschau { font-size: var(--fs-klein); color: var(--grau); font-style: italic; margin: 4px 0 0; min-height: 1.2em; }
 .diktat-hinweis { margin-top: 4px; }
 
-/* --- Telefon im Querformat (Höhe ≤ 500 px): Alles flacher, damit Zeit, Wahl und Speichern
+/* --- Telefon im Querformat (Höhe ≤ 560 px): Alles flacher, damit Zeit, Wahl und Speichern
    ohne langes Rollen erreichbar sind. --------------------------------------------------- */
-@media (max-height: 500px) {
+@media (max-height: 560px) {
   .stoppuhr .su-anzeige { font-size: 1.8rem; }
   .stoppuhr .su-knoepfe .btn { min-height: 40px; }
   .pruef-dlg textarea, #dlg textarea { min-height: 56px; }
   .bew-wahl button { min-height: 48px; }
 }
 
+/* Kopfknöpfe auf volle Breite nur bis 600 px Inhaltsbreite – wie in allen Modulen (Skala in app.css, V-03; vorher bis
+   760 px Fensterbreite: „Lehrgang anlegen“ war auf dem offenen Fold 275 px breit, Leitstelle und Materialablage ließen
+   ihren Knopf dort neben dem Titel). Container „liste“ am <main> (app.css). */
+@container liste (max-width: 600px) {
+  .pruef .page-head .btn-row { margin-left: 0; width: 100%; }
+  .pruef .page-head .btn-row .btn { flex: 1 1 auto; justify-content: center; }
+  .pruef .abschnittskopf .btn-row { margin-left: 0; width: 100%; }
+  .pruef .abschnittskopf .btn-row .btn { flex: 1 1 auto; justify-content: center; }
+}
+
 /* --- Fingerbedienung, zweiter Teil --------------------------------------------------------- */
 @media (pointer: coarse) {
-  /* Kleine Ziele, die bisher fehlten: Zurück-Verweis, aufklappbare Beschreibungen, Ankreuzfelder. */
-  .pruef .zurueck, .pruef summary, #dlg summary { min-height: 44px; display: inline-flex; align-items: center; }
+  /* Kleine Ziele, die bisher fehlten: aufklappbare Beschreibungen, Ankreuzfelder (der Pfad: app.css, .pfad). */
+  .pruef summary, #dlg summary { min-height: 44px; display: inline-flex; align-items: center; }
   #dlg label.inline { min-height: 44px; }
   /* Kein Doppeltipp-Zoom: Zwei schnelle Tipps (Start → Stopp, zwei Haken) zoomten sonst hinein. */
   .pruef button, .pruef .btn, .pruef input[type=checkbox], #dlg button, #dlg .btn, .zelle, .zelle-zeile, .vk-zeile, .c-tabs button { touch-action: manipulation; }
 }
 /* Ohne Maus gibt es kein Überfahren: Das Datum unter dem Häkchen öffnet den Verlauf und ist deshalb unterstrichen –
    durchgezogen wie ein Link, nicht gepunktet (Critique 04.12.2026, F23). Namen sind es überall (.linkbtn oben). */
-@media (hover: none), (pointer: coarse) {
+@media (pointer: coarse) {
   button.vk-stempel { text-decoration: underline; text-underline-offset: 3px; }
 }
 .tn-bild.klick { cursor: pointer; }
 /* Querformat mit Kerbe: Inhalt nicht unter Notch oder Dynamic Island. */
 @media (max-width: 760px) {
-  .pruef { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+  .pruef { padding-left: max(var(--seitenrand), env(safe-area-inset-left)); padding-right: max(var(--seitenrand), env(safe-area-inset-right)); }
 }
 
 /* --- UI/UX vor dem Merge, Teil U3 (27.10.2026) -------------------------------------------------------------------
@@ -942,17 +949,17 @@ body:has(.pruef.druck) #toast { top: 12px; bottom: auto; }
   .zelle-zeile .sub:empty { display: none; }
 }
 /* Matrix bei wenig Höhe (Gerätetest Q3, Teil X): Telefon quer (947 × 364) zeigte nur drei Zeilen – die Namensspalte
-   war mit Bild, Name (44 px Tippfläche), Gliederung und „Vorauss. offen“ 91 px hoch. Bis 500 px Höhe (dieselbe Grenze
+   war mit Bild, Name (44 px Tippfläche), Gliederung und „Vorauss. offen“ 91 px hoch. Bis 560 px Höhe (dieselbe Grenze
    wie die Kopfleiste) ohne Gliederung und ohne „wer/wann“ in den Zellen (beides steht in „je Teilnehmende“ bzw. „je
    Leistung“); die Fläche des Namens bleibt 45 px hoch, aber unsichtbar über der Zeile (Muster der Listentitel), die
    Zellen behalten 44 px. */
-@media (max-height: 500px) {
+@media (max-height: 560px) {
   .tn-vor-titel { max-height: 96px; }   /* senkrechte Köpfe (F12): Telefon quer behielte sonst kaum Zeilen */
   .pruef .bew-matrix td { padding-top: 2px; padding-bottom: 2px; }
   .pruef .bew-matrix .tn-sub, .bew-matrix .zelle .sub { display: none; }
   .bew-matrix .zelle { padding-top: 2px; padding-bottom: 2px; }
 }
-@media (max-height: 500px) and (pointer: coarse) {
+@media (max-height: 560px) and (pointer: coarse) {
   .bew-matrix .zelle { min-height: 44px; }
   .bew-matrix .linkbtn { min-height: 0; position: relative; }
   .bew-matrix .linkbtn::after { content: ""; position: absolute; inset: -12px -4px -12px 0; }   /* links das Profilbild (B-Z2) */

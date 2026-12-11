@@ -79,7 +79,7 @@ def test_statisch():
     for sel in (".page-icon", ".th-sort", ".nav .user", ".funktion small", ".login-side .login-marke .funktion small"):
         assert "opacity" not in regel(css, sel), sel
     assert "color: var(--grau);" in regel(css, ".page-icon") and "color: var(--grau);" in regel(css, ".th-sort")
-    assert "@media (hover: none), (pointer: coarse) {\n  .h-anchor { opacity: 1; }\n}" in css
+    assert "@media (pointer: coarse) {\n  .h-anchor { opacity: 1; }\n}" in css
     assert ".h-anchor { opacity: .5; }" not in css and ".th-sort { opacity: 1; }" not in css
     assert ".wiki-content th:hover .th-sort" not in css, "Regel ohne Wirkung entfernt"
     # B9: Bezug der Vorlesetexte im gekürzten Titel.

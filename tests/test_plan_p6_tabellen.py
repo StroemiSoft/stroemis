@@ -49,7 +49,10 @@ def css_regeln(css):
 # Gelbes outline ist nur hier erlaubt. DUNKEL: Flächen, auf denen Gelb trägt (Großansicht auf Schwarz). MARKE: kein
 # Fokuszeichen, sondern eine Hervorhebung, die zusätzlich zu Fläche, Text oder Rahmen steht – wer hier etwas ergänzt,
 # begründet es.
-GELB_DUNKEL = (".mat-lightbox .mat-lb-original:focus-visible, .mat-lightbox button:focus-visible",)
+GELB_DUNKEL = (".mat-lightbox .mat-lb-original:focus-visible, .mat-lightbox button:focus-visible",
+               # ✕ der Großansicht (dialog.lightbox) in der Fensterecke auf der dunklen Fläche – wie die Materialablage
+               # (UI/UX-Audit 11.12.2026, L4-04/L4-13); wo es über der hellen Angabenspalte steht, ist der Ring Anthrazit.
+               ".lb .lb-side .close:focus-visible")
 # Das Bild zur gewählten Kartenmarke (.photo-grid button.hi) stand hier bis zur Folgerunde zu Phase 6 – jetzt Anthrazit.
 GELB_MARKE = (".comment.flash, mark.cq.flash, .cbadge.flash",            # kurzes Aufblinken nach dem Sprung zu einem Kommentar
               ".toastui-editor-contents a.ed-selected",                  # markierter Link im Editor (zusätzlich zur Auswahl)

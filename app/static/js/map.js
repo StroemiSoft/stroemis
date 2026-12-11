@@ -1038,6 +1038,9 @@
     state.lbIndex = i;
     renderLightbox();
     if (!lb.open) { lb.showModal(); S.dialogVerlauf(lb); }
+    // Startfokus auf ✕ wie in der Großansicht der Materialablage und der Strömipedia (UI/UX-Audit 11.12.2026, L4-13);
+    // die Pfeiltasten blättern weiter (keydown am Dialog).
+    $("#lb-close").focus();
   }
 
   function renderLightbox(editing) {
