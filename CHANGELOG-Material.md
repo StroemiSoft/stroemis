@@ -16846,4 +16846,9 @@ Riegenkarten steht zusätzlich in CHANGELOG-Pruefungen.md.
   Anmeldung, Registrierung, Fehlerseiten und `/materialablage/pruefen` zeigen auf jeder Breite die volle Marke.
 - **Tests:** `test_ux_gl_layout_browser`, `test_ux_gl_rueckweg_browser`, `test_ux_gl_druck_browser`,
   `test_ux_gl_grossansicht_browser` (Hilfe `ux_gl_hilfe.py`); angepasst: Höhenabfragen 560 px und Touch-Abfragen in den
-  statischen Tests der Geräte- und Strömipedia-Pläne, der Rückweg in `test_einfuehrung_riegen`.
+  statischen Tests der Geräte- und Strömipedia-Pläne, der Rückweg in `test_einfuehrung_riegen`, die Zeile „← Oberseite“
+  in `test_plan_p4_wiki` und `test_plan_p6_kopf`, die Höhengrenze der Großansicht in `test_audit0712_rest`.
+- **Nachträge aus der Testsuite:** Der Druck öffnet keine Aufklapper in geschlossenen Dialogen (`common.js`). Die
+  Großansicht hält ihre Höhe über der Leiste der Einführung frei (`--lb-hoehe` mit `--fuehrung-hoehe`), die Blase der
+  Einführung hält 2 px Abstand zu Dialogknöpfen (`einfuehrung.js`; vorher deckte sie bei 1280 px „Auf Karte zeigen“
+  um 1 px). Der Pfeil „←“ der Zeile „← Elternseite“ bricht nicht vom Namen weg.

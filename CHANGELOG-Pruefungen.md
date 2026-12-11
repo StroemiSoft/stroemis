@@ -1068,5 +1068,7 @@ Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md; hier, was die Riegen
   (Container `liste`), vorher bis 760 px Fensterbreite.
 - **Großansicht (L4-13):** Medien und Profilbild mit ✕ in der Fensterecke und Startfokus auf ✕.
 - **Wenig Höhe:** die Regeln für flache Fenster (Stoppuhr, Bewertung, Textfelder) gelten bis 560 statt 500 px.
+- **Plakette „eingefroren“:** In „je Teilnehmende“ rückt sie unter den Namen, wenn beide nicht in die Zeile passen –
+  mit 20 px Seitenrand schob sie die Seite bei 360 px sonst 3 px seitwärts (Übung „Lehrgangsergebnis“).
 - Tests: `tests/test_ux_gl_rueckweg_browser.py`, `tests/test_ux_gl_layout_browser.py`, `tests/test_ux_gl_druck_browser.py`,
   `tests/test_ux_gl_grossansicht_browser.py`.
