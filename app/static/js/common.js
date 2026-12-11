@@ -1733,6 +1733,24 @@ window.S = (function () {
     el.scrollIntoView(Object.assign({}, opt, { behavior: bewegungAus() ? "auto" : "smooth" }));
   }
   const weich = () => (bewegungAus() ? "auto" : "smooth");
+  /* Tab aus dem Toast-UI-Editor (UI/UX-Audit L4-03): Toast UI fängt Tab und Umschalt+Tab überall – im Absatz rückte Tab vier
+     Leerzeichen ein, und mit der Tastatur kam man nicht mehr heraus (WCAG 2.1.2; im Dialog „Prüfungsleistung anlegen“
+     waren Kriterien und „Anlegen“ unerreichbar). Außerhalb von Listen und Tabellen kommt die Taste nicht mehr bei ihm an
+     (Abfangen auf dem Hinweg, vor ProseMirror) und der Browser setzt den Fokus weiter bzw. zurück wie in jedem Feld. In einer
+     Liste rückt Tab weiter ein, in einer Tabelle springt es zur nächsten Zelle. Esc bleibt, wie es ist. ausnahme(): gilt
+     die Taste gerade etwas anderem (das Einfügemenü „/“ der Strömipedia nimmt mit Tab einen Eintrag). */
+  function tabDurchlassen(wurzel, ausnahme) {
+    wurzel.addEventListener("keydown", (e) => {
+      if (e.key !== "Tab" || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+      const text = e.target.closest && e.target.closest(".ProseMirror");
+      if (!text || (ausnahme && ausnahme())) return;
+      const sel = document.getSelection();
+      const n = sel && sel.anchorNode;
+      const el = n && (n.nodeType === 1 ? n : n.parentElement);
+      if (el && text.contains(el) && el.closest("li, td, th")) return;
+      e.stopPropagation();
+    }, true);
+  }
   /* Gezeichnetes Bedienzeichen aus dem Satz in base.html (_symbole.html; UI/UX-Audit 11.12.2026, DS-04): menue, mehr,
      schliessen, pfeil-links/-rechts/-hoch/-runter, sortieren, ziehgriff, aufklappen, zuklappen, ortung, schloss,
      kommentar, ausrichtung-links/-mitte/-rechts, in-arbeit, sanduhr. Wird nicht vorgelesen – den Namen trägt der Knopf. */
@@ -1913,6 +1931,7 @@ window.S = (function () {
 
   return { esc, api, toast, dialog, confirm, fmtDate, fmtCoord, CAT, titel, info, overlayVerlauf, dialogVerlauf, klassenVerlauf,
            schubladeZustand, schublade, dialogFokus, fokusNachRender, fokusFrei, texte: TEXTE,
+           tabDurchlassen,
            feldFehler, feldOk, fehlschlag, menue, menueSchwebend, plural, wann, rollen, weich, webMasse, schliessenKnopf, entfernenKnopf,
            reihenfolgeKnoepfe, ziel, bildVerkleinern, symbol, rollrand };
 })();

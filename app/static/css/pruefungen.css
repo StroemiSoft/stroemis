@@ -413,6 +413,10 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 .md-editor .toastui-editor-defaultUI-toolbar,
 .md-editor .toastui-editor-toolbar { display: none !important; }
 .md-editor .toastui-editor-defaultUI .toastui-editor-main { border-top: 0; }
+/* Der Text trägt aus Toast UI position: relative mit z-index 20 und lag damit über der klebenden Knopfzeile des Dialogs
+   (z-index 2): Stand die Beschreibung beim Rollen dahinter, traf ein Tipp auf „Abbrechen“ oder „Anlegen“ den Text
+   (Chromium, Firefox, WebKit; P1-Nachtrag 11.12.2026). */
+.md-editor .toastui-editor-contents { z-index: auto; }
 
 /* --- Bewertungsmatrix ------------------------------------------------------------------- */
 .bew-umschalter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }

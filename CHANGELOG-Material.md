@@ -16934,6 +16934,70 @@ Abschnitt GG des UI/UX-Audits vom 10.12.2026 (Entscheidungen des Nutzers: „fü
   hinter den Knöpfen und greift nur in Lücken und Polsterung. `.listenkarte` als Baustein für Welle 2 ausgewiesen
   (GG-A03) und ebenso abgesichert. Test: `tests/test_ux_gg_nachbesserung.py`.
 
+## UI/UX-Audit, Paket P1 „Datenverlust und Fehlbedienung“ (11.12.2026)
+
+Neun Befunde aus dem UI/UX-Audit (Gegenprüfungen) in allen Modulen, minimal-invasiv. Kein Schemaschritt (Schema bleibt 42),
+keine Änderung an der Schnittstelle, keine neue Journal-Aktion. Riegenkarten auch in CHANGELOG-Pruefungen.md.
+
+- **Materialablage, „Zuordnung lösen“ (L2-05):** „Lösen“ am Artikel läuft weiter sofort; die Meldung nennt jetzt die
+  Person („Zuordnung zu … gelöst“) und bietet „Rückgängig“ (ordnet wieder derselben Person zu, „Wieder zugeordnet an …“).
+  Nicht an einem ausgesonderten Artikel und nicht für ein deaktiviertes Konto – dort lehnt der Server das Zuordnen ab.
+  „Zuordnung lösen“ für gewählte Artikel (bis 500) fragt vorher nach: „Zuordnung von n Artikel lösen?“ mit der Folge
+  (niemandem mehr zugeordnet, die bisherige Person steht im Journal, neu zuordnen geht jederzeit); n zählt nur die
+  gewählten Artikel, die jemandem zugeordnet sind; bei einem Artikel in der Einzahl („Danach ist er niemandem mehr
+  zugeordnet …“). Knopf „Zuordnung lösen“, nicht endgültig (rot gefüllt).
+- **Einführung, „Übung unterbrechen“ (EF-08):** Nach dem Unterbrechen (Rückfrage nach Esc oder Knopf in der Blase) zeigt
+  die echte Seite denselben Hinweis wie „Nicht jetzt“: „Die Übung findest du jederzeit im Profil unter „Einführungen“.“
+  – einmal, über die echte Ablage des Reiters (`stroemis-uebung-hinweis`).
+- **Strömipedia, Kommentare (L3-01):** Am Finger brachen die Aktionen eines Kommentars („Antworten“, „Bearbeiten“,
+  „Erledigt“, „Löschen“) bei 280 px um, und die 44-px-Tippflächen der Zeilen überlappten sich – ein Tipp auf „Antworten“
+  traf „Löschen“. Der Zeilenabstand folgt jetzt der Höhe der Trefferfläche (`.c-actions { gap: 28px 4px }` unter
+  `pointer: coarse`). „Erledigt“ meldet sich mit „Rückgängig“, das den Kommentar wieder öffnet.
+- **Strömipedia, „Verwerfen“ einer neuen Seite (WI-02):** fragt wie das Verlassen des Editors („Neue Seite verwerfen?“,
+  „Weiter bearbeiten“ / „Verwerfen“) – nur, wenn schon etwas eingegeben ist; vorher war der Text ohne Rückfrage weg. Bei
+  einem Kopf bis 280 px (Fold zugeklappt) lief die Knopfreihe über „☰“; dort steht „Verwerfen“ jetzt im Menü „⋯“.
+- **Strömipedia, Speicherstand (WI-03):** Bis 420 px Breite steht der Speicherstand als Zeichen an „⋯“ (grauer Punkt,
+  ✓ grün, ! rot), der volle Text im zugänglichen Namen, im `title` und oben im Menü „⋯“. Die Grenze lag zuerst bei 360 px –
+  bei 375 und 390 px blieb „Nicht gespeichert“ abgeschnitten (88 bzw. 103 von 117 px; Prüfung P1-B01); ganz passt er ab
+  412 px. Scheitert das Speichern (auch ohne Netz), sagt es einmal ein Fehler-Toast („Nicht gespeichert: … Dein Text steht
+  noch im Editor“), bis es wieder klappt; eine Meldung ohne Satzzeichen („Fehler 502“) bekommt davor einen Punkt.
+- **Strömipedia, Kontextleiste der Tabelle und Blöcke (WI-01):** steht an der angetippten Zelle bzw. am sichtbaren Teil
+  des Blocks (darunter, sonst darüber, sonst am unteren Rand), nicht mehr an der ganzen Tabelle – bei langen Tabellen
+  lag sie vorher außerhalb des Bildes. Am Finger bis 640 px Breite oder bis 500 px Höhe dockt sie unten im sichtbaren
+  Bereich an (`visualViewport`, auch über der Bildschirmtastatur) und rollt die Zelle darüber. Ein roter Rahmen markiert
+  die angetippte Zelle. Er folgt der Schreibmarke: Wandert sie mit Pfeil oder Tab in eine andere Zelle, gehen Rahmen und
+  Leiste mit, verlässt sie die Tabelle, schließt die Leiste, wächst die Zelle beim Tippen, wächst er mit (Prüfung P1-A01 –
+  vorher blieb er an der angetippten Zelle, und „Zeile löschen“ traf die Zeile der Schreibmarke). Unter der klebenden
+  Kopfzeile wird er beschnitten (P1-B02).
+- **Strömipedia und Riegenkarten, Tab im Editor (L4-03):** In beiden Toast-UI-Editoren (Strömipedia, „Beschreibung“ im
+  Leistungsdialog) führen Tab und Umschalt+Tab außerhalb von Listen und Tabellen aus dem Text zum nächsten bzw. vorigen
+  Bedienelement (vorher schluckte der Editor sie, wer nur die Tastatur hat, kam nicht heraus). In Listen rückt Tab weiter
+  ein, in Tabellen springt es weiter von Zelle zu Zelle; im „/“-Menü bleibt es beim Menü. Esc unverändert. Gemeinsam in
+  `S.tabDurchlassen` (common.js); Doku „Editor - Bedienung und Kuerzel“.
+- **Riegenkarten (L4-01, L4-G01):** siehe CHANGELOG-Pruefungen.md.
+- **Riegenkarten, Nachtrag Frage 8a (Entscheidung des Nutzers vom 11.12.2026):** Im Dialog „Prüfungsleistung
+  anlegen/bearbeiten“ (Lehrgang und Katalog, nur dieser Dialog) fragen Esc – auch aus der Beschreibung –, „Abbrechen“
+  und Zurück „Änderungen verwerfen?“, wenn ein Feld vom Stand beim Öffnen abweicht; vorausgewählt „Weiter bearbeiten“.
+  Ohne Änderungen schließt alles sofort wie bisher. Dazu liegt die klebende Knopfzeile wieder über der Beschreibung
+  (Toast UI gab dem Text `z-index: 20`; ein Tipp auf „Abbrechen“ traf sonst bei 717 × 512 den Text). Einzelheiten in
+  CHANGELOG-Pruefungen.md. Nachbesserung nach den Prüfungen: Die Rückfrage nennt die Folge; Esc in einem umbenannten
+  Kriterium nimmt die Umbenennung erst zurück, statt sie beim Schließen zu speichern; während „Speichern“ läuft, fragen
+  und schließen Esc, „Abbrechen“ und Zurück nicht.
+- **Tests:** `test_ux_p1_wiki` (L3-01, WI-02, WI-03, WI-01), `test_ux_p1_riegen` (L4-01, L4-G01, L4-03),
+  `test_ux_p1_material` (L2-05, EF-08) – Browser, 280/360/740 px Touch und 1280 px Maus; gegen den alten Stand rot.
+  Angepasst: `test_plan_p6_editor` (B1: Tab verlässt den Text, Umschalt+Tab führt zurück – vorher blieb der Fokus darin),
+  `test_wiki_geraetetest` (Meldung nach „Erledigt“ mit „Rückgängig“). Nachbesserung nach den Prüfungen: WI-01 Tastatur
+  (Pfeil, Tab, Wachsen, „Zeile löschen“, Rahmen unter der Kopfzeile), WI-03 bei 375–430 px und mit „Fehler 502“,
+  L4-G01 mit abgelehnter Datei. Nachtrag: `test_ux_p1n_riegen` (Frage 8a, Lehrgang und Katalog, 1280 px Maus und
+  360 px Touch).
+- **Doku:** README (Speicherstand als Zeichen, Rückfrage bei „Verwerfen“) und „Editor - Bedienung und Kuerzel“
+  (Speicherstand, „Verwerfen“, Tabellenmenü mit Rahmen und Platz) nachgezogen.
+- **Entscheidungen zu den Fragen aus Bau und Nachbesserung (11.12.2026):** vom Hauptagenten im Sinne des Nutzers
+  getroffen, der dazu keine Rückfragen will – keine Codeänderung. Tab verlässt auch einen Codeblock (L4-03, Einrücken dort
+  mit Leerzeichen) – bleibt. „Verwerfen“ einer neuen Seite steht bei 280 px im Menü „⋯“ (WI-02) – bleibt. Speicherstand
+  als Zeichen bis 420 px (WI-03) – bleibt. Die Kontextleiste der Tabelle ist am Finger weiter 36 px hoch (P1-B03,
+  Altbefund) – nicht hier, sondern im Abschnitt WI (WI-08, Editor-Leisten am Finger) auf 44 px.
+
 ## UI/UX-Audit – GV Grundlage Verhalten (11.12.2026)
 
 Abschnitt GV der Umsetzung des UI/UX-Audits vom 10.12.2026 (Themen S2, S3, S6, S7, S9, S10, S11, S17 des Berichts):
