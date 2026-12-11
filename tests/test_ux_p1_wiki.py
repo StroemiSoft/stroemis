@@ -6,11 +6,14 @@ L3-01  Die Aktionen eines Kommentars überlappen sich am Finger nicht (umbrechen
        einem Toast samt „Rückgängig“, der den Kommentar wieder öffnet.
 WI-02  „Verwerfen“ einer neuen Seite fragt wie das Verlassen („Neue Seite verwerfen?“) – nur, wenn schon etwas eingegeben
        ist. Bei 280 px läuft die Knopfreihe nicht über „☰“: „Verwerfen“ steht dann im Menü „⋯“, mit derselben Rückfrage.
-WI-03  Unter 360 px steht der Speicherstand als Zeichen an „⋯“, der volle Text im zugänglichen Namen und im Menü „⋯“.
-       Scheitert das Speichern (auch ohne Netz), sagt es ein Toast.
+WI-03  Bis 420 px steht der Speicherstand als Zeichen an „⋯“, der volle Text im zugänglichen Namen und im Menü „⋯“;
+       darüber steht „Nicht gespeichert“ ganz da (Prüfung P1-B01: 375 und 390 px schnitten ihn ab). Scheitert das
+       Speichern (auch ohne Netz), sagt es ein Toast – auch nach einer Meldung ohne Punkt in eigenen Sätzen (P1-A03).
 WI-01  Die Kontextleiste einer Tabelle steht an der angetippten Zelle (mit der Maus unter oder über ihr, ohne sie zu
        decken); am Finger bis 640 px Breite bzw. bis 500 px Höhe dockt sie unten im sichtbaren Bereich an. Die angetippte
-       Zelle ist markiert.
+       Zelle ist markiert; der Rahmen liegt nie über der klebenden Kopfzeile (P1-B02). Wandert die Schreibmarke mit Pfeil
+       oder Tab, gehen Rahmen und Leiste mit – „Zeile löschen“ trifft die markierte Zeile –, verlässt sie die Tabelle,
+       schließt die Leiste (P1-A01).
 L4-03 (Tab verlässt den Editor) prüft tests/test_plan_p6_editor.py (B1 Tastatur und Liste).
 
 Chromium über tests/einfuehrung_browser.Umgebung. Ohne Chromium „übersprungen“ mit rc 0. Alle Inhalte sind Platzhalter."""
@@ -244,8 +247,35 @@ def wi03_speicherstand(u, c):
         s.js(f"{PM}.focus(); true")
         s.b.rufen("Input.insertText", text=" wieder")
         assert da(s, "document.querySelector('#ed-status').dataset.stand === 'gespeichert'", 15), s.js(STAND)
+        # Eine Antwort 502 ohne JSON („Fehler 502“, ohne Punkt): Der Toast setzt einen Punkt davor (P1-A03).
+        s.js("""(() => { window.__fetch = window.fetch; window.fetch = (u, o) => o && o.method === 'PUT' && /\\/api\\/wiki\\/pages\\//.test(u)
+          ? Promise.resolve(new Response('<html>Platzhalter</html>', { status: 502, headers: { 'Content-Type': 'text/html' } }))
+          : window.__fetch(u, o); return true; })()""")
+        s.js("window.__toasts = []; true")
+        s.js(f"{PM}.focus(); true")
+        s.b.rufen("Input.insertText", text=" 502")
+        assert da(s, "(window.__toasts || []).some(([k, t]) => k.includes('err') && t.startsWith('Nicht gespeichert'))", 15), toasts(s)
+        meldung = next(t for k, t in s.js("window.__toasts") if t.startswith("Nicht gespeichert"))
+        assert meldung.startswith("Nicht gespeichert: Fehler 502. Dein Text steht noch im Editor"), meldung
+        s.js("window.fetch = window.__fetch; true")
+        s.js(f"{PM}.focus(); true")
+        s.b.rufen("Input.insertText", text=" zurueck")
+        assert da(s, "document.querySelector('#ed-status').dataset.stand === 'gespeichert'", 15), s.js(STAND)
+        # Bis 420 px das Zeichen (375, 390 und 412 px schnitten den Text vorher ab), darüber der ganze Text (P1-B01).
+        for breite in (375, 390, 412, 430):
+            s.b.rufen("Emulation.setDeviceMetricsOverride", width=breite, height=740, deviceScaleFactor=1, mobile=True)
+            s.b.warten(0.3)
+            st = s.js(STAND)
+            if breite <= 420:
+                assert st["b"] <= 20 and st["an_mehr"] and st["zeichen"] == '"✓"', (breite, st)
+            else:
+                s.js("document.querySelector('#ed-status').textContent = 'Nicht gespeichert'; true")
+                voll = s.js("(() => { const st = document.querySelector('#ed-status'); return [st.scrollWidth, st.clientWidth]; })()")
+                assert voll[1] >= 100 and voll[0] <= voll[1] + 1, (breite, voll)
+        s.b.rufen("Emulation.setDeviceMetricsOverride", width=360, height=740, deviceScaleFactor=1, mobile=True)
         editor_zu(s)
         assert "wieder" in c.get(f"/api/wiki/pages/{p['slug']}?leise=1").json["page"]["content"]
+        assert "zurueck" in c.get(f"/api/wiki/pages/{p['slug']}?leise=1").json["page"]["content"]
     finally:
         s.schliessen()
     # Breit: der Stand steht als Text da, ohne Zeichen. Eine eigene Seite – auf der ersten hielte der eben geschlossene
@@ -282,6 +312,15 @@ LEISTE = """((i) => { const c = document.querySelector('.ed-ctx'); if (!c || c.c
     markiert: !!m && Math.abs(m.left - z.left) < 4 && Math.abs(m.top - z.top) < 4 && Math.abs(m.width - z.width) < 6 }; })""".replace("PM", PM)
 
 
+# Der sichtbare Teil des Rahmens (ohne den beschnittenen) beginnt nicht über der Unterkante der Kopfzeile.
+UNTER_KOPF = """((i, roh) => { const z = document.querySelector('.ed-zelle-rahmen'), m = z.getBoundingClientRect();
+  const k = document.querySelector('.wiki-head').getBoundingClientRect(), td = PM.querySelectorAll('td')[i].getBoundingClientRect();
+  const inset = /inset\\((\\d+(?:\\.\\d+)?)px/.exec(getComputedStyle(z).clipPath), oben = m.top + (inset ? +inset[1] : 0);
+  if (roh) return { rahmen: [m.top, m.bottom], oben, kopf: [k.top, k.bottom], zelle: [td.top, td.bottom], clip: getComputedStyle(z).clipPath };
+  // Am Ort der Zelle; sichtbar höchstens unterhalb der Kopfzeile (ganz beschnitten: nichts sichtbar).
+  return Math.abs(m.top - td.top) < 4 && (oben >= k.bottom - 1 || oben >= m.bottom - 1); })""".replace("PM", PM)
+
+
 def wi01_kontextleiste(u, c, breite, hoehe, touch):
     wo = f"WI-01 {breite}×{hoehe}{' Touch' if touch else ''}"
     p = seite_anlegen(c, f"Platzhalter Tabelle {breite}x{hoehe}", TABELLE)
@@ -303,9 +342,78 @@ def wi01_kontextleiste(u, c, breite, hoehe, touch):
                 assert lage["angedockt"] and 0 <= lage["fenster_unten"] - lage["unten"] <= 16, (wo, i, lage)
             else:
                 assert not lage["angedockt"] and not lage["deckt_zelle"], (wo, i, lage)
+            if s.js("getComputedStyle(document.querySelector('.wiki-head')).position") == "sticky":
+                # Die Zelle halb und ganz unter die klebende Kopfzeile rollen: Der Rahmen bleibt darunter (P1-B02).
+                for anteil in (0.5, 1.5):
+                    s.js(f"""(() => {{ const td = {PM}.querySelectorAll('td')[{i}], k = document.querySelector('.wiki-head').getBoundingClientRect();
+                      window.scrollBy(0, td.getBoundingClientRect().top - k.bottom + td.getBoundingClientRect().height * {anteil}); return true; }})()""")
+                    s.b.warten(0.3)
+                    assert s.js(f"({UNTER_KOPF})({i})"), (wo, i, anteil, s.js(f"({UNTER_KOPF})({i}, true)"))
             s.taste()
             assert da(s, "document.querySelector('.ed-ctx').classList.contains('hidden')", 5), (wo, i)
             assert s.js("!document.querySelector('.ed-zelle-rahmen:not(.hidden)')"), wo
+        s.sammeln()
+        assert not s.fehler, (wo, s.fehler)
+        editor_zu(s)
+    finally:
+        s.schliessen()
+
+
+GEWAEHLT = """(() => { const z = document.querySelector('.ed-zelle-rahmen'), c = document.querySelector('.ed-ctx');
+  if (!z || z.classList.contains('hidden') || c.classList.contains('hidden')) return null;
+  const m = z.getBoundingClientRect(), td = [...PM.querySelectorAll('td')].find((t) => { const r = t.getBoundingClientRect();
+    return Math.abs(r.left - m.left) < 4 && Math.abs(r.top - m.top) < 4 && Math.abs(r.height - m.height) < 4; });
+  const n = getSelection().focusNode, e = n && (n.nodeType === 1 ? n : n.parentElement), marke = e && e.closest('td');
+  return { rahmen: td ? td.textContent.trim() : '?', marke: marke ? marke.textContent.trim() : null }; })()""".replace("PM", PM)
+
+
+def wi01_tastatur(u, c):
+    """P1-A01 (1280, Maus): Rahmen und Leiste folgen der Schreibmarke – Pfeil runter, Tab, Tippen in der Zelle; „Zeile
+    löschen“ löscht die markierte Zeile; aus der Tabelle heraus schließt die Leiste."""
+    wo = "WI-01 Tastatur 1280×900"
+    p = seite_anlegen(c, "Platzhalter Tabelle Tastatur", TABELLE)
+    s = u.seite("redakteur", 1280, 900, False, angebot=False)
+
+    def taste(taste, code, tastencode, mod=0):
+        for art in ("keyDown", "keyUp"):
+            s.b.rufen("Input.dispatchKeyEvent", type=art, key=taste, code=code, windowsVirtualKeyCode=tastencode, modifiers=mod)
+        s.b.warten(0.25)
+    try:
+        editor_auf(s, p["slug"])
+        pt = s.js(f"{ZELLE}(3)")                   # „Zeile 2 A“
+        s.b.warten(0.3)
+        tippen_bei(s, pt["x"], pt["y"])
+        assert da(s, "document.querySelector('.ed-ctx:not(.hidden)')", 5), wo
+        s.b.warten(0.4)
+        assert s.js(GEWAEHLT) == {"rahmen": "Zeile 2 A", "marke": "Zeile 2 A"}, (wo, s.js(GEWAEHLT))
+        taste("ArrowDown", "ArrowDown", 40)
+        taste("ArrowDown", "ArrowDown", 40)
+        assert s.js(GEWAEHLT) == {"rahmen": "Zeile 4 A", "marke": "Zeile 4 A"}, (wo, "Pfeil runter", s.js(GEWAEHLT))
+        taste("Tab", "Tab", 9)
+        assert s.js(GEWAEHLT) == {"rahmen": "Zeile 4 B", "marke": "Zeile 4 B"}, (wo, "Tab", s.js(GEWAEHLT))
+        taste("Tab", "Tab", 9, 8)
+        assert s.js(GEWAEHLT) == {"rahmen": "Zeile 4 A", "marke": "Zeile 4 A"}, (wo, "Umschalt+Tab", s.js(GEWAEHLT))
+        # Die Zelle wächst beim Tippen (Zeilenumbruch in der Zelle) – der Rahmen wächst mit.
+        hoch = s.js("document.querySelector('.ed-zelle-rahmen').getBoundingClientRect().height")
+        taste("End", "End", 35)
+        for _ in range(2):
+            taste("Enter", "Enter", 13, 8)
+        s.b.rufen("Input.insertText", text="Platzhalter")
+        s.b.warten(0.3)
+        assert s.js("document.querySelector('.ed-zelle-rahmen').getBoundingClientRect().height") > hoch + 20, wo
+        assert s.js(GEWAEHLT)["rahmen"].startswith("Zeile 4 A"), (wo, s.js(GEWAEHLT))
+        # „Zeile löschen“ trifft die markierte Zeile.
+        assert s.klick(".ed-ctx [data-cmd=removeRow]") is None, wo
+        s.b.warten(0.4)
+        zeilen = s.js(f"[...{PM}.querySelectorAll('tbody tr')].map((r) => r.cells[0].textContent.trim())")
+        assert "Zeile 2 A" in zeilen and "Zeile 3 A" in zeilen and not any(z.startswith("Zeile 4 A") for z in zeilen), (wo, zeilen)
+        # Aus der Tabelle heraus (unter die letzte Zeile): Die Leiste schließt, der Rahmen geht mit.
+        for _ in range(20):
+            taste("ArrowDown", "ArrowDown", 40)
+            if s.js("document.querySelector('.ed-ctx').classList.contains('hidden')"):
+                break
+        assert s.js("document.querySelector('.ed-ctx').classList.contains('hidden') && !document.querySelector('.ed-zelle-rahmen:not(.hidden)')"), \
+            (wo, s.js(GEWAEHLT))
         s.sammeln()
         assert not s.fehler, (wo, s.fehler)
         editor_zu(s)
@@ -326,6 +434,7 @@ def test_browser():
         wi03_speicherstand(u, c)
         for breite, hoehe, touch in ((360, 740, True), (740, 360, True), (1280, 900, False)):
             wi01_kontextleiste(u, c, breite, hoehe, touch)
+        wi01_tastatur(u, c)
     print("Browser bestanden.")
 
 

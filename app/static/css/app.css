@@ -3377,13 +3377,14 @@ dialog.us-dlg { width: min(640px, 96vw); }
   .wiki-head.editing-head #ed-status { max-width: none; margin-right: auto; }
   .wiki-head.editing-head .btn-row > :not(#ed-status) { flex: none; }
 }
-/* Bis 360 px steht der Speicherstand als Marke an „⋯“ (UI/UX-Audit WI-03, wiki.js standZeichenBeobachten): Als Text bekam
-   er am Fold 0 px und am kleinen Telefon 72 px („Nicht ge…“). Ein grauer Punkt, solange etwas offen ist oder läuft, ein
-   Haken auf Grün, wenn gespeichert, ein „!“ auf Rot bei einem Fehler. Der Text bleibt im Element (durchsichtig, für Vorlesehilfe
-   und Live-Region), ausgeschrieben steht er im Tooltip und zuoberst in „⋯“. Die Marke nimmt keinen Platz in der Zeile
-   und keinen Tipp an – „⋯“ darunter bleibt ganz zu treffen. Bezug ist die Knopfreihe, nicht die Kopfzeile: Die klebt
-   bei offener Tastatur nicht mehr (html.tastatur) und wäre dann kein Bezugsrahmen. */
-@media (max-width: 360px) {
+/* Bis 420 px steht der Speicherstand als Marke an „⋯“ (UI/UX-Audit WI-03, wiki.js standZeichenBeobachten): Als Text bekam
+   er am Fold 0 px, bei 360 px 72 px („Nicht ge…“), bei 375 und 390 px 88 bzw. 103 px – „Nicht gespeichert“ braucht 117,
+   ganz passt er erst ab 412 px (Prüfung P1-B01; die Grenze lag zuerst bei 360 px). Ein grauer Punkt, solange etwas offen
+   ist oder läuft, ein Haken auf Grün, wenn gespeichert, ein „!“ auf Rot bei einem Fehler. Der Text bleibt im Element
+   (durchsichtig, für Vorlesehilfe und Live-Region), ausgeschrieben steht er im Tooltip und zuoberst in „⋯“. Die Marke
+   nimmt keinen Platz in der Zeile und keinen Tipp an – „⋯“ darunter bleibt ganz zu treffen. Bezug ist die Knopfreihe,
+   nicht die Kopfzeile: Die klebt bei offener Tastatur nicht mehr (html.tastatur) und wäre dann kein Bezugsrahmen. */
+@media (max-width: 420px) {
   .wiki-head.editing-head .btn-row { position: relative; }
   .wiki-head.editing-head #ed-status { position: absolute; top: -2px; right: -6px; width: 18px; height: 18px; max-width: none;
     margin: 0; overflow: hidden; color: transparent; white-space: nowrap; pointer-events: none; z-index: 1; }
