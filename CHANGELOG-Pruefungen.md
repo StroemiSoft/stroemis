@@ -1138,6 +1138,22 @@ Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md; hier, was die Riegen
 - Tests: `tests/test_ux_gl_rueckweg_browser.py`, `tests/test_ux_gl_layout_browser.py`, `tests/test_ux_gl_druck_browser.py`,
   `tests/test_ux_gl_grossansicht_browser.py`.
 
+## UI/UX-Audit – GV Grundlage Verhalten (11.12.2026)
+
+Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md; hier, was die Riegenkarten betrifft. Kein Schema.
+- **Bewertung (RK-06):** Die klebende Knopfzeile des Bewertungsdialogs hält ihre gemessene Höhe frei (bis 126 px mit
+  dem Speicherstand) – Pflichtmeldung und fokussiertes Feld liegen nicht mehr darunter. „Gespeichert …“ steht nicht
+  grün, solange „mangelhaft“ auf den Kommentar wartet: „Gespeichert 13:02 – „mangelhaft“ wartet auf den Kommentar“.
+- **Fokus (L4-02, RK-03):** Nach Speichern, Löschen, Hochladen, ↑/↓, „Bewertung schließen“ und „Nachprüfung
+  durchführen“ steht der Fokus am Gegenstück im neu Gezeichneten bzw. an der Überschrift des Bereichs, nie auf BODY
+  (Fokuswächter in common.js).
+- **Fehler (DS-10):** Ein Fehlerstil – `aria-invalid` mit Meldung unter dem Feld (`S.feldFehler`); die zweite
+  Markierung `.pruef-dlg .fehler` ist entfernt.
+- **Rückfragen (LS-07):** Lehrgang, Katalog und Medium löschen fragen „Lehrgang „Name“ löschen?“ mit der Folge als Satz.
+- **Platzhalter (LS-G01):** „Funktion“ im Lehrgang zeigt auf schmalen Feldern die Kurzform, vorgelesen „Funktion
+  (optional)“.
+- **Zum Inhalt (SN-04, SN-10):** landet unter der Kopfleiste (vorher 24 px darunter verdeckt).
+
 ## UI/UX-Audit – GT Texte und Begriffe (11.12.2026)
 
 Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md; hier, was die Riegenkarten betrifft. Kein Schema.

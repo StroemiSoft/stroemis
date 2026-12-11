@@ -327,7 +327,7 @@
     if (neu ? inhalt.fokus !== false : fokusDrin && !panel.contains(document.activeElement)) panelTitle.focus({ preventScroll: true });
   }
   function closePanel() {
-    const zurueck = panel.contains(document.activeElement) || document.activeElement === document.body;
+    const zurueck = panel.contains(document.activeElement) || S.fokusFrei();
     const ausloeser = panelAusloeser;
     panelAusloeser = null;
     panelInhalt = "";
@@ -346,8 +346,9 @@
     }
   }
   $("#panel-close").addEventListener("click", closePanel);
-  // Zurück schließt die Seitenleiste (Alben, Album) wie „✕“ (UI/UX vor dem Merge, A1).
-  S.klassenVerlauf(panel, "open", closePanel);
+  // Zurück (UI/UX vor dem Merge, A1) und Esc (UI/UX-Audit AP-18 – Esc schloss nur die Großansicht) schließen die
+  // Seitenleiste (Alben, Album) wie „✕“ – S.schublade; inert und Fokus regeln panelAuf und closePanel selbst.
+  S.schublade(panel, { schliessen: closePanel, gilt: () => true, inert: false, fokus: false });
 
   /* --- Suche und Liste „in der Nähe“ (Gerätetest 01.11.2026, B8) ----------------------------------------------------
      Ein bestimmtes Objekt fand man am Telefon nur durch Zoomen und Tippen. Das Suchfeld über der Karte sucht in den
@@ -563,7 +564,9 @@
      „Album bearbeiten“ (UI/UX vor dem Merge C7; Knopfsprache „seltene Funktionen in Dialog oder Untermenü“). */
   async function albumLoeschen(a, dlg) {
     const n = (a.photos || []).length;
-    if (!(await S.confirm(`Album „${a.title}“${n === 1 ? " mit seinem Bild" : n ? ` mit allen ${n} Bildern` : ""} endgültig löschen?`))) return;
+    // Rückfrage nach dem Muster (S.confirm, UI/UX-Audit LS-07): Frage im Titel, die Folge als Satz – ohne Bilder keiner.
+    if (!(await S.confirm({ was: `Album „${a.title}“`,
+                            folge: n ? `${n === 1 ? "Sein Bild wird" : `Alle ${n} Bilder werden`} mitgelöscht.` : "" }))) return;
     try {
       await api(`/api/albums/${a.id}`, { method: "DELETE" });
       if (dlg) dlg.close();
@@ -583,7 +586,7 @@
     // (Nachtrag vom 01.11.2026; neue Konten starten seit dem 18.10.2026 ohne Zugriff).
     dialog(`<h2>${isNew ? "Album anlegen" : "Album bearbeiten"}${S.info("Album", `Ein Album ist ein Übungsobjekt oder ein Übungsgewässer.${S.anleitung.mehrDazu(isNew ? "album_neu" : "album_bearbeiten")}`)}</h2>
       <p class="help">Alle mit Zugang zu den Ankerplätzen können es sehen.</p>
-      <label for="al-title">Titel (Pflicht)</label><input type="text" id="al-title" value="${esc(a.title)}" placeholder="z. B. Wehr Musterstadt, Brücke B12" required>
+      <label for="al-title">Titel (Pflicht)</label><input type="text" id="al-title" value="${esc(a.title)}" placeholder="z. B. Wehr Musterstadt, Brücke B12" data-kurz="z. B. Wehr Musterstadt|z. B. Wehr" required>
       <label for="al-cat">Art</label>
       <select id="al-cat">
         <option value="seil" ${a.category === "seil" ? "selected" : ""}>Übungsobjekt Seiltechnik</option>
@@ -630,9 +633,14 @@
             if (wantUpload) {
               fileInput.value = "";
               // iOS öffnet den Dateidialog nur direkt aus einer Berührung – nach den Wartezeiten
-              // hier ist die Geste verbraucht. Dann zeigt ein Hinweis auf den Knopf.
-              if (window.matchMedia("(pointer: coarse)").matches) { const up = $("#a-upload"); if (up) up.focus(); toast("Jetzt über „Bilder / Videos hochladen“ Bilder hinzufügen."); }
-              else fileInput.click();
+              // hier ist die Geste verbraucht. Dann zeigt ein Hinweis auf den Knopf – im Leerzustand der Leiste direkt
+              // darunter statt als Meldung, die genau auf dem Knopf lag (UI/UX-Audit, AP-06).
+              if (window.matchMedia("(pointer: coarse)").matches) {
+                const up = $("#a-upload");
+                if (up) up.focus({ preventScroll: true });
+                const leer = panelBody.querySelector(".leerzustand");
+                if (leer) leer.innerHTML = "<strong>Noch keine Bilder</strong>Jetzt über „Bilder / Videos hochladen“ Bilder hinzufügen – Geotags werden automatisch ausgelesen.";
+              } else fileInput.click();
             }
           } catch (e) { S.fehlschlag(knopf, e, body); }
           finally { knopf.disabled = false; }
@@ -772,7 +780,7 @@
       <p class="help">Die Dateien werden hochgeladen und als neues Album abgelegt. Liegt in der Nähe
         (2 km) schon ein Album von dir, fragt die Anwendung danach, ob die Bilder dorthin gehören.</p>
       <ul class="upload-list">${files.map((f) => `<li><span>${esc(f.name)}</span><span class="muted">${S.groesse(f.size)}</span></li>`).join("")}</ul>
-      <label for="ew-title">Titel (Pflicht)</label><input type="text" id="ew-title" placeholder="z. B. Wehr Musterstadt, Brücke B12" required>
+      <label for="ew-title">Titel (Pflicht)</label><input type="text" id="ew-title" placeholder="z. B. Wehr Musterstadt, Brücke B12" data-kurz="z. B. Wehr Musterstadt|z. B. Wehr" required>
       <label for="ew-cat">Art</label>
       <select id="ew-cat">
         <option value="seil">Übungsobjekt Seiltechnik</option>
@@ -1083,10 +1091,10 @@
       <label for="p-title">Titel</label><input type="text" id="p-title" value="${esc(p.title)}" placeholder="z. B. Ankerpunkt Nordseite">
       <label for="p-note">Notiz</label><textarea id="p-note" placeholder="Was ist hier zu sehen, worauf ist zu achten?">${esc(p.note)}</textarea>
       <div class="field-row">
-        <div><label for="p-height">Objekthöhe (m)</label><input type="text" id="p-height" inputmode="decimal" value="${p.height_m ?? ""}"></div>
-        <div><label for="p-alt">Höhe ü. NN (m)</label><input type="text" id="p-alt" inputmode="decimal" value="${p.altitude != null ? Math.round(p.altitude * 10) / 10 : ""}"></div>
-        <div><label for="p-lat">Breite (°)</label><input type="text" id="p-lat" inputmode="decimal" value="${p.lat ?? ""}"></div>
-        <div><label for="p-lon">Länge (°)</label><input type="text" id="p-lon" inputmode="decimal" value="${p.lon ?? ""}"></div>
+        <div><label for="p-height">Objekthöhe (m)</label><input type="text" id="p-height" data-feld="height_m" inputmode="decimal" value="${p.height_m ?? ""}"></div>
+        <div><label for="p-alt">Höhe ü. NN (m)</label><input type="text" id="p-alt" data-feld="altitude" inputmode="decimal" value="${p.altitude != null ? Math.round(p.altitude * 10) / 10 : ""}"></div>
+        <div><label for="p-lat">Breite (°)</label><input type="text" id="p-lat" data-feld="lat" inputmode="decimal" value="${p.lat ?? ""}"></div>
+        <div><label for="p-lon">Länge (°)</label><input type="text" id="p-lon" data-feld="lon" inputmode="decimal" value="${p.lon ?? ""}"></div>
       </div>
       <label for="p-taken">Aufnahmezeit</label><input type="datetime-local" id="p-taken" value="${p.taken_at ? p.taken_at.slice(0, 16) : ""}">
       <label for="p-details">Weitere Infos</label><textarea id="p-details" placeholder="Bruchlast, Zugang, Material, Genehmigung …">${esc(p.details)}</textarea>
@@ -1164,7 +1172,7 @@
       } catch (e) { toast(e.message, true); }
     };
     const del = $("#lb-del"); if (del) del.onclick = async () => {
-      if (!(await S.confirm(`${/^(Bild|Video) \d/.test(name) ? name : `Bild „${name}“`} endgültig löschen?`))) return;
+      if (!(await S.confirm({ was: /^(Bild|Video) \d/.test(name) ? name : `Bild „${name}“` }))) return;
       try {
         await api(`/api/photos/${p.id}`, { method: "DELETE" });
         // Erst die Großansicht schließen, dann melden: Sonst stand die Meldung an ihrem oberen Rand – nach dem Schließen
@@ -1198,7 +1206,7 @@
     openAlbum(state.album.id).then(() => {
       const bild = panelBody.querySelector(`.photo-grid button[data-i="${i}"]`);
       const ae = document.activeElement;
-      if (bild && (!ae || ae === document.body || panel.contains(ae))) bild.focus();
+      if (bild && (S.fokusFrei() || panel.contains(ae))) bild.focus();
     });
   });
 

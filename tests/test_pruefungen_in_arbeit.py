@@ -177,7 +177,8 @@ def _browser():
             # 3. „mangelhaft“ wartet auf den Kommentar – ohne Kommentar bleibt der Versuch in Arbeit
             s.js("(() => { const k = document.querySelector('#bw-komm'); k.value = ''; k.dispatchEvent(new Event('input')); })()")
             tipp(s, "#bw-wahl button[data-erg=mangelhaft]")
-            assert s.warte("document.querySelector('#bw-komm').classList.contains('fehler')", sek=5), "Fehler am Kommentar"
+            # Seit dem UI/UX-Audit (11.12.2026, DS-10) ein Fehlerstil: aria-invalid (S.feldFehler), keine Klasse „fehler“.
+            assert s.warte("document.querySelector('#bw-komm').getAttribute('aria-invalid') === 'true'", sek=5), "Fehler am Kommentar"
             time.sleep(1.2)
             assert versuche()[0]["ergebnis"] == "" and versuche()[0]["kommentar"] == "", versuche()
             s.js("(() => { const k = document.querySelector('#bw-komm'); k.value = 'Palstek fehlt.'; k.dispatchEvent(new Event('input')); k.dispatchEvent(new Event('blur')); })()")

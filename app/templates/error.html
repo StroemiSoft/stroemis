@@ -25,7 +25,7 @@
   {% set vorschlag = fehler_vorschlaege() if code == 404 and user and not zurueck else None %}
   {% if vorschlag %}
   {% if rechte.wiki or wiki_lesemodus %}<form class="start-suche fehler-suche" action="{{ modul.pfad.wiki }}" method="get" role="search">
-    <input type="search" name="suche" placeholder="Strömipedia durchsuchen …" aria-label="Strömipedia durchsuchen"
+    <input type="search" name="suche" placeholder="Strömipedia durchsuchen …" data-kurz="Strömipedia" aria-label="Strömipedia durchsuchen"
            autocomplete="off" enterkeyhint="search">
     <button class="btn secondary" type="submit">Suchen</button>
   </form>{% endif %}

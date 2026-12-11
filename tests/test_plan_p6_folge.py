@@ -76,7 +76,7 @@ def test_knopfzeile_statisch():
     regel = ("\ndialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-index: calc(var(--z-inhalt) + 1); "   # 2 (DS-11)
              "background: var(--weiss); padding: 10px 0 20px; }")
     assert regel in app and ("\ndialog .dlg-body:has(> .dlg-actions:last-child) { padding-bottom: 0; container-type: scroll-state; "
-                             "scroll-padding-bottom: 80px; }") in app
+                             "scroll-padding-bottom: calc(var(--dlg-fuss, 68px) + 12px); }") in app   # gemessen seit UI/UX-Audit RK-06
     assert "@media (pointer: coarse), (max-height: 560px) {" not in app
     # Die Regel steht auf oberster Ebene, nicht in einer Medienabfrage.
     vor = app[:app.index(regel)]

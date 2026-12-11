@@ -75,7 +75,9 @@ PRUEFEN_JE_VIERTELSTUNDE = 20
 
 @api.errorhandler(Abgelehnt)
 def _abgelehnt(exc):
-    return jsonify(error=str(exc)), exc.code
+    # Mit „feld“, wenn der Fehler ein Feld der Anfrage meint (Abgelehnt, UI/UX-Audit MK-05).
+    feld = getattr(exc, "feld", None)
+    return (jsonify(error=str(exc), feld=feld) if feld else jsonify(error=str(exc))), exc.code
 
 
 @api.errorhandler(FremdeDublette)

@@ -380,6 +380,21 @@ def als_json():
     return {"gruppen": GRUPPEN, "felder": raus}
 
 
+class Feldfehler(ValueError):
+    """Ein unbrauchbarer Wert; feld ist sein Schlüssel – die Antwort nennt ihn, die Leitstelle zeigt den Fehler am Feld
+    (UI/UX-Audit 11.12.2026, LS-04)."""
+
+    def __init__(self, meldung, feld):
+        super().__init__(meldung)
+        self.feld = feld
+
+
+def _genannt(f):
+    """Der Titel eines Felds in Anführungszeichen – ohne doppelte, wenn er schon mit einem Zitat beginnt
+    („„Bald fällig“ ab … Tagen …“ stand vorher mit drei öffnenden Zeichen in der Meldung)."""
+    return f.titel if f.titel.startswith("„") else f"„{f.titel}“"
+
+
 def speichern(eingaben, uid):
     """Werte schreiben. Liefert die Zahl der geänderten Felder.
 
@@ -403,16 +418,16 @@ def speichern(eingaben, uid):
                 try:
                     zahl = int(text)
                 except ValueError:
-                    raise ValueError(f"„{f.titel}“ braucht eine Zahl.")
+                    raise Feldfehler(f"{_genannt(f)} braucht eine Zahl.", schluessel)
                 if f.bereich and not f.bereich[0] <= zahl <= f.bereich[1]:
-                    raise ValueError(f"„{f.titel}“ braucht eine Zahl zwischen {f.bereich[0]} und {f.bereich[1]}.")
+                    raise Feldfehler(f"{_genannt(f)} braucht eine Zahl zwischen {f.bereich[0]} und {f.bereich[1]}.", schluessel)
                 text = str(zahl)       # gespeichert wie angezeigt wie wirksam: „007“ wird „7“
             if f.art == "email" and _adresse(text) is None:
-                raise ValueError(f"„{f.titel}“ braucht eine gültige E-Mail-Adresse (oder bleibt leer).")
+                raise Feldfehler(f"{_genannt(f)} braucht eine gültige E-Mail-Adresse (oder bleibt leer).", schluessel)
             if f.pruefen and text:
                 fehler = f.pruefen(text)
                 if fehler:
-                    raise ValueError(fehler)
+                    raise Feldfehler(fehler, schluessel)
             db.execute(
                 "INSERT INTO einstellungen (schluessel, wert, geaendert_am, geaendert_von) "
                 "VALUES (?,?,?,?) ON CONFLICT(schluessel) DO UPDATE SET "

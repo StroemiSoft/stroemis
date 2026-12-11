@@ -522,7 +522,8 @@ def update_photo(pid):
                         # inf/nan schreibt jsonify als nacktes Infinity/NaN – der Album-Abruf wäre für immer kaputt
                         raise ValueError
                 except ValueError:
-                    return jsonify(error=f"„{v}“ ist keine gültige Zahl."), 400
+                    # „feld“ zeigt der Oberfläche, an welchem Feld der Fehler steht (UI/UX-Audit AP-08, S.fehlschlag).
+                    return jsonify(error=f"„{v}“ ist keine gültige Zahl.", feld=f), 400
                 vals[f] = n
     if "lat" in d or "lon" in d:
         lat, lon = d.get("lat"), d.get("lon")
@@ -530,12 +531,19 @@ def update_photo(pid):
             vals["lat"] = vals["lon"] = None
             vals["geo_source"] = None
         else:
+            # „feld“ nennt die Angabe, die nicht passt – Breite vor Länge (Nachbesserung GV-A03, wie oben AP-08).
             try:
-                lat, lon = float(lat), float(lon)
+                lat = float(lat)
             except (TypeError, ValueError):
-                return jsonify(error="Ungültige Koordinaten."), 400
-            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
-                return jsonify(error="Koordinaten außerhalb des gültigen Bereichs."), 400
+                return jsonify(error="Ungültige Koordinaten.", feld="lat"), 400
+            try:
+                lon = float(lon)
+            except (TypeError, ValueError):
+                return jsonify(error="Ungültige Koordinaten.", feld="lon"), 400
+            if not -90 <= lat <= 90:
+                return jsonify(error="Koordinaten außerhalb des gültigen Bereichs.", feld="lat"), 400
+            if not -180 <= lon <= 180:
+                return jsonify(error="Koordinaten außerhalb des gültigen Bereichs.", feld="lon"), 400
             # „(manuell)“ nur, wenn sich die Position wirklich ändert (Entscheidung des Nutzers vom 01.11.2026): Schickt
             # ein Formular die alte Position unverändert mit, bleibt die Herkunft (Geotag aus dem Bild) stehen.
             if (lat, lon) != (p["lat"], p["lon"]):

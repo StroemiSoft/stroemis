@@ -150,8 +150,8 @@ def kategorie_werte(d, alt=None):
         "parent_id": kennung(e.get("parent_id"), "Oberkategorie", leer_erlaubt=True),
         "norm": text(e, "norm", "Norm", 200),
         "default_material_kind": auswahl(e.get("default_material_kind"), MATERIALARTEN, "Materialart", leer_erlaubt=True),
-        "default_interval_months": ganzzahl(e.get("default_interval_months"), "Prüfintervall (Monate)", 1, 120),
-        "default_lifetime_years": ganzzahl(e.get("default_lifetime_years"), "Lebensdauer (Jahre)", 1, 50),
+        "default_interval_months": ganzzahl(e.get("default_interval_months"), "Prüfintervall (Monate)", 1, 120, feld="default_interval_months"),
+        "default_lifetime_years": ganzzahl(e.get("default_lifetime_years"), "Lebensdauer (Jahre)", 1, 50, feld="default_lifetime_years"),
         "position": ganzzahl(e.get("position"), "Position", 0, 100000) or 0,
         # „Artikel haben eine Länge“ (Schritt 20) – wirkt auf den ganzen Teilbaum (laenge_wirksam).
         "items_have_length": int(wahr(e, "items_have_length", "Artikel haben eine Länge")),
@@ -461,8 +461,8 @@ def produkt_werte(d, alt=None, importiert=False):
         "article_no": artikelnummer(text(e, "article_no", "Artikelnummer", 80)),
         "norm": text(e, "norm", "Norm", 200),
         "material_kind": auswahl(e.get("material_kind"), MATERIALARTEN, "Materialart"),
-        "interval_months": ganzzahl(e.get("interval_months"), "Prüfintervall (Monate)", 1, 120),
-        "lifetime_years": ganzzahl(e.get("lifetime_years"), "Lebensdauer (Jahre)", 1, 50),
+        "interval_months": ganzzahl(e.get("interval_months"), "Prüfintervall (Monate)", 1, 120, feld="interval_months"),
+        "lifetime_years": ganzzahl(e.get("lifetime_years"), "Lebensdauer (Jahre)", 1, 50, feld="lifetime_years"),
         "lifetime_source": text(e, "lifetime_source", "Fundstelle der Lebensdauer", 300),
         "description": text(e, "description", "Bemerkung", 4000, einzeilig=False),
     }

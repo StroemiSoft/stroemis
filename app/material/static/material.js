@@ -222,10 +222,12 @@
     }
     $("#mat-willkommen-spaeter", dlg).addEventListener("click", () => dlg.close());
     los.addEventListener("click", () => dlg.close());     // der Link öffnet die Anleitung im neuen Tab
+    // Fokus wie in jedem Dialog (S.dialogFokus, UI/UX-Audit SN-06): am Finger der Titel, mit Maus der erste Knopf –
+    // ohne Rollen; vorher rollte erstes.focus() den Dialog bis ans Ende, Titel und Begrüßung lagen über dem Rand.
     const zeigen = () => {
       dlg.showModal();
       S.dialogVerlauf(dlg);
-      erstes.focus();
+      S.dialogFokus(dlg, erstes);
     };
     const dev = document.getElementById("dev-hinweis");
     if (dev && dev.open) dev.addEventListener("close", zeigen, { once: true });
@@ -988,23 +990,9 @@
       sel.closest(".mat-sortwahl").hidden = !frei.length;
     });
   }
-  /* Platzhalter, die nicht ins Feld passen (Plan Phase 5d, Befund 1; am 04.12.2026 entschieden: kürzerer Platzhalter bei
-     schmalem Feld): Ein Feld mit data-kurz hat kürzere Fassungen (mit „|“ getrennt, die längere zuerst); es zeigt die
-     längste, die in seine Breite passt – gemessen in der Schrift des Felds, sobald es sichtbar wird und wenn sich seine
-     Breite ändert (auch im Dialog, wenn die Produktwahl aufklappt). Vorher brach z. B. „Formular, Kategorie oder Produkt
-     suchen“ am Telefon nach „Produkt“ ab; im Katalog wechselte er fest bei 640 px. Den vollen Text tragen title bzw.
-     aria-label, wo es sie gibt. */
-  const messer = document.createElement("canvas").getContext("2d");
-  function platzhalterAnpassen(f) {
-    if (!f.isConnected || !f.getClientRects().length) return;
-    if (f.dataset.lang === undefined) f.dataset.lang = f.placeholder;
-    const st = getComputedStyle(f);
-    messer.font = `${st.fontStyle} ${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
-    const platz = f.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight);
-    const fassungen = [f.dataset.lang, ...f.dataset.kurz.split("|")];
-    const text = fassungen.find((t) => messer.measureText(t).width <= platz) || fassungen[fassungen.length - 1];
-    if (f.placeholder !== text) f.placeholder = text;
-  }
+  /* Platzhalter, die nicht ins Feld passen (Plan Phase 5d, Befund 1): Ein Feld mit data-kurz zeigt die längste seiner
+     Fassungen, die in seine Breite passt – seit dem UI/UX-Audit (11.12.2026, S6) der gemeinsame Baustein in common.js
+     für alle Module (README, „Platzhalter“). */
   /* Rahmen, in dem eine breite Tabelle seitwärts rollt (.tabelle-rand > .mat-ld-tabelle; Neubewertung 07.12.2026, C15):
      Solange seitlich noch Spalten kommen, zeigt der Rand den Schatten der Strömipedia-Tabellen (app.css, .tabelle-rand
      mit mehr-links/mehr-rechts), und der Rahmen ist mit der Tastatur erreichbar (tabindex, Name aus data-name; die
@@ -1030,16 +1018,6 @@
       rollSetzen(box);
     });
   }
-  const kurzGesehen = new WeakSet();
-  const kurzBeobachter = window.ResizeObserver ? new ResizeObserver((liste) => liste.forEach((e) => platzhalterAnpassen(e.target))) : null;
-  function platzhalterSuchen() {
-    $$("input[data-kurz]").forEach((f) => {
-      if (kurzGesehen.has(f)) return;
-      kurzGesehen.add(f);
-      if (kurzBeobachter) kurzBeobachter.observe(f); else platzhalterAnpassen(f);
-    });
-  }
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => $$("input[data-kurz]").forEach(platzhalterAnpassen));
   /* Trennpunkt am Zeilenanfang (Phase 6, F19 und B13): Ein Stück mit Trennpunkt davor (.mat-tp: „· Art.-Nr. …“,
      „· Seriennummer …“, „· ansehen · Reservierung aufheben“) bricht als Ganzes um – steht es dann vorn in der Zeile (was
      vor ihm steht, endet in einer Zeile darüber, oder es steht nichts davor), bekommt es .mat-tp-vorn: Der Punkt ist
@@ -1057,12 +1035,11 @@
     });
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(trennpunkte);
-  if (dlgEl) new MutationObserver(platzhalterSuchen).observe(dlgEl, { childList: true, subtree: true });
   let kopfGeplant = false;
   new MutationObserver(() => {
     if (kopfGeplant) return;
     kopfGeplant = true;
-    requestAnimationFrame(() => { kopfGeplant = false; kopfMehr(); sortwahlAbgleichen(); platzhalterSuchen(); rollRahmen(); trennpunkte(); pfadOben(); });
+    requestAnimationFrame(() => { kopfGeplant = false; kopfMehr(); sortwahlAbgleichen(); rollRahmen(); trennpunkte(); pfadOben(); });
   }).observe(inhalt, { childList: true, subtree: true });
   if (window.ResizeObserver) {
     let inhaltBreite = -1;
@@ -3304,7 +3281,7 @@
           catch (e) { toast(e.message, true); }
         },
         loeschen: async () => {
-          if (!(await confirm(`Ordner „${d.name}“ endgültig löschen? Danach ist er weg. Das geht nur bei einem leeren Ordner – ohne Unterordner und Artikel, ohne Prüfdurchgänge und Set-Protokolle, ohne offene Nacharbeit und ohne gesperrte Artikel, die hierher zurückkehren.`, "Löschen"))) return;
+          if (!(await confirm({ was: `Ordner „${d.name}“`, folge: "Danach ist er weg. Das geht nur bei einem leeren Ordner – ohne Unterordner und Artikel, ohne Prüfdurchgänge und Set-Protokolle, ohne offene Nacharbeit und ohne gesperrte Artikel, die hierher zurückkehren." }))) return;
           try { await api(`${API}/ordner/${d.id}`, { method: "DELETE" }); location.href = S.ziel(d.parent_id && offenbar(d.parent_id) ? `/materialablage/ordner/${d.parent_id}` : "/materialablage/bestand"); }
           catch (e) { toast(e.message, true); }
         },
@@ -4264,7 +4241,7 @@
     const mitProdukt = !gesperrt && !!a.produkt_aenderbar;
     const produktFeldHtml = mitProdukt ? `<div class="mat-ad-produkt"><label for="ad-q">Produkt</label>
         <div id="ad-produkt" class="mat-gewaehlt">${produktGewaehltHtml(a.produkt)}${a.entwurf ? "" : ' <button class="lnk" type="button" id="ad-anders">anderes Produkt</button>'}</div>
-        ${a.entwurf ? "" : `<div class="mat-produktwahl" id="ad-wahl" hidden><input type="search" id="ad-q" placeholder="Hersteller, Modell, Bemerkung, Artikelnummer …" data-kurz="Hersteller, Modell, Bemerkung …|Hersteller, Modell, Art.-Nr. …" autocomplete="off" ${TASTATUR_SUCHE}>
+        ${a.entwurf ? "" : `<div class="mat-produktwahl" id="ad-wahl" hidden><input type="search" id="ad-q" placeholder="Hersteller, Modell, Bemerkung, Artikelnummer …" data-kurz="Hersteller, Modell, Bemerkung …|Hersteller, Modell, Art.-Nr. …|Hersteller, Modell …" autocomplete="off" ${TASTATUR_SUCHE}>
           <div id="ad-treffer" class="mat-treffer"></div></div>`}
         <div class="help" id="ad-produkt-hilfe">${a.entwurf ? esc(PRODUKT_ENTWURF) : "Bis zur ersten Prüfung änderbar – danach per Änderungsantrag."}</div>
         <p class="error" id="ad-produkt-fehler" hidden></p>
@@ -4437,7 +4414,7 @@
       <p class="help">${a.stammdaten_fest ? "Seit der ersten Prüfung stehen die Stammdaten fest. " : "Der Artikel ist noch nicht geprüft – seine Stammdaten ändert der Materialwart. "}Ändere, was nicht stimmt – ein Materialwart des Ordners bestätigt oder lehnt ab, du bekommst Bescheid.${a.stammdaten_fest ? " Festgeschriebene Protokolle behalten die alten Angaben." : ""}</p>
       ${mitProdukt ? `<div class="mat-ad-produkt"><label for="aa-q">Produkt</label>
         <div id="aa-produkt" class="mat-gewaehlt">${produktGewaehltHtml(a.produkt)} <button class="lnk" type="button" id="aa-anders">anderes Produkt</button></div>
-        <div class="mat-produktwahl" id="aa-wahl" hidden><input type="search" id="aa-q" placeholder="Hersteller, Modell, Bemerkung, Artikelnummer …" data-kurz="Hersteller, Modell, Bemerkung …|Hersteller, Modell, Art.-Nr. …" autocomplete="off" ${TASTATUR_SUCHE}>
+        <div class="mat-produktwahl" id="aa-wahl" hidden><input type="search" id="aa-q" placeholder="Hersteller, Modell, Bemerkung, Artikelnummer …" data-kurz="Hersteller, Modell, Bemerkung …|Hersteller, Modell, Art.-Nr. …|Hersteller, Modell …" autocomplete="off" ${TASTATUR_SUCHE}>
           <div id="aa-treffer" class="mat-treffer"></div></div>
         <p class="error" id="aa-produkt-fehler" hidden></p>
         <div class="notice small" id="aa-folgen" hidden></div></div>`
@@ -4547,13 +4524,14 @@
     inhalt.innerHTML = `<div class="page-head"><h1>Artikel anlegen${infoKnopf("Artikel anlegen", "Neu angelegte Artikel stehen auf <strong>neu</strong>, bis ein Prüfer die Eingangsprüfung gemacht hat – erst sie gibt sie frei und setzt die erste Fälligkeit." + mehrDazu("artikel_neu"))}</h1></div>
       <div class="mat-formular">
         <label for="an-q">Produkt aus dem Katalog (Pflicht)</label>
-        <div class="mat-produktwahl"><input type="search" id="an-q" aria-required="true" placeholder="Hersteller, Modell, Bemerkung, Artikelnummer …" data-kurz="Hersteller, Modell, Bemerkung …|Hersteller, Modell, Art.-Nr. …" autocomplete="off" ${TASTATUR_SUCHE}>
+        <div class="mat-produktwahl"><input type="search" id="an-q" aria-required="true" placeholder="Hersteller, Modell, Bemerkung, Artikelnummer …" data-kurz="Hersteller, Modell, Bemerkung …|Hersteller, Modell, Art.-Nr. …|Hersteller, Modell …" autocomplete="off" ${TASTATUR_SUCHE}>
           <div id="an-treffer" class="mat-treffer"></div></div>
         <div id="an-produkt" class="mat-gewaehlt" hidden></div>
         <p class="help">Fehlt das Produkt im Katalog? <button type="button" class="lnk" data-act="melden">Fehlendes Produkt melden</button>
           – die Material-Verwaltung nimmt es auf, du bekommst Bescheid.</p>
         <label for="an-ordner">Ordner</label><select id="an-ordner">${wahl.html}</select>
-        <label for="an-sn">Seriennummer des Herstellers${infoKnopf("Seriennummer des Herstellers", "Ohne Herstellernummer vergibt das System eine eindeutige (STR-…), die dann am Artikel angebracht wird. Die Inventarnummer vergibt immer das System." + mehrDazu("nummern"))}</label><input type="text" id="an-sn" maxlength="80" placeholder="leer lassen, wenn der Hersteller keine vergibt" data-kurz="leer lassen, wenn keine vergeben" ${TASTATUR_NUMMER}>
+        <label for="an-sn">Seriennummer des Herstellers${infoKnopf("Seriennummer des Herstellers", "Ohne Herstellernummer vergibt das System eine eindeutige (STR-…), die dann am Artikel angebracht wird. Die Inventarnummer vergibt immer das System." + mehrDazu("nummern"))}</label><input type="text" id="an-sn" maxlength="80" aria-describedby="an-sn-hilfe" ${TASTATUR_NUMMER}>
+        <p class="help" id="an-sn-hilfe">Leer lassen, wenn der Hersteller keine vergibt.</p>
         <div class="field-row"><div><label for="an-herst">Herstellung (Monat)</label>${datumFeld("an-herst", "", "monat")}</div>
           <div><label for="an-kauf">Kauf (Monat)</label>${datumFeld("an-kauf", "", "monat")}</div></div>
         <div class="field-row"><div><label for="an-erst">Erstgebrauch (Monat)</label>${datumFeld("an-erst", "", "monat")}</div>
@@ -4852,7 +4830,7 @@
         ? ` · <a href="/materialablage/katalog/formulare?kategorie=${k.id}">Prüfformulare (${k.formulare || 0})</a>` : ""}`;
       // Suchzeile ganz oben über der Überschrift wie auf den übrigen Seiten des Moduls (Wunsch vom 04.11.2026; vorher unter
       // Kopf und Kategorie über der Liste).
-      inhalt.innerHTML = `<div class="mat-suchzeile mat-suchzeile-kopf"><input type="search" id="kat-q" placeholder="${KAT_SUCHE}" data-kurz="Hersteller, Modell, Art.-Nr., Norm|Hersteller, Modell, Art.-Nr."
+      inhalt.innerHTML = `<div class="mat-suchzeile mat-suchzeile-kopf"><input type="search" id="kat-q" placeholder="${KAT_SUCHE}" data-kurz="Hersteller, Modell, Art.-Nr., Norm|Hersteller, Modell, Art.-Nr.|Hersteller, Modell …"
           aria-label="${KAT_SUCHE}" title="${KAT_SUCHE}" value="${esc(q)}" autocomplete="off" ${TASTATUR_SUCHE}></div>
         <div class="page-head"><h1>Katalog${anleitungKopf("katalog")}</h1>
           <div class="btn-row">${DARF.katalog ? '<button class="btn secondary" data-act="kat-neu"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Kategorie<span class="k-anlegen"> anlegen</span></span></button><button class="btn secondary" data-act="produkt-neu"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Produkt<span class="k-anlegen"> anlegen</span></span></button>' : ""}
@@ -5380,13 +5358,13 @@
     const oben = kats.find((x) => x.id === k.parent_id);
     const geerbt = !!(oben && oben.laenge_wirksam);
     dialog(`<h2>${neu ? "Kategorie anlegen" : "Kategorie bearbeiten"}</h2>
-      <label for="kd-name">Name (Pflicht)</label><input type="text" id="kd-name" value="${esc(k.name || "")}" maxlength="120">
+      <label for="kd-name">Name (Pflicht)</label><input type="text" id="kd-name" data-feld="name" value="${esc(k.name || "")}" maxlength="120">
       <label for="kd-parent">Oberkategorie</label><select id="kd-parent"><option value="">– oberste Ebene –</option>${kategorieOptionen(kats, k.parent_id, k.id)}</select>
-      <label for="kd-norm">Norm</label><input type="text" id="kd-norm" value="${esc(k.norm || "")}" maxlength="200" placeholder="z. B. EN 361" ${TASTATUR_NUMMER}>
+      <label for="kd-norm">Norm</label><input type="text" id="kd-norm" data-feld="norm" value="${esc(k.norm || "")}" maxlength="200" placeholder="z. B. EN 361" ${TASTATUR_NUMMER}>
       <div class="field-row"><div><label for="kd-art">Materialart (Vorgabe für Produkte)</label><select id="kd-art"><option value="">–</option>
           ${Object.entries(MATERIALART).map(([w, t]) => `<option value="${w}" ${k.default_material_kind === w ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></div>
-        <div><label for="kd-int">Prüfintervall (Monate, Vorgabe)</label><input type="number" id="kd-int" min="1" max="120" value="${k.default_interval_months || ""}"></div></div>
-      <label for="kd-ld">Lebensdauer (Jahre, Vorschlag – nur textil)${infoKnopf("Lebensdauer", "Nur ein Vorschlag beim Anlegen eines Produkts: Die Lebensdauer steht am Produkt, aus der Anleitung des Herstellers.")}</label><input type="number" id="kd-ld" min="1" max="50" value="${k.default_lifetime_years || ""}">
+        <div><label for="kd-int">Prüfintervall (Monate, Vorgabe)</label><input type="number" id="kd-int" data-feld="default_interval_months" min="1" max="120" value="${k.default_interval_months || ""}"></div></div>
+      <label for="kd-ld">Lebensdauer (Jahre, Vorschlag – nur textil)${infoKnopf("Lebensdauer", "Nur ein Vorschlag beim Anlegen eines Produkts: Die Lebensdauer steht am Produkt, aus der Anleitung des Herstellers.")}</label><input type="number" id="kd-ld" data-feld="default_lifetime_years" min="1" max="50" value="${k.default_lifetime_years || ""}">
       <label class="inline mat-kd-laenge"><input type="checkbox" id="kd-laenge" ${k.items_have_length ? "checked" : ""}> Artikel haben eine Länge${infoKnopf("Artikel haben eine Länge", "Seile und Meterware: Artikel dieser Kategorie und aller Unterkategorien bekommen ein Feld „Länge (m)“; ein Prüfpunkt „Länge“ fragt sie bei der Prüfung ab.")}</label>
       ${geerbt ? '<div class="help">Hier schon durch eine Oberkategorie gesetzt.</div>' : ""}
       ${neu ? "" : '<p class="notice" id="kd-folgen" aria-live="polite" hidden></p>'}
@@ -5405,7 +5383,7 @@
         try {
           const r = neu ? await api(`${API}/kategorien`, { method: "POST", body: daten }) : await api(`${API}/kategorien/${k.id}`, { method: "PUT", body: daten });
           dlg.close(); location.href = S.ziel(`/materialablage/katalog?kategorie=${r.kategorie.id}`);
-        } catch (e) { toast(e.message, true); }
+        } catch (e) { S.fehlschlag($("#kd-ok", body), e, body); }   // am Feld, nicht als Meldung oben (UI/UX-Audit MK-05)
       };
     });
   }
@@ -5467,8 +5445,8 @@
       ${zeile([mit("article_no") && `<div><label for="pd-art">Artikelnummer des Herstellers</label><input type="text" id="pd-art" value="${esc(p.article_no || "")}" maxlength="80" ${TASTATUR_NUMMER}><div class="help" id="pd-art-hilfe"></div></div>`,
         mit("norm") && `<div><label for="pd-norm">Norm</label>${textfeld("pd-norm", p.norm, ` maxlength="200" ${TASTATUR_NUMMER}${zu("norm")}`)}${q("norm")}</div>`])}
       ${zeile([mit("material_kind") && `<div><label for="pd-mk">Materialart</label><select id="pd-mk"${zu("material_kind")}>${Object.entries(MATERIALART).map(([w, t]) => `<option value="${w}" ${p.material_kind === w ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>${q("material_kind")}</div>`,
-        mit("interval_months") && `<div><label for="pd-int">Prüfintervall (Monate)</label><input type="number" id="pd-int" min="1" max="120" value="${p.interval_months || ""}"${zu("interval_months")}><div class="help" id="pd-int-hilfe"></div>${q("interval_months")}</div>`])}
-      ${zeile([mit("lifetime_years") && `<div><label for="pd-ld">Lebensdauer (Jahre)</label><input type="number" id="pd-ld" min="1" max="50" value="${p.lifetime_years || ""}"${zu("lifetime_years")}><div class="help" id="pd-ld-hilfe"></div>${q("lifetime_years")}</div>`,
+        mit("interval_months") && `<div><label for="pd-int">Prüfintervall (Monate)</label><input type="number" id="pd-int" data-feld="interval_months" min="1" max="120" value="${p.interval_months || ""}"${zu("interval_months")}><div class="help" id="pd-int-hilfe"></div>${q("interval_months")}</div>`])}
+      ${zeile([mit("lifetime_years") && `<div><label for="pd-ld">Lebensdauer (Jahre)</label><input type="number" id="pd-ld" data-feld="lifetime_years" min="1" max="50" value="${p.lifetime_years || ""}"${zu("lifetime_years")}><div class="help" id="pd-ld-hilfe"></div>${q("lifetime_years")}</div>`,
         mit("lifetime_source") && `<div><label for="pd-lq">Fundstelle der Lebensdauer</label>${textfeld("pd-lq", p.lifetime_source, ` maxlength="300" placeholder="z. B. Gebrauchsanleitung, Kap. 9"${zu("lifetime_source")}`)}${q("lifetime_source")}</div>`])}`;
   }
   /* Hilfen und Prüfungen der Felder aus produktFelderHtml: Intervall und Lebensdauer je Kategorie und Materialart (Metall
@@ -5858,8 +5836,8 @@
       "dok-name": (b) => {
         const d = docs().find((x) => x.id === +b.dataset.id);
         dialog(`<h2>Dokument umbenennen</h2>
-          <p class="help">Nur der Name ändert sich – Datei, Version und Prüfsumme bleiben. Alte Protokolle zeigen den Namen vom Prüftag.</p>
-          <label for="dn-titel">Name</label><input type="text" id="dn-titel" maxlength="200" value="${esc(d.title)}">
+          <p class="help">Nur der Titel ändert sich – Datei, Version und Prüfsumme bleiben. Alte Protokolle zeigen den Titel vom Prüftag.</p>
+          <label for="dn-titel">Titel</label><input type="text" id="dn-titel" data-feld="title" maxlength="200" value="${esc(d.title)}">
           <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button><button class="btn" id="dn-ok" type="button">Speichern</button></div>`,
         (dlg, body) => {
           const feld = $("#dn-titel", body);
@@ -5992,7 +5970,7 @@
   function dokumenteDialog(url, danach) {
     const eintraege = [];
     dialog(`<h2>Dokumente anlegen</h2>
-      <div class="mat-ablage" id="dm-ablage">
+      <div class="mat-ablage feld-gruppe" id="dm-ablage">
         <p><span class="nur-maus"><strong>Dateien hierher ziehen</strong> oder </span><label class="btn secondary small">Dateien wählen<input type="file" id="dm-dateien" class="mat-datei" accept="application/pdf,image/jpeg,image/png,image/webp" multiple></label></p>
         <p class="help">PDF oder Bild, bis 50 MB je Datei – gern mehrere auf einmal.</p>
       </div>
@@ -6022,6 +6000,7 @@
       }
       function hinzufuegen(dateien) {
         merken();
+        S.feldOk($("#dm-dateien", body));
         for (const f of dateien) {
           const endung = (f.name.match(/\.[^.]+$/) || [""])[0].toLowerCase();
           if (!DOK_ENDUNGEN.includes(endung)) { toast(`„${f.name}“: nur PDF oder Bild (JPEG, PNG, WebP).`, true); continue; }
@@ -6044,11 +6023,12 @@
         ablage.classList.remove("ueber");
         if (ev.dataTransfer && ev.dataTransfer.files.length) hinzufuegen(Array.from(ev.dataTransfer.files));
       }, { signal: weg.signal });
-      $("#dm-link", body).onclick = () => { merken(); eintraege.push({ datei: null, url: "", titel: "", art: "", version: "" }); zeichnen(); fokus($(".mat-dokzeile:last-child .dm-url", liste)); };
+      $("#dm-link", body).onclick = () => { merken(); S.feldOk($("#dm-dateien", body)); eintraege.push({ datei: null, url: "", titel: "", art: "", version: "" }); zeichnen(); fokus($(".mat-dokzeile:last-child .dm-url", liste)); };
       $("#dm-ok", body).onclick = async (ev) => {
         const knopf = ev.currentTarget;
         merken();
-        if (!eintraege.length) { toast("Bitte zuerst Dateien wählen oder hineinziehen.", true); return; }
+        // Am Feld unter der Ablage, nicht als Meldung, die nach dem Schließen stehen blieb (UI/UX-Audit MK-05).
+        if (!eintraege.length) { S.feldFehler($("#dm-dateien", body), "Bitte zuerst Dateien wählen oder hineinziehen."); return; }
         eintraege.forEach((e) => {
           e.fehler = !e.art ? "Bitte die Art wählen." : !e.datei && !/^https?:\/\/\S+/.test(e.url || "") ? "Bitte eine Adresse mit https:// angeben." : "";
         });
@@ -6754,7 +6734,8 @@
         <p class="help">Der Punkt kommt ans Ende der gewählten Gruppe oder Untergruppe – in der Gruppe vor ihre Untergruppen.</p>
         <div class="fp-gruppenwahl" role="radiogroup" aria-label="Gruppe">${wahl}
           <label class="fp-wahl"><input type="radio" name="fp-ziel" value="neu"> <span>Neue Gruppe</span></label>
-          <input type="text" id="fp-neue-gruppe" maxlength="80" placeholder="Name der neuen Gruppe (leer: ohne Gruppe)" aria-label="Name der neuen Gruppe"></div>
+          <input type="text" id="fp-neue-gruppe" maxlength="80" placeholder="Name der neuen Gruppe" aria-label="Name der neuen Gruppe" aria-describedby="fp-neue-gruppe-hilfe">
+          <p class="help" id="fp-neue-gruppe-hilfe">Bleibt der Name leer, steht der Punkt ohne Gruppe.</p></div>
         <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button><button class="btn" id="fp-gruppe-ok" type="button">Verschieben</button></div>`,
       (dlg, body) => {
         const feld = $("#fp-neue-gruppe", body);
@@ -7251,6 +7232,13 @@
      (lebensdauer.formular_json) mit Zeitraum, Klassen, letzter Angabe und der Vorschau je Klasse; die Vorschau zeichnet
      nutzungStand ohne Anfrage, gespeichert wird beim Wählen (PUT „nutzung“). */
   const NUTZUNG_AB = { pruefung: "", erstgebrauch: " (ab Erstgebrauch)", herstellung: " (ab Herstellung)" };
+  // Kurzform der Wahl („1–2x“ statt „1–2x seit der letzten Prüfung“), wenn das Feld zu schmal ist – die Überschrift sagt
+  // es schon (UI/UX-Audit MP-09; Platzhalter-Baustein in common.js). Der Wortlaut der Wahl bleibt (Wunsch vom 30.11.2026).
+  const nutzungKurz = (k) => {
+    const t = k.formular || k.label || "";
+    const kurz = t.replace(/\s+seit der letzten Prüfung$/, "");
+    return kurz !== t ? ` data-kurz="${esc(kurz)}"` : "";
+  };
   function nutzungHtml(n) {
     if (!n) return "";
     const z = n.zeitraum;
@@ -7263,7 +7251,7 @@
       ${z ? `<p class="small mat-nutzung-zeitraum" id="pr-nutzung-zeitraum">${esc(fmtTag(z.von))} bis ${esc(fmtTag(z.bis))} · ${plural(z.tage, "Tag", "Tage")}${NUTZUNG_AB[z.ab] || ""}</p>` : ""}
       <select id="pr-nutzung"${z || letzte || n.vorbelegt ? ` aria-describedby="${[z && "pr-nutzung-zeitraum", letzte && "pr-nutzung-letzte", n.vorbelegt && "pr-nutzung-vorbelegt"].filter(Boolean).join(" ")}"` : ""} aria-required="true">
         ${n.wahl ? "" : '<option value="" selected>Bitte wählen</option>'}
-        ${n.klassen.map((k) => `<option value="${esc(k.code)}"${k.code === n.wahl ? " selected" : ""}>${esc(k.formular || k.label)}</option>`).join("")}</select>
+        ${n.klassen.map((k) => `<option value="${esc(k.code)}"${k.code === n.wahl ? " selected" : ""}${nutzungKurz(k)}>${esc(k.formular || k.label)}</option>`).join("")}</select>
       ${letzte ? `<p class="help" id="pr-nutzung-letzte">${letzte}</p>` : ""}
       ${n.vorbelegt ? `<p class="help" id="pr-nutzung-vorbelegt">Vorausgewählt: ${n.vorbelegt.ordner ? `Startklasse von „${esc(n.vorbelegt.ordner)}“` : "Vorgabe ohne Startklasse"} – ändere sie, wenn der Artikel öfter oder seltener genutzt wurde.</p>` : ""}
       <div id="pr-nutzung-stand">${nutzungStand(n)}</div></div></div>`;
@@ -8013,7 +8001,7 @@
     function anhaengeHtml() {
       const neu = bearbeitbar() ? `<div class="mat-anhang-neu">
           <div class="field-row"><div><label for="ah-art">Art</label><select id="ah-art">${Object.entries(ANHANGART).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select></div>
-            <div><label for="ah-titel">Titel</label><input type="text" id="ah-titel" maxlength="160" placeholder="z. B. Prüfkarte des Herstellers"></div></div>
+            <div><label for="ah-titel">Titel</label><input type="text" id="ah-titel" maxlength="160" placeholder="z. B. Prüfkarte des Herstellers" data-kurz="z. B. Prüfkarte"></div></div>
           <div class="btn-row"><label class="btn secondary small">Seite fotografieren<input type="file" accept="image/*" capture="environment" id="ah-kamera" class="mat-datei"></label>
             <label class="btn secondary small">Dateien wählen<input type="file" accept="application/pdf,image/*" multiple id="ah-dateien" class="mat-datei"></label></div>
           <ol class="mat-scan" id="ah-seiten"></ol>
@@ -8524,7 +8512,7 @@
             // Ohne Feld: die Meldung als Toast; der Knopf bleibt gesperrt, solange nicht alles abgehakt ist (knopfFrei).
             S.fehlschlag(null, e);
             const ae = document.activeElement;
-            if (!knopf.disabled && (!ae || ae === document.body || ae === dlg)) knopf.focus();
+            if (!knopf.disabled && (S.fokusFrei() || ae === dlg)) knopf.focus();
           }
         }
         knopf.onclick = festschreiben;

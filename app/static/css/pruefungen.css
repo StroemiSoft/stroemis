@@ -635,7 +635,7 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
 .kriterien-ergebnis li.nein { color: var(--status-gesperrt-text); }
 /* In "je TN" folgt die Liste direkt auf die Knopfzeile, außerhalb des Knopfs – mit deren Innenabstand. */
 .zellen-liste .kriterien-ergebnis { padding: 0 4px 8px; }
-.pruef-dlg textarea.fehler, .pruef-dlg input.fehler { border-color: var(--rot); outline: 2px solid var(--rot); }
+/* Fehler am Feld: nur noch aria-invalid (app.css, S.feldFehler) – die zweite Markierung .fehler ist weg (UI/UX-Audit, DS-10). */
 .pruef-dlg .zeitfeld { max-width: 160px; font-variant-numeric: tabular-nums; font-size: 1.1rem; }
 .pruef-dlg .zeit-zeile { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .pruef-dlg .zeit-zeile .help { margin: 0; }

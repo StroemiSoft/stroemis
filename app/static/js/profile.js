@@ -1,7 +1,10 @@
+/* Fehler stehen am Feld (S.fehlschlag mit „feld“ der Antwort, UI/UX-Audit OK-04) – vorher nur als Meldung unten, die
+   nach vier Sekunden verschwand; der Toast bleibt für Erfolg und Fehler ohne Feld. */
 (function () {
   const fp = document.getElementById("f-profile");
   fp.addEventListener("submit", async (e) => {
     e.preventDefault();
+    const knopf = e.submitter || fp.querySelector("button[type=submit]");
     try {
       await S.api("/api/me", { method: "PUT", body: {
         name: fp.querySelector("#name").value, gliederung: fp.querySelector("#gliederung").value,
@@ -10,7 +13,7 @@
       const u = document.querySelector(".nav .user");
       // Das Leerzeichen am Ende trennt Name und „Profil“ beim Vorlesen; zu sehen ist der Rand aus app.css.
       if (u) u.textContent = (fp.querySelector("#name").value || STROEMIS.user.email) + " ";
-    } catch (err) { S.toast(err.message, true); }
+    } catch (err) { S.fehlschlag(knopf, err, fp); }
   });
 
   /* Profilbild. Der Dateiwähler bleibt verborgen und wird über den Knopf ausgelöst – ein
@@ -84,12 +87,13 @@
   const fpw = document.getElementById("f-password");
   fpw.addEventListener("submit", async (e) => {
     e.preventDefault();
+    const knopf = e.submitter || fpw.querySelector("button[type=submit]");
     const p1 = fpw.querySelector("#password").value, p2 = fpw.querySelector("#password2").value;
-    if (p1 !== p2) return S.toast("Die neuen Passwörter stimmen nicht überein.", true);
+    if (p1 !== p2) return S.feldFehler(fpw.querySelector("#password2"), "Die neuen Passwörter stimmen nicht überein.");
     try {
       await S.api("/api/me/password", { method: "PUT", body: { current: fpw.querySelector("#current").value, password: p1 } });
       S.toast("Passwort geändert");
       fpw.reset();
-    } catch (err) { S.toast(err.message, true); }
+    } catch (err) { S.fehlschlag(knopf, err, fpw); }
   });
 })();

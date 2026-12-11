@@ -534,7 +534,7 @@ def konto_loeschen(u, d, s):
     folgen = text(s, "dialog[open] #u-folgen")
     n = u.sql("SELECT COUNT(*) AS n FROM mat_item_change WHERE created_by = ? AND group_id IS NULL", (pid,))[0]["n"]
     assert n > 1 and f"{n} Änderungsanträge behalten den Namen." in folgen, (n, folgen)
-    tippe(s, "dialog[open] [data-close]")
+    tippe(s, "dialog[open] #c-no")              # Rückfrage nach S.confirm (UI/UX-Audit 11.12.2026, LS-07)
     alle_zu(s)
     assert u.sql("SELECT COUNT(*) AS n FROM users WHERE id = ?", (pid,))[0]["n"] == 1
 

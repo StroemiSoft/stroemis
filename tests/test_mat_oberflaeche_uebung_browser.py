@@ -101,7 +101,9 @@ def angebot_und_profil(u, breite, hoehe, touch):
         assert w["knoepfe"] == [["Später", "btn secondary"], ["Anleitung lesen", "btn secondary"], ["Übung starten", "btn"]], w
         assert w["satzDa"] and w["satz"] == SATZ_ANGEBOT, w
         assert w["wieder"].startswith("Beides findest du jederzeit wieder: die Übung im Profil unter „Einführungen“"), w
-        assert w["fokus"] == "mat-willkommen-uebung-los", w
+        # Seit dem UI/UX-Audit (11.12.2026, SN-06): am Finger hat der Titel den Fokus (der Dialog beginnt oben), mit der
+        # Maus „Übung starten“.
+        assert w["fokus"] == ("mat-willkommen-titel" if touch else "mat-willkommen-uebung-los"), w
         if touch:
             assert min(w["hoehen"]) >= 44, w
         # „Später“: abgelehnt wie „Nicht jetzt“ – danach weder Karte noch Toast.
