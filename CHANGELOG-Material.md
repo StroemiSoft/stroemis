@@ -16808,18 +16808,23 @@ Wort je Sache in allen Modulen; kein Schemaschritt (Schema bleibt 42), keine Än
 Journal-Export behalten ihren Wortlaut (die Wertelisten in `models.py` bleiben).
 
 - **Zahlen mit Komma (TX-03):** neue Helfer in `common.js` – `S.zahl(wert, stellen, { gruppen })` (Intl.NumberFormat
-  de-DE), `S.groesse(bytes)` (1 024 Byte je kB; unter 10 kB eine Stelle, 0 Byte „leer“; MB und GB mit einer Stelle) und
+  de-DE), `S.groesse(bytes)` (1 024 Byte je kB; unter 10 kB eine Stelle, bis 999 kB ganze kB, darüber MB bzw. ab 1 000 MB GB mit
+  einer Stelle – nie „1.022 kB“, die Grenzen runden wie die Anzeige; 0 Byte „leer“) und
   `S.groesseMb(mb)`. Sie ersetzen die eigenen Formatierer in Materialablage (Länge, Prozent, je Jahr, Dateigrößen),
   Strömipedia (Verlauf „2,7 kB“ statt „2.8 kB“, Anhänge, ZIP-Import), Ankerplätze (Hochladen, Entfernung) und Riegenkarten
   (Hochladegrenze). Server-Meldungen schreiben „kB“ statt „KB“, die Größengrenze des Katalogimports mit Komma.
 - **Prüfformular-Version (TX-04):** Eine nie aktivierte Version heißt auch im Detail „Entwurf“ (vorher „inaktiv“), der
-  Reiter nennt „Version 1“ wie die h1 (vorher „v1“).
+  Reiter nennt „Version 1“ wie die h1 (vorher „v1“). Eine Version, die einmal galt („Gültig ab …“) und abgelöst ist, heißt
+  in Liste und Detail „inaktiv“, auch wenn nie mit ihr geprüft wurde (`neueste_version.entwurf` der Formularliste nur
+  noch ohne `valid_from`).
 - **Filter wie Reiter (TX-09):** Statusfilter der Prüfungen, des Bestands, des Prüfdurchgangs, der Meldungen und Anträge,
   der Importnacharbeit und die Kommentarfilter der Strömipedia: Wort groß, Zahl ohne Klammer als graue Marke
-  („Offen 17“ statt „offen (17)“; bei Anträgen „Offen 5“ mit „zu entscheiden“ für Vorleser).
+  („Offen 17“ statt „offen (17)“). Bei den Anträgen zählt die Zahl nur, was das Konto entscheidet, die Liste zeigt auch
+  die eigenen offenen – die Marke sagt das sichtbar („Offen 5 zu entscheiden“). Der Satz „Gefiltert: Status „…““ über dem
+  Bestand schreibt den Status wie der Filter („Überfällig“).
 - **Groß- und Kleinschreibung (TX-10, TX-11):** Auswahlwerte beginnen groß – Prüfart in h1, Reiter und Listen
   („Periodische Prüfung“, „Außerplanmäßige Prüfung“), Ordnerart („Persönlich“, „Sonstiges“), Material („Textil“),
-  Anhangart, Aussonderungsgrund, Freigaben („Lesen“, „Verwalten“), Optionen („Alle“, „Ja“, „Nein“, „Bitte wählen“).
+  Anhangart, Aussonderungsgrund (Dialog und Detail der Aussonderung – im Nachweis, PDF und CSV bleibt „irreparabel“), Freigaben („Lesen“, „Verwalten“), Optionen („Alle“, „Ja“, „Nein“, „Bitte wählen“).
   Statusmarken bleiben klein („überfällig“, „einsatzbereit“).
 - **Begriffe (TX-12, TX-13, TX-15, TX-19, TX-22, TX-26):** „Prüfdurchgang beenden“ (statt „Durchgang beenden“), die
   Rückfrage nennt „Journal“; „Kopie anlegen“ statt „Duplizieren“/„Kopieren“ (Strömipedia, Riegenkarten); „… anzeigen“
@@ -16827,8 +16832,9 @@ Journal-Export behalten ihren Wortlaut (die Wertelisten in `models.py` bleiben).
   „Ansprechperson“ statt „Ansprechpartner“ (Ankerplätze, Profil), „Referierende“ und „Helfende“ in den Riegenkarten;
   Leitstelle „Protokoll der globalen Suche“ (statt „Globale Suchen (Materialablage)“).
 - **Blättern und Platzhalter (TX-14, TX-16):** „‹ Zurück“ / „Weiter ›“ überall (Prüfungen, Bestand, Leitstelle statt
-  „Neuere“/„Ältere“), „Weitere anzeigen“; die Personensuche nennt Gegenstand und Mindestlänge („Name – ab 3 Zeichen“,
-  „Name oder E-Mail – ab 2 Zeichen“, Strömipedia „Name oder Gliederung“).
+  „Neuere“/„Ältere“), „Weitere anzeigen“; die Personensuche nennt Gegenstand und Mindestlänge, wo sie ins Feld passt
+  („Name – ab 3 Zeichen“; Riegenkarten „Name oder E-Mail“, „ab 2 Zeichen“ im Hilfetext darüber – am Telefon schnitt das
+  Feld den längeren Platzhalter ab; Strömipedia „Name oder Gliederung“).
 - **Titel = h1 (TX-20):** „Passwort zurücksetzen“ (Seite /forgot), „Profil“ (h1 vorher „Mein Profil“), Mängelübersicht
   der Riegenkarten im Druck; Prüfdurchgänge heißen in Titeln „Prüfdurchgang“.
 - **Meldungen (TX-21):** Ohne Text vom Server sagt `S.api` (und `public.js`), was passiert ist und was zu tun ist
@@ -16842,4 +16848,5 @@ Journal-Export behalten ihren Wortlaut (die Wertelisten in `models.py` bleiben).
 - **Mitgezogen:** README (Absatz „Wortlaut, app-weit“), `docs/Editor - Bedienung und Kuerzel.md`, die Übungen der
   Strömipedia und Riegenkarten, Tests mit den alten Wörtern.
 - **Test:** `tests/test_ux_gt_texte.py` (Helfer, Ersatztext, Titel, du-Form, Strömipedia, Riegenkarten, Ankerplätze,
-  Materialablage bei 390 Touch und 1280).
+  Materialablage bei 390 Touch und 1280; Grenzen von `S.groesse`, Platzhalter am Telefon, Satz „Gefiltert“, Grund der
+  Aussonderung, abgelöste Formularversion), `test_mat_antrag_browser` (sichtbares „zu entscheiden“).

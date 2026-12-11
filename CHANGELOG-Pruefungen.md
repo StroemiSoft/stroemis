@@ -1061,7 +1061,7 @@ Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md; hier, was die Riegen
 - „Importieren“ im Kopf und im Menü „Mehr“ (statt „Import“), Dialog „Teilnehmerliste importieren“ (+ „– Vorschau“).
 - „Kopie anlegen“ im Menü eines Lehrgangs (statt „Kopieren“), Dialog „Kopie des Lehrgangs anlegen“ mit Fuß „Anlegen“;
   auch „Lehrgang anlegen“ schließt mit „Anlegen“.
-- Funktionen in der Auswahlliste: „Referierende“ und „Helfende“; Platzhalter der Personensuche „Name oder E-Mail – ab 2
-  Zeichen“. Die Rollen „Ausbilder“ und „Prüfer“ bleiben.
+- Funktionen in der Auswahlliste: „Referierende“ und „Helfende“; Platzhalter der Personensuche „Name oder E-Mail“, die
+  Mindestlänge im Hilfetext darüber („… (ab 2 Zeichen).“ – der längere Platzhalter wurde am Telefon abgeschnitten). Die Rollen „Ausbilder“ und „Prüfer“ bleiben.
 - Hochladegrenze mit Komma (`S.groesseMb`), Seitentitel der Mängelübersicht wie die h1.
 - Test: `tests/test_ux_gt_texte.py` (Riegenkarten).
