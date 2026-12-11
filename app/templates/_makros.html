@@ -1,5 +1,11 @@
 {# Gemeinsame Makros für die Vorlagen. Einbinden: {% from "_makros.html" import info %} #}
 
+{# Gezeichnetes Bedienzeichen aus _symbole.html (DS-04): {{ symbol("menue") }} – dasselbe Markup wie S.symbol in common.js.
+   Wird nicht vorgelesen; den Namen trägt der Knopf (aria-label oder Text). klasse: zusätzliche Klasse am <svg>. #}
+{% macro symbol(name, klasse="") -%}
+<svg class="sym{% if klasse %} {{ klasse }}{% endif %}" aria-hidden="true" focusable="false"><use href="#sym-{{ name }}"></use></svg>
+{%- endmacro %}
+
 {# Info zu einem Begriff (designsprache „Info-Symbol „i““): dasselbe Markup wie S.info in common.js – Verhalten (Hover,
    Fokus, Antippen, Esc) kommt von dort, das Aussehen aus app.css (.info). Der Text der Info steht im Rumpf des Aufrufs:
      {% call info("profilbild", "Profilbild") %}Es steht neben deinem Namen …{% endcall %}

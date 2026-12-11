@@ -62,7 +62,7 @@
 @media (min-width: 761px) and (min-height: 801px) {
   .pruef details.lg-kopf > summary { display: none; }
 }
-.pruef .reiter-kleben { position: sticky; top: var(--reiter-oben, var(--topbar)); z-index: 30; background: var(--weiss); margin: 8px 0 16px; padding-top: 6px; }
+.pruef .reiter-kleben { position: sticky; top: var(--reiter-oben, var(--topbar)); z-index: var(--z-leiste); background: var(--weiss); margin: 8px 0 16px; padding-top: 6px; }
 .pruef .reiter-kleben .su-banner { position: static; margin: 0 0 6px; }
 .pruef .reiter-kleben .c-tabs.reiter { margin: 0; }
 
@@ -96,7 +96,8 @@
 .tn-bild {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
   width: max(28px, 1.75rem); height: max(28px, 1.75rem); border-radius: 50%; overflow: hidden;
-  background: var(--rot-hell); color: var(--rot-auf-flaeche); font-size: var(--fs-marke); font-weight: 700; letter-spacing: .02em; line-height: 1;
+  /* Personen grau statt hellrot (UI/UX-Audit 11.12.2026, DS-08): In der Matrix stand der rote Kreis neben roten Mängeln. */
+  background: var(--grau-hell); color: var(--anthrazit); box-shadow: inset 0 0 0 1px var(--linie); font-size: var(--fs-marke); font-weight: 700; letter-spacing: .02em; line-height: 1;
 }
 .tn-bild img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tn-bild.mit { background: var(--grau-hell); }
@@ -106,12 +107,12 @@
 .tn-bild.gross { width: 76px; height: 76px; font-size: min(1.7rem, 30px); }
 /* Ein echtes Bild ist antippbar (Leuchtkasten); der Rahmen zeigt es beim Überfahren und im Fokus. */
 .tn-bild.klick { cursor: zoom-in; }
-.tn-bild.klick:focus-visible { outline: 2px solid var(--anthrazit); outline-offset: 1px; }
+.tn-bild.klick:focus-visible { outline: var(--fokus-linie); outline-offset: 1px; }
 @media (hover: hover) and (pointer: fine) { .tn-bild.klick:hover { outline: 2px solid var(--anthrazit); outline-offset: 1px; } }
 /* Groß heißt groß (Wunsch des Nutzers, 04.12.2026): bis 720 px breit, höchstens so hoch, wie der Leuchtkasten es
    erlaubt (92vh, am Telefon 55vh – app.css), ganzes Bild ohne Zuschnitt aus der großen Fassung (bild_gross). Ältere
    Bilder gibt es nur mit 256 px; sie werden hochgerechnet statt klein zu bleiben. */
-.lb-profil img { width: min(100%, 720px); height: auto; object-fit: contain; border-radius: var(--radius-gross); }
+.lb-profil img { width: min(100%, 720px); height: auto; object-fit: contain; border-radius: var(--radius); }
 /* Ältere Bilder ohne große Fassung (256 px): in eigener Größe, nicht aufgeblasen – sonst pixelig (05.12.2026). */
 .lb-profil.klein img { width: auto; max-width: min(100%, 256px); }
 .zelle-zeile .name .zeile-zeit { color: var(--anthrazit); }
@@ -196,7 +197,7 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .tn-block.gesperrt { border-left-color: var(--grau); background: var(--grau-hell); }
 /* Größeres Bild links, Name und Gliederung gestapelt rechts daneben – füllt die Höhe des
    größeren Bildes sinnvoll, statt daneben Leerraum zu lassen. */
-.tn-block-kopf { display: flex; align-items: center; gap: 12px; font-size: 1.05rem; font-weight: 600; margin-bottom: 8px; }
+.tn-block-kopf { display: flex; align-items: center; gap: 12px; font-size: var(--fs-titel); font-weight: 600; margin-bottom: 8px; }
 .tn-block-kopf .tn-bild.gross { width: 104px; height: 104px; font-size: min(2.3rem, 40px); }
 /* Auf dem Bildschirm unter „je TN“ deutlich größer (Wunsch des Nutzers, 04.12.2026: 104 → 200 px, am Telefon 140 px),
    aus der großen Fassung, damit es scharf bleibt; die Druckansicht behält 104 px. */
@@ -231,7 +232,7 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pruef .filter select { width: auto; flex: 0 0 auto; }
 /* Der Titel ist der Link der Zeile – im Linkstil der App (unterstrichen; seit dem Maßnahmenplan vom 08.12.2026
    Anthrazit statt rot), nicht mehr als Text mit „Öffnen“ daneben (Critique 04.12.2026, F22). */
-.pruef table.list td .titel { font-weight: 700; font-size: 1rem; overflow-wrap: anywhere; }
+.pruef table.list td .titel { font-weight: 700; font-size: var(--fs-betont); overflow-wrap: anywhere; }
 .pruef table.list td .nummer { color: var(--grau); font-size: var(--fs-klein); }
 /* Gerätetest F2: Status in einer Zeile (feste Spalte für „abgeschlossen“), offene Mängel und Voraussetzungen unter dem
    Titel statt in der schmalen Fortschrittsspalte. */
@@ -272,11 +273,6 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pruef .c-tabs.reiter::-webkit-scrollbar { display: none; }
 .pruef .c-tabs.reiter button { margin-bottom: 0; }
 .pruef .c-tabs.reiter button:focus-visible { outline-offset: -3px; box-shadow: none; }
-.pruef .c-tabs.reiter.rollt-rechts { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
-.pruef .c-tabs.reiter.rollt-links { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
-.pruef .c-tabs.reiter.rollt-links.rollt-rechts {
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 .pruef .abschnittskopf { margin-bottom: 12px; }   /* Abschnittskopf: app.css (UI/UX D5) */
 .pruef .abschnittskopf .btn-row { margin-left: auto; }
 
@@ -291,7 +287,7 @@ p.dlg-tn { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 /* Erste Spalte klebt: Beim Rollen nach rechts bleibt der Name stehen, sonst weiß man bei der
    zehnten Spalte nicht mehr, wessen Zeile man gerade abhakt. */
 .pruef .table-scroll th:first-child, .pruef .table-scroll td:first-child {
-  position: sticky; left: 0; z-index: 2; min-width: 160px; max-width: 220px;
+  position: sticky; left: 0; z-index: calc(var(--z-inhalt) + 1); min-width: 160px; max-width: 220px;
   box-shadow: 2px 0 0 var(--linie);
 }
 .pruef .table-scroll .tn-name { display: block; font-weight: 600; overflow-wrap: break-word; }
@@ -355,7 +351,7 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 .tn-mobil { display: none; }
 .tn-karte { border: 1px solid var(--linie); border-radius: var(--radius); margin: 0 0 10px; padding: 10px 12px; }
 .tn-karte .tn-kopf { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
-.tn-karte .tn-kopf .linkbtn { font-size: 1rem; flex: 1 1 auto; }
+.tn-karte .tn-kopf .linkbtn { font-size: var(--fs-betont); flex: 1 1 auto; }
 @media (pointer: coarse) { .tn-karte .tn-kopf .linkbtn { min-height: 44px; } }   /* Tippfläche nur am Finger (UI/UX A15) */
 /* Zugeklappt, damit die Liste nicht für jede Person voll ausgerollt scrollt – wer offen hat,
    steht schon in der Marke oben im Kartenkopf. Der Zustand übersteht ein Häkchen: renderLehrgangSeite
@@ -375,7 +371,7 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 /* Kasten (in 44 px), Beschriftung, „Verlauf“ in einer Zeile; reicht der Platz nicht (Text 200 %, Audit B11), rückt
    „Verlauf“ rechtsbündig in eine eigene Zeile, statt die Karte seitwärts rollen zu lassen. Vorher ein Raster 44px 1fr auto. */
 .vk-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding: 4px 0; border-top: 1px solid var(--linie); min-height: 48px; }
-.vk-zeile input[type=checkbox] { flex: none; width: 30px; height: 30px; margin: 0 7px; accent-color: var(--status-ok); }
+.vk-zeile input[type=checkbox] { flex: none; width: var(--kaestchen); height: var(--kaestchen); margin: 0 10px; accent-color: var(--status-ok); }
 .vk-zeile .vk-text { flex: 1 1 8em; min-width: 0; overflow-wrap: break-word; font-size: var(--fs-mittel); cursor: pointer; padding: 8px 0; }
 .vk-zeile .vk-text small { display: block; font-size: var(--fs-mittel); color: var(--grau); }   /* W2: 14 px statt 12 px */
 .vk-zeile .vk-text small:empty { display: none; }
@@ -476,7 +472,7 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
   cursor: pointer; text-align: left;
 }
 @media (hover: hover) and (pointer: fine) { .zelle-zeile:hover { background: var(--grau-hell); } }
-.zelle-zeile .name { font-weight: 600; font-size: 1rem; overflow-wrap: break-word; }
+.zelle-zeile .name { font-weight: 600; font-size: var(--fs-betont); overflow-wrap: break-word; }
 .zelle-zeile .name small { display: block; font-weight: 400; color: var(--grau); font-size: var(--fs-klein); }
 .zelle-zeile .zelle { min-height: 48px; }
 /* Listenform schmal (Telefon; Neubewertung 07.12.2026, F4): In der 112 px breiten Zelle stand „wer · wann · Zeit“
@@ -509,16 +505,17 @@ span.vk-stempel { cursor: default; text-decoration: none; }   /* ohne Stempel: k
 /* Breite nach der Zelle, nicht nach der Überschrift in einer Zeile; bleibt im Rahmen Platz, setzt pruefungen.js --spalte. */
 .pruef .bew-matrix:where(.dicht) th + th { min-width: 0; max-width: none; width: var(--spalte, 100px); }
 .pruef .bew-matrix:where(.dicht) :is(th, td):first-child { min-width: 132px; max-width: 176px; }
-/* „in Arbeit“: ein halb gefüllter Kreis statt des Stifts „✎“ (F10) – gezeichnet, auf jedem Gerät gleich. */
-.zelle .sym.form-arbeit { display: block; width: 1rem; height: 1rem; margin: .1rem 0 .15rem; border: 2px solid var(--anthrazit); border-radius: 50%;
-  background: linear-gradient(90deg, var(--anthrazit) 50%, transparent 50%); }
+/* „in Arbeit“: ein halb gefüllter Kreis statt des Stifts „✎“ (F10) – gezeichnet, auf jedem Gerät gleich; seit dem
+   11.12.2026 das Zeichen „in-arbeit“ aus dem gemeinsamen Satz (DS-04). */
+.zelle .sym.form-arbeit { display: block; width: 1rem; height: 1rem; margin: .1rem 0 .15rem; line-height: 0; color: var(--anthrazit); }
+.zelle .sym.form-arbeit svg.sym { width: 1rem; height: 1rem; stroke-width: 2; vertical-align: top; }
 /* "je TN": der Leistungstitel selbst färbt sich mit dem Ergebnis – "offen" bleibt ohne Regel neutral. */
 .leist-titel.st-bestanden, .leist-titel.st-nachpruefung_bestanden { color: var(--status-ok-text); }
 .leist-titel.st-mangelhaft, .leist-titel.st-nachpruefung_mangelhaft { color: var(--status-gesperrt-text); }
 
 /* Banner: irgendwo läuft eine Stoppuhr. Sticky unter der Bauchbinde, damit man sie findet. */
 .su-banner {
-  position: sticky; top: calc(var(--topbar) + 6px); z-index: 900;
+  position: sticky; top: calc(var(--topbar) + 6px); z-index: var(--z-banner);
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   background: var(--gelb); color: var(--anthrazit); border-left: 5px solid var(--rot);
   padding: 8px 12px; margin: 0 0 12px; border-radius: var(--radius); box-shadow: var(--schatten-karte);
@@ -535,7 +532,7 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
 .pruef-dlg details.beschreibung summary { cursor: pointer; font-weight: 600; }
 .pruef-dlg details.beschreibung .md { margin-top: 6px; }
 .pruef-dlg details.beschreibung .md > :first-child { margin-top: 0; }
-.pruef-dlg h3 { margin: 16px 0 6px; font-size: .95rem; text-transform: uppercase; letter-spacing: .04em; color: var(--grau); }
+.pruef-dlg h3 { margin: 16px 0 6px; }   /* Schrift: .zwischentitel (app.css, DS-03) */
 /* position: relative: Bezugskasten für die unsichtbare Ansage der Kriterien (#bw-krit-ansage, .nur-vorlesen). Ohne ihn
    hing sie am Dialog statt am rollenden Inhalt und machte den Dialog selbst 92 px höher als sein Fenster – ein zweiter
    Rollbalken, mit dem die klebende Knopfzeile aus dem Bild rollte (Phase 6, F15; dieselbe Ursache wie C2/B3). */
@@ -593,7 +590,7 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
 .bew-wahl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 6px; }
 .bew-wahl button {
   min-height: 60px; border: 2px solid var(--grau); border-radius: var(--radius); background: var(--weiss);
-  font: inherit; font-size: 1.05rem; font-weight: 400; color: var(--anthrazit); cursor: pointer;
+  font: inherit; font-size: var(--fs-titel); font-weight: 400; color: var(--anthrazit); cursor: pointer;
   display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 4px;
   /* Der Dialog erlaubt auf dem Telefon Umbrüche im Wort (overflow-wrap: anywhere in app.css) –
      „mangelhaft“ darf aber nicht als „mangelhaf-t“ auf zwei Zeilen landen. */
@@ -671,12 +668,12 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
    Name, Gliederung und Zahl stehen auf einer Mittellinie: Mit „baseline“ richtete sich die Zeile nach dem Profilbild vor
    dem Namen (dessen Unterkante), die Gliederung stand 8 px tiefer als der Name (Neubewertung 07.12.2026, F30). */
 .tn-gruppe :is(h2, h3) { border-bottom: 1px solid var(--linie); padding-bottom: 4px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.tn-gruppe h2 { font-size: 1.05rem; }
+.tn-gruppe h2 { font-size: var(--fs-titel); }
 .tn-gruppe :is(h2, h3) .badge { vertical-align: baseline; }
 .mangel-karte { border: 1px solid var(--linie); border-left: 5px solid var(--status-gesperrt); border-radius: var(--radius); padding: 8px 12px; margin: 0 0 8px; }
 .mangel-karte.gut { border-left-color: var(--status-ok); }
 .mangel-karte .mk-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.mangel-karte .mk-kopf .leistung { font-weight: 700; font-size: 1rem; }
+.mangel-karte .mk-kopf .leistung { font-weight: 700; font-size: var(--fs-betont); }
 .mangel-karte .mk-kopf .badge { margin-left: auto; }
 .mangel-karte .zeit { font-variant-numeric: tabular-nums; color: var(--grau); font-size: var(--fs-mittel); }
 .mangel-karte .kommentar { white-space: pre-wrap; margin: 4px 0; }
@@ -718,7 +715,7 @@ dialog.pruef-dlg { width: min(720px, 96vw); }
 .ausb-gewaehlt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 6px 10px; border: 1px solid var(--linie);
   background: var(--grau-hell); overflow-wrap: anywhere; min-width: 0; }
 /* Die gewählte Person bekommt den Fokus vom Skript (auch nach einem Klick): Ring der App statt nur Gelb (C1/B5). */
-.ausb-gewaehlt:focus { outline: 2px solid var(--anthrazit); outline-offset: 1px; box-shadow: 0 0 0 5px var(--fokus-hof); }
+.ausb-gewaehlt:focus { outline: var(--fokus-linie); outline-offset: 1px; box-shadow: var(--fokus-ring); }
 .ausb-wer .ausb-ohne { margin: 0; color: var(--rot-auf-flaeche); }
 .ausb-treffer { list-style: none; margin: 0; padding: 0; border: 1px solid var(--linie); max-height: 240px; overflow: auto; background: var(--weiss); }
 .ausb-treffer[hidden] { display: none; }
@@ -848,12 +845,10 @@ body:has(.pruef.druck) #toast { top: 12px; bottom: auto; }
   .bew-matrix .linkbtn { display: inline-block; hyphens: auto; }
   .vor-liste .btn, .ausb-zeile [data-weg] { min-width: 44px; min-height: 44px; justify-content: center; }
   .ausb-zeile .ausb-leit { min-height: 44px; }
-  .ausb-zeile .ausb-leit input[type=checkbox] { width: 24px; height: 24px; }
   .ausb-zeile .ausb-suche, .ausb-zeile .ausb-funktion, .ausb-konto { min-height: 44px; }
   .medien-grid { grid-template-columns: repeat(auto-fill, minmax(min(96px, 100%), 1fr)); }
-  /* Der Schalter „nur offene Mängel“: das Kästchen selbst wird größer, die ganze Beschriftung ist Ziel. */
+  /* Der Schalter „nur offene Mängel“: die ganze Beschriftung ist Ziel (Kästchen: app.css, --kaestchen). */
   .maengel-filter label.inline { min-height: 44px; }
-  .maengel-filter input[type=checkbox] { width: 26px; height: 26px; }
   /* Kommentarzelle und Ergebnisknöpfe sind Ziele wie die Bewertungszellen. */
   .komm-zelle { min-height: 56px; }
   .erg-knopf { min-height: 44px; }
@@ -910,7 +905,6 @@ body:has(.pruef.druck) #toast { top: 12px; bottom: auto; }
   /* Kleine Ziele, die bisher fehlten: aufklappbare Beschreibungen, Ankreuzfelder (der Pfad: app.css, .pfad). */
   .pruef summary, #dlg summary { min-height: 44px; display: inline-flex; align-items: center; }
   #dlg label.inline { min-height: 44px; }
-  #dlg label.inline input[type=checkbox] { width: 24px; height: 24px; }
   /* Kein Doppeltipp-Zoom: Zwei schnelle Tipps (Start → Stopp, zwei Haken) zoomten sonst hinein. */
   .pruef button, .pruef .btn, .pruef input[type=checkbox], #dlg button, #dlg .btn, .zelle, .zelle-zeile, .vk-zeile, .c-tabs button { touch-action: manipulation; }
 }

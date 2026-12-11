@@ -128,7 +128,7 @@ def test_css_regeln():
         ".tree { --baum-spalte: 24px; --baum-einzug: 18px; }",
         ".tree .row { align-items: flex-start; }",
         # Seit dem 02.11.2026 (Seitenbaum am Finger kompakter) 36 statt 44 px hoch – test_wiki_baum_kompakt.py.
-        ".tree .tg { width: 44px; height: 36px; margin: 0 -10px; position: relative; z-index: 1; }",
+        ".tree .tg { width: 44px; height: 36px; margin: 0 -10px; position: relative; z-index: var(--z-inhalt); }",
         ".tree { margin-right: -12px; }",
         ".tree a { padding-top: 6px; padding-bottom: 6px; padding-left: 8px; }",
         ".tree .baum-titel { white-space: normal; text-overflow: clip; overflow-wrap: break-word; hyphens: auto; flex-basis: 0; }",
@@ -156,7 +156,7 @@ def knopfzeile_pruefen(app):
     c = app.test_client()
     assert c.post("/api/auth/login", json={"email": "admin@example.org", "password": "geheim123"}).status_code == 200
     html = c.get("/stroemipedia").get_data(as_text=True)
-    assert 'id="btn-baum-mehr"' in html and 'title="Papierkorb, Seiten aus ZIP importieren">⋯</button>' in html
+    assert 'id="btn-baum-mehr"' in html and 'title="Papierkorb, Seiten aus ZIP importieren"><svg class="sym" aria-hidden="true" focusable="false"><use href="#sym-mehr"></use></svg></button>' in html
     assert '<ul class="tree" id="tree"></ul>' in html
     r = c.post("/api/admin/users", json={"email": "mitglied-baum@example.org", "name": "Mitglied Platzhalter",
                                          "password": "geheim123", "rechte": {"wiki": 1}})

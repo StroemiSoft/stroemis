@@ -82,7 +82,7 @@ div.mat-banner.s-gesperrt > p:last-child { margin-bottom: 0; }
 .mat-kachel { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--linie);
   border-top: 4px solid var(--grau); text-decoration: none; color: var(--anthrazit); background: var(--weiss); }
 @media (hover: hover) and (pointer: fine) { a.mat-kachel:hover { background: var(--grau-hell); } }
-.mat-kachel strong { font-size: 1.7rem; line-height: 1.1; font-family: var(--font-marke); }
+.mat-kachel strong { font-size: var(--fs-h1); line-height: 1.1; font-family: var(--font-marke); }
 .mat-kachel span { font-size: var(--fs-klein); color: var(--grau); overflow-wrap: break-word; }
 .mat-kachel.gesamt { border-top-color: var(--anthrazit); }
 .mat-kachel.s-einsatzbereit { border-top-color: var(--status-ok); }
@@ -273,7 +273,7 @@ table.list.mat-artikel th.mat-wahlspalte, table.list.mat-artikel td.mat-wahlspal
 
 /* Mehrfachauswahl: Die Leiste bleibt am unteren Rand stehen, solange etwas angehakt ist. */
 .mat-sammel { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  background: var(--anthrazit); color: var(--weiss); padding: 10px 14px; margin-top: 10px; box-shadow: var(--schatten-leiste); z-index: 5; }
+  background: var(--anthrazit); color: var(--weiss); padding: 10px 14px; margin-top: 10px; box-shadow: var(--schatten-leiste); z-index: var(--z-fuss); }
 .mat-sammel[hidden] { display: none; }
 
 /* Artikel und Produkt */
@@ -282,7 +282,7 @@ table.list.mat-artikel th.mat-wahlspalte, table.list.mat-artikel td.mat-wahlspal
 .mat-produktbild.leer { display: flex; align-items: center; justify-content: center; color: var(--grau);
   font-size: var(--fs-klein); background: var(--grau-hell); }
 .mat-artikeltitel h1 { margin-bottom: 4px; }
-.mat-produktzeile { margin: 0 0 6px; font-size: 1.05rem; }
+.mat-produktzeile { margin: 0 0 6px; font-size: var(--fs-titel); }
 /* Nächste Prüfung und Lebensdauer im Artikelkopf (material.js, kopfFaellig; Maßnahmenplan 08.12.2026, Phase 3, F19):
    eine Zeile unter der Seriennummer, ganze Stücke mit Trennpunkt. */
 .mat-kopf-faellig { margin: -4px 0 8px; }
@@ -399,11 +399,12 @@ table.list.mat-artikel th.mat-wahlspalte, table.list.mat-artikel td.mat-wahlspal
 
 /* Katalog */
 /* Den Kategorienbaum zeigt die Leiste links (wie den Ordnerbaum); hier steht die gewählte Kategorie. */
-.mat-katkopf { border-left: 4px solid var(--rot); background: var(--grau-hell); padding: 10px 14px; margin: 0 0 14px; }
+.mat-katkopf { border-left: 4px solid var(--grau);   /* Kante grau statt rot (DS-08, F55) */
+  background: var(--grau-hell); padding: 10px 14px; margin: 0 0 14px; }
 .mat-katkopf h2 { margin: 2px 0 4px; }
 .mat-katkopf .mat-pfad { margin-bottom: 0; }
 /* Die Produktliste lädt endlos nach; die Suchzeile bleibt dabei unter der Kopfleiste stehen. */
-.mat-suchzeile { position: sticky; top: var(--topbar); z-index: 30; background: var(--weiss); padding: 8px 0; }
+.mat-suchzeile { position: sticky; top: var(--topbar); z-index: var(--z-leiste); background: var(--weiss); padding: 8px 0; }
 .mat-suchzeile input { margin: 0; }
 /* Als Schublade steht „☰ Kategorien“ links in der Suchzeile und klebt mit ihr (material.js, leisteKnopfSetzen; Wunsch
    vom 26.10.2026): nur das Zeichen, so hoch wie das Suchfeld; „Kategorien“ bleibt für Vorleseprogramme. */
@@ -423,7 +424,7 @@ table.list.mat-artikel th.mat-wahlspalte, table.list.mat-artikel td.mat-wahlspal
 .mat-suchzeile > .mat-suche > button[type="submit"] { display: none; }
 .mat-endlos { text-align: center; padding: 10px 0 4px; }
 .mat-katdoks { margin-top: 12px; border-top: 1px solid var(--linie); padding-top: 8px; }
-.mat-unter { font-size: var(--fs-mittel); text-transform: uppercase; letter-spacing: .04em; color: var(--grau); margin: 14px 0 6px; }
+.mat-unter { margin: 14px 0 6px; }   /* Schrift: .zwischentitel (app.css, DS-03) */
 .mat-unter-zusatz { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .mat-unter-zusatz a { color: inherit; text-decoration: none; }        /* neutral wie die Zeile; Link erst beim Zeigen */
 .mat-unter-zusatz a:focus-visible { text-decoration: underline; }
@@ -630,7 +631,7 @@ table.list.mat-formtabelle tr.fp-gruppenzeile > :is(td, th) { background: var(--
 /* Griff ⠿ zum Ziehen (material.js, ziehen): Nur er nimmt dem Finger das Rollen (touch-action: none), kein Markieren,
    kein Kontextmenü beim langen Drücken. Die gezogene Zeile ist blau hinterlegt und umrandet. */
 .mat-formtabelle .fp-griff { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 34px;
-  color: var(--grau); font-size: 20px; line-height: 1; cursor: grab; touch-action: none; user-select: none;
+  color: var(--grau); font-size: 18px; line-height: 1; cursor: grab; touch-action: none; user-select: none;
   -webkit-user-select: none; -webkit-touch-callout: none; }
 .mat-formtabelle.fp-ziehen { user-select: none; -webkit-user-select: none; }
 /* Beim Ziehen kein Verankern des Bildlaufs: Chromium hielt sonst die Zeile, die gerade wandert, an ihrer Stelle im Bild
@@ -643,7 +644,7 @@ table.list.mat-formtabelle tr.fp-zieht { background: var(--co-info-fl); outline:
    Einfügemarke (fest über der Seite, material.js) zeigt die Grenze zwischen zwei Gruppen, an die er kommt. Der Griff
    steht vorn im Kopf, in der Flucht der Griffe darunter; das Namensfeld behält den Rest der Breite. */
 table.list.mat-formtabelle tbody.fp-zieht > tr > :is(td, th) { background: var(--co-info-fl); }
-.fp-einfuegemarke { position: fixed; z-index: 40; height: 4px; background: var(--wasser); border-radius: var(--radius-pille);
+.fp-einfuegemarke { position: fixed; z-index: calc(var(--z-leiste) + 10); height: 4px; background: var(--wasser); border-radius: var(--radius-pille);
   pointer-events: none; }
 .mat-formtabelle .fp-gruppenkopf .fp-griff { flex: 0 0 auto; }
 /* Kopf einer Untergruppe (Schritt 39): wie der Gruppenkopf, eine Stufe tiefer – in der Spalte der Prüfpunkte, ohne
@@ -680,8 +681,7 @@ table.list.mat-formtabelle tr.fp-zieht-block > :is(td, th) { background: var(--c
   position: sticky; top: var(--topbar); height: calc(100vh - var(--topbar)); overflow: auto; overscroll-behavior: contain; }
 .mat-side[hidden] { display: none; }
 .mat-side-kopf { display: flex; justify-content: space-between; align-items: center; margin: 0 6px 8px; }
-.mat-side-kopf a { font-weight: 700; color: var(--anthrazit); text-decoration: none; font-size: var(--fs-klein);
-  text-transform: uppercase; letter-spacing: .05em; }
+.mat-side-kopf a { text-decoration: none; }   /* Schrift: .zwischentitel (app.css, DS-03) */
 .mat-side-zu { display: none; font-size: 1.1rem; }
 .mat-tree .row { gap: 4px; }
 /* Hier ist die Liste selbst .tree (im Seitenbaum der Strömipedia steht darin noch eine <ul>): Einzug und Führungslinie
@@ -699,10 +699,10 @@ table.list.mat-formtabelle tr.fp-zieht-block > :is(td, th) { background: var(--c
   .mat-shell.mit-leiste { display: block; }
   .mat-shell.mit-leiste .mat-side-auf { display: inline-flex; margin-right: 4px; }
   .mat-side { position: fixed; left: 0; top: var(--topbar); bottom: 0; height: auto; width: min(320px, 88vw);
-    transform: translateX(-105%); transition: transform .2s; z-index: 1100; box-shadow: var(--schatten-leiste); }
+    transform: translateX(-105%); transition: transform .2s; z-index: var(--z-schublade); box-shadow: var(--schatten-leiste); }
   .mat-side.open { transform: translateX(0); }
   .mat-side-zu { display: inline-block; }
-  body:has(.mat-side.open)::after { content: ""; position: fixed; inset: var(--topbar) 0 0 0; background: var(--abdunkeln-leicht); z-index: 1090; }
+  body:has(.mat-side.open)::after { content: ""; position: fixed; inset: var(--topbar) 0 0 0; background: var(--abdunkeln-leicht); z-index: calc(var(--z-schublade) - 10); }
 }
 
 /* Prüfungen: Listen, Marken, Durchgänge */
@@ -759,11 +759,6 @@ table.list.mat-formtabelle tr.fp-zieht-block > :is(td, th) { background: var(--c
     padding: 4px; margin: -4px -4px 2px; }
   #dg-liste > .mat-kartenkopf { margin-top: 0; }
   .c-tabs.mat-dg-filter::-webkit-scrollbar { display: none; }
-  .c-tabs.mat-dg-filter.rollt-rechts { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
-  .c-tabs.mat-dg-filter.rollt-links { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
-  .c-tabs.mat-dg-filter.rollt-links.rollt-rechts {
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
-    mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 }
 @container mat-seite (max-width: 340px) { .mat-dg-angaben-lang { display: none; } }
 /* Artikel aufnehmen (Wunsch vom 29.11.2026): Hinweis über der Suche, Knopf rechts daneben, am Telefon darunter. */
@@ -778,9 +773,9 @@ table.list.mat-formtabelle tr.fp-zieht-block > :is(td, th) { background: var(--c
 .mat-h1-zusatz { color: var(--grau); font-weight: 400; }
 
 /* Prüfung: je Prüfpunkt eine Karte mit großen Umschaltern – gebaut für eine Hand am Material. */
-.mat-gruppe { margin: 18px 0 6px; font-size: var(--fs-mittel); text-transform: uppercase; letter-spacing: .04em; color: var(--grau); }
+.mat-gruppe { margin: 18px 0 6px; }   /* Schrift: .zwischentitel (app.css, DS-03) */
 /* Untergruppe (Schritt 39): kleinere Zwischenüberschrift unter der Gruppe, ihre Karten darunter eingezogen. */
-.mat-untergruppe { margin: 14px 0 6px 16px; font-size: var(--fs-mittel); color: var(--anthrazit); }
+.mat-untergruppe { margin: 14px 0 6px 16px; font-size: var(--fs-klein); color: var(--anthrazit); }   /* nicht größer als der Zwischentitel der Gruppe (DS-03) */
 .mat-in-ug { margin-left: 16px; }
 /* Gruppen- und Untergruppenköpfe der Prüfung (Wünsche vom 05.11.2026): links der Name, rechtsbündig die Knöpfe
    (.mat-kopf-knoepfe: „n. z.“ bzw. zugeklappt allein die Marke „nicht zutreffend“). Ein langer Name
@@ -856,8 +851,8 @@ button.mat-nz-pille { border: 0; font-family: inherit; line-height: inherit; cur
     white-space: nowrap; border: 0; }
   .mat-nz-kurz, .mat-nz-info { display: inline; }
 }
-.mat-punkt .mat-pwert { width: 100%; margin: 4px 0; font-size: 16px; }
-.mat-punkt .mat-pnotiz { width: 100%; margin-top: 8px; font-size: 16px; }
+.mat-punkt .mat-pwert { width: 100%; margin: 4px 0; font-size: var(--fs-feld); }
+.mat-punkt .mat-pnotiz { width: 100%; margin-top: 8px; font-size: var(--fs-feld); }
 .mat-punkt-foto { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
 .mat-punkt-foto img { width: 64px; height: 64px; object-fit: contain; background: var(--weiss); border: 1px solid var(--linie); }
 .mat-kamera { cursor: pointer; }
@@ -898,9 +893,11 @@ button.mat-nz-pille { border: 0; font-family: inherit; line-height: inherit; cur
   .mat-dokzeile .dm-titel { grid-column: 1 / -1; }
 }
 /* Das Dateifeld ist unsichtbar, der Knopf (label) trägt den Ring der App (C1/B5; vorher nur gelb). */
-label:has(> .mat-datei:focus-visible) { outline: 2px solid var(--anthrazit); outline-offset: 2px; box-shadow: 0 0 0 5px var(--fokus-hof); }
+label:has(> .mat-datei:focus-visible) { outline: var(--fokus-linie); outline-offset: 2px; box-shadow: var(--fokus-ring-knopf); }
 label:has(> .mat-datei) { position: relative; }
-.mat-pflicht { color: var(--rot); font-weight: 700; font-size: var(--fs-klein); }
+/* „Foto ist Pflicht“, „Bemerkung ist Pflicht“ am Mangel: dunkles Rot – Hausrot kam auf der hellroten Mangelfläche nur auf
+   4,2 : 1 (UI/UX-Audit 11.12.2026, MP-06), das dunkle Rot auf über 6 : 1. */
+.mat-pflicht { color: var(--rot-auf-flaeche); font-weight: 700; font-size: var(--fs-klein); }
 /* Am Rechner (Maus, genug Breite) dürfen die Prüfpunkte dichter stehen: niedrigere, schmalere Umschalter,
    Foto und „+ Bemerkung“ in derselben Zeile – so passen mehr Kriterien auf einen Bildschirm. Am Telefon bleiben
    die großen Umschalter für die Bedienung mit einer Hand. */
@@ -925,7 +922,7 @@ label:has(> .mat-datei) { position: relative; }
 /* Feste Abschlussleiste unten: Ergebnis, nächste Fälligkeit oder Grund, Abschließen. Was beim Tippen ins
    Bild gerollt wird (offene Tastatur), soll nicht unter ihr landen. */
 html:has(.mat-mit-leiste) { scroll-padding-bottom: 210px; }
-.mat-abschluss { position: sticky; bottom: 0; z-index: 6; background: var(--weiss); border-top: 2px solid var(--anthrazit);
+.mat-abschluss { position: sticky; bottom: 0; z-index: calc(var(--z-fuss) + 1); background: var(--weiss); border-top: 2px solid var(--anthrazit);
   box-shadow: var(--schatten-leiste); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); margin: 24px 0 0; }
 .mat-ergebnis { display: flex; gap: 6px; }
 .mat-ergebnis button { flex: 1 1 0; min-height: 46px; font: inherit; font-weight: 400; border: 2px solid var(--grau); background: var(--weiss);
@@ -1073,7 +1070,7 @@ html.fuehrung-leiste .mat-pruefung:not(.tippt) .mat-abschluss.kompakt { bottom: 
 /* Prüfseite (Lieferung 3) */
 .mat-pruefen .mat-ablage { display: block; margin: 16px 0 8px; cursor: pointer; }
 .mat-pruefen .mat-ablage .small { font-weight: 400; }
-.mat-pruefergebnis { margin: 16px 0; padding: 12px 14px; border-radius: var(--radius-gross); border: 1px solid var(--linie); }
+.mat-pruefergebnis { margin: 16px 0; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--linie); }
 .mat-pruefergebnis strong { font-size: 1.15rem; display: block; margin-bottom: 4px; }
 .mat-pruefergebnis p { margin: 4px 0; }
 .mat-pruefergebnis.ok { background: var(--status-ok-fl); border-color: var(--status-ok); }
@@ -1145,8 +1142,9 @@ table.list.mat-ue td.mat-ue-name { padding-left: calc(6px + var(--ue-einzug)); }
 .mat-ue .mat-ue-tag a.t-bald_faellig { background: var(--status-warnung); color: var(--status-warnung-auf); padding: 0 6px; border-radius: var(--radius-pille); }
 .mat-ue-klapp { display: inline-block; width: 22px; height: 22px; margin-right: 2px; padding: 0; border: 0; background: none;
   color: var(--grau); cursor: pointer; vertical-align: middle; font-size: var(--fs-marke); }
-button.mat-ue-klapp[aria-expanded="true"]::before { content: "▾"; }
-button.mat-ue-klapp[aria-expanded="false"]::before { content: "▸"; }
+/* Gezeichnetes Zeichen (DS-04; vorher „▾“/„▸“ aus der Ersatzschrift): aufgeklappt um 90° gedreht. */
+.mat-ue-klapp svg.sym { width: 14px; height: 14px; vertical-align: middle; transition: transform .15s; }
+button.mat-ue-klapp[aria-expanded="true"] svg.sym { transform: rotate(90deg); }
 /* Mit der Maus 24 × 24 px (Audit A4; vorher 22 px), Ränder halten Zeile und Namen an ihrem Platz. */
 @media not (pointer: coarse) { .mat-ue-klapp { width: 24px; height: 24px; margin: -1px 1px -1px -1px; } }
 /* „Nicht gezeigt: …“ unter der Tabelle (ausgeblendete Gliederungen, Schritt 40): eine unauffällige Hilfezeile; am Finger
@@ -1170,7 +1168,7 @@ button.mat-ue-klapp[aria-expanded="false"]::before { content: "▸"; }
 .mat-rr-banner { background: var(--status-gesperrt); color: var(--status-gesperrt-auf); }
 .mat-rr-banner p { margin: 0 0 6px; overflow-wrap: anywhere; }
 .mat-rr-banner p:last-child { margin-bottom: 0; }
-.mat-rr-banner .mat-rr-titel { font-size: 1.05rem; letter-spacing: .02em; }
+.mat-rr-banner .mat-rr-titel { font-size: var(--fs-titel); letter-spacing: .02em; }
 .mat-rr-banner .mat-rr-text, .mat-rr-banner .mat-rr-zeile { font-weight: 400; }
 .mat-rr-banner .mat-rr-zeile { font-size: var(--fs-klein); }
 .mat-rr-banner a { color: var(--weiss); text-decoration: underline; }
@@ -1235,15 +1233,14 @@ button.mat-ue-klapp[aria-expanded="false"]::before { content: "▸"; }
 .mat-austausch-aenderungen { max-height: 280px; overflow-y: auto; font-size: var(--fs-klein); }
 .mat-austausch-bericht:empty { display: none; }
 /* Feinschliff Katalogimport (Prüfung Browser r3): je Gruppe im Kasten „Achtung“ die Produkte aufklappbar darunter, klein
-   wie die Liste „Im Einzelnen“; der Fokusring auf dem roten Hauptknopf bekommt innen einen weißen Ring – der dunkle Ring
-   außen allein grenzt gegen Rot kaum ab (Verbesserung 6). Auf weißen Knöpfen fällt der innere Ring nicht auf. */
+   wie die Liste „Im Einzelnen“. (Der innere weiße Fokusring der Knöpfe steht seit dem UI/UX-Audit vom 11.12.2026, DS-06,
+   für alle Module in app.css.) */
 .mat-kw-einzeln { margin: 2px 0 4px; }
 .mat-kw-einzeln ul { font-size: var(--fs-klein); }
 /* Nachbesserung r1 (Prüfung Browser r1, Verbesserungen 5 und 7): weniger Einzug in den „Einzelheiten“ – am Telefon blieb
    nach vier Ebenen kaum Platz für die Formulartitel –, und unter dem letzten Aufklapper kein Abstand mehr zum Kastenrand. */
 .mat-austausch-liste .mat-kw-einzeln ul { padding-left: 14px; }
 .mat-austausch-liste > ul > li:last-child, .mat-austausch-liste li:last-child > .mat-kw-einzeln { margin-bottom: 0; }
-.btn:focus-visible { box-shadow: inset 0 0 0 2px var(--weiss), 0 0 0 5px var(--fokus-hof); }
 /* Katalogimport im Hintergrund (24.10.2026): Stand im Dialog und Hinweis oben auf der Katalogseite. */
 .mat-import-stand:empty { display: none; }
 .mat-import-stand { margin: 10px 0 4px; }
@@ -1264,7 +1261,7 @@ button.mat-ue-klapp[aria-expanded="false"]::before { content: "▸"; }
    und Ablage; der getippte Teil hervorgehoben. Rechtsbündig unter dem Feld, am Telefon so breit wie das Feld;
    jede Zeile groß genug für den Finger, die Liste scrollt, statt aus dem Bild zu laufen. */
 .mat-suche { position: relative; }
-.mat-vorschlaege { position: absolute; top: calc(100% + 4px); right: 0; z-index: 70; width: min(460px, calc(100vw - 32px));
+.mat-vorschlaege { position: absolute; top: calc(100% + 4px); right: 0; z-index: calc(var(--z-menue) + 10); width: min(460px, calc(100vw - 32px));
   max-height: min(70vh, 540px); overflow-y: auto; margin: 0; padding: 4px 0; list-style: none; background: var(--weiss);
   border: 1px solid var(--linie); border-radius: var(--radius); box-shadow: var(--schatten-menue); }
 .mat-vorschlaege[hidden] { display: none; }
@@ -1286,7 +1283,8 @@ button.mat-ue-klapp[aria-expanded="false"]::before { content: "▸"; }
 .mv-zeile { font-size: var(--fs-klein); color: var(--grau); }
 /* Markierter Suchtext: auf Gelb kam das Grau der Zeile nur auf 4,3 : 1 (Plan Phase 4, A9) – dort Anthrazit (6,0 : 1),
    wie die Inventarnummer (seit dem Maßnahmenplan vom 08.12.2026 nicht mehr rot). */
-.mat-vorschlaege mark { background: var(--gelb); color: var(--anthrazit); padding: 0 1px; border-radius: var(--radius); }
+/* Treffer in der Markierungsfarbe wie in der globalen Suche (.trefferliste mark; MB-09) – Markengelb gehört der Wortmarke. */
+.mat-vorschlaege mark { background: var(--markierung); color: var(--anthrazit); padding: 0 1px; border-radius: var(--radius); }
 .mv-alle a { justify-content: center; font-weight: 700; color: var(--anthrazit); }
 @media (pointer: coarse) { .mv-alle a { min-height: 44px; } }   /* Tippfläche nur am Finger (UI/UX A15) */
 .mv-leer { padding: 12px; color: var(--grau); font-size: var(--fs-klein); }
@@ -1327,11 +1325,6 @@ button.mat-ue-klapp[aria-expanded="false"]::before { content: "▸"; }
 /* Fünf Reiter (mit „Prüfformulare“, nur die Material-Verwaltung) passen am Telefon auch in der eigenen Zeile nicht: Sie
    rollen darin seitlich – eine Zeile zum Wischen, der aktive ins Bild gerollt, der ausgeblendete Rand zeigt, dass noch
    einer kommt (Plan Phase 4, F18 „Wischzeile + Mehr“ vom 04.12.2026; vorher brachen sie in eine zweite Zeile um). */
-.mat-reiter.rollt-rechts { -webkit-mask-image: linear-gradient(to left, transparent, #000 28px); mask-image: linear-gradient(to left, transparent, #000 28px); }
-.mat-reiter.rollt-links { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px); mask-image: linear-gradient(to right, transparent, #000 28px); }
-.mat-reiter.rollt-links.rollt-rechts {
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 /* Die Suche des Katalogs und der Prüfformulare am Rechner rechts in der Reiterzeile wie die Nummernsuche (Plan Phase 4,
    F19; material.js, eigeneSucheSetzen) – dort klebt sie nicht, ist nicht hinterlegt und so breit wie die Nummernsuche. */
 .mat-nav > .mat-suchzeile-kopf { position: static; z-index: auto; background: none; padding: 0; margin: 0 0 0 auto;
@@ -1387,8 +1380,7 @@ button.mat-ue-klapp[aria-expanded="false"]::before { content: "▸"; }
    der Baum, die gewählte markiert wie der aktive Ordner (weiß mit roter Kante, aria-pressed), die Zahl grau rechts.
    Über der Liste ein Satz „Gefiltert: …“; „Filter (n)“ davor nur, solange die Leiste eine Schublade ist. */
 .mat-side-filter { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--linie); }
-.mat-side-filter .mat-side-kopf .mat-side-titel { margin: 0; font-weight: 700; color: var(--anthrazit); font-size: var(--fs-klein);
-  text-transform: uppercase; letter-spacing: .05em; }
+.mat-side-filter .mat-side-kopf .mat-side-titel { margin: 0; }   /* Schrift: .zwischentitel (app.css, DS-03) */
 .mat-filtergruppe { margin: 0 0 12px; }
 .mat-filtergruppe-titel, .mat-filter-person label { margin: 6px 6px 4px; font-size: var(--fs-klein); font-weight: 600; color: var(--grau); }
 .mat-filterliste { list-style: none; margin: 0; padding: 0; }
@@ -1458,7 +1450,7 @@ table.list.mat-tabelle :is(td.mat-kategorie, .mat-kat-zusatz) { overflow-wrap: b
    Innenabstand der Leiste (wie .mat-reiter im Dialog); scroll-padding hält das Ziel des Rollens darunter frei. */
 @media (max-width: 1023px) {
   .mat-side { scroll-padding-top: 66px; }
-  .mat-side > .mat-side-kopf:first-child { position: sticky; top: -14px; z-index: 3; margin: -14px -10px 8px;
+  .mat-side > .mat-side-kopf:first-child { position: sticky; top: -14px; z-index: calc(var(--z-inhalt) + 2); margin: -14px -10px 8px;
     padding: 14px 16px 6px; background: var(--grau-hell); box-shadow: 0 1px 0 var(--linie); }
 }
 @media (min-width: 600px) and (max-width: 1023px) { .mat-side { width: min(400px, 60vw); } }
@@ -1482,8 +1474,8 @@ table.list.mat-tabelle :is(td.mat-kategorie, .mat-kat-zusatz) { overflow-wrap: b
   .mat-side { top: 0; }
 }
 @media (max-height: 560px) and (pointer: coarse) and (max-width: 1023px) {
-  .mat-side { z-index: 1250; }
-  body:has(.mat-side.open)::after { inset: 0; z-index: 1240; }
+  .mat-side { z-index: calc(var(--z-kopf) + 50); }
+  body:has(.mat-side.open)::after { inset: 0; z-index: calc(var(--z-kopf) + 40); }
 }
 /* Wer mit der Tastatur rückwärts geht, landete hinter der klebenden Kopfleiste (im Katalog hinter Kopfleiste und
    Suchzeile) – der Fokus war nicht zu sehen. Gerollt wird jetzt so, dass das Ziel darunter steht. */
@@ -1681,7 +1673,7 @@ dialog.mat-lightbox::backdrop { background: transparent; }
   td.mat-wahlspalte .mat-wahl-feld, th.mat-wahlspalte .mat-wahl-feld { position: relative; }
   td.mat-wahlspalte .mat-wahl-feld::before, th.mat-wahlspalte .mat-wahl-feld::before { content: ""; position: absolute; left: 50%; top: 50%;
     width: 24px; height: 24px; transform: translate(-50%, -50%); }
-  td.mat-wahlspalte .mat-wahl-feld input, th.mat-wahlspalte .mat-wahl-feld input { position: relative; z-index: 1; }   /* das Kästchen selbst oben */
+  td.mat-wahlspalte .mat-wahl-feld input, th.mat-wahlspalte .mat-wahl-feld input { position: relative; z-index: var(--z-inhalt); }   /* das Kästchen selbst oben */
 }
 table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info-fl); }
 /* Namen in Tabellenspalten (Spalte „Person“ der Ordnerliste; B13): .mat-name bricht sonst an jeder Stelle
@@ -1784,7 +1776,7 @@ table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info
   /* Erste Zeile: Titel und Marke; ein unsichtbarer Umbruch (tr::before) schickt alles Weitere in neue Zeilen. */
   table.list.mat-karten td.mat-k-titel, table.list.mat-karten td.mat-k-marke { order: -2; align-self: center; }
   table.list.mat-karten tr::before { content: ""; order: -1; flex: 0 0 100%; height: 0; margin-top: -4px; }
-  table.list.mat-karten td.mat-k-titel { flex: 1 1 0; min-width: auto; font-size: 1rem; }
+  table.list.mat-karten td.mat-k-titel { flex: 1 1 0; min-width: auto; font-size: var(--fs-betont); }
   table.list.mat-karten td.mat-k-marke { flex: 0 1 auto; max-width: 65%; margin-left: auto; text-align: right; }
   /* Die lange Marke „Aussonderung empfohlen“ bricht in der Karte um, statt über den Rand zu ragen (344 px, Browserprüfung
      vom 25.10.2026). */
@@ -1881,7 +1873,6 @@ table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info
   .mat-pruefen-form .btn { min-height: 44px; }                                  /* Prüfseite „Prüfen“ (B3 vor dem Merge) */
   .mat-filter button, .mat-sortwahl select { min-height: 44px; }
   .mat-pdf { min-height: 44px; }
-  :where(#mat-inhalt, #dlg) input:is([type=checkbox], [type=radio]) { width: 24px; height: 24px; flex: none; }
   :where(#mat-inhalt, #dlg) label.inline:has(> input:is([type=checkbox], [type=radio])) { min-height: 44px; }
   .mat-wahl label.inline { margin: 0; }
   /* Das Häkchen in der Tabelle: Das Label füllt die Zelle. In der Karte und darüber 44 px hoch. */
@@ -1941,9 +1932,6 @@ table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info
 .mat-dateiwahl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .mat-dateiwahl-name { flex: 1 1 160px; min-width: 0; font-size: var(--fs-klein); color: var(--grau); overflow-wrap: anywhere; }
 .mat-dateiwahl-name.gewaehlt { color: var(--anthrazit); font-weight: 600; }
-/* Nur mit Maus: der Hinweis aufs Ziehen. */
-.mat-nur-maus { display: none; }
-@media (hover: hover) and (pointer: fine) { .mat-nur-maus { display: inline; } }
 .mat-sn-hinweis { display: block; margin-top: 2px; }
 /* Ein gesperrtes Auswahlkästchen nimmt am Touchgerät keinen Tipp an – er geht an die Zelle, die den Grund nennt
    (material.js). Mit der Maus bleibt der Tooltip am Kästchen. */
@@ -1973,7 +1961,7 @@ table.list.mat-artikel tr:has(.mat-wahl-art:checked) { background: var(--co-info
 .mat-gewaehlt[hidden] { display: none; }
 
 /* QR-Adresse: 16 px wie alle Felder am Telefon – sonst zoomt iOS beim Antippen hinein (app.css). */
-@media (max-width: 640px), (max-height: 560px) { .mat-qr input { font-size: 16px; } }
+@media (max-width: 640px), (max-height: 560px) { .mat-qr input { font-size: var(--fs-feld); } }
 
 /* „Dokumente hinzufügen“: ab 700 px breiter, damit die Titel lesbar bleiben (:where – die Regeln für den
    Doppelbildschirm in app.css bleiben stärker). Die Dateizeilen richten sich nach ihrer eigenen Breite statt nach dem
@@ -2035,7 +2023,7 @@ table.list.mat-runde tr.mat-fremd td { color: var(--grau); }
    dem Merge, V9).
    Telefon quer (Höhe ≤ 560 px): Die Reiter kleben nicht – mit ihnen und der klebenden Knopfzeile blieben im Dialog
    „Freigaben“ nur rund 190 px Inhalt (V11). Sie stehen dann oben im Inhalt; die Knopfzeile unten bleibt. */
-.c-tabs.mat-reiter { position: sticky; top: -18px; z-index: 2; background: var(--weiss); margin: 10px 0 12px; padding: 6px 0 0; }
+.c-tabs.mat-reiter { position: sticky; top: -18px; z-index: calc(var(--z-inhalt) + 1); background: var(--weiss); margin: 10px 0 12px; padding: 6px 0 0; }
 /* Die Linie zieht seit UI/UX D8 .reiter-linie (app.css) – unter ihr steht der gewählte Reiter rot unterstrichen. */
 @media (max-height: 560px) { .c-tabs.mat-reiter { position: static; } }
 .mat-reiter button { font-size: var(--fs-mittel); padding: 8px 10px; }
@@ -2159,7 +2147,7 @@ table.list.mat-na-zeilen tr:has(.mat-na-wahl:checked) { background: var(--co-inf
 /* Text über die ganze Breite wie in den Hinweiskästen (Nutzer 02.11.2026; vorher 100ch). */
 .mat-mangel-banner p { margin: 0 0 6px; overflow-wrap: anywhere; }
 .mat-mangel-banner p:last-child { margin-bottom: 0; }
-.mat-mangel-banner .mat-mangel-titel { font-size: 1.05rem; letter-spacing: .02em; }
+.mat-mangel-banner .mat-mangel-titel { font-size: var(--fs-titel); letter-spacing: .02em; }
 .mat-mangel-banner .mat-mangel-text, .mat-mangel-banner .mat-mangel-zeile { font-weight: 400; }
 .mat-mangel-banner .mat-mangel-zeile { font-size: var(--fs-klein); }
 /* Sperrt der Artikel zusätzlich aus einem anderen Grund, steht der als Zeile im (ersten) Mangel-Banner (Nachtrag V7). */
@@ -2316,7 +2304,7 @@ table.list.mat-na-zeilen tr:has(.mat-na-wahl:checked) { background: var(--co-inf
   #mat-inhalt table.list th[aria-sort] .mat-sort { display: flex; width: 100%; min-height: 44px; }
   .mat-ue-klapp { width: 44px; height: 44px; margin: -6px 0 -6px -6px; }
   /* Die Kopfknöpfe liegen über der vergrößerten Fläche des Links in der ersten Zeile (::after, oben). */
-  #mat-inhalt table.list th[aria-sort] .mat-sort { position: relative; z-index: 1; }
+  #mat-inhalt table.list th[aria-sort] .mat-sort { position: relative; z-index: var(--z-inhalt); }
   /* Bricht ein langer Ordnername um, beginnt die zweite Zeile hinter dem Klappknopf statt darunter (hängender Einzug) –
      sonst lag der 44 px hohe Knopf über ihrem Anfang. Die Fläche des Links reicht seitlich nicht mehr über den Knopf. */
   #mat-inhalt table.list.mat-ue td.mat-ue-name { padding-left: calc(44px + var(--ue-einzug)); text-indent: -38px; }
@@ -2335,7 +2323,7 @@ table.list.mat-na-zeilen tr:has(.mat-na-wahl:checked) { background: var(--co-inf
 
 /* Schloss der Systemordner (material.js, schloss): grau wie die Klapp-Dreiecke, nicht bunt; der Abstand als Rand,
    damit im Link kein unterstrichenes Leerzeichen davorsteht (inline-block nimmt die Unterstreichung nicht mit). */
-.mat-schloss { display: inline-block; margin-right: .3em; filter: grayscale(1); text-decoration: none; }
+.mat-schloss { display: inline-block; margin-right: .3em; color: var(--grau); text-decoration: none; }
 /* Kurze Wörter mit Bindestrich im Produktnamen („GS-S“) als ein Stück (material.js, nameHtml). */
 .mat-wort { white-space: nowrap; }
 
@@ -2854,7 +2842,7 @@ table.list.mat-artikel tr.mat-zweig-mehr > td { padding: 10px 8px 14px; }
 /* Phase 6, F18: „☰“ stand dort allein in seiner Zeile. Beginnt der Inhalt mit dem Pfad bzw. „← zurück“ (material.js,
    pfadOben), steht der rechts neben „☰“: Die Zeile ist nur noch so breit wie der Knopf und nimmt keine Höhe ein, der Pfad
    hält links Platz und ist so hoch wie der Knopf (44 px). */
-#mat.mat-pfad-oben .mat-suchzeile.ohne-feld { position: relative; top: auto; z-index: 1; width: max-content; margin: 0 0 -44px; padding: 0; background: none; }
+#mat.mat-pfad-oben .mat-suchzeile.ohne-feld { position: relative; top: auto; z-index: var(--z-inhalt); width: max-content; margin: 0 0 -44px; padding: 0; background: none; }
 #mat.mat-pfad-oben .mat-suchzeile.ohne-feld > .mat-side-auf { height: 44px; min-height: 0; margin-bottom: 0; }
 #mat.mat-pfad-oben #mat-inhalt .mat-pfad { box-sizing: border-box; min-height: 44px; padding: 12px 0 12px 54px; }
 @media (pointer: coarse) { #mat.mat-pfad-oben #mat-inhalt .mat-pfad { padding-top: 0; padding-bottom: 0; } }

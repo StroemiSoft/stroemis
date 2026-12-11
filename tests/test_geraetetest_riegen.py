@@ -65,7 +65,7 @@ def test_b3_q3_kopf_und_reiter():
     assert 'new MutationObserver(reiterObenSetzen).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });' in rk
     # Reiterwechsel unten: der neue Reiter beginnt unter der Leiste.
     assert "if (klebt) window.scrollTo({ top: Math.max(0, window.scrollY + $(\"#reiter-inhalt\").getBoundingClientRect().top - unterLeiste) });" in rk
-    assert ".pruef .reiter-kleben { position: sticky; top: var(--reiter-oben, var(--topbar)); z-index: 30; background: var(--weiss);" in css
+    assert ".pruef .reiter-kleben { position: sticky; top: var(--reiter-oben, var(--topbar)); z-index: var(--z-leiste); background: var(--weiss);" in css
     assert "@media (min-width: 761px) and (min-height: 801px) {\n  .pruef details.lg-kopf > summary { display: none; }\n}" in css
     assert ".pruef[data-ansicht=lehrgang] .page-head { flex-wrap: nowrap; align-items: flex-start; }" in css
     assert ".pruef details.lg-kopf[open] > summary .lg-kopf-kurz { display: none; }" in css

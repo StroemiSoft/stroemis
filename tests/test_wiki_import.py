@@ -438,7 +438,7 @@ def test_oberflaeche_statisch():
     # Rot „Neue Seite“, daneben grau: mit Wiki-Verwaltung „⋯“, sonst der Knopf „Papierkorb“ (zwei Zweige der Vorlage).
     assert zeile.count("<button") == 3 and 'class="btn small"' in zeile and 'class="btn secondary small" id="btn-baum-mehr"' in zeile
     assert 'class="btn secondary small" id="btn-papierkorb"' in zeile
-    assert 'aria-haspopup="menu" aria-label="Weitere Aktionen"' in zeile and ">⋯</button>" in zeile and "…" not in zeile
+    assert 'aria-haspopup="menu" aria-label="Weitere Aktionen"' in zeile and ">{{ symbol(\"mehr\") }}</button>" in zeile and "…" not in zeile
     dlg = js[js.index("function importDialog()"):js.index("/* --- Ende Import")]
     # Vorgewählt ist die oberste Ebene (erste Option), jede Seite steht zur Wahl – keine Vorwahl aus einer Baumzeile mehr.
     # Die Zeilen baut seit Maßnahmenplan Phase 5a (B2) zielOptionen, das auch „Seite verschieben“ nimmt – hier ohne Sperre.

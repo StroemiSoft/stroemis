@@ -68,7 +68,9 @@ def test_statisch():
     assert ".tn-karte.offen" not in app and "tr.offen td" not in app
     # F12
     assert ".pruef .c-tabs.reiter { flex-wrap: nowrap; overflow-x: auto;" in css
-    assert ".pruef .c-tabs.reiter.rollt-rechts {" in css and "function reiterRollen(aktivZeigen) {" in js
+    # Randhinweis seit dem UI/UX-Audit (DS-15) über den gemeinsamen Baustein .rollrand (app.css, S.rollrand).
+    assert '<div class="c-tabs reiter reiter-linie rollrand"' in js and "function reiterRollen(aktivZeigen) {" in js
+    assert ".rollrand.rollt-rechts {" in app and "S.rollrand(leiste);" in js
     assert ".pruef .c-tabs.reiter button { padding: 10px 2px; font-size: var(--fs-klein); }" not in css
     # F13
     assert 'const kompaktMq = window.matchMedia("(max-width: 760px), (max-height: 800px)");' in js
@@ -91,11 +93,12 @@ def test_statisch():
     # F25
     assert "function vorKoepfeSetzen() {" in js and 'ziel.innerHTML = teilnehmerHtml(lg); vorKoepfeSetzen();' in js
     assert ".tn-matrix.waagerecht .tn-vor-titel {" in css
-    assert 'in_arbeit: { sym: "", form: "form-arbeit", txt: "in Arbeit" },' in js
+    # Seit dem UI/UX-Audit (DS-04) das Zeichen „in-arbeit“ aus dem gemeinsamen Satz statt der CSS-Form.
+    assert 'in_arbeit: { sym: S.symbol("in-arbeit"), form: "form-arbeit", txt: "in Arbeit" },' in js
     assert '`<span class="anhang">${plural(z.medien_anzahl, "Anhang", "Anhänge")}</span>`' in js
     # F22/F23/F24
     assert ">Öffnen</a>" not in js
-    assert ".pruef table.list td .titel { font-weight: 700; font-size: 1rem; overflow-wrap: anywhere; }" in css
+    assert ".pruef table.list td .titel { font-weight: 700; font-size: var(--fs-betont); overflow-wrap: anywhere; }" in css
     assert "underline dotted" not in css and "text-decoration: underline; text-underline-offset: 3px; }" in css
     # Seit Phase 6 (Neubewertung 07.12.2026, F32) ausgeschrieben wie in den Karten: „zurückgenommen“ mit weicher Trennstelle.
     assert """const stempelKurzHtml = (st) => `${st.erfuellt ? "" : '<span class="vk-wort">zurück&shy;genommen</span>'}${esc(stempelKurz(st))}`;""" in js
@@ -399,8 +402,8 @@ def test_zeichen(u, laufend):
         ansicht(s, "matrix")
         z = json.loads(s.js(f"""JSON.stringify({{ anhang: document.querySelector('.zelle[data-tid="{tids[0]}"][data-lid="{lls[0]}"] .anhang').textContent,
           arbeit: (() => {{ const f = document.querySelector('.zelle[data-tid="{tids[1]}"][data-lid="{lls[3]}"] .sym.form-arbeit'); const r = f.getBoundingClientRect();
-                         return [f.textContent, Math.round(r.width), Math.round(r.height), getComputedStyle(f).borderTopStyle]; }})() }})"""))
-        assert z["anhang"] == "1 Anhang" and z["arbeit"][0] == "" and z["arbeit"][1] >= 12 and z["arbeit"][3] == "solid", z
+                         return [f.textContent, Math.round(r.width), Math.round(r.height), !!f.querySelector('svg.sym use[href="#sym-in-arbeit"]')]; }})() }})"""))
+        assert z["anhang"] == "1 Anhang" and z["arbeit"][0] == "" and z["arbeit"][1] >= 12 and z["arbeit"][3], z   # gezeichnet: Zeichen „in-arbeit“ (DS-04)
         # Bewertungsdialog einer offenen Zelle: Kriterien als Kästchen mit ✓/✗ und Wort.
         s.js(f"document.querySelector('.zelle[data-tid=\"{tids[0]}\"][data-lid=\"{lls[1]}\"]').click(); true")
         assert s.warte("!!document.querySelector('#bw-wahl')", 10)
