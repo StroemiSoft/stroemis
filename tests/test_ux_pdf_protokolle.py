@@ -19,6 +19,7 @@ import os
 import re
 import sys
 import tempfile
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -319,12 +320,17 @@ def test_lebenslauf_kastenfarben():
         w, iid = k["wart"], a["lager"]["id"]
         produkt = zeilen(app, "SELECT product_id FROM mat_item WHERE id = ?", (iid,))[0]["product_id"]
         assert rueckruf_anlegen(k["adm"], produkt, title="Platzhalter-Rückruf Farbe", mail=False).status_code == 201
+        angelegt = zeilen(app, "SELECT created_at FROM mat_recall WHERE product_id = ?", (produkt,))[0]["created_at"]
 
         def farben(artikel):
             r = w.get(f"/materialablage/artikel/{artikel}/lebenslauf.pdf")
             assert r.status_code == 200, r.status_code
             return [(titel.split(" ")[0].rstrip(":"), farbe) for titel, farbe in kaesten(r.data)]
         assert farben(iid) == [("NEU", ROT), ("RÜCKRUF", ROT)], farben(iid)
+        # Eine Prüfung aus derselben Sekunde zählt als vor dem Rückruf (rueckruf.zustand) – erst in der nächsten Sekunde
+        # prüfen, sonst bliebe der Rückruf je nach Takt offen (PDF-N01). Nicht zurückdatieren: Dann zählte auch die
+        # Prüfung von „formel“ aus dem Aufbau als nach dem Rückruf.
+        _spaeter_als(angelegt)
         pruefung_festschreiben(k["pruefer"], iid)                       # nach dem Rückruf geprüft: erledigt
         assert farben(iid) == [("RÜCKRUF", GRAU)], farben(iid)
         assert farben(a["weg"]["id"]) == [("AUSGESONDERT", GRAU)], farben(a["weg"]["id"])
@@ -335,6 +341,15 @@ def test_lebenslauf_kastenfarben():
             assert mangel_melden(k["fuehrung"], a["formel"]["id"], "Platzhalter-Mangel Farbe").status_code == 201
         assert [f for t, f in farben(a["formel"]["id"]) if t == "MANGEL"] == [ROT], farben(a["formel"]["id"])
     print("Farben der Kästen im Lebenslauf bestanden.")
+
+
+def _spaeter_als(zeit):
+    """Warten (höchstens 5 s), bis die Uhr der Anwendung (db.now, sekundengenau) später als zeit zeigt."""
+    from app import db
+    ende = time.monotonic() + 5
+    while db.now() <= zeit:
+        assert time.monotonic() < ende, (zeit, db.now())
+        time.sleep(0.05)
 
 
 def _leser(app, k, o):

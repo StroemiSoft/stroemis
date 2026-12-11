@@ -16860,3 +16860,6 @@ Aus den Prüfberichten des Abschnitts (Browser- und Ablaufprüfung).
   Wortlaut nach Recht und „(jetzt: …)“ (`test_lebenslauf_hinweise`) und ein DEMO-Bericht mit Großbuchstaben-Namen
   (`test_jahresbericht_kopf_und_fuss`).
 - **README (PDF-A04):** Gruppenköpfe der Ordneransicht „Zentrallager / Regal 3“ (vorher noch mit „›“ beschrieben).
+- **Test ohne Wackeln (PDF-N01):** `test_lebenslauf_kastenfarben` prüft erst in der Sekunde nach der Anlage des
+  Rückrufs (`_spaeter_als`) – eine Prüfung aus derselben Sekunde zählt nach `rueckruf.zustand` als vor dem Rückruf, der
+  Rückruf blieb so in etwa jedem fünften Lauf offen (rot statt grau).
