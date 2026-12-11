@@ -78,8 +78,9 @@ def test_app_weit_bereitgestellt():
                    'if (w.closest("dialog")) { e.preventDefault(); e.stopPropagation(); }', "}, true);"):
         assert stelle in verhalten, stelle
     # Öffnet ein Dialog mit einem „i“ im Titel, bekommt das erste Bedienelement den Fokus, nicht das „i“.
+    # Seit dem UI/UX-Audit (11.12.2026, SN-06) in dialogFokus (S.dialog ruft ihn), nur sichtbare Bedienelemente.
     dlg = common[common.index("function dialog(html, onOpen) {"):common.index("function confirm(")]
-    assert '.find((el) => !el.closest(".info"));' in dlg
+    assert '.find((el) => !el.closest(".info") && el.getClientRects().length);' in dlg
     for regel in (".info { position: relative; display: inline-block;", ".info-knopf { display: inline-flex;",
                   ".info-text { position: absolute; top: calc(100% + 6px);", ".info-text[hidden] { display: none; }",
                   ".info-absatz { display: block;",

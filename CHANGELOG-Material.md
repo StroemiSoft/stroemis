@@ -16848,8 +16848,9 @@ Schemaschritt (Schema bleibt 42); die Schnittstelle ist nur ergänzt (Feld `feld
   Materialablage stehen als `.leerzustand` mit Kernsatz und Handlungshinweis.
 - **Kopfleiste (SN-02, SN-03, SN-04, SN-09, SN-10, SN-13):** Navigation über „Mehr“ bzw. das Profilmenü ohne doppeltes
   Zurück (erst der Schritt des Menüs, dann der Klick); ↑/↓/Pos1/Ende in den Menüs (die Seite rollt nicht); ein Tipp neben
-  ein offenes Menü schließt es nur; „Zum Inhalt“ landet unter der Kopfleiste (`--kleb-oben`, `html { scroll-padding-top }`)
-  und auf Seiten mit Seitenleiste am Anfang des Hauptinhalts; Trenner vor „Profil“ im „Mehr“.
+  ein offenes Menü schließt es nur (ein Tipp auf den Knopf eines anderen Menüs wechselt hinüber); „Zum Inhalt“ landet
+  unter der Kopfleiste (`--kleb-oben`, `html { scroll-padding-top }`) und auf Seiten mit Seitenleiste am Anfang des
+  Hauptinhalts; Trenner vor „Profil“ im „Mehr“.
 - **Doku:** README, Abschnitt „Oberflächenbausteine und Zustände“ (Bausteine, Feld `feld` der Fehlerantworten,
   Zustandskatalog leer – lädt – Fehler – Erfolg – kein Zugriff mit dem Muster „Was ist passiert – was tun“).
 - **Tests:** `test_ux_gv_feld` (Schnittstelle), `test_ux_gv_kopf_browser`, `test_ux_gv_fokus_browser`,

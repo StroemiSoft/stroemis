@@ -751,7 +751,10 @@ window.S = (function () {
       return huelle.contains(e.target) || Boolean(m.menueAnker && m.menueAnker.contains(e.target));
     });
     if (drin) return;
-    menueSchlucken = Date.now();
+    // Der Knopf eines anderen Menüs wechselt in einem Tipp hinüber (Profilmenü offen, Tipp auf „Mehr“) – nur Links und
+    // Knöpfe darunter bleiben ungetroffen.
+    const anderer = e.target.closest && e.target.closest(".nav-mehr-knopf, .nav-profil-knopf, details.menue > summary");
+    if (!anderer) menueSchlucken = Date.now();
     // details.menue schloss bisher erst beim Klick – der kommt jetzt nicht mehr an.
     offen.forEach((m) => { if (m.matches("details.menue")) menueZu(m, false); });
   }, true);

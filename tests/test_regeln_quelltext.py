@@ -374,8 +374,9 @@ def test_kein_alter_wortlaut_feinschliff():
             'satz: "Alle Artikel hier und darunter – für Excel."',
             "Sperren und Freiprüfungen im Jahr",
             '{ text: "Löschen", satz: "Nur ein leerer Ordner.", attrs: \'data-act="loeschen"\' }',
-            "endgültig löschen? Danach ist er weg. Das geht nur bei einem leeren Ordner – ohne Unterordner und Artikel, "
-            "ohne Prüfdurchgänge und Set-Protokolle,",
+            # Seit dem UI/UX-Audit (11.12.2026, LS-07) als Rückfrage „Ordner „Name“ löschen?“ mit der Folge als Satz.
+            'confirm({ was: `Ordner „${d.name}“`, folge: "Danach ist er weg. Das geht nur bei einem leeren Ordner – ohne '
+            'Unterordner und Artikel, ohne Prüfdurchgänge und Set-Protokolle,',
             "„Deine PSA“ an die Personen, denen hier etwas zugeordnet ist",
             # K9: geerbtes generisches Formular in der Angabenzeile der Kategorie – seit dem Formular-Pool (Schritt 38)
             # das Standard-Prüfformular der nächsten Oberkategorie mit einem („geerbt von“).

@@ -128,7 +128,7 @@ ZUSTAND = """(() => {
 LISTE = """((sel) => {
   const l = document.querySelector(sel), r = l.getBoundingClientRect(), kopf = document.querySelector('header.bauchbinde').getBoundingClientRect();
   return { links: r.left, rechts: r.right, oben: r.top, kopfUnten: kopf.bottom, breite: innerWidth,
-    eintraege: [...l.children].map((e) => {
+    eintraege: [...l.children].filter((e) => !e.matches('hr')).map((e) => {   // ohne Trenner vor „Profil“ (UI/UX-Audit SN-13)
       const q = e.getBoundingClientRect(), t = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
       return { text: e.textContent.trim(), hoehe: Math.round(q.height), trifft: Boolean(t && (t === e || e.contains(t))),
                menue: e.hasAttribute('aria-expanded') };
