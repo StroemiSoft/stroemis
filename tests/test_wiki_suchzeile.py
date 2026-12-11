@@ -122,8 +122,8 @@ def test_regeln():
                       "box-shadow: var(--schatten-menue);"):
         assert teilregel in liste, teilregel
     # Wenig Höhe: Die Zeile klebt weiter (--topbar ist dort 0), nur mit weniger Luft; die Artikel-Leiste rollt mit.
-    assert "@media (max-height: 500px) and (max-width: 1023px) {\n  body:not(.editing) .wiki-suchzeile { padding: 4px 0; }" in teil
-    hoehe = abschnitt(css, "@media (max-height: 500px) {\n  .wiki-head", "\n}")
+    assert "@media (max-height: 560px) and (max-width: 1023px) {\n  body:not(.editing) .wiki-suchzeile { padding: 4px 0; }" in teil
+    hoehe = abschnitt(css, "@media (max-height: 560px) {\n  .wiki-head", "\n}")
     assert "position: static;" in hoehe
     assert ".wiki-content [id] { scroll-margin-top: calc(var(--topbar) + var(--wiki-suchzeile, 0px) + 8px); }" in hoehe
     # Sprungziele der Leseansicht unter Kopfleiste, Suchzeile und Artikel-Leiste; der Editor wie bisher.

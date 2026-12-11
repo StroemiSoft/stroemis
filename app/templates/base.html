@@ -64,6 +64,12 @@
   </nav>
   {% endif %}
 </header>
+{# Nur auf dem Papier (app.css, Druck-Grundbaustein; UI/UX-Audit 11.12.2026, DP-06): eine schmale Kopfzeile wie im PDF – rote
+   Linie, „strömis.de · Modul“ und das Datum des Drucks (common.js trägt es ein). Am Bildschirm unsichtbar. #}
+{% set druck_modul = {"wiki": modul.name.wiki, "map": modul.name.karte, "pruefungen": modul.name.pruefungen,
+                      "material": modul.name.material, "meine_psa": "Meine PSA", "admin": modul.name.verwaltung,
+                      "profile": "Profil"}.get(active) if active is defined else none %}
+<div class="druck-kopfzeile" aria-hidden="true"><span>strömis.de{% if druck_modul %} · {{ druck_modul }}{% endif %}</span><span class="druck-datum"></span></div>
 <span id="inhalt" class="sprungziel" tabindex="-1"></span>
 {% block body %}{% endblock %}
 {% include "_fuss.html" %}

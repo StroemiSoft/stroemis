@@ -4,7 +4,7 @@ python tests/test_geraetetest_quer.py  oder  pytest tests/test_geraetetest_quer.
   B4   Jede :hover-Regel aller Stylesheets steht in @media (hover: hover) and (pointer: fine); am Finger :active.
   B12  Hilfe-, Neben- und Meta-Texte 14 px (--fs-klein), Hauptnavigation 15 px in allen Breiten, Zwischentitel der Leisten.
   F1   Listen der Leitstelle und Riegenkarten ab 760 px Inhalt als Tabelle; Nutzertabelle im Rahmen, Menüs bleiben darin.
-  Q3   Bewertungsmatrix bis 500 px Höhe kompakt, Zellen 44 px.
+  Q3   Bewertungsmatrix bis 560 px Höhe kompakt (bis 11.12.2026 500 px), Zellen 44 px.
 Das Verhalten im Browser (Zustand nach dem Tipp, Umbrüche, Tippflächen, Lage der Leisten) ist gemessen
 (planung/geraetetest/bericht_teilx.md); hier steht, dass die Stellen im Code hängen. Die Materialablage (B4 für ihre
 Blätter, B12 „Ordner“, M Abschlussleiste ohne Überbreite) prüfen seit dem Umbau C1 (Dezember 2026)
@@ -67,10 +67,10 @@ def test_b4_hover_nur_mit_maus():
     assert '.btn:active:not(:disabled, [aria-disabled="true"]) { background: var(--rot-dunkel);' in finger
     assert ".nav a:active, .nav button:active" in finger and ".chip:active" in finger
     # Was am Rechner erst beim Überfahren erscheint, steht ohne feinen Zeiger immer da.
-    assert "@media (hover: none), (pointer: coarse) {\n  .tree .row-add, .tree .row-menu, .code-copy { opacity: 1; }" in app
+    assert "@media (pointer: coarse) {\n  .tree .row-add, .tree .row-menu, .code-copy { opacity: 1; }" in app
     # Die Ergebnisknöpfe brauchen dort keine Ausnahme mehr: seit Plan Phase 5b (B5) überall ohne Dämpfung.
     # Namen sind seit Plan Phase 5c (F23) überall durchgezogen unterstrichen, das Datum unter dem Häkchen am Finger.
-    assert "@media (hover: none), (pointer: coarse) {\n  button.vk-stempel { text-decoration: underline; text-underline-offset: 3px; }" in lies(RK)
+    assert "@media (pointer: coarse) {\n  button.vk-stempel { text-decoration: underline; text-underline-offset: 3px; }" in lies(RK)
     assert "opacity: .65" not in lies(RK) and "opacity: .9" not in lies(RK)
 
 
@@ -117,8 +117,8 @@ def test_f1_listen_ab_760_px_inhalt():
 def test_q3_matrix_bei_wenig_hoehe():
     rk = lies(RK)
     teil = rk[rk.index("/* Matrix bei wenig Höhe (Gerätetest Q3, Teil X)"):]
-    assert "@media (max-height: 500px) {" in teil
-    assert "@media (max-height: 500px) and (pointer: coarse) {\n  .bew-matrix .zelle { min-height: 44px; }" in teil
+    assert "@media (max-height: 560px) {" in teil
+    assert "@media (max-height: 560px) and (pointer: coarse) {\n  .bew-matrix .zelle { min-height: 44px; }" in teil
     assert ".pruef .bew-matrix .tn-sub, .bew-matrix .zelle .sub { display: none; }" in teil
     # Links nicht mehr in den Abstand zum Profilbild (dessen Fläche, Plan Phase 5b B-Z2).
     assert '.bew-matrix .linkbtn::after { content: ""; position: absolute; inset: -12px -4px -12px 0; }' in teil

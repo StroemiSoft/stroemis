@@ -115,7 +115,7 @@ def _nebenproben(u, breite, hoehe, touch):
         s.sammeln()
         von = len(s.anfragen)
         # … und über „Alle Lehrgänge“ zur Liste: Darin steht nur der Übungslehrgang, nicht der echte.
-        s.js("document.querySelector('a.zurueck').click(); true")
+        s.js("document.querySelector('.pfad a[href=\"/riegenkarten\"]').click(); true")
         assert s.warte("location.pathname === '/riegenkarten' && location.search.includes('uebung=leitung') "
                        "&& Boolean(document.querySelector('#lg-tabelle tr[data-id]'))", 10), wo
         liste = s.js("document.getElementById('lg-liste').textContent")

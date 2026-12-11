@@ -2810,7 +2810,7 @@
      mit title – farbige Zahlen in Baum und Schublade, Marken wie „DEMO“, gekürzte Prüfsummen – den
      Text als Meldung. Ein gesperrtes Auswahlkästchen nimmt keinen Tipp an (material.css lässt ihn zur Zelle durch);
      die Zelle sagt, warum es gesperrt ist. */
-  const OHNE_HOVER = window.matchMedia("(hover: none)");
+  const OHNE_HOVER = window.matchMedia("(pointer: coarse)");   // Touch nur über den Hauptzeiger (DS-13)
   document.addEventListener("click", (e) => {
     if (!OHNE_HOVER.matches || e.defaultPrevented || !(e.target instanceof Element)) return;
     const zelle = e.target.closest("td.mat-wahlspalte");

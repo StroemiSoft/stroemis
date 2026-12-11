@@ -119,11 +119,11 @@ def test_css_regeln():
         assert r in css, r
         assert umgebung(css, r) == "", (r, umgebung(css, r))
     # „⋯“ am Rechner erst bei Hover (unverändert), ohne Maus immer. Seit dem Gerätetest (B4) steht jedes Überfahren in
-    # (hover: hover) and (pointer: fine), das Gegenstück „ohne Maus“ heißt (hover: none), (pointer: coarse).
+    # (hover: hover) and (pointer: fine), das Gegenstück „ohne Maus“ heißt (pointer: coarse) (UI/UX-Audit 11.12.2026, DS-13).
     maus = "@media (hover: hover) and (pointer: fine)"
     assert umgebung(css, ".tree button.tg:hover { background: var(--linie); color: var(--anthrazit); }") == maus
     assert umgebung(css, ".tree .row:hover .row-add, .tree .row:hover .row-menu { opacity: 1; }") == maus
-    assert umgebung(css, ".tree .row-add, .tree .row-menu, .code-copy { opacity: 1; }") == "@media (hover: none), (pointer: coarse)"
+    assert umgebung(css, ".tree .row-add, .tree .row-menu, .code-copy { opacity: 1; }") == "@media (pointer: coarse)"
     finger = [
         ".tree { --baum-spalte: 24px; --baum-einzug: 18px; }",
         ".tree .row { align-items: flex-start; }",

@@ -852,7 +852,7 @@
   /* Leiste unten statt schwebender Blase: am Telefon hochkant (schmal) und bei geringer Höhe – Telefon quer (Befund B1
      der Browserprüfung vom 04.11.2026) –, dazu in einem Schritt, in dem die Blase neben dem Ziel keinen Platz fand
      (engLeiste, lage). Das Angebot folgt derselben Regel. */
-  const schmal = () => window.innerWidth < 600 || window.innerHeight < 520;
+  const schmal = () => window.innerWidth < 600 || window.innerHeight <= 560;   // „flach“ wie app.css (bis 560 px Höhe, S8)
   let engLeiste = false;
   // Offene Menüs: schwebende (am Ende der Seite, über allem außer Führung und Dialogen) und aufgeklappte.
   const MENUES = ".menue-schwebend, details[open] > :is(.menue-liste, .mat-menue-liste, .zeilenmenue-liste)";
