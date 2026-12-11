@@ -16836,4 +16836,4 @@ ausgegebene Lebensläufe bleiben Byte für Byte, wie sie sind (Prüfsummen und P
   (Pfadtrenner, Farbe und Schrift je Textlauf, keine Trennstriche, Ereignisse, Kästen, Kopf und Fuß des Jahresberichts,
   festgeschriebene Dateien unverändert), `test_ux_pdf_lebenslauf_browser` (Banner der Seite und Kästen des PDFs
   nebeneinander); angepasst: `test_mat_export_bericht`, `test_mat_nachweis`, `test_mat_durchgang`,
-  `test_mat_bestand_browser`, `test_module_uiux_verhalten`.
+  `test_mat_bestand_browser`, `test_mat_katalog`, `test_module_uiux_verhalten`, `test_plan0812_p1`.
