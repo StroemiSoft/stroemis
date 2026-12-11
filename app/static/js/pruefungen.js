@@ -878,7 +878,7 @@
       <label>Kriterienliste (optional)${info("Kriterienliste", `${KRITERIEN_INFO} Wird beim Anlegen eines Lehrgangs aus diesem Katalog
         als Vorlage in die neue Prüfungsleistung kopiert.${mehrDazu("kriterienliste")}`)}</label>
       ${neu ? '<div id="krit-wrap"></div>' : kriterienListeHtml(l)}
-      <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button>
+      <div class="dlg-actions"><button class="btn secondary" id="kl-abbrechen" type="button">Abbrechen</button>
         <button class="btn" id="kl-save" type="button">${neu ? "Anlegen" : "Speichern"}</button></div>`,
       (dlg, body) => {
         const holen = mdEditorEinrichten(dlg, body, "#kl-editor", l.beschreibung_md, "kl-md");
@@ -886,6 +886,11 @@
         // Neu: die Kriterien sind nur ein lokaler Entwurf, bis die Leistung selbst existiert.
         // Bestehend: jede Änderung persistiert sofort über die eigenen Kriterien-Endpunkte.
         const kritEntwurf = neu ? kriterienEntwurfEinrichten(body) : null;
+        // Frage 8a: Esc, „Abbrechen“ und Zurück fragen nach, wenn etwas geändert ist. Die Kriterien einer bestehenden
+        // Leistung zählen nicht – sie sind schon gespeichert (beim Verlassen des Felds), „Verwerfen“ nähme sie nicht zurück.
+        const stand = () => JSON.stringify([$("#kl-bez", body).value.trim(), $("#kl-zeit", body).value.trim(), holen(),
+          kritEntwurf ? kritEntwurf.werte() : null, $("#krit-neu-text", body) ? $("#krit-neu-text", body).value.trim() : ""]);
+        $("#kl-abbrechen", body).onclick = verwerfenFragen(dlg, body, stand);
         if (!neu) {
           const kritBinden = () => {
             const anlegen = async () => {
@@ -1805,9 +1810,14 @@
         pm.setAttribute("aria-label", "Beschreibung – Ablauf");
       });
       // ProseMirror verschluckt Esc (preventDefault für jede Esc-Taste) – der Dialog blieb offen, solange der Fokus in
-      // der Beschreibung stand. Hier also selbst schließen, wie es Esc in jedem anderen Feld tut.
+      // der Beschreibung stand. Hier also selbst schließen, wie es Esc in jedem anderen Feld tut – über „cancel“ wie
+      // der Browser, damit auch hier „Änderungen verwerfen?“ fragt (verwerfenFragen).
       el.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && e.defaultPrevented && dlg.open && !e.isComposing) dlg.close();
+        if (e.key === "Escape" && e.defaultPrevented && dlg.open && !e.isComposing) {
+          const ev = new Event("cancel", { cancelable: true });
+          dlg.dispatchEvent(ev);
+          if (!ev.defaultPrevented) dlg.close();
+        }
       });
       // Tab führt außerhalb von Listen und Tabellen aus der Beschreibung weiter zu Kriterien und „Anlegen“ (L4-03).
       S.tabDurchlassen(el);
@@ -1825,6 +1835,69 @@
     state.dlgAufraeumen = aufraeumen;
     dlg.addEventListener("close", () => { if (state.dlgAufraeumen === aufraeumen) { aufraeumen(); state.dlgAufraeumen = null; } }, { once: true });
     return () => { try { return ed ? ed.getMarkdown() : fallback.value; } catch (e) { return fallback ? fallback.value : ""; } };
+  }
+
+  /* „Änderungen verwerfen?“ im Dialog „Prüfungsleistung anlegen/bearbeiten“ (Lehrgang und Katalog; UI/UX-Audit, Frage 8a –
+     Entscheidung des Nutzers vom 11.12.2026; nur dieser Dialog). Esc – auch aus der Beschreibung –, „Abbrechen“ und Zurück
+     fragen nach, wenn ein Feld vom Stand beim Öffnen abweicht (stand(): Bezeichnung, Zeitansatz, Beschreibung, Entwurf der
+     Kriterien, angefangenes „Neues Kriterium“; zurückgetippt zählt als unverändert). Vorausgewählt ist „Weiter bearbeiten“,
+     danach steht der Fokus wieder, wo er vor der Frage war. Ohne Änderung schließt alles sofort wie bisher.
+     Esc wird hier wie in der Rückfrage schon bei keydown abgefangen, nicht erst bei „cancel“: Eine Rückfrage, die ohne Klick
+     oder Tippen davor aufgeht (Esc gilt nicht als Bedienung), legt der Browser mit diesem Dialog zusammen – ein Esc darauf
+     schickte dann auch diesem Dialog ein nicht abbrechbares „cancel“, und er ginge trotz Änderungen zu (Chromium, Firefox
+     und WebKit, geprüft 11.12.2026 – nach dem dritten Esc in Folge). #dlg dient allen Dialogen der Seite: Die Handler gelten
+     nur, solange dieser Inhalt darin steht (kopf). Liefert die Aktion für „Abbrechen“. */
+  function verwerfenFragen(dlg, body, stand) {
+    const anfang = stand();
+    const kopf = $("h2", body);
+    const geaendert = () => dlg.open && kopf.isConnected && stand() !== anfang;
+    let fragt = false;
+    // Das Element vor der Frage – hat sich die Kriterienliste derweil neu gezeichnet (Umbenennen beim Verlassen des
+    // Felds), das gleiche Feld der neuen Zeichnung.
+    const wiederfinden = (el) => {
+      if (!el || el.isConnected) return el;
+      if (el.id) return $(`#${el.id}`, body);
+      const li = el.closest && el.closest("li[data-kid]");
+      return li ? $(`li[data-kid="${li.dataset.kid}"] [data-krit-bez]`, body) : null;
+    };
+    const fragen = () => {
+      if (fragt) return;
+      fragt = true;
+      const vorher = document.activeElement;
+      S.confirm("", "Verwerfen", "Weiter bearbeiten", { titel: "Änderungen verwerfen?", fokus: "nein" }).then((ja) => {
+        fragt = false;
+        if (!dlg.open || !kopf.isConnected) return;
+        if (ja) { dlg.close(); return; }
+        const el = wiederfinden(vorher);
+        if (el && body.contains(el)) el.focus({ preventScroll: true });
+      });
+      // Esc in der Rückfrage heißt „Weiter bearbeiten“ – selbst ausgeführt, ohne Schließanfrage an den Browser (siehe oben).
+      const nein = [...document.querySelectorAll("dialog[open] #c-no")].pop();
+      if (nein) {
+        nein.closest("dialog").addEventListener("keydown", (e) => {
+          if (e.key !== "Escape" || e.isComposing) return;
+          e.preventDefault();
+          nein.click();
+        });
+      }
+    };
+    const taste = (e) => {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || !geaendert()) return;
+      e.preventDefault();
+      fragen();
+    };
+    const abbruch = (e) => {
+      if (!geaendert()) return;
+      e.preventDefault();
+      fragen();
+    };
+    dlg.addEventListener("keydown", taste);
+    dlg.addEventListener("cancel", abbruch);
+    dlg.addEventListener("close", () => {
+      dlg.removeEventListener("keydown", taste);
+      dlg.removeEventListener("cancel", abbruch);
+    }, { once: true });
+    return () => { if (geaendert()) fragen(); else dlg.close(); };
   }
 
   /* Ein rein lokaler Entwurf einer Kriterienliste, bevor die Leistung zum ersten Mal gespeichert
@@ -1923,7 +1996,7 @@
         nicht bewertet, erfüllt, nicht erfüllt.${mehrDazu("kriterienliste")}`)}</label>
       ${neu ? '<div id="krit-wrap"></div>' : kriterienListeHtml(l, fest)}
       ${fest ? `<p class="help knopfgrund" id="pl-grund" aria-live="polite">${esc(LEISTUNG_EINGEFROREN)}</p>` : ""}
-      <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button>
+      <div class="dlg-actions"><button class="btn secondary" id="pl-abbrechen" type="button">Abbrechen</button>
         <button class="btn" id="pl-save" type="button"${fest ? ' aria-disabled="true" aria-describedby="pl-grund"' : ""}>${neu ? "Anlegen" : "Speichern"}</button></div>`,
       (dlg, body) => {
         const holen = fest ? () => l.beschreibung_md : mdEditorEinrichten(dlg, body, "#pl-editor", l.beschreibung_md, "pl-md");
@@ -1931,6 +2004,11 @@
         // Neu: die Kriterien sind nur ein lokaler Entwurf, bis die Leistung selbst existiert.
         // Bestehend: jede Änderung persistiert sofort über die eigenen Kriterien-Endpunkte.
         const kritEntwurf = neu ? kriterienEntwurfEinrichten(body) : null;
+        // Frage 8a: Esc, „Abbrechen“ und Zurück fragen nach, wenn etwas geändert ist. Die Kriterien einer bestehenden
+        // Leistung zählen nicht – sie sind schon gespeichert (beim Verlassen des Felds), „Verwerfen“ nähme sie nicht zurück.
+        const stand = () => JSON.stringify([$("#pl-bez", body).value.trim(), $("#pl-zeit", body).value.trim(), holen(),
+          kritEntwurf ? kritEntwurf.werte() : null, $("#krit-neu-text", body) ? $("#krit-neu-text", body).value.trim() : ""]);
+        $("#pl-abbrechen", body).onclick = verwerfenFragen(dlg, body, stand);
         if (!neu) {
           const kritBinden = () => {
             if (!$("#krit-neu-go", body)) return;          // eingefroren: nur zum Lesen

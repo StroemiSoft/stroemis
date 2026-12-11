@@ -22,6 +22,19 @@ Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md (alle Module); hier, 
   (Prüfung P1-A02, bestand schon vor P1).
 - **Tab im Editor „Beschreibung“ (L4-03):** Tab und Umschalt+Tab verlassen den Editor außerhalb von Listen und Tabellen
   (weiter zu Kriterien und „Anlegen“); Einrücken in Listen bleibt, Esc unverändert.
+- **„Änderungen verwerfen?“ im Leistungsdialog (Nachtrag, Frage 8a – Entscheidung des Nutzers vom 11.12.2026):** Im
+  Dialog „Prüfungsleistung anlegen/bearbeiten“ (Lehrgang und Katalog; nur dieser Dialog, alle anderen bleiben) fragen Esc
+  – auch aus der Beschreibung –, „Abbrechen“ und Zurück nach, wenn etwas geändert ist: „Änderungen verwerfen?“ mit
+  „Weiter bearbeiten“ (vorausgewählt, auch Esc) und „Verwerfen“ – wie die Rückfragen des Strömipedia-Editors (F11).
+  „Weiter bearbeiten“ behält alles und setzt den Fokus zurück, wo er vorher stand (auch in die Beschreibung, mit der
+  Schreibmarke); „Verwerfen“ schließt, ohne etwas zu speichern. Geändert heißt: Bezeichnung, Zeitansatz oder Beschreibung
+  weichen vom Stand beim Öffnen ab, beim Anlegen auch der Entwurf der Kriterien, dazu ein angefangenes „Neues Kriterium“;
+  auf den alten Wert zurückgetippt gilt als unverändert. Die Kriterien einer bestehenden Leistung zählen nicht – sie
+  werden beim Verlassen des Felds gespeichert, „Verwerfen“ nähme sie nicht zurück. Ohne Änderungen schließt Esc sofort
+  wie bisher; ✕ und Klick auf den Hintergrund hat dieser Dialog nicht. Esc fängt der Dialog (und die Rückfrage) schon
+  beim Tastendruck ab: Eine Rückfrage, die ohne Klick oder Tippen davor aufgeht, legen Chromium, Firefox und WebKit mit
+  dem Dialog darunter zusammen – das dritte Esc in Folge schloss sonst beide, samt Änderungen. Test:
+  `tests/test_ux_p1n_riegen.py`.
 
 ## Nachtrag (02.11.2026): Kleinigkeiten aus dem Artikel-Nachzug
 
@@ -828,6 +841,8 @@ Aus der Durchsicht vor dem Merge dev → main (bericht_pruefung_vor_merge_browse
   verschluckt jede Esc-Taste (`preventDefault`), der Dialog blieb deshalb offen, solange der Fokus im Editor stand.
   `mdEditorEinrichten` hört jetzt am Editor auf Esc und schließt den Dialog selbst – gilt für die Leistung im Lehrgang
   und im Katalog. Der Fokus geht danach wie bei jedem Dialog an den auslösenden Knopf zurück.
+  Seit dem 11.12.2026 (UI/UX-Audit, Frage 8a) gilt das nur noch ohne Änderungen; ist etwas geändert, fragt Esc – auch
+  aus der Beschreibung – erst „Änderungen verwerfen?“ (siehe „UI/UX-Audit, Paket P1“ oben).
 - **Fokus beim Öffnen auf „Bezeichnung“** – beim Anlegen wie beim Bearbeiten. Toast UI nahm sich beim Anlegen des
   Editors selbst den Fokus (`autofocus`, Vorgabe an); jetzt `autofocus: false`. Am Touchgerät gilt weiter die app-weite
   Regel: Fokus auf den Titel, die Bildschirmtastatur geht nicht von selbst auf.

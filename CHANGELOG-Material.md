@@ -16842,11 +16842,21 @@ keine Änderung an der Schnittstelle, keine neue Journal-Aktion. Riegenkarten au
   ein, in Tabellen springt es weiter von Zelle zu Zelle; im „/“-Menü bleibt es beim Menü. Esc unverändert. Gemeinsam in
   `S.tabDurchlassen` (common.js); Doku „Editor - Bedienung und Kuerzel“.
 - **Riegenkarten (L4-01, L4-G01):** siehe CHANGELOG-Pruefungen.md.
+- **Riegenkarten, Nachtrag Frage 8a (Entscheidung des Nutzers vom 11.12.2026):** Im Dialog „Prüfungsleistung
+  anlegen/bearbeiten“ (Lehrgang und Katalog, nur dieser Dialog) fragen Esc – auch aus der Beschreibung –, „Abbrechen“
+  und Zurück „Änderungen verwerfen?“, wenn ein Feld vom Stand beim Öffnen abweicht; vorausgewählt „Weiter bearbeiten“.
+  Ohne Änderungen schließt alles sofort wie bisher. Einzelheiten in CHANGELOG-Pruefungen.md.
 - **Tests:** `test_ux_p1_wiki` (L3-01, WI-02, WI-03, WI-01), `test_ux_p1_riegen` (L4-01, L4-G01, L4-03),
   `test_ux_p1_material` (L2-05, EF-08) – Browser, 280/360/740 px Touch und 1280 px Maus; gegen den alten Stand rot.
   Angepasst: `test_plan_p6_editor` (B1: Tab verlässt den Text, Umschalt+Tab führt zurück – vorher blieb der Fokus darin),
   `test_wiki_geraetetest` (Meldung nach „Erledigt“ mit „Rückgängig“). Nachbesserung nach den Prüfungen: WI-01 Tastatur
   (Pfeil, Tab, Wachsen, „Zeile löschen“, Rahmen unter der Kopfzeile), WI-03 bei 375–430 px und mit „Fehler 502“,
-  L4-G01 mit abgelehnter Datei.
+  L4-G01 mit abgelehnter Datei. Nachtrag: `test_ux_p1n_riegen` (Frage 8a, Lehrgang und Katalog, 1280 px Maus und
+  360 px Touch).
 - **Doku:** README (Speicherstand als Zeichen, Rückfrage bei „Verwerfen“) und „Editor - Bedienung und Kuerzel“
   (Speicherstand, „Verwerfen“, Tabellenmenü mit Rahmen und Platz) nachgezogen.
+- **Entscheidungen zu den Fragen aus Bau und Nachbesserung (11.12.2026):** vom Hauptagenten im Sinne des Nutzers
+  getroffen, der dazu keine Rückfragen will – keine Codeänderung. Tab verlässt auch einen Codeblock (L4-03, Einrücken dort
+  mit Leerzeichen) – bleibt. „Verwerfen“ einer neuen Seite steht bei 280 px im Menü „⋯“ (WI-02) – bleibt. Speicherstand
+  als Zeichen bis 420 px (WI-03) – bleibt. Die Kontextleiste der Tabelle ist am Finger weiter 36 px hoch (P1-B03,
+  Altbefund) – nicht hier, sondern im Abschnitt WI (WI-08, Editor-Leisten am Finger) auf 44 px.
