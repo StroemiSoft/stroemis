@@ -407,7 +407,7 @@ def test_dialoge(u, d):
         assert s.warte("!!document.querySelector('#dlg[open] #lg-save')", 10)
         k = json.loads(s.js(KNOPFZEILE))
         assert k["zeile"] and k["klebt"] == "sticky" and k["rollt"] > 20 and k["oben"] == 0 and k["imDialog"], k        # F15
-        assert k["knoepfe"] == ["Abbrechen", "Lehrgang anlegen"], k
+        assert k["knoepfe"] == ["Abbrechen", "Anlegen"], k
         f = json.loads(s.js("""JSON.stringify((() => { const f = document.querySelector('#lg-titel');
           return { label: document.querySelector('label[for=lg-titel]').textContent, pflicht: f.required, aria: f.getAttribute('aria-required') }; })())"""))
         assert f == {"label": "Titel / Lehrgangsbezeichnung (Pflicht)", "pflicht": True, "aria": "true"}, f              # C12

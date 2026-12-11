@@ -353,8 +353,8 @@ def _platz_pruefen(groesse, wofuer):
     if frei < (groesse or 0) + RESERVE:
         log.warning("Katalogimport: zu wenig Platz (%s frei, %s gebraucht)", frei, (groesse or 0) + RESERVE)
         raise Abgelehnt(f"Auf dem Server ist zu wenig Platz für {wofuer}: frei {_gb(frei)}, gebraucht etwa "
-                        f"{_gb((groesse or 0) + RESERVE)}. Bitte die Betreuung des Servers bitten, Platz zu schaffen, "
-                        "dann erneut versuchen.", 507)
+                        f"{_gb((groesse or 0) + RESERVE)}. Bitte die Betreuung des Servers, Platz zu schaffen, "
+                        "und versuch es dann noch einmal.", 507)
 
 
 def _alte_probelaeufe_freigeben():
@@ -416,8 +416,8 @@ def _hochgeladen_ablegen(datei, ziel):
     except OSError as exc:
         _entfernen(ziel)
         log.warning("Katalogimport: Datei ließ sich nicht zwischenspeichern: %s", exc)
-        raise Abgelehnt("Die Datei ließ sich auf dem Server nicht zwischenspeichern (Platte voll?). Bitte später "
-                        "erneut versuchen.", 500)
+        raise Abgelehnt("Die Datei ließ sich auf dem Server nicht zwischenspeichern (Platte voll?). Versuch es später "
+                        "noch einmal.", 500)
 
 
 def uebernehmen(kennung, nutzer):

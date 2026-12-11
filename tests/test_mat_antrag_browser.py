@@ -26,7 +26,7 @@ Funktion umbauen“); die Schnittstelle prüft test_mat_antrag.py.
      und test_material_mailprotokoll (test_oberflaeche_kasten).
   7. Export, Jahresbericht und Fälligkeiten je Ordner (Funktion „export_bericht“, Schnittstelle in
      test_mat_export_bericht.py): „Fälligkeiten je Ordner“ beginnt zugeklappt (nur Gliederungen; ein grauer Pfad-Knoten
-     bleibt offen), das Häkchen „Nicht in „Fälligkeiten je Ordner“ zeigen“ nur an einer Gliederung der obersten Ebene,
+     bleibt offen), das Häkchen „Nicht in „Fälligkeiten je Ordner“ anzeigen“ nur an einer Gliederung der obersten Ebene,
      danach „Nicht gezeigt: …“ unter der (leeren) Tabelle mit dem „i“ und das Journal „ausgeblendet: nein → ja“; alle
      Dateien auf Abruf (Artikelliste, Protokolle, Lebenslauf, Jahresbericht als PDF und CSV, Nacharbeit, Katalog) tragen
      data-frisch und bekommen erst beim Antippen ?stand=<ms>; die Seite des Jahresberichts (Tab-Titel beim ersten Laden,
@@ -367,7 +367,11 @@ def liste(u, d, s):
     assert s.js("document.querySelector('.mat-nav a.aktiv').dataset.nav") == "bestand"
     assert s.js("(() => { const a = document.querySelector('.page-head a.btn'); return [a.className, "
                 "a.getAttribute('href'), a.textContent.trim()]; })()") == ["btn secondary", "/materialablage/bestand", "Bestand"]
-    assert text(s, ".mat-filter button.sel") == "offen (5 zu entscheiden)", text(s, ".mat-filter button.sel")
+    assert text(s, ".mat-filter button.sel") == "Offen 5 zu entscheiden", text(s, ".mat-filter button.sel")
+    # Die Zahl zählt nur, was das Konto entscheidet – das steht sichtbar in der Marke, nicht nur für Vorlesehilfen (GT-A01).
+    # (innerText genügt dafür nicht: es enthält auch nur-vorlesen-Text.)
+    assert s.js("!!document.querySelector('.mat-filter button.sel .nur-vorlesen')") is False
+    assert text(s, ".mat-filter button.sel .reiter-zahl") == "5 zu entscheiden", text(s, ".mat-filter button.sel .reiter-zahl")
     karten = s.js("""[...document.querySelectorAll('article.mat-antrag')].map((k) => ({
         nr: +k.querySelector('[data-id]')?.dataset.id || null, text: k.textContent.replace(/\\s+/g, ' ').trim(),
         knoepfe: [...k.querySelectorAll('.btn')].map((b) => [b.dataset.act, b.className]) }))""")
@@ -890,7 +894,7 @@ def export_bericht(u, d, s):
     _ordner_bearbeiten(s)
     assert s.js("!!document.querySelector('dialog[open] #od-uebersicht')"), "Häkchen an der Gliederung"
     assert s.js("document.querySelector('#od-uebersicht').closest('label').textContent.trim()") == \
-        "Nicht in „Fälligkeiten je Ordner“ zeigen"
+        "Nicht in „Fälligkeiten je Ordner“ anzeigen"
     assert s.js("document.querySelector('#od-uebersicht').checked") is False
     von = len(u.protokoll)
     tippe(s, "#od-uebersicht")

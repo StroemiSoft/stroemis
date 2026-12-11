@@ -200,7 +200,7 @@ def c5_vorschlaege(u, p):
             angebot_weg(s)
             assert da(s, "document.querySelector('#tree a.active')", 15), rolle
             suchen(s, "#wiki-search", "Platzhalter")
-            assert da(s, "document.querySelectorAll('#search-results a').length === 5", 10), rolle      # 4 Seiten + „Alle Treffer zeigen“
+            assert da(s, "document.querySelectorAll('#search-results a').length === 5", 10), rolle      # 4 Seiten + „Alle Treffer anzeigen“
             k = s.js(f"{KONTRAST}('#search-results a')")
             assert len(k) == 5 and all(x[1] == ANTHRAZIT and x[2] == GRAU_HELL and x[3] >= 4.5 for x in k), (rolle, k)
             fehlerfrei(s, f"C5 {rolle}")
@@ -438,7 +438,7 @@ def c10_ansage(u, p):
                 hoehe = s.js("document.querySelector('#wiki-suchzeile').getBoundingClientRect().height")
                 suchen(s, feld, "Platzhalter")
                 assert da(s, f"{stand}.text === '4 Vorschläge'", 10), (wo, s.js(stand))
-                assert s.js(stand)["links"] == 5, wo                                   # vier Seiten und „Alle Treffer zeigen“
+                assert s.js(stand)["links"] == 5, wo                                   # vier Seiten und „Alle Treffer anzeigen“
                 assert s.js("document.querySelector('#wiki-suchzeile').getBoundingClientRect().height") == hoehe, wo
                 s.js(f"document.querySelector('{feld}').select(); true")
                 suchen(s, feld, "Nachbarseite")

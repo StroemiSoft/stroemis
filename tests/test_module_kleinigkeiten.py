@@ -227,7 +227,7 @@ def test_5_readme_und_6_hilfetext():
             "Seiten anderer Ersteller; ein Mitglied löscht keine Seiten, die Wiki-Verwaltung jede (`can_delete`).") in readme
     js = lesen("app/static/js/pruefungen.js")
     assert ("Ausbilder ist nur, wer ein Konto mit Stufe in den Riegenkarten hat – suche die Person über Namen oder "
-            "vollständige E-Mail-Adresse.</p>") in js
+            "vollständige E-Mail-Adresse (ab 2 Zeichen).</p>") in js
 
 
 # --- 7 Leistungsdialog bei eingefrorenen Bewertungen --------------------------------------------------------------

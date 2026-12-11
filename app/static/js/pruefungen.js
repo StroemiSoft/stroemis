@@ -482,6 +482,8 @@
       return `<div class="ausb-gewaehlt" tabindex="-1">${kontoHtml(a)}</div>
         ${a.zugriff === false ? `<p class="help ausb-ohne">${esc(OHNE_ZUGRIFF[a.ohne_zugriff] || OHNE_ZUGRIFF.stufe)}</p>` : ""}`;
     }
+    // Platzhalter kurz (TX-14, Nachbesserung GT-B02): „– ab 2 Zeichen“ passte am Telefon nicht ins Feld und wurde
+    // abgeschnitten; die Mindestlänge steht im Hilfetext über der Liste und im aria-label.
     return `<input type="search" class="ausb-suche" placeholder="Name oder E-Mail" autocomplete="off" enterkeyhint="search"
         aria-label="Person suchen – Name oder vollständige E-Mail-Adresse, ab 2 Zeichen">
       <ul class="ausb-treffer" aria-label="Gefundene Konten" hidden></ul>`;
@@ -593,15 +595,15 @@
       </select>
       <label>Lehrgangsleitung und Referierende${info("Lehrgangsleitung und Referierende", `Mehrere Personen können Lehrgangsleitung sein – dafür den Haken „Leitung“ setzen. Die Leitung darf den Lehrgang
         bearbeiten, Stammdaten pflegen, Prüfungen löschen und das Lehrgangsergebnis vermerken; alle anderen prüfen und haken ab.${mehrDazu("ausbilder")}`)}</label>
-      <p class="help">Ausbilder ist nur, wer ein Konto mit Stufe in den Riegenkarten hat – suche die Person über Namen oder vollständige E-Mail-Adresse.</p>
+      <p class="help">Ausbilder ist nur, wer ein Konto mit Stufe in den Riegenkarten hat – suche die Person über Namen oder vollständige E-Mail-Adresse (ab 2 Zeichen).</p>
       <div class="ausb-liste" id="ausb-liste">${(lg.ausbilder || []).map((a) => ausbilderZeileHtml(a)).join("")}</div>
-      <datalist id="ausb-funktionen"><option value="Referierende:r"><option value="Seiltechnik"><option value="Wasser"><option value="Helfer:in"></datalist>
+      <datalist id="ausb-funktionen"><option value="Referierende"><option value="Seiltechnik"><option value="Wasser"><option value="Helfende"></datalist>
       <div class="btn-row"><button type="button" class="btn secondary small" id="ausb-plus"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Person<span class="k-anlegen"> anlegen</span></span></button></div>
       <div class="feld-kopf"><label for="lg-besch">Beschreibung / Bemerkungen</label>${diktatKnopf("lg-besch")}</div>
       <textarea id="lg-besch" placeholder="Ablauf, Treffpunkt, Besonderheiten …">${esc(lg.beschreibung)}</textarea>
       ${neu ? katalogAuswahlHtml(kataloge, "lg-katalog") : ""}
       <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button>
-        <button class="btn" id="lg-save" type="button">${neu ? "Lehrgang anlegen" : "Speichern"}</button></div>`,
+        <button class="btn" id="lg-save" type="button">${neu ? "Anlegen" : "Speichern"}</button></div>`,
       (dlg, body) => {
         const liste = $("#ausb-liste", body);
         // Ein neuer Lehrgang beginnt mit der anlegenden Person als Leitung – der Server trüge sie ohnehin
@@ -652,7 +654,7 @@
      Ergebnisse nicht. Titel und Datum fragt der Dialog ab – ein Lehrgang ohne Datum wäre in der
      Liste nicht zu finden. */
   function kopierenDialog(lg) {
-    dialogOeffnen(`<h2>Lehrgang kopieren</h2>
+    dialogOeffnen(`<h2>Kopie des Lehrgangs anlegen</h2>
       <p class="help">Übernommen werden Titel, Ort, Referierende mit Riegenkarten-Stufe, Beschreibung, Voraussetzungen und alle
         Prüfungsleistungen. Teilnehmende, Häkchen, Bewertungen und Medien bleiben beim Original.</p>
       <label for="kp-titel">Titel des neuen Lehrgangs</label>
@@ -662,7 +664,7 @@
         <div><label for="kp-bis">Datum bis</label><input type="date" id="kp-bis"></div>
       </div>
       <div class="dlg-actions"><button class="btn secondary" data-close type="button">Abbrechen</button>
-        <button class="btn" id="kp-go" type="button">Kopie anlegen</button></div>`,
+        <button class="btn" id="kp-go" type="button">Anlegen</button></div>`,
       (dlg, body) => {
         $("#kp-go", body).onclick = async (ev) => {
           const knopf = ev.currentTarget;
@@ -708,7 +710,7 @@
     S.titel([], "pruefungen");
     root.innerHTML = `
       <div class="page-head"><h1>Riegenkarten${anleitungKopf("uebersicht", { satz: "Wie Lehrgänge, Bewertung und Kataloge in den Riegenkarten funktionieren, erklärt die Anleitung." })}</h1>
-        ${darfAnlegen() ? `<div class="btn-row"><button class="btn secondary" data-act="lg-import">Import</button>
+        ${darfAnlegen() ? `<div class="btn-row"><button class="btn secondary" data-act="lg-import">Importieren</button>
           <a class="btn secondary" href="/riegenkarten/kataloge">Kataloge</a>
           <button class="btn" data-act="lg-neu"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Lehrgang<span class="k-anlegen"> anlegen</span></span></button></div>` : ""}</div>
       <div class="su-banner hidden" id="su-banner"></div>
@@ -767,7 +769,7 @@
         <td data-l="Teilnehmende">${lg.tn_anzahl}</td>
         <td data-l="Fortschritt">${fortschrittHtml(lg, { ohneHinweise: true })}</td>
         ${menues ? `<td class="tabelle-aktionen">${lg.darf_leiten ? `<div class="btn-row">${zeilenMenue([["Bearbeiten", `data-act="lg-edit" data-id="${lg.id}"`],
-            ...(lg.darf_kopieren ? [["Kopieren", `data-act="lg-kopie" data-id="${lg.id}"`]] : []),
+            ...(lg.darf_kopieren ? [["Kopie anlegen", `data-act="lg-kopie" data-id="${lg.id}"`]] : []),
             ["Löschen", `data-act="lg-del" data-id="${lg.id}"`]])}</div>` : ""}</td>` : ""}</tr>`).join("")}</tbody></table>`;
   }
 
@@ -1201,7 +1203,7 @@
       <div class="page-head"><h1>${esc(lg.titel)}${anleitungKopf("lehrgang")}</h1>
         ${lg.darf_leiten ? `<div class="btn-row">${S.menue({ klein: false, eintraege: [
           { text: "Bearbeiten", attrs: `data-act="lg-edit" data-id="${lg.id}"` },
-          { text: "Import", attrs: `data-act="lg-import-in" data-id="${lg.id}"` }] })}</div>` : ""}</div>
+          { text: "Importieren", attrs: `data-act="lg-import-in" data-id="${lg.id}"` }] })}</div>` : ""}</div>
       <details class="lg-kopf"${kopfOffen() ? " open" : ""}>
         <summary><span class="lg-kopf-titel">Angaben zum Lehrgang</span>
           <span class="lg-kopf-kurz">${statusMarke(lg.status)}${datum ? `<span>${datum}</span>` : ""}<span>${ab}/${ges} abgenommen</span></span></summary>
@@ -2476,7 +2478,7 @@
       <button type="button" class="btn secondary medien-knopf" id="bw-medien-knopf">Foto/Video aufnehmen oder wählen</button>
       <input type="file" id="bw-dateien" class="hidden" accept="image/*,video/*,.heic,.heif,.mp4,.mov,.m4v,.webm" multiple>
       ${v.medien && v.medien.length && !v.ergebnis ? `<div id="bw-medien-da">${medienGridHtml(v.medien, { onDelete: modus.onMedienWeg })}</div>` : ""}
-      <div class="help">Bilder (auch HEIC) und Videos bis ${STROEMIS.maxUploadMb >= 1024 ? `${(STROEMIS.maxUploadMb / 1024).toFixed(STROEMIS.maxUploadMb % 1024 ? 1 : 0).replace(".", ",")} GB` : `${STROEMIS.maxUploadMb} MB`} je Hochladevorgang.</div>
+      <div class="help">Bilder (auch HEIC) und Videos bis ${S.groesseMb(STROEMIS.maxUploadMb)} je Hochladevorgang.</div>
       <div class="up-stand hidden" id="bw-up"><span class="up-text small muted"></span><progress max="100" value="0"></progress></div>`;
   }
   // Die Knopfzeile des Formulars: der Speicherstand links, „Schließen“ rechts. Sie steht hinter dem Formular als letztes
@@ -3023,7 +3025,7 @@
     const tn = mf.teilnehmer ? (d.teilnehmer || []).find((t) => String(t.id) === mf.teilnehmer) : null;
     const l = mf.leistung ? (d.leistungen || []).find((x) => String(x.id) === mf.leistung) : null;
     const filter = [tn ? `Teilnehmende: ${tnName(tn)}` : "alle Teilnehmenden", l ? `Leistung: ${l.bezeichnung}` : "alle Leistungen", mf.nur_offen ? "nur offene Mängel" : "alle mangelhaften Bewertungen"];
-    S.titel(`Mängelübersicht ${lg.titel}`, "pruefungen");
+    S.titel(["Mängelübersicht", lg.titel], "pruefungen");          // wie die h1 (TX-20)
     root.innerHTML = `<div class="druck-kopf"><h1>Mängelübersicht – ${esc(lg.titel)}</h1>
         ${druckKnoepfe("maengel")}
         <div class="druck-filter">${esc([spanne(lg.datum_von, lg.datum_bis), lg.ort, lg.nummer ? `Nr. ${lg.nummer}` : ""].filter(Boolean).join(" · "))}<br>${esc(filter.join(" · "))} · Stand ${esc(fmtDate(new Date().toISOString(), true))}</div>
@@ -3095,7 +3097,7 @@
     // Die Anleitung für den ISC steht als Satz da – man braucht sie zum Handeln, sie gehört nicht hinter ein „i“ (UI/UX vor
     // dem Merge C8).
     const schrittDatei = () => {
-      dialogOeffnen(`<h2>Import</h2>
+      dialogOeffnen(`<h2>Teilnehmerliste importieren</h2>
         <p class="help">${lehrgang ? `Teilnehmende und Voraussetzungen in „${esc(lehrgang.titel)}“ übernehmen. Bestehende Teilnehmende (gleicher Name, ggf. Geburtsdatum) werden aktualisiert, nicht doppelt angelegt.`
           : "Aus einer Excel-Teilnehmerliste (.xlsx) wird ein neuer Lehrgang mit Teilnehmenden und Voraussetzungen angelegt. Vorher gibt es eine Vorschau."}</p>
         <p class="help import-isc">Aus dem ISC: unter <strong>Dokumente → Checkliste Voraussetzungen (Excel)</strong> die Option
@@ -3116,7 +3118,7 @@
 
     const vorschauLaden = async () => {
       const body = $("#dlg-body");
-      body.innerHTML = `<h2>Import</h2><div class="import-arbeit">Datei „${esc(datei.name)}“ wird gelesen …<progress></progress></div>`;
+      body.innerHTML = `<h2>Teilnehmerliste importieren</h2><div class="import-arbeit">Datei „${esc(datei.name)}“ wird gelesen …<progress></progress></div>`;
       const fd = new FormData();
       fd.append("file", datei, datei.name);
       if (lehrgang) fd.append("lehrgang_id", String(lehrgang.id));
@@ -3142,7 +3144,7 @@
       // Welche leeren Felder des bestehenden Lehrgangs die Datei füllen würde.
       const fuellt = lehrgang ? [["titel", "Titel"], ["nummer", "Nummer"], ["datum_von", "Datum von"], ["datum_bis", "Datum bis"], ["ort", "Ort"]]
         .filter(([k]) => !lehrgang[k] && lgd[k]).map(([k, t]) => `${t}: ${k.startsWith("datum") ? fmtTag(lgd[k]) : lgd[k]}`) : [];
-      dialogOeffnen(`<h2>Import – Vorschau</h2>
+      dialogOeffnen(`<h2>Teilnehmerliste importieren – Vorschau</h2>
         <p class="help">Datei „${esc(datei.name)}“ · Kopfzeile in Zeile ${v.kopfzeile}. <button type="button" class="linkbtn" id="imp-andere">Andere Datei wählen</button></p>
         ${lehrgang ? `<div class="import-fuellen">${fuellt.length ? `<div class="notice">Aus der Datei werden diese leeren Lehrgangsfelder gefüllt: ${esc(fuellt.join(" · "))}</div>` : ""}</div>`
           : `<div class="import-lehrgang"><h3 class="zwischentitel">Lehrgang</h3>

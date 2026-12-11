@@ -243,7 +243,7 @@ def liste_und_aufnehmen(u, x):
         suchen(s, "PH2")
         assert da(s, "document.querySelectorAll('#dg-liste tbody tr').length === 1")
         m = s.js(LISTE)
-        assert m["zeilen"] == [nr[zwei]] and m["treffer"] == "1 Treffer für „PH2“ unter „offen“", m
+        assert m["zeilen"] == [nr[zwei]] and m["treffer"] == "1 Treffer für „PH2“ unter „Offen“", m
         suchen(s, "Gurt PH 3")                   # jedes Wort, Hersteller/Modell und Nummer gemischt
         assert da(s, "document.querySelectorAll('#dg-liste tbody tr').length === 1")
         assert s.js(LISTE)["zeilen"] == [nr[drei]]
@@ -428,8 +428,9 @@ def durchgang_ansicht(u, x, breite, hoehe, touch):
         assert m["kacheln"] == 0, (wo, m)
         fertig = z["erledigt"] + z["ausgenommen"]
         assert m["balken"] == [f"{fertig} von {z['gesamt']} fertig"], (wo, m["balken"])
-        assert m["chips"] == [f"alle ({z['gesamt']})", f"offen ({z['offen']})", f"in Prüfung ({z['in_pruefung']})",
-                              f"erledigt ({z['erledigt']})", f"ausgenommen ({z['ausgenommen']})"], (wo, m["chips"])
+        # Filter wie Reiter (UI/UX-Audit TX-09): Wort groß, die Zahl ohne Klammer als Marke.
+        assert m["chips"] == [f"Alle {z['gesamt']}", f"Offen {z['offen']}", f"In Prüfung {z['in_pruefung']}",
+                              f"Erledigt {z['erledigt']}", f"Ausgenommen {z['ausgenommen']}"], (wo, m["chips"])
         # Genau eine Zählung: vor der Liste (ohne Filter) keine Zahl zu offen, in Prüfung, erledigt, ausgenommen.
         assert not re.search(r"\d+ (offen|in Prüfung|erledigt|ausgenommen)", m["vorher"]), (wo, m["vorher"])
         assert "erledigt +" not in m["vorher"] and "Jeder öffnet" not in m["hilfe"], (wo, m)
@@ -789,7 +790,7 @@ def archiv(u, x):
         assert da(s, "document.querySelector('details.mat-dg-klapp tbody tr')", 15), "Liste fehlt"
         m = s.js(ARCHIV)
         assert m["h1"] == "Abgeschlossene Prüfdurchgänge" and m["titel"].startswith("Abgeschlossene Prüfdurchgänge"), m
-        assert m["ordner"] == ["alle Ordner", str(gr)], m
+        assert m["ordner"] == ["Alle Ordner", str(gr)], m
         assert m["jahre"] == [[str(J), True, f"{J} · 52 Prüfdurchgänge", 50], [str(J - 1), False, f"{J - 1} · 1 Prüfdurchgang", 0]], m
         assert m["mehr"] == ["Weitere anzeigen (2)"], m
         zeilen = s.js("""[...document.querySelectorAll('details[data-jahr] tbody tr')].map((z) => ({ text: z.querySelector('td').textContent.trim(),

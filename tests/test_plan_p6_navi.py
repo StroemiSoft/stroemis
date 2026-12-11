@@ -159,7 +159,7 @@ def jpeg(farbe=(30, 120, 200)):
 
 
 def aufbauen(u):
-    """Drei Platzhalter-Alben (je Art eins) mit je einem Bild mit Position – das erste mit Ansprechpartner (Telefon und
+    """Drei Platzhalter-Alben (je Art eins) mit je einem Bild mit Position – das erste mit Ansprechperson (Telefon und
     E-Mail als Links in der Leiste); eine Seite der Strömipedia mit langem Titel."""
     ids = []
     for i, art in enumerate(("seil", "wasser", "sonstiges")):

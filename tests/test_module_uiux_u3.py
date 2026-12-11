@@ -242,7 +242,7 @@ def test_stroemipedia_c2_c3_c9_c12_d13_d14_d15():
     # D14: „öffentlich“ ohne Emoji.  D15: Emoji-Raster der Callout-Dialoge erst auf Wunsch.
     # Seit dem 01.11.2026 (kein Wiki ohne Anmeldung) heißt die Marke „für alle Angemeldeten“.
     assert '>für alle Angemeldeten</span>' in wiki and "🌐 öffentlich</span>" not in wiki
-    assert wiki.count("{ spaeter: true }") == 2 and "Emoji-Auswahl zeigen" in wiki
+    assert wiki.count("{ spaeter: true }") == 2 and "Emoji-Auswahl anzeigen" in wiki
     lese = lies("app/static/js/public.js")
     assert '<div class="wiki-head"><nav class="krumen" aria-label="Pfad"><span class="krume" aria-current="page">${titel}</span>' not in lese
     print("Strömipedia bestanden.")

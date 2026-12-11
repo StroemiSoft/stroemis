@@ -1194,7 +1194,7 @@ def test_ausblenden():
             assert r.status_code == 400 and "nur an Gliederungen der obersten Ebene" in r.json["error"], r.get_json()
         assert uebersicht_schalten(w, system["gesperrt"], True).status_code == 409
         r = uebersicht_schalten(w, privat, "vielleicht")
-        assert r.status_code == 400 and "Nicht in „Fälligkeiten je Ordner“ zeigen" in r.json["error"], r.get_json()
+        assert r.status_code == 400 and "Nicht in „Fälligkeiten je Ordner“ anzeigen" in r.json["error"], r.get_json()
         r = w.post(f"{API}/ordner", json={"name": "Keller", "kind": "standort", "parent_id": privat, "overview_off": True})
         assert r.status_code == 400, r.get_json()
         assert zeilen(app, "SELECT COUNT(*) AS n FROM mat_folder WHERE overview_off = 1")[0]["n"] == 0

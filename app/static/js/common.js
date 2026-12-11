@@ -5,6 +5,14 @@ window.S = (function () {
                                            anzahl: (n, eins, viele) => (n ? `${n} ${n === 1 ? eins : viele}` : "") };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+  /* Meldungen ohne Text vom Server (UI/UX-Audit TX-21): sagen, was passiert ist und was zu tun ist – vorher stand nur
+     „Fehler 502“ da, etwa wenn beim Neustart der vorgeschaltete Webserver statt der App antwortet. Echte Fehler der App
+     bringen ihren eigenen Satz mit (FEHLER_TEXT in app/__init__.py). */
+  const KEIN_NETZ = "Keine Verbindung zum Server. Prüf dein Netz und versuch es noch einmal.";
+  const ersatzText = (status) => (status >= 500
+    ? `Der Server ist gerade nicht erreichbar (Fehler ${status}). Versuch es gleich noch einmal.`
+    : `Das hat nicht geklappt (Fehler ${status}). Lade die Seite neu und versuch es noch einmal.`);
+
   async function api(path, opts = {}) {
     const init = { method: opts.method || "GET", headers: { "X-Requested-With": "XMLHttpRequest" }, credentials: "same-origin" };
     // keepalive: Die Anfrage kommt auch an, wenn die Seite gerade geht (Neuladen, Zurück) – etwa Getipptes im Prüfformular.
@@ -22,7 +30,7 @@ window.S = (function () {
       // Kein Serverstatus: Das Netz war weg, der Server nicht erreichbar oder die Anfrage
       // abgebrochen. Das ist etwas anderes als "gibt es nicht" – wer beides gleich behandelt,
       // behauptet bei jedem Wacklen, der Inhalt existiere nicht.
-      const netz = new Error("Keine Verbindung zum Server.");
+      const netz = new Error(KEIN_NETZ);
       netz.status = 0;
       throw netz;
     }
@@ -35,7 +43,7 @@ window.S = (function () {
     if (!res.ok) {
       // Der Status gehört an den Fehler: Nur damit lässt sich später "gibt es nicht" (404/403)
       // von "gerade nicht erreichbar" (0, 5xx) unterscheiden.
-      const err = new Error(data.error || ("Fehler " + res.status));
+      const err = new Error(data.error || ersatzText(res.status));
       err.status = res.status;
       // Die ganze Antwort für Felder neben „error“ (etwa „zeile“ der Riegenkarten: welche Ausbilderzeile gemeint ist).
       err.daten = data;
@@ -1945,6 +1953,30 @@ window.S.stufe = (modul) => {
   const u = window.STROEMIS && window.STROEMIS.user;
   return (u && u.rechte && u.rechte[modul]) | 0;
 };
+
+/* Zahlen und Dateigrößen auf Deutsch (UI/UX-Audit TX-03, 11.12.2026): Dezimalkomma statt Punkt („2,8 MB“ statt
+   „2.8 MB“), Tausenderpunkt ab 1 000 – eine Stelle für alle Module statt toFixed(…).replace(".", ",") je Datei.
+   S.zahl(wert, stellen) schreibt genau so viele Nachkommastellen; { gruppen: false } ohne Tausenderpunkt (für Felder,
+   die die Zahl wieder lesen). S.groesse(bytes) nennt eine Dateigröße mit 1 024 Byte je kB: unter 10 kB mit einer Stelle
+   (mindestens „0,1 kB“ – der Verlauf der Strömipedia unterscheidet so „2,4 kB“ von „2,0 kB“), bis 999 kB ganze kB, darüber
+   MB bzw. ab 1 000 MB GB mit einer Stelle – nie vierstellig, denn ein Tausenderpunkt („1.022 kB“) läse sich wie der
+   Dezimalpunkt, den TX-03 abschafft; die Grenzen runden wie die Anzeige („1,0 MB“, „1,0 GB“). 0 Byte heißt „leer“ (vorher
+   „0.0 kB“ bzw. „0.0 MB“ für jedes kleine Bild).
+   S.groesseMb(mb) dasselbe für Grenzen in MB (Hochladegrenze): ganze MB ohne Tausenderpunkt, ab 1 024 MB GB („2 GB“,
+   „1,5 GB“). */
+window.S.zahl = (wert, stellen = 0, opt) => new Intl.NumberFormat("de-DE", {
+  minimumFractionDigits: stellen, maximumFractionDigits: stellen, useGrouping: !(opt && opt.gruppen === false),
+}).format(Number(wert) || 0);
+window.S.groesse = (bytes) => {
+  const b = Math.max(0, Number(bytes) || 0);
+  if (!b) return "leer";
+  const kb = b / 1024;
+  if (kb < 9.95) return `${window.S.zahl(Math.max(0.1, kb), 1)} kB`;
+  if (Math.round(kb) < 1000) return `${window.S.zahl(kb)} kB`;
+  const mb = kb / 1024;
+  return mb < 999.95 ? `${window.S.zahl(mb, 1)} MB` : `${window.S.zahl(mb / 1024, 1)} GB`;
+};
+window.S.groesseMb = (mb) => (mb >= 1024 ? `${window.S.zahl(mb / 1024, mb % 1024 ? 1 : 0)} GB` : `${window.S.zahl(mb, 0, { gruppen: false })} MB`);
 
 /* Anleitung in der Strömipedia für Strömipedia, Ankerplätze und Riegenkarten (Nachtrag vom 01.11.2026, wie in der
    Materialablage): Der Server gibt der Seite die Adressen mit, die das Konto lesen darf (app/anleitung.py, data-anleitung

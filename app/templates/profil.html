@@ -4,7 +4,7 @@
 {% block body %}
 {% from "_makros.html" import info %}
 <main class="page narrow profil-seite">
-  <div class="page-head"><h1>Mein Profil</h1><span class="muted small">{{ user.email }}</span></div>
+  <div class="page-head"><h1>Profil</h1><span class="muted small">{{ user.email }}</span></div>
   <section class="section">
     <h2>Profilbild{% call info("profilbild", "Profilbild") %}Es steht neben deinem Namen an jeder Seite der Strömipedia, die du erstellt oder bearbeitet hast. Ohne Bild werden die Initialen gezeigt.{% endcall %}</h2>
     <div class="profilbild">
@@ -27,7 +27,7 @@
       <input id="gliederung" name="gliederung" type="text" value="{{ user.gliederung }}" placeholder="z. B. OG Musterstadt, LV Bayern" data-kurz="z. B. OG Musterstadt">
       <label for="phone">Telefon</label>
       <input id="phone" type="tel" value="{{ user.phone }}" autocomplete="tel">
-      <div class="help">Name und Kontaktdaten sind für alle anderen Angemeldeten sichtbar, wenn du als Ansprechpartner eingetragen bist.</div>
+      <div class="help">Name und Kontaktdaten sind für alle anderen Angemeldeten sichtbar, wenn du als Ansprechperson eingetragen bist.</div>
       <div class="btn-row abgesetzt"><button class="btn" type="submit">Speichern</button></div>
     </form>
   </section>

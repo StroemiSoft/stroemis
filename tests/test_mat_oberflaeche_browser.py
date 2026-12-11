@@ -872,7 +872,7 @@ def uebersicht(u, d, s, t):
                hash: location.hash, fokus: document.activeElement.id,
                gerollt: scrollY > 0 && (scrollY >= document.scrollingElement.scrollHeight - innerHeight - 1 || t.getBoundingClientRect().top < 150) }; })()""")
     assert f["rolle"] == "group" and f["name"] == "Status" and "c-tabs" in f["klasse"] and "mat-filter" in f["klasse"], f
-    assert f["gewaehlt"].startswith("überfällig") and all(p in ("true", "false") and g == "0" and w == "nowrap" for p, g, w in f["knoepfe"]), f
+    assert f["gewaehlt"].startswith("Überfällig") and all(p in ("true", "false") and g == "0" and w == "nowrap" for p, g, w in f["knoepfe"]), f
     # Die Marke rollt zu „Zu prüfen“ (so weit die Seite rollt), setzt den Fokus darauf und verschwindet aus der Adresse.
     assert f["tab"] == "-1" and f["abschnitt"] == "zu-pruefen" and f["hash"] == "" and f["fokus"] == "pr-zu-titel" and f["gerollt"], f
     # Am Finger: Zahlen der Fälligkeiten 44 px ohne höhere Zeile (Farbfläche bleibt: background-clip).
@@ -1472,7 +1472,7 @@ def mehr_und_filter(u, d, s, t):
     assert da(t, f"{klappe}.textContent.trim() === 'Filter (1)' && document.activeElement && document.activeElement.dataset.f === 'neu'")
     assert t.js("document.querySelector('#pr-filter').getClientRects().length > 0")
     assert t.js("document.querySelector('.mat-filterklappe-stand').textContent.replace(/\\s+/g, ' ').trim()") == \
-        "Gefiltert: Status „neu (Eingangsprüfung)“ – Filter zurücksetzen"
+        "Gefiltert: Status „Neu (Eingangsprüfung)“ – Filter zurücksetzen"
     z = t.js("(() => { const f = document.querySelector('.mat-filterklappe-knopf').getBoundingClientRect(), w = document.querySelector('.mat-sortwahl select').getBoundingClientRect(); return [f.top, f.bottom, w.top, w.bottom]; })()")
     assert z[2] < z[1] and z[0] < z[3], z
     tippe(t, ".mat-filterklappe-stand .lnk")
@@ -2145,7 +2145,7 @@ def pruefen_und_formular(u, d, s, t):
     assert h[0].startswith("Aussonderung ") and h[1] == 0, h
     als(u, s, "matverwaltung")
     laden(s, f"/materialablage/katalog/formular/{d['formular']}", "select.fp-art")
-    assert da(s, "document.title.startsWith('Platzhalter-Formular Varianten v1 – ') && document.title.endsWith('Materialablage – strömis.de')", 5), s.js("document.title")
+    assert da(s, "document.title.startsWith('Platzhalter-Formular Varianten Version 1 – ') && document.title.endsWith('Materialablage – strömis.de')", 5), s.js("document.title")
     f = s.js("""(() => { const k = [...document.querySelectorAll('#mat-inhalt .page-head button[data-act]')].filter((b) => !b.closest('details')).map((b) => [b.dataset.act, b.className]);
       const m = [...document.querySelectorAll('#mat-inhalt .page-head details.mat-menue [role=menuitem]')].map((e) => e.dataset.act);
       return { k, m }; })()""")

@@ -1153,3 +1153,14 @@ Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md; hier, was die Riegen
 - **Platzhalter (LS-G01):** „Funktion“ im Lehrgang zeigt auf schmalen Feldern die Kurzform, vorgelesen „Funktion
   (optional)“.
 - **Zum Inhalt (SN-04, SN-10):** landet unter der Kopfleiste (vorher 24 px darunter verdeckt).
+
+## UI/UX-Audit – GT Texte und Begriffe (11.12.2026)
+
+Teil des gleichnamigen Abschnitts in CHANGELOG-Material.md; hier, was die Riegenkarten betrifft. Kein Schema.
+- „Importieren“ im Kopf und im Menü „Mehr“ (statt „Import“), Dialog „Teilnehmerliste importieren“ (+ „– Vorschau“).
+- „Kopie anlegen“ im Menü eines Lehrgangs (statt „Kopieren“), Dialog „Kopie des Lehrgangs anlegen“ mit Fuß „Anlegen“;
+  auch „Lehrgang anlegen“ schließt mit „Anlegen“.
+- Funktionen in der Auswahlliste: „Referierende“ und „Helfende“; Platzhalter der Personensuche „Name oder E-Mail“, die
+  Mindestlänge im Hilfetext darüber („… (ab 2 Zeichen).“ – der längere Platzhalter wurde am Telefon abgeschnitten). Die Rollen „Ausbilder“ und „Prüfer“ bleiben.
+- Hochladegrenze mit Komma (`S.groesseMb`), Seitentitel der Mängelübersicht wie die h1.
+- Test: `tests/test_ux_gt_texte.py` (Riegenkarten).

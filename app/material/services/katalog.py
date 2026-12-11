@@ -817,7 +817,7 @@ def _datei_schreiben(file_storage):
     except OSError as exc:
         _entfernen(zwischen)
         current_app.logger.warning("Dokument „%s“ ließ sich nicht ablegen: %s", file_storage.filename, exc)
-        raise Abgelehnt("Das Dokument ließ sich nicht speichern. Bitte später erneut versuchen.", 500)
+        raise Abgelehnt("Das Dokument ließ sich nicht speichern. Versuch es später noch einmal.", 500)
     return zwischen, inhaltsname(summe.hexdigest(), ext), mime, groesse, summe.hexdigest()
 
 
@@ -850,7 +850,7 @@ def _einordnen(zwischen, ziel, groesse):
     except OSError as exc:
         _entfernen(zwischen)
         current_app.logger.warning("Dokumentdatei %s ließ sich nicht ablegen: %s", os.path.basename(ziel), exc)
-        raise Abgelehnt("Das Dokument ließ sich nicht speichern. Bitte später erneut versuchen.", 500)
+        raise Abgelehnt("Das Dokument ließ sich nicht speichern. Versuch es später noch einmal.", 500)
 
 
 def _datei_sichern(name, titel):
@@ -1733,7 +1733,7 @@ def pool(kategorie_id=None):
     for k in kats:
         kinder.setdefault(k["parent_id"] if k["parent_id"] in nach_id else None, []).append(k)
     versionen = {}
-    for v in db.query("SELECT f.id, f.formular_id, f.version, f.title, f.active, f.demo, "
+    for v in db.query("SELECT f.id, f.formular_id, f.version, f.title, f.active, f.demo, f.valid_from, "
                       "EXISTS (SELECT 1 FROM mat_inspection x WHERE x.form_id = f.id) AS benutzt "
                       "FROM mat_form f ORDER BY f.version DESC"):
         versionen.setdefault(v["formular_id"], []).append(v)
@@ -1780,7 +1780,8 @@ def pool(kategorie_id=None):
         return {"id": r["id"], "titel": zeige["title"] if zeige else "", "herkunft": r["herkunft"], "demo": bool(r["demo"]),
                 "aktive_version": {"id": aktiv["id"], "version": aktiv["version"]} if aktiv else None,
                 "neueste_version": {"id": neueste["id"], "version": neueste["version"],
-                                    "entwurf": not neueste["active"] and not neueste["benutzt"]} if neueste else None,
+                                    "entwurf": not neueste["active"] and not neueste["benutzt"]
+                                    and not neueste["valid_from"]} if neueste else None,
                 "link": zeige["id"] if zeige else None, "versionen": len(liste),
                 "standard_fuer": [{"id": k, "name": " / ".join(pfad(k))} for k in standard_fuer.get(r["id"], [])],
                 "zugewiesen": zugewiesen.get(r["id"], []), "wirksam_n": wirksam.get(r["id"], 0)}

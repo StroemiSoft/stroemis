@@ -218,7 +218,7 @@ def test_vorlagen_beim_anlegen():
     # Seit Plan Phase 6 (F11) fragt leaveEditor über S.confirm und ruft den Schritt nach „Verwerfen“ noch einmal.
     for stelle in ('api("/api/wiki/templates")', "const leer = () => { if (leaveEditor(leer)) openEditor({ parent_id: parentId }); };",
                    "if (!vorlagen.length) return leer();",
-                   '<h2>Neue Seite</h2>', 'zeile("", "Leer", true)', '<button class="btn" id="nv-los" type="button">Weiter</button>',
+                   '<h2>Seite anlegen</h2>', 'zeile("", "Leer", true)', '<button class="btn" id="nv-los" type="button">Weiter</button>',
                    '?leise=1`', "if (!v.is_template)", "if (!leaveEditor(weiter)) { los.disabled = false; return; }",
                    "openEditor({ parent_id: parentId, content: inhalt });"):
         assert stelle in teil, stelle

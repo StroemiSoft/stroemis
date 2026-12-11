@@ -227,7 +227,7 @@ def zweig(u, d, s, breite, touch):
     klick(s, '#mat-side-filter [data-act="filter"][data-f="gesperrt"]')
     assert s.warte("document.querySelectorAll('tr.mat-zweig-kopf').length === 1")
     assert s.js("document.querySelector('tr.mat-zweig-kopf th a').textContent.trim()") == "Gesperrt"
-    assert s.js("document.querySelector('.mat-gefiltert').textContent").startswith("Gefiltert: Status „gesperrt“")
+    assert s.js("document.querySelector('.mat-gefiltert').textContent").startswith("Gefiltert: Status „Gesperrt“")
     assert s.js("document.querySelector('#mat-side-filter [data-f=\"\"] .mat-side-anzahl').textContent") == "59"
     klick(s, '[data-act="filter-weg"]')
     assert s.warte("document.querySelectorAll('tr.mat-zweig-kopf').length === 3")
