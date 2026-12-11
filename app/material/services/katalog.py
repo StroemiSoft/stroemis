@@ -1733,7 +1733,7 @@ def pool(kategorie_id=None):
     for k in kats:
         kinder.setdefault(k["parent_id"] if k["parent_id"] in nach_id else None, []).append(k)
     versionen = {}
-    for v in db.query("SELECT f.id, f.formular_id, f.version, f.title, f.active, f.demo, "
+    for v in db.query("SELECT f.id, f.formular_id, f.version, f.title, f.active, f.demo, f.valid_from, "
                       "EXISTS (SELECT 1 FROM mat_inspection x WHERE x.form_id = f.id) AS benutzt "
                       "FROM mat_form f ORDER BY f.version DESC"):
         versionen.setdefault(v["formular_id"], []).append(v)
@@ -1780,7 +1780,8 @@ def pool(kategorie_id=None):
         return {"id": r["id"], "titel": zeige["title"] if zeige else "", "herkunft": r["herkunft"], "demo": bool(r["demo"]),
                 "aktive_version": {"id": aktiv["id"], "version": aktiv["version"]} if aktiv else None,
                 "neueste_version": {"id": neueste["id"], "version": neueste["version"],
-                                    "entwurf": not neueste["active"] and not neueste["benutzt"]} if neueste else None,
+                                    "entwurf": not neueste["active"] and not neueste["benutzt"]
+                                    and not neueste["valid_from"]} if neueste else None,
                 "link": zeige["id"] if zeige else None, "versionen": len(liste),
                 "standard_fuer": [{"id": k, "name": " / ".join(pfad(k))} for k in standard_fuer.get(r["id"], [])],
                 "zugewiesen": zugewiesen.get(r["id"], []), "wirksam_n": wirksam.get(r["id"], 0)}

@@ -477,7 +477,9 @@
       return `<div class="ausb-gewaehlt" tabindex="-1">${kontoHtml(a)}</div>
         ${a.zugriff === false ? `<p class="help ausb-ohne">${esc(OHNE_ZUGRIFF[a.ohne_zugriff] || OHNE_ZUGRIFF.stufe)}</p>` : ""}`;
     }
-    return `<input type="search" class="ausb-suche" placeholder="Name oder E-Mail – ab 2 Zeichen" autocomplete="off" enterkeyhint="search"
+    // Platzhalter kurz (TX-14, Nachbesserung GT-B02): „– ab 2 Zeichen“ passte am Telefon nicht ins Feld und wurde
+    // abgeschnitten; die Mindestlänge steht im Hilfetext über der Liste und im aria-label.
+    return `<input type="search" class="ausb-suche" placeholder="Name oder E-Mail" autocomplete="off" enterkeyhint="search"
         aria-label="Person suchen – Name oder vollständige E-Mail-Adresse, ab 2 Zeichen">
       <ul class="ausb-treffer" aria-label="Gefundene Konten" hidden></ul>`;
   }
@@ -588,7 +590,7 @@
       </select>
       <label>Lehrgangsleitung und Referierende${info("Lehrgangsleitung und Referierende", `Mehrere Personen können Lehrgangsleitung sein – dafür den Haken „Leitung“ setzen. Die Leitung darf den Lehrgang
         bearbeiten, Stammdaten pflegen, Prüfungen löschen und das Lehrgangsergebnis vermerken; alle anderen prüfen und haken ab.${mehrDazu("ausbilder")}`)}</label>
-      <p class="help">Ausbilder ist nur, wer ein Konto mit Stufe in den Riegenkarten hat – suche die Person über Namen oder vollständige E-Mail-Adresse.</p>
+      <p class="help">Ausbilder ist nur, wer ein Konto mit Stufe in den Riegenkarten hat – suche die Person über Namen oder vollständige E-Mail-Adresse (ab 2 Zeichen).</p>
       <div class="ausb-liste" id="ausb-liste">${(lg.ausbilder || []).map((a) => ausbilderZeileHtml(a)).join("")}</div>
       <datalist id="ausb-funktionen"><option value="Referierende"><option value="Seiltechnik"><option value="Wasser"><option value="Helfende"></datalist>
       <div class="btn-row"><button type="button" class="btn secondary small" id="ausb-plus"><span class="k-text"><span class="k-plus" aria-hidden="true">+ </span>Person<span class="k-anlegen"> anlegen</span></span></button></div>

@@ -342,9 +342,11 @@
   document.addEventListener("keyup", (e) => { if (leertasteAufFoto(e)) { e.preventDefault(); bildZeigen(e.target); } });
 
   /* Filter-Umschalter wie Reiter (UI/UX-Audit TX-09, D8): das Wort groß, die Zahl ohne Klammer als graue Marke („Offen 17“)
-     – in allen Modulen gleich; die Statusmarken an Artikeln und Prüfungen bleiben klein. */
+     – in allen Modulen gleich; die Statusmarken an Artikeln und Prüfungen bleiben klein. Zählt die Zahl etwas anderes als
+     die Liste darunter, sagt die Marke sichtbar, was („Offen 1 zu entscheiden“ bei den Anträgen: die Liste zeigt auch die
+     eigenen offenen, die Zahl nur die, die das Konto entscheidet). */
   const filterWort = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
-  const filterZahl = (n, vorlesen) => ` <span class="reiter-zahl">${Number(n) || 0}</span>${vorlesen ? `<span class="nur-vorlesen"> ${esc(vorlesen)}</span>` : ""}`;
+  const filterZahl = (n, was) => ` <span class="reiter-zahl">${Number(n) || 0}${was ? ` ${esc(was)}` : ""}</span>`;
   const STATUS = { einsatzbereit: "einsatzbereit", bald_faellig: "bald fällig", ueberfaellig: "überfällig", neu: "neu",
                    gesperrt: "gesperrt", lebensdauer: "Lebensdauer erreicht", ausgesondert: "ausgesondert" };
   /* Auswahlwerte beginnen groß, Statusmarken (STATUS, ERGEBNIS) bleiben klein (UI/UX-Audit TX-10/TX-11, 11.12.2026) – nur
@@ -3152,7 +3154,7 @@
         ${personWahl ? `<div class="mat-filtergruppe mat-filter-person">${personWahl}</div>` : ""}`;
       const personName = person && personen ? ((personen.find((p) => String(p.id) === person) || {}).name || "") : "";
       const katAktiv = kategorie ? kats.find((k) => String(k.id) === kategorie) : null;
-      const gefiltert = [filter ? `Status „${esc(statusName(filter))}“` : "", katAktiv ? `Kategorie „${esc(katText(katAktiv))}“` : "",
+      const gefiltert = [filter ? `Status „${esc(filterWort(statusName(filter)))}“` : "", katAktiv ? `Kategorie „${esc(katText(katAktiv))}“` : "",
         person ? `zugeordnet an „${esc(personName)}“` : ""].filter(Boolean);
       // „Filter (n)“ als die eine Aktion des Abschnitts rechts neben seiner Überschrift (Plan Phase 4, F18 – vorher in einer
       // eigenen Zeile über der Liste); der Satz, was gefiltert ist, darunter.
@@ -6281,10 +6283,12 @@
       // Das Ersetzen nimmt ein Feld mit dem Fokus weg – Chromium meldet dabei „change“, während das Modell schon neu und
       // die Tabelle noch die alte ist. Solange hört das Speichern nicht hin; was getippt war, hat einsammeln() schon.
       neuZeichnen = true;
+      // Marke wie in der Formularliste (TX-04): „Entwurf“ nur, solange nie aktiviert und nie benutzt; eine Version, die
+      // einmal galt („Gültig ab …“) und abgelöst ist, heißt „inaktiv“.
       inhalt.innerHTML = `${f.demo ? '<p class="mat-demo-banner">DEMO – nicht für echte Prüfungen.</p>' : ""}
         <div class="mat-pfad">${DARF.katalog ? poolPfad(pool.heimat.pfad, true)
           : pfadHtml(['<a href="/materialablage/katalog">Katalog</a>', `<a href="${heimatLink}">${esc(pool.heimat.name)}</a>`])}</div>
-        <div class="page-head"><h1><span id="fp-kopftitel">${kopfTitel()}</span> <span class="badge grey">Version ${f.version}</span> ${f.aktiv ? '<span class="mat-status s-einsatzbereit">aktiv</span>' : `<span class="badge grey">${f.benutzt ? "inaktiv" : "Entwurf"}</span>`} ${demoMarke(f.demo)}${anleitungKopf("formular")}</h1>
+        <div class="page-head"><h1><span id="fp-kopftitel">${kopfTitel()}</span> <span class="badge grey">Version ${f.version}</span> ${f.aktiv ? '<span class="mat-status s-einsatzbereit">aktiv</span>' : `<span class="badge grey">${f.benutzt || f.gueltig_ab ? "inaktiv" : "Entwurf"}</span>`} ${demoMarke(f.demo)}${anleitungKopf("formular")}</h1>
           ${DARF.katalog ? `<div class="btn-row${bearbeitbar ? " fp-kopfknoepfe" : ""}">${bearbeitbar ? '<span id="fp-stand-platz"></span>' : ""}${formularKnoepfe()}</div>` : ""}</div>
         <p class="help">Im Pool von „${esc(heimatText)}“. ${f.gueltig_ab ? `Gültig ab ${esc(fmtTag(f.gueltig_ab))}.` : "Noch nie aktiviert."}
           ${f.benutzt ? " Diese Version wurde schon für Prüfungen benutzt und bleibt unverändert – Änderungen gehen über eine neue Version." : ""}</p>
@@ -8102,6 +8106,10 @@
       const text = String(x.text || "").replace(/\s+/g, " ").trim();
       return `Foto zum ${x.befund === "mangel" ? "Mangel" : "Prüfpunkt"}: ${text.length > 120 ? `${text.slice(0, 119)}…` : text}`;
     };
+    // Der Grund einer Aussonderung steht im Nachweis, wie models.AUSSONDERUNGSGRUENDE ihn schrieb („irreparabel“); hier wie
+    // im Dialog „Aussondern“ (AUSSONDERUNGSGRUND, TX-11). PDF und CSV nehmen weiter den gespeicherten Text.
+    const grundText = (x) => (x.art === "aussonderung" && Object.values(AUSSONDERUNGSGRUND)
+      .find((t) => t.toLowerCase() === String(x.grund).toLowerCase())) || x.grund;
     function leseHtml() {
       const zeilen = pr.punkte.map((x) => `<tr class="${x.befund === "mangel" ? "mat-mangelzeile" : ""}">
           <td data-l="Prüfpunkt" class="mat-k-ohne">${x.gruppe || x.untergruppe ? `<span class="muted small">${esc([x.gruppe, x.untergruppe].filter(Boolean).join(" › "))}</span><br>` : ""}<span class="mat-mehrzeilig">${esc(x.text)}</span></td>
@@ -8118,7 +8126,7 @@
           <dt>Prüftag</dt><dd>${esc(fmtTag(pr.datum))}</dd>
           ${pr.naechste ? `<dt>Nächste Prüfung</dt><dd><strong>${esc(fmtTag(pr.naechste))}</strong></dd>` : ""}
           ${pr.nutzung ? `<dt>Nutzung</dt><dd>${nutzungLesen(pr.nutzung)}</dd>` : ""}
-          ${pr.grund ? `<dt>Grund</dt><dd>${esc(pr.grund)}</dd>` : ""}
+          ${pr.grund ? `<dt>Grund</dt><dd>${esc(grundText(pr))}</dd>` : ""}
           ${pr.bemerkung ? `<dt>Bemerkung</dt><dd class="mat-text">${esc(pr.bemerkung)}</dd>` : ""}
           <dt>${pr.art === "aussonderung" ? "Ausgeführt von" : "Prüfer"}</dt><dd>${person(pr.pruefer || "–")}${pr.urkunde ? ` · <span class="mat-ganz">Urkundennummer ${esc(pr.urkunde)}</span>` : ""}</dd>
           ${pr.basis_id ? `<dt>Grundlage</dt><dd><a href="/materialablage/pruefung/${pr.basis_id}">Prüfung vom Tag der Aussonderung</a></dd>` : ""}

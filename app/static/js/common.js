@@ -1370,9 +1370,12 @@ window.S.stufe = (modul) => {
    „2.8 MB“), Tausenderpunkt ab 1 000 – eine Stelle für alle Module statt toFixed(…).replace(".", ",") je Datei.
    S.zahl(wert, stellen) schreibt genau so viele Nachkommastellen; { gruppen: false } ohne Tausenderpunkt (für Felder,
    die die Zahl wieder lesen). S.groesse(bytes) nennt eine Dateigröße mit 1 024 Byte je kB: unter 10 kB mit einer Stelle
-   (mindestens „0,1 kB“ – der Verlauf der Strömipedia unterscheidet so „2,4 kB“ von „2,0 kB“), bis 1 MB ganze kB, darüber
-   MB bzw. GB mit einer Stelle; 0 Byte heißt „leer“ (vorher „0.0 kB“ bzw. „0.0 MB“ für jedes kleine Bild).
-   S.groesseMb(mb) dasselbe für Grenzen in MB (Hochladegrenze): ganze MB, ab 1 024 MB GB („2 GB“, „1,5 GB“). */
+   (mindestens „0,1 kB“ – der Verlauf der Strömipedia unterscheidet so „2,4 kB“ von „2,0 kB“), bis 999 kB ganze kB, darüber
+   MB bzw. ab 1 000 MB GB mit einer Stelle – nie vierstellig, denn ein Tausenderpunkt („1.022 kB“) läse sich wie der
+   Dezimalpunkt, den TX-03 abschafft; die Grenzen runden wie die Anzeige („1,0 MB“, „1,0 GB“). 0 Byte heißt „leer“ (vorher
+   „0.0 kB“ bzw. „0.0 MB“ für jedes kleine Bild).
+   S.groesseMb(mb) dasselbe für Grenzen in MB (Hochladegrenze): ganze MB ohne Tausenderpunkt, ab 1 024 MB GB („2 GB“,
+   „1,5 GB“). */
 window.S.zahl = (wert, stellen = 0, opt) => new Intl.NumberFormat("de-DE", {
   minimumFractionDigits: stellen, maximumFractionDigits: stellen, useGrouping: !(opt && opt.gruppen === false),
 }).format(Number(wert) || 0);
@@ -1381,10 +1384,11 @@ window.S.groesse = (bytes) => {
   if (!b) return "leer";
   const kb = b / 1024;
   if (kb < 9.95) return `${window.S.zahl(Math.max(0.1, kb), 1)} kB`;
-  if (Math.round(kb) < 1024) return `${window.S.zahl(kb)} kB`;
-  return b < 1073741824 ? `${window.S.zahl(b / 1048576, 1)} MB` : `${window.S.zahl(b / 1073741824, 1)} GB`;
+  if (Math.round(kb) < 1000) return `${window.S.zahl(kb)} kB`;
+  const mb = kb / 1024;
+  return mb < 999.95 ? `${window.S.zahl(mb, 1)} MB` : `${window.S.zahl(mb / 1024, 1)} GB`;
 };
-window.S.groesseMb = (mb) => (mb >= 1024 ? `${window.S.zahl(mb / 1024, mb % 1024 ? 1 : 0)} GB` : `${window.S.zahl(mb)} MB`);
+window.S.groesseMb = (mb) => (mb >= 1024 ? `${window.S.zahl(mb / 1024, mb % 1024 ? 1 : 0)} GB` : `${window.S.zahl(mb, 0, { gruppen: false })} MB`);
 
 /* Anleitung in der Strömipedia für Strömipedia, Ankerplätze und Riegenkarten (Nachtrag vom 01.11.2026, wie in der
    Materialablage): Der Server gibt der Seite die Adressen mit, die das Konto lesen darf (app/anleitung.py, data-anleitung

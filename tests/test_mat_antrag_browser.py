@@ -368,6 +368,10 @@ def liste(u, d, s):
     assert s.js("(() => { const a = document.querySelector('.page-head a.btn'); return [a.className, "
                 "a.getAttribute('href'), a.textContent.trim()]; })()") == ["btn secondary", "/materialablage/bestand", "Bestand"]
     assert text(s, ".mat-filter button.sel") == "Offen 5 zu entscheiden", text(s, ".mat-filter button.sel")
+    # Die Zahl zählt nur, was das Konto entscheidet – das steht sichtbar in der Marke, nicht nur für Vorlesehilfen (GT-A01).
+    # (innerText genügt dafür nicht: es enthält auch nur-vorlesen-Text.)
+    assert s.js("!!document.querySelector('.mat-filter button.sel .nur-vorlesen')") is False
+    assert text(s, ".mat-filter button.sel .reiter-zahl") == "5 zu entscheiden", text(s, ".mat-filter button.sel .reiter-zahl")
     karten = s.js("""[...document.querySelectorAll('article.mat-antrag')].map((k) => ({
         nr: +k.querySelector('[data-id]')?.dataset.id || null, text: k.textContent.replace(/\\s+/g, ' ').trim(),
         knoepfe: [...k.querySelectorAll('.btn')].map((b) => [b.dataset.act, b.className]) }))""")
