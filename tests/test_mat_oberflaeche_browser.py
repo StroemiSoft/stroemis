@@ -2216,7 +2216,7 @@ def leerzustand(u, d, s, t):
     assert r.status_code == 200, r.get_json()
     als(u, s, "materialwart")
     groesse(s, 1280, 900)
-    laden(s, "/materialablage/pruefungen", "#pr-runden .leerzustand")
+    laden(s, "/materialablage/pruefungen", "#pr-teile:not([hidden]) #pr-runden .leerzustand")   # erst, wenn alle Teile stehen (sonst unter Last verborgen)
     m = s.js(LEER)
     assert m["leer"] == "Gerade läuft kein Prüfdurchgang." and m["rot"] == 0, m
     assert m["knopf"] == {"klasse": "btn secondary", "text": "+ Prüfdurchgang anlegen", "h": m["knopf"]["h"], "sicht": True}, m
@@ -2224,11 +2224,11 @@ def leerzustand(u, d, s, t):
     assert da(s, "document.querySelector('dialog[open] h2') && document.querySelector('dialog[open] h2').textContent === 'Prüfdurchgang anlegen'"), s.js(LEER)
     alle_zu(s)
     als(u, t, "materialwart")
-    laden(t, "/materialablage/pruefungen", "#pr-runden .leerzustand")
+    laden(t, "/materialablage/pruefungen", "#pr-teile:not([hidden]) #pr-runden .leerzustand")
     m = t.js(LEER)
     assert m["knopf"] and m["knopf"]["sicht"] and m["knopf"]["h"] >= 44, m
     als(u, s, "mitglied")
-    laden(s, "/materialablage/pruefungen", "#pr-runden .leerzustand")
+    laden(s, "/materialablage/pruefungen", "#pr-teile:not([hidden]) #pr-runden .leerzustand")
     m = s.js(LEER)
     assert m["leer"] == "Gerade läuft kein Prüfdurchgang." and m["knopf"] is None, m
 
@@ -2321,8 +2321,8 @@ FLAECHEN_JS = """(() => { const k = document.createElement('div');
 
 
 def zurueck_und_felder(u, d, s):
-    """Am Rechner: Die Ordnerleiste steht neben dem Inhalt und ist bedienbar (nicht inert), ihr Kopf „Ordner“ in der
-    kleinen Schrift (14 px, fett, Anthrazit); Hilfetexte auf dem roten Importhinweis und im Kasten „Gemeldete Mängel“ in
+    """Am Rechner: Die Ordnerleiste steht neben dem Inhalt und ist bedienbar (nicht inert), ihr Kopf „Ordner“ als
+    Zwischentitel (14 px, fett, grau, Versalien); Hilfetexte auf dem roten Importhinweis und im Kasten „Gemeldete Mängel“ in
     Anthrazit. Zurück schließt die Großansicht eines Produktfotos und den Dialog „Unterschreiben“. „Artikel ausnehmen“
     meldet den fehlenden Pflichtgrund am Feld; „Prüfung beginnen“ verweist auf den Satz darüber; „Anlegen und nächsten
     Artikel“ erklärt sich im title."""
@@ -2335,7 +2335,8 @@ def zurueck_und_felder(u, d, s):
     laden(s, f"/materialablage/ordner/{d['fach']}", "#mat-artikel-titel")
     tok = lambda name, eig="color": s.js(f"{TOKEN_JS}({json.dumps(name)}, {json.dumps(eig)})")  # noqa: E731
     assert s.js("[document.querySelector('#mat-side').inert, document.querySelector('#mat-side').hasAttribute('aria-hidden')]") == [False, False]
-    assert stil(s, "#mat-side .mat-side-kopf a", "fontSize", "fontWeight", "color") == [tok("--fs-klein", "fontSize"), "700", tok("--anthrazit")]
+    # Der Kopf ist ein Zwischentitel wie „Inhalt“ der Strömipedia (.zwischentitel, UI/UX-Audit DS-03): grau, Versalien.
+    assert stil(s, "#mat-side .mat-side-kopf a", "fontSize", "fontWeight", "color", "textTransform") == [tok("--fs-klein", "fontSize"), "700", tok("--grau"), "uppercase"]
     assert s.js(FLAECHEN_JS) == [tok("--anthrazit")] * 4, s.js(FLAECHEN_JS)
     # „Anlegen und nächsten Artikel“: der Satz im title, keine Zeile darunter.
     laden(s, f"/materialablage/artikel/neu?ordner={d['fach']}", "#an-q")
