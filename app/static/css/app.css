@@ -44,6 +44,10 @@
      Schubladen und Sprungziele rechnen damit. Bei wenig Höhe oder offener Tastatur klebt sie nicht (Gerätetest Q1, unten
      bei der Kopfzeile), dann ist --topbar 0; was die Leiste selbst misst, rechnet mit --kopf-hoehe. */
   --kopf-hoehe: 52px;
+  /* Platz, den oben Klebendes belegt (UI/UX-Audit 11.12.2026, S2): die Kopfleiste (--topbar, 0, wenn sie mitrollt) und
+     eine klebende Leiste des Moduls (data-kleb-oben, gemessen in common.js als --kleb-leiste). Sprung- und Fokusziele
+     halten ihn frei (html, scroll-padding-top unten). */
+  --kleb-oben: calc(var(--topbar) + var(--kleb-leiste, 0px));
   /* Höhe des Seitenfußes mit einer Zeile (12 + 12 px Polster, 1 px Linie, eine Zeile in --fs-klein; am Finger 44 px hohe
      Links mit 2 px Polster) – damit rechnet main.page (C13). */
   --fuss-hoehe: 45px;
@@ -681,8 +685,10 @@ html.tastatur dialog[open] .dlg-body { max-height: calc(var(--vv-h, 100dvh) - 22
    der Inhalt durch. Seit der Folgerunde zu Phase 6 (F15) auch mit der Maus: „Lehrgang anlegen“ oder ein Produkt
    mit Recherche ist bei 1280 × 720 px höher als der Dialog, die Knöpfe standen dann erst nach dem Rollen da.
    scroll-padding-bottom hält die Höhe der Zeile (66–74 px) frei, wenn der Fokus ein Feld ins Bild holt – mit Tab
-   landeten Felder sonst halb hinter ihr (bei 1280 × 720 in „Konto anlegen“, „Lehrgang anlegen“, „Album anlegen“). */
-dialog .dlg-body:has(> .dlg-actions:last-child) { padding-bottom: 0; container-type: scroll-state; scroll-padding-bottom: 80px; }
+   landeten Felder sonst halb hinter ihr (bei 1280 × 720 in „Konto anlegen“, „Lehrgang anlegen“, „Album anlegen“).
+   Seit dem UI/UX-Audit (11.12.2026, RK-06, MP-02) die gemessene Höhe der Zeile (--dlg-fuss, common.js) statt fester 80 px:
+   Mit dem Speicherstand der Bewertung ist sie bis 126 px hoch, Pflichtmeldung und Feld lagen sonst darunter. */
+dialog .dlg-body:has(> .dlg-actions:last-child) { padding-bottom: 0; container-type: scroll-state; scroll-padding-bottom: calc(var(--dlg-fuss, 68px) + 12px); }
 dialog .dlg-body > .dlg-actions:last-child { position: sticky; bottom: 0; z-index: 2; background: var(--weiss); padding: 10px 0 20px; }
 /* Der Schatten nur, solange darunter noch Inhalt wartet (Browser ohne diese Abfrage: ohne Schatten). */
 @container scroll-state(scrollable: bottom) {
@@ -2508,7 +2514,7 @@ dialog.us-dlg { width: min(640px, 96vw); }
 }
 /* Urkundennummer (nur mit Häkchen „Prüfer“) über der Unterschrift: Feld und „Speichern“ in einer Zeile; der Abschnitt
    ist das Ziel des Hinweises „Urkundennummer fehlt“ (/profil#unterschrift) und rutscht nicht unter die Kopfleiste. */
-#unterschrift { scroll-margin-top: calc(var(--topbar, 56px) + 12px); }
+#unterschrift { scroll-margin-top: 0; }   /* die Kopfleiste hält html frei (scroll-padding-top, S2) */
 .ur-zeile { display: flex; gap: 8px; align-items: center; }
 .ur-zeile input { flex: 1 1 auto; min-width: 0; max-width: 320px; }
 .ur-zeile .btn { flex: none; }
@@ -3443,6 +3449,12 @@ html.tastatur .wiki-head, html.tastatur .wiki-head.editing-head { position: stat
   color: var(--anthrazit); font-weight: 700; border: 2px solid var(--anthrazit); border-radius: var(--radius);
   text-decoration: none; }
 .sprunglink:focus { top: 4px; }
+/* Sprung- und Fokusziele unter allem, was oben klebt (UI/UX-Audit 11.12.2026, S2, SN-04) – vorher landete „Zum Inhalt“
+   24 px unter der Kopfleiste. Module mit eigener Regel (Materialablage: Suchzeile) bleiben genauer. */
+html { scroll-padding-top: calc(var(--kleb-oben) + 12px); }
+/* Die Strömipedia rechnet Kopfleiste und Suchzeile an ihren Zielen selbst ein (scroll-margin-top der Überschriften) –
+   dort nicht doppelt. */
+html:has(.wiki-shell) { scroll-padding-top: 0; }
 .sprungziel { display: block; height: 0; }
 .sprungziel:focus { outline: none; box-shadow: none; }
 /* Leitstelle: „Globale Suchen“ wie die übrige Hilfe höchstens etwa 70 Zeichen je Zeile (Punkt 9, F15); die Seite darf am
@@ -3602,7 +3614,7 @@ main.start { container: start / inline-size; }
 .start-kachel > .start-zeilen { margin-top: auto; }
 .start-beschreibung { display: block; color: var(--grau); font-size: var(--fs-klein); }
 /* „Zu erledigen“ (F2): die Zeilen nach Dringlichkeit von links nach rechts, je Spalte mindestens 260 px. Ist nichts zu
-   tun, steht nur der ruhige Satz (.start-erledigt). */
+   tun, steht nur der Leerzustand (.leerzustand.start-erledigt, UI/UX-Audit SN-07). */
 .start-erledigen { margin: 0 0 12px; }
 .start-erledigen .start-zeilen { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); column-gap: 28px; }
 .start-zeile .start-modul { display: block; color: var(--grau); font-size: var(--fs-klein); }
@@ -3632,7 +3644,6 @@ main.start { container: start / inline-size; }
   .start-kachel h2 a:hover, .start-zeile:hover span { text-decoration: underline; }
   .start-zeile:hover { color: var(--anthrazit); }
 }
-.start-ruhig { margin: 4px 0 0; color: var(--grau); font-size: var(--fs-mittel); }
 .start-listen { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 28px; }
 @container start (min-width: 740px) { .start-listen { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .start-listen > .section { margin-bottom: 0; }

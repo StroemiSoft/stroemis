@@ -86,6 +86,8 @@
 {% endif %}
 <div id="toast" role="status" aria-live="polite"></div>
 <script nonce="{{ csp_nonce }}">window.STROEMIS = { user: {{ (user and {'id': user.id, 'name': user.name, 'email': user.email, 'rechte': rechte}) | tojson }}, mapCenter: {{ cfg.MAP_CENTER | tojson }}, mapZoom: {{ cfg.MAP_ZOOM }}, tileUrl: {{ cfg.TILE_URL | tojson }}, tileAttribution: {{ cfg.TILE_ATTRIBUTION | tojson }}, topoUrl: {{ cfg.TOPO_URL | tojson }}, topoAttribution: {{ cfg.TOPO_ATTRIBUTION | tojson }}, satUrl: {{ cfg.SAT_URL | tojson }}, satAttribution: {{ cfg.SAT_ATTRIBUTION | tojson }}, satLabelsUrl: {{ cfg.SAT_LABELS_URL | tojson }}, publicUrl: {{ cfg.PUBLIC_URL | tojson }}, maxUploadMb: {{ cfg.MAX_CONTENT_LENGTH // 1048576 }}, spracheingabe: {{ cfg.SPRACHEINGABE | tojson }}, module: {{ modul | tojson }}, einfuehrung: {{ einfuehrung | tojson }}, kontakt: {{ cfg.KONTAKT_EMAIL | tojson }} };</script>
+{# Wörterbuch der Oberfläche (UI/UX-Audit 11.12.2026, S11) – vor common.js, dort als S.texte. #}
+<script src="{{ url_for('static', filename='js/texte.js') }}"></script>
 <script src="{{ url_for('static', filename='js/common.js') }}"></script>
 {# Einführung: auf jeder Seite mit Konto (räumt Übungsreste weg, zeigt auf Modulseiten das Angebot), im Übungsmodus dazu
    die Übungsdatei des Moduls – beide vor den Skripten der Seite, damit die Schicht jede ihrer Anfragen beantwortet. #}
