@@ -3,8 +3,9 @@ python tests/test_ux_gv_feld.py  oder  pytest tests/test_ux_gv_feld.py
 
 Jede geprüfte Fehlerantwort behält „error“ (alte offene Reiter lesen nur das) und trägt zusätzlich „feld“ – den
 Schlüssel des Felds in der Anfrage; die Oberfläche zeigt den Fehler dann an diesem Feld (S.fehlschlag, README
-„Fehler am Feld“). Geprüft über die Schnittstelle: Katalog (Kategorie ohne Namen, Dokument ohne Titel), Bildformular
-der Ankerplätze (Objekthöhe „zwölf“), Einstellungen der Leitstelle („Bald fällig“ 999 – ohne doppelte
+„Fehler am Feld“). Geprüft über die Schnittstelle: Katalog (Kategorie ohne Namen, Prüfintervall und Lebensdauer außerhalb bzw.
+keine Zahl, Dokument ohne Titel), Bildformular der Ankerplätze (Objekthöhe „zwölf“, Breite bzw. Länge unlesbar oder
+außerhalb), Einstellungen der Leitstelle („Bald fällig“ 999 – ohne doppelte
 Anführungszeichen), Profil (leerer Name, falsches Passwort, zu kurzes neues Passwort), Kontoanfrage (E-Mail, Name,
 Gliederung, Passwort). Fehler ohne Feldbezug tragen kein „feld“. Alle Namen und Werte sind Platzhalter."""
 import io
@@ -51,6 +52,11 @@ def test_material_feld():
         did = r.json["dokument_id"]
         d = _fehler(adm.put(f"{API}/dokumente/{did}", json={"title": ""}))
         assert d == {"error": "„Titel“ fehlt.", "feld": "title"}, d
+        # Zahlen im Kategorie-Dialog (Nachbesserung GV-A03): Prüfintervall 500 bzw. Lebensdauer „viele“ am jeweiligen Feld.
+        d = _fehler(adm.post(f"{API}/kategorien", json={"name": "Platzhalter-Kategorie Zahl", "default_interval_months": 500}))
+        assert d == {"error": "„Prüfintervall (Monate)“ muss zwischen 1 und 120 liegen.", "feld": "default_interval_months"}, d
+        d = _fehler(adm.put(f"{API}/kategorien/{kid}", json={"name": "Platzhalter-Kategorie", "default_lifetime_years": "viele"}))
+        assert d["feld"] == "default_lifetime_years", d
         # Ein Fehler ohne Feldbezug trägt kein „feld“.
         d = _fehler(adm.get(f"{API}/kategorien/999999/dokumente"), 404)
         assert "feld" not in d, d
@@ -70,6 +76,11 @@ def test_bild_und_einstellungen_feld():
         assert d == {"error": "„zwölf“ ist keine gültige Zahl.", "feld": "height_m"}, d
         d = _fehler(adm.put(f"/api/photos/{pid}", json={"altitude": "hoch"}, headers=H))
         assert d["feld"] == "altitude", d
+        # Koordinaten (Nachbesserung GV-A03): die Angabe, die nicht passt – Breite vor Länge.
+        for koord, feld in (({"lat": "abc", "lon": "10"}, "lat"), ({"lat": "50", "lon": "abc"}, "lon"),
+                            ({"lat": "95", "lon": "10"}, "lat"), ({"lat": "50", "lon": "200"}, "lon")):
+            d = _fehler(adm.put(f"/api/photos/{pid}", json=koord, headers=H))
+            assert d["feld"] == feld and d["error"], (koord, d)
         # Einstellungen: Wert außerhalb des Bereichs am Feld, der Titel mit „…“ ohne doppelte Anführungszeichen (LS-04).
         d = _fehler(adm.put("/api/admin/einstellungen", json={"werte": {"MATERIAL_BALD_FAELLIG_TAGE": "999"}}, headers=H))
         assert d["feld"] == "MATERIAL_BALD_FAELLIG_TAGE", d

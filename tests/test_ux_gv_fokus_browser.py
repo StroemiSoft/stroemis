@@ -12,8 +12,10 @@ Maus) und am Telefon (360 px, Touch):
     Überschrift des Bereichs; ein während der Anfrage gesperrter Knopf bekommt ihn danach zurück (LS-05). Riegenkarten:
     „↓“ einer Leistung per Enter – der Fokus bleibt auf „↓“ derselben Leistung.
   - Rückfrage (LS-07, AP-11): Leitstelle „Mehr › Löschen“ – Titel „Konto „Name“ löschen?“, Knöpfe „Abbrechen“ und
-    „Löschen“, keine Nullposten; nach Esc steht der Fokus auf „Mehr“ der Zeile (nicht auf BODY).
-  - Toast (AP-06): liegt nie auf dem Element mit dem Fokus.
+    „Löschen“, keine Nullposten; nach Esc steht der Fokus auf „Mehr“ der Zeile (nicht auf BODY). Kommen die Folgen
+    langsam, steht die Rückfrage trotzdem sofort da und füllt sie nach (GV-A01). Eine Rückfrage, die höher ist als das
+    Fenster, hat den Fokus auf „Abbrechen“ (GV-B03).
+  - Toast (AP-06): liegt nie auf dem Element mit dem Fokus – auch nicht, wenn es erst noch hereinfährt (GV-B01).
 Ohne Chromium übersprungen. Alle Inhalte sind Platzhalter."""
 import os
 import sys
@@ -121,8 +123,16 @@ def _rueckfrage(s):
       && t.getClientRects().length); z.dataset.probe = 'zeile'; })()""")
     assert not s.klick("#users tr[data-probe=zeile] summary")
     assert s.warte("!!document.querySelector('#users tr[data-probe=zeile] details[open]')", 3)
+    # Die Folgen kommen langsam (1,5 s): Die Rückfrage steht trotzdem sofort da und ist modal – ein zweites „Mehr ›
+    # Löschen“ in der Wartezeit gibt es nicht (Nachbesserung GV-A01); die Folgen kommen nach.
+    s.js("""(() => { const f = window.fetch; window.fetch = (u, o) => String(u).includes('material-folgen')
+      ? new Promise((r) => setTimeout(r, 1500)).then(() => f(u, o)) : f(u, o); })()""")
     assert not s.klick("#users tr[data-probe=zeile] [data-act=delete]")
-    assert s.warte("!!document.querySelector('dialog[open] #u-folgen')", 10)
+    assert s.warte("!!document.querySelector('dialog[open] #u-folgen')", 0.5), "Rückfrage nicht sofort offen"
+    assert "ermittelt" in s.js("document.querySelector('dialog[open] #u-folgen').textContent")
+    assert s.js("document.activeElement.id") == "c-no", s.js(AKTIV)
+    assert s.warte("!document.querySelector('dialog[open] #u-folgen').textContent.includes('ermittelt')", 10)
+    assert s.js("document.querySelectorAll('dialog[open]').length") == 1
     s.b.warten(0.3)
     d = s.js("""(() => { const d = document.querySelector('dialog[open]');
       return { titel: d.querySelector('h2').textContent, knoepfe: [...d.querySelectorAll('.dlg-actions button')].map((b) => b.textContent.trim()),
@@ -134,6 +144,23 @@ def _rueckfrage(s):
     assert s.warte("!document.querySelector('dialog[open]')", 3)
     assert s.warte("document.activeElement.tagName === 'SUMMARY' && !!document.activeElement.closest('tr[data-probe=zeile]')", 3), \
         s.js(AKTIV)
+
+
+def _lange_rueckfrage(s, touch):
+    # Eine Rückfrage, die höher ist als das Fenster: Der Fokus steht trotzdem auf „Abbrechen“ (nicht auf dem rollenden
+    # Körper), die Frage oben im Bild (Nachbesserung GV-B03).
+    wo = "Touch" if touch else "Maus"
+    s.oeffnen("/leitstelle", warten=1.0)
+    # Nicht das Versprechen zurückgeben – der Treiber wartete sonst auf die Antwort.
+    s.js("(() => { window.probeAntwort = S.confirm({ was: 'Konto „Platzhalter“', html: '<p>Platzhalter-Folge.</p>'.repeat(80) }); "
+         "return true; })()")
+    assert s.warte("!!document.querySelector('dialog[open] #c-no')", 3)
+    s.b.warten(0.3)
+    r = s.js("""(() => { const d = document.querySelector('dialog[open]'), b = d.querySelector('.dlg-body');
+      return { fokus: document.activeElement.id, rollt: b.scrollHeight > b.clientHeight, oben: b.scrollTop }; })()""")
+    assert r["rollt"] and r["fokus"] == "c-no" and r["oben"] == 0, (wo, r)
+    s.taste("Escape", "Escape", 27)
+    assert s.warte("!document.querySelector('dialog[open]')", 3)
 
 
 def _toast(s):
@@ -149,6 +176,21 @@ def _toast(s):
       return { deckt: !(t.bottom <= f.top || t.top >= f.bottom), toast: [Math.round(t.top), Math.round(t.bottom)],
                feld: [Math.round(f.top), Math.round(f.bottom)] }; })()""")
     assert not r["deckt"], r
+    # Das Ziel fährt erst noch herein (Bottom-Sheet der Albumleiste, 0,3 s): Am Ende der Bewegung weicht die Meldung aus
+    # (Nachbesserung GV-B01 – vorher lag sie danach darauf).
+    s.js("""(() => { document.getElementById('probe-unten').remove();
+      const k = document.createElement('button'); k.id = 'probe-faehrt'; k.type = 'button'; k.textContent = 'Platzhalter';
+      k.style.cssText = 'position: fixed; left: 0; right: 0; bottom: 20px; height: 48px; width: 100%; z-index: 1;'
+        + 'transform: translateY(400px); transition: transform .3s';
+      document.body.append(k); k.focus({ preventScroll: true }); S.toast('Platzhalter-Meldung zwei');
+      requestAnimationFrame(() => requestAnimationFrame(() => { k.style.transform = 'translateY(0)'; })); })()""")
+    assert s.warte("!!document.querySelector('#toast.show')", 3)
+    s.b.warten(0.8)
+    r = s.js("""(() => { const t = document.getElementById('toast').getBoundingClientRect(),
+      f = document.getElementById('probe-faehrt').getBoundingClientRect();
+      return { deckt: !(t.bottom <= f.top || t.top >= f.bottom), toast: [Math.round(t.top), Math.round(t.bottom)],
+               knopf: [Math.round(f.top), Math.round(f.bottom)] }; })()""")
+    assert not r["deckt"] and r["knopf"][1] < 800, r
 
 
 def test_ux_gv_fokus_browser():
@@ -164,6 +206,7 @@ def test_ux_gv_fokus_browser():
                 _waechter(s, lid, touch)
                 if not touch:
                     _rueckfrage(s)          # die Zeilenknöpfe der Konten stehen am Telefon im Bearbeiten-Dialog
+                _lange_rueckfrage(s, touch)
                 _toast(s)
                 s.sammeln()
                 assert not s.fehler, s.fehler

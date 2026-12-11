@@ -531,12 +531,19 @@ def update_photo(pid):
             vals["lat"] = vals["lon"] = None
             vals["geo_source"] = None
         else:
+            # „feld“ nennt die Angabe, die nicht passt – Breite vor Länge (Nachbesserung GV-A03, wie oben AP-08).
             try:
-                lat, lon = float(lat), float(lon)
+                lat = float(lat)
             except (TypeError, ValueError):
-                return jsonify(error="Ungültige Koordinaten."), 400
-            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
-                return jsonify(error="Koordinaten außerhalb des gültigen Bereichs."), 400
+                return jsonify(error="Ungültige Koordinaten.", feld="lat"), 400
+            try:
+                lon = float(lon)
+            except (TypeError, ValueError):
+                return jsonify(error="Ungültige Koordinaten.", feld="lon"), 400
+            if not -90 <= lat <= 90:
+                return jsonify(error="Koordinaten außerhalb des gültigen Bereichs.", feld="lat"), 400
+            if not -180 <= lon <= 180:
+                return jsonify(error="Koordinaten außerhalb des gültigen Bereichs.", feld="lon"), 400
             # „(manuell)“ nur, wenn sich die Position wirklich ändert (Entscheidung des Nutzers vom 01.11.2026): Schickt
             # ein Formular die alte Position unverändert mit, bleibt die Herkunft (Geotag aus dem Bild) stehen.
             if (lat, lon) != (p["lat"], p["lon"]):

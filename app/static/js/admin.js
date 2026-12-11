@@ -710,23 +710,26 @@
     return [satz, ...bleibt].filter(Boolean).join(" ");
   }
 
+  /* Die Rückfrage steht sofort (modal – ein zweites „Mehr › Löschen“ in der Zwischenzeit geht nicht), die Folgen kommen
+     nach, sobald die Materialablage geantwortet hat (Nachbesserung GV-A01: vorher öffnete sie erst nach der Antwort, und
+     wer bei langsamer Leitung noch einmal wählte, bekam zwei Rückfragen und nach dem zweiten Bestätigen „Konto nicht
+     gefunden“). */
   async function loeschDialog(u) {
     const name = u.name || u.email;
-    let folgen;
-    try {
-      const f = await S.api(`/api/admin/users/${u.id}/material-folgen`);
+    const html = `<p>${u.name ? `${S.esc(u.email)}. ` : ""}Alben, Bilder, Seiten der Strömipedia und Kataloge der Riegenkarten bleiben erhalten und gehen auf dich über. Aus den Lehrgängen der Riegenkarten wird das Konto als Ausbilder ausgetragen – seine Bewertungen behalten den Namen; einen Lehrgang, den es allein geleitet hat, pflegt danach nur die Verwaltung der Riegenkarten.</p>
+      <div id="u-folgen" aria-live="polite"><p class="help">Folgen in der Materialablage werden ermittelt …</p></div>`;
+    const antwort = S.confirm({ was: `Konto „${name}“`, html });
+    const platz = [...document.querySelectorAll("dialog[open] #u-folgen")].pop();
+    S.api(`/api/admin/users/${u.id}/material-folgen`).then((f) => {
       const gl = f.letzter_materialwart || [];
       const text = folgenText(f);
-      folgen = `${text ? `<p class="notice">Materialablage: ${text}</p>` : ""}${gl.length ? `<p class="notice">${S.esc(name)}
+      return `${text ? `<p class="notice">Materialablage: ${text}</p>` : ""}${gl.length ? `<p class="notice">${S.esc(name)}
           ist der einzige Materialwart ${gliederungenText(gl)} – danach verwaltet dort nur noch die Material-Verwaltung und
           vergibt Freigaben.</p>` : ""}`;
-    } catch (e) {
-      folgen = `<p class="help">Was das Löschen in der Materialablage entfernt (Freigaben, Zuordnungen, offene Prüfungen), ließ sich
-          nicht ermitteln${e.status === 404 ? "" : `: ${S.esc(e.message)}`}. Festgeschriebene Prüfungen behalten den Namen des Prüfers.</p>`;
-    }
-    const html = `<p>${u.name ? `${S.esc(u.email)}. ` : ""}Alben, Bilder, Seiten der Strömipedia und Kataloge der Riegenkarten bleiben erhalten und gehen auf dich über. Aus den Lehrgängen der Riegenkarten wird das Konto als Ausbilder ausgetragen – seine Bewertungen behalten den Namen; einen Lehrgang, den es allein geleitet hat, pflegt danach nur die Verwaltung der Riegenkarten.</p>
-      <div id="u-folgen">${folgen}</div>`;
-    if (!(await S.confirm({ was: `Konto „${name}“`, html }))) return;
+    }, (e) => `<p class="help">Was das Löschen in der Materialablage entfernt (Freigaben, Zuordnungen, offene Prüfungen), ließ sich
+          nicht ermitteln${e.status === 404 ? "" : `: ${S.esc(e.message)}`}. Festgeschriebene Prüfungen behalten den Namen des Prüfers.</p>`)
+      .then((folgen) => { if (platz) platz.innerHTML = folgen; });
+    if (!(await antwort)) return;
     try { await S.api(`/api/admin/users/${u.id}`, { method: "DELETE" }); await load(); S.toast("Konto gelöscht"); }
     catch (err) { S.fehlschlag(null, err); }
   }

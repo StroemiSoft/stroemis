@@ -4,11 +4,12 @@ python tests/test_ux_gv_felder_browser.py  oder  pytest tests/test_ux_gv_felder_
 
 Geprüft in der echten App (Server im Faden, tests/einfuehrung_browser.Umgebung) in Chromium:
   - Feldfehler mit „feld“ (MK-05, OK-04): „Kategorie anlegen“ ohne Namen und „Profil“ mit leerem Namen – das Feld trägt
-    aria-invalid, der Satz steht darunter, der Fokus ist im Feld, kein Toast. Neue Passwörter ungleich: am Feld
-    „wiederholen“. Eine Fehlerklasse „fehler“ gibt es am Feld nicht mehr (DS-10).
+    aria-invalid, der Satz steht darunter, der Fokus ist im Feld, kein Toast; ebenso „Prüfintervall“ 500 im
+    Kategorie-Dialog. Neue Passwörter ungleich: am Feld „wiederholen“. Eine Fehlerklasse „fehler“ gibt es am Feld
+    nicht mehr (DS-10).
   - Platzhalter (LS-G01): Auf 280 px zeigen Suchfeld der Startseite, der 404-Seite, Kontensuche der Leitstelle und
-    Gliederung im Profil die Kurzform, die ganz ins Feld passt; auf 1280 px den vollen Text. Eine Auswahl mit Kurzformen
-    (option data-kurz) zeigt sie, sobald die gewählte nicht mehr passt (MP-09).
+    Gliederung im Profil und Titel im Dialog „Album anlegen“ die Kurzform, die ganz ins Feld passt; auf 1280 px den
+    vollen Text. Eine Auswahl mit Kurzformen (option data-kurz) zeigt sie, sobald die gewählte nicht mehr passt (MP-09).
   - Schubladen (WI-07, AP-18): Esc schließt den Seitenbaum der Strömipedia (360 px) – der Fokus geht an „☰“ – und die
     Albumleiste der Ankerplätze.
   - Leerzustand (SN-07): „Gerade ist nichts zu erledigen.“ auf der Startseite als .leerzustand.
@@ -33,7 +34,7 @@ PASST = """((sel) => { const f = document.querySelector(sel), st = getComputedSt
 
 def _daten(u):
     r = u.adm.post("/api/admin/users", json={"email": mail("leitstelle"), "password": PASSWORT, "name": "Platzhalter Leitstelle",
-                                             "rechte": {"verwaltung": 3, "wiki": 1, "karte": 1}})
+                                             "rechte": {"verwaltung": 3, "wiki": 1, "karte": 2}})
     assert r.status_code == 201, r.get_json()
     r = u.adm.post("/api/wiki/pages", json={"title": "Platzhalter Schublade", "content": "Platzhalter", "parent_id": None})
     assert r.status_code == 201, r.get_json()
@@ -54,6 +55,13 @@ def _felder(u):
         assert s.warte("document.getElementById('kd-name').getAttribute('aria-invalid') === 'true'", 5)
         f = s.js(f"{FELD}('kd-name')")
         assert f["fokus"] and f["text"] == "„Name“ fehlt." and not f["toast"] and not f["klasse"], f
+        # Prüfintervall außerhalb (Nachbesserung GV-A03): am Feld, nicht als Toast – das Label heißt anders als die Meldung.
+        assert not s.tippen("#kd-name", "Platzhalter-Kategorie Zahl")
+        s.js("document.getElementById('kd-int').value = '500'")
+        assert not s.klick("#kd-ok")
+        assert s.warte("document.getElementById('kd-int').getAttribute('aria-invalid') === 'true'", 5)
+        f = s.js(f"{FELD}('kd-int')")
+        assert f["fokus"] and f["text"] == "„Prüfintervall (Monate)“ muss zwischen 1 und 120 liegen." and not f["toast"], f
         assert s.dialoge_zu()
         s.oeffnen("/profil", warten=1.0)
         s.js("document.getElementById('name').value = ''")
@@ -89,6 +97,17 @@ def _platzhalter(u):
                 p = s.js(f"{PASST}('{sel}')")
                 assert p["passt"], (breite, pfad, p)
                 assert (p["text"] != lang) == kurz, (breite, pfad, p)
+            # Titel im Dialog „Album anlegen“ (Nachbesserung GV-B02).
+            s.oeffnen("/ankerplaetze", warten=1.5)
+            assert s.warte("!!document.getElementById('btn-new-album')", 5)
+            s.js("document.getElementById('btn-new-album').click()")      # auf 280 px steht er in „Mehr“ der Leiste
+            assert s.warte("!!document.querySelector('dialog[open] #al-title')", 5)
+            s.b.warten(0.3)
+            p = s.js(f"{PASST}('#al-title')")
+            assert p["passt"] and (p["text"] != "z. B. Wehr Musterstadt, Brücke B12") == kurz, (breite, p)
+            # Schließen genügt – auf 280 px hält die Albumleiste ihren Verlaufseintrag, die nächste Probe lädt neu.
+            s.js("document.querySelectorAll('dialog[open]').forEach((d) => d.close())")
+            s.oeffnen("/leitstelle", warten=1.0)
             # Auswahl mit Kurzformen (MP-09): die gewählte passt nicht – alle Optionen zeigen ihre Kurzform.
             s.js("""(() => { const sel = document.createElement('select'); sel.id = 'probe-wahl'; sel.style.width = '150px';
               sel.innerHTML = '<option>bitte wählen</option><option data-kurz="1–2x" selected>1–2x seit der letzten Prüfung</option>'

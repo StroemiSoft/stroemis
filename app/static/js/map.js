@@ -591,7 +591,7 @@
     // (Nachtrag vom 01.11.2026; neue Konten starten seit dem 18.10.2026 ohne Zugriff).
     dialog(`<h2>${isNew ? "Album anlegen" : "Album bearbeiten"}${S.info("Album", `Ein Album ist ein Übungsobjekt oder ein Übungsgewässer.${S.anleitung.mehrDazu(isNew ? "album_neu" : "album_bearbeiten")}`)}</h2>
       <p class="help">Alle mit Zugang zu den Ankerplätzen können es sehen.</p>
-      <label for="al-title">Titel (Pflicht)</label><input type="text" id="al-title" value="${esc(a.title)}" placeholder="z. B. Wehr Musterstadt, Brücke B12" required>
+      <label for="al-title">Titel (Pflicht)</label><input type="text" id="al-title" value="${esc(a.title)}" placeholder="z. B. Wehr Musterstadt, Brücke B12" data-kurz="z. B. Wehr Musterstadt|z. B. Wehr" required>
       <label for="al-cat">Art</label>
       <select id="al-cat">
         <option value="seil" ${a.category === "seil" ? "selected" : ""}>Übungsobjekt Seiltechnik</option>
@@ -785,7 +785,7 @@
       <p class="help">Die Dateien werden hochgeladen und als neues Album abgelegt. Liegt in der Nähe
         (2 km) schon ein Album von dir, fragt die Anwendung danach, ob die Bilder dorthin gehören.</p>
       <ul class="upload-list">${files.map((f) => `<li><span>${esc(f.name)}</span><span class="muted">${(f.size / 1048576).toFixed(1)} MB</span></li>`).join("")}</ul>
-      <label for="ew-title">Titel (Pflicht)</label><input type="text" id="ew-title" placeholder="z. B. Wehr Musterstadt, Brücke B12" required>
+      <label for="ew-title">Titel (Pflicht)</label><input type="text" id="ew-title" placeholder="z. B. Wehr Musterstadt, Brücke B12" data-kurz="z. B. Wehr Musterstadt|z. B. Wehr" required>
       <label for="ew-cat">Art</label>
       <select id="ew-cat">
         <option value="seil">Übungsobjekt Seiltechnik</option>
@@ -1095,8 +1095,8 @@
       <div class="field-row">
         <div><label for="p-height">Objekthöhe (m)</label><input type="text" id="p-height" data-feld="height_m" inputmode="decimal" value="${p.height_m ?? ""}"></div>
         <div><label for="p-alt">Höhe ü. NN (m)</label><input type="text" id="p-alt" data-feld="altitude" inputmode="decimal" value="${p.altitude != null ? Math.round(p.altitude * 10) / 10 : ""}"></div>
-        <div><label for="p-lat">Breite (°)</label><input type="text" id="p-lat" inputmode="decimal" value="${p.lat ?? ""}"></div>
-        <div><label for="p-lon">Länge (°)</label><input type="text" id="p-lon" inputmode="decimal" value="${p.lon ?? ""}"></div>
+        <div><label for="p-lat">Breite (°)</label><input type="text" id="p-lat" data-feld="lat" inputmode="decimal" value="${p.lat ?? ""}"></div>
+        <div><label for="p-lon">Länge (°)</label><input type="text" id="p-lon" data-feld="lon" inputmode="decimal" value="${p.lon ?? ""}"></div>
       </div>
       <label for="p-taken">Aufnahmezeit</label><input type="datetime-local" id="p-taken" value="${p.taken_at ? p.taken_at.slice(0, 16) : ""}">
       <label for="p-details">Weitere Infos</label><textarea id="p-details" placeholder="Bruchlast, Zugang, Material, Genehmigung …">${esc(p.details)}</textarea>

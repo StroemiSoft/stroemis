@@ -119,12 +119,17 @@ window.S = (function () {
   /* Solange die Meldung steht, gilt ihre Lage neu, wenn sich unten etwas ändert (EF-G01): Die Leiste der Führung wächst
      nach einer Aktion mit dem Text des nächsten Schritts – vorher blieb die Meldung 2,8 s auf „Weiter“ liegen, weil ihre
      Lage nur beim Erscheinen gemessen wurde. Beobachtet werden Klasse und Stil der Wurzel (--fuehrung-hoehe,
-     fuehrung-leiste), die Fenstergröße und ein neuer Fokus (er ist das Ziel). */
+     fuehrung-leiste), die Fenstergröße und ein neuer Fokus (er ist das Ziel) – dazu das Ende jeder Bewegung auf der Seite
+     (transitionend, animationend): Das Bottom-Sheet der Albumleiste fährt nach „Album anlegen“ 0,2 s lang herein, der
+     Fokus kam auf „Bilder / Videos hochladen“, solange der Knopf noch unter der Meldung durchfuhr – danach lag sie am
+     Telefon wieder 14 px darauf (Nachbesserung GV-B01). */
   let toastWache = null, toastZiel = null;
+  const BEWEGUNG = ["transitionend", "animationend"];
   function toastNachfuehren(el, an) {
     if (toastWache) {
       toastWache.disconnect(); toastWache = null;
       window.removeEventListener("resize", toastNachfuehren.neu); document.removeEventListener("focusin", toastNachfuehren.neu);
+      BEWEGUNG.forEach((t) => document.removeEventListener(t, toastNachfuehren.bewegt, true));
     }
     if (!an || !window.MutationObserver) return;
     let takt = 0;
@@ -132,10 +137,13 @@ window.S = (function () {
       cancelAnimationFrame(takt);
       takt = requestAnimationFrame(() => { if (el.classList.contains("show")) { toastPositionieren(el); zielMeiden(el, toastZiel); } });
     };
+    // Die eigene Einblendung (opacity) zählt nicht.
+    toastNachfuehren.bewegt = (e) => { if (e.target !== el) toastNachfuehren.neu(); };
     toastWache = new MutationObserver(toastNachfuehren.neu);
     toastWache.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style"] });
     window.addEventListener("resize", toastNachfuehren.neu);
     document.addEventListener("focusin", toastNachfuehren.neu);
+    BEWEGUNG.forEach((t) => document.addEventListener(t, toastNachfuehren.bewegt, true));
   }
 
   /* Der Toast liegt als Popover in der obersten Ebene des Browsers – über dem Backdrop eines
@@ -588,8 +596,8 @@ window.S = (function () {
      genommen, der Rest steht darunter; opt.titel setzt ihn ausdrücklich, opt.html ersetzt den Text darunter (fertiges
      HTML, Eingaben mit esc). Endgültiges (Vorgabe) bestätigt der rote Rahmenknopf „btn danger“; opt.endgueltig: false
      für Rückfragen, bei denen nichts verloren geht („Senden“, „Wiederherstellen“, „Zuordnen“, „Entziehen“) – dann ist
-     die Hauptaktion der gewöhnliche rote Knopf. opt.fokus: "nein" setzt den Fokus ausdrücklich auf „Abbrechen“ (sonst
-     nimmt der Browser das erste Bedienelement – ebenfalls „Abbrechen“). */
+     die Hauptaktion der gewöhnliche rote Knopf. Der Fokus steht beim Öffnen auf „Abbrechen“ (opt.fokus: "nein" sagt
+     dasselbe ausdrücklich; seit GV-B03 immer so, auch wenn die Rückfrage rollt). */
   function frageTeilen(text) {
     const t = String(text || "").trim();
     const ende = t.indexOf("?");
@@ -640,7 +648,11 @@ window.S = (function () {
       });
       dlg.showModal();
       dialogVerlauf(dlg);
-      if (opt.fokus === "nein") dlg.querySelector("#c-no").focus();
+      // Der Fokus steht immer auf „Abbrechen“, der sicheren Wahl – am Finger wie mit der Tastatur, ohne zu rollen. Von
+      // selbst nahm der Browser bei einer Rückfrage, die höher ist als das Fenster, den rollenden Körper (fold-zu,
+      // Nachbesserung GV-B03); die Frage steht oben, die Knöpfe kleben unten im Bild.
+      dlg.querySelector("#c-no").focus({ preventScroll: true });
+      dlg.querySelector(".dlg-body").scrollTop = 0;
     });
   }
 
@@ -1552,7 +1564,9 @@ window.S = (function () {
     const ae = document.activeElement;
     if (!fokusMerk || (ae && ae !== document.body && ae !== document.documentElement)) return;
     const merk = fokusMerk;
-    if (merk.el.isConnected && merk.el.disabled) return;           // gesperrt, solange die Anfrage läuft – kommt wieder
+    // Gesperrt, solange die Anfrage läuft – kommt wieder. Nur, solange er dasteht: Ein gesperrter Knopf, der danach
+    // verschwindet („Verlängern“ nach dem Erfolg), kommt nie wieder, der Fokus blieb sonst für immer auf BODY (GV-A02).
+    if (merk.el.isConnected && merk.el.disabled && merk.el.getClientRects().length && !merk.el.closest("[inert]")) return;
     fokusMerk = null;
     // Steht das Element wieder bereit (Knopf nach der Anfrage entsperrt), bekommt es ihn zurück; gewollt genommen
     // (blur(), Klick daneben) ist der Merker schon leer.

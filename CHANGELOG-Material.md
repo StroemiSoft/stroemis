@@ -16857,3 +16857,25 @@ Schemaschritt (Schema bleibt 42); die Schnittstelle ist nur ergänzt (Feld `feld
   `test_ux_gv_felder_browser`; angepasst, was den alten Stand festschrieb (Platzhalter der Startseite in common.js,
   Willkommen am Finger mit Fokus auf dem Titel, Rückfrage „Konto löschen“ über `S.confirm`, Messung der Tippfläche
   am Profilbild nur für das erste Bild, Warten auf die neue Statusmarke nach „Verlust melden“).
+- **Nachbesserung nach der Prüfung (GV-A01 bis GV-A04, GV-B01 bis GV-B03):**
+  - Leitstelle „Konto löschen“: Die Rückfrage öffnet wieder sofort (modal) mit „Folgen in der Materialablage werden
+    ermittelt …“ und füllt die Folgen nach, sobald `…/material-folgen` antwortet. Vorher wartete sie auf die Antwort –
+    wer bei langsamer Leitung noch einmal „Mehr › Löschen“ wählte, bekam zwei Rückfragen und nach dem zweiten
+    Bestätigen „Konto nicht gefunden“.
+  - „Alle Prüffreigaben verlängern“ (L2-02): Nach dem Erfolg steht der Fokus auf dem Ergebnis (`role="status"`), nicht
+    auf BODY. Der Fokuswächter wartet auf einen gesperrten Knopf nur, solange er zu sehen ist – ein gesperrter und
+    danach ausgeblendeter Knopf hielt den Merker sonst für immer fest.
+  - Feldfehler auch für Zahlen: `ganzzahl`/`dezimal` nehmen `feld=`; Kategorie (Prüfintervall, Lebensdauer) und
+    Produkt (Prüfintervall, Lebensdauer) nennen das Feld, das Formular trägt `data-feld`. Bildformular der Ankerplätze:
+    „Ungültige Koordinaten.“ steht an Breite bzw. Länge (`feld` `lat`/`lon`).
+  - Toast: Er misst seine Lage auch am Ende jeder Bewegung neu (`transitionend`, `animationend`) – nach „Album anlegen“
+    lag „Album angelegt“ am Telefon sonst 14 px auf „Bilder / Videos hochladen“, weil die Albumleiste erst danach
+    hereinfuhr.
+  - Platzhalter „Titel“ im Dialog „Album anlegen“ mit Kurzform („z. B. Wehr Musterstadt“, „z. B. Wehr“) – auf fold-zu
+    abgeschnitten.
+  - Rückfrage: Der Fokus steht beim Öffnen immer auf „Abbrechen“, ohne Rollen – bei einer Rückfrage, die höher ist als
+    das Fenster, nahm der Browser sonst den rollenden Körper.
+  - Tests: `test_ux_gv_fokus_stellen_browser` (neu: Verlängern, Esc bei Sprungmarke, Kontoanfrage und „Passwort
+    vergessen“, Antworten aus dem Kommentarblatt, Großansicht „Mehr › Löschen“ → „Abbrechen“), `test_ux_gv_fokus_browser`
+    (Rückfrage mit langsamen Folgen, lange Rückfrage, hereinfahrendes Ziel des Toasts), `test_ux_gv_felder_browser`
+    (Prüfintervall am Feld, Albumtitel auf 280 px), `test_ux_gv_feld` (Zahlen der Kategorie, Koordinaten).

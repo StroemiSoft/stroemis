@@ -909,7 +909,7 @@
         dauerhafte bleiben, wie sie sind.</p>
       <label for="mfv-bis">Neues Ende</label>${datumFeld("mfv-bis", vorgabe)}
       <div class="help">Spätestens ${fmtTag(frueher(d.grenzen.pruefen_max, eigen))}.</div>
-      <div id="mfv-ergebnis"></div>
+      <div id="mfv-ergebnis" role="status" tabindex="-1"></div>
       <div class="dlg-actions"><button class="btn secondary" type="button" data-close>Schließen</button>
         <button class="btn" type="button" id="mfv-ok">Verlängern</button></div>`, (dlg, body) => {
       $("#mfv-ok", body).onclick = async (ev) => {
@@ -924,7 +924,9 @@
           $("#mfv-ergebnis", body).innerHTML = `<p class="notice">${plural(r.verlaengert, "Prüffreigabe", "Prüffreigaben")} bis ${fmtTag(bis)} verlängert.</p>
             ${r.uebersprungen.length ? `<p><strong>Übersprungen:</strong></p><ul class="mf-uebersprungen">${r.uebersprungen.map((u) => `<li>${esc(u.konto)}
               <span class="small muted">${esc(u.ordner)}</span> – ${esc(u.grund)}</li>`).join("")}</ul>` : ""}`;
+          // Der Knopf geht weg (es ist erledigt) – der Fokus auf das Ergebnis, das dort steht (L2-02, GV-A02).
           knopf.hidden = true;
+          $("#mfv-ergebnis", body).focus();
           await nachher();
         } catch (e) { S.fehlschlag(knopf, e, body); }
       };
